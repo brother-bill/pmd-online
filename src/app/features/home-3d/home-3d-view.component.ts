@@ -25,6 +25,7 @@ import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { PageOwnerService, type PageOwner } from '../../core/services/input/page-owner.service';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
@@ -65,6 +66,8 @@ import {
     home3dPieceTop,
     home3dShell,
     home3dYardShell,
+    type Home3dShell,
+    type Home3dYardShell,
 } from './home-3d-layout';
 import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
@@ -167,7 +170,23 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '[class.walk-view]': 'walk()' },
     template: `
+        <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
+            @for (button of visibleCameraButtons(); track button.command) {
+                <button
+                    type="button"
+                    class="pmd-button camera-button"
+                    [attr.aria-label]="t(button.key)"
+                    [attr.title]="t(button.key)"
+                    (click)="press(button.command)">
+                    <span aria-hidden="true">{{ button.glyph }}</span>
+                </button>
+            }
+            <button type="button" class="pmd-button recentre" (click)="press('recentre')">
+                {{ t('story.home.view3d.recentre') }}
+            </button>
+        </div>
         <div class="stage">
             <canvas
                 #canvas
@@ -193,21 +212,6 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
                      line's visual twin, and is never read a second time. -->
                 <span class="prompt-chip name-chip" aria-hidden="true" [style.left.px]="name.x" [style.top.px]="name.y">{{ name.text }}</span>
             }
-            <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
-                @for (button of visibleCameraButtons(); track button.command) {
-                    <button
-                        type="button"
-                        class="pmd-button camera-button"
-                        [attr.aria-label]="t(button.key)"
-                        [attr.title]="t(button.key)"
-                        (click)="press(button.command)">
-                        <span aria-hidden="true">{{ button.glyph }}</span>
-                    </button>
-                }
-                <button type="button" class="pmd-button recentre" (click)="press('recentre')">
-                    {{ t('story.home.view3d.recentre') }}
-                </button>
-            </div>
             @if (interrupted()) {
                 <div class="interrupted" role="alert">
                     <p>{{ t('story.home.view3d.interrupted') }}</p>
@@ -228,7 +232,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
     styles: [`
         /* Screen space inside the full view's zoom (FullViewComponent):
            lengths that must be real pixels divide by it. */
-        :host { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        :host { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
         /* A container, so a length the overlay publishes in cqw (the dock
            inset) resolves against the stage's own width. */
         .stage { position: relative; flex: 1 1 auto; min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #0a0c14; overflow: hidden; container-type: inline-size; }
@@ -241,7 +245,8 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
         canvas:focus-visible { outline: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #fff; outline-offset: calc(-3px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage:has(> canvas:focus-visible)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
         /* Top LEFT: the docked editor takes the right-hand side. */
-        .stage-tools { position: absolute; top: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); left: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); z-index: 3; display: flex; flex-wrap: wrap; max-width: 45%; gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; display: flex; flex-wrap: wrap; max-width: calc(100% - var(--home3d-dock-inset, 0px)); gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); box-sizing: border-box; }
+        :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; max-width: 45%; }
         .stage-tools .pmd-button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 6px 10px; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); line-height: 1.35; }
         .walk-toggle { position: absolute; right: 8px; bottom: 8px; min-width: 44px; min-height: 44px; line-height: 1.35; }
@@ -873,7 +878,9 @@ export class Home3dViewComponent {
         const shell = this.shell();
         if (shell && rect.width > 0 && rect.height > 0) {
             const walk = this.walk();
-            this.camera.fitTo(home3dFrameDistance(shell, {
+            const room = this.room();
+            const yard = !walk && room && isOutdoorRoom(room) ? this.yardArt(room).shell : null;
+            this.camera.fitTo(yard ? home3dEditorYardDistance(shell, yard, this.frameAspect) : home3dFrameDistance(shell, {
                 pitches: HOME_3D_STAGE[walk ? 'walk' : 'editor'].pitchStops,
                 aspect: this.frameAspect,
                 fitWidth: !walk || rect.width >= rect.height,
@@ -959,4 +966,38 @@ export class Home3dViewComponent {
             if (api['home3d'] === probe) delete api['home3d'];
         };
     }
+}
+
+/** Fit the editor's actual vertical facade as well as its placement ground.
+ * The outdoor room shell has no back wall, so fitting it alone omits the
+ * house roof. Use the renderer's native coordinates and the normal camera
+ * stops, without changing the house size, pivot or materials. */
+export function home3dEditorYardDistance(shell: Home3dShell, yard: Home3dYardShell, aspect: number): number {
+    const points: THREE.Vector3[] = [];
+    const addGround = (rect: Home3dYardShell['pane']) => {
+        for (const x of [rect.x - rect.w / 2, rect.x + rect.w / 2])
+            for (const z of [rect.z - rect.d / 2, rect.z + rect.d / 2]) points.push(new THREE.Vector3(x, 0, z));
+    };
+    addGround(shell.floor);
+    addGround(yard.pane);
+    const house = yard.house;
+    if (house) for (const x of [house.x - house.w / 2, house.x + house.w / 2])
+        for (const y of [0, house.h]) points.push(new THREE.Vector3(x, y, house.z));
+    const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, Math.max(aspect, HOME_3D_WALK.minAspect), HOME_3D.cameraNear, HOME_3D.cameraFar);
+    const pivot = new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z);
+    const limit = 1 - HOME_3D.frameMargin;
+    const holds = (distance: number) => HOME_3D_STAGE.editor.pitchStops.every(polar =>
+        HOME_3D_STAGE.editor.yawStops.every(az => {
+            placeOrbitCamera(camera, pivot, { dist: distance, polar, az });
+            return points.every(point => {
+                const at = point.clone().project(camera);
+                return at.z > -1 && at.z < 1 && Math.abs(at.x) <= limit && Math.abs(at.y) <= limit;
+            });
+        }));
+    let near = HOME_3D_STAGE.minDistance, far = HOME_3D_STAGE.maxDistance;
+    for (let step = 0; step < 40; step++) {
+        const mid = (near + far) / 2;
+        if (holds(mid)) far = mid; else near = mid;
+    }
+    return far;
 }

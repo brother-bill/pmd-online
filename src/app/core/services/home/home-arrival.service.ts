@@ -30,9 +30,10 @@ export class HomeArrivalService {
         // before closing the game. The real Plot scene still owes its welcome.
         // Grandfathered tutorial records have no payment receipt and retain
         // their existing town routing. No preview spends the welcome beat.
-        if (profile.storyFlags?.['tutorial-reward-paid'] === true &&
+        if ((profile.storyFlags?.['tutorial-reward-paid'] === true ||
+            profile.storyFlags?.['tutorial-skip-home-pending'] === true) &&
             snapshot.beats.has('act1.tutorial') && snapshot.beats.has('square.plot') &&
-            !snapshot.beats.has(HOME_ARRIVAL_BEAT)) return true;
+            (profile.storyFlags?.['tutorial-skip-home-pending'] === true || !snapshot.beats.has(HOME_ARRIVAL_BEAT))) return true;
         return coldStartAtHome(snapshot, campaigns, storyCampaigns());
     }
 }

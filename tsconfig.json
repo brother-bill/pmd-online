@@ -12,5 +12,42 @@
         {
             "path": "./tsconfig.spec.json"
         }
-    ]
+    ],
+    "compilerOptions": {
+        "paths": {
+            "@singularity/contracts": [
+                "libs/contracts/src/index.ts"
+            ],
+            "@singularity/contracts/angular": [
+                "libs/contracts/generated/angular/index.ts"
+            ],
+            "@singularity/contracts/category-keys": [
+                "libs/contracts/src/category-keys.ts"
+            ],
+            "@singularity/contracts/assistant-tools": [
+                "libs/contracts/src/assistant-tools.ts"
+            ],
+            "@singularity/pmd-contracts": [
+                "libs/pmd-contracts/src/index.ts"
+            ],
+            "@singularity/ngx-auth": [
+                "libs/ngx-auth/src/index.ts"
+            ],
+            "@singularity/ngx-sky": [
+                "libs/ngx-sky/src/index.ts"
+            ],
+            "@singularity/ngx-ui": [
+                "libs/ngx-ui/src/index.ts"
+            ],
+            "@singularity/ngx-ui/styles": [
+                "libs/ngx-ui/src/lib/styles/index.scss"
+            ],
+            "@singularity/ngx-utils": [
+                "libs/ngx-utils/src/index.ts"
+            ],
+            "@singularity/contracts/analytics-events": [
+                "libs/contracts/src/analytics-events.ts"
+            ]
+        }
+    }
 }

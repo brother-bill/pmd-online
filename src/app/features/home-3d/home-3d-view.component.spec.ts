@@ -1,6 +1,6 @@
 import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,7 +19,12 @@ import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
 import { ThreeQualitySettingService } from '../../shared/lib/three/three-quality.service';
 import { home3dCursorRect, home3dPiece, home3dPieceTop } from './home-3d-layout';
 import { Home3dScene } from './home-3d-scene';
-import { Home3dViewComponent } from './home-3d-view.component';
+import { HOME_3D } from '../../shared/config/home-3d.config';
+import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
+import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
+import { home3dFrameDistance } from './home-3d-frame';
+import { home3dShell, home3dYardShell } from './home-3d-layout';
+import { home3dEditorYardDistance, Home3dViewComponent } from './home-3d-view.component';
 import { fakeDialogService } from '../../../testing/fakes/dialog';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 
@@ -458,4 +463,40 @@ describe('Home3dViewComponent mount notification', () => {
         expect(game.canvas.style.visibility).toBe('visible'); fixture.destroy();
     });
 
+});
+
+
+describe('native yard editor framing', () => {
+    // Actual tier-one native house size and unchanged yard/door coordinates.
+    const room = { id: 'yard', w: 5, h: 5, placed: [] };
+    const shell = home3dShell(room);
+    const yard = home3dYardShell(room, null, { w: 112, h: 112, door: { x: 40, y: 40 } });
+    for (const aspect of [390 / 310, 626 / 260, 1060 / 760]) {
+        it(`keeps native facade corners inside every Stage/Plan/peek at available aspect ${aspect}`, () => {
+            const before = JSON.stringify({ shell, yard });
+            const distance = home3dEditorYardDistance(shell, yard, aspect);
+            const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
+            const house = yard.house!;
+            for (const polar of HOME_3D_STAGE.editor.pitchStops) for (const az of HOME_3D_STAGE.editor.yawStops) {
+                placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az, polar, dist: distance });
+                for (const x of [house.x - house.w / 2, house.x + house.w / 2]) for (const y of [0, house.h]) {
+                    const point = new THREE.Vector3(x, y, house.z).project(camera);
+                    expect(Math.abs(point.x)).toBeLessThanOrEqual(1 - HOME_3D.frameMargin + 1e-8);
+                    expect(Math.abs(point.y)).toBeLessThanOrEqual(1 - HOME_3D.frameMargin + 1e-8);
+                    expect(point.z).toBeGreaterThan(-1); expect(point.z).toBeLessThan(1);
+                }
+            }
+            expect(JSON.stringify({ shell, yard })).toBe(before);
+            expect(distance).toBeLessThan(HOME_3D_STAGE.maxDistance);
+        });
+    }
+    it('includes the roof omitted by fitting the zero-height outdoor room alone', () => {
+        const aspect = 1.2;
+        const old = home3dFrameDistance(shell, { aspect, pitches: HOME_3D_STAGE.editor.pitchStops, fitWidth: true });
+        const current = home3dEditorYardDistance(shell, yard, aspect);
+        expect(current).toBeGreaterThan(old);
+        const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
+        placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az: 0, polar: 1, dist: old });
+        expect(new THREE.Vector3(yard.house!.x, yard.house!.h, yard.house!.z).project(camera).y).toBeGreaterThan(1);
+    });
 });

@@ -597,3 +597,17 @@ describe('turnaround cursor regression', () => {
         texture.dispose();
     });
 });
+
+describe('opt-in box source metadata stays local to 3D layout', () => {
+    it('carries a request but preserves the exact legacy shape for absent or zero metadata', () => {
+        for (const rot of [0, 1, 2, 3] as const) {
+            const def = FURNITURE_REGISTRY['table'];
+            const item: PlacedItem = { instanceId: 'meta', furnitureId: def.id, x: 2, y: 2, rot, layer: 'object' };
+            const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [item] };
+            const legacy = home3dPiece(room, item, () => def);
+            expect(home3dPiece(room, item, () => ({ ...def, boxTopSourceInset: 0 }))).toStrictEqual(legacy);
+            expect(home3dPiece(room, item, () => ({ ...def, boxTopSourceInset: 10 }))).toStrictEqual({ ...legacy, boxTopSourceInset: 10 });
+            expect(legacy).not.toHaveProperty('boxTopSourceInset');
+        }
+    });
+});

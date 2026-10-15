@@ -305,6 +305,7 @@ export class PlotScene extends DistrictScene {
      * overtaken by a newer line, must not unlock the dialog that replaced it.
      */
     private narration?: object;
+    private homeWelcome?: object;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly editor = inject(HomeEditorStore);
     private readonly home3dWalk = inject(Home3dWalkService);
@@ -677,6 +678,7 @@ export class PlotScene extends DistrictScene {
         this.unavailableNotice = undefined;
         unavailableNotice?.close();
         this.stagingGeneration++;
+        this.homeWelcome = undefined;
         // Whose home this stage is for, decided BEFORE `resolveDescriptor`
         // awaits anything: a stage must never pick up a visit begun under it.
         this.stagingOwner = this.visits.operation();
@@ -870,34 +872,60 @@ export class PlotScene extends DistrictScene {
 
     /** The grant gate also supports saves made before the tutorial handoff existed. */
     private async maybeWelcomeHome(stage: StagingTicket): Promise<void> {
-        if (await this.storyState.hasBeat(HOME_ARRIVAL_BEAT)) return;
-        if (!(await this.storyState.hasBeat('square.plot'))) return;
-        const script = await this.buildStoryScript('original');
-        if (!script || !this.stageOwns(stage)) return;
-        await this.homeDeeds.healGrantedPlot();
-        const road = this.exitRects.get('hub');
-        if (!road) return;
-        // Stand just inside the actual east exit, rather than guessing a camp's size.
-        const eastRoad = { x: road.x - CELL_PX, y: road.y + road.h / 2 };
-        await this.runStoryScene(
-            script,
-            [script.cast.hero.dexNo, script.cast.partner.dexNo],
-            async () => {
-                await playHomeArrival({
-                    stage: this.sceneStage!,
-                    director: this.sceneDirector!,
-                    script,
-                    partnerStart: { x: this.player.sprite.x, y: this.player.sprite.y + CELL_PX },
-                    eastRoad,
-                    say: lines => this.sayStory(lines),
-                });
-                // A scene interrupted by leaving the plot still owes its welcome.
-                if (this.stageOwns(stage)) {
-                    await this.storyState.markBeat(HOME_ARRIVAL_BEAT);
-                }
-            },
-            homeArrivalAnimations(script),
-        );
+        if (this.homeWelcome) return;
+        const attempt = {};
+        this.homeWelcome = attempt;
+        try {
+            const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
+            const signedIn = this.interactionAuth.isSignedIn();
+            const owned = () => this.homeWelcome === attempt && this.stageOwns(stage) && !this.roomScene && !this.visits.readOnly() &&
+                !this.home3d.isOpen() && !this.home3dWalk.isOpen() &&
+                generation === this.interactionDb.saveGeneration && account === this.interactionAuth.accountVersion &&
+                signedIn === this.interactionAuth.isSignedIn();
+            if (!owned()) return;
+            const pendingSkip = await this.save.getStoryFlag('tutorial-skip-home-pending');
+            if (!owned()) return;
+            if (pendingSkip && ((await this.save.getHome()).tier === undefined || !owned())) return;
+            const welcomed = await this.storyState.hasBeat(HOME_ARRIVAL_BEAT);
+            if (!owned() || (welcomed && !pendingSkip)) return;
+            if (!(await this.storyState.hasBeat('square.plot')) || !owned()) return;
+            if (pendingSkip && (!(await this.storyState.hasBeat('act1.tutorial')) || !owned())) return;
+            const script = await this.buildStoryScript('original');
+            if (!script || !owned()) return;
+            // The skip core has already granted the actual plot; do not replay healing writes.
+            if (!pendingSkip) await this.homeDeeds.healGrantedPlot();
+            if (!owned()) return;
+            const road = this.exitRects.get('hub');
+            if (!road) return;
+            const eastRoad = { x: road.x - CELL_PX, y: road.y + road.h / 2 };
+            await this.runStoryScene(
+                script,
+                [script.cast.hero.dexNo, script.cast.partner.dexNo],
+                async () => {
+                    if (!owned()) return;
+                    await playHomeArrival({
+                        stage: this.sceneStage!, director: this.sceneDirector!, script,
+                        partnerStart: { x: this.player.sprite.x, y: this.player.sprite.y + CELL_PX }, eastRoad,
+                        say: lines => {
+                            if (!owned()) throw new SceneLoadCancelled();
+                            return this.sayStory(lines);
+                        },
+                    });
+                    if (!owned()) return;
+                    if (!welcomed) await this.storyState.markBeat(HOME_ARRIVAL_BEAT, owned);
+                    if (!owned() || !pendingSkip) return;
+                    // Successful real presentation is the only consumer. Check again at
+                    // both queue boundaries, so replacement cannot inherit this clear.
+                    await this.interactionDb.withSaveMutation(generation, owned, active =>
+                        this.save.mutateProfile(profile => active() ? {
+                            patch: { storyFlags: { ...profile.storyFlags, 'tutorial-skip-home-pending': false } }, result: true,
+                        } : { patch: {}, result: false }));
+                },
+                homeArrivalAnimations(script),
+            );
+        } finally {
+            if (this.homeWelcome === attempt) this.homeWelcome = undefined;
+        }
     }
 
     protected override async onDistrictReady(): Promise<void> {
@@ -917,9 +945,10 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene && !this.visits.readOnly()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
                 if (!this.stageOwns(stage)) return;
-                void this.maybeWelcomeHome(stage).catch(
-                    this.plotCrashReports.reportRejection('PlotScene.homeArrival'),
-                );
+                void this.maybeWelcomeHome(stage).catch(error => {
+                    if (error instanceof SceneLoadCancelled) return;
+                    this.plotCrashReports.reportRejection('PlotScene.homeArrival')(error);
+                });
             });
         }
         // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the

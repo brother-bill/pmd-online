@@ -22,6 +22,11 @@ function makeScene(opts: { held?: string[]; throws?: boolean } = {}) {
     };
     const staged: unknown[] = [];
     const scene = Object.assign(Object.create(BeachIntroScene.prototype), {
+        db: { saveGeneration: 0, withSaveMutation: async (_generation: number, active: () => boolean, work: (owned: () => boolean) => Promise<void>) => { if (active()) await work(active); } },
+        auth: { accountVersion: 0, isSignedIn: () => false },
+        run: { isActive: () => false }, session: { isActive: () => false },
+        tutorialSkip: { action: {}, register: vi.fn(() => vi.fn()) },
+        storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(), say: async () => ({}) }) },
         storyDirector: director,
         storyState: { cast: async () => ({ original: pair, current: pair }) },
         trans: { instant: (key: string) => key },
@@ -31,6 +36,7 @@ function makeScene(opts: { held?: string[]; throws?: boolean } = {}) {
             if (opts.throws) throw new Error('sprite pipeline exploded');
         }),
         transitionTo: vi.fn(async () => undefined),
+        addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot),
     });
     return { scene, director, staged, pair };
 }
@@ -93,7 +99,7 @@ describe('BeachIntroScene preload deadline', () => {
             Object.assign(scene, {
                 stageIntro: (BeachIntroScene.prototype as unknown as { stageIntro: unknown }).stageIntro,
                 portraits: { preloadPortraitsFor }, pokemonLoader: {},
-                storySay: { hold: (work: () => Promise<unknown>) => work() },
+                storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(), say: async () => ({}) }) },
                 say: vi.fn(async () => ({})), sfx: { play: vi.fn() },
                 music: { stop: vi.fn(), play: vi.fn() },
                 cover: { active: false, setAlpha: vi.fn() },
@@ -121,4 +127,30 @@ describe('BeachIntroScene preload deadline', () => {
             }
         },
     );
+});
+
+
+describe('BeachIntroScene skip ownership', () => {
+    it('a retired awaited cast cannot stage, register, mark or route a replacement visit', async () => {
+        const { scene, director } = makeScene();
+        let release!: () => void;
+        scene.storyState.cast = () => new Promise<void>(resolve => { release = resolve; });
+        const work = play(scene); await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+        scene.beachVisit++; release(); await work;
+        expect(scene.stageIntro).not.toHaveBeenCalled(); expect(scene.tutorialSkip.register).not.toHaveBeenCalled();
+        expect(director.played).not.toHaveBeenCalled(); expect(scene.transitionTo).not.toHaveBeenCalled();
+    });
+    it('a committed skip retires its own narrative before late intro resolution without ordinary completion', async () => {
+        const { scene, director } = makeScene();
+        let release!: () => void;
+        scene.stageIntro = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
+        scene.transitionToKey = vi.fn();
+        const work = play(scene); await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+        const owner = scene.tutorialSkip.register.mock.calls[0][0];
+        expect(owner.admit()).toBe(true); expect(owner.capture()).toMatchObject({ money: 0, goods: [], members: [] });
+        owner.retire(); await owner.routeHome(); release(); await work;
+        expect(director.played).not.toHaveBeenCalled();
+        expect(scene.transitionTo).not.toHaveBeenCalled();
+        expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot);
+    });
 });

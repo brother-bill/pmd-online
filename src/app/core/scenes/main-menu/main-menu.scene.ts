@@ -1,7 +1,12 @@
+import { TutorialSkipService } from '../../services/tutorial-skip/tutorial-skip.service';
+import { DatabaseService } from '../../services/database/database.service';
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PlotScene } from '../plot/plot.scene';
 import { HomeArrivalService } from '../../services/home/home-arrival.service';
 import { UserService } from '../../services/user/user.service';
-import { inject } from '@angular/core';
+import { effect, inject, Injector } from '@angular/core';
+import type { EffectRef } from '@angular/core';
 import { BaseScene } from '../index';
 import { MenuControllerService } from '../../services/menu/menu-controller.service';
 import { HubWorldScene } from '../index';
@@ -35,6 +40,13 @@ export class MainMenuScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly homeArrival = inject(HomeArrivalService);
+
+    private readonly skipRecovery = inject(TutorialSkipService);
+    private readonly recoveryDb = inject(DatabaseService);
+    private readonly recoveryAuth = inject(PmdAuthService);
+    private readonly recoveryInjector = inject(Injector);
+    private releaseRecoveryFailure?: () => void;
+    private playAttempt?: object;
 
     constructor() {
         super(Scenes.MainMenu);
@@ -130,29 +142,80 @@ export class MainMenuScene extends BaseScene {
     }
 
     private async changeScene(): Promise<void> {
-        // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
-        const quizDone = await this.saveService.isQuizCompleted();
-        let nextSceneKey: string;
-        if (!quizDone && !this.userService.hasPokemon()) {
-            nextSceneKey = await this.addInjectableSceneIfNotExists(
-                Scenes.PersonalityQuiz,
-                PersonalityQuizScene,
-            );
-        } else if (await introOwed(this.storyState)) {
-            // Quiz done, cold open not: a first run that closed the tab on
-            // the beach goes back to the beach, not past it.
-            nextSceneKey = await this.addInjectableSceneIfNotExists(
-                Scenes.BeachIntro,
-                BeachIntroScene,
-            );
-        } else if (await this.homeArrival.coldStartAtHome()) {
-            // District exits and party follow handoffs expect the square registered.
-            await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
-            nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
-        } else {
-            nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
-        }
+        if (this.playAttempt) return;
+        this.releaseRecoveryFailure?.();
+        const visit = this.debugLifecycleVisit;
+        const attempt = {};
+        this.playAttempt = attempt;
+        const events = this.events;
+        const generation = this.recoveryDb.saveGeneration, account = this.recoveryAuth.accountVersion;
+        const signedIn = this.recoveryAuth.isSignedIn();
+        let retired = false;
+        const retire = () => { retired = true; if (this.playAttempt === attempt) this.playAttempt = undefined; };
+        events.once('shutdown', retire); events.once('destroy', retire);
+        const owned = () => !retired && this.playAttempt === attempt && this.debugLifecycleVisit === visit && this.scene.isActive() &&
+            generation === this.recoveryDb.saveGeneration && account === this.recoveryAuth.accountVersion &&
+            signedIn === this.recoveryAuth.isSignedIn();
+        try {
+            let recovered = false;
+            try { recovered = await this.skipRecovery.recoverPending(); } catch { /* Retry through Play. */ }
+            if (!owned()) return;
+            if (!recovered) {
+                const notice = this.dialogService.open(StoryTextDialogComponent, {
+                    data: { lines: [String(this.trans.instant('story.tutorial.skip.recoveryFailed'))] },
+                    restoreFocus: false,
+                });
+                const lifetime: { watcher?: EffectRef } = {};
+                const close = () => { lifetime.watcher?.destroy(); notice.close(); };
+                this.releaseRecoveryFailure = close;
+                events.once('shutdown', close); events.once('destroy', close);
+                // The error outlives the Play attempt, but never its menu/account/save.
+                lifetime.watcher = effect(() => {
+                    if (retired || this.debugLifecycleVisit !== visit || !this.scene.isActive() ||
+                        generation !== this.recoveryDb.saveGeneration || account !== this.recoveryAuth.accountVersion ||
+                        signedIn !== this.recoveryAuth.isSignedIn()) close();
+                }, { injector: this.recoveryInjector, manualCleanup: true });
+                notice.closed.subscribe(() => {
+                    lifetime.watcher?.destroy();
+                    events.off('shutdown', close); events.off('destroy', close);
+                    if (this.releaseRecoveryFailure === close) this.releaseRecoveryFailure = undefined;
+                });
+                return;
+            }
+            // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
+            const quizDone = await this.saveService.isQuizCompleted();
+            if (!owned()) return;
+            const owesIntro = quizDone || this.userService.hasPokemon() ? await introOwed(this.storyState) : false;
+            if (!owned()) return;
+            const atHome = !owesIntro && (quizDone || this.userService.hasPokemon()) ? await this.homeArrival.coldStartAtHome() : false;
+            if (!owned()) return;
+            let nextSceneKey: string;
+            if (!quizDone && !this.userService.hasPokemon()) {
+                nextSceneKey = await this.addInjectableSceneIfNotExists(
+                    Scenes.PersonalityQuiz,
+                    PersonalityQuizScene,
+                );
+            } else if (owesIntro) {
+                // Quiz done, cold open not: a first run that closed the tab on
+                // the beach goes back to the beach, not past it.
+                nextSceneKey = await this.addInjectableSceneIfNotExists(
+                    Scenes.BeachIntro,
+                    BeachIntroScene,
+                );
+            } else if (atHome) {
+                // District exits and party follow handoffs expect the square registered.
+                await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+                if (!owned()) return;
+                nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+            } else {
+                nextSceneKey = await this.addInjectableSceneIfNotExists(Scenes.HubWorld, HubWorldScene);
+            }
 
-        this.transitionToKey(nextSceneKey, nextSceneKey === Scenes.HubWorld ? { from: 'plaza' } : {});
+            if (!owned()) return;
+            this.transitionToKey(nextSceneKey, nextSceneKey === Scenes.HubWorld ? { from: 'plaza' } : {});
+        } finally {
+            events.off('shutdown', retire); events.off('destroy', retire);
+            if (this.playAttempt === attempt) this.playAttempt = undefined;
+        }
     }
 }

@@ -56,13 +56,13 @@ function setup(price = 0, canPay = true, locale?: object) {
 }
 
 describe('the terrain picker home zones', () => {
-    it('lists the seven camps followed by the fourteen home zones, Safari first', () => {
+    it('lists the seven camps followed by the twenty home zones, Safari first', () => {
         const { component } = setup();
         const rows = component.rows();
         expect(rows.slice(0, 7).map(row => row.id)).toEqual(CAMPS.map(camp => camp.id));
         expect(rows.slice(7).map(row => row.id)).toEqual([...HOME_ZONE_IDS]);
         expect(rows.slice(7).map(row => row.id)).toEqual(HOME_ZONES.map(zone => zone.id));
-        expect(rows).toHaveLength(21);
+        expect(rows).toHaveLength(27);
         expect(rows.slice(0, 7).every(row => row.group === 'story.home.terrain.groups.camps')).toBe(true);
         expect(rows.slice(7).every(row => row.group === 'story.home.terrain.groups.zones')).toBe(true);
         expect(rows[7]).toMatchObject({
@@ -88,8 +88,8 @@ describe('the terrain picker home zones', () => {
         expect(component.notice()).toBe('story.home.terrain.too-poor');
     });
 
-    it('keeps all twenty-one rows one cursor list, positioned absolutely', async () => {
-        // The picker grew from eight rows to twenty-one: still ONE list with
+    it('keeps all twenty-seven rows one cursor list, positioned absolutely', async () => {
+        // The picker grew from eight rows to twenty-seven: still ONE list with
         // a measured window, so the rows a screen reader hears are numbered
         // out of the whole set and the active row is the one tab stop.
         setup();
@@ -113,7 +113,7 @@ describe('the terrain picker home zones', () => {
         for (const row of rows) expect(row.getAttribute('aria-setsize')).toBe(String(TERRAINS.length));
         const last = rows.find(row => row.getAttribute('aria-posinset') === String(TERRAINS.length));
         expect(last?.querySelector('.card-name')?.textContent?.trim())
-            .toBe('story.home.terrain.turtleshell-pond.name');
+            .toBe('story.home.terrain.magnetic-quarry.name');
         const stops = rows.map(row => row.querySelector('button')!).filter(button => button.tabIndex === 0);
         expect(stops).toEqual([last!.querySelector('button')]);
     });

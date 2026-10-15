@@ -1,3 +1,10 @@
+import { signal } from '@angular/core';
+import { addRxPlugin, createRxDatabase, randomToken } from 'rxdb';
+import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
+import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
+import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
+import { saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId } from '../database/database.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
 import { TestBed } from '@angular/core/testing';
 import { from } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -621,5 +628,110 @@ describe('SaveService.awardRp — tier prizes ride the ledger', () => {
         await h.grants.grant({ id: 'rank:2:reviver_seed', itemId: 'reviver_seed', qty: 2 });
 
         expect(bagOf(h)).toEqual([{ itemId: 'reviver_seed', qty: 2 }]);
+    });
+});
+
+
+describe('skip-owned grants across actual background session rejection', () => {
+    addRxPlugin(RxDBMigrationSchemaPlugin);
+
+    it.each(['decline', 'delivery'] as const)('keeps an owed grant queued after refresh401 retires a held %s', async action => {
+        let rejectRefresh!: (response: Response) => void;
+        const refresh = new Promise<Response>(resolve => { rejectRefresh = resolve; });
+        const fetchMock = vi.fn(() => refresh);
+        vi.stubGlobal('fetch', fetchMock);
+        localStorage.setItem('pmd-auth-tokens', JSON.stringify({
+            accessToken: 'header.' + btoa(JSON.stringify({ exp: 1 })) + '.signature',
+            refreshToken: 'local-test-refresh',
+        }));
+        const database = await createRxDatabase({
+            name: 'skip_session_' + randomToken(10),
+            storage: wrappedValidateAjvStorage({ storage: getRxStorageMemory() }),
+            multiInstance: false,
+        });
+        try {
+            await database.addCollections(saveCollections({ info: () => {} }));
+            const db = Object.assign(Object.create(DatabaseService.prototype), {
+                database, ready: Promise.resolve(), saveEpoch: signal(0), saveOperations: Promise.resolve(),
+            }) as DatabaseService;
+            const id = tutorialSkipGrantId('ac32da03-cc66-4d8c-8f93-8820b31bfd64', 'oran_berry');
+            let armed = false;
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({ providers: [
+                { provide: DatabaseService, useValue: db },
+                { provide: DialogService, useValue: { open: () => {
+                    armed = true;
+                    return { closed: from(Promise.resolve({ declined: [id] })) };
+                } } },
+            ] });
+            const auth = TestBed.inject(PmdAuthService), epoch = auth.accountVersion;
+            expect(auth.isSignedIn()).toBe(true);
+            expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/refresh$/), expect.any(Object));
+            const save = TestBed.inject(SaveService), store = TestBed.inject(PendingGrantStore);
+            const grants = TestBed.inject(ItemGrantService);
+            await save.setStoryFlag(tutorialSkipCompletedFlag('ac32da03-cc66-4d8c-8f93-8820b31bfd64'));
+            const collections = await db.collections();
+            await collections.pmdPendingGrants.insert({
+                id, itemId: 'oran_berry', qty: 2, status: 'queued',
+                createdAt: new Date().toISOString(), source: 'loot',
+            });
+            let release!: () => void, entered!: () => void;
+            const held = new Promise<void>(resolve => { release = resolve; });
+            const waiting = new Promise<void>(resolve => { entered = resolve; });
+            const read = db.tutorialSkipGrantDeliverable.bind(db);
+            vi.spyOn(db, 'tutorialSkipGrantDeliverable').mockImplementation(async key => {
+                const allowed = await read(key);
+                if (key === id && (action === 'delivery' || armed)) {
+                    armed = false;
+                    entered();
+                    await held;
+                }
+                return allowed;
+            });
+            if (action === 'decline') {
+                await save.setBag(Array.from({ length: await save.getBagCap() }, (_, i) => ({ itemId: 'session_filler_' + i, qty: 1 })));
+                await save.bankToStorage('reviver_seed', 64);
+            }
+            const oldOperation = action === 'decline'
+                ? grants['resolveHomeless']()
+                : grants.grant({ id, itemId: 'oran_berry', qty: 2 });
+            await waiting;
+            rejectRefresh(new Response(null, { status: 401 }));
+            await auth.sessionReady;
+            expect(auth.isSignedIn()).toBe(false);
+            expect(auth.accountVersion, 'background rejection does not advance explicit account intent').toBe(epoch);
+            // A new guest request starts while the retired signed-in read is
+            // STILL held. It must not inherit that owner's in-flight promise.
+            let freshOperation: ReturnType<ItemGrantService['grant']> | undefined;
+            try {
+                if (action === 'delivery') {
+                    freshOperation = grants.grant({ id, itemId: 'oran_berry', qty: 2 });
+                    expect(freshOperation).not.toBe(oldOperation);
+                }
+            } finally {
+                // The negative control must release real storage work too.
+                release();
+            }
+            const oldResult = await oldOperation;
+            if (action === 'delivery') {
+                expect(oldResult).toBe('pending');
+                expect(await freshOperation).toBe('bag');
+            } else {
+                expect((await store.get(id))?.status).toBe('queued');
+                expect((await save.getBag()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
+                expect((await save.getStorage()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
+                await save.removeFromBag('session_filler_0');
+                expect(await grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('bag');
+            }
+            expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
+            expect(await grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('already-granted');
+            expect((await save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
+        } finally {
+            rejectRefresh(new Response(null, { status: 401 }));
+            await database.remove();
+            TestBed.resetTestingModule();
+            vi.unstubAllGlobals();
+            localStorage.clear();
+        }
     });
 });

@@ -175,6 +175,13 @@ export interface FurnitureDef extends ObjectConfig {
      */
     boxTop?: number;
     /**
+     * Optional leading native SOURCE rows excluded only from the 3D box top.
+     * Declared from accepted source measurements, never inferred at runtime.
+     * Applied only after loaded pixels prove every skipped alpha byte is zero;
+     * no source crop, 2D draw, cut, footprint or standing-height change.
+     */
+    boxTopSourceInset?: number;
+    /**
      * Opaque blanket crop in SOURCE pixels, inserted before this source row
      * to extend the rot-0 top face onto its saved floor. Original pixels
      * retain their scale/aspect; headboard and footboard are never stretched.

@@ -1,3 +1,4 @@
+import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -45,6 +46,7 @@ function render(
     onCarpet = false,
     party: { leader?: unknown; allies?: unknown[]; downed?: Body[] } = {},
     inventory: InventoryItem[] = [{ itemKey, count: 2 }],
+    tutorialSkip = { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) },
 ) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
@@ -53,6 +55,7 @@ function render(
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
+            { provide: TutorialSkipControlsService, useValue: tutorialSkip },
             { provide: DungeonTurnStore, useValue: {
                 inventory: signal(inventory),
                 // The Items/Throw titles' counter; its live wiring is the bag spec's
@@ -580,5 +583,16 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         expect(view.submitAction).toHaveBeenCalledWith({
             type: 'useItem', itemKey: 'reviver_seed', targetPeerId: 'peer-7',
         });
+    });
+});
+
+
+describe('tutorial-only ground menu skip', () => {
+    it('adds one terminal row only while eligible and requests through the shared owner', () => {
+        const eligible = signal(true), request = vi.fn(async () => undefined);
+        const view = render('oran-berry', false, {}, undefined, { eligible, busy: () => false, request });
+        view.key('Escape'); view.key('Escape');
+        view.click('story.tutorial.skip.label');
+        expect(request).toHaveBeenCalledOnce();
     });
 });

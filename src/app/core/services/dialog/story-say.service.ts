@@ -1,3 +1,4 @@
+import type { TutorialSkipAction } from '../tutorial-skip/tutorial-skip-controls.service';
 import { Injectable, inject } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
@@ -15,6 +16,7 @@ export interface StorySayConfig {
     /** Cutscene dialogue is not dismissable; incidental flavour is. */
     disableClose?: boolean;
     backdropClass?: string;
+    tutorialSkip?: TutorialSkipAction;
 }
 
 /**
@@ -59,9 +61,18 @@ export interface StorySayConfig {
  * scheduled at all. Release re-arms it, so a held passage that ends still
  * hands the next staging beat a clear screen.
  */
-@Injectable({ providedIn: 'root' })
-export class StorySayService {
-    private readonly dialogService = inject(DialogService);
+export interface StorySaySession {
+    say(lines: (string | StoryLine)[], config?: StorySayConfig): Promise<StoryTextResult>;
+    hold<T>(work: () => Promise<T>): Promise<T>;
+    currentSpeaker(): StorySpeaker | null;
+    close(): void;
+    retire(): void;
+}
+
+class StorySayChannel implements StorySaySession {
+    constructor(protected readonly dialogService: DialogService, private readonly action?: TutorialSkipAction) {}
+    private retired = false;
+    private readonly oneShots = new Set<DialogRef<StoryTextResult, StoryTextDialogComponent>>();
 
     private ref: DialogRef<StoryTextResult, StoryTextDialogComponent> | null = null;
     private box: StoryTextDialogComponent | null = null;
@@ -79,6 +90,8 @@ export class StorySayService {
         lines: (string | StoryLine)[],
         config: StorySayConfig = {},
     ): Promise<StoryTextResult> {
+        if (this.retired) throw new Error('Story owner retired');
+        config = { ...config, tutorialSkip: config.tutorialSkip ?? this.action };
         this.cancelScheduledClose();
         if (this.box && !this.box.idle()) {
             // A second batch arriving while the first is still being READ is
@@ -114,6 +127,7 @@ export class StorySayService {
      * for the rest of the scene.
      */
     async hold<T>(work: () => Promise<T>): Promise<T> {
+        if (this.retired) throw new Error('Story owner retired');
         this.holds++;
         this.cancelScheduledClose();
         try {
@@ -136,12 +150,13 @@ export class StorySayService {
             StoryTextData,
             StoryTextResult
         >(StoryTextDialogComponent, {
-            data: { lines },
+            data: { ...{ lines, tutorialSkip: config.tutorialSkip } },
             disableClose: config.disableClose,
             backdropClass: config.backdropClass,
         });
-        const picks = await firstValueFrom(ref.closed);
-        return picks ?? {};
+        this.oneShots.add(ref);
+        try { return (await firstValueFrom(ref.closed)) ?? {}; }
+        finally { this.oneShots.delete(ref); }
     }
 
     /**
@@ -161,11 +176,20 @@ export class StorySayService {
         ref?.close(undefined);
     }
 
+    /** Retire this channel only, including stacked one-shot boxes. */
+    retire(): void {
+        this.retired = true;
+        this.close();
+        for (const ref of this.oneShots) ref.close(undefined);
+        this.oneShots.clear();
+    }
+
     private reusable(config: StorySayConfig): boolean {
         return (
             this.box !== null &&
             this.openedWith.disableClose === config.disableClose &&
-            this.openedWith.backdropClass === config.backdropClass
+            this.openedWith.backdropClass === config.backdropClass &&
+            this.openedWith.tutorialSkip === config.tutorialSkip
         );
     }
 
@@ -180,7 +204,7 @@ export class StorySayService {
             StoryTextData,
             StoryTextResult
         >(StoryTextDialogComponent, {
-            data: { lines, managed: true },
+            data: { ...{ lines, managed: true, tutorialSkip: config.tutorialSkip } },
             disableClose: config.disableClose,
             backdropClass: config.backdropClass,
         });
@@ -197,7 +221,7 @@ export class StorySayService {
 
     private scheduleClose(): void {
         this.cancelScheduledClose();
-        if (this.holds > 0) return;
+        if (this.retired || this.holds > 0) return;
         const ref = this.ref;
         if (!ref) return;
         // A batch resolving is not proof that the box this service owns is
@@ -224,5 +248,15 @@ export class StorySayService {
         this.ref = null;
         this.box = null;
         this.openedWith = {};
+    }
+}
+
+/** Default callers keep their shared channel; participating tutorials receive
+ * a separate ref/hold lifetime so retirement never closes another story. */
+@Injectable({ providedIn: 'root' })
+export class StorySayService extends StorySayChannel {
+    constructor() { super(inject(DialogService)); }
+    createSession(action?: TutorialSkipAction): StorySaySession {
+        return new StorySayChannel(this.dialogService, action);
     }
 }

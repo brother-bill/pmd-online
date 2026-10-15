@@ -56,6 +56,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private bufferedActionCheck?: (action: EntityAction) => LogLine | null;
     /** True between a waitForAction call and its resolution. */
     private promptActive = false;
+    private promptHold?: object;
     /** The engine of the open prompt: where a refused step's line goes. */
     private promptEngine?: TurnEngineContext;
     /** One refused-step line per prompt, however long the key is held. */
@@ -224,6 +225,21 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return this.promptActive;
     }
 
+    /** Reversibly hold this exact open prompt while a scene admits a durable
+     * settlement. Keeps its resolver/subscriptions, so refused admission resumes
+     * the same turn; a floor/input lock invalidates the old release. */
+    holdPrompt(): (() => void) | undefined {
+        if (!this.promptActive || this.promptHold) return undefined;
+        const token = this.promptHold = {};
+        const locked = this.player.turnLocked;
+        this.player.turnLocked = true;
+        return () => {
+            if (this.promptHold !== token) return;
+            this.promptHold = undefined;
+            if (this.promptActive) this.player.turnLocked = locked;
+        };
+    }
+
     /**
      * Will an action submitted RIGHT NOW reach the round loop?
      *
@@ -319,6 +335,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
         return new Promise<EntityAction>(resolve => {
             // Called when the player decides (immediately on key press)
             const onDecided = (action: EntityAction) => {
+                if (this.promptHold) return;
                 // In speed sub-rounds, only accept movement or wait
                 if (movementOnly && action.type !== 'move' && action.type !== 'wait') {
                     return;
@@ -349,6 +366,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
             // Called for menu actions
             const onMenuAction = (picked: EntityAction) => {
+                if (this.promptHold) return;
                 // Nothing would answer this swing (doc 55 §4.4): the pick is
                 // dropped and the prompt stays open for the next one.
                 if (picked.type === 'attack' && this.swingGate?.() === 'refuse') return;
@@ -396,6 +414,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // this wait as a synthetic no-op turn (no animation, never
             // mirrored as our own action)
             this.externalWaitResolve = () => {
+                if (this.promptHold) return;
                 this.actionSub?.unsubscribe();
                 this.actionSub = undefined;
                 this.player.onTurnActionDecided = undefined;
@@ -417,7 +436,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
      * the player is mid-action (the engine queues the tick instead).
      */
     tickIdleWait(): boolean {
-        if (!this.externalWaitResolve) return false;
+        if (!this.externalWaitResolve || this.promptHold) return false;
         this.externalWaitResolve();
         return true;
     }
@@ -542,6 +561,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
 
     /** Lock all player input and clear pending action callbacks */
     lockInput(): void {
+        const held = !!this.promptHold;
+        this.promptHold = undefined;
+        // Teardown must still wake an engine awaiting this held prompt.
+        // halt() has already stopped the loop; this does not spend a turn.
+        if (held) this.externalWaitResolve?.();
         this.player.turnLocked = true;
         this.externalWaitResolve = undefined;
         this.promptActive = false;
