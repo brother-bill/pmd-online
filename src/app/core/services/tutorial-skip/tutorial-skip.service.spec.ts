@@ -28,7 +28,7 @@ const manifest = (patch: Partial<TutorialSkipSettlement> = {}): TutorialSkipSett
 function deferred() { let resolve!: () => void; const promise = new Promise<void>(r => { resolve = r; }); return { promise, resolve }; }
 async function harness() {
     const name = `skip_core_${randomToken(10)}`;
-    const auth = { accountVersion: 0 };
+    const auth = { accountVersion: 0, isSignedIn: signal(false) };
     const dialog = { open: vi.fn() };
     async function boot() {
         opened = await createRxDatabase({ name, storage, multiInstance: false });
@@ -371,6 +371,29 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         await h.save.removeFromBag('filler_0');
         expect(await h.grants.grant({ id, itemId: 'oran_berry', qty: 2 })).toBe('bag');
         expect((await h.save.getBag()).find(row => row.itemId === 'oran_berry')?.qty).toBe(2);
+    });
+
+    it('checks the initiating scene predicate at queued durable admission without tying admitted recovery to that scene', async () => {
+        const h = await harness(), gate = deferred(), entered = deferred();
+        const block = h.db.withSaveMutation(h.db.saveGeneration, () => true, async () => { entered.resolve(); await gate.promise; });
+        await entered.promise; let visiting = true;
+        const skipped = h.core.begin(manifest(), () => visiting);
+        visiting = false; gate.resolve(); await block;
+        expect(await skipped).toBe(false); expect(await h.db.getTutorialSkipSettlement()).toBeNull();
+        visiting = true;
+        expect(await h.core.begin(manifest(), () => visiting, () => { visiting = false; })).toBe(true);
+        expect(await h.save.getStoryFlag('tutorial-skipped')).toBe(true);
+    });
+    it('background session rejection without an accountVersion change retires a held core recovery', async () => {
+        const h = await harness(), value = manifest(), gate = deferred(), entered = deferred();
+        h.auth.isSignedIn.set(true); await h.db.beginTutorialSkipSettlement(value);
+        const read = h.db.getTutorialSkipSettlement.bind(h.db); let first = true;
+        vi.spyOn(h.db, 'getTutorialSkipSettlement').mockImplementation(async () => {
+            const pending = await read(); if (first) { first = false; entered.resolve(); await gate.promise; } return pending;
+        });
+        const recovering = h.core.recoverPending(); await entered.promise;
+        h.auth.isSignedIn.set(false); gate.resolve(); expect(await recovering).toBe(false);
+        expect((await h.save.getProfile()).money).toBe(100); expect(await h.save.getBag()).toEqual([]);
     });
 
 });

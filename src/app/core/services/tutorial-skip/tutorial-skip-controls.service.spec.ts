@@ -1,0 +1,93 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import Phaser from 'phaser';
+import { TranslationService } from '@singularity/ngx-utils';
+import { TutorialSkipControlsService, type TutorialSkipRegistration } from './tutorial-skip-controls.service';
+import { TutorialSkipService } from './tutorial-skip.service';
+import { DatabaseService } from '../database/database.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { DialogService } from '../dialog/dialog.service';
+
+function deferred() { let resolve!: (value: boolean) => void; const promise = new Promise<boolean>(r => { resolve = r; }); return { promise, resolve }; }
+function setup() {
+    const answer = new Subject<boolean>();
+    const account = signal(0), session = signal(true), generation = signal(0);
+    const auth = { get accountVersion() { return account(); }, isSignedIn: session };
+    const ref = { closed: answer.asObservable(), close: vi.fn((value = false) => { answer.next(value); answer.complete(); }) };
+    const open = vi.fn((_component: unknown, _config: unknown, _options: unknown) => ref);
+    const begin = vi.fn(async (_value: unknown, active: () => boolean, admitted: () => void) => {
+        if (!active()) return false; admitted(); return true;
+    });
+    const core = { begin, recoverPending: vi.fn(async () => true) };
+    TestBed.configureTestingModule({ providers: [
+        { provide: PmdAuthService, useValue: auth }, { provide: DatabaseService, useValue: { get saveGeneration() { return generation(); } } },
+        { provide: DialogService, useValue: { open } }, { provide: TutorialSkipService, useValue: core },
+        { provide: TranslationService, useValue: { instant: (key: string) => key } },
+    ] });
+    const service = TestBed.inject(TutorialSkipControlsService);
+    const events = new Phaser.Events.EventEmitter();
+    let current = true;
+    const owner: TutorialSkipRegistration = {
+        scene: { events } as Phaser.Scene, isActive: () => current, eligible: () => true,
+        admit: vi.fn(() => true), capture: vi.fn(() => ({ id: crypto.randomUUID(), money: 0, goods: [], members: [] })),
+        retire: vi.fn(), restore: vi.fn(), routeHome: vi.fn(async () => {}),
+    };
+    return { service, owner, ref, open, begin, core, events, account, session, generation, end: () => { current = false; } };
+}
+afterEach(() => TestBed.resetTestingModule());
+
+describe('owned tutorial skip controls', () => {
+    it('injects into ordinary menus without instantiating save/auth/dialog producers', () => {
+        TestBed.configureTestingModule({});
+        const controls = TestBed.inject(TutorialSkipControlsService);
+        expect(controls.eligible()).toBe(false); expect(controls.busy()).toBe(false);
+    });
+    it('uses the real confirm contract with cancel default and does nothing on cancellation', async () => {
+        const h = setup(); h.service.register(h.owner); h.service.openMenu();
+        expect(h.service.menuOpen()).toBe(true);
+        const request = h.service.request(); expect(h.service.busy()).toBe(true);
+        expect(h.open.mock.calls[0][1]).toMatchObject({ role: 'alertdialog', restoreFocus: false, data: { defaultTo: 'cancel' } });
+        expect(h.open.mock.calls[0][2]).toEqual({ prompt: true });
+        h.ref.close(false); await request;
+        expect(h.owner.admit).not.toHaveBeenCalled(); expect(h.begin).not.toHaveBeenCalled(); expect(h.owner.retire).not.toHaveBeenCalled();
+        expect(h.service.busy()).toBe(false);
+    });
+    it('joins repeated confirmation, retires only after durable admission and stays busy until completion', async () => {
+        const h = setup(), gate = deferred(); h.service.register(h.owner);
+        h.begin.mockImplementation(async (_value, active, admitted) => { expect(active()).toBe(true); admitted(); return gate.promise; });
+        const request = h.service.request(); expect(h.service.request()).toBe(request);
+        h.ref.close(true); await Promise.resolve(); await Promise.resolve();
+        expect(h.owner.retire).toHaveBeenCalledTimes(1); expect(h.service.busy()).toBe(true);
+        gate.resolve(true); await request;
+        expect(h.owner.routeHome).toHaveBeenCalledTimes(1); expect(h.owner.restore).not.toHaveBeenCalled();
+    });
+    it('restores only pre-admission failure, while durable failure retries without new capture or warning', async () => {
+        const h = setup(); h.service.register(h.owner);
+        h.begin.mockImplementation(async (_value, _active, admitted) => { admitted(); return false; });
+        const request = h.service.request(); h.ref.close(true); await request;
+        expect(h.service.failed()).toBe(true); expect(h.owner.restore).not.toHaveBeenCalled();
+        await h.service.request(); expect(h.core.recoverPending).toHaveBeenCalledTimes(1);
+        expect(h.open).toHaveBeenCalledTimes(1); expect(h.owner.capture).toHaveBeenCalledTimes(1); expect(h.owner.routeHome).toHaveBeenCalledTimes(1);
+    });
+    it.each(['shutdown', 'destroy'])('closes only its owned warning on %s without admitting old work', async event => {
+        const h = setup(); h.service.register(h.owner);
+        const request = h.service.request(); h.events.emit(event); await request;
+        expect(h.ref.close).toHaveBeenCalledWith(false); expect(h.begin).not.toHaveBeenCalled();
+        expect(h.service.eligible()).toBe(false);
+    });
+    it('reacts to background session rejection without an accountVersion change', async () => {
+        const h = setup(); h.service.register(h.owner); TestBed.tick();
+        const request = h.service.request(); h.session.set(false); TestBed.tick(); await request;
+        expect(h.account()).toBe(0); expect(h.ref.close).toHaveBeenCalledWith(false); expect(h.begin).not.toHaveBeenCalled();
+    });
+    it('old finally cannot clear a replacement registration or route it home', async () => {
+        const h = setup(), gate = deferred(); h.service.register(h.owner);
+        h.begin.mockImplementation(async (_value, _active, admitted) => { admitted(); return gate.promise; });
+        const request = h.service.request(); h.ref.close(true); await Promise.resolve(); await Promise.resolve();
+        const next = { ...h.owner, scene: { events: new Phaser.Events.EventEmitter() } as Phaser.Scene, routeHome: vi.fn(async () => {}) };
+        h.service.register(next); h.service.openMenu(); gate.resolve(true); await request;
+        expect(h.service.eligible()).toBe(true); expect(h.service.menuOpen()).toBe(true);
+        expect(h.owner.routeHome).not.toHaveBeenCalled(); expect(next.routeHome).not.toHaveBeenCalled();
+    });
+});

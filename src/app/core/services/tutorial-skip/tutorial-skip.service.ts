@@ -18,25 +18,26 @@ export class TutorialSkipService {
 
     /** Caller captures a fresh UUID once per actual skip, never from a seed.
      * Admission is durable BEFORE the first goods or story mutation. */
-    async begin(input: TutorialSkipSettlement): Promise<boolean> {
+    async begin(input: TutorialSkipSettlement, callerActive: () => boolean = () => true, onAdmitted: () => void = () => {}): Promise<boolean> {
         const value = TutorialSkipSettlementSchema.parse(input);
         if (value.goods.some(row => row.destination !== undefined)) throw new Error('Recovery chooses item destinations');
-        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
-        const active = () => this.auth.accountVersion === account;
-        const admitted = await this.db.withSaveMutation(generation, active, async owned => {
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const active = () => this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
+        const admitted = await this.db.withSaveMutation(generation, () => active() && callerActive(), async owned => {
             const profile = await this.save.getProfile();
             if (!owned() || profile.storyFlags['tutorial-child-found'] || profile.storyFlags['tutorial-reward-paid']) return false;
             if (profile.storyFlags[tutorialSkipCompletedFlag(value.id)] ||
                 (value.runInstanceId && profile.storyFlags[tutorialSkipInstanceFlag(value.runInstanceId)])) return false;
             return this.db.beginTutorialSkipSettlement(value, owned);
         });
+        if (admitted) onAdmitted();
         if (!admitted || !active() || this.db.saveGeneration !== generation) return false;
         return this.recoverPending();
     }
 
     async recoverPending(): Promise<boolean> {
-        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
-        const active = () => this.db.saveGeneration === generation && this.auth.accountVersion === account;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const active = () => this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
         const pending = await this.db.getTutorialSkipSettlement();
         if (!active()) return false;
         if (!pending) return true;
