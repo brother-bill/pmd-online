@@ -136,7 +136,7 @@ describe('HomeService (doc 22 §6.2)', () => {
         expect(PmdHomeSchema.shape.terrain.parse(sent.layout.terrain)).toBe(terrain);
 
         auth.token = null;
-        fetchSpy.mockResolvedValue(jsonResponse({ layout: sent.layout }));
+        fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: sent.layout }));
         expect((await service.fetchHome('42'))?.terrain).toBe(terrain);
     });
 
