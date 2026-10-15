@@ -1,3 +1,4 @@
+import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
@@ -2684,6 +2685,10 @@ export class TestApiService {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+            dungeonNativeStage: () => dungeonStageSnapshot(
+                this.scenes.getCurrentScene()?.scene.key === 'DungeonScene' ? this.scenes.getCurrentScene() ?? null : null,
+                isDevMode() || environment.debugHooks,
+            ),
             /**
              * The main camera's running effects: `fading` from a `fadeIn` /
              * `fadeOut` until it completes. Every arrival fades in from black
