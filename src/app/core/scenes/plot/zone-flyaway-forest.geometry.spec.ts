@@ -14,7 +14,7 @@ import { blockedYardCells, houseArtBox, houseSolidBox, yardOrigin } from './base
 
 // Only the lower TOP terrace of the main stump is ground. Neither ladder is
 // a second-level transition; the upper stump and detached stumps stay closed.
-const fixture: ObstacleFixture = FIXTURE;
+const fixture = FIXTURE as ObstacleFixture;
 const data = readDistrictMap(MAP);
 function marker(name: string): MapPoint {
     const station = fixture.stations?.find(candidate => candidate.name === name);
