@@ -1,3 +1,5 @@
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { DatabaseService } from '../../services/database/database.service';
 import { GROUND_TIMBER } from './district-ground-surfaces';
 import { loadGroundSurfaceTimber } from './district-ground-surfaces-renderer';
 import { readGroundSurfaces } from './district-ground-surfaces';
@@ -197,6 +199,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly dialogService = inject(DialogService);
     protected readonly storySay = inject(StorySayService);
     protected readonly save = inject(SaveService);
+    private readonly interactionDb = inject(DatabaseService);
+    private readonly interactionAuth = inject(PmdAuthService);
+    private interactableOwner?: object;
     private readonly rosterIdentity = inject(RosterIdentityService);
     protected readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
@@ -1407,11 +1412,26 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * inside the runner, so the debug path cannot open one over a dialog.
      */
     protected interactWith(key: string): Promise<boolean> {
-        return runInteractable(this.interactables, key, this.interactableHost());
+        return runInteractable(this.interactables, key, this.interactableHost(key));
     }
 
-    private interactableHost(): InteractableHost {
+    private interactableHost(key: string): InteractableHost {
+        const visit = this.debugLifecycleVisit;
+        const registry = this.interactables;
+        const generation = this.interactionDb.saveGeneration;
+        const account = this.interactionAuth.accountVersion;
+        const token = {};
+        const body = registry.bodyOf(key);
+        const currentVisit = () => this.scene.isActive() && this.debugLifecycleVisit === visit &&
+            this.interactables === registry && this.interactableOwner === token;
+        const current = () => currentVisit() && this.interactionDb.saveGeneration === generation &&
+            this.interactionAuth.accountVersion === account && registry.bodyOf(key) === body && (!body || body.sprite.active);
         return {
+            ownsInteraction: () => currentVisit,
+            ownsResult: () => current,
+            recordChoice: async (id, value, owned) =>
+                (await this.interactionDb.withSaveMutation(generation, owned,
+                    saveOwned => this.storyState.setChoiceOwned(id, value, () => owned() && saveOwned()))) === true,
             blocked: () => this.dialogBusy || this.cutsceneActive || this.isUiCaptured(),
             hasStation: key =>
                 this.stationPoints.has(key) ||
@@ -1419,12 +1439,39 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             openStation: key => this.openStation(key),
             day: () => this.interactableClock.gameDay(),
             setBusy: busy => {
+                if (busy) this.interactableOwner = token;
+                if (this.interactableOwner !== token) return;
                 this.dialogBusy = busy;
+                if (!busy) this.interactableOwner = undefined;
             },
-            faceLeader: key => this.faceInteractableToLeader(key),
-            say: async (lineKey, talk) => {
+            faceLeader: key => {
+                const turnBack = this.faceInteractableToLeader(key);
+                return turnBack ? () => {
+                    if (currentVisit() && registry.bodyOf(key) === body) turnBack();
+                } : null;
+            },
+            say: async (lineKey, talk, firstTalk) => {
                 const speaker = talk.speaker;
-                await this.sayStory([
+                const line = (key: string): StoryLine => ({
+                    text: this.storyText(key),
+                    ...(speaker ? { speaker: { dexNo: speaker.dexNo,
+                        name: this.storyState.speciesName(speaker.species), emotion: speaker.emotion ?? 'Normal' } } : {}),
+                });
+                const choice = talk.choice;
+                if (choice && lineKey === choice.prompt) {
+                    if (firstTalk && choice.legacy) {
+                        const old = await this.storyState.getChoice(choice.legacy.id);
+                        if (!current()) return {};
+                        if (old === choice.legacy.is) {
+                            await this.sayStory([line(choice.legacy.line)]);
+                            if (!current()) return {};
+                        }
+                    }
+                    if (!current()) return {};
+                    return this.sayStory([{ ...line(lineKey), choice: { id: choice.id,
+                        options: choice.options.map(option => ({ key: option.key, label: this.storyText(option.label) })) } }]);
+                }
+                return this.sayStory([
                     {
                         text: this.storyText(lineKey),
                         ...(speaker
@@ -2251,6 +2298,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
+        this.interactableOwner = undefined;
         this.releaseViewportFit?.();
         this.releaseViewportFit = undefined;
         this.baseWorldZoom = undefined;

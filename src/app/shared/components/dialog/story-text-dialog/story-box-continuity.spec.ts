@@ -411,8 +411,8 @@ describe('consecutive story beats share one open box', () => {
 });
 
 /**
- * The awakening scene, after the "are you Anthony?" choice: a 400ms beat,
- * then the Partner's reply at `Angry`, the "!" over the hero, another beat,
+ * A held NPC passage after the "are you Anthony?" choice: a 400ms beat,
+ * then the NPC's reply at `Angry`, the "!" over the hero, another beat,
  * then their last line. Every one of those gaps is a macrotask, so the
  * scheduled close ran in each of them and the next line built a fresh
  * dialog — the reported portrait flicker around AKHTOOP.

@@ -685,22 +685,6 @@
                     "read": "Leer el Diario"
                 }
             },
-            "awakening": {
-                "anthony": "Oye. ¿Te llamas Anthony?",
-                "anthony-opt": {
-                    "yes": "Sí.",
-                    "no": "No."
-                },
-                "reply": {
-                    "yes": {
-                        "1": "AJJTUP.",
-                        "2": "Buena suerte."
-                    },
-                    "no": {
-                        "1": "Buena suerte."
-                    }
-                }
-            },
             "intro": {
                 "coldopen": {
                     "1": "Olas. Muy cerca.",
@@ -1252,6 +1236,20 @@
                 "cultivator-student-shiny": {
                     "1": "Azul es mi color, no mi título.",
                     "2": "Aprendo a estar quieto sin llamarlo iluminación."
+                },
+                "anthony-hater": {
+                    "1": "Oye. ¿Te llamas Anthony?",
+                    "1-opt": {
+                        "no": "No.",
+                        "yes": "Sí."
+                    },
+                    "reply": {
+                        "yes": "AJJTUP.",
+                        "no": "Buena suerte."
+                    },
+                    "2": "Quiero un día tranquilo sin ningún Anthony. Solo uno.",
+                    "3": "Aquí no decimos ese nombre. Anthony. …Mira lo que me has hecho hacer.",
+                    "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
                 }
             },
             "poi": {
