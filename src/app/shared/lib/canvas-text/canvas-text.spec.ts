@@ -4,10 +4,14 @@ import {
     RASTER_GRID_PX,
     WORLD_TEXT_VERTEX_ROUND_MODE,
     addCrispText,
+    addWorldText,
+    refreshWorldTextZoom,
+    worldTextRasterOf,
     textureScreenScale,
     textureScreenScaleY,
     worldTextRaster,
 } from './canvas-text';
+import { RENDER_SCALE_CHANGED } from './device-pixel-canvas';
 import { backingStoreFor } from './device-pixel-canvas';
 
 /**
@@ -243,5 +247,42 @@ describe('addCrispText — the corner-snapping Transformer', () => {
         const bare = sceneWith(undefined);
         addCrispText(bare.scene, 0, 0, 'C', {});
         expect(bare.label.setRenderNodeRole).not.toHaveBeenCalled();
+    });
+});
+
+
+describe('world labels follow the effective base zoom, not story camera frames', () => {
+    it('updates density and retains pulses, render-scale following and owned cleanup', () => {
+        const listeners = new Map<string, (...args: unknown[]) => void>();
+        const destroy: (() => void)[] = [];
+        const game = { events: { on: (event: string, fn: (...args: unknown[]) => void) => listeners.set(event, fn),
+            off: (event: string) => listeners.delete(event) } };
+        const label = { active: true, text: 'Whiscash Pond', style: { resolution: 0 }, scaleX: 1, scaleY: 1,
+            setText: vi.fn(),
+            setScale: vi.fn((x: number, y: number) => { label.scaleX = x; label.scaleY = y; return label; }),
+            setResolution: vi.fn((value: number) => { label.style.resolution = value; return label; }),
+            once: (_event: string, fn: () => void) => destroy.push(fn),
+        };
+        const scene = { game, add: { text: (_x: number, _y: number, _text: string, style: { resolution: number }) => {
+            label.style.resolution = style.resolution; return label;
+        } } };
+        const text = addWorldText(scene as never, 3, 0, 0, label.text, 8);
+        label.scaleX *= 1.25; label.scaleY *= 1.5;
+        refreshWorldTextZoom(text, 5, game);
+        const raster = worldTextRasterOf(text)!;
+        expect(label.style.resolution).toBe(3);
+        expect(label.scaleX / raster.scale).toBeCloseTo(1.25);
+        expect(label.scaleY / raster.scaleY).toBeCloseTo(1.5);
+        const calls = label.setScale.mock.calls.length;
+        refreshWorldTextZoom(text, 5, game);
+        expect(label.setScale).toHaveBeenCalledTimes(calls);
+        listeners.get(RENDER_SCALE_CHANGED)!({ x: 2, y: 2 });
+        expect(label.style.resolution).toBe(5); // current base 5, never stale authored 3
+        expect(label.scaleX / worldTextRasterOf(text)!.scale).toBeCloseTo(1.25);
+        label.active = false;
+        refreshWorldTextZoom(text, 3, game);
+        expect(label.style.resolution).toBe(5);
+        for (const fn of destroy) fn();
+        expect(listeners.size).toBe(0);
     });
 });
