@@ -38,7 +38,7 @@ function harness() {
         pokemonLoader: {}, scene: { isActive: () => true }, events: new EventEmitter(),
         trans: { instant: (key: string) => key },
         setStationSittersVisible: sitters, setPlayerVisible: visible, restoreCameraFollow: follow, sayStory: say,
-        stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(), clearInteractables: vi.fn(),
+        stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(), districtLabels: new Set(), clearInteractables: vi.fn(),
     });
     function replace() {
         visit.begin();

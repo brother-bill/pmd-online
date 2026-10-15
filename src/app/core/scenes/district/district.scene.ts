@@ -110,10 +110,12 @@ import {
     addWorldText,
     fadeCameraToBlack,
     followWithFixedZoom,
+    installDistrictViewportFit,
     keepLabelOnMap,
     monDepth,
     sortMonByFeet,
 } from './district-plumbing';
+import { refreshWorldTextZoom, gameOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { installDistrictPhysics } from './district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
@@ -259,6 +261,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected departing = false;
     /** Drops THIS visit's Tab-menu veto — identity-checked, see the service. */
     private releaseHubMenuGate?: () => void;
+    private releaseViewportFit?: () => void;
+    private baseWorldZoom?: number;
+    private readonly districtLabels = new Set<Phaser.GameObjects.Text>();
     /** Gives back `session.onRunStart` — identity-checked, see `claimRunStartSlot`. */
     private releaseRunStart?: () => void;
     /** This map's Follow / Stay prompt (doc 50 §7a.5), made on first use. */
@@ -605,7 +610,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 if (!alive()) return;
             }
 
-            this.cameras.main.setZoom(this.descriptor.zoom);
+            this.releaseViewportFit?.();
+            this.releaseViewportFit = undefined;
+            this.baseWorldZoom = this.descriptor.zoom;
+            this.cameras.main.setZoom(this.baseWorldZoom);
             this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
 
             const json = this.mapJson();
@@ -624,6 +632,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 debug: isDevMode(),
             });
             this.adoptMap(mounted);
+            if (this.descriptor.fitViewportWidth) {
+                this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, zoom => {
+                    this.baseWorldZoom = zoom;
+                    for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
+                });
+            }
             lighting?.mount(mounted.art);
             if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
             installDistrictPhysics(this);
@@ -654,7 +668,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
             this.player.face(mounted.facing);
             this.attachPlayerCollider();
-            followWithFixedZoom(this, this.player.sprite, this.descriptor.zoom, {
+            followWithFixedZoom(this, this.player.sprite, this.baseWorldZoom ?? this.descriptor.zoom, {
                 width: this.map.widthPx,
                 height: this.map.heightPx,
             });
@@ -2210,7 +2224,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         sizeWorldPx: number,
         overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
     ): Phaser.GameObjects.Text {
-        return addWorldText(this, this.descriptor.zoom, x, y, text, sizeWorldPx, overrides);
+        const label = addWorldText(this, this.baseWorldZoom ?? this.descriptor.zoom, x, y, text, sizeWorldPx, overrides);
+        if (this.descriptor.fitViewportWidth) {
+            this.districtLabels.add(label);
+            label.once('destroy', () => this.districtLabels.delete(label));
+        }
+        return label;
     }
 
     /**
@@ -2232,6 +2251,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
+        this.releaseViewportFit?.();
+        this.releaseViewportFit = undefined;
+        this.baseWorldZoom = undefined;
+        this.districtLabels.clear();
         this.lightingVisit.cancel();
         this.sceneStage?.destroyAll();
         this.sceneDirector?.clearStripes();

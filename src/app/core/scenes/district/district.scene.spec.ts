@@ -1,4 +1,5 @@
 import { DistrictScene } from './district.scene';
+import { worldTextRasterOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import SAFARI from '../../../../../public/maps/zone-safari.json';
@@ -36,6 +37,7 @@ import {
     districtPropDepth,
     monDepth,
     sortMonByFeet,
+    installDistrictViewportFit,
 } from './district-plumbing';
 import {
     SWAP_BODY_PX,
@@ -1106,5 +1108,75 @@ describe('DistrictScene adopts visit-owned support facts', () => {
         expect(Reflect.get(scene, 'map')).toBe(data);
         expect(read).toHaveBeenCalledWith(data);
         expect(Reflect.get(scene, 'map').activeGroundSurfaces).toBe(supports);
+    });
+});
+
+
+describe('South viewport fit owns the base world zoom (#2257)', () => {
+    function rig(width = 1920) {
+        const listeners = new Set<() => void>();
+        const camera = { width, zoom: 3, setZoom: vi.fn((zoom: number) => { camera.zoom = zoom; }) };
+        const scene = { cameras: { main: camera }, scale: {
+            on: vi.fn((_event: string, fn: () => void) => listeners.add(fn)),
+            off: vi.fn((_event: string, fn: () => void) => listeners.delete(fn)),
+        } };
+        return { scene, camera, listeners, resize: () => { for (const fn of listeners) fn(); } };
+    }
+
+    it('fits real South native width at desktop and portrait while retaining the authored minimum', () => {
+        const r = rig();
+        const changed = vi.fn();
+        const release = installDistrictViewportFit(r.scene as never, 3, 504, changed);
+        expect(r.camera.zoom).toBe(4);
+        expect(changed).toHaveBeenLastCalledWith(4);
+        r.camera.width = 2338;
+        r.resize();
+        expect(r.camera.zoom).toBe(5);
+        r.camera.width = 1080;
+        r.resize();
+        expect(r.camera.zoom).toBe(3);
+        release();
+    });
+
+    it('retains story zoom relative to the base, avoids frame-driven updates, and retires visits', () => {
+        const r = rig();
+        const changed = vi.fn();
+        const release = installDistrictViewportFit(r.scene as never, 3, 504, changed);
+        r.camera.zoom = 6; // a story camera at 1.5 × its fitted base
+        r.camera.width = 2338;
+        r.resize();
+        expect(r.camera.zoom).toBe(7.5);
+        expect(changed).toHaveBeenCalledTimes(2);
+        r.resize();
+        expect(changed).toHaveBeenCalledTimes(2);
+        release(); release();
+        r.camera.width = 1920;
+        r.resize();
+        expect(r.camera.zoom).toBe(7.5);
+        expect(r.listeners.size).toBe(0);
+        r.camera.zoom = 3;
+        const second = installDistrictViewportFit(r.scene as never, 3, 504, changed);
+        expect(r.camera.zoom).toBe(4);
+        second();
+    });
+
+    it('the actual district text method uses the fitted base even during a story zoom', () => {
+        let destroyed: (() => void) | undefined;
+        const label = { text: 'Whiscash Pond', active: true, style: {}, setText: vi.fn(),
+            setScale: vi.fn().mockReturnThis(), once: (_event: string, fn: () => void) => { destroyed = fn; } };
+        const labels = new Set();
+        const scene = { descriptor: SOUTH_DESCRIPTOR, baseWorldZoom: 5, districtLabels: labels,
+            cameras: { main: { zoom: 7.5 } }, add: { text: () => label } };
+        const result = Reflect.get(DistrictScene.prototype, 'addDistrictText').call(scene, 0, 0, label.text, 8);
+        expect(worldTextRasterOf(result)?.resolution).toBe(3); // base 5; story 7.5 would be 4
+        expect(labels.has(label)).toBe(true);
+        destroyed!();
+        expect(labels.size).toBe(0);
+    });
+
+    it('opts in only the Landing; all other descriptors retain their authored policy', () => {
+        expect(SOUTH_DESCRIPTOR.fitViewportWidth).toBe(true);
+        expect(HUB_DESCRIPTOR.fitViewportWidth).toBeUndefined();
+        expect(NORTH_DESCRIPTOR.fitViewportWidth).toBeUndefined();
     });
 });

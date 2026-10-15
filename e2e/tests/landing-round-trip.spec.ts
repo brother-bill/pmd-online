@@ -96,24 +96,67 @@ const TO_THE_OPENING: readonly Leg[] = [
 
 
 
+/** Actual canvas/camera geometry, plus a retained screenshot for visual review. */
+async function expectSouthViewportFit(page: Page, label: string): Promise<void> {
+    const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop()?.frame);
+    expect(frameBefore).toBeDefined();
+    let rendered: Buffer | undefined;
+    await expect(async () => {
+        expect(await currentScene(page)).toBe('DistrictSouthScene');
+        const camera = await page.evaluate(() => (window as any).__pmdTestApi.cameraBounds());
+        const zoom = await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom());
+        expect(camera.width).toBe(504);
+        const effects = await page.evaluate(() => (window as any).__pmdTestApi.cameraEffects());
+        expect(effects.fading).toBe(false);
+        // Input can be free while staging still holds camera alpha at zero.
+        expect(effects.alpha).toBe(1);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop()?.frame)).toBeGreaterThan(frameBefore!);
+        expect(zoom).toBe(Math.max(3, Math.ceil(camera.viewWidth / camera.width)));
+        expect(camera.width * zoom).toBeGreaterThanOrEqual(camera.viewWidth);
+        const canvas = await page.locator('#game-container > canvas').boundingBox();
+        const container = await page.locator('#game-container').boundingBox();
+        expect(canvas).not.toBeNull(); expect(container).not.toBeNull();
+        expect(canvas!.width).toBeCloseTo(container!.width, 0);
+        expect(canvas!.height).toBeCloseTo(container!.height, 0);
+        // Read actual compositor pixels, not a WebGL canvas between draws.
+        // Decode the screenshot into a detached scratch canvas: no product
+        // state, renderer tick or scene readiness is changed by this probe.
+        const shot = await page.locator('#game-container > canvas').screenshot();
+        const pixels = await page.evaluate(async encoded => {
+            const bytes = Uint8Array.from(atob(encoded), value => value.charCodeAt(0));
+            const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            try {
+                const sample = document.createElement('canvas');
+                sample.width = bitmap.width; sample.height = bitmap.height;
+                const context = sample.getContext('2d');
+                if (!context) throw new Error('Screenshot pixel reader unavailable');
+                context.drawImage(bitmap, 0, 0);
+                const data = context.getImageData(0, 0, sample.width, sample.height).data;
+                let painted = 0;
+                for (let offset = 0; offset < data.length; offset += 4) {
+                    if (data[offset + 3] && Math.max(data[offset], data[offset + 1], data[offset + 2]) > 32) painted++;
+                }
+                return { painted, total: sample.width * sample.height };
+            } finally { bitmap.close(); }
+        }, shot.toString('base64'));
+        // A visible native map occupies substantial canvas area; a black
+        // first frame, dark cleared canvas or stray sprite cannot satisfy it.
+        expect(pixels.painted).toBeGreaterThan(pixels.total / 4);
+        rendered = shot;
+    }).toPass({ timeout: 15_000 });
+    if (!rendered) throw new Error('No verified Landing frame captured');
+    await test.info().attach(`South rendered canvas ${label}`, { body: rendered, contentType: 'image/png' });
+    await test.info().attach(`South viewport ${label}`, { body: await page.screenshot(), contentType: 'image/png' });
+}
+
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
     test('square → south road → the pier → a cast → back up to spawn-south', async ({ game }) => {
-        // The quiz, two scene stagings and a painted map, off the CDN, on a
-        // runner that renders in software.
-        //
-        // Generous, and deliberately so — the same trade `turn-pacing-probe`
-        // makes. Every walk below is bounded by PROGRESS rather than by
-        // seconds (`helpers/walk.ts`, rule 2), so a contended host makes this
-        // spec slower rather than redder, and a blocked route still fails in
-        // a second or two with its trail. What the budget has to cover is
-        // therefore the honest worst case: a runner measured at
-        // `simSecondsPerSecond: 0.19` walks the same beach five times over,
-        // which is more than the 90s every other test now lives inside.
-        test.slow();
+        // Keep the round trip inside the standard 90-second case budget.
+        // Walking retains its progress bounds and blocked-route diagnostics.
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/south.png']);
 
@@ -160,8 +203,17 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
             expect(Math.abs(pos!.x - SPAWN_NORTH.x)).toBeLessThan(48);
             expect(Math.abs(pos!.y - SPAWN_NORTH.y)).toBeLessThan(48);
         }).toPass({ timeout: 30_000 });
-        // Districts render at zoom 3 (doc 32 §2).
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
+        await waitForPlayerControl(page, 30_000);
+        const originalViewport = page.viewportSize();
+        await expectSouthViewportFit(page, 'entry');
+        const beforeResize = await playerPos(page);
+        for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+            await page.setViewportSize(viewport);
+            await expectSouthViewportFit(page, `${viewport.width}x${viewport.height}`);
+            expect(await playerPos(page)).toEqual(beforeResize);
+        }
+        if (originalViewport) await page.setViewportSize(originalViewport);
+        await expectSouthViewportFit(page, 'restored');
 
         // The map's own anchors reached the scene — station points off
         // `south.json`, not the table's fallbacks.
@@ -215,6 +267,8 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
             expect(live.prompt).toBe('pond');
         }).toPass({ timeout: 15_000 });
 
+        await expectSouthViewportFit(page, 'Whiscash pier');
+
         // ── cast once ──────────────────────────────────────────────────────
         await page.keyboard.press('KeyE');
         await expect(page.locator('app-pond-overlay')).toBeVisible({ timeout: 30_000 });
@@ -255,5 +309,7 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
                 100,
             );
         }).toPass({ timeout: 30_000 });
+        await waitForPlayerControl(page, 30_000);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
     });
 });
