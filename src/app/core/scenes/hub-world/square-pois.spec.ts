@@ -12,6 +12,7 @@ import { getEmoteDef } from '../../../shared/config/emote-registry';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { TALK_TO_KEY, isInteractableKey, pickTalkLine } from '../district/district-interactables';
 import type { DistrictInteractable } from '../district/district-interactables';
+import { pickSpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { WALKER_FEET_DY } from '../district/district-plumbing';
 import { NORTH_STATIONS } from '../district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../district/landing-stations';
@@ -49,7 +50,8 @@ const STATIONS: PromptTarget[] = [
 ];
 
 const ROWS: DistrictInteractable[] = [
-    ...SQUARE_TOWNSFOLK.map(row => townsfolkInteractable(row)),
+    ...SQUARE_TOWNSFOLK.map(row => townsfolkInteractable(row, townsfolkLineSet(row,
+        conditions({ beats: new Set(['act1.guild-induction', 'act1.complete']) })))),
     ...SQUARE_POIS.map(poiInteractable),
 ];
 
@@ -101,7 +103,8 @@ function rowKeys(row: DistrictInteractable): string[] {
     const townsfolk = SQUARE_TOWNSFOLK.find(t => townsfolkInteractable(t).key === row.key);
     if (townsfolk?.response.kind === 'talk') keys.push(...townsfolk.response.sets.flatMap(set => set.lines));
     else if (row.response.kind === 'talk') keys.push(...row.response.lines);
-    return keys;
+    // The same speaker may reuse a pool in two progression sets.
+    return [...new Set(keys)];
 }
 
 /** The empty save's conditions, with whatever a case overrides. */
@@ -180,8 +183,12 @@ describe('square townsfolk and points of interest (#1887)', () => {
             }
         });
 
-        it('casts species nobody else in town plays', () => {
-            const species = SQUARE_TOWNSFOLK.map(row => row.species.toLowerCase());
+        it('keeps every unrelated neighbour distinct from the intentional cultivator group', () => {
+            const group = SQUARE_TOWNSFOLK.filter(row => row.id.startsWith('cultivator'));
+            expect(group.length).toBe(4);
+            expect(group.every(row => row.species === 'Psyduck')).toBe(true);
+            const species = SQUARE_TOWNSFOLK.filter(row => !row.id.startsWith('cultivator'))
+                .map(row => row.species.toLowerCase());
             expect(new Set(species).size).toBe(species.length);
             const taken = new Set(
                 [
@@ -237,10 +244,12 @@ describe('square townsfolk and points of interest (#1887)', () => {
             for (const row of SQUARE_TOWNSFOLK) {
                 if (row.response.kind !== 'talk') continue;
                 const sets = row.response.sets;
-                // Today every neighbour is always there. One who arrives only
-                // with the story (no fallback at all) is a content decision for
-                // the ticket that adds them, and loosens this line.
-                expect(sets.findIndex(set => !set.requires), row.id).toBe(sets.length - 1);
+                const fallback = sets.findIndex(set => !set.requires);
+                if (['cultivator-student-a', 'cultivator-student-b', 'cultivator-student-shiny'].includes(row.id)) {
+                    expect(fallback, row.id).toBe(-1);
+                    expect(townsfolkPresent(row, conditions()), row.id).toBe(false);
+                    expect(townsfolkPresent(row, conditions({ beats: new Set(['act1.complete']) })), row.id).toBe(true);
+                } else expect(fallback, row.id).toBe(sets.length - 1);
             }
         });
 
@@ -383,8 +392,8 @@ describe('square townsfolk and points of interest (#1887)', () => {
         it('offers every row somewhere a player can walk to', () => {
             const ground = offeredGround(ALL);
             for (const row of ROWS) {
-                // More than a sliver: the least today is Lotad, offered from
-                // the bridge's north half only (59 spots of the flood's 2px).
+                // Retain a real prompt area for all existing neighbours and
+                // the fully populated late-story group, not a single sliver.
                 expect(ground.get(row.key) ?? 0, row.key).toBeGreaterThanOrEqual(40);
                 const spot = REACH.promptSpot(row.key, ALL);
                 expect(spot, `${row.key} is never offered`).not.toBeNull();
@@ -457,4 +466,74 @@ describe('square townsfolk and points of interest (#1887)', () => {
             expect(after.get('tmshop')).toBe(before.get('tmshop'));
         });
     });
+});
+
+// The cultivator's group is intentional; progression uses the actual chatter
+// matcher, so neither missing cast nor a closed gate invents new residents.
+describe('cultivator Psyduck progression (#2010)', () => {
+    const group = () => SQUARE_TOWNSFOLK.filter(row => row.id.startsWith('cultivator'));
+    it('has one teacher, two midpoint students and one late shiny student', () => {
+        expect(group().map(row => row.id)).toEqual([
+            'cultivator', 'cultivator-student-a', 'cultivator-student-b', 'cultivator-student-shiny',
+        ]);
+        expect(group().every(row => row.species === 'Psyduck' && row.dexNo === 54)).toBe(true);
+    });
+    it('stands alone initially, gathers two students at induction, then a shiny group after Act 1', () => {
+        const count = (beats: string[]) => group().filter(row => townsfolkPresent(row, conditions({ beats: new Set(beats) }))).length;
+        expect(count([])).toBe(1);
+        expect(count(['act1.guild-induction'])).toBe(3);
+        expect(count(['act1.complete'])).toBe(4);
+        expect(count(['act1.guild-induction', 'act1.complete'])).toBe(4);
+        expect(group().filter(row => townsfolkPresent(row, null)).length).toBe(1);
+    });
+    it('cycles twelve cultivation aphorisms and changes to teaching after Act 1', () => {
+        const leader = group().find(row => row.id === 'cultivator');
+        expect(leader).toBeDefined();
+        const initial = townsfolkLineSet(leader!, conditions());
+        const middle = townsfolkLineSet(leader!, conditions({ beats: new Set(['act1.guild-induction']) }));
+        const final = townsfolkLineSet(leader!, conditions({ beats: new Set(['act1.complete']) }));
+        expect(initial?.lines.length).toBe(12);
+        expect(new Set(initial?.lines).size).toBe(12);
+        expect(middle?.lines).toEqual(initial?.lines);
+        expect(final?.lines.length).toBe(12);
+        expect(final?.lines).not.toEqual(initial?.lines);
+        expect([initial?.pick, middle?.pick, final?.pick]).toEqual(['cycle', 'cycle', 'cycle']);
+    });
+    it('uses the verified normal shiny coat, not the manifest’s mislabeled cutscene coat', () => {
+        const student = group().find(row => row.id === 'cultivator-student-shiny');
+        expect(student).toBeDefined();
+        const set = townsfolkLineSet(student!, conditions({ beats: new Set(['act1.complete']) }));
+        const coat = townsfolkLook(student!, set).variant;
+        expect(coat).toEqual({ shiny: true, variantId: '0000/0001' });
+        // Metadata copied from real0054 CDNmanifest2026-10-14. The named
+        // Cutscene variant's shiny flag must not override the selected coat.
+        expect(pickSpriteVariant([
+            { id: '0000', name: '0000', path: '0000', is_shiny: false },
+            { id: '0001', name: 'Cutscene', path: '0001', is_shiny: true },
+            { id: '0000/0001', name: 'Shiny', path: '0000_0001', is_shiny: true },
+        ], coat)?.id).toBe('0000/0001');
+        expect(townsfolkPresent(student!, conditions())).toBe(false);
+        const late = conditions({ beats: new Set(['act1.complete']) });
+        expect(group().filter(row => townsfolkLook(row, townsfolkLineSet(row, late)).variant.shiny)
+            .map(row => row.id)).toEqual(['cultivator-student-shiny']);
+    });
+});
+
+it('keeps the cultivation audience nearby and facing its teacher', () => {
+    const rows = SQUARE_TOWNSFOLK.filter(row => row.id.startsWith('cultivator'));
+    const teacher = rows.find(row => row.id === 'cultivator')!;
+    const facing = { up: [0, -1], 'up-right': [1, -1], right: [1, 0], 'down-right': [1, 1],
+        down: [0, 1], 'down-left': [-1, 1], left: [-1, 0], 'up-left': [-1, -1] };
+    for (const student of rows.filter(row => row !== teacher)) {
+        const dx = teacher.x - student.x, dy = teacher.y - student.y;
+        expect(Math.hypot(dx, dy), student.id).toBeLessThanOrEqual(80);
+        const vector = facing[student.facing];
+        expect(vector[0] * dx + vector[1] * dy, student.id).toBeGreaterThan(0);
+    }
+    for (const row of rows) {
+        for (const neighbour of SQUARE_TOWNSFOLK.filter(other => other !== row)) {
+            expect(Math.hypot(row.x - neighbour.x, row.y - neighbour.y), `${row.id} / ${neighbour.id}`)
+                .toBeGreaterThanOrEqual(24);
+        }
+    }
 });

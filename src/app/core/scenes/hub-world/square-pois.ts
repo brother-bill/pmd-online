@@ -19,8 +19,9 @@ import { HUB_DESCRIPTOR } from './square-stations';
  * station and `[E]` has nothing to say. These are the things in between —
  * eight neighbours who stand beside the roads and talk, and seven landmarks
  * the painting already draws (the crossroads stone, the walled grove, the
- * mailbox, the river…) that now answer when you walk up to them. Every one
- * of them is unique to this map: no species here is a keeper, a sitter, the
+ * mailbox, the river…) that now answer when you walk up to them. Apart from
+ * the explicitly story-gated cultivator group, each neighbour is unique to
+ * this map: no species here is a keeper, a sitter, the
  * daily visitor roster's, or one of the Guild Grounds' or the Landing's
  * townsfolk, and no line is shared between two of them.
  *
@@ -133,7 +134,67 @@ export interface SquarePoi {
     lines: readonly string[];
 }
 
+/** Original cultivation sayings; the completed-act set turns outward to teaching. */
+const CULTIVATOR_SAYINGS = [
+    'story.square.townsfolk.cultivator.1',
+    'story.square.townsfolk.cultivator.2',
+    'story.square.townsfolk.cultivator.3',
+    'story.square.townsfolk.cultivator.4',
+    'story.square.townsfolk.cultivator.5',
+    'story.square.townsfolk.cultivator.6',
+    'story.square.townsfolk.cultivator.7',
+    'story.square.townsfolk.cultivator.8',
+    'story.square.townsfolk.cultivator.9',
+    'story.square.townsfolk.cultivator.10',
+    'story.square.townsfolk.cultivator.11',
+    'story.square.townsfolk.cultivator.12',
+] as const;
+const CULTIVATOR_TEACHING = [
+    'story.square.townsfolk.cultivator.13',
+    'story.square.townsfolk.cultivator.14',
+    'story.square.townsfolk.cultivator.15',
+    'story.square.townsfolk.cultivator.16',
+    'story.square.townsfolk.cultivator.17',
+    'story.square.townsfolk.cultivator.18',
+    'story.square.townsfolk.cultivator.19',
+    'story.square.townsfolk.cultivator.20',
+    'story.square.townsfolk.cultivator.21',
+    'story.square.townsfolk.cultivator.22',
+    'story.square.townsfolk.cultivator.23',
+    'story.square.townsfolk.cultivator.24',
+] as const;
+
 export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
+    // The south-west corner's fence-side verge. The students arrive on later
+    // visits through the same saved-beat matcher as every other townsfolk.
+    { id: 'cultivator', species: 'Psyduck', dexNo: 54, x: 424, y: 536, facing: 'left',
+        response: { kind: 'talk', sets: [
+            { requires: { beats: ['act1.complete'] }, lines: CULTIVATOR_TEACHING, pick: 'cycle' },
+            { requires: { beats: ['act1.guild-induction'] }, lines: CULTIVATOR_SAYINGS, pick: 'cycle' },
+            { lines: CULTIVATOR_SAYINGS, pick: 'cycle' },
+        ] } },
+    { id: 'cultivator-student-a', species: 'Psyduck', dexNo: 54, x: 448, y: 528, facing: 'left',
+        response: { kind: 'talk', sets: [
+            { requires: { beats: ['act1.complete'] }, lines: [
+                'story.square.townsfolk.cultivator-student-a.3', 'story.square.townsfolk.cultivator-student-a.4'] },
+            { requires: { beats: ['act1.guild-induction'] }, lines: [
+                'story.square.townsfolk.cultivator-student-a.1', 'story.square.townsfolk.cultivator-student-a.2'] },
+        ] } },
+    { id: 'cultivator-student-b', species: 'Psyduck', dexNo: 54, x: 352, y: 552, facing: 'right',
+        response: { kind: 'talk', sets: [
+            { requires: { beats: ['act1.complete'] }, lines: [
+                'story.square.townsfolk.cultivator-student-b.3', 'story.square.townsfolk.cultivator-student-b.4'] },
+            { requires: { beats: ['act1.guild-induction'] }, lines: [
+                'story.square.townsfolk.cultivator-student-b.1', 'story.square.townsfolk.cultivator-student-b.2'] },
+        ] } },
+    // CDN 0054 manifest names 0000/0001 Shiny, with actual Idle/Walk atlases.
+    // Its Cutscene variant 0001 also claims is_shiny: never select by that flag.
+    { id: 'cultivator-student-shiny', species: 'Psyduck', dexNo: 54, x: 376, y: 552, facing: 'right',
+        response: { kind: 'talk', sets: [
+            { requires: { beats: ['act1.complete'] }, sprite: { variant: { shiny: true, variantId: '0000/0001' } },
+                lines: ['story.square.townsfolk.cultivator-student-shiny.1', 'story.square.townsfolk.cultivator-student-shiny.2'] },
+        ] } },
+
     // Floating on the river just north of the bridge, the reach the west
     // road crosses. Offered from the bridge's north half; the river POI
     // below takes the south half.
