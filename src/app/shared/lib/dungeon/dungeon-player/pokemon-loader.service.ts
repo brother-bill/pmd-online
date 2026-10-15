@@ -129,25 +129,7 @@ export class PokemonLoaderService {
         void (async () => {
             try {
                 if (cancellation.signal.aborted) return;
-                manager.preloadManifest();
-                await new Promise<void>((resolve, reject) => {
-                    const cleanup = () => {
-                        scene.load.off('complete', complete);
-                        scene.load.off('loaderror', fail);
-                        cancellation.signal.removeEventListener('abort', abort);
-                    };
-                    const complete = () => { cleanup(); resolve(); };
-                    const fail = (error: unknown) => { cleanup(); reject(error); };
-                    const abort = () => { cleanup(); resolve(); };
-                    scene.load.once('complete', complete);
-                    scene.load.once('loaderror', fail);
-                    cancellation.signal.addEventListener('abort', abort, { once: true });
-                    try {
-                        scene.load.start();
-                    } catch (error) {
-                        fail(error);
-                    }
-                });
+                await manager.loadManifest();
                 if (cancellation.signal.aborted) return;
                 entry.phase = 'variant wait';
                 await manager.initialize(variant);

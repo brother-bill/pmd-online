@@ -146,7 +146,9 @@ describe('the availablePokemon prefetch is behind the debug-tools gate', () => {
     });
 
     it('gate open: the list is prefetched, and the leader is drawn from it', async () => {
-        const { scene, priv, loadPokemon, manifestLoads } = spriteScene(true);
+        const { fake, scene, priv, loadPokemon, manifestLoads } = spriteScene(true);
+        // Uncached manifests, so the prefetch has to pass through the loader.
+        fake.coldManifest();
         method('resetSpriteCache').call(scene);
         expect(manifestLoads()).toEqual(availablePokemon.map(p => `pokemon_${p.id}_manifest`));
 

@@ -50,6 +50,7 @@ async function loadManager(
         resolveUrl: rel => `${CDN}/${rel}`,
         animations,
     });
+    fake.coldManifest();
     manager.preloadManifest();
     fake.flush();
     await manager.initialize();
@@ -132,7 +133,8 @@ describe('sprite load meter', () => {
             resolveUrl: rel => `${CDN}/${rel}`,
             animations: HUB_STATION_ANIMATIONS,
         });
-        manager.preloadManifest();
+        fake.coldManifest();
+    manager.preloadManifest();
         fake.flush();
         await manager.initialize();
 

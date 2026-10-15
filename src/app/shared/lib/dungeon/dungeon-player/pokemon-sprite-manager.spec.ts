@@ -64,33 +64,11 @@ interface FakeScene {
 }
 
 function makeFakeScene(manifest: PokemonManifest): FakeScene {
-    const atlas = vi.fn();
-    const json = vi.fn();
-    const xml = vi.fn();
-    let completeCb: (() => void) | undefined;
-    const scene = {
-        load: {
-            atlas,
-            json,
-            xml,
-            once: (event: string, cb: () => void) => {
-                if (event === 'complete') completeCb = cb;
-            },
-            start: () => {
-                const cb = completeCb;
-                completeCb = undefined;
-                cb?.();
-            },
-        },
-        cache: {
-            json: {
-                get: (key: string) => (key.endsWith('_manifest') ? manifest : undefined),
-            },
-            xml: { get: () => undefined },
-        },
-        textures: { exists: () => false, getFrame: () => undefined },
-        anims: { exists: () => false, create: vi.fn(), generateFrameNames: () => [] },
-    } as unknown as Scene;
+    const fake = fakePhaserScene(manifest);
+    const scene = fake.scene;
+    const atlas = vi.spyOn(scene.load, 'atlas');
+    const json = vi.spyOn(scene.load, 'json');
+    const xml = vi.spyOn(scene.load, 'xml');
     return { scene, atlas, json, xml };
 }
 
@@ -117,58 +95,33 @@ interface DeferredFakeScene {
  * a real Phaser download outlives a scene teardown.
  */
 function makeDeferredFakeScene(manifest: PokemonManifest): DeferredFakeScene {
+    const fake = fakePhaserScene(manifest);
+    fake.deferLoads(true);
+    const scene = fake.scene;
+    vi.spyOn(scene.anims, 'create');
     const textureKeys = new Set<string>();
-    const queuedAtlasKeys: string[] = [];
-    // Real Phaser `LoaderPlugin.once('complete', cb)` is a plain EventEmitter
-    // registration — every call adds its own one-shot listener, and all of
-    // them fire on the next 'complete' emit. Track a list, not a single slot,
-    // so two managers loading concurrently each get their callback invoked.
-    let completeCbs: (() => void)[] = [];
+    const exists = scene.textures.exists.bind(scene.textures);
+    const remove = scene.textures.remove.bind(scene.textures);
+    scene.textures.exists = key => textureKeys.has(key) || exists(key);
+    scene.textures.remove = key => { if (typeof key === 'string') textureKeys.delete(key); return remove(key); };
     const errors = new Set<(file: { key: string; type: string }) => void>();
-    const scene = {
-        load: {
-            atlas: (key: string) => queuedAtlasKeys.push(key),
-            json: () => {},
-            xml: () => {},
-            once: (event: string, cb: () => void) => {
-                if (event === 'complete') completeCbs.push(cb);
-            },
-            on: (event: string, cb: (file: { key: string; type: string }) => void) => {
-                if (event === 'loaderror') errors.add(cb);
-            },
-            off: (event: string, cb: (file: { key: string; type: string }) => void) => {
-                if (event === 'loaderror') errors.delete(cb);
-                if (event === 'complete') completeCbs = completeCbs.filter(entry => entry !== cb);
-            },
-            start: () => {},
-        },
-        cache: {
-            json: {
-                get: (key: string) => (key.endsWith('_manifest') ? manifest : undefined),
-                remove: vi.fn(),
-            },
-            xml: { get: () => undefined, remove: vi.fn() },
-        },
-        textures: {
-            exists: (key: string) => textureKeys.has(key),
-            getFrame: () => undefined,
-            remove: (key: string) => textureKeys.delete(key),
-        },
-        anims: { exists: () => false, create: vi.fn(), generateFrameNames: () => [] },
-    } as unknown as Scene;
+    const on = scene.load.on.bind(scene.load);
+    const off = scene.load.off.bind(scene.load);
+    scene.load.on = ((event: string, cb: (file: { key: string; type: string }) => void) => {
+        if (event === 'loaderror') errors.add(cb);
+        return on(event, cb);
+    }) as typeof scene.load.on;
+    scene.load.off = ((event: string, cb: (file: { key: string; type: string }) => void) => {
+        if (event === 'loaderror') errors.delete(cb);
+        return off(event, cb);
+    }) as typeof scene.load.off;
     return {
-        scene,
-        textureKeys,
-        failFile: (key, type) => { for (const cb of errors) cb({ key, type }); },
+        scene, textureKeys,
+        failFile: (key, type) => { for (const cb of [...errors]) cb({ key, type }); },
         errorListeners: () => errors.size,
         finishLoad: () => {
-            // Simulate Phaser inserting the queued atlases into the texture
-            // manager as part of running the load, independent of anything
-            // the owning manager still tracks by the time this fires.
-            for (const key of queuedAtlasKeys.splice(0)) textureKeys.add(key);
-            const cbs = completeCbs;
-            completeCbs = [];
-            cbs.forEach(cb => cb());
+            fake.flush();
+            for (const key of fake.liveTextureKeys()) textureKeys.add(key);
         },
     };
 }
@@ -467,10 +420,10 @@ describe('PokemonSpriteManager room re-entry', () => {
         const manager = new PokemonSpriteManager(fake.scene, '0352', { animations: ['Idle'] });
         const key = manager._getAnimAtlasKey('Idle');
         fake.failLoads(key);
-        await manager.initialize();
+        await expect(manager.initialize()).rejects.toThrow('Sprite resource failed');
         expect(manager.hasAnimationLoaded('Idle')).toBe(false);
         const before = fake.loads.length;
-        await manager.loadAnimations(['Idle']);
+        await expect(manager.loadAnimations(['Idle'])).rejects.toThrow('Sprite resource failed');
         expect(fake.loads.slice(before).some(call => call.key === key)).toBe(true);
         manager.destroy();
     });
@@ -521,7 +474,7 @@ describe('PokemonSpriteManager reported resource failure ownership', () => {
         manager.onVariantChange(changed);
         const pending = manager.initialize();
         const rejected = expect(pending).rejects.toThrow('xml:animData_0352_0000');
-        expect(f.errorListeners()).toBe(1);
+        expect(f.errorListeners()).toBe(4);
         f.failFile('animData_0352_0000', 'xml');
         f.failFile('animData_0352_0000', 'xml');
         f.finishLoad();
