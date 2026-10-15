@@ -1,3 +1,5 @@
+import { SceneLoadCancelled } from '../../../shared/lib/dungeon/scene-load-visit';
+import { fakeDatabaseService } from '../../services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { PlotScene } from '../plot/plot.scene';
 import { StoryScript } from '../../../shared/lib/story/story-script';
@@ -11,7 +13,12 @@ function setup(beats = ['square.plot']) {
     let operation = 0;
     const scene = Object.assign(Object.create(PlotScene.prototype) as object, {
         stagingGeneration: 1,
-        visits: { operation: () => operation },
+        interactionDb: fakeDatabaseService().service,
+        interactionAuth: { accountVersion: 0, isSignedIn: () => false },
+        // This suite exercises the ordinary owner welcome, with no skip intent.
+        save: { getStoryFlag: vi.fn(async () => false) },
+        home3d: { isOpen: () => false }, home3dWalk: { isOpen: () => false }, roomScene: false,
+        visits: { operation: () => operation, readOnly: () => false },
         storyState: { hasBeat: async (id: string) => beats.includes(id), markBeat },
         buildStoryScript: vi.fn(async () => script),
         scene: { isActive: () => true },
@@ -36,7 +43,7 @@ describe('PlotScene welcome persistence', () => {
         await play();
         expect(scene.buildStoryScript).toHaveBeenCalledWith('original');
         expect(scene.sayStory).toHaveBeenCalledTimes(2);
-        expect(markBeat).toHaveBeenCalledWith('home.arrival');
+        expect(markBeat).toHaveBeenCalledWith('home.arrival', expect.any(Function));
         expect(markBeat.mock.invocationCallOrder[0]).toBeGreaterThan(scene.sayStory.mock.invocationCallOrder[1]);
     });
 
@@ -53,7 +60,7 @@ describe('PlotScene welcome persistence', () => {
             scene.stagingGeneration += 1;
             return {};
         });
-        await play();
+        await expect(play()).rejects.toBeInstanceOf(SceneLoadCancelled);
         expect(markBeat).not.toHaveBeenCalled();
     });
 
@@ -63,7 +70,7 @@ describe('PlotScene welcome persistence', () => {
             beginVisit();
             return {};
         });
-        await play();
+        await expect(play()).rejects.toBeInstanceOf(SceneLoadCancelled);
         expect(markBeat).not.toHaveBeenCalled();
     });
 

@@ -17,7 +17,7 @@ interface TerrainLighting extends LightingProfile {
 /** Inspected against the CDN paintings, 2026-10-03. These are landscapes,
  * not the separately drawn house. Even the cave mouth is not a lit doorway.
  * All seven use the shared local-clock cycle, including cavestop. The
- * fourteen home zones are sized to their maps' native px and light nothing
+ * twenty home zones are sized to their maps' native px and light nothing
  * of their own either.
  */
 export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
@@ -35,6 +35,12 @@ export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
     'scorched-plains': { width: 456, height: 336, openings: [], pools: [], buildingShadows: [] },
     'transform-forest': { width: 460, height: 309, openings: [], pools: [], buildingShadows: [] },
     'turtleshell-pond': { width: 480, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'frigid-cavern': { width: 480, height: 360, openings: [], pools: [], buildingShadows: [] },
+    'poison-swamp': { width: 456, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'flyaway-forest': { width: 456, height: 312, openings: [], pools: [], buildingShadows: [] },
+    'sky-blue-plains': { width: 456, height: 336, openings: [], pools: [], buildingShadows: [] },
+    'boulder-cave': { width: 504, height: 360, openings: [], pools: [], buildingShadows: [] },
+    'magnetic-quarry': { width: 480, height: 240, openings: [], pools: [], buildingShadows: [] },
     forest: { width: 504, height: 552, openings: [], pools: [], buildingShadows: [] }, // Trees and clearing.
     cliff: { width: 792, height: 528, openings: [], pools: [], buildingShadows: [] }, // Fences and escarpment.
     cavestop: { width: 456, height: 456, openings: [], pools: [], buildingShadows: [] }, // Rock and grass.

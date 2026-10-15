@@ -1,3 +1,6 @@
+import { PlotScene } from '../plot/plot.scene';
+import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
+import type { TutorialSkipSettlement } from '../../services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
 import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
@@ -497,6 +500,7 @@ export class DungeonScene extends BaseScene {
     private readonly assetService = inject(AssetService);
     private readonly dialogService = inject(DialogService);
     private readonly storySay = inject(StorySayService);
+    private readonly tutorialSkip = inject(TutorialSkipControlsService);
     private readonly journal = inject(JournalService);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly dungeonLoader = inject(DungeonLoaderService);
@@ -4116,6 +4120,7 @@ export class DungeonScene extends BaseScene {
         // inside it used to be an unhandled rejection: the engine halted,
         // input stayed locked and nothing said why (owner playtest
         // 2026-10-06, where the ad-blocked Sentry loader saw nothing either).
+        this.registerTutorialSkip();
         const engine = this.turnEngine;
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
@@ -5395,7 +5400,7 @@ export class DungeonScene extends BaseScene {
     private async returnToHub(): Promise<void> {
         // endRun clears tutorial mode before scene shutdown; late duplicate
         // events must not fall through into ordinary expedition settlement.
-        if (this.tutorialReturn && !this.run.isActive()) return;
+        if (this.tutorialTerminal?.skipped || (this.tutorialReturn && !this.run.isActive())) return;
         if (this.run.isTutorial?.()) {
             const controller = this.tutorialCoachAbort;
             if (!controller || controller.signal.aborted || !this.run.isActive()) return;
@@ -5405,6 +5410,12 @@ export class DungeonScene extends BaseScene {
                 await this.tutorialReturn.promise;
                 return;
             }
+            const terminal = this.tutorialTerminal ??= new TutorialSkipTerminal();
+            if (terminal.pending) await terminal.wait();
+            if (terminal.skipped || this.tutorialCoachAbort !== controller || controller.signal.aborted) return;
+            // Only this synchronous winner may start ordinary additive credits.
+            if (!terminal.claimNormal() && !this.tutorialFoundReturn) return;
+            this.tutorialFoundReturn = false;
             const promise = this.settleTutorialReturn(controller, seed);
             this.tutorialReturn = { controller, seed, promise };
             await promise;
@@ -5895,7 +5906,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private isDungeonInputCaptured(): boolean {
-        return this.floorEntry.card() !== null ||
+        return this.cutsceneActive || this.floorEntry.card() !== null ||
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
             this.tutorialSpeaking ||
@@ -5904,6 +5915,119 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Authored floor and coach belong to this scene visit, never a worker singleton. */
+    private tutorialTerminal?: TutorialSkipTerminal;
+    private tutorialTerminalRun?: string;
+    private tutorialFoundReturn = false;
+    private disposeTutorialSkip?: () => void;
+    private tutorialVisitActive?: () => boolean;
+
+    /** Snapshot only the paused, actually owned tutorial bodies; never quest rewards. */
+    private captureTutorialSkip(): TutorialSkipSettlement {
+        if (!this.run.isActive() || !this.run.isTutorial() || !this.leaderEntry || !this.playerAdapter || !this.turnEngine)
+            throw new Error('Tutorial bodies are not ready');
+        const members: TutorialSkipSettlement['members'] = [{
+            id: this.leaderEntry.id, level: bankedLevel(this.playerAdapter.stats), xp: this.playerAdapter.stats.xp ?? 0,
+            moves: [...this.playerAdapter.moves], pp: this.turnEngine.getPpSnapshot(this.playerAdapter.id),
+            moveLinks: this.turnEngine.getMoveLinks(),
+        }];
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            if (!this.allyRoster.has(ally.id)) throw new Error('Tutorial ally has no owned roster entry');
+            members.push({ id: ally.id, level: bankedLevel(ally.stats), xp: ally.stats.xp ?? 0,
+                moves: [...ally.moves], pp: this.turnEngine.getPpSnapshot(ally.id) });
+        }
+        return { id: crypto.randomUUID(), runInstanceId: this.run.runInstanceId(),
+            money: this.dungeonTurnStore.runMoney(), members,
+            goods: collapseStacks(this.dungeonTurnStore.inventory()).map(row => ({ ...row, stickyQty: row.stickyQty ?? 0 })),
+        };
+    }
+
+    private registerTutorialSkip(): void {
+        this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
+        if (!this.run.isTutorial?.() || !this.run.isActive()) {
+            this.tutorialTerminal = undefined; this.tutorialTerminalRun = undefined;
+            this.tutorialVisitActive = undefined; this.tutorialFoundReturn = false;
+            return;
+        }
+        const runId = this.run.runInstanceId(), player = this.player, engine = this.turnEngine, adapter = this.playerAdapter;
+        if (!player || !engine || !adapter) return;
+        if (this.tutorialTerminalRun !== runId) {
+            this.tutorialTerminalRun = runId; this.tutorialTerminal = new TutorialSkipTerminal(); this.tutorialFoundReturn = false;
+        }
+        const terminal = this.tutorialTerminal!;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const ownsVisit = () => this.tutorialTerminal === terminal && this.player === player && (terminal.skipped ? !this.run.isActive() : this.turnEngine === engine && this.playerAdapter === adapter && this.run.runInstanceId() === runId && this.run.isTutorial()) &&
+            this.scene.isActive() && this.db.saveGeneration === generation && this.auth.accountVersion === account &&
+            this.auth.isSignedIn() === signedIn;
+        const current = () => ownsVisit() && !(this.session.isActive() && this.session.hasCompany());
+        this.tutorialVisitActive = current;
+        const eligible = () => current() && terminal.available && this.run.isActive() && this.run.isTutorial() &&
+            this.run.runInstanceId() === runId && !this.tutorialChildFound;
+        let wasLocked = false, wasCutscene = false, prepared = false;
+        let releasePrompt: (() => void) | undefined;
+        const freeze = () => {
+            if (!prepared) { wasLocked = player.turnLocked; wasCutscene = this.cutsceneActive; prepared = true; }
+            // An already-open prompt is held immediately below; preserving
+            // its original physical lock lets release resume that exact wait.
+            if (!adapter.promptOpen) player.turnLocked = true;
+            this.cutsceneActive = true;
+        };
+        this.disposeTutorialSkip = this.tutorialSkip.register({ scene: this, isActive: current, eligible,
+            prepare: signal => {
+                if (!eligible() || signal.aborted) return Promise.resolve(false);
+                freeze();
+                return new Promise<boolean>(resolve => {
+                    const finish = (result: boolean) => {
+                        this.events.off('update', check); signal.removeEventListener('abort', abort); resolve(result);
+                    };
+                    const abort = () => finish(false);
+                    const check = () => {
+                        if (!eligible() || signal.aborted) { finish(false); return; }
+                        // `phase` alone includes automatic sleep/charging/movement.
+                        // Coach/memory dialogues run independently of the engine.
+                        if (adapter.promptOpen && this.dungeonTurnStore.phase() === 'player') {
+                            releasePrompt = adapter.holdPrompt();
+                            if (releasePrompt) finish(true);
+                        }
+                    };
+                    this.events.on('update', check); signal.addEventListener('abort', abort, { once: true }); check();
+                });
+            },
+            admit: () => {
+                if (!eligible() || !adapter.promptOpen || this.dungeonTurnStore.phase() !== 'player') return false;
+                releasePrompt ??= adapter.holdPrompt();
+                if (!releasePrompt || !terminal.claimSkip()) return false;
+                freeze(); return true;
+            },
+            capture: () => this.captureTutorialSkip(),
+            restore: () => {
+                terminal.restore();
+                const held = !!releasePrompt;
+                releasePrompt?.(); releasePrompt = undefined;
+                if (prepared && ownsVisit()) {
+                    // A finished automatic turn may have opened a NEW prompt;
+                    // its genuine unlocked state supersedes the old turn lock.
+                    if (!held && !adapter.promptOpen) player.turnLocked = wasLocked;
+                    this.cutsceneActive = wasCutscene; prepared = false;
+                }
+            },
+            retire: () => {
+                const ownsBody = ownsVisit();
+                terminal.commitSkip();
+                if (!ownsBody) return;
+                this.clearTutorialCoach();
+                // The captured engine and run cannot keep earning a second haul.
+                this.cleanupTurnSystem();
+                if (this.run.runInstanceId() === runId && this.run.isTutorial()) this.run.endRun();
+                this.dungeonTurnStore.endDungeon();
+            },
+            routeHome: async () => {
+                if (!current()) return;
+                const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                if (current()) this.transitionToKey(target);
+            },
+        });
+    }
+
     private tutorialPlan: TutorialFloorPlan | null = null;
     private tutorialCoach: TutorialCoach | null = null;
     private tutorialObservedTurn: number | null = null;
@@ -5916,18 +6040,21 @@ export class DungeonScene extends BaseScene {
 
     /** Keep earned levels/moves and the haul, without expedition bonuses or losses. */
     private async settleTutorialReturn(controller: AbortController, seed: number): Promise<void> {
+        const visitActive = this.tutorialVisitActive;
         const live = () => this.tutorialCoachAbort === controller && !controller.signal.aborted &&
-            this.run.isActive() && !!this.run.isTutorial?.() && this.run.runSeed() === seed;
+            this.run.isActive() && !!this.run.isTutorial?.() && this.run.runSeed() === seed &&
+            (!visitActive || visitActive());
+        if (!live()) return;
         const settlement = tutorialSettlement(
             collapseStacks(this.dungeonTurnStore.inventory()),
             this.dungeonTurnStore.runMoney(),
             this.dungeonTurnStore.endReason(),
         );
-        await this.persistLeader();
+        await this.persistLeader(live);
         if (!live()) return;
-        await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${seed}`);
+        await this.saveService.returnLootToBag(settlement.inventory, `tutorial:${seed}`, live);
         if (!live()) return;
-        if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned);
+        if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned, live);
         if (!live()) return;
         this.run.endRun();
         this.cleanupTurnSystem();
@@ -5956,10 +6083,11 @@ export class DungeonScene extends BaseScene {
     private async armTutorialMemoryRoom(): Promise<void> {
         const layout = this.tutorialMemoryLayout;
         const controller = this.tutorialCoachAbort;
+        const visitActive = this.tutorialVisitActive;
         if (!layout || !controller) return;
         const script = await this.buildDungeonStoryScript();
         const live = () => !controller.signal.aborted && this.tutorialCoachAbort === controller &&
-            this.run.isActive() && !!this.run.isTutorial?.();
+            this.run.isActive() && !!this.run.isTutorial?.() && (!visitActive || visitActive());
         if (!live()) return;
         this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
         this.tutorialMemoryRoom = new TutorialMemoryRoom({
@@ -5967,7 +6095,7 @@ export class DungeonScene extends BaseScene {
             say: async lines => {
                 if (!live()) return;
                 const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
-                    data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP,
+                    data: { ...{ lines, tutorialSkip: this.tutorialSkip.action } }, disableClose: true, ...STORY_DIALOG_BACKDROP,
                 });
                 const close = () => ref.close();
                 controller.signal.addEventListener('abort', close, { once: true });
@@ -5979,7 +6107,15 @@ export class DungeonScene extends BaseScene {
             },
             onFound: async () => {
                 if (!live()) return;
-                await this.saveService.setStoryFlag('tutorial-child-found');
+                const terminal = this.tutorialTerminal ??= new TutorialSkipTerminal();
+                if (terminal.pending) await terminal.wait();
+                if (!live() || !terminal.claimNormal()) return;
+                this.tutorialFoundReturn = true;
+                const generation = this.db.saveGeneration;
+                const found = await this.db.withSaveMutation(generation, live, owned => this.saveService.mutateProfile(current => owned() ? {
+                    patch: { storyFlags: { ...current.storyFlags, 'tutorial-child-found': true } }, result: true,
+                } : { patch: {}, result: false }));
+                if (!found) return;
                 if (!live()) return;
                 this.tutorialChildFound = true;
                 this.dungeonTurnStore.setEndReason('clear');
@@ -6003,7 +6139,7 @@ export class DungeonScene extends BaseScene {
         try {
             await room.update(pos);
         } finally {
-            if (this.tutorialCoachAbort === controller) {
+            if (this.tutorialCoachAbort === controller && !this.tutorialTerminal?.skipped) {
                 this.tutorialSpeaking = false;
                 this.cutsceneActive = false;
             }
@@ -6071,9 +6207,10 @@ export class DungeonScene extends BaseScene {
         const controller = this.tutorialCoachAbort;
         if (!controller || controller.signal.aborted) return;
         const seed = this.run.runSeed();
+        const visitActive = this.tutorialVisitActive;
         const ownsTip = () => !controller.signal.aborted && this.tutorialCoach === coach &&
             this.tutorialCoachAbort === controller && this.run.runSeed() === seed;
-        const live = () => ownsTip() && this.run.isActive() && this.run.isTutorial();
+        const live = () => ownsTip() && this.run.isActive() && this.run.isTutorial() && (!visitActive || visitActive());
         this.tutorialSpeaking = true;
         let close: (() => void) | undefined;
         try {
@@ -6088,7 +6225,7 @@ export class DungeonScene extends BaseScene {
                 ],
             };
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(StoryTextDialogComponent, {
-                data: { lines: [line] },
+                data: { ...{ lines: [line], tutorialSkip: this.tutorialSkip.action } },
                 disableClose: true,
                 ...STORY_DIALOG_BACKDROP,
             });
@@ -10489,7 +10626,11 @@ export class DungeonScene extends BaseScene {
         return opponents;
     }
 
-    private async persistLeader(): Promise<void> {
+    private async persistLeader(owned?: () => boolean): Promise<void> {
+        if (owned && !owned()) return;
+        const update = (id: string, patch: Parameters<SaveService['updateRosterEntry']>[1]) => owned
+            ? this.saveService.updateRosterEntry(id, patch, owned)
+            : this.saveService.updateRosterEntry(id, patch);
         // Pit runs never write progression back (level-5 copies, pit-config)
         if (this.run.isPit()) return;
         // Dojo bouts never write progression back either (dojo-config), and
@@ -10502,7 +10643,7 @@ export class DungeonScene extends BaseScene {
             // they persist alongside the moves they belong to — a chain the
             // player arranged on B2F is still arranged next time they enter.
             const moveLinks = this.turnEngine?.getMoveLinks();
-            await this.saveService.updateRosterEntry(this.leaderEntry.id, {
+            await update(this.leaderEntry.id, {
                 // `bankedLevel`, never `stats.level`: a first-clear-capped
                 // body fights at the cap, and the roster keeps its REAL level
                 // plus whatever XP it banked (doc 02 §3.1).
@@ -10514,9 +10655,10 @@ export class DungeonScene extends BaseScene {
             });
         }
         for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            if (owned && !owned()) return;
             if (!this.allyRoster.has(ally.id)) continue;
             const pp = this.turnEngine?.getPpSnapshot(ally.id);
-            await this.saveService.updateRosterEntry(ally.id, {
+            await update(ally.id, {
                 level: bankedLevel(ally.stats),
                 xp: ally.stats.xp ?? 0,
                 moves: [...ally.moves],
@@ -12215,9 +12357,10 @@ export class DungeonScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
         this.rescueVisit = {};
         this.clearTutorialCoach();
-        if (this.cutsceneActive) this.storySay.close();
+        if (this.cutsceneActive && !this.tutorialTerminal?.skipped) this.storySay.close();
         this.session.updateLocalStatus({ inCutscene: 0 });
         this.cutsceneActive = false;
         this.bossIntroActive = false;

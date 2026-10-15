@@ -1,3 +1,4 @@
+import type { PlayerCard } from '@singularity/pmd-contracts';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getModelHome } from '../../../shared/config/model-homes';
@@ -59,6 +60,8 @@ export interface VisitState {
     status: VisitStatus;
     source: VisitSource;
     snapshot: HomeSnapshot | null;
+    /** Only asynchronous account visits carry canonical account identity. */
+    owner?: Readonly<PlayerCard>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -231,6 +234,7 @@ export class HomeVisitStore {
             status: resolved.snapshot ? 'ready' : 'empty',
             source: resolved.source,
             snapshot: resolved.snapshot,
+            owner: resolved.owner,
         };
         this._visit.set(next);
         return next;
@@ -238,7 +242,7 @@ export class HomeVisitStore {
 
     private async resolve(
         target: VisitTarget,
-    ): Promise<{ snapshot: HomeSnapshot | null; source: VisitSource }> {
+    ): Promise<{ snapshot: HomeSnapshot | null; source: VisitSource; owner?: Readonly<PlayerCard> }> {
         switch (target.kind) {
             case 'model': {
                 // Authored — no await, no failure mode, no network (doc 22 §6.3)
@@ -246,8 +250,8 @@ export class HomeVisitStore {
                 return { snapshot: model?.snapshot ?? null, source: 'local' };
             }
             case 'async': {
-                const snapshot = await this.homes.fetchHome(target.userId);
-                return { snapshot, source: snapshot ? 'server' : 'local' };
+                const result = await this.homes.fetchVisitHome(target.userId);
+                return { snapshot: result?.snapshot ?? null, owner: result?.owner, source: result ? 'server' : 'local' };
             }
             case 'live': {
                 const snapshot = await this.awaitSnap(target.peerId);

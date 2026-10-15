@@ -1,4 +1,6 @@
-import type { ElementRef } from '@angular/core';
+import type { TutorialSkipAction } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
+import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { ElementRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -14,7 +16,6 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -79,6 +80,8 @@ export interface StoryLine {
 }
 
 export interface StoryTextData {
+    /** Only the captured tutorial story owner may expose this action. */
+    tutorialSkip?: TutorialSkipAction;
     /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
     lines: (string | StoryLine)[];
     /**
@@ -300,11 +303,29 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                     }
                 </div>
             </div>
+            @if (tutorialSkip?.eligible()) {
+                <div class="tutorial-skip-actions" (click)="$event.stopPropagation()">
+                    @if (tutorialSkip?.menuOpen()) {
+                        <span>{{ t('story.tutorial.skip.menu') }}</span>
+                        <button type="button" class="pmd-button" data-tutorial-skip
+                            [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
+                        <button type="button" class="pmd-button" data-tutorial-skip
+                            [disabled]="tutorialSkip?.busy()" (click)="tutorialSkip?.closeMenu()">{{ t('story.tutorial.skip.cancel') }}</button>
+                    } @else {
+                        <button type="button" class="pmd-button" data-tutorial-skip
+                            [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
+                    }
+                    <span class="tutorial-pad-hint">{{ t('story.tutorial.skip.padHint') }}</span>
+                </div>
+            }
             <p class="party-announcement" aria-live="polite" aria-atomic="true">{{ partyAnnouncement() }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
+            .tutorial-skip-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+            .tutorial-pad-hint { font-size: 10px; line-height: 1.2; }
+
             .party-announcement {
                 position: absolute;
                 width: 1px;
@@ -605,10 +626,12 @@ const EMOTION_ALIASES: Record<string, string[]> = {
 export class StoryTextDialogComponent {
     private readonly dialogRef = inject<DialogRef<StoryTextResult>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
+    protected readonly tutorialSkip = this.data.tutorialSkip;
     private readonly portraits = inject(PortraitLoaderService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly trans = inject(TranslationService);
     private readonly documentRef = inject(DOCUMENT);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /** A phone: the compact box (see the class docblock). */
     protected readonly compact = inject(PhoneLayoutService).phone;
@@ -726,6 +749,20 @@ export class StoryTextDialogComponent {
     });
 
     constructor() {
+        if (this.tutorialSkip) {
+            const pad = inject(LibGamepadService);
+            const host = this.host.nativeElement;
+            const destroy = inject(DestroyRef);
+            const action = 'tutorialStorySkipMenu';
+            pad.registerAction(action, { gamepad: { buttons: [LibGamepadButton.START] } });
+            const subscription = pad.buttonEvents().subscribe(event => {
+                if (event.type !== 'down' || event.action !== action || !this.tutorialSkip?.eligible() ||
+                    this.tutorialSkip.busy() || !host.contains(this.documentRef.activeElement)) return;
+                this.tutorialSkip.openMenu();
+                host.querySelector<HTMLButtonElement>('[data-tutorial-skip]')?.focus();
+            });
+            destroy.onDestroy(() => { subscription.unsubscribe(); pad.unregisterAction(action); });
+        }
         inject(DestroyRef).onDestroy(() => {
             this.stopTyping();
             this.stopPartyChoice();
@@ -733,6 +770,10 @@ export class StoryTextDialogComponent {
             // every dialog (DialogService.closeAll) and this box goes with it.
             this.settleBatch?.(this.picks);
             this.settleBatch = null;
+        });
+        afterRenderEffect(() => {
+            if (!this.tutorialSkip?.menuOpen()) return;
+            untracked(() => this.host.nativeElement.querySelector<HTMLButtonElement>('[data-tutorial-skip]')?.focus());
         });
         // A choice that appears must also be FOCUSED, or the first pad press
         // is spent walking into a list the player is already looking at — and
@@ -786,6 +827,9 @@ export class StoryTextDialogComponent {
     @HostListener('document:keydown.enter', ['$event'])
     @HostListener('document:keydown.space', ['$event'])
     onKey(event: Event): void {
+        // Native skip buttons and the owned confirmation keep their own Enter/Space.
+        if (this.tutorialSkip?.busy() ||
+            (event.target instanceof Element && event.target.closest('[data-tutorial-skip]'))) return;
         // Space must not scroll the page behind the dialog
         event.preventDefault();
         if (this.choiceVisible()) {
@@ -793,6 +837,10 @@ export class StoryTextDialogComponent {
             return;
         }
         this.advance();
+    }
+
+    protected requestTutorialSkip(): void {
+        if (this.tutorialSkip?.eligible() && !this.tutorialSkip.busy()) void this.tutorialSkip.request();
     }
 
     protected advance(): void {

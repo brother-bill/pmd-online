@@ -71,8 +71,9 @@ export type CampId =
 /**
  * Only zone slugs with an authored, playable home map: the friend area of
  * every partner the deed can hand out, and of every species those partners
- * evolve into (`terrain-descriptor.spec.ts` derives the set through
- * `friendAreaFor()`). Safari leads, the rest follow in slug order.
+ * evolve into, plus the primary-type fallback zones (`terrain-descriptor.spec.ts`
+ * derives both sets). Safari and the original fourteen keep their order;
+ * the six authored fallback maps follow them.
  */
 export const HOME_ZONE_IDS = [
     'safari',
@@ -89,6 +90,12 @@ export const HOME_ZONE_IDS = [
     'scorched-plains',
     'transform-forest',
     'turtleshell-pond',
+    'frigid-cavern',
+    'poison-swamp',
+    'flyaway-forest',
+    'sky-blue-plains',
+    'boulder-cave',
+    'magnetic-quarry',
 ] as const satisfies readonly ZoneSlug[];
 export type HomeZoneId = (typeof HOME_ZONE_IDS)[number];
 export type TerrainId = CampId | HomeZoneId;
@@ -246,6 +253,12 @@ const HOME_ZONE_METADATA: Readonly<Record<HomeZoneId, { water: boolean; spawn: M
     'scorched-plains': { water: false, spawn: { x: 408, y: 216 } },
     'transform-forest': { water: false, spawn: { x: 282, y: 224 } },
     'turtleshell-pond': { water: true, spawn: { x: 448, y: 312 } },
+    'frigid-cavern': { water: false, spawn: { x: 432, y: 160 } },
+    'poison-swamp': { water: false, spawn: { x: 368, y: 192 } },
+    'flyaway-forest': { water: false, spawn: { x: 304, y: 184 } },
+    'sky-blue-plains': { water: false, spawn: { x: 360, y: 220 } },
+    'boulder-cave': { water: false, spawn: { x: 304, y: 328 } },
+    'magnetic-quarry': { water: false, spawn: { x: 384, y: 200 } },
 };
 
 /** Safari ties for the most Rescue Team assignments (15); first in table order. */

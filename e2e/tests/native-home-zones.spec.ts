@@ -2,7 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
 
-const zones = ['safari', 'beau-plains', 'darkness-ridge', 'dragon-cave', 'energetic-forest', 'mt-cleft', 'mt-deepgreen', 'mt-discipline', 'overgrown-forest', 'peanut-swamp', 'rub-a-dub-river', 'scorched-plains', 'transform-forest', 'turtleshell-pond'] as const;
+const zones = ['safari', 'beau-plains', 'darkness-ridge', 'dragon-cave', 'energetic-forest', 'mt-cleft', 'mt-deepgreen', 'mt-discipline', 'overgrown-forest', 'peanut-swamp', 'rub-a-dub-river', 'scorched-plains', 'transform-forest', 'turtleshell-pond', 'frigid-cavern', 'poison-swamp', 'flyaway-forest', 'sky-blue-plains', 'boulder-cave', 'magnetic-quarry'] as const;
 // Read only the saved IndexedDB snapshot; entering the plot must consume this choice.
 function hasSavedTerrain(value: unknown, terrain: string): boolean {
     if (!value || typeof value !== 'object') return false;

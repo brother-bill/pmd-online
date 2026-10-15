@@ -4,7 +4,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
-import { DatabaseService } from '../database/database.service';
+import { tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, tutorialSkipGrantId, tutorialSkipGrantOwner, type TutorialSkipSettlement, DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import type {
     PmdFurnitureTransferDirection,
@@ -1267,7 +1267,21 @@ export class SaveService {
                 | 'statBoosts'
             >
         >,
+        isActive?: () => boolean,
     ): Promise<void> {
+        if (isActive) {
+            const owner = this.captureReturnOwnership(isActive);
+            await this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+                const collections = await this.db.collections();
+                if (!owned()) return;
+                const doc = await collections.pmdRoster.findOne(id).exec();
+                if (!doc || !owned()) return;
+                // RxDB may queue this behind another row mutation. Check at
+                // execution too, not just when the document was looked up.
+                await doc.incrementalModify(current => owned() ? { ...current, ...patch } : current);
+            });
+            return;
+        }
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
@@ -1466,7 +1480,7 @@ export class SaveService {
     async getBag(): Promise<BagRow[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
-        return docs.map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
+        return docs.filter(d => d.qty > 0).map(d => ({ itemId: d.itemId, qty: d.qty, stickyQty: d.stickyQty ?? 0 }));
     }
 
     /** Distinct-stack cap from the current rank tier (doc 04). */
@@ -1490,6 +1504,10 @@ export class SaveService {
      * purchase failed while some of it landed.
      */
     async addToBag(itemId: string, qty = 1, opts: { enforceCap?: boolean } = {}): Promise<boolean> {
+        return (await this.storageMutation(() => this.addToBagOwned(itemId, qty, opts))) ?? false;
+    }
+
+    private async addToBagOwned(itemId: string, qty: number, opts: { enforceCap?: boolean }): Promise<boolean> {
         if (opts.enforceCap) {
             const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
             if (!rowsFit(bag, itemId, qty, cap)) return false;
@@ -1515,6 +1533,10 @@ export class SaveService {
         qty = 1,
         opts: { includeSticky?: boolean } = {},
     ): Promise<boolean> {
+        return (await this.storageMutation(() => this.removeFromBagOwned(itemId, qty, opts))) ?? false;
+    }
+
+    private async removeFromBagOwned(itemId: string, qty: number, opts: { includeSticky?: boolean }): Promise<boolean> {
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();
         if (!existing) return false;
@@ -1524,7 +1546,7 @@ export class SaveService {
         // into the run, stuck piles included (they come back stuck).
         const spendable = opts.includeSticky ? existing.qty : existing.qty - sticky;
         if (spendable < qty) return false;
-        if (existing.qty === qty) {
+        if (existing.qty === qty && !Object.keys(existing.tutorialSkipReceipts ?? {}).length) {
             await existing.remove();
         } else {
             const remaining = existing.qty - qty;
@@ -1543,15 +1565,21 @@ export class SaveService {
 
     /** Replace the whole bag (run end writes the carried inventory back). */
     async setBag(entries: BagRowInput[]): Promise<void> {
+        await this.storageMutation(() => this.setBagOwned(entries));
+    }
+
+    private async setBagOwned(entries: BagRowInput[]): Promise<void> {
         const collections = await this.db.collections();
         const docs = await collections.pmdBag.find().exec();
-        await Promise.all(docs.map(d => d.remove()));
+        for (const doc of docs) {
+            if (Object.keys(doc.tutorialSkipReceipts ?? {}).length) await doc.incrementalPatch({ qty: 0, stickyQty: 0 });
+            else await doc.remove();
+        }
         for (const entry of entries.filter(e => e.qty > 0)) {
-            await collections.pmdBag.insert({
-                itemId: entry.itemId,
-                qty: entry.qty,
-                stickyQty: Math.min(entry.stickyQty ?? 0, entry.qty),
-            });
+            const existing = await collections.pmdBag.findOne(entry.itemId).exec();
+            const value = { itemId: entry.itemId, qty: entry.qty, stickyQty: Math.min(entry.stickyQty ?? 0, entry.qty) };
+            if (existing) await existing.incrementalPatch(value);
+            else await collections.pmdBag.insert(value);
         }
     }
 
@@ -1562,6 +1590,10 @@ export class SaveService {
      * un-stick what was already stuck in the hub bag.
      */
     async markBagSticky(itemId: string, qty: number): Promise<void> {
+        await this.storageMutation(() => this.markBagStickyOwned(itemId, qty));
+    }
+
+    private async markBagStickyOwned(itemId: string, qty: number): Promise<void> {
         if (qty <= 0) return;
         const collections = await this.db.collections();
         const existing = await collections.pmdBag.findOne(itemId).exec();
@@ -1576,7 +1608,7 @@ export class SaveService {
     async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
-        return docs.map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+        return docs.filter(d => d.qty > 0 || (d.lockedQty ?? 0) > 0).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
             ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
     }
 
@@ -1646,7 +1678,7 @@ export class SaveService {
         );
         for (const [i, doc] of docs.entries()) {
             const { qty, lockedQty } = balanced[i];
-            if (qty <= 0 && lockedQty <= 0 && !Object.keys(doc.collapseReceipts ?? {}).length) {
+            if (qty <= 0 && lockedQty <= 0 && !Object.keys(doc.collapseReceipts ?? {}).length && !Object.keys(doc.tutorialSkipReceipts ?? {}).length) {
                 // Sweep fully-empty rows left behind by locked-side withdrawals
                 await doc.remove();
             } else if (qty !== doc.qty || lockedQty !== (doc.lockedQty ?? 0)) {
@@ -1697,7 +1729,7 @@ export class SaveService {
 
     private async depositToStorageOwned(itemId: string, qty: number): Promise<boolean> {
         if (qty > (await this.storageRoom(itemId))) return false;
-        if (!(await this.removeFromBag(itemId, qty))) return false;
+        if (!(await this.removeFromBagOwned(itemId, qty, {}))) return false;
         await this.creditStorage(itemId, qty);
         return true;
     }
@@ -1733,7 +1765,7 @@ export class SaveService {
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
         for (const move of plan.moves) {
-            if (!(await this.removeFromBag(move.itemId, move.qty))) {
+            if (!(await this.removeFromBagOwned(move.itemId, move.qty, {}))) {
                 leftover[storagePoolFor(move.itemId)] += move.qty;
                 continue;
             }
@@ -1763,6 +1795,173 @@ export class SaveService {
         if (qty <= 0) return;
         const fits = Math.max(0, Math.min(qty, await this.storageRoom(itemId)));
         await this.creditStorage(itemId, fits, qty - fits);
+    }
+
+    /** Recover only the captured local manifest, one receipt-bearing mutation at
+     * a time. No visual visit owns goods after admission. */
+    async settleTutorialSkipGoods(settlement: TutorialSkipSettlement, generation: number, active: () => boolean): Promise<boolean> {
+        const durable = await this.db.getTutorialSkipSettlement();
+        if (!durable || durable.id !== settlement.id) return false;
+        settlement = durable;
+        const step = <T>(write: (owned: () => boolean) => Promise<T>) =>
+            this.db.withSaveMutation(generation, active, async owned => {
+                if ((await this.db.getTutorialSkipSettlement())?.id !== settlement.id || !owned()) return null;
+                return write(owned);
+            });
+        const completed = tutorialSkipCompletedFlag(settlement.id);
+        const paid = await step(owned => this.mutateProfile(profile => {
+            const flag = `tutorial.skip.money.${settlement.id}`;
+            if (!owned()) return { patch: {}, result: false };
+            if (profile.storyFlags[completed] || profile.storyFlags[flag]) return { patch: {}, result: true };
+            return { patch: { money: profile.money + settlement.money,
+                storyFlags: { ...profile.storyFlags, [flag]: true } }, result: true };
+        }));
+        if (!paid) return false;
+        for (const member of settlement.members) {
+            const applied = await step(async owned => {
+                if (await this.getStoryFlag(completed)) return owned();
+                const collections = await this.db.collections();
+                const doc = await collections.pmdRoster.findOne(member.id).exec();
+                // Never manufacture or replace a roster identity from the intent.
+                if (!doc || !owned()) return false;
+                await doc.incrementalModify(current => !owned() || current.xp > member.xp ? current : { ...current, ...member });
+                return owned();
+            });
+            if (!applied) return false;
+        }
+        for (const good of settlement.goods) {
+            if (good.stickyQty > 0) {
+                const stuck = await step(async owned => {
+                    if (await this.getStoryFlag(completed)) return owned();
+                    return this.creditTutorialSkipItem('bag', good.itemId, good.stickyQty, good.stickyQty,
+                        `${settlement.id}:sticky`, owned);
+                });
+                if (!stuck) return false;
+            }
+            const qty = good.qty - good.stickyQty;
+            if (qty <= 0) continue;
+            const loose = await step(async owned => {
+                if (await this.getStoryFlag(completed)) return owned();
+                const pending = await this.db.getTutorialSkipSettlement();
+                const row = pending?.goods.find(item => item.itemId === good.itemId);
+                if (!row || !owned()) return false;
+                let destination = row.destination;
+                if (!destination) {
+                    destination = await this.canAddToBag(good.itemId, qty) ? 'bag'
+                        : (await this.storageRoom(good.itemId)) >= qty ? 'storage' : 'owed';
+                    if (!owned()) return false;
+                    destination = await this.db.planTutorialSkipItem(settlement.id, good.itemId, destination, owned) ?? undefined;
+                    if (!destination) return false;
+                }
+                if (!owned()) return false;
+                if (destination === 'owed') {
+                    await this.grants.enqueueOwned({ id: tutorialSkipGrantId(settlement.id, good.itemId),
+                        itemId: good.itemId, qty, source: 'loot' }, owned);
+                    return owned();
+                }
+                return this.creditTutorialSkipItem(destination, good.itemId, qty, 0, `${settlement.id}:loose`, owned);
+            });
+            if (!loose) return false;
+        }
+        return true;
+    }
+
+    /** Caller owns the save queue. Quantity/stickiness and the local receipt
+     * are ONE destination-document commit, including the first insertion. */
+    private async creditTutorialSkipItem(destination: 'bag' | 'storage', itemId: string, qty: number,
+        stickyQty: number, token: string, owned: () => boolean): Promise<boolean> {
+        const collections = await this.db.collections();
+        const collection = destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
+        const doc = await collection.findOne(itemId).exec();
+        if (!owned()) return false;
+        if (!doc) {
+            await collection.insert({ itemId, qty, ...(stickyQty ? { stickyQty } : {}), tutorialSkipReceipts: { [token]: true } });
+        } else {
+            await doc.incrementalModify(current => !owned() || current.tutorialSkipReceipts?.[token] ? current : {
+                ...current, qty: current.qty + qty,
+                ...(destination === 'bag' ? { stickyQty: (current.stickyQty ?? 0) + stickyQty } : {}),
+                tutorialSkipReceipts: { ...current.tutorialSkipReceipts, [token]: true },
+            });
+        }
+        return owned();
+    }
+
+    /** The queued row, not caller-supplied item/count, owns overflow delivery.
+     * Receipts remain after a crash/spend until grant settlement commits. */
+    async deliverTutorialSkipGrant(id: string, generation: number, active: () => boolean): Promise<'bag' | 'storage' | null> {
+        if (!tutorialSkipGrantOwner(id)) return null;
+        return (await this.db.withSaveMutation(generation, active, async owned => {
+            if (!(await this.db.tutorialSkipGrantDeliverable(id)) || !owned()) return null;
+            const row = await this.grants.get(id);
+            if (!row || row.status === 'settled' || !owned()) return null;
+            let destination = row.status === 'delivering' && (row.outcome === 'bag' || row.outcome === 'storage') ? row.outcome : null;
+            if (!destination) {
+                destination = await this.canAddToBag(row.itemId, row.qty) ? 'bag'
+                    : (await this.storageRoom(row.itemId)) >= row.qty ? 'storage' : null;
+                if (!destination || !owned()) return null;
+                // Persist the chosen side before the atomic quantity+receipt.
+                if (!(await this.grants.markDelivering(id, destination, row.qty))) return null;
+                const claimed = await this.grants.get(id);
+                if (!claimed || (claimed.outcome !== 'bag' && claimed.outcome !== 'storage')) return null;
+                destination = claimed.outcome;
+            }
+            if (!owned() || !(await this.creditTutorialSkipItem(destination, row.itemId, row.qty, 0, id, owned))) return null;
+            if (!owned() || !(await this.grants.settle(id, destination, owned))) return null;
+            const collections = await this.db.collections();
+            const collection = destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
+            const doc = await collection.findOne(row.itemId).exec();
+            if (doc && owned()) await doc.incrementalModify(current => {
+                const receipts = { ...current.tutorialSkipReceipts }; delete receipts[id];
+                return { ...current, tutorialSkipReceipts: receipts };
+            });
+            return destination;
+        })) ?? null;
+    }
+
+    /** Complete is durable BEFORE deleting the matching intent or raw receipts.
+     * Stale siblings may clean, but can never credit again after this stamp. */
+    async finishTutorialSkip(settlement: TutorialSkipSettlement, generation: number, active: () => boolean): Promise<boolean> {
+        return (await this.db.withSaveMutation(generation, active, async owned => {
+            const pending = await this.db.getTutorialSkipSettlement();
+            if (pending?.id !== settlement.id || !owned()) return false;
+            const profile = await this.getProfile();
+            if (!profile.storyFlags[tutorialSkipCompletedFlag(settlement.id)]) {
+                if (!profile.storyFlags[`tutorial.skip.money.${settlement.id}`]) return false;
+                const collections = await this.db.collections();
+                for (const good of pending.goods) {
+                    if (good.stickyQty > 0 && !(await collections.pmdBag.findOne(good.itemId).exec())?.tutorialSkipReceipts?.[`${settlement.id}:sticky`]) return false;
+                    if (good.qty <= good.stickyQty) continue;
+                    if (good.destination === 'owed') {
+                        const grant = await this.grants.get(tutorialSkipGrantId(settlement.id, good.itemId));
+                        if (!grant || grant.itemId !== good.itemId || grant.qty !== good.qty - good.stickyQty || grant.status !== 'queued') return false;
+                    } else {
+                        if (!good.destination) return false;
+                        const collection = good.destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
+                        if (!(await collection.findOne(good.itemId).exec())?.tutorialSkipReceipts?.[`${settlement.id}:loose`]) return false;
+                    }
+                }
+            }
+            if (!owned()) return false;
+            const stamped = await this.mutateProfile(profile => owned() ? {
+                patch: { storyFlags: { ...profile.storyFlags, [tutorialSkipCompletedFlag(settlement.id)]: true,
+                    ...(settlement.runInstanceId ? { [tutorialSkipInstanceFlag(settlement.runInstanceId)]: true } : {}),
+                    'tutorial-skipped': true, 'tutorial-skip-home-pending': true } }, result: true,
+            } : { patch: {}, result: false });
+            if (!stamped || !owned()) return false;
+            if (!(await this.db.clearTutorialSkipSettlement(settlement.id))) return false;
+            const collections = await this.db.collections();
+            for (const collection of [collections.pmdBag, collections.pmdStorage]) {
+                for (const doc of await collection.find().exec()) {
+                    if (!owned()) return false;
+                    await doc.incrementalModify(current => {
+                        const receipts = { ...current.tutorialSkipReceipts };
+                        delete receipts[`${settlement.id}:sticky`]; delete receipts[`${settlement.id}:loose`];
+                        return { ...current, tutorialSkipReceipts: receipts };
+                    });
+                }
+            }
+            return owned();
+        })) === true;
     }
 
     /** A frozen collapse is recoverable: each debit/credit carries its receipt
@@ -1897,11 +2096,13 @@ export class SaveService {
     async returnLootToBag(
         inventory: BagRowInput[],
         runKey = 'run',
+        isActive?: () => boolean,
     ): Promise<{
         toBag: { itemId: string; qty: number }[];
         toStorage: { itemId: string; qty: number }[];
         owed: { itemId: string; qty: number }[];
     }> {
+        if (isActive) return this.returnLootIfOwned(inventory, runKey, isActive);
         const toBag: { itemId: string; qty: number }[] = [];
         const toStorage: { itemId: string; qty: number }[] = [];
         const owed: { itemId: string; qty: number }[] = [];
@@ -1938,6 +2139,79 @@ export class SaveService {
         return { toBag, toStorage, owed };
     }
 
+    /** Only opt-in tutorial return callers use visit/session ownership.
+     * Ordinary transfers keep their existing admitted-transfer policy. */
+    private captureReturnOwnership(isActive: () => boolean): { generation: number; active: () => boolean } {
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
+        const signedIn = this.auth.isSignedIn();
+        return { generation, active: () => isActive() && this.db.saveGeneration === generation &&
+            this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn };
+    }
+
+    private async returnLootIfOwned(inventory: BagRowInput[], runKey: string, isActive: () => boolean) {
+        const owner = this.captureReturnOwnership(isActive);
+        const split = { toBag: [] as { itemId: string; qty: number }[],
+            toStorage: [] as { itemId: string; qty: number }[], owed: [] as { itemId: string; qty: number }[] };
+        // One replacement barrier. Public bag/storage helpers also queue on
+        // it, so never nest them here. This is ownership, not a crash journal.
+        return (await this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+            for (const row of inventory) {
+                if (!owned()) break;
+                if (row.qty <= 0) continue;
+                const stuck = Math.max(0, Math.min(row.stickyQty ?? 0, row.qty));
+                if (stuck > 0) {
+                    if (!(await this.creditOwnedReturnItem('bag', row.itemId, stuck, stuck, owned))) break;
+                    split.toBag.push({ itemId: row.itemId, qty: stuck });
+                }
+                if (!owned()) break;
+                const entry = { itemId: row.itemId, qty: row.qty - stuck };
+                if (entry.qty <= 0) continue;
+                const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
+                if (!owned()) break;
+                if (rowsFit(bag, entry.itemId, entry.qty, cap)) {
+                    if (!(await this.creditOwnedReturnItem('bag', entry.itemId, entry.qty, 0, owned))) break;
+                    split.toBag.push(entry);
+                    continue;
+                }
+                const room = await this.storageRoom(entry.itemId);
+                if (!owned()) break;
+                if (entry.qty <= room) {
+                    if (!(await this.creditOwnedReturnItem('storage', entry.itemId, entry.qty, 0, owned))) break;
+                    split.toStorage.push(entry);
+                } else {
+                    await this.grants.enqueueOwned({ id: `loot:${runKey}:${entry.itemId}`,
+                        itemId: entry.itemId, qty: entry.qty, source: 'loot' }, owned);
+                    if (!owned()) break;
+                    split.owed.push(entry);
+                }
+            }
+            return split;
+        })) ?? split;
+    }
+
+    /** A sticky return is ONE quantity+stickiness row mutation, so retirement
+     * cannot land a clean quantity and skip its later sticky marking. */
+    private async creditOwnedReturnItem(destination: 'bag' | 'storage', itemId: string,
+        qty: number, stickyQty: number, owned: () => boolean): Promise<boolean> {
+        const collections = await this.db.collections();
+        if (!owned()) return false;
+        const collection = destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
+        const doc = await collection.findOne(itemId).exec();
+        if (!owned()) return false;
+        if (!doc) {
+            await collection.insert({ itemId, qty, ...(stickyQty ? { stickyQty } : {}) });
+            return true;
+        }
+        let applied = false;
+        await doc.incrementalModify(current => {
+            applied = owned();
+            if (!applied) return current;
+            return { ...current, qty: current.qty + qty,
+                ...(stickyQty ? { stickyQty: Math.min((current.stickyQty ?? 0) + stickyQty, current.qty + qty) } : {}) };
+        });
+        return applied;
+    }
+
     /**
      * Remove items from storage WITHOUT routing through the bag (2026-07-21):
      * used when an item is given away directly (SOS thank-you reward).
@@ -1950,7 +2224,7 @@ export class SaveService {
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (!existing || existing.qty < qty) return false;
-        if (existing.qty === qty && (existing.lockedQty ?? 0) === 0 && !Object.keys(existing.collapseReceipts ?? {}).length) {
+        if (existing.qty === qty && (existing.lockedQty ?? 0) === 0 && !Object.keys(existing.collapseReceipts ?? {}).length && !Object.keys(existing.tutorialSkipReceipts ?? {}).length) {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ qty: existing.qty - qty });
@@ -1983,7 +2257,7 @@ export class SaveService {
      *
      * Storage deposits, withdrawals and collapse credits share the save's
      * mutation queue, so no stale storage quantity can overwrite a receipt's
-     * credited goods. Bag-only writes retain their existing checks.
+     * credited goods. Bag writes join the same barrier; owned helpers never nest the queue.
      */
     spendItems(steps: readonly ItemSpendStep[], opts: { record?: () => Promise<boolean> } = {}): Promise<boolean> {
         return this.storageMutation(() => this.writeItemSpend(steps, opts.record)).then(result => result ?? false);
@@ -2028,13 +2302,13 @@ export class SaveService {
         for (const { take, bag, storage } of rows) {
             if (bag) {
                 const remaining = bag.qty - take.bag;
-                if (remaining === 0) await bag.remove();
+                if (remaining === 0 && !Object.keys(bag.tutorialSkipReceipts ?? {}).length) await bag.remove();
                 else await bag.incrementalPatch({ qty: remaining, stickyQty: Math.min(bag.stickyQty ?? 0, remaining) });
             }
             if (storage) {
                 const qty = storage.qty - take.storage;
                 const lockedQty = (storage.lockedQty ?? 0) - take.storageLocked;
-                if (qty === 0 && lockedQty === 0 && !Object.keys(storage.collapseReceipts ?? {}).length) await storage.remove();
+                if (qty === 0 && lockedQty === 0 && !Object.keys(storage.collapseReceipts ?? {}).length && !Object.keys(storage.tutorialSkipReceipts ?? {}).length) await storage.remove();
                 else await storage.incrementalPatch({ qty, lockedQty });
             }
         }
@@ -2050,9 +2324,9 @@ export class SaveService {
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (!existing || (existing.lockedQty ?? 0) < qty) return false;
-        if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
+        if (!(await this.addToBagOwned(itemId, qty, { enforceCap: true }))) return false;
         const remainingLocked = (existing.lockedQty ?? 0) - qty;
-        if (existing.qty <= 0 && remainingLocked <= 0 && !Object.keys(existing.collapseReceipts ?? {}).length) {
+        if (existing.qty <= 0 && remainingLocked <= 0 && !Object.keys(existing.collapseReceipts ?? {}).length && !Object.keys(existing.tutorialSkipReceipts ?? {}).length) {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ lockedQty: remainingLocked });
@@ -2069,8 +2343,8 @@ export class SaveService {
         const collections = await this.db.collections();
         const existing = await collections.pmdStorage.findOne(itemId).exec();
         if (!existing || existing.qty < qty) return false;
-        if (!(await this.addToBag(itemId, qty, { enforceCap: true }))) return false;
-        if (existing.qty === qty && !(existing.lockedQty ?? 0) && !Object.keys(existing.collapseReceipts ?? {}).length) {
+        if (!(await this.addToBagOwned(itemId, qty, { enforceCap: true }))) return false;
+        if (existing.qty === qty && !(existing.lockedQty ?? 0) && !Object.keys(existing.collapseReceipts ?? {}).length && !Object.keys(existing.tutorialSkipReceipts ?? {}).length) {
             await existing.remove();
         } else {
             await existing.incrementalPatch({ qty: existing.qty - qty });
@@ -2414,13 +2688,16 @@ export class SaveService {
         // carries no `deedPurchase`, and a refund owed by the replaced save
         // must not be paid into this one — the same rule the transfer ledger
         // is cleared under below.
+        // A validated replacement deliberately cancels old local recovery.
+        // Retire its intent/grants BEFORE changing profile ownership: a crash
+        // after the new profile insert must never replay old goods into it.
+        // This does not make the whole multi-collection import rollback-atomic.
+        await this.db.clearRunState(undefined, true);
+        await this.db.clearTutorialSkipGrants();
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
             await collections.pmdProfile.insert({ ...blob.profile, id: PROFILE_ID });
         });
-        // Frozen runs are local-only and belong to the replaced profile. They
-        // cannot be carried into a restored save/account and settled there.
-        await this.db.clearRunState();
         await wipe(collections.pmdRoster);
         await wipe(collections.pmdBag);
         await wipe(collections.pmdStorage);
@@ -2522,8 +2799,11 @@ export class SaveService {
             await Promise.all(docs.map(d => d.remove()));
         };
 
+        // Same durable ownership ordering as import: no old intent may
+        // survive a crash immediately after the profile is removed.
+        await this.db.clearRunState(undefined, true);
+        await this.db.clearTutorialSkipGrants();
         await this.queueProfileWrite(() => wipe('pmdProfile'));
-        await this.db.clearRunState();
         for (const name of [
             'pmdRoster',
             'pmdBag',
@@ -2543,7 +2823,17 @@ export class SaveService {
 
     // ─── money ───
 
-    async earnMoney(amount: number): Promise<number> {
+    async earnMoney(amount: number, isActive?: () => boolean): Promise<number> {
+        if (isActive) {
+            const owner = this.captureReturnOwnership(isActive);
+            const result = await this.db.withSaveMutation(owner.generation, owner.active, async owned =>
+                this.mutateProfile(current => owned()
+                    ? { patch: { money: current.money + Math.max(0, amount) }, result: current.money + Math.max(0, amount) }
+                    : { patch: {}, result: current.money }));
+            // Refusal must remain read/write-free: getProfile would create a
+            // profile in a replacement save that is deliberately still empty.
+            return result ?? 0;
+        }
         return this.mutateProfile(current => {
             const money = current.money + Math.max(0, amount);
             return { patch: { money }, result: money };

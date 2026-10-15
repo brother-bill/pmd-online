@@ -1,3 +1,4 @@
+import { TutorialSkipComponent } from '../../../../shared/components/overlays/tutorial-skip/tutorial-skip.component';
 import type { AfterViewInit, OnDestroy } from '@angular/core';
 import { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
@@ -36,6 +37,7 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         DebugMenuComponent,
         HomeEditorComponent,
         WorldMapOverlayComponent,
+        TutorialSkipComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })

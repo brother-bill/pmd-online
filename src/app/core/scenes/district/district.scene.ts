@@ -1,3 +1,7 @@
+import { effect, Injector } from '@angular/core';
+import type { EffectRef } from '@angular/core';
+import { TutorialSkipService } from '../../services/tutorial-skip/tutorial-skip.service';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { DatabaseService } from '../../services/database/database.service';
 import { GROUND_TIMBER } from './district-ground-surfaces';
@@ -199,8 +203,11 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly dialogService = inject(DialogService);
     protected readonly storySay = inject(StorySayService);
     protected readonly save = inject(SaveService);
-    private readonly interactionDb = inject(DatabaseService);
-    private readonly interactionAuth = inject(PmdAuthService);
+    protected readonly interactionDb = inject(DatabaseService);
+    protected readonly interactionAuth = inject(PmdAuthService);
+    private readonly skipRecovery = inject(TutorialSkipService);
+    private readonly recoveryInjector = inject(Injector);
+    private releaseRecoveryFailure?: () => void;
     private interactableOwner?: object;
     private readonly rosterIdentity = inject(RosterIdentityService);
     protected readonly appearance = inject(AppearanceService);
@@ -577,6 +584,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         let lighting: DistrictLighting | undefined;
         let revealed = false;
         try {
+            if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
             // Scene instances are reused across transitions (remove: false) —
             // reset per-visit state or a second visit arrives pre-departed.
             this.departing = false;
@@ -768,6 +776,60 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         }
     }
 
+
+    /** No layout, player, presence or party slot exists before this local admission. */
+    private async recoverTutorialSkipAtEntry(currentVisit: () => boolean): Promise<boolean> {
+        this.releaseRecoveryFailure?.();
+        const events = this.events;
+        const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
+        const signedIn = this.interactionAuth.isSignedIn();
+        let retired = false;
+        const retire = () => { retired = true; };
+        events.once('shutdown', retire); events.once('destroy', retire);
+        const owned = () => !retired && currentVisit() && generation === this.interactionDb.saveGeneration &&
+            account === this.interactionAuth.accountVersion && signedIn === this.interactionAuth.isSignedIn();
+        const failed = () => {
+            if (!owned()) return false;
+            const notice = this.dialogService.open(StoryTextDialogComponent, {
+                data: { lines: [String(this.trans.instant('story.tutorial.skip.recoveryFailed'))] },
+                restoreFocus: false,
+            });
+            // Return to the real Play retry surface, without staging this map.
+            const lifetime: { watcher?: EffectRef } = {};
+            const close = () => { retired = true; lifetime.watcher?.destroy(); notice.close(); };
+            this.releaseRecoveryFailure = close;
+            events.once('shutdown', close); events.once('destroy', close);
+            lifetime.watcher = effect(() => { if (!owned()) close(); }, { injector: this.recoveryInjector, manualCleanup: true });
+            notice.closed.subscribe(() => {
+                lifetime.watcher?.destroy();
+                events.off('shutdown', close); events.off('destroy', close);
+                if (this.releaseRecoveryFailure === close) this.releaseRecoveryFailure = undefined;
+                if (owned()) this.transitionToKey(Scenes.MainMenu);
+            });
+            return false;
+        };
+        try {
+            const pending = await this.interactionDb.getTutorialSkipSettlement();
+            if (!owned()) return false;
+            if (!pending) return true;
+            const recovered = await this.skipRecovery.recoverPending();
+            if (!owned()) return false;
+            if (!recovered) return failed();
+            if (this.scene.key !== Scenes.Plot && await this.save.getStoryFlag('tutorial-skip-home-pending')) {
+                if (!owned()) return false;
+                const { PlotScene } = await import('../plot/plot.scene');
+                if (!owned()) return false;
+                const key = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);
+                if (owned()) this.transitionToKey(key, {});
+                return false;
+            }
+            return owned();
+        } catch {
+            return failed();
+        } finally {
+            events.off('shutdown', retire); events.off('destroy', retire);
+        }
+    }
 
     /** Per-visit state a subclass must clear before anything is staged. */
     protected resetVisitState(): void {}

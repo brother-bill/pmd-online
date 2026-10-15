@@ -162,6 +162,24 @@ scene to its dialog-only form — the cover comes off, the whole conversation
 plays as one batch, the beach fades out — and the story never soft-locks on
 theater.
 
+Optional tutorial skip (local integration, #2004): the owning intro or solo
+tutorial exposes Skip tutorial in its menu and at the lower right; an active
+story exposes the same action inside its focus trap. The warning defaults to
+Keep playing. Confirming waives the tutorial quest reward (300 Poké, 20 RP,
+wood 6, twigs 4 and plant fiber 8), while keeping ordinary dungeon items,
+money and earned roster progression. Cancellation leaves that story/run in
+place. A party, completed rescue or paid reward cannot be skipped this way.
+
+Before retiring the captured scene, recovery records a local UUID manifest.
+Per-document receipts retain owed goods across interruption; Play and district
+entry recover it before admitting a walker. This local pending intent is not a
+cross-device recovery promise. A validated save replacement supersedes the old
+local intent. The skip grants the actual Partner plot without marking the child
+found or awarding quest materials, then plays the genuine unpaid home welcome.
+Historical home.arrival remains intact; a pending skip welcome is consumed only
+after successful owned presentation. Browser acceptance of this integration is
+still pending; focused core/startup checks alone do not prove the whole flow.
+
 Line budget: 5 subtitles + 21 lines (`story.act1.intro.*`, en/es/ja).
 
 ## A1-2 `bidoof-gauntlet` — dungeon 1 boss (S, built → migrate)

@@ -611,7 +611,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             /* No chat pill floats over the full view, so the palette may
                run to the bottom of the island. */
             :host(.docked) .palette-frame {
-                bottom: 16px;
+                top: var(--home3d-editor-gutter, 16px);
+                right: var(--home3d-editor-gutter, 16px);
+                bottom: var(--home3d-editor-gutter, 16px);
+                width: var(--home3d-editor-width, min(560px, calc(var(--ui-box-w, 1920px) - 32px)));
             }
 
             .editor-root {

@@ -81,7 +81,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 }
                 <!-- The editor, docked over the room with no scrim (the
                      café planner's way), so the room stays live beside it. -->
-                <app-home-editor [docked]="true" />
+                <div class="editor-dock"><app-home-editor [docked]="true" /></div>
             </div>
         </app-full-view>
     `,
@@ -147,6 +147,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                 min-height: 0;
                 display: flex;
                 flex-direction: column;
+                container-type: inline-size;
                 --home3d-dock-inset: calc(
                     (min(560px, 100cqw * var(--ui-design-font-scale, 3) - 32px) + 32px) / var(--ui-design-font-scale, 3)
                 );
@@ -154,6 +155,25 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
             .room > app-home-3d-view {
                 flex: 1 1 auto;
                 min-height: 0;
+            }
+            .editor-dock {
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+            }
+            /* A phone has room below the scene, not beside it. Give the
+               existing palette its own definite box; it never covers the
+               canvas and its auto-sized list still measures real space. */
+            @media (max-width: 600px) {
+                .room { --home3d-dock-inset: 0px; }
+                .editor-dock {
+                    position: relative;
+                    inset: auto;
+                    flex: 0 0 42%;
+                    min-height: calc(220px * var(--ui-dialog-zoom-inv, 1));
+                    --home3d-editor-gutter: 8px;
+                    --home3d-editor-width: calc(100% - 16px);
+                }
             }
             .room-status {
                 margin: 8px;

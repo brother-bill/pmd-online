@@ -1,3 +1,4 @@
+import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -249,6 +250,11 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 (click)="doMegaEvolve()">
                 ⚡ Mega Evolve
             </button>
+            }
+            @if (tutorialSkip.eligible()) {
+                <button class="menu-item" [class.selected]="selectedIndex() === skipIndex()"
+                    [disabled]="tutorialSkip.busy()" (mouseenter)="selectIndex(skipIndex())"
+                    (click)="skipTutorial()">{{ t('story.tutorial.skip.label') }}</button>
             }
             } @case ('party') {
             <div class="menu-title">{{ t('story.party.menu.title') }}</div>
@@ -597,6 +603,10 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
     ],
 })
 export class DungeonGroundMenuComponent {
+    protected readonly tutorialSkip = inject(TutorialSkipControlsService);
+    protected skipIndex(): number { return (this.canRest() ? 10 : 9) + (this.canMega() ? 1 : 0); }
+    protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
+
     protected readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     protected readonly unstuck = inject(UnstuckService);
@@ -1919,7 +1929,8 @@ export class DungeonGroundMenuComponent {
 
         switch (state) {
             case 'main':
-                if (idx === 0) this.openMoves();
+                if (this.tutorialSkip.eligible() && idx === this.skipIndex()) this.skipTutorial();
+                else if (idx === 0) this.openMoves();
                 else if (idx === 1) this.openItems();
                 else if (idx === 2) this.openThrow();
                 else if (idx === 3) this.doWait();
@@ -2006,7 +2017,7 @@ export class DungeonGroundMenuComponent {
     private getItemCount(): number {
         switch (this.menuState()) {
             case 'main':
-                return (this.canRest() ? 10 : 9) + (this.canMega() ? 1 : 0);
+                return this.skipIndex() + (this.tutorialSkip.eligible() ? 1 : 0);
             case 'moves':
                 return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
             case 'link-moves':
