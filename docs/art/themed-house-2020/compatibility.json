@@ -2,12 +2,12 @@
   "format_version": 1,
   "ticket": 2020,
   "prepared_on": "2026-10-15",
-  "status": "unapproved_preparation_only",
+  "status": "starter_primary_direction_approved_art_and_runtime_pending",
   "baseline_commit": "aeddfc9ab608e38d2e0e31a2862f19e155e4c37a",
   "dispatch_head": "aeddfc9ab608e38d2e0e31a2862f19e155e4c37a",
   "source_drift": [],
   "authorization": {
-    "architecture_selected": false,
+    "architecture_selected": true,
     "generation": false,
     "reference_submission": false,
     "spending": false,
@@ -1500,5 +1500,21 @@
     "registered_terrains": 21,
     "all_registered_zones": 452,
     "other_registered_zones": 438
-  }
+  },
+  "shared_root_baseline": {
+    "commit": "507999e523738ee909dee81b505a2a2273ba5079",
+    "path": "libs/pmd-contracts/src/home.ts",
+    "provenance": "Recovered exact committed source identity on 2026-10-15; git show bytes match the originally recorded SHA256. Original dispatch did not record its root checkout SHA; this does not retroactively assert that checkout identity."
+  },
+  "architecture_selection": {
+    "recorded_on": "2026-10-15",
+    "primary": "starter",
+    "primary_designs": 16,
+    "zone_and_additional_home_direction_allowed": true,
+    "additional_finite_generation_budget": null,
+    "scope": "Owner selected 16 starter designs as primary and allows other home/zone designs. Separate 12 plain-house calls/reference submission approved; themed generations have no additional finite allocation here. No art accepted, identifiers registered, runtime implemented or assets published.",
+    "goods_invariant": "No duplication or loss of owned or owed goods."
+  },
+  "source_drift_scope": "Historical baseline-versus-dispatch only; live differences are reported separately by validate.py --report.",
+  "authorization_scope": "Themed work only; approved plain-house 12-generation/reference allocation is recorded separately in house-redraw-2015/budget.json."
 }
