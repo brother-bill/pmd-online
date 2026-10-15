@@ -1,6 +1,8 @@
 import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
 import { STARTER_HOME_THEMES } from '../../../shared/config/starter-home.config';
+import { isHomeZone } from '../../../shared/config/terrain-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
 import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import { DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
@@ -42,9 +44,18 @@ export const PLOT_LIGHTING: Readonly<Record<TerrainId, TerrainLighting>> = {
     garden: { width: 408, height: 672, openings: [], pools: [], buildingShadows: [] }, // Flowers, stump and light shaft.
 };
 
-/** Preserve the terrain's loader identity: the scene key is shared by seven maps. */
+/** Preserve loader identity and let the shared district own native home ambience. */
 export function litPlotDescriptor(terrain: TerrainDef): DistrictDescriptor {
-    return { ...terrain.descriptor, lighting: PLOT_LIGHTING[terrain.id] };
+    const zone = isHomeZone(terrain.id) ? ZONE_REGISTRY.find(row => row.slug === terrain.id) : undefined;
+    return {
+        ...terrain.descriptor,
+        lighting: PLOT_LIGHTING[terrain.id],
+        ...(zone ? { ambience: {
+            slug: zone.slug,
+            sidecarUrl: `zone-ambience/${zone.slug}.json`,
+            biome: zone,
+        } } : {}),
+    };
 }
 
 interface StructureLighting {

@@ -251,7 +251,8 @@
                     "y": 52
                 }
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         },
         {
             "id": "north-west-edge",
@@ -286,7 +287,8 @@
                     "y": 85
                 }
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         },
         {
             "id": "west-pool",
@@ -505,7 +507,8 @@
                     }
                 ]
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         },
         {
             "id": "central-east",
@@ -756,7 +759,8 @@
                     }
                 ]
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         },
         {
             "id": "north-east-edge",
@@ -815,7 +819,8 @@
                     "y": 27
                 }
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         },
         {
             "id": "east-pool",
@@ -1010,7 +1015,8 @@
                     }
                 ]
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         },
         {
             "id": "south-pool",
@@ -1137,7 +1143,8 @@
                     "y": 297
                 }
             ],
-            "shoreFoam": false
+            "shoreFoam": false,
+            "opacity": 0.14
         }
     ]
 }
