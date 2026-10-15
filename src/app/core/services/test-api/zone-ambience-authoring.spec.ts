@@ -1,7 +1,5 @@
-import type * as AngularCore from '@angular/core';
+import { enableProdMode, isDevMode } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-const mode = vi.hoisted(() => ({ dev: true }));
-vi.mock('@angular/core', async importOriginal => ({ ...await importOriginal<typeof AngularCore>(), isDevMode: () => mode.dev }));
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import { TestApiService } from './test-api.service';
 import { environment } from '../../../../environments/environment';
@@ -13,7 +11,7 @@ const options: WaterProposalOptions = { mask: { hue: [180, 210], minSaturation: 
 interface Api { proposeZoneWater(options: WaterProposalOptions, preview?: boolean): Promise<WaterProposalResult | null>; clearZoneWaterPreview(): boolean }
 const testWindow = window as unknown as { __pmdTestApi?: Api };
 const initialDebug = environment.debugHooks;
-afterEach(() => { delete testWindow.__pmdTestApi; environment.debugHooks = initialDebug; mode.dev = true; vi.restoreAllMocks(); });
+afterEach(() => { delete testWindow.__pmdTestApi; environment.debugHooks = initialDebug; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup() {
     const listeners = new Map<string, Set<() => void>>();
     const events = {
@@ -76,7 +74,12 @@ describe('zone water authoring test API', () => {
     });
     it('rejects production admin hooks and permits optimized debugHooks builds without a debug query', async () => {
         const { api, context } = setup();
-        mode.dev = false; environment.debugHooks = false;
+        // Exercise Angular's real production boundary, not a per-file module mock
+        // that cannot replace imports cached by another isolate:false spec.
+        vi.stubGlobal('ngDevMode', true);
+        enableProdMode();
+        expect(isDevMode()).toBe(false);
+        environment.debugHooks = false;
         expect(await api.proposeZoneWater(options, true)).toBeNull();
         expect(api.clearZoneWaterPreview()).toBe(false);
         expect(context.drawImage).not.toHaveBeenCalled();
