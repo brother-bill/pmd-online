@@ -1,0 +1,45 @@
+{
+    "auditDate": "2026-10-15",
+    "sourceBaseline": "017e3aff8aeff312912d47c293ca100a4a0f4ccd",
+    "status": "staged package verified; publication held",
+    "registry": {
+        "totalRows": 452,
+        "rescueTeamRows": 69,
+        "explorersRows": 383,
+        "namedExplorersRows": 110,
+        "taggedExplorersRows": 62,
+        "frozenRowsEqualStaged": true,
+        "generatorCheckPassed": true
+    },
+    "uploadSet": {
+        "objects": 500,
+        "newExplorersObjects": 499,
+        "existingObjectsProposedForReplacement": 1,
+        "bytes": 46803435,
+        "allowlist": "upload-allowlist.json",
+        "allowlistSha256": "a3aa64bf5334be6a355d3c1bc2dfffa3295a7720efc9e56fcc17147b9c1b1249",
+        "manifestSha256": "a91b2b2ef29c3d3752aeb2fb5400d0995f1ad5dced055e6a9f2e8b38f67d1dc5",
+        "verifiedEveryLocalSizeAndSha256": true,
+        "missingObjects": 0,
+        "mismatchedObjects": 0
+    },
+    "liveBaseline": {
+        "observedDate": "2026-10-15",
+        "manifestVersion": "1.0",
+        "rows": 69,
+        "manifestSha256": "cc44e366f840d4bdb684d194d3e23440970d74261e6ae5458e9dadaa2aef5c06",
+        "rescueTeamRowsEqualStagedPrefix": true
+    },
+    "publicationOrder": [
+        "Recheck live manifest against the recorded baseline and reconcile any drift.",
+        "Review only the exact existing allowlist; it contains no Rescue Team image overwrite.",
+        "In an authorized coordinated release window, publish the 499 new EOS objects and verify served bytes before replacing the manifest.",
+        "Replace feature/zone/manifest.json only with a client that understands the staged contract, then verify all allowlisted served bytes and limit cache invalidation to the changed manifest."
+    ],
+    "limitations": [
+        "No upload, cache operation or deployment occurred in this audit.",
+        "The public manifest still advertises 69 Rescue Team rows; this is not proof of EOS public delivery.",
+        "Names and tags do not prove an authored map, gameplay access, original game timing, or a new licence grant.",
+        "Exact local object verification is not a claim that every object is already available from the CDN."
+    ]
+}
