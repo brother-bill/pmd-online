@@ -280,8 +280,16 @@ export class PokemonSpriteManager {
         if (this.manifestLoad) return this.manifestLoad;
         this.preloadManifest();
         this.queuedRequests.push({ request: this.manifestRequest!, required: true });
-        this.manifestLoad = this.runLoad('manifest wait', this.currentVariant, () => {});
-        return this.manifestLoad;
+        const load = this.runLoad('manifest wait', this.currentVariant, () => {});
+        this.manifestLoad = load;
+        void load.catch(() => {
+            // Failure is terminal for this attempt. A later explicit call may retry.
+            if (this.manifestLoad === load) {
+                this.manifestLoad = undefined;
+                this.manifestRequest = undefined;
+            }
+        });
+        return load;
     }
 
     private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true): void {

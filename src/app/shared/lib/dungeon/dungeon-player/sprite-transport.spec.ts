@@ -726,6 +726,12 @@ describe('bounded owned sprite transport policy', () => {
         expect(h.load.totalFailed).toBe(1);
         expect(h.load.inflight.size).toBe(0);
         expect(DeferredXHR.requests).toHaveLength(1);
+        const retry = manager.loadManifest();
+        expect(manager.loadManifest()).toBe(retry);
+        DeferredXHR.requests.at(-1)!.succeed(JSON.stringify(manifest0285));
+        await retry;
+        expect(DeferredXHR.requests).toHaveLength(2);
+        expect(vi.getTimerCount()).toBe(0);
         manager.destroy();
     });
 
