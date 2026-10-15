@@ -106,7 +106,7 @@ const LEGACY_FLAGS_BY_SCOPE: Record<string, string[]> = {
  * so act-scoped resets need this map to find them.
  */
 const CHOICES_BY_SCOPE: Record<string, string[]> = {
-    act1: ['awakening-anthony', 'bell-response', 'bidoof-savings', 'mt-blaze-quarrel'],
+    act1: ['awakening-anthony', 'square-anthony-name', 'bell-response', 'bidoof-savings', 'mt-blaze-quarrel'],
 };
 
 /**
@@ -201,6 +201,20 @@ export class StoryStateService {
             };
         });
         this._revision.update(n => n + 1);
+    }
+
+    /** A confirmed local NPC answer; the caller owns the Database save barrier.
+     * Recheck in the queued profile mutator, not only before the asynchronous call. */
+    async setChoiceOwned(choiceId: string, optionKey: string, owned: () => boolean): Promise<boolean> {
+        const recorded = await this.save.mutateProfile(current => {
+            if (!owned()) return { patch: {}, result: false };
+            const record = storyRecordOf(current);
+            return { patch: { story: toStored({ ...record,
+                choices: { ...record.choices, [`spine.${choiceId}`]: optionKey },
+            }) }, result: true };
+        });
+        if (recorded && owned()) this._revision.update(n => n + 1);
+        return recorded && owned();
     }
 
     // ─── cast (doc 13 §13: recorded, not inferred) ───

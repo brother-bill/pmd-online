@@ -101,7 +101,15 @@ function lookup(pack: Record<string, unknown>, key: string): unknown {
 function rowKeys(row: DistrictInteractable): string[] {
     const keys = row.label.key === TALK_TO_KEY ? [] : [row.label.key];
     const townsfolk = SQUARE_TOWNSFOLK.find(t => townsfolkInteractable(t).key === row.key);
-    if (townsfolk?.response.kind === 'talk') keys.push(...townsfolk.response.sets.flatMap(set => set.lines));
+    if (townsfolk?.response.kind === 'talk') {
+        for (const set of townsfolk.response.sets) {
+            keys.push(...set.lines);
+            if (set.choice) {
+                keys.push(...set.choice.options.flatMap(option => [option.label, option.reply]));
+                if (set.choice.legacy) keys.push(set.choice.legacy.line);
+            }
+        }
+    }
     else if (row.response.kind === 'talk') keys.push(...row.response.lines);
     // The same speaker may reuse a pool in two progression sets.
     return [...new Set(keys)];
@@ -536,4 +544,28 @@ it('keeps the cultivation audience nearby and facing its teacher', () => {
                 .toBeGreaterThanOrEqual(24);
         }
     }
+});
+
+describe('the Anthony neighbour', () => {
+    it('has a real explicit no/yes question and ordinary want/grudge cycle', () => {
+        const row = SQUARE_TOWNSFOLK.find(row => row.id === 'anthony-hater')!;
+        const response = townsfolkInteractable(row).response;
+        expect(response.kind).toBe('talk');
+        if (response.kind !== 'talk') throw new Error('Anthony neighbour is not talkable');
+        expect(response.lines).toHaveLength(3);
+        expect(response.choice?.prompt).toBe(response.lines[0]);
+        expect(response.choice?.options.map(option => option.key)).toEqual(['no', 'yes']);
+        expect(response.choice?.legacy?.id).toBe('awakening-anthony');
+        expect(response.choice?.id).not.toBe('awakening-anthony');
+    });
+});
+
+it('keeps the requested yes/no replies distinct and the new neighbour reachable', () => {
+    const row = SQUARE_TOWNSFOLK.find(row => row.id === 'anthony-hater')!;
+    const def = townsfolkInteractable(row);
+    expect(offeredGround(ALL).get(def.key)).toBeGreaterThan(0);
+    const pack = readPack('en');
+    expect(lookup(pack, 'story.square.townsfolk.anthony-hater.reply.yes')).toBe('AKHTOOP.');
+    expect(lookup(pack, 'story.square.townsfolk.anthony-hater.reply.no')).toBe('Best of luck.');
+    expect(lookup(pack, 'story.act1.awakening')).toBeUndefined();
 });

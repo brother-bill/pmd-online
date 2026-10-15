@@ -7,6 +7,7 @@ import { TALK_TO_KEY, interactableKey } from '../district/district-interactables
 import type {
     DistrictInteractable,
     InteractableEmote,
+    InteractableChoice,
     TalkLinePick,
 } from '../district/district-interactables';
 import { HUB_DESCRIPTOR } from './square-stations';
@@ -90,6 +91,7 @@ export interface TownsfolkTalk {
 
 /** One set of things a townsfolk says, and when they say it. */
 export interface TownsfolkLineSet {
+    choice?: InteractableChoice;
     /**
      * When this set is the one — beats / notBeats, a recorded choice, rank,
      * weekday, the party — exactly as an ambient chatter line declares it.
@@ -195,6 +197,22 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
                 lines: ['story.square.townsfolk.cultivator-student-shiny.1', 'story.square.townsfolk.cultivator-student-shiny.2'] },
         ] } },
 
+    // A new neighbour, never the beach Partner: Anthony is the whole grudge.
+    {
+        id: 'anthony-hater', species: 'Snubbull', dexNo: 209,
+        x: 620, y: 352, facing: 'left',
+        response: { kind: 'talk', sets: [{
+            lines: ['story.square.townsfolk.anthony-hater.1',
+                'story.square.townsfolk.anthony-hater.2', 'story.square.townsfolk.anthony-hater.3'],
+            choice: { id: 'square-anthony-name', prompt: 'story.square.townsfolk.anthony-hater.1',
+                options: [
+                    { key: 'no', label: 'story.square.townsfolk.anthony-hater.1-opt.no', reply: 'story.square.townsfolk.anthony-hater.reply.no' },
+                    { key: 'yes', label: 'story.square.townsfolk.anthony-hater.1-opt.yes', reply: 'story.square.townsfolk.anthony-hater.reply.yes' },
+                ],
+                legacy: { id: 'awakening-anthony', is: 'yes', line: 'story.square.townsfolk.anthony-hater.legacy' },
+            },
+        }] },
+    },
     // Floating on the river just north of the bridge, the reach the west
     // road crosses. Offered from the bridge's north half; the river POI
     // below takes the south half.
@@ -504,6 +522,7 @@ export function townsfolkInteractable(
             kind: 'talk',
             lines: set?.lines ?? [],
             ...(set?.pick ? { pick: set.pick } : {}),
+            ...(set?.choice ? { choice: set.choice } : {}),
             speaker: { species: look.species, dexNo: look.dexNo },
         },
     };
