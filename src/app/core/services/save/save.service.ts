@@ -1267,7 +1267,21 @@ export class SaveService {
                 | 'statBoosts'
             >
         >,
+        isActive?: () => boolean,
     ): Promise<void> {
+        if (isActive) {
+            const owner = this.captureReturnOwnership(isActive);
+            await this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+                const collections = await this.db.collections();
+                if (!owned()) return;
+                const doc = await collections.pmdRoster.findOne(id).exec();
+                if (!doc || !owned()) return;
+                // RxDB may queue this behind another row mutation. Check at
+                // execution too, not just when the document was looked up.
+                await doc.incrementalModify(current => owned() ? { ...current, ...patch } : current);
+            });
+            return;
+        }
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(id).exec();
         if (!doc) return;
@@ -2082,11 +2096,13 @@ export class SaveService {
     async returnLootToBag(
         inventory: BagRowInput[],
         runKey = 'run',
+        isActive?: () => boolean,
     ): Promise<{
         toBag: { itemId: string; qty: number }[];
         toStorage: { itemId: string; qty: number }[];
         owed: { itemId: string; qty: number }[];
     }> {
+        if (isActive) return this.returnLootIfOwned(inventory, runKey, isActive);
         const toBag: { itemId: string; qty: number }[] = [];
         const toStorage: { itemId: string; qty: number }[] = [];
         const owed: { itemId: string; qty: number }[] = [];
@@ -2121,6 +2137,79 @@ export class SaveService {
             }
         }
         return { toBag, toStorage, owed };
+    }
+
+    /** Only opt-in tutorial return callers use visit/session ownership.
+     * Ordinary transfers keep their existing admitted-transfer policy. */
+    private captureReturnOwnership(isActive: () => boolean): { generation: number; active: () => boolean } {
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion;
+        const signedIn = this.auth.isSignedIn();
+        return { generation, active: () => isActive() && this.db.saveGeneration === generation &&
+            this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn };
+    }
+
+    private async returnLootIfOwned(inventory: BagRowInput[], runKey: string, isActive: () => boolean) {
+        const owner = this.captureReturnOwnership(isActive);
+        const split = { toBag: [] as { itemId: string; qty: number }[],
+            toStorage: [] as { itemId: string; qty: number }[], owed: [] as { itemId: string; qty: number }[] };
+        // One replacement barrier. Public bag/storage helpers also queue on
+        // it, so never nest them here. This is ownership, not a crash journal.
+        return (await this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+            for (const row of inventory) {
+                if (!owned()) break;
+                if (row.qty <= 0) continue;
+                const stuck = Math.max(0, Math.min(row.stickyQty ?? 0, row.qty));
+                if (stuck > 0) {
+                    if (!(await this.creditOwnedReturnItem('bag', row.itemId, stuck, stuck, owned))) break;
+                    split.toBag.push({ itemId: row.itemId, qty: stuck });
+                }
+                if (!owned()) break;
+                const entry = { itemId: row.itemId, qty: row.qty - stuck };
+                if (entry.qty <= 0) continue;
+                const [bag, cap] = await Promise.all([this.getBag(), this.getBagCap()]);
+                if (!owned()) break;
+                if (rowsFit(bag, entry.itemId, entry.qty, cap)) {
+                    if (!(await this.creditOwnedReturnItem('bag', entry.itemId, entry.qty, 0, owned))) break;
+                    split.toBag.push(entry);
+                    continue;
+                }
+                const room = await this.storageRoom(entry.itemId);
+                if (!owned()) break;
+                if (entry.qty <= room) {
+                    if (!(await this.creditOwnedReturnItem('storage', entry.itemId, entry.qty, 0, owned))) break;
+                    split.toStorage.push(entry);
+                } else {
+                    await this.grants.enqueueOwned({ id: `loot:${runKey}:${entry.itemId}`,
+                        itemId: entry.itemId, qty: entry.qty, source: 'loot' }, owned);
+                    if (!owned()) break;
+                    split.owed.push(entry);
+                }
+            }
+            return split;
+        })) ?? split;
+    }
+
+    /** A sticky return is ONE quantity+stickiness row mutation, so retirement
+     * cannot land a clean quantity and skip its later sticky marking. */
+    private async creditOwnedReturnItem(destination: 'bag' | 'storage', itemId: string,
+        qty: number, stickyQty: number, owned: () => boolean): Promise<boolean> {
+        const collections = await this.db.collections();
+        if (!owned()) return false;
+        const collection = destination === 'bag' ? collections.pmdBag : collections.pmdStorage;
+        const doc = await collection.findOne(itemId).exec();
+        if (!owned()) return false;
+        if (!doc) {
+            await collection.insert({ itemId, qty, ...(stickyQty ? { stickyQty } : {}) });
+            return true;
+        }
+        let applied = false;
+        await doc.incrementalModify(current => {
+            applied = owned();
+            if (!applied) return current;
+            return { ...current, qty: current.qty + qty,
+                ...(stickyQty ? { stickyQty: Math.min((current.stickyQty ?? 0) + stickyQty, current.qty + qty) } : {}) };
+        });
+        return applied;
     }
 
     /**
@@ -2734,7 +2823,15 @@ export class SaveService {
 
     // ─── money ───
 
-    async earnMoney(amount: number): Promise<number> {
+    async earnMoney(amount: number, isActive?: () => boolean): Promise<number> {
+        if (isActive) {
+            const owner = this.captureReturnOwnership(isActive);
+            const result = await this.db.withSaveMutation(owner.generation, owner.active, async owned =>
+                this.mutateProfile(current => owned()
+                    ? { patch: { money: current.money + Math.max(0, amount) }, result: current.money + Math.max(0, amount) }
+                    : { patch: {}, result: current.money }));
+            return result ?? (await this.getProfile()).money;
+        }
         return this.mutateProfile(current => {
             const money = current.money + Math.max(0, amount);
             return { patch: { money }, result: money };
