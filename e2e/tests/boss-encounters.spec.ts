@@ -123,6 +123,32 @@ test.describe('Mew first visit', () => {
     }
 });
 
+/** Continue bobs while ready. Native input uses the captured line's button,
+ * never a global key or a locator that could retarget an emerging choice. */
+async function advanceReadyEncounterLine(page: Page): Promise<void> {
+    const box = page.locator('app-story-text-dialog');
+    const line = await box.locator('.story-line-sizer').getAttribute('data-text');
+    if (line === null) return;
+    const button = await box.getByRole('button', { name: 'Continue', exact: true }).elementHandle();
+    if (!button) return;
+    try {
+        const ownsLine = await button.evaluate((node, text) => {
+            const dialog = node.closest('app-story-text-dialog');
+            return node.isConnected && !!dialog && dialog === document.querySelector('app-story-text-dialog') &&
+                dialog.querySelector('.story-line-sizer')?.getAttribute('data-text') === text &&
+                node.classList.contains('ready') && !dialog.querySelector('.choice-option');
+        }, line);
+        if (!ownsLine) return;
+        await button.press('Enter');
+        await expect.poll(() => button.evaluate((node, text) =>
+            !node.isConnected || !node.classList.contains('ready') ||
+            node.closest('app-story-text-dialog')?.querySelector('.story-line-sizer')?.getAttribute('data-text') !== text,
+        line)).toBe(true);
+    } finally {
+        await button.dispose();
+    }
+}
+
 for (const side of ['Moltres', 'Zapdos'] as const) {
     test(`Mt. Blaze: siding with ${side} records the choice and spawns the boss`, async ({ game }) => {
         await game.skipWithoutAssets();
@@ -131,8 +157,8 @@ for (const side of ['Moltres', 'Zapdos'] as const) {
         const box = page.locator('app-story-text-dialog');
         const option = box.getByRole('button', { name: new RegExp(`${side}$`) });
         // Wait for the current line to finish, then use its own Continue
-        // button. Enter belongs to the focused reply once choices appear and
-        // can select Moltres between a visibility check and the next keypress.
+        // button's native input. Capture its owner so the next key cannot
+        // retarget an emerging reply; the ready button intentionally bobs.
         const advance = box.getByRole('button', { name: 'Continue', exact: true });
         for (let lines = 0; lines < 24; lines++) {
             await expect.poll(async () =>
@@ -141,7 +167,7 @@ for (const side of ['Moltres', 'Zapdos'] as const) {
                 ),
             ).toBeTruthy();
             if (await option.isVisible()) break;
-            await advance.click();
+            await advanceReadyEncounterLine(page);
         }
         await expect(option).toBeVisible();
         await option.click();
@@ -155,7 +181,7 @@ for (const side of ['Moltres', 'Zapdos'] as const) {
                 ),
             ).toBeTruthy();
             if (!(await box.isVisible())) break;
-            await advance.click();
+            await advanceReadyEncounterLine(page);
         }
         await expect(box).toBeHidden();
         await page.waitForFunction(() => {
