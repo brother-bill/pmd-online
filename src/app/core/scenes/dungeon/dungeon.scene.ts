@@ -5966,7 +5966,10 @@ export class DungeonScene extends BaseScene {
         let releasePrompt: (() => void) | undefined;
         const freeze = () => {
             if (!prepared) { wasLocked = player.turnLocked; wasCutscene = this.cutsceneActive; prepared = true; }
-            player.turnLocked = true; this.cutsceneActive = true;
+            // An already-open prompt is held immediately below; preserving
+            // its original physical lock lets release resume that exact wait.
+            if (!adapter.promptOpen) player.turnLocked = true;
+            this.cutsceneActive = true;
         };
         this.disposeTutorialSkip = this.tutorialSkip.register({ scene: this, isActive: current, eligible,
             prepare: signal => {
@@ -5996,7 +5999,17 @@ export class DungeonScene extends BaseScene {
                 freeze(); return true;
             },
             capture: () => this.captureTutorialSkip(),
-            restore: () => { terminal.restore(); releasePrompt?.(); releasePrompt = undefined; if (prepared && ownsVisit()) { player.turnLocked = wasLocked; this.cutsceneActive = wasCutscene; prepared = false; } },
+            restore: () => {
+                terminal.restore();
+                const held = !!releasePrompt;
+                releasePrompt?.(); releasePrompt = undefined;
+                if (prepared && ownsVisit()) {
+                    // A finished automatic turn may have opened a NEW prompt;
+                    // its genuine unlocked state supersedes the old turn lock.
+                    if (!held && !adapter.promptOpen) player.turnLocked = wasLocked;
+                    this.cutsceneActive = wasCutscene; prepared = false;
+                }
+            },
             retire: () => {
                 terminal.commitSkip(); this.clearTutorialCoach();
                 // The captured engine and run cannot keep earning a second haul.

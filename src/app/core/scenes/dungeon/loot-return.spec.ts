@@ -145,7 +145,7 @@ describe('expedition loot comes home to the bag', () => {
             tutorialSkip: { register, action: {} }, scene: { isActive: () => true },
             session: { isActive: () => false, hasCompany: () => false },
             player, turnEngine: engine, leaderEntry: { id: 'hero' },
-            playerAdapter: { id: 'hero', stats: { level: 6, xp: 251 }, moves: ['Tackle', 'Growl'], promptOpen: true, holdPrompt: () => () => {} },
+            playerAdapter: { id: 'hero', stats: { level: 6, xp: 251 }, moves: ['Tackle', 'Growl'], promptOpen: true, holdPrompt: () => { const locked = player.turnLocked; player.turnLocked = true; return () => { player.turnLocked = locked; }; } },
             entityGrid: { getAllAllies: () => [{ id: 'partner', stats: { level: 7, xp: 400 }, moves: ['ThunderShock'] }] },
             allyRoster: new Map([['partner', {}]]),
             tutorialCoachAbort: new AbortController(),
@@ -217,7 +217,7 @@ describe('expedition loot comes home to the bag', () => {
 
     it('waits through the real automatic sleep branch before holding the actual live action prompt for capture', async () => {
         const { scene } = tutorialScene();
-        const body = { turnLocked: false, currentGridPosition: { x: 1, y: 1 }, direction: 'down' as const,
+        const body = { turnLocked: true, currentGridPosition: { x: 1, y: 1 }, direction: 'down' as const,
             releaseStaleActionLock: vi.fn(), defaultMoveName: 'Tackle', sprite: undefined,
             onTurnActionDecided: undefined as ((action: { type: 'wait' }) => void) | undefined };
         const actions = new DungeonActionService();
@@ -246,6 +246,11 @@ describe('expedition loot comes home to the bag', () => {
         adapter.statuses = []; resume();
         await vi.waitFor(() => expect(adapter.promptOpen).toBe(true));
         events.emit('update'); expect(await preparing).toBe(true);
+        owner.restore();
+        expect(body.turnLocked).toBe(false); expect(adapter.promptOpen).toBe(true);
+        // A refused durable admission resumes this same prompt, not a stale
+        // pre-turn physical lock. A later retry can hold it again.
+        expect(await owner.prepare!(controller.signal)).toBe(true);
         expect(owner.admit()).toBe(true);
         expect(DungeonScene.prototype['isDungeonInputCaptured'].call(scene)).toBe(true);
         const captured = owner.capture();
