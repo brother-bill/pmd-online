@@ -6,6 +6,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
+import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
@@ -343,6 +344,7 @@ export class TestApiService {
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
+    private bossArenaAmbienceReader?: () => BossArenaBackdropObservation | null;
 
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
@@ -374,6 +376,10 @@ export class TestApiService {
             const messages = this.store.messages();
             this.combatLogAfter = messages[messages.length - 1] ?? null;
         }
+    }
+
+    registerBossArenaAmbienceReader(reader: (() => BossArenaBackdropObservation | null) | undefined): void {
+        this.bossArenaAmbienceReader = reader;
     }
 
     /**
@@ -842,6 +848,21 @@ export class TestApiService {
                 return evictStadiumTestSprites(game, id => loader.unloadPokemon(id));
             },
             // ─── read: live dungeon state ───
+            bossArenaAmbience: () => {
+                if (!isDevMode() && !environment.debugHooks) return null;
+                const snapshot = this.bossArenaAmbienceReader?.();
+                if (!snapshot) return null;
+                return {
+                    ...snapshot,
+                    presentation: snapshot.presentation ? {
+                        ...snapshot.presentation, origin: { ...snapshot.presentation.origin },
+                        crop: snapshot.presentation.crop ? { ...snapshot.presentation.crop } : null,
+                    } : null,
+                    objects: snapshot.objects.map(object => ({ ...object, crop: object.crop ? { ...object.crop } : null })),
+                    actors: snapshot.actors.map(actor => ({ ...actor, crop: actor.crop ? { ...actor.crop } : null })),
+                    ambience: snapshot.ambience ? { ...snapshot.ambience, issues: [...snapshot.ambience.issues] } : null,
+                };
+            },
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),

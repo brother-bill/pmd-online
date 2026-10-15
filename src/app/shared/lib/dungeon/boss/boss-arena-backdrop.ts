@@ -14,6 +14,26 @@ import { ZONE_REGISTRY, type ZoneRegistryEntry } from '../../../config/zone-regi
 import { TerrainType } from '../../dungeon-mystery';
 import type { BossArena } from './boss-arena-builder';
 
+export interface BossArenaBackdropObjectObservation {
+    readonly name: string;
+    readonly x: number;
+    readonly y: number;
+    readonly scaleX: number;
+    readonly scaleY: number;
+    readonly depth: number;
+    readonly visible: boolean;
+    readonly crop: Readonly<{ x: number; y: number; width: number; height: number }> | null;
+}
+
+export interface BossArenaBackdropObservation {
+    readonly state: 'absent' | 'loading' | 'ready' | 'suspended' | 'destroyed' | 'failed';
+    readonly slug: string | null;
+    readonly presentation: Readonly<{ scale: number; origin: Readonly<{ x: number; y: number }>; crop: Readonly<{ x: number; y: number; width: number; height: number }> | null; depth: number }> | null;
+    readonly objects: readonly BossArenaBackdropObjectObservation[];
+    readonly actors: readonly BossArenaBackdropObjectObservation[];
+    readonly ambience: ReturnType<DistrictAmbience['diagnostics']> | null;
+}
+
 /** Geometry comes from the existing room, never the painting or gameplay RNG. */
 export function bossArenaRoom(arena: BossArena): { x: number; y: number; width: number; height: number } {
     const floor = arena.tiles.flatMap((column, x) => column.flatMap((tile, y) =>
@@ -43,7 +63,10 @@ export class BossArenaBackdrop {
     private stopMotion?: () => void;
     private cancelLoad?: () => void;
     private destroyed = false;
+    private baseFailed = false;
     private hidden: GameObjects.Image[] = [];
+    private slug: string | null = null;
+    private presentation?: ReturnType<typeof nativeCoverZoneAmbiencePresentation>;
 
     constructor(private readonly scene: Scene, private readonly dependencies: BossArenaBackdropDependencies) {
         scene.events.once('shutdown', this.shutdown);
@@ -51,6 +74,39 @@ export class BossArenaBackdrop {
     }
 
     ambienceDiagnostics() { return this.ambience?.diagnostics(); }
+
+    /** Read-only copies of the live backdrop and ambience objects for acceptance diagnostics. */
+    observation(): BossArenaBackdropObservation {
+        const diagnostics = this.ambience?.diagnostics() ?? null;
+        const state = this.destroyed ? 'destroyed' : diagnostics?.state ?? (this.baseFailed ? 'failed' : this.sprite ? 'loading' : 'absent');
+        const objects: BossArenaBackdropObjectObservation[] = [];
+        const readObject = (object: GameObjects.GameObject) => {
+            const live = object as GameObjects.GameObject & {
+                x: number; y: number; scaleX: number; scaleY: number; depth: number; visible: boolean;
+                name?: string; _crop?: { x?: number; y?: number; width?: number; height?: number };
+            };
+            const crop = live._crop && [live._crop.x, live._crop.y, live._crop.width, live._crop.height]
+                .every(value => typeof value === 'number')
+                ? { x: live._crop.x!, y: live._crop.y!, width: live._crop.width!, height: live._crop.height! } : null;
+            objects.push({ name: live.name ?? '', x: live.x, y: live.y, scaleX: live.scaleX, scaleY: live.scaleY,
+                depth: live.depth, visible: live.visible, crop });
+        };
+        if (this.sprite) readObject(this.sprite);
+        for (const child of this.scene.children?.list ?? []) {
+            if (child !== this.sprite && this.slug && child.name.startsWith(`${this.slug}:biome:`)) readObject(child);
+        }
+        const presentation = this.presentation;
+        return {
+            state, slug: this.slug,
+            presentation: presentation ? {
+                scale: presentation.scale, origin: { ...presentation.origin },
+                crop: presentation.crop ? { ...presentation.crop } : null, depth: presentation.depth ?? -1,
+            } : null,
+            objects: objects.map(object => ({ ...object, crop: object.crop ? { ...object.crop } : null })),
+            actors: [],
+            ambience: diagnostics ? { ...diagnostics, issues: [...diagnostics.issues] } : null,
+        };
+    }
 
     async show(
         dungeonId: string,
@@ -66,6 +122,7 @@ export class BossArenaBackdrop {
         const slug = BOSS_ARENAS[dungeonId];
         const zone = slug ? ZONE_REGISTRY.find(row => row.slug === slug) : undefined;
         if (!zone) return;
+        this.slug = zone.slug;
         const room = bossArenaRoom(arena);
         const metadata = BOSS_ARENA_AMBIENCE[zone.slug];
         if (!metadata) return;
@@ -80,10 +137,15 @@ export class BossArenaBackdrop {
         const paged = zone.frames && 'pages' in zone.frames;
         const key = `boss-arena:${zone.frames && 'sheet' in zone.frames ? zone.frames.sheet : zone.image}`;
         const readMotion = typeof reducedMotion === 'function' ? reducedMotion : () => reducedMotion;
-        if (!await this.load(paged ? { ...zone, frames: undefined } : zone, key, resolveUrl) || !current()) return;
+        if (!await this.load(paged ? { ...zone, frames: undefined } : zone, key, resolveUrl)) {
+            if (current()) this.baseFailed = true;
+            return;
+        }
+        if (!current()) return;
         const sprite = this.scene.add.sprite(0, 0, key, 0).setOrigin(0).setDepth(-1);
         applyCrop(sprite);
         this.sprite = sprite;
+        this.presentation = presentation;
         // Decoration has its own lifetime and failure boundary. Combat waits only
         // for the existing base-art path, never sidecars, pixels or biome sheets.
         this.dependencies.sheets.initFromCache(this.scene, ['bg']);
@@ -182,6 +244,9 @@ export class BossArenaBackdrop {
         this.sprite?.destroy();
         this.paged = undefined;
         this.sprite = undefined;
+        this.presentation = undefined;
+        this.slug = null;
+        this.baseFailed = false;
         for (const tile of this.hidden) if (tile.scene) tile.setVisible(true);
         this.hidden = [];
     }
