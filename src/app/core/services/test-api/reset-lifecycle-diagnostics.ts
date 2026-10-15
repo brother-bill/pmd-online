@@ -10,6 +10,8 @@ interface FileState {
     key?: string;
     type?: string;
     state?: number;
+    retryAttempts?: number;
+    useImageElementLoad?: boolean;
     url?: unknown;
     src?: unknown;
     xhrLoader?: { readyState?: number; status?: number; timeout?: number; responseType?: string } | null;
@@ -22,6 +24,7 @@ export interface ResetLifecycleOwner {
         isLoading?: () => boolean;
         state?: number;
         imageLoadType?: string;
+        maxRetries?: number;
         xhr?: { timeout?: number };
         list?: FileSet | null;
         inflight?: FileSet | null;
@@ -46,6 +49,7 @@ function fileSnapshot(file?: FileState) {
     if (!file) return undefined;
     return {
         key: file.key, type: file.type, state: file.state,
+        retryAttempts: file.retryAttempts, useImageElementLoad: file.useImageElementLoad,
         path: assetPath(file.src ?? file.url),
         xhr: file.xhrLoader ? {
             readyState: file.xhrLoader.readyState, status: file.xhrLoader.status,
@@ -101,6 +105,7 @@ export function observeResetLifecycle(
                     loader: {
                         state: candidate.load?.state, observedPass: attached.get(candidate)?.pass,
                         imageLoadType: candidate.load?.imageLoadType,
+                        maxRetries: candidate.load?.maxRetries,
                         xhrTimeout: candidate.load?.xhr?.timeout,
                         runningBeforeAttachment: attached.get(candidate)?.existing,
                         list: fileSetSnapshot(candidate.load?.list),
