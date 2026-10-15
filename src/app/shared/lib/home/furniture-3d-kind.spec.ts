@@ -162,3 +162,14 @@ describe('turnaround cardinal frames (doc 58 §2.5)', () => {
         expect(furniture3dKind({ ...def, view3d: 'box' })).toBe('box');
     });
 });
+
+describe('top source metadata does not select a representation', () => {
+    it('cannot turn an ordinary card into a box or override layer/turnaround precedence', () => {
+        const card = { layer: 'object' as const, boxTopSourceInset: 10 };
+        expect(furniture3dKind(card)).toBe('card');
+        expect(furniture3dKind({ ...card, boxTop: 8 })).toBe('box');
+        expect(furniture3dKind({ ...card, boxTop: 8, turnaround: TURNAROUND })).toBe('turnaround');
+        expect(furniture3dKind({ ...card, layer: 'surface' })).toBe('card');
+        expect(furniture3dKind({ ...card, layer: 'floor' })).toBe('floor-decal');
+    });
+});

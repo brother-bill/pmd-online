@@ -18,15 +18,49 @@ export function home3dBoxAtlas(box: Home3dBox, image: RgbaImage): RgbaImage {
     return { width, height: image.height, data };
 }
 
+/**
+ * Validate an explicitly requested top-only source prefix against loaded RGBA.
+ * Missing/zero/invalid metadata always retains the complete legacy drawing.
+ */
+export function home3dBoxSourceInset(box: Home3dBox, image: RgbaImage): number {
+    const inset = box.boxTopSourceInset;
+    if (inset === undefined || inset === 0) return 0;
+    if (!Number.isSafeInteger(inset) || inset < 0 ||
+        !Number.isFinite(box.h) || box.h <= 0 ||
+        !Number.isSafeInteger(image.width) || image.width <= 0 ||
+        !Number.isSafeInteger(image.height) || image.height <= 0 ||
+        image.data.length !== image.width * image.height * 4) return 0;
+    const sourceCut = box.cut.top * image.height / (box.h / HOME_3D_WORLD_PER_PX);
+    if (!Number.isFinite(sourceCut) || sourceCut > image.height || inset >= sourceCut) return 0;
+    // A single alpha=1 texel is still authored content, even below alphaTest.
+    for (let index = 3; index < inset * image.width * 4; index += 4) {
+        if (image.data[index] !== 0) return 0;
+    }
+    return inset;
+}
+
 /** Five quads, including a back rotated with the other four faces. */
-export function home3dFiveFaceBoxGeometry(box: Home3dBox, sourceHeight: number): THREE.BufferGeometry {
+export function home3dFiveFaceBoxGeometry(
+    box: Home3dBox,
+    sourceHeight: number,
+    validatedTopSourceInset = 0,
+): THREE.BufferGeometry {
     const positions: number[] = [];
     const uvs: number[] = [];
     const colours: number[] = [];
     const indices: number[] = [];
+    const sourceCut = box.cut.top * sourceHeight / (box.h / HOME_3D_WORLD_PER_PX);
+    const adjustTop = Number.isSafeInteger(validatedTopSourceInset) &&
+        validatedTopSourceInset > 0 && validatedTopSourceInset < sourceCut &&
+        Number.isFinite(sourceHeight) && sourceHeight > 0;
     const faces = home3dBoxFaces(box).map(face => ({
         corners: face.corners,
-        uv: face.uv.map(uv => ({ u: uv.u / 2, v: uv.v })),
+        // Only the rear top edge changes; atlas pixels and every other UV stay put.
+        uv: face.uv.map((uv, index) => ({
+            u: uv.u / 2,
+            v: adjustTop && face.face === 'top' && index >= 2
+                ? 1 - validatedTopSourceInset / sourceHeight : uv.v,
+        })),
         shade: face.shade,
     }));
     const corners = [
