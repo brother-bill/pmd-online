@@ -21,6 +21,14 @@ describe('zone ambience contract', () => {
         expect(parse(spec([]))?.biome).toBeUndefined();
     });
 
+    it.each(['sky', 'relic'])('accepts the explicit %s boss biome override in v1', biome => {
+        const input = { ...spec(), biome };
+        expect(parse(input)).toEqual(input);
+        expect(parse({ ...input, presentation: {} })).toBeNull();
+        expect(parse({ ...input, painting: { width: 99, height: 100 } })).toBeNull();
+        expect(parse({ ...input, water: [{ ...still(), kind: 'unknown' }] })).toBeNull();
+    });
+
     it('accepts finite nonzero vectors independently of their magnitude', () => {
         for (const magnitude of [Number.MIN_VALUE, Number.MAX_VALUE]) {
             expect(parse(spec([{ ...flowing(), direction: { x: magnitude, y: magnitude } }]))).not.toBeNull();
