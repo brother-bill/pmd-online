@@ -98,11 +98,19 @@ const TO_THE_OPENING: readonly Leg[] = [
 
 /** Actual canvas/camera geometry, plus a retained screenshot for visual review. */
 async function expectSouthViewportFit(page: Page, label: string): Promise<void> {
+    const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop()?.frame);
+    expect(frameBefore).toBeDefined();
+    let rendered: Buffer | undefined;
     await expect(async () => {
+        expect(await currentScene(page)).toBe('DistrictSouthScene');
         const camera = await page.evaluate(() => (window as any).__pmdTestApi.cameraBounds());
         const zoom = await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom());
         expect(camera.width).toBe(504);
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraEffects().fading)).toBe(false);
+        const effects = await page.evaluate(() => (window as any).__pmdTestApi.cameraEffects());
+        expect(effects.fading).toBe(false);
+        // Input can be free while staging still holds camera alpha at zero.
+        expect(effects.alpha).toBe(1);
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop()?.frame)).toBeGreaterThan(frameBefore!);
         expect(zoom).toBe(Math.max(3, Math.ceil(camera.viewWidth / camera.width)));
         expect(camera.width * zoom).toBeGreaterThanOrEqual(camera.viewWidth);
         const canvas = await page.locator('#game-container > canvas').boundingBox();
@@ -110,7 +118,34 @@ async function expectSouthViewportFit(page: Page, label: string): Promise<void> 
         expect(canvas).not.toBeNull(); expect(container).not.toBeNull();
         expect(canvas!.width).toBeCloseTo(container!.width, 0);
         expect(canvas!.height).toBeCloseTo(container!.height, 0);
+        // Read actual compositor pixels, not a WebGL canvas between draws.
+        // Decode the screenshot into a detached scratch canvas: no product
+        // state, renderer tick or scene readiness is changed by this probe.
+        const shot = await page.locator('#game-container > canvas').screenshot();
+        const pixels = await page.evaluate(async encoded => {
+            const bytes = Uint8Array.from(atob(encoded), value => value.charCodeAt(0));
+            const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            try {
+                const sample = document.createElement('canvas');
+                sample.width = bitmap.width; sample.height = bitmap.height;
+                const context = sample.getContext('2d');
+                if (!context) throw new Error('Screenshot pixel reader unavailable');
+                context.drawImage(bitmap, 0, 0);
+                const data = context.getImageData(0, 0, sample.width, sample.height).data;
+                let painted = 0;
+                for (let offset = 0; offset < data.length; offset += 4) {
+                    if (data[offset + 3] && Math.max(data[offset], data[offset + 1], data[offset + 2]) > 32) painted++;
+                }
+                return { painted, total: sample.width * sample.height };
+            } finally { bitmap.close(); }
+        }, shot.toString('base64'));
+        // A visible native map occupies substantial canvas area; a black
+        // first frame, dark cleared canvas or stray sprite cannot satisfy it.
+        expect(pixels.painted).toBeGreaterThan(pixels.total / 4);
+        rendered = shot;
     }).toPass({ timeout: 15_000 });
+    if (!rendered) throw new Error('No verified Landing frame captured');
+    await test.info().attach(`South rendered canvas ${label}`, { body: rendered, contentType: 'image/png' });
     await test.info().attach(`South viewport ${label}`, { body: await page.screenshot(), contentType: 'image/png' });
 }
 
