@@ -5,7 +5,7 @@ export interface ZoneAmbiencePoint { readonly x: number; readonly y: number }
 /** Open ring: do not repeat the first vertex. Either winding is accepted. */
 export type ZoneAmbiencePolygon = readonly ZoneAmbiencePoint[];
 export interface ZonePaintingDimensions { readonly width: number; readonly height: number }
-export type ZoneAmbienceBiome = 'forest' | 'ice' | 'desert' | 'swamp' | 'volcano' | 'cave' | 'plains' | 'beach';
+export type ZoneAmbienceBiome = 'forest' | 'ice' | 'desert' | 'swamp' | 'volcano' | 'cave' | 'plains' | 'beach' | 'sky' | 'relic';
 
 interface WaterRegionBase {
     readonly id: string;
@@ -138,7 +138,7 @@ export function parseZoneAmbienceSpec(
     const painting = { width: dimensions['width'], height: dimensions['height'] };
     if (image && (image.width !== painting.width || image.height !== painting.height)) return null;
     if (!Array.isArray(input['water']) || input['water'].length > limits.maxRegions) return null;
-    const biomes: readonly string[] = ['forest', 'ice', 'desert', 'swamp', 'volcano', 'cave', 'plains', 'beach'];
+    const biomes: readonly string[] = ['forest', 'ice', 'desert', 'swamp', 'volcano', 'cave', 'plains', 'beach', 'sky', 'relic'];
     if ('biome' in input && input['biome'] !== false && (typeof input['biome'] !== 'string' || !biomes.includes(input['biome']))) return null;
     let totalVertices = 0;
     function polygon(value: unknown): ZoneAmbiencePoint[] | null {
