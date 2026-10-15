@@ -57,11 +57,9 @@ export class HubWorldPlayer {
      * shut down first and the walker retired without building any. Rejects
      * with the load's own error (a missing manifest, say). A scene awaits
      * this instead of polling `sprite` against a wall-clock bound: the load
-     * is a network fetch, and no number of seconds is the right one for it.
+     * has a per-resource transport budget; queueing and decoding remain separate.
      */
     public readonly ready: Promise<void>;
-    /** Ends the manifest wait on shutdown: an aborted loader pass never emits `complete`. */
-    private abandonManifestWait?: () => void;
     private unbindSprite?: () => void;
     /** Newest requested species replacement; late atlas loads retire themselves. */
     private replacementVersion = 0;
@@ -124,16 +122,11 @@ export class HubWorldPlayer {
             animations: this.animations,
         });
 
-        // Preload manifest and initialize
-        this.pokemonManager.preloadManifest();
-
-        // Wait for preload to complete
-        await new Promise<void>(resolve => {
-            this.abandonManifestWait = resolve;
-            this.scene.load.once('complete', resolve);
-            this.scene.load.start();
-        });
-        this.abandonManifestWait = undefined;
+        try {
+            await this.pokemonManager.loadManifest();
+        } catch (error) {
+            if (this.lifetime.active) throw error;
+        }
 
         if (!this.lifetime.active) return;
         this.diagnosticPhase = 'variant wait';
@@ -424,6 +417,7 @@ export class HubWorldPlayer {
     ) {
         if (!this.isInitialized || !this.lifetime.active) return;
         const version = ++this.replacementVersion;
+        for (const manager of this.diagnosticReplacements.values()) manager.destroy();
         const nextId = pokemonId.padStart(4, '0');
         const nextManager = new PokemonSpriteManager(this.scene, nextId, {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
@@ -436,11 +430,7 @@ export class HubWorldPlayer {
             // Apart from avoiding a blank walker, this gives a newer
             // evolution request a stable position to inherit while an older
             // atlas is still in flight.
-            nextManager.preloadManifest();
-            await new Promise<void>(resolve => {
-                this.scene.load.once('complete', resolve);
-                this.scene.load.start();
-            });
+            await nextManager.loadManifest();
 
             if (!this.lifetime.active || version !== this.replacementVersion) {
                 nextManager.destroy();
@@ -526,8 +516,7 @@ export class HubWorldPlayer {
         this.diagnosticPhase = 'retired';
         this.replacementVersion++;
         this.isInitialized = false;
-        this.abandonManifestWait?.();
-        this.abandonManifestWait = undefined;
+        for (const manager of this.diagnosticReplacements.values()) manager.destroy();
         this.velocity.x = 0;
         this.velocity.y = 0;
         // Sprite.preDestroy clears anims BEFORE emitting destroy, while scene

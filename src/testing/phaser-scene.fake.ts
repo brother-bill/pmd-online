@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import type { Scene } from 'phaser';
 import type { PokemonManifest } from '../app/shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
 
@@ -131,6 +132,8 @@ export interface FakePhaserScene {
      * fixture manifest under any key.
      */
     seedJson(key: string, value: unknown): void;
+    /** Require the manifest to pass the loader barrier instead of priming it. */
+    coldManifest(): void;
     /**
      * Make these load keys 404: the next `flush()`/`start()` fires
      * `loaderror` for them (with the file's key) instead of adding a
@@ -368,65 +371,51 @@ export function fakePhaserScene(
     const seededJson = new Map<string, unknown>();
     const xmlCache = new Set<string>();
     const failing = new Set<string>();
+    let primeManifest = true;
 
-    let pendingTextures: string[] = [];
-    let completeListeners: (() => void)[] = [];
-    let errorListeners: ((file: { key: string }) => void)[] = [];
-    // `on` listeners survive a drain; `once` listeners do not. A caller that
-    // has to tell ITS file's failure from someone else's needs the sticky
-    // kind — one `once('loaderror')` is spent on whichever file fails first.
-    let stickyErrorListeners: ((file: { key: string }) => void)[] = [];
+    // Phaser uses EventEmitter3, which has no Node listener warning threshold.
+    const loaderEvents = new EventEmitter().setMaxListeners(0);
+    let pending: LoadCall[] = [];
     let deferred = false;
     let starts = 0;
 
     const drain = () => {
-        const failed = pendingTextures.filter(key => failing.has(key));
-        for (const key of pendingTextures) {
-            if (!failing.has(key)) textures.add(key);
+        const batch = pending;
+        pending = [];
+        for (const call of batch) {
+            if (failing.has(call.key)) {
+                loaderEvents.emit('loaderror', { key: call.key, type: call.kind === 'atlas' ? 'image' : call.kind });
+                continue;
+            }
+            if (call.kind === 'atlas' || call.kind === 'image') textures.add(call.key);
+            else if (call.kind === 'json') jsonCache.set(call.key, /^pokemon_.+_manifest$/.test(call.key) ? manifest : {});
+            else xmlCache.add(call.key);
+            loaderEvents.emit('filecomplete', call.key, call.kind === 'atlas' ? 'atlasjson' : call.kind);
         }
-        pendingTextures = [];
-
-        const onError = errorListeners;
-        errorListeners = [];
-        for (const key of failed) {
-            for (const listener of [...onError, ...stickyErrorListeners]) listener({ key });
-        }
-
-        const listeners = completeListeners;
-        completeListeners = [];
-        for (const listener of listeners) listener();
+        loaderEvents.emit('complete');
     };
 
     const scene = {
         load: {
             atlas: (key: string, image: string, json: string) => {
                 loads.push({ kind: 'atlas', key, urls: [image, json] });
-                pendingTextures.push(key);
+                pending.push(loads[loads.length - 1]);
             },
             image: (key: string, url: string) => {
                 loads.push({ kind: 'image', key, urls: [url] });
-                pendingTextures.push(key);
+                pending.push(loads[loads.length - 1]);
             },
             json: (key: string, url: string) => {
                 loads.push({ kind: 'json', key, urls: [url] });
-                jsonCache.set(key, {});
+                pending.push(loads[loads.length - 1]);
             },
             xml: (key: string, url: string) => {
                 loads.push({ kind: 'xml', key, urls: [url] });
-                xmlCache.add(key);
+                pending.push(loads[loads.length - 1]);
             },
-            once: (event: string, cb: (file: { key: string }) => void) => {
-                if (event === 'complete') completeListeners.push(cb as () => void);
-                if (event === 'loaderror') errorListeners.push(cb);
-            },
-            on: (event: string, cb: (file: { key: string }) => void) => {
-                if (event === 'loaderror') stickyErrorListeners.push(cb);
-            },
-            off: (event: string, cb: (file: { key: string }) => void) => {
-                if (event === 'loaderror') {
-                    stickyErrorListeners = stickyErrorListeners.filter(entry => entry !== cb);
-                }
-            },
+            once: loaderEvents.once.bind(loaderEvents),
+            on: loaderEvents.on.bind(loaderEvents),
+            off: loaderEvents.off.bind(loaderEvents),
             start: () => {
                 starts++;
                 if (!deferred) drain();
@@ -443,13 +432,13 @@ export function fakePhaserScene(
                 get: (key: string) =>
                     seededJson.has(key)
                         ? seededJson.get(key)
-                        : /^pokemon_.+_manifest$/.test(key)
+                        : primeManifest && /^pokemon_.+_manifest$/.test(key)
                           ? manifest
                           : jsonCache.get(key),
                 remove: (key: string) => jsonCache.delete(key),
             },
             xml: {
-                get: () => animXml,
+                get: (key: string) => xmlCache.has(key) ? animXml : undefined,
                 remove: (key: string) => xmlCache.delete(key),
             },
         },
@@ -576,6 +565,7 @@ export function fakePhaserScene(
             for (const listener of [...(sceneEvents.get(event) ?? [])]) listener();
         },
         flush: drain,
+        coldManifest: () => { primeManifest = false; },
         loadedAnimNames: () =>
             loads
                 .filter(

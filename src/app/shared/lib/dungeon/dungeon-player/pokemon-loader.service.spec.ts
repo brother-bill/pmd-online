@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { fakePhaserScene } from '../../../../../testing/phaser-scene.fake';
 import { TestBed } from '@angular/core/testing';
 import { PokemonLoaderService } from './pokemon-loader.service';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
@@ -47,33 +48,39 @@ function makeManifest(animNames: string[]): PokemonManifest {
 }
 
 function makeFakeScene(manifest: PokemonManifest) {
-    const atlas = vi.fn();
+    const fake = fakePhaserScene(manifest);
+    fake.coldManifest();
+    const scene = fake.scene;
+    const atlas = vi.spyOn(scene.load, 'atlas');
     const loaderEvents = new EventEmitter();
     const events = new EventEmitter();
-    return {
-        atlas,
-        loaderEvents,
-        events,
-        scene: {
-            events,
-            load: {
-                atlas,
-                off: loaderEvents.off.bind(loaderEvents),
-                json: vi.fn(),
-                xml: vi.fn(),
-                once: loaderEvents.once.bind(loaderEvents),
-                start: () => { loaderEvents.emit('complete'); },
-            },
-            cache: {
-                json: {
-                    get: (key: string) => (key.endsWith('_manifest') ? manifest : undefined),
-                },
-                xml: { get: () => undefined },
-            },
-            textures: { exists: () => false, getFrame: () => undefined },
-            anims: { exists: () => false, create: vi.fn(), generateFrameNames: () => [] },
-        } as unknown as Phaser.Scene,
-    };
+    Object.assign(scene, { events });
+    // Existing callers release the explicit batch barrier through this emitter.
+    const emitBatch = loaderEvents.emit.bind(loaderEvents);
+    loaderEvents.emit = ((event: string, ...args: unknown[]) => {
+        if (event === 'complete') fake.flush();
+        return emitBatch(event, ...args);
+    }) as typeof loaderEvents.emit;
+    const emitError = loaderEvents.emit.bind(loaderEvents);
+    loaderEvents.emit = ((event: string, ...args: unknown[]) => {
+        if (event === 'loaderror') {
+            const file = args[0] instanceof Error ? { key: 'pokemon_0352_manifest', type: 'json' } : args[0];
+            for (const listener of resourceErrors) listener(file);
+        }
+        return emitError(event, ...args);
+    }) as typeof loaderEvents.emit;
+    const resourceErrors = new Set<(file: unknown) => void>();
+    const on = scene.load.on.bind(scene.load);
+    const off = scene.load.off.bind(scene.load);
+    scene.load.on = ((event: string, cb: (file: unknown) => void) => {
+        if (event === 'loaderror') resourceErrors.add(cb);
+        return on(event, cb);
+    }) as typeof scene.load.on;
+    scene.load.off = ((event: string, cb: (file: unknown) => void) => {
+        if (event === 'loaderror') resourceErrors.delete(cb);
+        return off(event, cb);
+    }) as typeof scene.load.off;
+    return { scene, atlas, loaderEvents, events };
 }
 
 describe('PokemonLoaderService animation-set cache keys', () => {
@@ -433,17 +440,17 @@ describe('service ownership diagnostics with deferred real manager work', () => 
         vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
         const first = service.loadPokemon(scene, '352', 'Kecleon');
         loaderEvents.emit('complete');
-        await Promise.resolve();
+        await vi.waitFor(() => expect(service.debugLoadSnapshots(scene)[0].phase).toBe('variant wait'));
         const before = service.debugLoadSnapshots(scene)[0];
         const stale = service.getLoadedPokemon('352')!.manager!;
-        expect(before).toMatchObject({ visit: 7, phase: 'variant wait', manager: { visit: 7, outstanding: [{ id: 1, phase: 'variant' }] } });
+        expect(before).toMatchObject({ visit: 7, phase: 'variant wait', manager: { visit: 7, outstanding: [{ id: 2, phase: 'variant' }] } });
         service.unloadPokemon('352');
         await expect(first).resolves.toBeUndefined();
         Object.assign(scene, { debugLifecycleVisit: 8 });
         const second = service.loadPokemon(scene, '352', 'Kecleon');
         loaderEvents.emit('complete'); // stale variant plus replacement manifest
-        await Promise.resolve();
-        loaderEvents.emit('complete'); // replacement variant
+        // The replacement can reuse the stale pass's physically published atlases.
+        loaderEvents.emit('complete'); // any remaining replacement resources
         const live = await second;
         expect(service.getLoadedPokemon('352')?.manager).toBe(live);
         expect(stale.debugLoadSnapshot()).toMatchObject({ destroyed: true, visit: 7, outstanding: [] });
@@ -451,7 +458,7 @@ describe('service ownership diagnostics with deferred real manager work', () => 
         service.unloadPokemon('352');
     });
 
-    it('documents that an unrelated loaderror currently settles the service manifest wait as an error', async () => {
+    it('ignores an unrelated loaderror while awaiting its own manifest', async () => {
         TestBed.configureTestingModule({});
         const service = TestBed.inject(PokemonLoaderService);
         const { scene, loaderEvents } = makeFakeScene(makeManifest(['Idle']));
@@ -460,8 +467,11 @@ describe('service ownership diagnostics with deferred real manager work', () => 
         const pending = service.loadPokemon(scene, '352', 'Kecleon');
         expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ phase: 'manifest wait', manager: { manifestKey: 'pokemon_0352_manifest' } });
         loaderEvents.emit('loaderror', { key: 'unrelated-town-image', type: 'image' });
-        await expect(pending).resolves.toBeUndefined();
-        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ state: 'error', phase: 'error' });
+        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ state: 'loading', phase: 'manifest wait' });
+        vi.mocked(scene.load.start).mockRestore();
+        scene.load.start();
+        expect(await pending).toBeDefined();
+        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ state: 'loaded', phase: 'settled' });
         expect(loaderEvents.listenerCount('complete')).toBe(0);
         service.unloadPokemon('352');
     });
