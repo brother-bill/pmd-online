@@ -87,6 +87,27 @@ async function advanceBossIntro(page: Page): Promise<void> {
                 buttonOwned: !!button?.isConnected && box?.querySelector('button.advance-hint') === button,
                 ready: !!button?.classList.contains('ready') };
         });
+        const watchTyping = () => captured.evaluateHandle(({ box, line, button }) => {
+            let restarted = false;
+            const sameOwner = () => !!box?.isConnected && document.querySelector('app-story-text-dialog') === box &&
+                !!line?.isConnected && box.querySelector('.story-line-sizer') === line &&
+                !!button?.isConnected && box.querySelector('button.advance-hint') === button;
+            const inspect = (records: MutationRecord[]) => {
+                if (!sameOwner()) return;
+                // Consecutive identical lines reuse all three nodes and data-text.
+                // Observe the actual ready -> typing cycle before Enter so polling
+                // cannot miss it once the next identical line finishes typing.
+                if (records.some(record => record.target === button && record.attributeName === 'class' &&
+                    (!record.oldValue?.split(/\s+/).includes('ready') || !button?.classList.contains('ready')))) restarted = true;
+            };
+            const observer = new MutationObserver(inspect);
+            if (sameOwner() && button?.classList.contains('ready')) {
+                observer.observe(button, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+            }
+            return { restarted: () => { inspect(observer.takeRecords()); return restarted; },
+                disconnect: () => observer.disconnect() };
+        });
+        let typing: Awaited<ReturnType<typeof watchTyping>> | undefined;
         let input: Awaited<ReturnType<typeof captured.getProperty>> | undefined;
         try {
             const initial = await state();
@@ -106,6 +127,7 @@ async function advanceBossIntro(page: Page): Promise<void> {
             }
             const element = input.asElement();
             expect(element).not.toBeNull();
+            if (!initial.choiceAppeared) typing = await watchTyping();
             const current = await state();
             if (current.changed || (initial.choiceAppeared ? !current.choiceOwned : current.choiceAppeared)) continue;
             if (!initial.choiceAppeared && (!current.buttonOwned || !current.ready)) continue;
@@ -119,9 +141,13 @@ async function advanceBossIntro(page: Page): Promise<void> {
             }
             await expect.poll(async () => {
                 const after = await state();
-                return after.changed || (initial.choiceAppeared ? !after.choiceOwned : after.choiceAppeared) || await introComplete(page);
+                return after.changed || (initial.choiceAppeared ? !after.choiceOwned : after.choiceAppeared) ||
+                    (typing ? await typing.evaluate(watch => watch.restarted()) : false) || await introComplete(page);
             }).toBe(true);
-        } finally { await input?.dispose(); await captured.dispose(); }
+        } finally {
+            if (typing) { await typing.evaluate(watch => watch.disconnect()); await typing.dispose(); }
+            await input?.dispose(); await captured.dispose();
+        }
     }
     expect(await introComplete(page), 'the authored intro completed within its 48-line input cap').toBe(true);
 }
