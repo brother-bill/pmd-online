@@ -9,6 +9,7 @@ import {
     homeTier,
 } from '../../../shared/config/home.config';
 import type { HomeTierDef } from '../../../shared/config/home.config';
+import { starterTerrainFor } from '../../../shared/config/starter-home.config';
 import { StoryStateService } from '../story/story-state.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 
@@ -120,6 +121,13 @@ export class HomeDeedsService {
      * the first deed BOUGHT would read as a jump from nothing to tier 1 with
      * no tier 0 behind it — which is exactly what `home-tier-skipped` is for,
      * and it would be wrong every single time.
+     *
+     * The campsite also stands on the PARTNER's friend area (owner
+     * 2026-10-13; `starterTerrainFor`), written in the same patch, but only
+     * onto a save with no ground yet. A ground already chosen (a paid
+     * re-pick, a legacy camp) is never rewritten and still gets its tier;
+     * a partner whose zone has no home map writes none, and Persian's free
+     * deed pick asks as before.
      */
     async grantPlot(isActive?: () => boolean): Promise<void> {
         const owned = isActive ?? (() => true);
@@ -127,6 +135,10 @@ export class HomeDeedsService {
         // Recheck after preparation, and again inside the actual queued writer.
         const home = isActive ? await this.save.getHomeIfOwned(owned) : await this.save.getHome();
         if (!home || !owned() || home.tier !== undefined) return;
+        const terrain = home.terrain === undefined
+            ? starterTerrainFor((await this.story.cast())?.original.partner.species)
+            : undefined;
+        if (!owned()) return;
         const profile = await this.save.getProfile();
         if (!owned()) return;
         const snapshot = await this.unlockLedger.snapshot(profile);
@@ -134,6 +146,17 @@ export class HomeDeedsService {
         await this.unlockLedger.record('home-tier', '0', snapshot, { isActive: owned });
         if (!owned()) return;
         const patch = { tier: 0, visibility: 'private' as const };
+        if (terrain) {
+            const after = await this.save.updateHomeIfOwned(
+                { ...patch, terrain },
+                owned,
+                current => current.tier === undefined && current.terrain === undefined,
+            );
+            // Landed, or a tier got there first, or (with an owner) the visit
+            // ended: done. Otherwise a ground was chosen while this grant was
+            // in flight — that choice is the player's, so stamp the tier alone.
+            if (after === null ? isActive !== undefined : after.tier !== undefined) return;
+        }
         if (isActive) await this.save.updateHomeIfOwned(patch, owned, current => current.tier === undefined);
         else await this.save.updateHome(patch);
     }

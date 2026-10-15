@@ -11,7 +11,11 @@ import {
     starterTentFor,
     starterTentSheets,
 } from './house-registry';
-import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme } from './starter-home.config';
+import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
+import { PARTNER_CANDIDATES } from './partner-registry';
+import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
+import { HOME_ZONE_IDS } from './terrain-registry';
+import { friendAreaFor } from '../lib/zone/friend-area';
 
 /** Every species `species` can ever become, itself included. */
 function line(species: string): string[] {
@@ -55,6 +59,83 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
         expect(starterTentFor('Lucario')).toBe('tent_riolu');
         expect(starterTentFor('Eevee')).toBeUndefined();
         expect(starterTentFor(undefined)).toBeUndefined();
+    });
+});
+
+describe('starterTerrainFor — the ground follows the partner (owner 2026-10-13)', () => {
+    it('places every partner the pick can hand out on its own friend area', () => {
+        const table = Object.fromEntries(PARTNER_CANDIDATES.map(species => [species, starterTerrainFor(species)]));
+        expect(table).toEqual({
+            Bulbasaur: 'beau-plains',
+            Charmander: 'mt-cleft',
+            Squirtle: 'turtleshell-pond',
+            Pikachu: 'energetic-forest',
+            Vulpix: 'darkness-ridge',
+            Meowth: 'energetic-forest',
+            Psyduck: 'turtleshell-pond',
+            Machop: 'mt-discipline',
+            Cubone: 'mt-deepgreen',
+            Eevee: 'transform-forest',
+            Chikorita: 'beau-plains',
+            Cyndaquil: 'scorched-plains',
+            Totodile: 'rub-a-dub-river',
+            Treecko: 'overgrown-forest',
+            Torchic: 'scorched-plains',
+            Mudkip: 'peanut-swamp',
+            Skitty: 'energetic-forest',
+            Turtwig: 'beau-plains',
+            Chimchar: 'scorched-plains',
+            Piplup: 'turtleshell-pond',
+            Munchlax: 'energetic-forest',
+            Riolu: 'mt-discipline',
+            Shinx: 'energetic-forest',
+            Phanpy: 'safari',
+            Snivy: 'beau-plains',
+            Tepig: 'scorched-plains',
+            Oshawott: 'turtleshell-pond',
+            Axew: 'dragon-cave',
+            Fennekin: 'scorched-plains',
+            Froakie: 'turtleshell-pond',
+        });
+    });
+
+    it('never grants a partner a ground with no home map, the spring or the old forest camp', () => {
+        for (const species of PARTNER_CANDIDATES) {
+            const zone = starterTerrainFor(species);
+            expect(HOME_ZONE_IDS as readonly string[], species).toContain(zone);
+            expect(zone, species).not.toBe('spring');
+            expect(zone, species).not.toBe('forest');
+        }
+    });
+
+    it('reads the partner\'s OWN row and type, never an ancestor\'s', () => {
+        // Leafeon has no RT row; its ancestor Eevee does (Transform Forest),
+        // which is where `friendAreaFor()`'s walk takes it. The ground goes
+        // by Leafeon's own Grass type instead.
+        expect(RT_FRIEND_AREA_BY_SPECIES['Leafeon']).toBeUndefined();
+        expect(RT_FRIEND_AREA_BY_SPECIES['Eevee']).toBe('transform-forest');
+        expect(friendAreaFor('Leafeon')).toBe('transform-forest');
+        expect(starterTerrainFor('Leafeon')).toBe(TYPE_FALLBACK_ZONE.Grass);
+        expect(starterTerrainFor('Leafeon')).toBe('beau-plains');
+    });
+
+    it('gives nothing for a zone with no authored home, rather than a stand-in', () => {
+        // Cryogonal is Ice with no RT row: its type's fallback is Frigid
+        // Cavern, which has no home map yet (an unfinished map-authoring
+        // dependency, not a reason to stand it somewhere else).
+        expect(RT_FRIEND_AREA_BY_SPECIES['Cryogonal']).toBeUndefined();
+        expect(TYPE_FALLBACK_ZONE.Ice).toBe('frigid-cavern');
+        expect(HOME_ZONE_IDS as readonly string[]).not.toContain('frigid-cavern');
+        expect(starterTerrainFor('Cryogonal')).toBeUndefined();
+        // And the same through an RT row: Snorunt's own is Frigid Cavern.
+        expect(RT_FRIEND_AREA_BY_SPECIES['Snorunt']).toBe('frigid-cavern');
+        expect(starterTerrainFor('Snorunt')).toBeUndefined();
+    });
+
+    it('gives nothing for no partner or a name the dex does not know', () => {
+        expect(starterTerrainFor(undefined)).toBeUndefined();
+        expect(starterTerrainFor('')).toBeUndefined();
+        expect(starterTerrainFor('Nonesuch')).toBeUndefined();
     });
 });
 

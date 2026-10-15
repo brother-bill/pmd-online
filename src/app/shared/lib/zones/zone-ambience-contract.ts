@@ -15,7 +15,7 @@ interface WaterRegionBase {
     readonly shoreFoam?: boolean;
 }
 export type ZoneWaterRegion = WaterRegionBase & (
-    | { readonly kind: 'still' }
+    | { readonly kind: 'still'; /** Multiplies the shared still-shimmer alpha in [0, 1]; absent keeps it byte-for-byte. */ readonly opacity?: number }
     | { readonly kind: 'flowing'; readonly direction: ZoneAmbiencePoint; readonly speed: number }
     | { readonly kind: 'falling'; readonly height: number; readonly footBand: ZoneAmbiencePolygon; readonly spray?: boolean }
 );
@@ -172,7 +172,7 @@ export function parseZoneAmbienceSpec(
         if (!record(value) || typeof value['id'] !== 'string' || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value['id']) ||
             ids.has(value['id']) || ('shoreFoam' in value && typeof value['shoreFoam'] !== 'boolean')) return null;
         const common = ['id', 'outline', 'holes', 'shoreFoam', 'kind'];
-        const extra = value['kind'] === 'still' ? [] : value['kind'] === 'flowing' ? ['direction', 'speed'] :
+        const extra = value['kind'] === 'still' ? ['opacity'] : value['kind'] === 'flowing' ? ['direction', 'speed'] :
             value['kind'] === 'falling' ? ['height', 'footBand', 'spray'] : null;
         if (!extra || !keys(value, [...common, ...extra])) return null;
         const outline = polygon(value['outline']);
@@ -188,7 +188,11 @@ export function parseZoneAmbienceSpec(
         const base: WaterRegionBase = { id: value['id'], outline,
             ...('holes' in value ? { holes } : {}),
             ...('shoreFoam' in value ? { shoreFoam: value['shoreFoam'] as boolean } : {}) };
-        if (value['kind'] === 'still') water.push({ ...base, kind: 'still' });
+        if (value['kind'] === 'still') {
+            if ('opacity' in value && (typeof value['opacity'] !== 'number' || !Number.isFinite(value['opacity']) ||
+                value['opacity'] < 0 || value['opacity'] > 1)) return null;
+            water.push({ ...base, kind: 'still', ...('opacity' in value ? { opacity: value['opacity'] as number } : {}) });
+        }
         else if (value['kind'] === 'flowing') {
             const direction = point(value['direction']);
             if (!direction || (direction.x === 0 && direction.y === 0) ||

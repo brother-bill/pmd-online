@@ -173,7 +173,8 @@ test('the virgin beach hands straight to the lost-child plea before any home wel
 });
 
 test('the solo plea rescues the child and pays the tutorial reward on return', async ({ game }) => {
-    await game.skipWithoutAssets();
+    // The plot below stands on the Pikachu partner's friend area.
+    await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
     const page = game.page;
     const journalRead = { value: false };
     // Reset has no Partner, so the plea stays due until we return with one.
@@ -277,6 +278,11 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     }
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
+    // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
+    // the Charmander hero's tent, pitched in the Pikachu partner's forest.
+    const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+    expect(base.terrain).toBe('energetic-forest');
+    expect(base.house).toBe('tent_charmander');
     await expect(dialog).toBeVisible();
     // This is the real staged welcome, not a stamped home.arrival fixture.
     for (let line = 0; line < 8; line++) {
