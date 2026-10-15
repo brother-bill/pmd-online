@@ -7,6 +7,22 @@ faithful scope/lease digest, not a fresh board query or a claim that status prov
 acceptance. No fleet credentials were accessed and no messages were published.
 Paths below are relative to `apps/pmd-online/` unless explicitly qualified.
 
+## Owner approval amendment — 2026-10-15
+
+The owner selected **16 hero-starter designs as primary** and permits additional
+home/zone designs. All 12 prepared plain-house generations and their prepared
+reference submission are approved, beginning with the native pilot and its real
+charge/result check. No larger finite paid allocation is recorded; art acceptance,
+source activation, bucket/CDN publication and deployment remain separate.
+The exact 18-path local tutorial recovery proposal is also approved, with the
+explicit invariant that owned or owed goods must neither duplicate nor be lost.
+That is a separate local source lane, not a home-art migration or new producer.
+
+The operator has cleared the relevant Fleet decision gates. This document does
+not query/update Fleet, assign workers or claim downstream jobs completed. The
+supplied board statuses and original asks below are the retained **dispatch-time
+snapshot**, superseded only as to owner approval/direction by this amendment.
+
 ## #2017 — partner-native initial home ground
 
 Board status supplied: planned. No ticket dependency or owner gate recorded.
@@ -49,9 +65,9 @@ Board status supplied: merged; no dependency/gate. Preparation only. Current rep
 contains its [brief](../house-redraw-2015/brief.md),
 [budget](../house-redraw-2015/budget.json) and reference pack. Operator notes recover
 PR #957 plus #958's read-only pipeline/pricing follow-up. This inventory verifies
-retained bytes, not paid method quality or downstream completion. The proposed
-up-to-12-generation plain-house trial starts with one native pilot and remains
-unapproved; output count is not twelve credits. No themed allocation follows.
+retained bytes, not paid method quality or downstream completion. The now-approved
+up-to-12-generation plain-house batch starts with one native pilot; output count
+is not twelve credits. No additional finite themed allocation follows.
 
 Exact lease:
 
@@ -61,9 +77,8 @@ Exact lease:
 
 ## #2450 — stage accepted plain-house assets
 
-Board status supplied: todo, depends on #2449. **Held** pending explicit owner
-approval of the separate 12-generation pilot-first method and existing-art
-reference submission. The exact recovered ask is “Approve the separate
+Board status supplied at dispatch: todo, depends on #2449. Its original approval
+hold is now answered by the explicit owner amendment above. The recovered ask was “Approve the separate
 12-generation house trial in PR #958, starting with one native pilot?” The remaining
 114 furniture generations are reserved. No silence or continuation grants approval.
 
@@ -175,7 +190,8 @@ Exact lease:
 
 This job owns only `docs/art/themed-house-2020/**`. It assigns no source/art worker
 and does not expand any lease above. Parent #2020 still requires #2017 and #2015;
-#2473/#2474 remain hard-held. Art staging (#2450) and its serial source children
+#2473/#2474 retain real art/source prerequisites; the reserved architecture
+choice is answered. Art staging (#2450) and its serial source children
 are prerequisites to reuse, not claimed completed work. Detailed contract-shell
 leases for #2287/#2425/#2272/#911 were not supplied: send the precise representation/
 producer prerequisite in [brief.md](brief.md) back to them before assigning any

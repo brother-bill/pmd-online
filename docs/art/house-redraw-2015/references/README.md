@@ -27,5 +27,7 @@ The operator has since read the script and README and compared both retained
 schemas: their parsed JSON is identical despite differing byte hashes. See
 [operator preflight evidence](operator-preflight.json) for source hashes,
 the tent script's unsafe automatic-retry behavior, the selected Pixen edit
-price and the still-unapproved pilot. No generation or reference submission
+price and the subsequently owner-approved 12-generation plain-house batch.
+The operator-preflight approval amendment is separate from its unchanged original
+read-only source/charge facts. No generation or reference submission
 occurred during either read-only review.
