@@ -724,7 +724,7 @@
                     "6": "Ibas a hacerlo."
                 },
                 "leave": {
-                    "1": "Venga, el pueblo está por aquí. Intenta no caerte otra vez."
+                    "1": "Vamos, el pueblo está por aquí. Encontraremos tus recuerdos juntos. Ya lo he decidido."
                 }
             },
             "alakazam": {
@@ -739,7 +739,7 @@
                 "meet": {
                     "1": "Vosotros. Sois el equipo que acaba de despejar el Bosque Diminuto.",
                     "2": "Antes de que pusierais un pie en él, ese bosque se había quedado en silencio. Ni cantos de pájaros. Ni viento. Un bosque no se detiene sin más.",
-                    "3": "Ha recuperado sus sonidos… por ahora. Mantened unido al equipo y los oídos atentos. Un silencio así se extiende.",
+                    "3": "El bosque recuerda su canción. Buscad tus recuerdos sin separaros; ese silencio se extiende.",
                     "4": "Un momento… ¿¡SE EXTIENDE!? No puedes soltar eso sin más y…",
                     "5": "Hora de irse."
                 },
@@ -797,7 +797,7 @@
                     "sit-closer": "…Sí. Vale. Así está mejor."
                 },
                 "close": {
-                    "1": "En fin. Algún día volverá a sonar. He decidido que sí, y soy MUY cabezota.",
+                    "1": "He decidido que esta campana volverá a sonar. Y no olvido mi promesa sobre tus recuerdos.",
                     "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
                 }
             },
@@ -904,7 +904,7 @@
                     "4": "Ni siquiera sabes lo que cargas. …Interesante."
                 },
                 "hook": {
-                    "1": "…Llamado. Sí. Esa es la palabra para lo que eres, pequeño.",
+                    "1": "Te faltan tus recuerdos humanos. Pero recuerdas cómo responder a un amigo. Interesante.",
                     "2": "No eres el primero en ser llamado. Pregúntate quién te llamó."
                 },
                 "challenge": {
@@ -913,34 +913,34 @@
                 "outro": {
                     "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
                     "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
-                    "3": "Tú no posees nada. Quien te llamó se quedó tu memoria como precio. En alguna parte, la están gastando.",
-                    "4": "Ve al mar cuando el camino lo permita. Lo que canta allí guarda el registro más antiguo de nombres.",
+                    "3": "Cruzar hasta aquí te costó tus recuerdos. Que falten no significa que hayan sido destruidos.",
+                    "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos.",
                     "5": "Cuando descubras quién te llamó — vuelve. Dime que valió la pena. Aquí estaré. Recordando."
                 },
                 "reward": {
                     "1": "Algo brilla donde estaba el Guardián… (1.000 Poké)"
                 },
                 "after": {
-                    "1": "…¿Nos acaba de dejar tarea?"
+                    "1": "…¿Nos acaba de poner deberes? Bien. Buscaremos tu pasado juntos, como prometí."
                 }
             },
             "lugia": {
                 "approach": {
-                    "1": "…Le está cantando al agua. ¿Por qué iba a…? Oh. Oh, no. Le canta A ELLA. Como se le canta a algo que duerme."
+                    "1": "…Es Lugia. Le canta al mar, una y otra vez. Como si temiera parar."
                 },
                 "challenge": {
-                    "1": "Haces mucho ruido al andar para ser tan pequeño.",
-                    "2": "Esta agua ESTÁ INTENTANDO RECORDARSE A SÍ MISMA.",
-                    "3": "Y tú la interrumpes.",
-                    "4": "Si no vas a guardar silencio… entonces DESAPARECE."
+                    "1": "Soy Lugia. Custodio la canción del mar.",
+                    "2": "El agua olvida sus olas. Canto para que no desaparezca.",
+                    "3": "Calla, pequeña canción. No puedo perder otro verso.",
+                    "4": "¿No te marcharás? Entonces te echaré."
                 },
                 "aftermath": {
-                    "1": "…El canto se detuvo. No. Me detuve yo. Cuánto tiempo llevaba…",
-                    "2": "Guardo el Estribillo del mar. Su canción-nombre. El mar empezaba a olvidar que es el mar.",
-                    "3": "El canto sostiene la línea. Pero un canto solo, falla. Yo estaba fallando con él.",
-                    "4": "Luchaste contra mí, y recordé que podía perder. El miedo también es una forma de memoria.",
-                    "5": "…Sigue despertándonos, pequeña respuesta. A los cien, si hace falta.",
-                    "6": "…Escucha. El agua suena distinta. Recordó el resto de la canción."
+                    "1": "…Solo oía mi canción. Confundí la tuya con un peligro.",
+                    "2": "Temía perder el mar. Cantando solo, olvidé escuchar su respuesta.",
+                    "3": "Me despertaste. Ahora el agua responde, y cantamos juntos.",
+                    "4": "A tu canción también le faltan versos. No puedo devolverte tus recuerdos humanos.",
+                    "5": "Pero puedes crear recuerdos mientras los buscas. Recuerda con tu amigo; ayuda a los otros Guardianes a hacer lo mismo.",
+                    "6": "Las olas han vuelto. Tu pasado sigue perdido, pero sigo aquí. Lo encontraremos juntos. Ya lo he decidido."
                 },
                 "reward": {
                     "1": "El mar devuelve algo que guardaba… (1.000 Poké)"
@@ -951,7 +951,7 @@
             },
             "wrongness1": {
                 "post": "SE BUSCA ESCOLTA — Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. — D.",
-                "cancel": "CANCELADO — Olvídenlo. El camino ya no está en ninguna parte. Perdón por las molestias. — D."
+                "cancel": "CANCELADO — Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. — D."
             },
             "moltres": {
                 "intro": {
