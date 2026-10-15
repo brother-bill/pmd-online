@@ -69,6 +69,31 @@ export interface PokemonManifest {
 }
 
 export class PokemonSpriteManager {
+    // IDs are local to a scene; the WeakMap never owns a scene's lifetime.
+    private static readonly diagnosticIds = new WeakMap<object, number>();
+    private readonly diagnosticId: number;
+    private readonly diagnosticVisit?: number;
+    private diagnosticPass = 0;
+    private readonly diagnosticPasses = new Map<number, { phase: string; variant: string }>();
+    private manifestQueued = false;
+
+    /** Copies only scalar ownership state, never loader/File references. */
+    debugLoadSnapshot() {
+        return {
+            manager: this.diagnosticId, species: this.pokemonId,
+            visit: this.diagnosticVisit, destroyed: this.destroyed,
+            manifestKey: this.getManifestKey(),
+            phase: this.diagnosticPasses.size ? 'manager passes' :
+                this.manifestMissing ? 'manifest missing' : this.manifest ? 'initialized' : this.manifestQueued ? 'manifest wait' : 'not started',
+            outstanding: [...this.diagnosticPasses].slice(0, 24).map(([id, pass]) => ({ id, ...pass })),
+            outstandingTruncated: Math.max(0, this.diagnosticPasses.size - 24),
+        };
+    }
+
+    private reportDiagnostic(): void {
+        this.scene.events?.emit?.('debug-sprite-ownership');
+    }
+
     private scene: Scene;
     private pokemonId: string;
     private currentVariant: string;
@@ -136,6 +161,9 @@ export class PokemonSpriteManager {
         opts?: { resolveUrl?: (rel: string) => string; animations?: readonly string[] },
     ) {
         this.scene = scene;
+        this.diagnosticId = (PokemonSpriteManager.diagnosticIds.get(scene) ?? 0) + 1;
+        PokemonSpriteManager.diagnosticIds.set(scene, this.diagnosticId);
+        this.diagnosticVisit = (scene as Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit;
         this.counts = PokemonSpriteManager.countsFor(scene);
         this.pokemonId = pokemonId.padStart(4, '0');
         this.baseRel = `sprites/${this.pokemonId}/`;
@@ -235,6 +263,7 @@ export class PokemonSpriteManager {
     }
 
     preloadManifest(): void {
+        this.manifestQueued = true;
         const manifestKey = this.getManifestKey();
         this.hold('json', manifestKey);
         this.scene.load.json(manifestKey, this.url(`${this.baseRel}manifest.json`));
@@ -374,7 +403,7 @@ export class PokemonSpriteManager {
             opts?.animations ??
             (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
         this.queueAnimationFiles(variantId, this.scopedNames(variantId, animationSet));
-        return this.runLoad(() => {
+        return this.runLoad('variant', variantId, () => {
             this.loadedVariants.add(variantId);
             this.currentVariant = variantId;
             this.parseAnimationData(variantId);
@@ -430,7 +459,7 @@ export class PokemonSpriteManager {
             // the upgrade with it.
             if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
             this.queueAnimationFiles(variantId, missing);
-            const load = this.runLoad(() => {
+            const load = this.runLoad('animations', variantId, () => {
                 this.parseAnimationData(variantId);
                 this.createAnimations(variantId, missing);
             }).finally(() => {
@@ -444,8 +473,11 @@ export class PokemonSpriteManager {
     }
 
     /** A scene shutdown aborts a pass; it never emits loader complete afterwards. */
-    private runLoad(complete: () => void): Promise<void> {
+    private runLoad(phase: string, variant: string, complete: () => void): Promise<void> {
+        const pass = ++this.diagnosticPass;
+        this.diagnosticPasses.set(pass, { phase, variant });
         this.activeLoads++;
+        this.reportDiagnostic();
         return new Promise<void>((resolve, reject) => {
             let settled = false;
             const finish = (aborted: boolean) => {
@@ -463,6 +495,8 @@ export class PokemonSpriteManager {
                     reject(error);
                 } finally {
                     this.activeLoads--;
+                    this.diagnosticPasses.delete(pass);
+                    this.reportDiagnostic();
                     if (this.destroyed && this.activeLoads === 0) this.releaseHeld();
                 }
             };
@@ -806,6 +840,7 @@ export class PokemonSpriteManager {
      */
     destroy(): void {
         this.destroyed = true;
+        this.reportDiagnostic();
         this.onVariantChangeCallbacks = [];
         this.loadedVariants.clear();
         this.queuedAnimations.clear();

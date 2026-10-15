@@ -38,10 +38,14 @@ function store() {
     };
     const homes = {
         buildMine: async () => null,
-        fetchHome: () => {
+        fetchVisitHome: () => {
             const fetch = deferred<HomeSnapshot | null>();
             fetches.push(fetch);
-            return fetch.promise;
+            return fetch.promise.then(snapshot => snapshot ? {
+                snapshot,
+                owner: { userId: 42, teamName: 'Visitor fixture', alias: 'Brave Charizard #42',
+                    aliasAvatar: 'Charizard', leaderSpecies: 'Totodile', rankTier: 3 },
+            } : null);
         },
     };
     const injector = Injector.create({

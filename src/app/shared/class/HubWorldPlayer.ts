@@ -18,6 +18,21 @@ import { fitWalkerBody } from './walker-body';
 import { BALANCE } from '../config/balance.config';
 
 export class HubWorldPlayer {
+    private readonly diagnosticVisit?: number;
+    private diagnosticPhase = 'manifest wait';
+    private readonly diagnosticReplacements = new Map<number, PokemonSpriteManager>();
+
+    debugLoadSnapshot() {
+        return {
+            consumer: 'direct player', species: this.pokemonId,
+            visit: this.diagnosticVisit, phase: this.diagnosticPhase,
+            active: this.lifetime.active, initialized: this.isInitialized,
+            manager: this.pokemonManager?.debugLoadSnapshot(),
+            replacements: [...this.diagnosticReplacements].slice(0, 24).map(([request, manager]) => ({ request, manager: manager.debugLoadSnapshot() })),
+            replacementsTruncated: Math.max(0, this.diagnosticReplacements.size - 24),
+        };
+    }
+
     public sprite!: Phaser.GameObjects.Sprite;
     public shadow!: Phaser.GameObjects.Sprite;
 
@@ -86,6 +101,7 @@ export class HubWorldPlayer {
         variant?: SpriteVariant,
         private readonly readinessPolicy?: IntendedSpritePolicy,
     ) {
+        this.diagnosticVisit = (scene as Scene & { debugLifecycleVisit?: number }).debugLifecycleVisit;
         this.lifetime = new PlayerLifetime(this.scene.events, () => this.releaseResources());
         this.pokemonId = pokemonId.padStart(4, '0');
         this.animations = animations;
@@ -95,6 +111,8 @@ export class HubWorldPlayer {
         // Logged here for a scene that never awaits `ready`; one that does
         // gets the same error from its own await.
         this.ready.catch(err => {
+            if (this.lifetime.active) this.diagnosticPhase = 'error';
+            this.scene.events?.emit?.('debug-sprite-ownership');
             console.error('Failed to initialize HubWorldPlayer:', err);
         });
     }
@@ -118,6 +136,7 @@ export class HubWorldPlayer {
         this.abandonManifestWait = undefined;
 
         if (!this.lifetime.active) return;
+        this.diagnosticPhase = 'variant wait';
         const manager = this.pokemonManager;
         try {
             await manager.initialize(this.variant);
@@ -131,6 +150,7 @@ export class HubWorldPlayer {
             return;
         }
 
+        this.diagnosticPhase = 'sprite initialization';
         // Create animation driver
         this.animationDriver = new PMDAnimationDriver(this.scene, this.pokemonManager, this.pokemonId, this.readinessPolicy);
 
@@ -169,6 +189,8 @@ export class HubWorldPlayer {
 
         // Mark as initialized
         this.isInitialized = true;
+        this.diagnosticPhase = 'ready';
+        this.scene.events?.emit?.('debug-sprite-ownership');
     }
 
     public isReady(): boolean {
@@ -408,6 +430,7 @@ export class HubWorldPlayer {
             animations,
         });
 
+        this.diagnosticReplacements.set(version, nextManager);
         try {
             // Keep the current body live while the replacement is fetched.
             // Apart from avoiding a blank walker, this gives a newer
@@ -433,6 +456,8 @@ export class HubWorldPlayer {
         } catch (error) {
             nextManager.destroy();
             throw error;
+        } finally {
+            this.diagnosticReplacements.delete(version);
         }
 
         const accessories = this.animationDriver.getAccessories();
@@ -498,6 +523,7 @@ export class HubWorldPlayer {
     }
 
     private releaseResources(): void {
+        this.diagnosticPhase = 'retired';
         this.replacementVersion++;
         this.isInitialized = false;
         this.abandonManifestWait?.();

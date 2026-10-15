@@ -1,3 +1,4 @@
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -77,7 +78,7 @@ function setup() {
     const service = Object.create(TestApiService.prototype) as TestApiService;
     Object.assign(service, {
         scenes: { getCurrentScene: () => current }, dialogs, save,
-        injector: { get: () => dialogLayer },
+        injector: { get: (token: unknown) => token === PokemonLoaderService ? { debugLoadSnapshots: () => [] } : dialogLayer },
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,

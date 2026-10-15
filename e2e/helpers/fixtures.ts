@@ -197,6 +197,7 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                     const page = await context.newPage();
                     const diagnostics = new ResetDiagnostics();
                     resetDiagnostics.set(page, diagnostics);
+                    page.on('close', () => diagnostics.pageClosed());
                     page.on('console', message => {
                         const text = message.text();
                         diagnostics.receive(text);

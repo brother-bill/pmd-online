@@ -463,3 +463,39 @@ describe('PokemonSpriteManager room re-entry', () => {
         manager.destroy();
     });
 });
+
+
+it('snapshots overlapping manager passes and shared keys without merging ownership across scene visits', async () => {
+    const f = fakePhaserScene(makeSpriteManifest(['Idle', 'Walk']));
+    f.deferLoads(true);
+    Object.assign(f.scene, { debugLifecycleVisit: 3 });
+    const first = new PokemonSpriteManager(f.scene, '25', { animations: ['Idle'] });
+    const second = new PokemonSpriteManager(f.scene, '25', { animations: ['Idle'] });
+    first.preloadManifest();
+    second.preloadManifest();
+    expect(first.debugLoadSnapshot().manifestKey).toBe(second.debugLoadSnapshot().manifestKey);
+    const one = first.initialize();
+    const two = second.initialize();
+    expect(first.debugLoadSnapshot()).toMatchObject({ visit: 3, outstanding: [{ id: 1, phase: 'variant' }] });
+    expect(first.debugLoadSnapshot().manager).not.toBe(second.debugLoadSnapshot().manager);
+    const snapshot = first.debugLoadSnapshot();
+    snapshot.outstanding.length = 0;
+    expect(first.debugLoadSnapshot().outstanding).toHaveLength(1);
+    f.flush();
+    await Promise.all([one, two]);
+    const upgrade = first.loadAnimations(['Walk']);
+    expect(first.debugLoadSnapshot().outstanding).toEqual([{ id: 2, phase: 'animations', variant: '0000' }]);
+    first.destroy();
+    expect(first.debugLoadSnapshot().destroyed).toBe(true);
+    f.flush();
+    await upgrade;
+    expect(first.debugLoadSnapshot().outstanding).toEqual([]);
+    Object.assign(f.scene, { debugLifecycleVisit: 4 });
+    const reentered = new PokemonSpriteManager(f.scene, '25');
+    expect(reentered.debugLoadSnapshot().visit).toBe(4);
+    expect(second.debugLoadSnapshot().visit).toBe(3);
+    const otherScene = fakePhaserScene(makeSpriteManifest(['Idle']));
+    const independent = new PokemonSpriteManager(otherScene.scene, '25');
+    expect(independent.debugLoadSnapshot().manager).toBe(1);
+    second.destroy(); reentered.destroy(); independent.destroy();
+});
