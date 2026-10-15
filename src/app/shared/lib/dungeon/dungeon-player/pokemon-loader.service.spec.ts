@@ -461,18 +461,26 @@ describe('service ownership diagnostics with deferred real manager work', () => 
     it('ignores an unrelated loaderror while awaiting its own manifest', async () => {
         TestBed.configureTestingModule({});
         const service = TestBed.inject(PokemonLoaderService);
-        const { scene, loaderEvents } = makeFakeScene(makeManifest(['Idle']));
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        vi.spyOn(scene.load, 'start').mockImplementation(() => scene.load);
+        // The fake's own loader, not makeFakeScene's emitter: Phaser hands a
+        // file's loaderror to EVERY loader listener, `once` included, so the
+        // unrelated failure has to travel that way to prove the manifest wait
+        // filters by file rather than by how it subscribed.
+        const fake = fakePhaserScene(makeManifest(['Idle']));
+        fake.coldManifest();
+        fake.deferLoads(true);
+        fake.failLoads('unrelated-town-image');
+        const scene = fake.scene;
+        const failure = vi.spyOn(console, 'error').mockImplementation(() => {});
+        scene.load.image('unrelated-town-image', 'town.png');
         const pending = service.loadPokemon(scene, '352', 'Kecleon');
         expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ phase: 'manifest wait', manager: { manifestKey: 'pokemon_0352_manifest' } });
-        loaderEvents.emit('loaderror', { key: 'unrelated-town-image', type: 'image' });
-        expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ state: 'loading', phase: 'manifest wait' });
-        vi.mocked(scene.load.start).mockRestore();
-        scene.load.start();
+        // One batch: the town image fails first, then the manifest publishes.
+        fake.flush();
+        await vi.waitFor(() => expect(service.debugLoadSnapshots(scene)[0].phase).toBe('variant wait'));
+        fake.flush();
         expect(await pending).toBeDefined();
         expect(service.debugLoadSnapshots(scene)[0]).toMatchObject({ state: 'loaded', phase: 'settled' });
-        expect(loaderEvents.listenerCount('complete')).toBe(0);
+        expect(failure).not.toHaveBeenCalled();
         service.unloadPokemon('352');
     });
 });
