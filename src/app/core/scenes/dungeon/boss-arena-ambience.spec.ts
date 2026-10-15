@@ -215,6 +215,7 @@ describe('boss floor scene ownership', () => {
             run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => false },
             fadeToBlack: vi.fn(), beginFloorEntry: vi.fn(), musicService: { preload: vi.fn() },
             floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(), cleanupTurnSystem: vi.fn(),
+            testApi: { registerBossArenaAmbienceReader: vi.fn() },
             clearBazaarStalls: vi.fn(), children: { list: [] }, dungeonLoader: { atlasKey: () => 'tiles' },
             sheetLoader: h.sheets, assetService: { getAssetUrl: url },
             dungeonState: { setMoneyLevel: vi.fn(), processGenerationResult: vi.fn() },
@@ -233,7 +234,7 @@ describe('boss floor scene ownership', () => {
         await vi.waitFor(() => expect(h.backdrop.ambienceDiagnostics()?.state).toBe('ready'));
         const context = {
             bossBackdrop: h.backdrop, closeSparResult: vi.fn(), clearStairsVote: vi.fn(), floorSync: { stopFloor: vi.fn() },
-            destroyGhosts: vi.fn(), enemies: [], testApi: { registerTurnEngine: vi.fn() },
+            destroyGhosts: vi.fn(), enemies: [], testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn() },
             clearShopCarpet: vi.fn(), clearBazaarStallSprites: vi.fn(), clearFloorMissionStaging: vi.fn(),
         };
         const count = h.sprites.length;
