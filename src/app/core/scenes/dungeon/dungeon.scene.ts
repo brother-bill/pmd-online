@@ -5955,7 +5955,7 @@ export class DungeonScene extends BaseScene {
         }
         const terminal = this.tutorialTerminal!;
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
-        const ownsVisit = () => this.tutorialTerminal === terminal && this.player === player && (terminal.skipped ? !this.run.isActive() : this.turnEngine === engine && this.playerAdapter === adapter) &&
+        const ownsVisit = () => this.tutorialTerminal === terminal && this.player === player && (terminal.skipped ? !this.run.isActive() : this.turnEngine === engine && this.playerAdapter === adapter && this.run.runInstanceId() === runId && this.run.isTutorial()) &&
             this.scene.isActive() && this.db.saveGeneration === generation && this.auth.accountVersion === account &&
             this.auth.isSignedIn() === signedIn;
         const current = () => ownsVisit() && !(this.session.isActive() && this.session.hasCompany());
@@ -6011,7 +6011,10 @@ export class DungeonScene extends BaseScene {
                 }
             },
             retire: () => {
-                terminal.commitSkip(); this.clearTutorialCoach();
+                const ownsBody = ownsVisit();
+                terminal.commitSkip();
+                if (!ownsBody) return;
+                this.clearTutorialCoach();
                 // The captured engine and run cannot keep earning a second haul.
                 this.cleanupTurnSystem();
                 if (this.run.runInstanceId() === runId && this.run.isTutorial()) this.run.endRun();

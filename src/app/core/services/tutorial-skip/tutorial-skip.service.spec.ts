@@ -1,4 +1,6 @@
-import { from } from 'rxjs';
+import { from, Subject } from 'rxjs';
+import Phaser from 'phaser';
+import { TutorialSkipControlsService, TutorialSkipTerminal } from './tutorial-skip-controls.service';
 import { DialogService } from '../dialog/dialog.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -410,6 +412,68 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         expect(current).toBe(true); expect(await h.save.getStoryFlag('tutorial-skipped')).toBe(true);
         gate.resolve(); expect(await retired).toBe(false);
         expect((await h.save.getProfile()).money).toBe(107);
+    });
+
+    it('never reopens a disposed scene terminal while a real RxDB insert acknowledgement is outstanding', async () => {
+        const h = await harness(), value = manifest(), gate = deferred(), entered = deferred();
+        const answer = new Subject<boolean>();
+        h.dialog.open.mockReturnValue({ closed: answer.asObservable(), close: () => {} });
+        const controls = TestBed.inject(TutorialSkipControlsService), terminal = new TutorialSkipTerminal();
+        const events = new Phaser.Events.EventEmitter(); let active = true;
+        const restore = vi.fn(() => terminal.restore()), retire = vi.fn(() => terminal.commitSkip());
+        controls.register({ scene: { events } as Phaser.Scene, isActive: () => active,
+            eligible: () => terminal.available, admit: () => terminal.claimSkip(), capture: () => value,
+            restore, retire, routeHome: async () => {} });
+        const insert = h.collections.pmdRunState.insert.bind(h.collections.pmdRunState);
+        vi.spyOn(h.collections.pmdRunState, 'insert').mockImplementation(async doc => {
+            entered.resolve(); await gate.promise; return insert(doc);
+        });
+        const request = controls.request(); answer.next(true); answer.complete(); await entered.promise;
+        active = false; events.emit('update');
+        expect(restore).not.toHaveBeenCalled(); expect(terminal.pending).toBe(true); expect(terminal.claimNormal()).toBe(false);
+        gate.resolve(); await request;
+        expect(retire).toHaveBeenCalledOnce(); expect(terminal.skipped).toBe(true);
+        active = true; expect(terminal.claimNormal()).toBe(false);
+        expect((await h.save.getProfile()).money).toBe(107);
+        expect(await h.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }]);
+    });
+    it('confirms a genuinely committed insert after a rejected acknowledgement before retiring and recovering once', async () => {
+        const h = await harness(), value = manifest();
+        const insert = h.collections.pmdRunState.insert.bind(h.collections.pmdRunState);
+        vi.spyOn(h.collections.pmdRunState, 'insert').mockImplementationOnce(async doc => {
+            await insert(doc); throw new Error('lost local acknowledgement after commit');
+        });
+        const admitted = vi.fn();
+        expect(await h.core.begin(value, () => true, admitted)).toBe(true);
+        expect(admitted).toHaveBeenCalledOnce(); expect((await h.save.getProfile()).money).toBe(107);
+        expect(await h.core.begin(value)).toBe(false); expect((await h.save.getProfile()).money).toBe(107);
+    });
+    it('only reports a refused insert when an authoritative local read proves no captured intent committed', async () => {
+        const h = await harness(), value = manifest(), admitted = vi.fn();
+        vi.spyOn(h.collections.pmdRunState, 'insert').mockRejectedValueOnce(new Error('before commit'));
+        expect(await h.core.begin(value, () => true, admitted)).toBe(false);
+        expect(admitted).not.toHaveBeenCalled(); expect(await h.db.getTutorialSkipSettlement()).toBeNull();
+        expect((await h.save.getProfile()).money).toBe(100);
+    });
+
+    it('keeps an actually committed but unreadable admission recoverable under the same UUID', async () => {
+        const h = await harness(), value = manifest();
+        const insert = h.collections.pmdRunState.insert.bind(h.collections.pmdRunState);
+        vi.spyOn(h.collections.pmdRunState, 'insert').mockImplementationOnce(async doc => {
+            await insert(doc); throw new Error('lost acknowledgement');
+        });
+        const read = h.db.getTutorialSkipSettlement.bind(h.db); let reads = 0;
+        vi.spyOn(h.db, 'getTutorialSkipSettlement').mockImplementation(async () => {
+            if (++reads === 2) throw new Error('confirmation unavailable');
+            return read();
+        });
+        const admitted = vi.fn();
+        await expect(h.core.begin(value, () => true, admitted)).rejects.toThrow('confirmation unavailable');
+        expect(admitted).not.toHaveBeenCalled(); expect((await h.save.getProfile()).money).toBe(100);
+        expect((await read())?.id).toBe(value.id);
+        expect(await h.core.begin(value, () => true, admitted)).toBe(true);
+        expect(admitted).toHaveBeenCalledOnce(); expect((await h.save.getProfile()).money).toBe(107);
+        expect(await h.db.getTutorialSkipSettlement()).toBeNull();
     });
 
 });

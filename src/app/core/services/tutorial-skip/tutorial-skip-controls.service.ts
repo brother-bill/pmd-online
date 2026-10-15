@@ -4,7 +4,7 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { TutorialSkipService } from './tutorial-skip.service';
-import { DatabaseService, type TutorialSkipSettlement } from '../database/database.service';
+import { DatabaseService, TutorialSkipSettlementSchema, type TutorialSkipSettlement } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DialogService } from '../dialog/dialog.service';
 import { ConfirmDialogComponent, type ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
@@ -38,6 +38,8 @@ interface Registration {
     owner: TutorialSkipRegistration;
     active(): boolean;
     admitted: boolean;
+    admitting: boolean;
+    pending?: TutorialSkipSettlement;
     failed: boolean;
     dispose(): void;
     warning?: DialogRef<boolean, ConfirmDialogComponent>;
@@ -69,7 +71,7 @@ export class TutorialSkipControlsService {
         const account = auth.accountVersion, signedIn = auth.isSignedIn(), generation = db.saveGeneration;
         const lifecycle: { watch?: EffectRef } = {};
         const record: Registration = {
-            owner, admitted: false, failed: false, abort: new AbortController(),
+            owner, admitted: false, admitting: false, failed: false, abort: new AbortController(),
             active: () => owner.isActive() && auth.accountVersion === account && auth.isSignedIn() === signedIn && db.saveGeneration === generation,
             dispose: () => {
                 if (record.disposed) return;
@@ -77,7 +79,7 @@ export class TutorialSkipControlsService {
                 record.abort.abort();
                 // The callback owns its captured token/player. Releasing a
                 // pre-admission hold must not depend on still being eligible.
-                if (!record.admitted) owner.restore();
+                if (!record.admitted && !record.admitting) owner.restore();
                 lifecycle.watch?.destroy(); owner.scene.events.off('update', refresh);
                 owner.scene.events.off('shutdown', record.dispose); owner.scene.events.off('destroy', record.dispose);
                 record.warning?.close(false);
@@ -87,7 +89,7 @@ export class TutorialSkipControlsService {
         const refresh = () => {
             if (this.current !== record) return;
             if (!record.active()) { record.dispose(); return; }
-            this.available.set(owner.eligible() || (record.admitted && record.failed));
+            this.available.set(owner.eligible() || ((record.admitted || record.admitting) && record.failed));
         };
         this.current = record; this.failure.set(false); refresh();
         if (this.current !== record) return record.dispose;
@@ -118,37 +120,43 @@ export class TutorialSkipControlsService {
         const focus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         try {
             if (!record.admitted) {
-                const trans = this.injector.get(TranslationService);
-                const material = (itemId: string) => TUTORIAL_REWARD.materials.find(row => row.itemId === itemId)?.qty ?? 0;
-                record.warning = this.injector.get(DialogService).open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
-                    role: 'alertdialog', disableClose: false, restoreFocus: false,
-                    data: { title: trans.instant('story.tutorial.skip.title'),
-                        body: trans.instant('story.tutorial.skip.warning', { money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp,
-                            wood: material('wood'), twigs: material('twigs'), plantFiber: material('plant_fiber') }),
-                        confirmLabel: trans.instant('story.tutorial.skip.confirm'), cancelLabel: trans.instant('story.tutorial.skip.cancel'), defaultTo: 'cancel' },
-                }, { prompt: true });
-                const confirmed = await firstValueFrom(record.warning.closed, { defaultValue: false });
-                record.warning = undefined;
-                if (confirmed !== true || this.current !== record || !record.active() || !record.owner.eligible()) return;
-                const prepared = record.owner.prepare ? await record.owner.prepare(record.abort.signal) : true;
-                if (prepared === false || this.current !== record || !record.active() || !record.owner.eligible()) {
-                    if (this.current === record && record.active()) record.owner.restore();
-                    return;
+                if (!record.admitting) {
+                    const trans = this.injector.get(TranslationService);
+                    const material = (itemId: string) => TUTORIAL_REWARD.materials.find(row => row.itemId === itemId)?.qty ?? 0;
+                    record.warning = this.injector.get(DialogService).open<ConfirmDialogComponent, ConfirmData, boolean>(ConfirmDialogComponent, {
+                        role: 'alertdialog', disableClose: false, restoreFocus: false,
+                        data: { title: trans.instant('story.tutorial.skip.title'),
+                            body: trans.instant('story.tutorial.skip.warning', { money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp,
+                                wood: material('wood'), twigs: material('twigs'), plantFiber: material('plant_fiber') }),
+                            confirmLabel: trans.instant('story.tutorial.skip.confirm'), cancelLabel: trans.instant('story.tutorial.skip.cancel'), defaultTo: 'cancel' },
+                    }, { prompt: true });
+                    const confirmed = await firstValueFrom(record.warning.closed, { defaultValue: false });
+                    record.warning = undefined;
+                    if (confirmed !== true || this.current !== record || !record.active() || !record.owner.eligible()) return;
+                    const prepared = record.owner.prepare ? await record.owner.prepare(record.abort.signal) : true;
+                    if (prepared === false || this.current !== record || !record.active() || !record.owner.eligible()) {
+                        if (this.current === record && record.active()) record.owner.restore();
+                        return;
+                    }
+                    if (!record.owner.admit()) { record.owner.restore(); return; }
+                    record.pending = TutorialSkipSettlementSchema.parse(record.owner.capture());
+                    record.admitting = true;
                 }
-                if (!record.owner.admit()) { record.owner.restore(); return; }
-                const value = record.owner.capture();
+                const value = record.pending;
+                if (!value) throw new Error('Missing captured tutorial settlement');
                 const completed = await core.begin(value, () => this.current === record && record.active(), () => {
-                    record.admitted = true;
-                    if (record.active()) record.owner.retire();
+                    record.admitted = true; record.admitting = false;
+                    record.owner.retire();
                 });
+                record.admitting = false;
+                if (!record.admitted) { record.pending = undefined; record.owner.restore(); }
                 if (!completed) {
-                    if (!record.admitted && this.current === record && record.active()) record.owner.restore();
                     throw new Error('Tutorial skip recovery remains pending');
                 }
             } else if (!(await core.recoverPending())) throw new Error('Tutorial skip recovery remains pending');
             if (this.current === record && record.active()) await record.owner.routeHome();
         } catch {
-            if (!record.admitted && this.current === record && record.active()) record.owner.restore();
+            if (!record.admitted && !record.admitting) record.owner.restore();
             record.failed = true;
             if (this.current === record && record.active()) { this.failure.set(true); this.available.set(true); }
         } finally {

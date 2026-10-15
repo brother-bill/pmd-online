@@ -23,13 +23,22 @@ export class TutorialSkipService {
         if (value.goods.some(row => row.destination !== undefined)) throw new Error('Recovery chooses item destinations');
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const active = () => this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
-        const admitted = await this.db.withSaveMutation(generation, () => active() && callerActive(), async owned => {
-            const profile = await this.save.getProfile();
-            if (!owned() || profile.storyFlags['tutorial-child-found'] || profile.storyFlags['tutorial-reward-paid']) return false;
-            if (profile.storyFlags[tutorialSkipCompletedFlag(value.id)] ||
-                (value.runInstanceId && profile.storyFlags[tutorialSkipInstanceFlag(value.runInstanceId)])) return false;
-            return this.db.beginTutorialSkipSettlement(value, owned);
-        });
+        let admitted: boolean | null;
+        try {
+            admitted = await this.db.withSaveMutation(generation, () => active() && callerActive(), async owned => {
+                const profile = await this.save.getProfile();
+                if (!owned() || profile.storyFlags['tutorial-child-found'] || profile.storyFlags['tutorial-reward-paid']) return false;
+                if (profile.storyFlags[tutorialSkipCompletedFlag(value.id)] ||
+                    (value.runInstanceId && profile.storyFlags[tutorialSkipInstanceFlag(value.runInstanceId)])) return false;
+                return this.db.beginTutorialSkipSettlement(value, owned);
+            });
+        } catch {
+            // A rejected insert acknowledgement is not proof that nothing
+            // committed. Confirm the actual local manifest before releasing
+            // the scene. A failed read remains uncertain and propagates.
+            const pending = await this.db.getTutorialSkipSettlement();
+            admitted = !!pending && JSON.stringify({ ...pending, goods: pending.goods.map(({ destination: _destination, ...row }) => row) }) === JSON.stringify(value);
+        }
         if (admitted) onAdmitted();
         if (!admitted || !active() || this.db.saveGeneration !== generation) return false;
         return this.recoverPending();

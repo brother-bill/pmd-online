@@ -2282,7 +2282,7 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId, player = this.player;
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const terminal = this.tutorialSkipTerminal = new TutorialSkipTerminal();
-        const current = () => visitId === this.hubVisitId && this.scene.isActive() && this.player === player &&
+        const current = () => visitId === this.hubVisitId && this.scene.isActive() && this.player === player && !this.run.isActive() &&
             this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
         const solo = () => !(this.session.isActive() && this.session.hasCompany());
         const alive = () => current() && !terminal.skipped;
@@ -2303,8 +2303,8 @@ export class HubWorldScene extends DistrictScene {
             retire: () => {
                 terminal.commitSkip(); narrative.retire(); stage?.destroyAll(); director?.clearStripes();
                 // The inherited finally must not unlock this now-recovering visit.
-                if (this.sceneStage === stage) this.sceneStage = undefined;
-                if (this.sceneDirector === director) this.sceneDirector = undefined;
+                if (current() && this.sceneStage === stage) this.sceneStage = undefined;
+                if (current() && this.sceneDirector === director) this.sceneDirector = undefined;
                 if (current()) { this.cutsceneActive = true; player.inputLocked = true; }
             },
             routeHome: async () => {

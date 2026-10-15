@@ -71,6 +71,16 @@ describe('owned tutorial skip controls', () => {
         await h.service.request(); expect(h.core.recoverPending).toHaveBeenCalledTimes(1);
         expect(h.open).toHaveBeenCalledTimes(1); expect(h.owner.capture).toHaveBeenCalledTimes(1); expect(h.owner.routeHome).toHaveBeenCalledTimes(1);
     });
+    it('retains the captured admission across an uncertain error and retries the same UUID without reopening gameplay', async () => {
+        const h = setup(); h.service.register(h.owner);
+        h.begin.mockRejectedValueOnce(new Error('admission outcome not readable'));
+        const request = h.service.request(); h.ref.close(true); await request;
+        expect(h.owner.restore).not.toHaveBeenCalled(); expect(h.service.failed()).toBe(true);
+        expect(h.owner.capture).toHaveBeenCalledOnce(); const first = h.begin.mock.calls[0][0];
+        await h.service.request();
+        expect(h.open).toHaveBeenCalledOnce(); expect(h.owner.capture).toHaveBeenCalledOnce();
+        expect(h.begin.mock.calls[1][0]).toBe(first); expect(h.owner.retire).toHaveBeenCalledOnce();
+    });
     it.each(['shutdown', 'destroy'])('closes only its owned warning on %s without admitting old work', async event => {
         const h = setup(); h.service.register(h.owner);
         const request = h.service.request(); h.events.emit(event); await request;

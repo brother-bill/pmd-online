@@ -214,7 +214,10 @@ export class BeachIntroScene extends BaseScene {
                     admit: () => alive() && solo() && terminal.claimSkip(),
                     capture: () => ({ id: crypto.randomUUID(), money: 0, goods: [], members: [] }),
                     restore: () => terminal.restore(),
-                    retire: () => { terminal.commitSkip(); narrative.retire(); this.stage?.destroyAll(); this.stage = undefined; },
+                    retire: () => {
+                        terminal.commitSkip(); narrative.retire();
+                        if (current()) { this.stage?.destroyAll(); this.stage = undefined; }
+                    },
                     routeHome: async () => {
                         if (!current() || !solo()) return;
                         const target = await this.addInjectableSceneIfNotExists(Scenes.Plot, PlotScene);

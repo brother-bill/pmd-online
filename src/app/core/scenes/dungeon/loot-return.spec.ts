@@ -281,4 +281,14 @@ describe('expedition loot comes home to the bag', () => {
         expect(scene.transitionToKey).not.toHaveBeenCalled();
     });
 
+    it.each(['player', 'run'] as const)('late durable acknowledgement latches its old terminal without cleaning a replacement %s', replacement => {
+        const { scene, owner } = tutorialScene(); expect(owner.admit()).toBe(true);
+        if (replacement === 'player') scene.player = { turnLocked: true };
+        else run.startRun(dungeon, 7890);
+        owner.retire();
+        expect(scene.tutorialTerminal.skipped).toBe(true);
+        expect(scene.cleanupTurnSystem).not.toHaveBeenCalled(); expect(run.isActive()).toBe(true);
+        expect(scene.dungeonTurnStore.dungeonActive()).toBe(true);
+    });
+
 });
