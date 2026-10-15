@@ -239,7 +239,7 @@ const HOME_ZONE_METADATA: Readonly<Record<HomeZoneId, { water: boolean; spawn: M
     'energetic-forest': { water: false, spawn: { x: 316, y: 216 } },
     'mt-cleft': { water: false, spawn: { x: 400, y: 96 } },
     'mt-deepgreen': { water: false, spawn: { x: 344, y: 272 } },
-    'mt-discipline': { water: false, spawn: { x: 408, y: 192 } },
+    'mt-discipline': { water: false, spawn: { x: 384, y: 192 } },
     'overgrown-forest': { water: false, spawn: { x: 312, y: 216 } },
     'peanut-swamp': { water: true, spawn: { x: 296, y: 208 } },
     'rub-a-dub-river': { water: true, spawn: { x: 264, y: 296 } },

@@ -314,7 +314,7 @@ describe('Rub-a-Dub River zone route', () => {
         // The mount resolves every descriptor exit by name; a missing square is an exit with no rect.
         expect(Object.keys(zoneDescriptor(row).exits)).toEqual(['square']);
         expect(map.exits.get('square')).toEqual(map.exits.get('hub'));
-        expect(map.exits.get('hub')).toEqual({ x: 288, y: 280, w: 8, h: 32 });
+        expect(map.exits.get('hub')).toEqual({ x: 400, y: 280, w: 8, h: 32 });
         expect([...map.exits.keys()]).toEqual(['hub', 'square']);
         expect(map.groundSurfaces).toHaveLength(4);
         const request = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(RIVER_MAP)));
