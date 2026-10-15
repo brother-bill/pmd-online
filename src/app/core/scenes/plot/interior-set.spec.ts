@@ -1,4 +1,4 @@
-import * as groundRenderer from '../district/district-ground-surfaces-renderer';
+import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../district/district-ground-surfaces-renderer';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 // Real Phaser cannot be imported under jsdom (`phaser.mock.ts`), and
@@ -799,20 +799,29 @@ describe('the yard is outdoors, never the room (owner playtest 2026-10-07)', () 
 
 describe('actual yard builder required-support failure', () => {
     it.each([false, true])('cleans every owned allocation when timber readiness is %s', ready => {
-        const timber = vi.spyOn(groundRenderer, 'groundTimberReady').mockReturnValue(ready);
-        const f = fakeScene([groundRenderer.GROUND_TIMBER_TEXTURE]);
+        const f = fakeScene(ready ? [GROUND_TIMBER_TEXTURE] : []);
+        const pixels = new Uint8ClampedArray(24 * 24 * 4).fill(255);
+        const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            drawImage: vi.fn(), getImageData: () => ({ data: pixels }),
+        } as unknown as CanvasRenderingContext2D);
+        const texture = vi.spyOn(f.scene.textures, 'get').mockReturnValue({
+            get: () => ({ realWidth: 24, realHeight: 24 }), getSourceImage: () => ({}),
+            has: () => false, add: vi.fn(),
+        } as unknown as Phaser.Textures.Texture);
         let count = 0;
         const image = vi.spyOn(f.scene.add, 'image').mockImplementation(() => {
             if (++count === 2) throw new Error('partial support allocation');
             return f.make('image', 0, 0, []) as unknown as Phaser.GameObjects.Image;
         });
         const supports = [0, 24].map(x => ({ at: { x, y: 0, w: 24, h: 24 }, source: { x: 0, y: 0, w: 24, h: 24 } }));
-        expect(() => buildInteriorSet({ scene: f.scene, room: room({ id: EXTERIOR_ID }), style: HOME_STYLES.house,
-            originX: 0, originY: 0, debug: false, text: () => { throw new Error('unexpected text'); }, nameOf: def => def.label,
-            atlasKey: key => key, yardGround: () => ({ ground: null, house: null, supports }),
-        })).toThrow(ready ? 'partial support allocation' : 'Required yard timber is unavailable');
-        expect(f.added.every(object => object.destroyed)).toBe(true);
-        if (!ready) expect(f.added).toHaveLength(0);
-        image.mockRestore(); timber.mockRestore();
+        try {
+            expect(groundTimberReady(f.scene)).toBe(ready);
+            expect(() => buildInteriorSet({ scene: f.scene, room: room({ id: EXTERIOR_ID }), style: HOME_STYLES.house,
+                originX: 0, originY: 0, debug: false, text: () => { throw new Error('unexpected text'); }, nameOf: def => def.label,
+                atlasKey: key => key, yardGround: () => ({ ground: null, house: null, supports }),
+            })).toThrow(ready ? 'partial support allocation' : 'Required yard timber is unavailable');
+            expect(f.added.every(object => object.destroyed)).toBe(true);
+            if (!ready) expect(f.added).toHaveLength(0);
+        } finally { image.mockRestore(); texture.mockRestore(); canvas.mockRestore(); }
     });
 });

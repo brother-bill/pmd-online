@@ -1210,6 +1210,48 @@
                     "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
                     "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
                     "3": "Cuando llueve, Kangaskhan me deja esperar junto a su almacén. Es así de amable."
+                },
+                "cultivator": {
+                    "1": "La semilla enterrada hoy discutirá con el cielo mañana.",
+                    "2": "La raíz paciente puede partir la piedra presumida.",
+                    "3": "Una taza vacía deja espacio para otra lección.",
+                    "4": "Afila tu paciencia antes de afilar tu espada.",
+                    "5": "Una corriente oculta también mueve el río.",
+                    "6": "Practica cuando nadie mire. Sobre todo la maleza.",
+                    "7": "La montaña empieza con la piedrita que dejas de patear.",
+                    "8": "Pachirisu llama plan a una bellota. Yo la llamo maleza.",
+                    "9": "El dolor de cabeza es una nube. Sigue cultivando debajo.",
+                    "10": "El brote lento ya ha vencido al ayer.",
+                    "11": "No puedes cosechar los aplausos que plantaste.",
+                    "12": "La copa está quieta. Tus pensamientos no tienen que agitarla.",
+                    "13": "Enseña a la raíz, no a la altura.",
+                    "14": "Haz sitio a tu lado. La sabiduría crece mal a solas.",
+                    "15": "La pregunta de tu alumno es la piedra que te afila.",
+                    "16": "No trepamos sobre los brotes para alcanzar el sol.",
+                    "17": "Muestra el camino; déjales las pisadas.",
+                    "18": "Los alumnos lentos también pertenecen al jardín.",
+                    "19": "Un color brillante no es iluminación. Pregunta al alumno azul.",
+                    "20": "El maestro que deja de aprender se convierte en una cerca.",
+                    "21": "Compartir la taza no divide la lección.",
+                    "22": "Corrige la maleza con cuidado. Podría ser un alumno.",
+                    "23": "Pachirisu plantó otra bellota. Una lección de paciencia.",
+                    "24": "Cultiva. Cuando pase tu dolor de cabeza, enseña a otro."
+                },
+                "cultivator-student-a": {
+                    "1": "Primero asiento. Ya entenderé después.",
+                    "2": "La taza está vacía. Creo que esos son los deberes.",
+                    "3": "Ahora enseño la lección de asentir. Despacio.",
+                    "4": "Nuestro maestro deja espacio para cada pregunta."
+                },
+                "cultivator-student-b": {
+                    "1": "Traje una piedrita. Parece que aquí empieza la montaña.",
+                    "2": "La maleza se niega a asistir a clase.",
+                    "3": "Aprendí paciencia. Luego Pachirisu plantó una bellota.",
+                    "4": "Llegó un alumno nuevo. Le hicimos sitio."
+                },
+                "cultivator-student-shiny": {
+                    "1": "Azul es mi color, no mi título.",
+                    "2": "Aprendo a estar quieto sin llamarlo iluminación."
                 }
             },
             "poi": {
