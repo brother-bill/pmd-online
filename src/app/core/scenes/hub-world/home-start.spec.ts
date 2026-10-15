@@ -1,3 +1,5 @@
+import { TestEventEmitter } from '../../../../testing/phaser.mock';
+import { fakeDatabaseService } from '../../services/database/database.testing';
 import { describe, expect, it, vi } from 'vitest';
 import { MainMenuScene } from '../main-menu/main-menu.scene';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -10,14 +12,18 @@ describe('home start and square arrival', () => {
     it.each([true, false])('cold Play routes home=%s and registers the square', async atHome => {
         const add = vi.fn(async (key: string) => key);
         const transition = vi.fn();
-        const scene = {
+        const scene = Object.assign(Object.create(MainMenuScene.prototype), {
+            events: new TestEventEmitter(), scene: { isActive: () => true },
+            recoveryDb: fakeDatabaseService().service,
+            recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
+            skipRecovery: { recoverPending: vi.fn(async () => true) },
             saveService: { isQuizCompleted: async () => true },
             userService: { hasPokemon: () => true },
             storyState: { hasBeat: async () => true },
             homeArrival: { coldStartAtHome: async () => atHome },
             addInjectableSceneIfNotExists: add,
             transitionToKey: transition,
-        };
+        });
         await (MainMenuScene.prototype as unknown as { changeScene(): Promise<void> }).changeScene.call(scene);
         expect(add.mock.calls[0][0]).toBe(Scenes.HubWorld);
         expect(transition).toHaveBeenCalledWith(atHome ? Scenes.Plot : Scenes.HubWorld, atHome ? {} : { from: 'plaza' });

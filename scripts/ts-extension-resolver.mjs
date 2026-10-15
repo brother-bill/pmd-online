@@ -29,7 +29,7 @@
  *
  * WHAT IT DOES, precisely: when a RELATIVE specifier has no extension and
  * standard resolution fails, retry it as `<spec>.ts` and then as
- * `<spec>/index.ts`, but only if that file is actually on disk. Bare
+ * `<spec>/index.ts`, but only if that file is actually on disk. Only the exact shared Node contract exports below are mapped to source. Other bare
  * specifiers (`@pkmn/data`, `node:fs`) are never touched, an existing
  * extension is never rewritten, and a genuinely missing module still fails
  * with the real ERR_MODULE_NOT_FOUND rather than a confusing substitute.
@@ -38,7 +38,17 @@
  */
 import { existsSync, statSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
+
+// Only exact Node exports are source-backed. Capture remains a compiled
+// ES2022 package; Angular and unknown subpaths keep ordinary package resolution.
+const SOURCES = new Map([
+    ['@singularity/contracts', '../../../libs/contracts/src/index.ts'],
+    ['@singularity/contracts/category-keys', '../../../libs/contracts/src/category-keys.ts'],
+    ['@singularity/contracts/assistant-tools', '../../../libs/contracts/src/assistant-tools.ts'],
+    ['@singularity/contracts/analytics-events', '../../../libs/contracts/src/analytics-events.ts'],
+    ['@singularity/pmd-contracts', '../../../libs/pmd-contracts/src/index.ts'],
+].map(([specifier, path]) => [specifier, new URL(path, import.meta.url).href]));
 
 /** `./x`, `../x` — the only specifiers app source uses to reach app source. */
 const RELATIVE = /^\.{1,2}\//;
@@ -65,6 +75,8 @@ const JSON_SPECIFIER = /\.json$/;
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
+        const source = SOURCES.get(specifier);
+        if (source) return nextResolve(source, context);
         // Node refuses a JSON module without `with { type: 'json' }`; the app
         // never writes one, so a relative `.json` is given the attribute the
         // bundler implies. Nothing else about its resolution changes.

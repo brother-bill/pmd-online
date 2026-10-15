@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BehaviorSubject, Subject } from 'rxjs';
@@ -62,6 +64,7 @@ function harness(options: {
     hasOpenDialogs?: () => boolean;
     openDialog?: (component: unknown) => void;
     openJournal?: () => Promise<void>;
+    tutorialSkip?: { eligible: () => boolean; busy: () => boolean; request: () => Promise<void> };
     /** Only read with a world configured (the Zosma row). */
     worldState?: () => WorldSessionState;
     /** The saved bag rows; one Oran Berry when absent. */
@@ -81,6 +84,7 @@ function harness(options: {
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getParty: async () => PARTY,
         } },
+        { provide: TutorialSkipControlsService, useValue: options.tutorialSkip ?? { eligible: () => false, busy: () => false, request: vi.fn(async () => undefined) } },
         { provide: JournalService, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
@@ -978,5 +982,24 @@ describe('hub menu — Journal', () => {
         expect(openJournal).toHaveBeenCalledTimes(3);
         expect(root.querySelector('.ground-menu')).toBeNull();
         fixture.destroy();
+    });
+});
+
+
+describe('tutorial skip menu row', () => {
+    it('offers only the eligible owner action and closes the menu before requesting', async () => {
+        const eligible = signal(true), request = vi.fn(async () => undefined);
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), tutorialSkip: { eligible, busy: () => false, request } });
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+        await fixture.whenStable(); fixture.detectChanges();
+        const row = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')]
+            .find(button => button.textContent?.includes('story.tutorial.skip.label'))!;
+        expect(row).toBeDefined(); row.click(); fixture.detectChanges();
+        expect(request).toHaveBeenCalledOnce();
+        expect((fixture.nativeElement as HTMLElement).querySelector('.ground-menu')).toBeNull();
+        eligible.set(false);
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+        await fixture.whenStable(); fixture.detectChanges();
+        expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('story.tutorial.skip.label');
     });
 });

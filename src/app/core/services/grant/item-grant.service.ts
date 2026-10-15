@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../save/save.service';
 import { DialogService } from '../dialog/dialog.service';
+import { DatabaseService, tutorialSkipGrantOwner } from '../database/database.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PendingGrantStore } from './pending-grant.store';
 import { grantDestination, readGrantSpace } from './grant-space';
 import {
@@ -93,6 +95,8 @@ export interface GrantRequest {
  */
 @Injectable({ providedIn: 'root' })
 export class ItemGrantService {
+    private readonly db = inject(DatabaseService);
+    private readonly auth = inject(PmdAuthService);
     private readonly store = inject(PendingGrantStore);
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
@@ -112,10 +116,13 @@ export class ItemGrantService {
      * allows the interruption, ask them to make room).
      */
     grant(request: GrantRequest): Promise<GrantResult> {
-        const running = this.inFlight.get(request.id);
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const key = tutorialSkipGrantOwner(request.id) === null ? request.id : `${generation}:${account}:${signedIn}:${request.id}`;
+        const running = this.inFlight.get(key);
         if (running) return running;
-        const started = this.run(request).finally(() => this.inFlight.delete(request.id));
-        this.inFlight.set(request.id, started);
+        const active = () => this.auth.accountVersion === account && this.db.saveGeneration === generation && this.auth.isSignedIn() === signedIn;
+        const started = this.run(request, generation, active).finally(() => this.inFlight.delete(key));
+        this.inFlight.set(key, started);
         return started;
     }
 
@@ -171,6 +178,8 @@ export class ItemGrantService {
      */
     private async resolveHomeless(): Promise<void> {
         if (this.asking) return;
+        const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
+        const active = () => this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn;
         const homeless = await this.store.queued();
         if (homeless.length === 0) return;
 
@@ -187,12 +196,14 @@ export class ItemGrantService {
         if (!choice) return;
 
         for (const key of choice.declined) {
-            await this.store.settle(key, 'declined');
+            if (tutorialSkipGrantOwner(key) !== null && !active()) continue;
+            await this.store.settle(key, 'declined', active);
         }
         // Whatever the player made room for lands now; anything still
         // homeless stays owed rather than being quietly binned.
         for (const owed of await this.store.queued()) {
-            const placed = await this.place(owed.id, owed.itemId, owed.qty);
+            if (tutorialSkipGrantOwner(owed.id) !== null && !active()) continue;
+            const placed = await this.place(owed.id, owed.itemId, owed.qty, generation, active);
             if (placed) await this.store.settle(owed.id, placed);
         }
     }
@@ -237,8 +248,9 @@ export class ItemGrantService {
         }));
     }
 
-    private async run(request: GrantRequest): Promise<GrantResult> {
+    private async run(request: GrantRequest, generation: number, active: () => boolean): Promise<GrantResult> {
         const qty = Math.max(1, Math.floor(request.qty ?? 1));
+        if (tutorialSkipGrantOwner(request.id) !== null && !active()) return 'pending';
         // The ledger write comes FIRST and is the once-bound: past this
         // line the item is owed even if the tab dies on the next statement.
         const queued = await this.store.enqueue({
@@ -248,6 +260,15 @@ export class ItemGrantService {
             source: request.source,
         });
         if (queued === 'settled') return 'already-granted';
+
+        if (tutorialSkipGrantOwner(request.id) !== null) {
+            if (!active()) return 'pending';
+            const placed = await this.save.deliverTutorialSkipGrant(request.id, generation, active);
+            if (placed) return placed;
+            if (request.interactive && active()) await this.resolveHomeless();
+            const row = await this.store.get(request.id);
+            return row?.status === 'settled' ? (row.outcome ?? 'pending') : 'pending';
+        }
 
         // A row left mid-delivery by a dead tab: resolve which side of the
         // item write it died on before touching anything.
@@ -279,7 +300,11 @@ export class ItemGrantService {
         id: string,
         itemId: string,
         qty: number,
+        generation = this.db.saveGeneration, active: () => boolean = () => true,
     ): Promise<'bag' | 'storage' | null> {
+        if (tutorialSkipGrantOwner(id) !== null) {
+            return this.save.deliverTutorialSkipGrant(id, generation, active);
+        }
         const space = await readGrantSpace(this.save);
         const destination = grantDestination(space, itemId, qty);
         if (!destination) return null;

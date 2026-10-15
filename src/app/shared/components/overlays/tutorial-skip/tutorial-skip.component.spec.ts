@@ -1,0 +1,93 @@
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TutorialSkipComponent } from './tutorial-skip.component';
+import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { Scenes } from '../../../enums/scenes';
+
+function render() {
+    const eligible = signal(true), busy = signal(false), menuOpen = signal(false), dialog = signal(false), failed = signal(false);
+    const request = vi.fn(async () => undefined);
+    const scene = new BehaviorSubject({ scene: { key: Scenes.BeachIntro } });
+    const pad = new Subject<{ type: string; action: string }>(), unregisterAction = vi.fn();
+    TestBed.configureTestingModule({ imports: [TutorialSkipComponent], providers: [
+        { provide: TutorialSkipControlsService, useValue: { eligible, busy, menuOpen, failed, request,
+            openMenu: () => menuOpen.set(true), closeMenu: () => menuOpen.set(false) } },
+        { provide: DialogService, useValue: { hasOpenDialogs: dialog } },
+        { provide: SceneService, useValue: { getSceneChanges: () => scene } },
+        { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction, buttonEvents: () => pad } },
+    ] });
+    const fixture = TestBed.createComponent(TutorialSkipComponent);
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    return { fixture, host: fixture.nativeElement as HTMLElement, eligible, busy, menuOpen, dialog, failed, request, scene, pad, unregisterAction };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('tutorial skip launcher and Beach-only menu', () => {
+    it('opens the Beach menu with Tab and keeps subsequent Tab available for focus', () => {
+        const view = render();
+        const open = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(open); view.fixture.detectChanges();
+        expect(open.defaultPrevented).toBe(true);
+        expect(view.host.querySelector('section')).not.toBeNull();
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+        expect(view.request).not.toHaveBeenCalled();
+    });
+
+    it('leaves Hub menus and dialog focus ownership untouched', () => {
+        const view = render();
+        view.scene.next({ scene: { key: Scenes.HubWorld } });
+        const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(tab);
+        expect(tab.defaultPrevented).toBe(false);
+        expect(view.menuOpen()).toBe(false);
+        view.dialog.set(true); view.fixture.detectChanges();
+        expect(view.host.querySelector('button')).toBeNull();
+        view.scene.next({ scene: { key: Scenes.BeachIntro } });
+        view.pad.next({ type: 'down', action: 'tutorialSkipMenu' });
+        expect(view.menuOpen()).toBe(false);
+    });
+
+    it('uses START/A on the real focused menu action and unregisters on teardown', () => {
+        const view = render();
+        view.pad.next({ type: 'down', action: 'tutorialSkipMenu' }); view.fixture.detectChanges();
+        const skip = view.host.querySelector<HTMLButtonElement>('section button')!;
+        skip.focus();
+        view.pad.next({ type: 'down', action: 'tutorialSkipSelect' });
+        expect(view.request).toHaveBeenCalledOnce();
+        view.pad.next({ type: 'down', action: 'tutorialSkipBack' });
+        expect(view.menuOpen()).toBe(false);
+        view.fixture.destroy();
+        expect(view.unregisterAction).toHaveBeenCalledTimes(3);
+    });
+
+    it('announces failed recovery while retaining the same real retry action', () => {
+        const view = render(); view.failed.set(true); view.fixture.detectChanges();
+        expect(view.host.querySelector('[role="status"]')?.textContent).toContain('story.tutorial.skip.recoveryFailed');
+        expect(view.host.querySelector<HTMLButtonElement>('button')!.disabled).toBe(false);
+        view.menuOpen.set(true); view.fixture.detectChanges();
+        expect(view.host.querySelector('[role="status"]')).toBeNull();
+        view.menuOpen.set(false); view.fixture.detectChanges();
+        expect(view.host.querySelector('[role="status"]')).not.toBeNull();
+    });
+
+    it('disables duplicate requests while busy and removes retired controls', () => {
+        const view = render();
+        view.busy.set(true); view.fixture.detectChanges();
+        expect(view.host.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
+        view.host.querySelector<HTMLButtonElement>('button')!.click();
+        expect(view.request).not.toHaveBeenCalled();
+        view.eligible.set(false); view.fixture.detectChanges();
+        expect(view.host.querySelector('button')).toBeNull();
+    });
+});

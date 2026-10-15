@@ -1,3 +1,4 @@
+import { TUTORIAL_REWARD } from './shared/config/tutorial.config';
 import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -633,5 +634,23 @@ describe('Friends outcome notices', () => {
             expect(line, `${lang}: ${code}`).toEqual(expect.any(String));
             expect((line as string).trim(), `${lang}: ${code}`).not.toBe('');
         }
+    });
+});
+
+
+describe('tutorial skip warning', () => {
+    it.each(['en', 'es', 'ja'])('names all waived rewards and keeps recovery notices translated in %s', lang => {
+        const pack = readPack(lang);
+        for (const key of ['label', 'menu', 'title', 'warning', 'confirm', 'cancel', 'busy', 'recoveryFailed', 'padHint']) {
+            expect(resolve(`story.tutorial.skip.${key}`, pack)).toEqual(expect.any(String));
+        }
+        const warning = resolve('story.tutorial.skip.warning', pack) as string;
+        const values = { money: TUTORIAL_REWARD.money, rp: TUTORIAL_REWARD.rp,
+            wood: TUTORIAL_REWARD.materials.find(row => row.itemId === 'wood')!.qty,
+            twigs: TUTORIAL_REWARD.materials.find(row => row.itemId === 'twigs')!.qty,
+            plantFiber: TUTORIAL_REWARD.materials.find(row => row.itemId === 'plant_fiber')!.qty };
+        for (const key of Object.keys(values)) expect(warning).toContain(`{{${key}}}`);
+        expect(warning.replace(/{{(\w+)}}/g, (_match, key: keyof typeof values) => String(values[key]))).not.toContain('{{');
+        expect(resolve('story.tutorial.skip.cancel', pack)).not.toBe(resolve('story.tutorial.skip.confirm', pack));
     });
 });

@@ -1,0 +1,147 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, cpSync, rmSync, utimesSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, resolve, join } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
+import process from 'node:process';
+import { createRequire } from 'node:module';
+
+const APP = fileURLToPath(new URL('../', import.meta.url));
+const ROOT = resolve(APP, '../..');
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const read = path => JSON.parse(readFileSync(resolve(APP, path), 'utf8'));
+function options(path) {
+    const file = resolve(APP, path);
+    const parsed = ts.readConfigFile(file, ts.sys.readFile);
+    assert.equal(parsed.error, undefined);
+    return ts.parseJsonConfigFileContent(parsed.config, ts.sys, dirname(file)).options;
+}
+
+for (const config of ['tsconfig.app.json', 'tsconfig.spec.json', 'tsconfig.editor.json', 'e2e/tsconfig.json']) {
+    test(`${config} preserves source contracts and Angular library aliases`, () => {
+        const opts = options(config);
+        for (const [name, target] of [
+            ['@singularity/contracts', 'libs/contracts/src/index.ts'],
+            ['@singularity/contracts/angular', 'libs/contracts/generated/angular/index.ts'],
+            ['@singularity/contracts/analytics-events', 'libs/contracts/src/analytics-events.ts'],
+            ['@singularity/pmd-contracts', 'libs/pmd-contracts/src/index.ts'],
+            ['@singularity/ngx-ui', 'libs/ngx-ui/src/index.ts'],
+        ]) {
+            assert.equal(resolve(opts.baseUrl, opts.paths[name][0]), join(ROOT, target));
+        }
+        // Capture is built as ES2022, not imported into the consumer's ES2020 lib.
+        assert.equal(opts.paths['@singularity/pmd-capture'], undefined);
+        assert.equal(opts.paths['@singularity/pmd-capture/automation'], undefined);
+        if (config.startsWith('e2e/')) {
+            assert.equal(resolve(opts.baseUrl, opts.paths['@pmd-app/*'][0]), join(APP, 'src/app/*'));
+            assert.equal(opts.module, ts.ModuleKind.ESNext);
+            assert.equal(opts.moduleResolution, ts.ModuleResolutionKind.Bundler);
+        }
+    });
+}
+
+test('standalone scripts preserve their compiler settings and exact Node source exports', () => {
+    const config = read('scripts/tsconfig.json').compilerOptions;
+    assert.equal(config.target, 'es2023');
+    assert.deepEqual(config.lib, ['es2023', 'dom']);
+    assert.equal(config.module, 'esnext');
+    assert.equal(config.strict, true);
+    assert.equal(config.noEmit, true);
+    assert.equal(config.experimentalDecorators, true);
+    const opts = options('scripts/tsconfig.json');
+    assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/pmd-contracts'][0]), join(ROOT, 'libs/pmd-contracts/src/index.ts'));
+    assert.equal(resolve(opts.baseUrl, opts.paths['@singularity/contracts/angular'][0]), join(ROOT, 'libs/contracts/generated/angular/index.ts'));
+    assert.equal(opts.paths['@singularity/pmd-capture/automation'], undefined);
+});
+
+function fixture(t) {
+    const root = mkdtempSync(join(tmpdir(), 'pmd-source-resolution-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const put = (path, value) => {
+        const file = join(root, path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
+        return file;
+    };
+    const hook = join(root, 'apps/pmd-online/scripts/ts-extension-resolver.mjs');
+    mkdirSync(dirname(hook), { recursive: true });
+    cpSync(join(APP, 'scripts/ts-extension-resolver.mjs'), hook);
+    put('apps/pmd-online/package.json', { type: 'module' });
+    put('apps/pmd-online/node_modules/@singularity/pmd-contracts/package.json', {
+        type: 'module', exports: { '.': './dist/index.js', './unknown': './dist/unknown.js' },
+    });
+    put('apps/pmd-online/node_modules/@singularity/pmd-contracts/dist/index.js', "export const value = 'stale-compiled';");
+    put('apps/pmd-online/node_modules/@singularity/pmd-contracts/dist/unknown.js', "export const value = 'ordinary-unknown';");
+    const run = code => {
+        const script = put('apps/pmd-online/scripts/probe.ts', code);
+        return spawnSync(process.execPath, ['--experimental-strip-types', '--import', hook, script], { encoding: 'utf8' });
+    };
+    return { root, put, run };
+}
+
+test('real Node loads current shared source instead of an artificially stale package', t => {
+    const f = fixture(t);
+    f.put('libs/pmd-contracts/src/index.ts', "export { value } from './value';");
+    f.put('libs/pmd-contracts/src/value.ts', "export const value = 'current-source';");
+    const result = f.run("import { value } from '@singularity/pmd-contracts'; console.log(value);");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'current-source');
+});
+
+test('missing workspace source never falls back to stale package exports', t => {
+    const f = fixture(t);
+    const result = f.run("import { value } from '@singularity/pmd-contracts'; console.log(value);");
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /ERR_MODULE_NOT_FOUND/);
+    assert.doesNotMatch(result.stdout, /stale-compiled/);
+});
+
+test('unknown subpaths retain ordinary package resolution', t => {
+    const f = fixture(t);
+    const result = f.run("import { value } from '@singularity/pmd-contracts/unknown'; console.log(value);");
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.trim(), 'ordinary-unknown');
+});
+
+test('retained compiled capture rejects stale JavaScript with the genuine shared guard', t => {
+    const f = fixture(t);
+    f.put('libs/pmd-capture/package.json', { name: '@singularity/pmd-capture', exports: {
+        '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+    } });
+    const source = f.put('libs/pmd-capture/src/index.ts', 'export const value = 1;');
+    const declaration = f.put('libs/pmd-capture/dist/index.d.ts', 'export declare const value: number;');
+    const compiled = f.put('libs/pmd-capture/dist/index.js', 'exports.value = 0;');
+    utimesSync(join(f.root, 'libs/pmd-capture/package.json'), 1000, 1000);
+    utimesSync(source, 2000, 2000);
+    utimesSync(declaration, 3000, 3000);
+    utimesSync(compiled, 1000, 1000);
+    f.put('apps/pmd-online/package.json', { devDependencies: { '@singularity/pmd-capture': 'workspace:*' } });
+    f.put('apps/pmd-online/e2e/tsconfig.json', { compilerOptions: { paths: { '@pmd-app/*': ['../src/app/*'] } } });
+    const result = spawnSync(process.execPath, [join(ROOT, 'scripts/check-library-freshness.mjs'),
+        '--root', f.root, '--consumer', 'apps/pmd-online', '--tsconfig', 'e2e/tsconfig.json'], { encoding: 'utf8' });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stale compiled output: libs\/pmd-capture\/dist\/index\.js/);
+    assert.match(result.stderr, /--filter=@singularity\/pmd-capture --force/);
+    assert.doesNotMatch(result.stderr, /stale compiled output: .*index\.d\.ts/);
+    utimesSync(compiled, 4000, 4000);
+    const fresh = spawnSync(process.execPath, [join(ROOT, 'scripts/check-library-freshness.mjs'),
+        '--root', f.root, '--consumer', 'apps/pmd-online', '--tsconfig', 'e2e/tsconfig.json'], { encoding: 'utf8' });
+    assert.equal(fresh.status, 0, fresh.stderr);
+});
+
+test('normal package entry points retain source/compiled freshness prerequisites', () => {
+    const { scripts, devDependencies } = read('package.json');
+    assert.equal(devDependencies['@singularity/pmd-capture'], 'workspace:*');
+    for (const name of ['build', 'test', 'typecheck', 'test:coverage', 'test:watch', 'test:goldens:update']) assert.match(scripts[name], /^pnpm run check:libraries &&/);
+    assert.match(scripts['e2e:build'], /^pnpm run check:libraries:e2e && ng build --configuration e2e$/);
+    assert.match(scripts['test'], /pnpm run test:library-resolution/);
+    for (const [name, command] of Object.entries(scripts)) {
+        if (command.includes('--import ./scripts/ts-extension-resolver.mjs')) {
+            assert.match(command, /^pnpm run check:libraries:scripts &&/, name);
+        }
+    }
+    assert.deepEqual(JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8')).tasks['@singularity/pmd-online#build'].dependsOn, ['^build']);
+});

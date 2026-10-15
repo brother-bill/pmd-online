@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Scenes } from '../../../shared/enums/scenes';
 import { MainMenuScene } from '../main-menu/main-menu.scene';
 import { PersonalityQuizScene } from '../personality-quiz/personality-quiz.scene';
+import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { INTRO_BEAT } from './intro-owed';
 
 /**
@@ -22,6 +23,9 @@ const call = (scene: object, proto: object, method: string): Promise<unknown> =>
 
 function menu(opts: { quizDone: boolean; played?: boolean; partner?: boolean; atHome?: boolean }) {
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
+        events: new TestEventEmitter(), scene: { isActive: () => true },
+        recoveryDb: { saveGeneration: 0 }, recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
+        skipRecovery: { recoverPending: async () => true },
         saveService: { isQuizCompleted: async () => opts.quizDone },
         userService: { hasPokemon: () => false },
         storyState: storyState(opts),

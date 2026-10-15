@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Injectable, isDevMode, inject, signal } from '@angular/core';
 import { from, map, switchMap, type Observable } from 'rxjs';
 import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'rxdb';
@@ -175,6 +176,36 @@ export interface PmdRosterEntry {
  */
 export type RosterOrigin = NonNullable<PmdSaveBlob['roster'][number]['origin']>;
 
+/** Local-only return manifest. Never included in the canonical cloud blob. */
+export const TUTORIAL_SKIP_ACTIVITY = 'tutorial-skip';
+export const TutorialSkipSettlementSchema = z.object({
+    id: z.uuid(),
+    runInstanceId: z.uuid().optional(),
+    money: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    goods: z.array(z.object({
+        itemId: z.string().min(1).max(64), qty: z.number().int().min(1).max(2147483647),
+        stickyQty: z.number().int().min(0).max(2147483647),
+        destination: z.enum(['bag', 'storage', 'owed']).optional(),
+    }).strict().refine(row => row.stickyQty <= row.qty)).max(256),
+    members: z.array(z.object({
+        id: z.string().min(1).max(64), level: z.number().int().min(1).max(100),
+        xp: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        moves: z.array(z.string().min(1).max(64)).max(4),
+        pp: z.array(z.number().int().min(0)).max(4).optional(),
+        moveLinks: z.array(z.boolean()).max(3).optional(),
+    }).strict()).max(32),
+}).strict().refine(value => new Set(value.goods.map(row => row.itemId)).size === value.goods.length &&
+    new Set(value.members.map(row => row.id)).size === value.members.length);
+export type TutorialSkipSettlement = z.infer<typeof TutorialSkipSettlementSchema>;
+export function tutorialSkipCompletedFlag(id: string): string { return `tutorial.skip.completed.${id}`; }
+export function tutorialSkipInstanceFlag(id: string): string { return `tutorial.skip.instance.${id}`; }
+export function tutorialSkipGrantId(id: string, itemId: string): string { return `loot:tutorial-skip:${id}:${itemId}`; }
+export function tutorialSkipGrantOwner(id: string): string | null {
+    if (!id.startsWith('loot:tutorial-skip:')) return null;
+    const candidate = id.slice('loot:tutorial-skip:'.length).split(':')[0];
+    return z.uuid().safeParse(candidate).success ? candidate : '';
+}
+
 export interface PmdBagEntry {
     itemId: string;
     qty: number;
@@ -182,6 +213,8 @@ export interface PmdBagEntry {
     lockedQty?: number;
     /** Storage only: atomic pending-collapse credits. */
     collapseReceipts?: Record<string, boolean>;
+    /** Local-only skip credits; retained even at qty zero until completion. */
+    tutorialSkipReceipts?: Record<string, boolean>;
     /**
      * Bag only (schema v1, doc 30 §1.4): how many of `qty` are stuck. The
      * row stays a multiset — the stack layout is derived from (qty,
@@ -410,6 +443,8 @@ export interface PmdRunState {
     rescueJobId?: number | null;
     /** Persistent identity of this particular frozen run, not its reusable seed. */
     collapseSettlementId?: string;
+    /** Non-resumable, local-only skip recovery manifest. */
+    tutorialSkipSettlement?: TutorialSkipSettlement;
     /** SOS thank-you item (v4): deducted at post, refunded on expiry/cancel. */
     rescueRewardItem?: string | null;
     /**
@@ -694,7 +729,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         pmdStorage: {
             schema: pmdStorageSchema,
             // v1 added optional lockedQty (over-cap deliveries)
-            migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d },
+            migrationStrategies: { 1: (d: unknown) => d, 2: (d: unknown) => d, 3: (d: unknown) => d },
         },
         pmdMissions: {
             schema: pmdMissionSchema,
@@ -764,6 +799,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 9: (d: unknown) => d,
                 10: (d: unknown) => d,
                 11: (d: unknown) => d,
+                12: (d: unknown) => d,
             },
         },
     };
@@ -1056,6 +1092,7 @@ export class DatabaseService {
         const docs = await this.database!.pmdRunState.find().exec();
         return docs
             .map(d => d.toJSON() as PmdRunState)
+            .filter(row => !row.tutorialSkipSettlement && row.dungeonId !== TUTORIAL_SKIP_ACTIVITY)
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }
 
@@ -1077,6 +1114,7 @@ export class DatabaseService {
     }
 
     private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
+        if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
         await this.ready;
         // One parked run per activity: drop docs for the same dungeon under
         // OTHER primary keys (the pre-multi-run singleton used id 'active')
@@ -1093,6 +1131,77 @@ export class DatabaseService {
             id: state.dungeonId,
             updatedAt: new Date().toISOString(),
         });
+    }
+
+    /** Raw local recovery read, deliberately separate from parked-run queries. */
+    async getTutorialSkipSettlement(): Promise<TutorialSkipSettlement | null> {
+        const collections = await this.collections();
+        const doc = await collections.pmdRunState.findOne(TUTORIAL_SKIP_ACTIVITY).exec();
+        if (!doc) return null;
+        return TutorialSkipSettlementSchema.parse(doc.tutorialSkipSettlement);
+    }
+
+    /** Caller holds the save mutation barrier; never admit a second manifest. */
+    async beginTutorialSkipSettlement(settlement: TutorialSkipSettlement, owned: () => boolean = () => true): Promise<boolean> {
+        const value = TutorialSkipSettlementSchema.parse(settlement);
+        const collections = await this.collections();
+        const prior = await this.getTutorialSkipSettlement();
+        if (!owned()) return false;
+        if (prior) return JSON.stringify({ ...prior, goods: prior.goods.map(({ destination: _destination, ...row }) => row) }) ===
+            JSON.stringify({ ...value, goods: value.goods.map(({ destination: _destination, ...row }) => row) });
+        await collections.pmdRunState.insert({ id: TUTORIAL_SKIP_ACTIVITY, dungeonId: TUTORIAL_SKIP_ACTIVITY,
+            runSeed: 0, floorNumber: 0, belly: 0, inventory: [], status: 'active',
+            updatedAt: new Date().toISOString(), tutorialSkipSettlement: value });
+        return true;
+    }
+
+    /** Capture a destination BEFORE its receipt-bearing item mutation. */
+    async planTutorialSkipItem(id: string, itemId: string, destination: 'bag' | 'storage' | 'owed', owned: () => boolean = () => true): Promise<'bag' | 'storage' | 'owed' | null> {
+        const collections = await this.collections();
+        const doc = await collections.pmdRunState.findOne(TUTORIAL_SKIP_ACTIVITY).exec();
+        if (!doc || doc.tutorialSkipSettlement?.id !== id || !owned()) return null;
+        const updated = await doc.incrementalModify(current => {
+            const value = current.tutorialSkipSettlement;
+            if (!value || value.id !== id || !owned()) return current;
+            return { ...current, tutorialSkipSettlement: { ...value, goods: value.goods.map(row =>
+                row.itemId === itemId && !row.destination ? { ...row, destination } : row) } };
+        });
+        return owned() ? updated.tutorialSkipSettlement?.goods.find(row => row.itemId === itemId)?.destination ?? null : null;
+    }
+
+    async clearTutorialSkipSettlement(id: string): Promise<boolean> {
+        const collections = await this.collections();
+        const doc = await collections.pmdRunState.findOne(TUTORIAL_SKIP_ACTIVITY).exec();
+        if (!doc || doc.tutorialSkipSettlement?.id !== id) return false;
+        await doc.remove();
+        return true;
+    }
+
+    /** The immutable manifest is the authority for skip-owned overflow enqueue. */
+    async tutorialSkipGrantCanEnqueue(grant: { id: string; itemId: string; qty: number }): Promise<boolean> {
+        const id = tutorialSkipGrantOwner(grant.id);
+        if (id === null) return true;
+        if (!id || await this.tutorialSkipGrantDeliverable(grant.id)) return false;
+        const pending = await this.getTutorialSkipSettlement();
+        return pending?.id === id && pending.goods.some(row => row.destination === 'owed' &&
+            tutorialSkipGrantId(id, row.itemId) === grant.id && row.itemId === grant.itemId && row.qty - row.stickyQty === grant.qty);
+    }
+
+    /** Only completed skip grants may reach the normal placement/make-room flow. */
+    async tutorialSkipGrantDeliverable(grantId: string): Promise<boolean> {
+        const id = tutorialSkipGrantOwner(grantId);
+        if (id === null) return true;
+        if (!id) return false;
+        const collections = await this.collections();
+        const profile = await collections.pmdProfile.findOne('main').exec();
+        return profile?.storyFlags?.[tutorialSkipCompletedFlag(id)] === true;
+    }
+
+    /** Within full-save replacement: these goods belong to the old local intent. */
+    async clearTutorialSkipGrants(): Promise<void> {
+        const collections = await this.collections();
+        const docs = await collections.pmdPendingGrants.find().exec();
+        for (const doc of docs) if (tutorialSkipGrantOwner(doc.id) !== null) await doc.remove();
     }
 
     /** Backfill legacy frozen rows before the first financial mutation. */
@@ -1120,10 +1229,11 @@ export class DatabaseService {
      * Drop a parked run (finished, abandoned, or resumed); with no
      * argument, drop them all.
      */
-    async clearRunState(dungeonId?: string): Promise<void> {
+    async clearRunState(dungeonId?: string, includeTutorialSkip = false): Promise<void> {
         const collections = await this.collections();
         const docs = await collections.pmdRunState.find().exec();
         for (const doc of docs) {
+            if (!includeTutorialSkip && (doc.id === TUTORIAL_SKIP_ACTIVITY || doc.tutorialSkipSettlement)) continue;
             if (dungeonId === undefined || doc.dungeonId === dungeonId) {
                 await doc.remove();
             }

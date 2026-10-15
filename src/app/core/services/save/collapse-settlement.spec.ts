@@ -194,11 +194,12 @@ describe('durable frozen collapse settlement', () => {
         await berry!.incrementalPatch({ qty: 0, lockedQty: 0 });
         await h.save.normalizeStorageOverflow();
         expect(await collections.pmdStorage.findOne('oran_berry').exec()).not.toBeNull();
-        const serialized = PmdStorageEntrySchema.parse((await h.save.getStorage())[0]);
+        const serialized = PmdStorageEntrySchema.parse((await collections.pmdStorage.findOne('oran_berry').exec())!.toJSON());
         expect(serialized.collapseReceipts?.[h.frozen.collapseSettlementId!]).toBe(true);
         const next = await h.reload();
         expect(await next.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
-        expect((await next.save.getStorage()).find(row => row.itemId === 'oran_berry')?.qty).toBe(0);
+        expect((await next.save.getStorage()).find(row => row.itemId === 'oran_berry')).toBeUndefined();
+        expect((await (await next.db.collections()).pmdStorage.findOne('oran_berry').exec())?.qty).toBe(0);
         expect((await next.save.getStorage()).find(row => row.itemId === 'joy_seed')?.qty).toBe(1);
     });
 

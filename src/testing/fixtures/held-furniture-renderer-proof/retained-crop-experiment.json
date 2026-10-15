@@ -1,0 +1,80 @@
+{
+  "id": "dining_table",
+  "source": "dining-untrimmed.png",
+  "sourceSha256": "b6e7400ca735094ac5836a55c5083c874bc10353cc79329127d74a58ef8a46d3",
+  "trimOnlyFullyTransparentTopRows": 10,
+  "sourceOld": {
+    "w": 48,
+    "h": 28
+  },
+  "sourceNew": {
+    "w": 48,
+    "h": 18
+  },
+  "artOld": {
+    "w": 32,
+    "h": 19
+  },
+  "artNew": {
+    "w": 32,
+    "h": 12.214285714285714
+  },
+  "image": "dining-cropped-rejected.png",
+  "sha256": "78613a5eefe7486424302b8d8cf7b0dc4066f20588aa51a48af3e4b36ebefab5",
+  "cut": {
+    "boxTop": 7,
+    "edgeRow": 9,
+    "ink": 4859426
+  },
+  "score": {
+    "fails": [],
+    "fill": 1,
+    "baseShare": 0.9583333333333334,
+    "feetGap": 0,
+    "boxTop": 7,
+    "stretch": 2.2857142857142856,
+    "score": 1.4505952380952383
+  },
+  "frontHeight": 5.2142857142857135,
+  "oldFrontHeight": 5.5,
+  "pixelCentreMappingError": 1.7763568394002505e-15,
+  "footprint": {
+    "w": 2,
+    "h": 1
+  },
+  "fullProjectionAudit": {
+    "id": "dining_table",
+    "label": "Dining Table",
+    "sheet": "Dining_Table_Front.None",
+    "layer": "object",
+    "footprint": {
+      "w": 2,
+      "h": 1
+    },
+    "rotations": 4,
+    "art": {
+      "w": 32,
+      "h": 12.214285714285714
+    },
+    "frame": {
+      "w": 48,
+      "h": 18
+    },
+    "findings": [
+      {
+        "rule": "shallow",
+        "detail": "art is 12.214285714285714 px tall on a 1-row footprint (16 px of top face at least)"
+      }
+    ],
+    "fix": {
+      "art": {
+        "w": 32,
+        "h": 12
+      }
+    },
+    "verdict": {
+      "kind": "new-art",
+      "reason": "(b) art is 12 px tall at 32 px wide \u2014 less than one cell of top face"
+    }
+  }
+}
