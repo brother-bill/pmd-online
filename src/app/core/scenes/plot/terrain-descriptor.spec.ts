@@ -1,5 +1,18 @@
 import { RT_FRIEND_AREA_BY_SPECIES } from '../../../shared/config/friend-areas.config';
 import SAFARI from '../../../../../public/maps/zone-safari.json';
+import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
+import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
+import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
+import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
+import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
+import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
+import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
+import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
+import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
+import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
+import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
+import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
+import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
 import { describe, expect, it } from 'vitest';
 import CANYON from '../../../../../public/maps/canyon.json';
 import CAVESTOP from '../../../../../public/maps/cavestop.json';
@@ -14,6 +27,7 @@ import { districtCacheKey } from '../district/district-descriptor';
 import {
     CAMPS,
     HOME_ZONES,
+    HOME_ZONE_IDS,
     isHomeZone,
     terrainFor,
     DEFAULT_TERRAIN,
@@ -26,6 +40,11 @@ import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
+import { PARTNER_CANDIDATES } from '../../../shared/config/partner-registry';
+import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
+import { pmdGenerations } from '../../../shared/lib/pokemon-data/pmd-generations';
+import { friendAreaFor } from '../../../shared/lib/zone/friend-area';
+import { zoneMusic } from '../zone/zone-descriptor';
 
 /**
  * Every camp a base can stand on actually parses (design doc 33 §2/§3, W5a).
@@ -49,6 +68,19 @@ import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 
 const MAPS: Record<TerrainId, TiledMapJson> = {
     safari: SAFARI as unknown as TiledMapJson,
+    'beau-plains': BEAU_PLAINS as unknown as TiledMapJson,
+    'darkness-ridge': DARKNESS_RIDGE as unknown as TiledMapJson,
+    'dragon-cave': DRAGON_CAVE as unknown as TiledMapJson,
+    'energetic-forest': ENERGETIC_FOREST as unknown as TiledMapJson,
+    'mt-cleft': MT_CLEFT as unknown as TiledMapJson,
+    'mt-deepgreen': MT_DEEPGREEN as unknown as TiledMapJson,
+    'mt-discipline': MT_DISCIPLINE as unknown as TiledMapJson,
+    'overgrown-forest': OVERGROWN_FOREST as unknown as TiledMapJson,
+    'peanut-swamp': PEANUT_SWAMP as unknown as TiledMapJson,
+    'rub-a-dub-river': RUB_A_DUB_RIVER as unknown as TiledMapJson,
+    'scorched-plains': SCORCHED_PLAINS as unknown as TiledMapJson,
+    'transform-forest': TRANSFORM_FOREST as unknown as TiledMapJson,
+    'turtleshell-pond': TURTLESHELL_POND as unknown as TiledMapJson,
     forest: FOREST as unknown as TiledMapJson,
     canyon: CANYON as unknown as TiledMapJson,
     cliff: CLIFF as unknown as TiledMapJson,
@@ -82,6 +114,27 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             counts.set(area, (counts.get(area) ?? 0) + 1);
         }
         expect(counts.get(HOME_ZONES[0].id)).toBe(Math.max(...counts.values()));
+    });
+
+    it('authors a home for every partner, and for everything a partner evolves into', () => {
+        // The deed offers the friend area of the partner a player can be
+        // handed, and of every species that line becomes — a Bulbasaur that
+        // evolves still has its plains to go home to. A zone outside that
+        // set has no partner who lives there; a missing one is a partner
+        // with no home.
+        const dex = pmdGenerations.get(9).species;
+        const species = new Set<string>();
+        const homes = new Set<string>();
+        const visit = (name: string): void => {
+            if (species.has(name)) return;
+            species.add(name);
+            homes.add(friendAreaFor(name));
+            for (const evolved of dex.get(name)?.evos ?? []) visit(evolved);
+        };
+        for (const partner of PARTNER_CANDIDATES) visit(partner);
+        expect(new Set(HOME_ZONE_IDS)).toEqual(homes);
+        expect(HOME_ZONES.map(terrain => terrain.id)).toEqual([...HOME_ZONE_IDS]);
+        expect(HOME_ZONE_IDS[0]).toBe('safari');
     });
 
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
@@ -169,13 +222,23 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     });
 
     it('gives every camp its own track, all of them distinct', () => {
-        const tracks = TERRAINS.map(terrain => terrain.descriptor.bgm);
+        const tracks = CAMPS.map(terrain => terrain.descriptor.bgm);
         expect(new Set(tracks).size).toBe(tracks.length);
         for (const track of tracks) {
             // `<game>/<slug>`, which is what MusicService resolves a URL from.
             expect(track).toMatch(/^[a-z_]+\/[a-z0-9-]+$/);
         }
     });
+
+    it.each(HOME_ZONES.map(terrain => [terrain.id, terrain] as const))(
+        '%s: a home plays its own zone\'s music',
+        (id, terrain) => {
+            // Homes share tracks where their zones do (two forests, two
+            // plains), so the rule is the zone's, not distinctness.
+            const row = ZONE_REGISTRY.find(zone => zone.slug === id)!;
+            expect(terrain.descriptor.bgm).toBe(zoneMusic(row));
+        },
+    );
 
     it('clamps any terrain or structure id to something this build can draw', () => {
         // The MP-1 rule, for the two fields W5a put on the wire: a peer
@@ -184,7 +247,8 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         expect(sanitizeTerrainId('snow')).toBe('snow');
         expect(sanitizeTerrainId('safari')).toBe('safari');
         expect(terrainFor('safari')).toBe(HOME_ZONES[0]);
-        expect(sanitizeTerrainId('energetic-forest')).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeTerrainId('energetic-forest')).toBe('energetic-forest');
+        expect(sanitizeTerrainId('waterfall-lake')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId('peak')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId('../../../etc/passwd')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId(undefined)).toBe(DEFAULT_TERRAIN);

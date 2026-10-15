@@ -679,22 +679,10 @@
                 },
                 "party-deferral": {
                     "parent": "Ven a buscarme cuando estés por tu cuenta. Estaré esperando aquí."
-                }
-            },
-            "awakening": {
-                "anthony": "Oye. ¿Te llamas Anthony?",
-                "anthony-opt": {
-                    "yes": "Sí.",
-                    "no": "No."
                 },
-                "reply": {
-                    "yes": {
-                        "1": "AJJTUP.",
-                        "2": "Buena suerte."
-                    },
-                    "no": {
-                        "1": "Buena suerte."
-                    }
+                "journal-choice": {
+                    "keep-going": "Seguir adelante",
+                    "read": "Leer el Diario"
                 }
             },
             "intro": {
@@ -736,7 +724,7 @@
                     "6": "Ibas a hacerlo."
                 },
                 "leave": {
-                    "1": "Venga, el pueblo está por aquí. Intenta no caerte otra vez."
+                    "1": "Vamos, el pueblo está por aquí. Encontraremos tus recuerdos juntos. Ya lo he decidido."
                 }
             },
             "alakazam": {
@@ -751,7 +739,7 @@
                 "meet": {
                     "1": "Vosotros. Sois el equipo que acaba de despejar el Bosque Diminuto.",
                     "2": "Antes de que pusierais un pie en él, ese bosque se había quedado en silencio. Ni cantos de pájaros. Ni viento. Un bosque no se detiene sin más.",
-                    "3": "Ha recuperado sus sonidos… por ahora. Mantened unido al equipo y los oídos atentos. Un silencio así se extiende.",
+                    "3": "El bosque recuerda su canción. Buscad tus recuerdos sin separaros; ese silencio se extiende.",
                     "4": "Un momento… ¿¡SE EXTIENDE!? No puedes soltar eso sin más y…",
                     "5": "Hora de irse."
                 },
@@ -809,7 +797,7 @@
                     "sit-closer": "…Sí. Vale. Así está mejor."
                 },
                 "close": {
-                    "1": "En fin. Algún día volverá a sonar. He decidido que sí, y soy MUY cabezota.",
+                    "1": "He decidido que esta campana volverá a sonar. Y no olvido mi promesa sobre tus recuerdos.",
                     "2": "…Día diecinueve, por cierto. Llevo la cuenta. …Por nada. Vamos a casa."
                 }
             },
@@ -916,7 +904,7 @@
                     "4": "Ni siquiera sabes lo que cargas. …Interesante."
                 },
                 "hook": {
-                    "1": "…Llamado. Sí. Esa es la palabra para lo que eres, pequeño.",
+                    "1": "Te faltan tus recuerdos humanos. Pero recuerdas cómo responder a un amigo. Interesante.",
                     "2": "No eres el primero en ser llamado. Pregúntate quién te llamó."
                 },
                 "challenge": {
@@ -925,34 +913,34 @@
                 "outro": {
                     "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
                     "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
-                    "3": "Tú no posees nada. Quien te llamó se quedó tu memoria como precio. En alguna parte, la están gastando.",
-                    "4": "Ve al mar cuando el camino lo permita. Lo que canta allí guarda el registro más antiguo de nombres.",
+                    "3": "Cruzar hasta aquí te costó tus recuerdos. Que falten no significa que hayan sido destruidos.",
+                    "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos.",
                     "5": "Cuando descubras quién te llamó — vuelve. Dime que valió la pena. Aquí estaré. Recordando."
                 },
                 "reward": {
                     "1": "Algo brilla donde estaba el Guardián… (1.000 Poké)"
                 },
                 "after": {
-                    "1": "…¿Nos acaba de dejar tarea?"
+                    "1": "…¿Nos acaba de poner deberes? Bien. Buscaremos tu pasado juntos, como prometí."
                 }
             },
             "lugia": {
                 "approach": {
-                    "1": "…Le está cantando al agua. ¿Por qué iba a…? Oh. Oh, no. Le canta A ELLA. Como se le canta a algo que duerme."
+                    "1": "…Es Lugia. Le canta al mar, una y otra vez. Como si temiera parar."
                 },
                 "challenge": {
-                    "1": "Haces mucho ruido al andar para ser tan pequeño.",
-                    "2": "Esta agua ESTÁ INTENTANDO RECORDARSE A SÍ MISMA.",
-                    "3": "Y tú la interrumpes.",
-                    "4": "Si no vas a guardar silencio… entonces DESAPARECE."
+                    "1": "Soy Lugia. Custodio la canción del mar.",
+                    "2": "El agua olvida sus olas. Canto para que no desaparezca.",
+                    "3": "Calla, pequeña canción. No puedo perder otro verso.",
+                    "4": "¿No te marcharás? Entonces te echaré."
                 },
                 "aftermath": {
-                    "1": "…El canto se detuvo. No. Me detuve yo. Cuánto tiempo llevaba…",
-                    "2": "Guardo el Estribillo del mar. Su canción-nombre. El mar empezaba a olvidar que es el mar.",
-                    "3": "El canto sostiene la línea. Pero un canto solo, falla. Yo estaba fallando con él.",
-                    "4": "Luchaste contra mí, y recordé que podía perder. El miedo también es una forma de memoria.",
-                    "5": "…Sigue despertándonos, pequeña respuesta. A los cien, si hace falta.",
-                    "6": "…Escucha. El agua suena distinta. Recordó el resto de la canción."
+                    "1": "…Solo oía mi canción. Confundí la tuya con un peligro.",
+                    "2": "Temía perder el mar. Cantando solo, olvidé escuchar su respuesta.",
+                    "3": "Me despertaste. Ahora el agua responde, y cantamos juntos.",
+                    "4": "A tu canción también le faltan versos. No puedo devolverte tus recuerdos humanos.",
+                    "5": "Pero puedes crear recuerdos mientras los buscas. Recuerda con tu amigo; ayuda a los otros Guardianes a hacer lo mismo.",
+                    "6": "Las olas han vuelto. Tu pasado sigue perdido, pero sigo aquí. Lo encontraremos juntos. Ya lo he decidido."
                 },
                 "reward": {
                     "1": "El mar devuelve algo que guardaba… (1.000 Poké)"
@@ -963,7 +951,12 @@
             },
             "wrongness1": {
                 "post": "SE BUSCA ESCOLTA — Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. — D.",
-                "cancel": "CANCELADO — Olvídenlo. El camino ya no está en ninguna parte. Perdón por las molestias. — D."
+                "cancel": "CANCELADO — Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. — D.",
+                "talk": "Hablar con tu compañero",
+                "partner": {
+                    "1": "El camino ya no está, pero alguien lo recuerda. Tus recuerdos perdidos no son todo lo que eres.",
+                    "2": "Prometí que buscaríamos tu pasado juntos. Voy a cumplirlo."
+                }
             },
             "moltres": {
                 "intro": {
@@ -1206,6 +1199,62 @@
                     "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
                     "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
                     "3": "Cuando llueve, Kangaskhan me deja esperar junto a su almacén. Es así de amable."
+                },
+                "cultivator": {
+                    "1": "La semilla enterrada hoy discutirá con el cielo mañana.",
+                    "2": "La raíz paciente puede partir la piedra presumida.",
+                    "3": "Una taza vacía deja espacio para otra lección.",
+                    "4": "Afila tu paciencia antes de afilar tu espada.",
+                    "5": "Una corriente oculta también mueve el río.",
+                    "6": "Practica cuando nadie mire. Sobre todo la maleza.",
+                    "7": "La montaña empieza con la piedrita que dejas de patear.",
+                    "8": "Pachirisu llama plan a una bellota. Yo la llamo maleza.",
+                    "9": "El dolor de cabeza es una nube. Sigue cultivando debajo.",
+                    "10": "El brote lento ya ha vencido al ayer.",
+                    "11": "No puedes cosechar los aplausos que plantaste.",
+                    "12": "La copa está quieta. Tus pensamientos no tienen que agitarla.",
+                    "13": "Enseña a la raíz, no a la altura.",
+                    "14": "Haz sitio a tu lado. La sabiduría crece mal a solas.",
+                    "15": "La pregunta de tu alumno es la piedra que te afila.",
+                    "16": "No trepamos sobre los brotes para alcanzar el sol.",
+                    "17": "Muestra el camino; déjales las pisadas.",
+                    "18": "Los alumnos lentos también pertenecen al jardín.",
+                    "19": "Un color brillante no es iluminación. Pregunta al alumno azul.",
+                    "20": "El maestro que deja de aprender se convierte en una cerca.",
+                    "21": "Compartir la taza no divide la lección.",
+                    "22": "Corrige la maleza con cuidado. Podría ser un alumno.",
+                    "23": "Pachirisu plantó otra bellota. Una lección de paciencia.",
+                    "24": "Cultiva. Cuando pase tu dolor de cabeza, enseña a otro."
+                },
+                "cultivator-student-a": {
+                    "1": "Primero asiento. Ya entenderé después.",
+                    "2": "La taza está vacía. Creo que esos son los deberes.",
+                    "3": "Ahora enseño la lección de asentir. Despacio.",
+                    "4": "Nuestro maestro deja espacio para cada pregunta."
+                },
+                "cultivator-student-b": {
+                    "1": "Traje una piedrita. Parece que aquí empieza la montaña.",
+                    "2": "La maleza se niega a asistir a clase.",
+                    "3": "Aprendí paciencia. Luego Pachirisu plantó una bellota.",
+                    "4": "Llegó un alumno nuevo. Le hicimos sitio."
+                },
+                "cultivator-student-shiny": {
+                    "1": "Azul es mi color, no mi título.",
+                    "2": "Aprendo a estar quieto sin llamarlo iluminación."
+                },
+                "anthony-hater": {
+                    "1": "Oye. ¿Te llamas Anthony?",
+                    "1-opt": {
+                        "no": "No.",
+                        "yes": "Sí."
+                    },
+                    "reply": {
+                        "yes": "AJJTUP.",
+                        "no": "Buena suerte."
+                    },
+                    "2": "Quiero un día tranquilo sin ningún Anthony. Solo uno.",
+                    "3": "Aquí no decimos ese nombre. Anthony. …Mira lo que me has hecho hacer.",
+                    "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
                 }
             },
             "poi": {
@@ -2993,6 +3042,7 @@
                 "pond-elsewhere": "Aquí no hay agua: Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal: tu base sigue exactamente donde estaba.",
+                "unavailable": "No se ha podido cargar este terreno con seguridad. Volverás a la plaza; tu terreno elegido no cambia.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro campamento. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
@@ -3034,6 +3084,58 @@
                 "garden": {
                     "name": "Jardín de Gracídea",
                     "blurb": "Un sendero bordeado de flores hasta un altar de tocón. Precioso y estrecho: sitio para una casa y poco más."
+                },
+                "beau-plains": {
+                    "name": "Llanura Bella",
+                    "blurb": "Una pradera abierta con espacio de sobra para tu base."
+                },
+                "darkness-ridge": {
+                    "name": "Cresta Oscura",
+                    "blurb": "Un claro rocoso escondido entre oscuras crestas."
+                },
+                "dragon-cave": {
+                    "name": "Cueva Dragón",
+                    "blurb": "Un claro rocoso y resguardado dentro de la cueva."
+                },
+                "energetic-forest": {
+                    "name": "Bosque Enérgico",
+                    "blurb": "Un claro del bosque rodeado de vegetación llena de vida."
+                },
+                "mt-cleft": {
+                    "name": "Monte Fisura",
+                    "blurb": "Un hogar de montaña entre rocas, junto a un sendero sinuoso."
+                },
+                "mt-deepgreen": {
+                    "name": "Monte Verde",
+                    "blurb": "Un claro verde de montaña junto al camino de abajo."
+                },
+                "mt-discipline": {
+                    "name": "Monte Disciplina",
+                    "blurb": "Una ladera abierta con espacio para entrenar y construir."
+                },
+                "overgrown-forest": {
+                    "name": "Bosque Frondoso",
+                    "blurb": "Un claro resguardado en un bosque espeso."
+                },
+                "peanut-swamp": {
+                    "name": "Pantano Cacahuete",
+                    "blurb": "Construye en la orilla seca junto al agua del pantano."
+                },
+                "rub-a-dub-river": {
+                    "name": "Río Chapoteo",
+                    "blurb": "Una plataforma de madera cruza el río, y se puede pescar desde la orilla oeste."
+                },
+                "scorched-plains": {
+                    "name": "Llanura Quemada",
+                    "blurb": "Una llanura seca bordeada de terreno volcánico y abrupto."
+                },
+                "transform-forest": {
+                    "name": "Bosque Cambiante",
+                    "blurb": "Un claro del bosque al pie de una gran roca antigua."
+                },
+                "turtleshell-pond": {
+                    "name": "Estanque Caparazón",
+                    "blurb": "Un hogar junto al agua, en la orilla sur del estanque."
                 }
             },
             "house": {
@@ -6144,7 +6246,8 @@
             "rename": "Cambiar el nombre del equipo",
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
-            "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey."
+            "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
+            "journal": "Diario"
         },
         "zosma": {
             "menu": "Zosma",
@@ -6585,6 +6688,34 @@
                     "2": "No leísteis la última página. Estáis casi completamente seguros de que no leísteis la última página."
                 }
             }
+        },
+        "friends": {
+            "outcome": {
+                "player-gone": "Ese jugador ya no está disponible.",
+                "self-request": "No puedes enviarte una solicitud de amistad.",
+                "already-friends": "Ya sois amigos.",
+                "request-pending": "Ya hay una solicitud de amistad pendiente.",
+                "request-gone": "Esa solicitud de amistad ya no está disponible.",
+                "not-request-recipient": "Solo el destinatario puede responder a esta solicitud de amistad.",
+                "friend-limit": "La lista de amigos está llena.",
+                "pending-outgoing-limit": "Hay demasiadas solicitudes de amistad enviadas pendientes.",
+                "not-friends": "Este jugador no está en tu lista de amigos.",
+                "rate-limited": "Espera antes de volver a intentarlo.",
+                "success": "Tu lista de amigos se ha actualizado.",
+                "signed-out": "Inicia sesión para gestionar tus amigos.",
+                "offline": "No se pudo conectar con el servicio de amigos. Inténtalo de nuevo.",
+                "invalid-response": "El servicio de amigos devolvió una respuesta inesperada. Inténtalo de nuevo.",
+                "unavailable": "Los amigos no están disponibles ahora. Inténtalo de nuevo."
+            }
+        },
+        "journal": {
+            "title": "Diario",
+            "close": "Cerrar diario",
+            "edition": "El manual está en inglés. Las reglas de turnos cooperativos se muestran en tu idioma. Contiene detalles de la historia.",
+            "coop_title": "Turnos cooperativos",
+            "coop_danger": "Una ronda espera solo a quienes estén a {{range}} casillas o menos de un enemigo en el estado compartido del piso, o hayan gastado una acción. Los demás caminan libremente. Atacar te involucra incluso desde más lejos.",
+            "coop_clock": "Cada jugador al que se espera tiene su propio reloj de {{seconds}} segundos, desde que la ronda empieza a esperarlo. Al agotarse, el anfitrión hace pasar sus acciones restantes; no lo expulsa del grupo. El reloj funciona solo si hay al menos dos jugadores presentes en el piso.",
+            "coop_readers": "Quienes leen una escena están exentos del reloj. Dejar abierta una escena no hace que pierdas tu lugar en el grupo."
         }
     },
     "species": {

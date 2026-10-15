@@ -80,8 +80,9 @@ cadence rule counts between the scenes above.
 
 _Rewritten 2026-10-13 (owner brief) to describe what is built. It replaced the
 square's night cold open — the Partner's one question, "Hey. Is your name
-Anthony?", and the walk-off — which moves to an NPC in its own ticket; its
-`story.act1.awakening.*` keys stay in the packs for that._
+Anthony?", and the walk-off — now retired from first entry. The gag lives
+with the square’s Snubbull neighbour (`anthony-hater`), under
+`story.square.townsfolk.anthony-hater.*`; old saved answers remain readable._
 
 The game's first story scene: black, sounds, a beach at dusk, and the Partner
 finding a hero who remembers nothing. It is its own scene,
@@ -199,6 +200,9 @@ Shipped (`team-alakazam-cutscene.ts`, flag `team-alakazam-intro`). Sprint A:
   `explorers_of_sky / Team Charm's Theme` under the walk, duck on the last
   two lines. Decide in playtest; the script change is one line either way.
 - Add mirror write `spine.act1.alakazam-sighting` (arc `alakazam` beat 1).
+- Current `meet.3` connects the restored forest song to the hero’s missing
+  memories: keep the team close while searching, because the silence spreads.
+  Charizard’s following “SPREADS?!” still answers that warning.
 
 ## A1-4 `guild-induction` — the lamp oath (E, new)
 
@@ -271,7 +275,8 @@ scene between loud ones; the format template for all ~12 vignettes.
   turns it over. `say(bell.1–4)`: "It doesn't ring. It's supposed to. …I
   just like checking." Tone choice #2 (`ask` / `wait` / `sit-closer`) —
   Partner's reply varies one line, then `bell.close.1–2`: they put it away
-  and say the day count for the first time ("Day nineteen, by the way.
+  and renew the beach promise to find the hero’s memories (`close.1`), then
+  say the day count for the first time ("Day nineteen, by the way.
   I keep count. …No reason."). Fade out on the two silhouettes.
 - The bell prop and the day-count line are both Chekhov inventory — zero
   explanation now, per doc 13 §15 (tears earned two acts early).
@@ -290,11 +295,15 @@ followed by "PREPARE TO PERISH" read as a bug, and was).
   (`wait(1200)`, music dead) after *"You are not the first to be called.
   Ask yourself who called you."*
 - **Outro** ("most talkative after"): memory-as-currency stated plainly
-  ("Whoever called you kept your memory as the price"), the Lugia pointer
-  ("What sings there keeps the oldest ledger of names"), and the return
+  ("Crossing here cost you your memories. Missing does not mean destroyed"),
+  the Lugia pointer (remembering together can save a place), and the return
   invitation that Uxie pays off at 23–25. Formal money grant — no
   life-savings chest gag. Partner's dry-witness beat lands only after the
   Keeper is gone.
+- `hook.1` contrasts missing human memories with answering a friend;
+  `after.1` keeps the homework joke and renews the Partner’s promise. The
+  sole unanswered question is still who called the hero, not a new ledger
+  or a claim that someone is spending the memories.
 - Keys: `story.act1.mewtwo.*` (intro 4, hook 2, challenge 1, outro 5,
   reward 1, after 1 — 14 total, all three locales).
 - writes: `spine.act1.mewtwo` on victory (Uxie reads this flag at 23–25:
@@ -304,16 +313,30 @@ followed by "PREPARE TO PERISH" read as a bug, and was).
 
 First wrongness posting (doc 13 §7), needs P1.5 (notice kind). A client
 posts an escort-home request for a road past dungeon 6; the next board
-refresh replaces it with the cancellation: *"Never mind. The road isn't
-anywhere anymore. Sorry for the trouble. — D."* Then it vanishes entirely
+refresh replaces it with the cancellation: *"I remember the road home. But where it stood, there’s nothing.
+Sorry for the trouble. — D."* Then it vanishes entirely
 at the following reset, unfulfilled.
 
 - reads: dungeon 6 unlocked. writes: `spine.act1.wrongness-1` (set when the
   cancellation has been displayed — the payoff needs the player to have
   had the *chance* to see it, not proof they read it).
-- Partner garnish (optional interact after reading, one key): asks the
-  Partner about it — "…Some jobs cancel. It's normal. (It's normal.)"
-- Keys: `story.act1.wrongness1.post`, `.cancel`, `.partner`. 3 total.
+- The cancellation now distinguishes remembering a place from its erasure,
+  echoing the hero’s memory problem without claiming their past is erased.
+- **Optional Partner response (#2354):** the displayed cancellation offers
+  “Talk to your partner” after its existing progression write settles. An
+  explicit click reads the genuine recorded Partner (including benched or
+  evolved forms), closes the board, and opens two portrait lines: the road
+  is gone but remembered; the beach promise to find the hero’s past stands.
+  This is a dialogue-only response, with no reward, choice or extra beat.
+- Rendering, refreshing or normally closing the board never starts it. A
+  per-board request latch and captured scene visit/emitter, account and save
+  generation drop retired reads and handoffs. The deliberate CDK close may
+  destroy the board before its closed event; only that handoff survives.
+  A replacement dialog blocks opening, and retirement closes only this
+  response. The original post → cancellation → gone cadence is unchanged.
+- Keys: `story.act1.wrongness1.post`, `.cancel`, `.talk`, `.partner.1–2`.
+  Five keys in EN/ES/JA. Browser reading/closing proof belongs to the next
+  combined artifact; source checks alone do not claim visual acceptance.
 
 ## A1-9 `lugia` — Surrounded Sea, the act finale (S, new)
 
@@ -342,32 +365,31 @@ Beat-by-beat:
    desaturation (reuses A1-5's treatment on the boss arena's water — if
    P1.6 slips past Sprint A, fallback is a whole-arena camera tint).
    No boss visible. `panTo` across the empty water. Wave SFX. `wait(1500)`.
-2. **The song.** Lugia is found *singing* — spawn far, back to the player,
-   `emote('♪')` pulsing with `Farther Away…` under it. The Partner:
-   `approach.1` ("…it's singing to the water. Why would — oh. Oh no.
-   It's singing *to* it. Like you sing to something asleep.").
-3. **The turn.** Lugia notices (`exclaim`, faceToward, `shake(200)` +
-   `EVT_Roar`). Dialog `challenge.1–4` — grief mistaken for intrusion:
-   *"You walk loudly for something so small. This water is TRYING TO
-   REMEMBER ITSELF. And you interrupt."* Testing→Raging blend; the mood
-   template doesn't exist yet and doesn't need to — this is bespoke.
-4. **Fight** via `stripeWipe` (standard).
-5. **Waking.** Victory returns to staging: Lugia lowered, `wait`, then
-   quiet lines `aftermath.1–5`: the fight *woke* it from the grief-loop
-   (doc 13 §11 Grieving mood, prototyped here) — it explains, in Keeper
-   diction, the one load-bearing exposition of the act: it holds the sea's
-   Refrain; the sea was starting to forget it is the sea; singing holds
-   the line, but singing *alone* fails. *"You fought me and I remembered
-   I could lose. Fear is a kind of memory too. …Keep waking us, small
-   answer. All hundred of us, if you must."* (Names the gauntlet without
-   naming the Silence — that word is Rayquaza's at 20.)
-6. **The heal.** `flashWhite(1)` and the water's desaturation lerps out
-   over 3s while `Heartwarming` comes up — the first graypatch the player
-   ever *heals*, deliberately rhymed against A1-5, which they could only
-   walk through. Partner: `aftermath.6` ("The water sounds different.
-   …Louder. No — *there*."). Standard outro (chest/rewards) follows.
+2. **The song.** Lugia is found singing, facing away; two `♪` emotes and
+   `Farther Away…` preserve its half-asleep, grieving voice. The Partner
+   identifies it and notices that it seems afraid to stop (`approach.1`).
+3. **The turn.** Lugia exclaims, faces down and roars. `challenge.1–4`
+   plainly identify the sea’s guardian and its duty: the water forgets its
+   waves, so Lugia sings to keep it from disappearing. It mistakes the
+   newcomers’ song for an interruption and fights to drive them away.
+4. **Fight** via the unchanged stripe wipe and white handoff.
+5. **Waking.** `aftermath.1–5` admit its mistake: grief made Lugia hear only
+   itself. The fight woke it; now it hears the sea answering. The hero’s
+   song has missing verses too, but **Lugia cannot restore human memories**.
+   They can make new memories while searching and help other Keepers remember
+   together. This pays off companionship without resolving the crossing’s
+   toll early or adding a second mystery behind Mewtwo’s summons question.
+6. **The heal.** The unchanged `flashWhite(1)`, `Heartwarming` and 3-second
+   graypatch heal restore the sea before the Partner speaks `aftermath.6`:
+   the waves are back; the past is still missing; the beach promise stands.
+   That line is the **Partner’s**, not Lugia’s. The quiet 1,000 Poké grant
+   follows, with no chest or joke. Lugia hums once more before retiring.
 
-Line budget: ~14 keys. New systems: none beyond Sprint A's P0 + the
+All dialogue above uses the existing EN/ES/JA keys. Staging, combat handoff,
+`spine.act1.lugia`, `spine.act1.complete` and `act1-complete` writes remain
+unchanged. No boss-framing golden is regenerated.
+
+Line budget: 12 existing keys. New systems: none beyond Sprint A's P0 + the
 arena-tint fallback. The scene is expensive in *writing*, cheap in tech —
 by design, since it anchors the act.
 
@@ -405,3 +427,19 @@ staging language (comedy blocking — chase choreography), and the first vow
 UI (Azelf, 25 — the flourish lands in P1.8). Write it after Sprint A's
 pipeline proves these formats at runtime, so Act 2's spec is written against
 tested primitives, not hoped-for ones.
+
+### Square Anthony neighbour (#2005)
+
+Snubbull wants one quiet day without an Anthony and bears an unexplained
+Anthony grudge. Its normal per-visit cycle asks the name question, then two
+short want/grudge lines. The question offers **No** first and **Yes** second;
+only an actual confirmed result speaks the matching reply: **Yes → AKHTOOP.**,
+**No → Best of luck.** No result or a retired visit records nothing.
+
+The new answer is `spine.square-anthony-name`. The old
+`spine.awakening-anthony` is read, never rewritten: an old **yes** adds one
+acknowledgement before this visit’s first question. Both remain in Act 1’s
+reset scope. NPC choices capture the visit, body, account version and save generation,
+using the actual save mutation barrier and rechecking ownership inside the
+queued profile mutation. Ordinary
+line-only townsfolk, points of interest, services and emotes keep their behavior.

@@ -1,3 +1,4 @@
+import { BUILT_IN_STORY_CAMPAIGNS } from './campaigns';
 import { emptyGateSnapshot } from '../progression/gate';
 import type { GateSnapshot } from '../progression/gate';
 import { defineCampaign } from './campaign';
@@ -322,5 +323,15 @@ describe('story director — campaigns (doc 35 §6)', () => {
         const a = runStoryMoment(HUB, snapshot(), emptyCampaignsRecord(), [CAMPAIGN, SECOND]);
         const b = runStoryMoment(HUB, snapshot(), emptyCampaignsRecord(), [SECOND, CAMPAIGN]);
         expect(a.due?.beat.id).toBe(b.due?.beat.id);
+    });
+});
+
+describe('tutorial first-visit seam', () => {
+    it('offers the plea directly after awakening without a plot, home welcome or boss clear', () => {
+        const before = emptyCampaignsRecord();
+        const result = runStoryMoment(HUB, snapshot(['act1.awakening']), before, BUILT_IN_STORY_CAMPAIGNS);
+        expect(result.due?.beat.id).toBe('act1.tutorial');
+        expect(result.due?.delivery).toBe('home');
+        expect(before).toEqual(emptyCampaignsRecord());
     });
 });

@@ -1,3 +1,4 @@
+import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
@@ -5,8 +6,12 @@ import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
+import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
+import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
+import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
+import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
@@ -340,6 +345,7 @@ export class TestApiService {
 
     /** Live turn engine, registered by the dungeon scene while a run plays. */
     private turnEngine?: TurnEngine;
+    private bossArenaAmbienceReader?: () => BossArenaBackdropObservation | null;
 
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
@@ -371,6 +377,10 @@ export class TestApiService {
             const messages = this.store.messages();
             this.combatLogAfter = messages[messages.length - 1] ?? null;
         }
+    }
+
+    registerBossArenaAmbienceReader(reader: (() => BossArenaBackdropObservation | null) | undefined): void {
+        this.bossArenaAmbienceReader = reader;
     }
 
     /**
@@ -803,6 +813,7 @@ export class TestApiService {
 
     private installHooks(): void {
         let clearWaterProposal = () => undefined as void;
+        let stadiumSprites: StadiumSpriteDiagnostics | undefined;
 
         this.hooksInstalled = true;
         this.shopDiagnosticsInstalled = true;
@@ -817,7 +828,42 @@ export class TestApiService {
         void this.installEventLogs();
 
         (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = {
+            stadiumSpritesStart: () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                stadiumSprites?.stop();
+                const game = this.scenes.getCurrentScene()?.game;
+                if (!game) throw new Error('No Phaser game');
+                stadiumSprites = new StadiumSpriteDiagnostics(game);
+                return true;
+            },
+            stadiumSprites: () => (isDevMode() || environment.debugHooks) ? stadiumSprites?.report() ?? null : null,
+            stadiumSpritesStop: () => {
+                stadiumSprites?.stop();
+                stadiumSprites = undefined;
+            },
+            stadiumSpritesEvict: () => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                const game = this.scenes.getCurrentScene()?.game;
+                if (!game) throw new Error('No Phaser game');
+                const loader = this.injector.get(PokemonLoaderService);
+                return evictStadiumTestSprites(game, id => loader.unloadPokemon(id));
+            },
             // ─── read: live dungeon state ───
+            bossArenaAmbience: () => {
+                if (!isDevMode() && !environment.debugHooks) return null;
+                const snapshot = this.bossArenaAmbienceReader?.();
+                if (!snapshot) return null;
+                return {
+                    ...snapshot,
+                    presentation: snapshot.presentation ? {
+                        ...snapshot.presentation, origin: { ...snapshot.presentation.origin },
+                        crop: snapshot.presentation.crop ? { ...snapshot.presentation.crop } : null,
+                    } : null,
+                    objects: snapshot.objects.map(object => ({ ...object, crop: object.crop ? { ...object.crop } : null })),
+                    actors: snapshot.actors.map(actor => ({ ...actor, crop: actor.crop ? { ...actor.crop } : null })),
+                    ambience: snapshot.ambience ? { ...snapshot.ambience, issues: [...snapshot.ambience.issues] } : null,
+                };
+            },
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),
@@ -1604,6 +1650,12 @@ export class TestApiService {
                 clearWaterProposal();
                 return true;
             },
+            /** Copied water/painting/lighting facts for the live zone; null anywhere else. */
+            zoneAmbience: () => (isDevMode() || environment.debugHooks)
+                ? observeZoneWater(this.scenes.getCurrentScene()) : null,
+            /** Whether earlier water atlases are still registered — the leave/re-entry release proof. */
+            zoneWaterTexturesLive: (keys: readonly string[]) => (isDevMode() || environment.debugHooks)
+                ? liveZoneWaterTextures(this.scenes.getCurrentScene()?.game, keys) : null,
             /** Enter a registry zone; production admin hooks do not open this gate. */
             enterZone: async (slug: string) => {
                 if (!isDevMode() && !environment.debugHooks) return false;
@@ -1764,6 +1816,8 @@ export class TestApiService {
                 /** Force (or refuse) the scene rebuild the leader check makes. */
                 rebuild?: boolean;
             }) => {
+                stadiumSprites?.stop();
+                stadiumSprites = undefined;
                 const resetGame = this.scenes.getCurrentScene()?.game;
                 const resetLoop = resetGame?.loop;
                 const renderPark = new PhaserLoopPark();
@@ -2659,6 +2713,10 @@ export class TestApiService {
              * via the same arithmetic the renderer uses.
              */
             cameraSample: () => this.cameraSample(),
+            dungeonNativeStage: () => dungeonStageSnapshot(
+                this.scenes.getCurrentScene()?.scene.key === 'DungeonScene' ? this.scenes.getCurrentScene() ?? null : null,
+                isDevMode() || environment.debugHooks,
+            ),
             /**
              * The main camera's running effects: `fading` from a `fadeIn` /
              * `fadeOut` until it completes. Every arrival fades in from black

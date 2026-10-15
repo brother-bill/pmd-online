@@ -24,6 +24,7 @@ import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote
 import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { hasLiveTextureFrame } from '../../../shared/lib/dungeon/dungeon-player/animation-lifetime';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -420,6 +421,12 @@ export class ClubScene extends BaseScene {
     /** The text it was last given, so it re-rasterises only on a change. */
     private starLobbyText = '';
     private reflections: Reflection[] = [];
+    private clubVisitId = 0;
+    private danceTimers: Phaser.Time.TimerEvent[] = [];
+
+    private visitActive(visit: number): boolean {
+        return visit === this.clubVisitId && this.scene.isActive();
+    }
 
     /** The RGB floor: the tile geometry, the quads drawing it, the palette. */
     private tileDefs: FloorTile[] = [];
@@ -497,6 +504,7 @@ export class ClubScene extends BaseScene {
     protected override onPreload(): void {}
 
     protected override onCreate(): void {
+        ++this.clubVisitId;
         this.reducedMotion = prefersReducedMotion();
         // Before the walker: `HubWorldPlayer` registers its own `update`
         // handler, and Arcade must already be stepping by hand when it does
@@ -612,6 +620,10 @@ export class ClubScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        ++this.clubVisitId;
+        for (const timer of this.danceTimers) timer.remove();
+        this.danceTimers = [];
+        for (const entry of this.reflections) this.destroyReflection(entry);
         // A run must not outlive the room it was started in: `abandon` settles
         // it (the notes played are still paid for) and then takes the overlay
         // down, which a bare `quit` no longer does — it leaves the results
@@ -1061,6 +1073,7 @@ export class ClubScene extends BaseScene {
     // ------------------------------------------------------------ the cast
 
     private async buildCast(): Promise<void> {
+        const visit = this.clubVisitId;
         const danceRow = getEmoteDef('dance');
         const bar = CLUB_BAR;
 
@@ -1068,6 +1081,7 @@ export class ClubScene extends BaseScene {
         const star = await this.spawn(CLUB_CAST.star, STAGE_CX, FLOOR_Y - 140, {
             scale: STAR_SCALE,
         });
+        if (!this.visitActive(visit)) return;
         if (star) {
             // No reflection for the star: she is up on a plinth, and the
             // polished floor is below it. A mirror image of somebody who is
@@ -1088,6 +1102,7 @@ export class ClubScene extends BaseScene {
         const dj = await this.spawn(CLUB_CAST.dj, 250, FLOOR_Y - 210, {
             scale: DJ_SCALE,
         });
+        if (!this.visitActive(visit)) return;
         if (dj) {
             this.dancers.push(dj.driver);
             this.playDance(dj.driver, danceRow);
@@ -1101,6 +1116,7 @@ export class ClubScene extends BaseScene {
             shadowDepth: DEPTH.barkeepShadow,
             animations: CLUB_SITTER_ANIMATIONS,
         });
+        if (!this.visitActive(visit)) return;
         keep?.driver.setIdle('down');
 
         // The floor.
@@ -1114,11 +1130,14 @@ export class ClubScene extends BaseScene {
             const driver = await this.spawn(CLUB_CAST.crowd[i]!, spot.x, spot.y, {
                 scale: DANCER_SCALE,
             });
+            if (!this.visitActive(visit)) return;
             if (!driver) continue;
             this.dancers.push(driver.driver);
-            this.mirror(driver.sprite, spot.y + REFLECTION_DROP);
+            this.mirror(driver.sprite, spot.y + REFLECTION_DROP, undefined, driver.driver);
             // Stagger the start so the floor is a crowd, not a chorus line.
-            this.time.delayedCall(spot.phaseMs, () => this.playDance(driver.driver, danceRow));
+            this.danceTimers.push(this.time.delayedCall(spot.phaseMs, () => {
+                if (this.visitActive(visit)) this.playDance(driver.driver, danceRow);
+            }));
         }
 
         // The two on the stools.
@@ -1129,6 +1148,7 @@ export class ClubScene extends BaseScene {
                 scale: 2.5,
                 animations: CLUB_SITTER_ANIMATIONS,
             });
+            if (!this.visitActive(visit)) return;
             if (!sitter) continue;
             // `Sit` where the sheet has it, `Idle` where it does not — the
             // driver's own degrade, not a second one here.
@@ -1165,8 +1185,9 @@ export class ClubScene extends BaseScene {
      * was an avatar at all.
      */
     private async buildPlayer(): Promise<void> {
+        const visit = this.clubVisitId;
         const leader = await this.save.getLeader();
-        if (!this.scene.isActive()) return;
+        if (!this.visitActive(visit)) return;
 
         // Before the sheet, not after it: the wardrobe is a local profile read
         // and the body is a CDN fetch that can take seconds on a cold cache,
@@ -1184,6 +1205,7 @@ export class ClubScene extends BaseScene {
             String(leader?.dexNo ?? 0).padStart(4, '0'),
             CLUB_PLAYER_ANIMATIONS,
             spriteVariantFor(leader),
+            'intended-only',
         ]) as HubWorldPlayer;
         this.player = player;
 
@@ -1193,7 +1215,7 @@ export class ClubScene extends BaseScene {
         // into a room that had already given up on it. A failed load is
         // logged by the walker and leaves the room without an avatar.
         await player.ready.catch(() => undefined);
-        if (!this.scene.isActive()) return;
+        if (!this.visitActive(visit)) return;
         if (!player.isReady()) {
             console.warn('[Club] the leader sprite never arrived — no avatar this visit');
             return;
@@ -1278,6 +1300,7 @@ export class ClubScene extends BaseScene {
      * still leaves the party seeing the right hat on your ghost.
      */
     private async bindWardrobe(leader?: { id: string }): Promise<void> {
+        const visit = this.clubVisitId;
         // No leader is a real state (an empty roster mid-story), and it has to
         // be SAID: presence merges, so leaving the field alone would keep
         // whatever the last leader was wearing on a body that no longer is.
@@ -1289,6 +1312,7 @@ export class ClubScene extends BaseScene {
         try {
             // Releases itself on this scene's shutdown (`AppearanceService.bind`).
             await this.appearance.bind(this, leader.id, ids => {
+                if (!this.visitActive(visit)) return;
                 this.accessoryIds = ids;
                 this.player?.driver?.setAccessories(ids);
                 this.session.updateLocalStatus(wardrobePresence(ids));
@@ -1415,14 +1439,18 @@ export class ClubScene extends BaseScene {
             animations?: readonly string[];
         },
     ): Promise<{ driver: PMDAnimationDriver; sprite: Phaser.GameObjects.Sprite } | null> {
+        const visit = this.clubVisitId;
         try {
             const manager = await this.pokemonLoader.loadPokemon(this, member.dexNo, member.name, {
                 animations: opts.animations ?? CLUB_DANCER_ANIMATIONS,
             });
-            if (!manager || !this.scene.isActive()) return null;
-            const driver = new PMDAnimationDriver(this, manager);
+            if (!manager || !this.visitActive(visit)) return null;
+            const driver = new PMDAnimationDriver(this, manager, undefined, 'intended-only');
             const sprites = driver.initSprites(x, y);
             driver.ensureAnimations();
+            sprites.sprite.setName(`club-actor-${member.name}`);
+            sprites.shadow.setName(`club-actor-${member.name}-shadow`);
+            driver.setIdle('down');
             sprites.sprite.setScale(opts.scale);
             sprites.shadow.setScale(opts.scale);
             if (opts.depth === undefined) {
@@ -1454,6 +1482,8 @@ export class ClubScene extends BaseScene {
     ): void {
         const mirrorSprite = this.add
             .sprite(source.x, baseY, '')
+            .setVisible(false)
+            .setName(`club-reflection-${source.name}`)
             .setDepth(DEPTH.reflection)
             .setOrigin(source.originX, source.originY)
             .setScale(source.scaleX, -source.scaleY * REFLECTION_SQUASH)
@@ -1469,24 +1499,42 @@ export class ClubScene extends BaseScene {
         });
     }
 
+    private destroyReflection(entry: Reflection): void {
+        entry.mirror.destroy();
+        for (const attachment of entry.attachments?.values() ?? []) attachment.destroy();
+        entry.attachments?.clear();
+    }
+
+    private reflectionFrameReady(source: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): boolean {
+        const key = source.texture?.key;
+        return !!source.scene && !!key && !key.startsWith('__') &&
+            !key.includes('placeholder') && hasLiveTextureFrame(source.frame);
+    }
+
     private updateReflections(): void {
-        for (const entry of this.reflections) {
-            const frame = entry.source.frame;
-            if (!frame) continue;
-            if (
-                entry.mirror.texture.key !== entry.source.texture.key ||
-                entry.mirror.frame.name !== frame.name
-            ) {
-                entry.mirror.setTexture(entry.source.texture.key, frame.name);
+        this.reflections = this.reflections.filter(entry => {
+            const source = entry.source;
+            if (!source.scene) {
+                this.destroyReflection(entry);
+                return false;
             }
-            entry.mirror.x = entry.source.x;
-            // A still body mirrors about a constant; the player's mirror has
-            // to follow them down the floor.
-            entry.mirror.y =
-                entry.dropY === undefined ? entry.baseY : entry.source.y + entry.dropY;
-            entry.mirror.flipX = entry.source.flipX;
+            const ready = this.reflectionFrameReady(source) && !!entry.driver?.hasIntendedFrame();
+            entry.mirror.setVisible(false);
+            if (ready) {
+                if (entry.mirror.texture.key !== source.texture.key ||
+                    entry.mirror.frame.name !== source.frame.name) {
+                    entry.mirror.setTexture(source.texture.key, source.frame.name);
+                }
+                entry.mirror.setPosition(source.x,
+                    entry.dropY === undefined ? entry.baseY : source.y + entry.dropY);
+                entry.mirror.setOrigin(source.originX, source.originY);
+                entry.mirror.setScale(source.scaleX, -source.scaleY * REFLECTION_SQUASH);
+                entry.mirror.setFlip(source.flipX, source.flipY);
+                entry.mirror.setVisible(source.visible);
+            }
             this.updateWornReflections(entry);
-        }
+            return true;
+        });
     }
 
     /**
@@ -1519,10 +1567,17 @@ export class ClubScene extends BaseScene {
             }
         }
         for (const image of worn) {
+            if (!this.reflectionFrameReady(image)) {
+                attachments.get(image)?.destroy();
+                attachments.delete(image);
+                continue;
+            }
             let mirror = attachments.get(image);
             if (!mirror) {
                 mirror = this.add
                     .image(image.x, entry.mirror.y, image.texture.key, image.frame.name)
+                    .setVisible(false)
+                    .setName(`club-worn-reflection-${entry.source.name}`)
                     .setAlpha(REFLECTION_ALPHA)
                     .setTint(REFLECTION_TINT);
                 attachments.set(image, mirror);
@@ -1538,13 +1593,13 @@ export class ClubScene extends BaseScene {
             ) {
                 mirror.setTexture(image.texture.key, image.frame.name);
             }
-            mirror.setVisible(image.visible && entry.mirror.visible);
             mirror.setOrigin(image.originX, image.originY);
             mirror.setScale(image.scaleX, -image.scaleY * REFLECTION_SQUASH);
             mirror.setFlip(image.flipX, image.flipY);
             mirror.setRotation(-image.rotation);
             mirror.x = image.x;
             mirror.y = entry.mirror.y - (image.y - entry.source.y) * REFLECTION_SQUASH;
+            mirror.setVisible(image.visible && entry.mirror.visible);
         }
     }
 
@@ -1656,10 +1711,12 @@ export class ClubScene extends BaseScene {
 
     /** The ghost layer for this room, built on first use. */
     private ghosts(): PeerGhostLayer {
+        const visit = this.clubVisitId;
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
             scale: CLUB_WALK.scale,
             labelDy: ClubScene.GHOST_LABEL_DY,
             animations: CLUB_PLAYER_ANIMATIONS,
+            readinessPolicy: 'intended-only',
             // This room y-sorts every body into ~25.3–25.7, so the dungeon's
             // 0.1 bracket would sort a teammate's hat a quarter of the floor
             // in front of them, over whoever is dancing in between.
@@ -1673,12 +1730,17 @@ export class ClubScene extends BaseScene {
                     .setDepth(DEPTH.ghostLabel),
             labelFor: peer =>
                 townGhostLabel(this.session, peer, this.trans.instant('story.party.tag.yours')),
-            sort: (sprite, shadow) => void sortClubActor(sprite, shadow, CLUB_WALK.scale),
-            isActive: () => this.scene.isActive(),
+            sort: (sprite, shadow) => {
+                (sprite as Phaser.GameObjects.Sprite).setName('club-peer');
+                (shadow as Phaser.GameObjects.Sprite).setName('club-peer-shadow');
+                sortClubActor(sprite, shadow, CLUB_WALK.scale);
+            },
+            isActive: () => this.visitActive(visit),
             // A room where everyone else is mirrored and your teammate is not
             // is the tell that the floor is a trick — `buildPlayer`'s reason,
             // applied to the other bodies that move.
             onSpawn: (peerId, sprite, driver) => {
+                if (!this.visitActive(visit)) return;
                 this.ghostMirrorSources.set(peerId, sprite);
                 this.mirror(
                     sprite as unknown as Phaser.GameObjects.Sprite,
@@ -1687,7 +1749,9 @@ export class ClubScene extends BaseScene {
                     driver,
                 );
             },
-            onDespawn: peerId => this.unmirror(peerId),
+            onDespawn: peerId => {
+                if (this.visitActive(visit)) this.unmirror(peerId);
+            },
         });
         return this.ghostLayer;
     }

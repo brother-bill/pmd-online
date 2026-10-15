@@ -2,7 +2,7 @@ import { districtArtVisit, registerDistrictArt } from './district-lighting';
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import type Phaser from 'phaser';
 import type { DistrictObject, MapPoint } from './district-map';
-import { DISTRICT_DEPTHS, sortMonByFeet } from './district-plumbing';
+import { DISTRICT_DEPTHS, districtPropDepth, sortMonByFeet } from './district-plumbing';
 import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import {
     animatedPropHandle,
@@ -82,12 +82,13 @@ export interface DistrictPropSet {
  * flower are visibly out of step and every player sees the same lawn — the
  * square's `createAmbientProps` rule, applied to a map that ships its own
  * placements. Still squares (the stump chairs and tables) mount frame 0.
+ * `ySort` uses each sprite's bottom edge; absent keeps the authored flat depth.
  */
 export async function mountMapDecorations(
     scene: Phaser.Scene,
     loader: SheetLoaderService,
     decorations: readonly DistrictObject[],
-    opts: { reducedMotion?: boolean; depth?: number; stillAlive?: () => boolean } = {},
+    opts: { reducedMotion?: boolean; depth?: number; ySort?: boolean; stillAlive?: () => boolean } = {},
 ): Promise<DistrictPropSet> {
     const sprites: Phaser.GameObjects.Sprite[] = [];
     const lighting: LightingRegistration[] = [];
@@ -117,9 +118,8 @@ export async function mountMapDecorations(
         const texture = loader.textureKey('objects', sheet);
         if (!scene.textures.exists(texture)) continue;
         for (const [index, point] of points.entries()) {
-            const sprite = scene.add
-                .sprite(point.x, point.y, texture, stillFrameName(sheet))
-                .setDepth(depth);
+            const sprite = scene.add.sprite(point.x, point.y, texture, stillFrameName(sheet));
+            sprite.setDepth(opts.ySort ? districtPropDepth(sprite.y + sprite.displayHeight / 2) : depth);
             if (handle) {
                 playAnimatedProp(sprite, handle, {
                     phase: index,

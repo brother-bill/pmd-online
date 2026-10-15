@@ -86,12 +86,14 @@ export interface DistrictDescriptor {
      */
     tileset?: { name: string; textureKey: string; imageUrl?: string };
     /**
-     * Fixed camera zoom. Every outdoor map uses the same integer, 3 (doc 32
+     * Authored base camera zoom. Town maps use the same integer, 3 (doc 32
      * §2), whatever grid its painting was authored on: the painting is drawn
      * 1:1 in world px, so the grid never enters the scale.
      * `district.scene.spec.ts` fails on an outdoor map that differs.
      */
     zoom: number;
+    /** Raise the base integer zoom when the viewport is wider than this native painting. */
+    fitViewportWidth?: boolean;
     bgm: string;
     presence: PresenceLocation;
     /** Used when the map's "Stations" layer has no matching spawn point. */

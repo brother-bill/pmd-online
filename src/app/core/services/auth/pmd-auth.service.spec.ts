@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { computed } from '@angular/core';
 import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -415,5 +416,45 @@ describe('PmdAuthService private sign-in methods', () => {
         request.flush({ url: 'https://accounts.google.com/o/oauth2/v2/auth?state=proof' });
         await linking;
         expect(redirect).not.toHaveBeenCalled();
+    });
+});
+
+
+describe('PmdAuthService account ownership producer', () => {
+    beforeEach(() => { localStorage.clear(); });
+    afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+
+    it('invalidates reactive account consumers immediately on actual signOut', () => {
+        const auth = inject();
+        const observed = computed(() => auth.accountVersion);
+        const original = observed();
+        auth.signOut();
+        expect(observed()).toBe(original + 1);
+        expect(auth.accountVersion).toBe(original + 1);
+    });
+
+    it('invalidates on the actual first GIS credential exchange before its HTTP response', async () => {
+        const pending = deferredFetch();
+        const auth = inject();
+        const observed = computed(() => auth.accountVersion);
+        const original = observed();
+        let credentialCallback!: (response: { credential: string }) => void;
+        vi.spyOn(auth, 'signInAvailable', 'get').mockReturnValue(true);
+        vi.spyOn(auth as unknown as { loadGsi(): Promise<boolean> }, 'loadGsi').mockResolvedValue(true);
+        const google = { accounts: { id: {
+            initialize: (options: { callback: typeof credentialCallback }) => { credentialCallback = options.callback; },
+            renderButton: vi.fn(),
+        } } };
+        vi.stubGlobal('google', google);
+        expect(await auth.renderSignInButton(document.createElement('div'))).toBe(true);
+        credentialCallback({ credential: 'native-gis-credential' });
+        expect(pending.fetchMock).toHaveBeenCalledOnce();
+        expect(observed()).toBe(original + 1);
+        auth.signOut();
+        expect(observed()).toBe(original + 2);
+        await pending.answer(TOKENS);
+        expect(auth.isSignedIn()).toBe(false);
+        expect(auth.user()).toBeNull();
+        expect(pending.fetchMock).toHaveBeenCalledOnce();
     });
 });

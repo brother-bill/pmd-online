@@ -1564,22 +1564,10 @@
                 },
                 "party-deferral": {
                     "parent": "Come find me when you're on your own. I'll be waiting here."
-                }
-            },
-            "awakening": {
-                "anthony": "Hey. Is your name Anthony?",
-                "anthony-opt": {
-                    "yes": "Yes.",
-                    "no": "No."
                 },
-                "reply": {
-                    "yes": {
-                        "1": "AKHTOOP.",
-                        "2": "Best of luck."
-                    },
-                    "no": {
-                        "1": "Best of luck."
-                    }
+                "journal-choice": {
+                    "keep-going": "Keep going",
+                    "read": "Read Journal"
                 }
             },
             "intro": {
@@ -1621,7 +1609,7 @@
                     "6": "You were going to."
                 },
                 "leave": {
-                    "1": "Come on, town's this way. Try not to fall over again."
+                    "1": "Come on, town's this way. We'll find your missing memories together. I've decided."
                 }
             },
             "alakazam": {
@@ -1636,7 +1624,7 @@
                 "meet": {
                     "1": "You there. You're the team that just cleared Tiny Woods.",
                     "2": "Before you ever set foot in it, that forest had gone silent. No birdsong. No wind. A forest does not simply stop.",
-                    "3": "It has its sounds back — for now. Keep your team close, and keep your ears open. Silence like that spreads.",
+                    "3": "The forest remembers its song. Stay together while you seek your memories; silence like that spreads.",
                     "4": "Hold on — SPREADS?! You can't just say that and—",
                     "5": "Time to go."
                 },
@@ -1694,7 +1682,7 @@
                     "sit-closer": "…Yeah. Okay. This is better."
                 },
                 "close": {
-                    "1": "Anyway. It'll ring again someday. I've decided it will, and I'm VERY stubborn.",
+                    "1": "I've decided this bell will ring again. And I haven't forgotten my promise about your memories.",
                     "2": "…Day nineteen, by the way. I keep count. …No reason. Let's go home."
                 }
             },
@@ -1801,7 +1789,7 @@
                     "4": "You do not even know what you carry. …Interesting."
                 },
                 "hook": {
-                    "1": "…Called. Yes. That is the word for what you are, small one.",
+                    "1": "Your human memories are missing. Yet you remember how to answer a friend. Interesting.",
                     "2": "You are not the first to be called. Ask yourself who called you."
                 },
                 "challenge": {
@@ -1810,34 +1798,34 @@
                 "outro": {
                     "1": "Enough. …You fight like something that intends to stay. Good.",
                     "2": "I remember who made me. Every face. Every reason. That memory is the one thing I own.",
-                    "3": "You own nothing. Whoever called you kept your memory as the price. Somewhere, it is being spent.",
-                    "4": "Go to the sea when the road allows it. What sings there keeps the oldest ledger of names.",
+                    "3": "Crossing here cost you your memories. Missing does not mean destroyed.",
+                    "4": "Go to the sea. Its Keeper can show you what remembering together can save.",
                     "5": "When you find who called you — return. Tell me it was worth the summons. I will be here. Remembering."
                 },
                 "reward": {
                     "1": "Something glints where the Keeper stood… (1,000 Poké)"
                 },
                 "after": {
-                    "1": "…Did it just give us homework?"
+                    "1": "…Did it just give us homework? Fine. We're finding your past together, like I promised."
                 }
             },
             "lugia": {
                 "approach": {
-                    "1": "…It's singing to the water. Why would— oh. Oh no. It's singing TO it. Like you sing to something asleep."
+                    "1": "…That's Lugia. It's singing to the sea, over and over. Like it's afraid to stop."
                 },
                 "challenge": {
-                    "1": "You walk loudly for something so small.",
-                    "2": "This water is TRYING TO REMEMBER ITSELF.",
-                    "3": "And you interrupt.",
-                    "4": "If you will not be quiet — then be GONE."
+                    "1": "I am Lugia. I keep the sea's song.",
+                    "2": "The water forgets its waves. I sing so it will not disappear.",
+                    "3": "Hush, small song. I cannot lose another verse.",
+                    "4": "You will not leave? Then I will drive you away."
                 },
                 "aftermath": {
-                    "1": "…The song stopped. No. I stopped. How long was I…",
-                    "2": "I hold the sea's Refrain. Its name-song. The sea was starting to forget that it is the sea.",
-                    "3": "The song holds the line. But a song alone fails. I was failing with it.",
-                    "4": "You fought me, and I remembered I could lose. Fear is a kind of memory too.",
-                    "5": "…Keep waking us, small answer. All hundred of us, if you must.",
-                    "6": "…Listen. The water sounds different. It remembered the rest of the song."
+                    "1": "…I heard only my own song. I mistook yours for danger.",
+                    "2": "I feared losing the sea. Singing alone, I forgot to hear its answer.",
+                    "3": "You woke me. Now the water answers, and we sing together.",
+                    "4": "Your song has missing verses too. I cannot return your human memories.",
+                    "5": "But you can make new memories while you seek them. Remember with your friend; help the other Keepers do the same.",
+                    "6": "The waves are back. Your past is still missing, but I'm still here. We'll find it together. I've decided."
                 },
                 "reward": {
                     "1": "The sea returns something it kept... (1,000 Poké)"
@@ -1848,7 +1836,12 @@
             },
             "wrongness1": {
                 "post": "ESCORT WANTED — Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. — D.",
-                "cancel": "CANCELLED — Never mind. The road isn't anywhere anymore. Sorry for the trouble. — D."
+                "cancel": "CANCELLED — I remember the road home. But where it stood, there's nothing. Sorry for the trouble. — D.",
+                "talk": "Talk to your partner",
+                "partner": {
+                    "1": "The road is gone, but someone remembers it. Your lost memories aren't all of you.",
+                    "2": "I promised we'd find your past together. I'm keeping that promise."
+                }
             },
             "moltres": {
                 "intro": {
@@ -2091,6 +2084,62 @@
                     "1": "It's cool and damp under these hedges. Perfect, really. Just don't step on me!",
                     "2": "The forest south of here goes on and on. Things grow in there that don't grow anywhere else.",
                     "3": "When it rains, Kangaskhan lets me wait it out by her storage. She's kind like that."
+                },
+                "cultivator": {
+                    "1": "A seed buried today will argue with the sky tomorrow.",
+                    "2": "The patient root can split the boastful stone.",
+                    "3": "An empty cup leaves room for another lesson.",
+                    "4": "Sharpen your patience before you sharpen your blade.",
+                    "5": "A hidden current still carries the river.",
+                    "6": "Practice when no one is watching. Especially the weeds.",
+                    "7": "The mountain begins with the pebble you stop kicking.",
+                    "8": "Pachirisu calls an acorn a plan. I call it a weed.",
+                    "9": "A headache is a cloud. Keep cultivating beneath it.",
+                    "10": "The slow sprout has already defeated yesterday.",
+                    "11": "You cannot harvest the applause you planted.",
+                    "12": "The glass is still. Your thoughts need not shake it.",
+                    "13": "Teach the root, not the height.",
+                    "14": "Make space beside you. Wisdom grows badly alone.",
+                    "15": "Your student's question is the stone that sharpens you.",
+                    "16": "We do not climb over seedlings to reach the sun.",
+                    "17": "Show the path; leave the footsteps to them.",
+                    "18": "Slow learners still belong in the garden.",
+                    "19": "A bright coat is not enlightenment. Ask our blue student.",
+                    "20": "The master who stops learning becomes a fence.",
+                    "21": "A shared cup does not divide the lesson.",
+                    "22": "Correct the weed gently. It may be a student.",
+                    "23": "Pachirisu planted another acorn. A lesson in patience.",
+                    "24": "Cultivate. When your headache clears, teach someone else."
+                },
+                "cultivator-student-a": {
+                    "1": "I nod first. Understanding can catch up later.",
+                    "2": "The cup is empty. I think that is the homework.",
+                    "3": "Now I teach the nodding lesson. Slowly.",
+                    "4": "Our teacher leaves room for every question."
+                },
+                "cultivator-student-b": {
+                    "1": "I brought a pebble. Apparently the mountain starts here.",
+                    "2": "The weeds refuse to attend our lesson.",
+                    "3": "I learned patience. Then Pachirisu planted an acorn.",
+                    "4": "A new student arrived. We made room."
+                },
+                "cultivator-student-shiny": {
+                    "1": "Blue is my coat, not my qualification.",
+                    "2": "I am learning to sit still without calling it enlightenment."
+                },
+                "anthony-hater": {
+                    "1": "Hey. Is your name Anthony?",
+                    "1-opt": {
+                        "no": "No.",
+                        "yes": "Yes."
+                    },
+                    "reply": {
+                        "yes": "AKHTOOP.",
+                        "no": "Best of luck."
+                    },
+                    "2": "I want one quiet day without an Anthony. Just one.",
+                    "3": "We don't say that name here. Anthony. …Now look what you've made me do.",
+                    "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
                 }
             },
             "poi": {
@@ -3878,6 +3927,7 @@
                 "pond-elsewhere": "No water here — Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong — your base is exactly where it was.",
+                "unavailable": "This home’s ground could not be loaded safely. We’ll take you back to the square. Your chosen terrain is unchanged.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another camp. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
@@ -3919,6 +3969,58 @@
                 "garden": {
                     "name": "Gracidea Garden",
                     "blurb": "A flower-lined path up to a stump altar. Lovely, and narrow — room for a house and very little else."
+                },
+                "beau-plains": {
+                    "name": "Beau Plains",
+                    "blurb": "An open meadow with room to spread out."
+                },
+                "darkness-ridge": {
+                    "name": "Darkness Ridge",
+                    "blurb": "A rocky clearing tucked among dark ridges."
+                },
+                "dragon-cave": {
+                    "name": "Dragon Cave",
+                    "blurb": "A sheltered rocky clearing inside the cave."
+                },
+                "energetic-forest": {
+                    "name": "Energetic Forest",
+                    "blurb": "A forest clearing surrounded by lively greenery."
+                },
+                "mt-cleft": {
+                    "name": "Mt. Cleft",
+                    "blurb": "A rocky mountain home beside the winding trail."
+                },
+                "mt-deepgreen": {
+                    "name": "Mt. Deepgreen",
+                    "blurb": "A green mountain clearing along the lower path."
+                },
+                "mt-discipline": {
+                    "name": "Mt. Discipline",
+                    "blurb": "An open mountainside with space to train and build."
+                },
+                "overgrown-forest": {
+                    "name": "Overgrown Forest",
+                    "blurb": "A sheltered clearing in a dense forest."
+                },
+                "peanut-swamp": {
+                    "name": "Peanut Swamp",
+                    "blurb": "Build on the dry bank beside the swamp water."
+                },
+                "rub-a-dub-river": {
+                    "name": "Rub-a-Dub River",
+                    "blurb": "A wooden deck bridges the river, with fishing from its western bank."
+                },
+                "scorched-plains": {
+                    "name": "Scorched Plains",
+                    "blurb": "A dry plain bordered by rugged volcanic ground."
+                },
+                "transform-forest": {
+                    "name": "Transform Forest",
+                    "blurb": "A forest clearing below a large old boulder."
+                },
+                "turtleshell-pond": {
+                    "name": "Turtleshell Pond",
+                    "blurb": "A waterside home on the pond’s southern shore."
                 }
             },
             "house": {
@@ -7029,7 +7131,8 @@
             "rename": "Rename team",
             "team_log": "Team Log",
             "level": "Lv {{level}}",
-            "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's."
+            "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
+            "journal": "Journal"
         },
         "zosma": {
             "menu": "Zosma",
@@ -7470,6 +7573,34 @@
                     "2": "You did not read the last page. You are almost entirely sure you did not read the last page."
                 }
             }
+        },
+        "friends": {
+            "outcome": {
+                "player-gone": "That player is no longer available.",
+                "self-request": "You cannot send yourself a friend request.",
+                "already-friends": "You are already friends.",
+                "request-pending": "A friend request is already pending.",
+                "request-gone": "That friend request is no longer available.",
+                "not-request-recipient": "Only the recipient can answer this friend request.",
+                "friend-limit": "The friend list is full.",
+                "pending-outgoing-limit": "Too many outgoing friend requests are pending.",
+                "not-friends": "This player is not on your friend list.",
+                "rate-limited": "Please wait before trying again.",
+                "success": "Your friend list has been updated.",
+                "signed-out": "Sign in to manage friends.",
+                "offline": "Could not reach the friends service. Please try again.",
+                "invalid-response": "The friends service returned an unexpected response. Please try again.",
+                "unavailable": "Friends are unavailable right now. Please try again."
+            }
+        },
+        "journal": {
+            "title": "Journal",
+            "close": "Close Journal",
+            "edition": "The handbook is in English. Co-op turns below are translated into your chosen language. Contains progression spoilers.",
+            "coop_title": "Co-op turns",
+            "coop_danger": "A round waits only on players within {{range}} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.",
+            "coop_clock": "Each waited-on player has their own {{seconds}}-second clock, starting when the round begins waiting on them. On expiry, the host waits out their remaining actions; it does not kick them from the party. The clock runs only with at least two players standing on the floor.",
+            "coop_readers": "Cutscene readers are exempt from the clock. Leaving a cinematic open is not a reason to lose your place in the party."
         }
     },
     "species": {

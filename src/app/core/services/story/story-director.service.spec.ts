@@ -1,3 +1,5 @@
+import { emptyCampaignsRecord } from '../../../shared/lib/story/story-record';
+import { STORY_RECORD_VERSION } from '../../../shared/lib/story/story-record';
 import { TestBed } from '@angular/core/testing';
 import { StoryDirectorService } from './story-director.service';
 import { StoryStateService } from './story-state.service';
@@ -259,7 +261,7 @@ describe('StoryDirectorService (doc 35 §2)', () => {
         const again = await director.status();
         // Derived and idempotent — a second look does not re-stamp.
         expect(again[0].completedAt).toBe(stampedAt);
-        expect((read().story as { v: number }).v).toBe(2);
+        expect((read().story as { v: number }).v).toBe(STORY_RECORD_VERSION);
     });
 
     it('a DLC campaign registered at runtime runs after the main story', async () => {
@@ -340,9 +342,10 @@ describe('StoryStateService campaign state (doc 35 §8)', () => {
         // …and the first real write carries the version forward.
         await storyState.markBeat('act1.bidoof');
         const story = read().story as { v: number; beats: Record<string, boolean> };
-        expect(story.v).toBe(2);
+        expect(story.v).toBe(STORY_RECORD_VERSION);
         expect(story.beats['spine.act1.awakening']).toBe(true);
         expect(story.beats['spine.act1.bidoof']).toBe(true);
+        expect(story.beats['spine.act1.tutorial']).toBe(true);
     });
 
     it('a scoped reset clears that campaign’s scheduling state too', async () => {
@@ -398,5 +401,42 @@ describe('StoryStateService campaign state (doc 35 §8)', () => {
         expect(story.beats).toEqual({});
         expect(story.campaigns).toEqual({ rest: 0, byId: {} });
         expect(read().storyFlags).toEqual({});
+    });
+});
+
+describe('captured tutorial completion profile ownership', () => {
+    it.each(['beat-read', 'profile-queue'] as const)('refuses completion retired during the actual %s boundary', async boundary => {
+        installBuiltInStoryCampaigns();
+        const fake = fakeDatabaseService({ profile: [{ id: 'main', teamName: 'Original', money: 0, rankPoints: 0,
+            storyFlags: {}, story: { v: 3, beats: { 'spine.act1.awakening': true }, choices: {}, witnessed: {},
+                campaigns: emptyCampaignsRecord() } }] });
+        const database: DatabaseService = fake.service;
+        TestBed.configureTestingModule({ providers: [
+            { provide: DatabaseService, useValue: database },
+            { provide: ProgressService, useValue: { whenLoaded: async () => undefined, isCleared: () => false } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        ] });
+        const save = TestBed.inject(SaveService), story = TestBed.inject(StoryStateService), director = TestBed.inject(StoryDirectorService);
+        const { due } = await director.moment({ kind: 'hub-enter' });
+        expect(due?.beat.id).toBe('act1.tutorial');
+        let finish!: () => void; let started!: () => void;
+        const held = new Promise<void>(resolve => { finish = resolve; });
+        const entered = new Promise<void>(resolve => { started = resolve; });
+        let blocker: Promise<unknown> | undefined;
+        if (boundary === 'beat-read') {
+            const has = story.hasBeat.bind(story);
+            vi.spyOn(story, 'hasBeat').mockImplementationOnce(async beat => { const result = await has(beat); started(); await held; return result; });
+        } else {
+            blocker = save['queueProfileWrite'](async () => held);
+            const mutate = save.mutateProfile.bind(save);
+            vi.spyOn(save, 'mutateProfile').mockImplementationOnce(async update => { started(); return mutate(update); });
+        }
+        let alive = true;
+        const completion = database.withSaveMutation(database.saveGeneration, () => alive, owned => director.played(due!, owned));
+        await entered; alive = false; finish(); await blocker; await completion;
+        const profile = await save.getProfile();
+        expect(profile.story?.beats?.['spine.act1.tutorial']).not.toBe(true);
+        expect(profile.storyFlags['act1-tutorial']).not.toBe(true);
+        expect(fake.collections.pmdUnlockLedger.rows.some(row => row['unlockId'] === 'act1.tutorial')).toBe(false);
     });
 });

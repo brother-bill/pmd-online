@@ -2075,7 +2075,10 @@ export class HubWorldScene extends DistrictScene {
      */
     private async maybePlayStoryCutscenes(): Promise<string | null> {
         const visitId = this.hubVisitId;
-        const alive = () => visitId === this.hubVisitId && this.scene.isActive();
+        const generation = this.db.saveGeneration;
+        const account = this.auth.accountVersion;
+        const alive = () => visitId === this.hubVisitId && this.scene.isActive() &&
+            this.db.saveGeneration === generation && this.auth.accountVersion === account;
         try {
             await this.progress.whenLoaded();
             // The cold open is on the beach, and the menu and the quiz send a
@@ -2104,7 +2107,16 @@ export class HubWorldScene extends DistrictScene {
                     if (!alive()) return null;
                     if (found) {
                         if (!(await this.settleTutorialReturn(script, alive)) || !alive()) return null;
-                        await this.recordStoryBeat(due, beat);
+                        // A failed handoff leaves this beat due; its paid receipts
+                        // recover currency/materials without paying twice.
+                        await this.homeDeeds.grantTutorialPlot(alive);
+                        if (!alive()) return null;
+                        await this.db.withSaveMutation(generation, alive, async owned => {
+                            if (due?.beat.id === beat) await this.storyDirector.played(due, owned);
+                            else await this.storyState.markBeat(beat, owned);
+                        });
+                        if (!alive()) return null;
+                        await this.transitionTo(Scenes.Plot, PlotScene);
                         return beat;
                     }
                     if (this.session.isActive() && this.session.hasCompany()) {

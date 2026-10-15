@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { PmdHomeSchema } from '@singularity/pmd-contracts';
+import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
@@ -115,6 +117,27 @@ describe('HomeService (doc 22 §6.2)', () => {
             .toEqual([['main', 12, 8], ['ext', 8, 6], ['yard', 9, 9]]);
         expect(snapshot!.rooms[0].placed[0]).toMatchObject({ instanceId: 'chest-1', x: 4, y: 2 });
         expect(await service.buildMine()).toEqual(snapshot);
+    });
+
+    it.each(HOME_ZONE_IDS)('publishes %s as its terrain and reads it back as a guest', async terrain => {
+        // A home zone has to survive the whole trip: the owner's snapshot,
+        // the PUT body, the wire schema and a visitor's sanitised copy. Any
+        // leg that clamped it would stand the visitor on the default forest.
+        save.home['terrain'] = terrain;
+        auth.token = 'owner-token';
+        fetchSpy.mockResolvedValue(jsonResponse({}));
+        const mine = (await service.buildMine())!;
+        expect(mine.terrain).toBe(terrain);
+        expect(await service.publishNow()).toBe(true);
+        const sent = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string) as {
+            layout: { terrain: string };
+        };
+        expect(sent.layout.terrain).toBe(terrain);
+        expect(PmdHomeSchema.shape.terrain.parse(sent.layout.terrain)).toBe(terrain);
+
+        auth.token = null;
+        fetchSpy.mockResolvedValue(jsonResponse({ layout: sent.layout }));
+        expect((await service.fetchHome('42'))?.terrain).toBe(terrain);
     });
 
     describe('the directory, offline', () => {

@@ -74,11 +74,12 @@ vertex containment. All polygon vertices must lie in `[0,width] × [0,height]`;
 the right/bottom boundary is allowed but contains no sample beyond the image.
 
 `biome` may be `forest`, `ice`, `desert`, `swamp`, `volcano`, `cave`, `plains`,
-`beach`, or `false`. Absence asks the biome implementation to infer from existing
-zone tags; `false` disables biome effects without disabling water. An override
-selects the matching `BALANCE.zoneAmbience.biome` preset. Inference uses the first
-matching tag in this fixed order: volcano, ice, swamp, forest, desert, beach,
-cave, plains; no match means no particles. Defaults map those to embers, snow,
+`beach`, `sky`, `relic`, or `false`. Absence asks the biome implementation to
+infer from existing zone tags; `false` disables biome effects without disabling
+water. An override selects the matching runtime biome effect; `sky` and `relic` allow explicit boss
+painting selection without changing tag inference or the v1 format. Inference
+uses the first matching tag in this fixed order: volcano, ice, swamp, forest,
+desert, beach, cave, plains; no match means no particles. Defaults map those to embers, snow,
 fireflies, leaves, dust, none, none, none respectively. Neither rates nor particle
 counts are authored in JSON.
 
@@ -91,6 +92,34 @@ native dimensions. A mismatch rejects the entire sidecar. All coordinates refer
 to the original painting/world pixel plane, before camera zoom, CSS transforms,
 UI magnification or device pixel ratio. Position ambience at the painting's world
 origin; never multiply geometry or speed by `zoneZoom`.
+
+`zone-ambience-presentation.ts` describes a runtime-only native-to-world mapping
+for existing renderers and the boss backdrop. It adds no sidecar field, geometry
+schema, rendering owner, resource budget or event clock. Omitted presentation is
+identity: scale 1, origin (0,0), no clipping and no depth override, preserving
+existing district output. `identityZoneAmbiencePresentation(depth?)` and
+`nativeCoverZoneAmbiencePresentation(native, room, depth?)` return frozen
+configuration, including copied/frozen origin and crop. Explicit optional depth
+is carried unchanged (including zero); consumers retain their depth defaults
+when absent. Inputs are positive finite painting/room dimensions in pixels.
+
+The cover helper takes the existing room rectangle and computes
+`s = max(1, ceil(max(room.width/native.width, room.height/native.height)))`,
+`cropX = floor((native.width - room.width/s)/2)` and equivalently `cropY`.
+Native crop extents are `room.width/s` and `room.height/s`; retain fractional
+extents. `projectZoneAmbiencePoint` maps native (x,y) to
+`(room.x + (x-cropX)*s, room.y + (y-cropY)*s)`. This projection includes no
+camera zoom, UI scale or DPR.
+
+`clipZoneAmbienceSprite` intersects a sprite's native top-left rectangle with
+the presentation crop. Its `crop` result is relative to the source frame:
+left/top intersection offsets and surviving width/height are divided by
+`nativeScale` (positive native pixels per source-frame pixel, default 1).
+This scale is independent of the cover scale. Empty or edge-only intersections
+return `visible: false` and a zero crop. Apply the frame crop while keeping the
+sprite's original projected position and scaling its native size by `s`; do not
+move it to the intersection origin. With identity there is no clipping, including
+for sprites extending beyond the painting.
 
 The v1 unknown-fields policy is strict rejection at every object level, including
 points and discriminated region fields. Unknown kinds, versions, non-finite

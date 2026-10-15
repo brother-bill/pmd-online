@@ -7,7 +7,7 @@ import { selectAccessories } from '../../../config/accessories.config';
 import { BALANCE } from '../../../config/balance.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { AccessoryDefinition } from './accessory-pose';
-import { hasLiveAnimationFrames } from './animation-lifetime';
+import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid-util';
 import {
     DECOY_ANIMATIONS,
@@ -92,6 +92,9 @@ export interface IDungeonAnimationDriver {
     ): string;
 }
 
+/** Opt in to drawing only the supplied manager's resolved species and coat. */
+export type IntendedSpritePolicy = 'intended-only';
+
 export type Direction8 =
     | 'down'
     | 'down-right'
@@ -147,6 +150,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private readonly ownedManagers: PokemonSpriteManager[] = [];
     /** Hidden by the driver until a live shadow frame can be drawn. */
     private shadowHidden = false;
+    private bodyReady = false;
+    private writingShadowVisibility = false;
+    private refreshReadinessVisibility?: () => void;
+    private readonly intendedManager: PokemonSpriteManager | undefined;
+    private readonly intendedFaults = new Set<SpriteFaultReason>();
     private releaseLighting?: () => void;
     /** Stops this body's y-sort (`dungeon-depth.ts`); set only in a sorted scene. */
     private releaseDepthSort?: () => void;
@@ -158,14 +166,17 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * `speciesId` then names what the sprite was meant to be, for the
      * breadcrumb and the base-coat fallback. Neither ever throws later: see
      * `live()`. Nothing is read off the manager here: construction is as
-     * cheap as it always was.
+     * cheap as it always was. The trailing intended-only policy keeps failures
+     * hidden and never changes the supplied manager's resolved coat.
      */
     constructor(
         private readonly scene: Scene,
         manager: PokemonSpriteManager | undefined,
         speciesId?: string,
+        private readonly readinessPolicy?: IntendedSpritePolicy,
     ) {
         this.manager = manager;
+        this.intendedManager = manager;
         this.speciesId = speciesId?.padStart(4, '0');
     }
 
@@ -196,6 +207,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.shadow.visible = false;
         this.shadowHidden = true;
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
+        if (this.readinessPolicy) this.installReadinessGate(this.sprite, this.shadow);
         // Fallback managers live exactly as long as the sprite they draw.
         this.sprite.once?.('destroy', () => this.releaseOwnedManagers());
         // Registration only: existing shadow masks, visibility and animation
@@ -228,6 +240,89 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (this.fallbackState !== 'none') this.showPlaceholder();
         else if (!this.manager) this.live();
         return { sprite: this.sprite, shadow: this.shadow };
+    }
+
+    /** Pure query for rooms that mirror the body's actual selected frame. */
+    hasIntendedFrame(): boolean {
+        const manager = this.intendedManager;
+        if (!this.spritesAlive() || !manager || manager.fault()) return false;
+        const key = this.sprite.anims.currentAnim?.key;
+        const animation = key ? this.scene.anims.get(key) : undefined;
+        if (!animation || !hasLiveAnimationFrames(animation)) return false;
+        const frame = this.sprite.frame;
+        if (!hasLiveTextureFrame(frame) || !animation.frames.some(entry => entry.frame === frame)) return false;
+        return manager.getAnimationNames().some(name => {
+            const atlas = manager._getAnimAtlasKey(name);
+            return !!atlas && this.scene.textures.exists(atlas) &&
+                this.sprite.texture.key === atlas && frame.texture.key === atlas &&
+                PMD_DIRECTIONS.some(direction => manager.getAnimationKey(name, direction) === key);
+        });
+    }
+
+    /** Scene visibility remains independent of the driver's readiness mask. */
+    private installReadinessGate(body: GameObjects.Sprite, shadow: GameObjects.Sprite): void {
+        this.bodyReady = false;
+        let bodyVisible = body.visible;
+        let shadowVisible = true;
+        let shadowReady = shadow.visible;
+        // Phaser's inherited setter updates renderFlags. Preserve it: a getter
+        // alone would hide from callers while the renderer still drew the body.
+        const updates: (() => void)[] = [];
+        const preserveVisibilitySetter = (sprite: GameObjects.Sprite, visible: () => boolean) => {
+            let prototype: object | null = sprite;
+            let descriptor: PropertyDescriptor | undefined;
+            while (prototype && !descriptor) {
+                descriptor = Object.getOwnPropertyDescriptor(prototype, 'visible');
+                prototype = Object.getPrototypeOf(prototype) as object | null;
+            }
+            const update = () => descriptor?.set?.call(sprite, visible());
+            updates.push(update);
+            return update;
+        };
+        const updateBody = preserveVisibilitySetter(body, () => bodyVisible && this.bodyReady);
+        const updateShadow = preserveVisibilitySetter(shadow,
+            () => shadowVisible && shadowReady && body.visible && this.bodyReady);
+        this.refreshReadinessVisibility = () => { for (const update of updates) update(); };
+        Object.defineProperty(body, 'visible', {
+            configurable: true,
+            get: () => bodyVisible && this.bodyReady,
+            set: (visible: boolean) => {
+                bodyVisible = visible;
+                updateBody();
+                updateShadow();
+            },
+        });
+        Object.defineProperty(shadow, 'visible', {
+            configurable: true,
+            get: () => shadowVisible && shadowReady && body.visible && this.bodyReady,
+            set: (visible: boolean) => {
+                if (this.writingShadowVisibility) shadowReady = visible;
+                else shadowVisible = visible;
+                updateShadow();
+            },
+        });
+        this.refreshReadinessVisibility();
+        const sync = () => {
+            if (this.sprite === body) this.syncReadiness();
+        };
+        const release = () => {
+            this.scene.events.off('postupdate', sync);
+            body.off('destroy', release);
+        };
+        // Before the accessory rig: it must see the gated visibility this frame.
+        this.scene.events.on('postupdate', sync);
+        body.once('destroy', release);
+    }
+
+    private syncReadiness(): void {
+        if (!this.readinessPolicy) return;
+        this.bodyReady = this.hasIntendedFrame();
+        this.refreshReadinessVisibility?.();
+        if (!this.spritesAlive()) return;
+        if (!this.bodyReady) {
+            this.hideShadow();
+            for (const image of this.accessoryImages()) image.setVisible(false);
+        }
     }
 
     /**
@@ -623,24 +718,46 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
 
     /** Reveal only after play assigns an atlas frame and its native bounds. */
     private playShadow(key: string, play: () => void): void {
+        this.syncReadiness();
+        if (this.readinessPolicy && !this.bodyReady) {
+            this.hideShadow();
+            return;
+        }
         if (!hasLiveAnimationFrames(this.scene.anims.get(key))) {
             this.hideShadow();
             return;
         }
         play();
+        if (this.readinessPolicy) {
+            const animation = this.scene.anims.get(key);
+            const frame = this.shadow.frame;
+            if (!hasLiveTextureFrame(frame) ||
+                !animation?.frames.some(entry => entry.frame === frame) ||
+                frame.texture.key !== this.shadow.texture.key ||
+                !this.scene.textures.exists(frame.texture.key)) {
+                this.hideShadow();
+                return;
+            }
+        }
         // Shadow atlases contain RGB masks, not coloured artwork. Black
         // multiply tint keeps their alpha/geometry without tinting the body.
         this.shadow.setTint(0x000000);
         if (this.shadowHidden) {
             this.shadowHidden = false;
-            this.shadow.setVisible(true);
+            this.setShadowVisible(true);
         }
+    }
+
+    private setShadowVisible(visible: boolean): void {
+        this.writingShadowVisibility = true;
+        this.shadow.setVisible(visible);
+        this.writingShadowVisibility = false;
     }
 
     private hideShadow(): void {
         this.shadow.anims.stop();
-        if (this.shadow.visible) {
-            this.shadow.setVisible(false);
+        if (this.readinessPolicy || this.shadow.visible) {
+            this.setShadowVisible(false);
             this.shadowHidden = true;
         }
     }
@@ -724,6 +841,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * starts the fallback chain here, once.
      */
     private live(): PokemonSpriteManager | undefined {
+        if (this.readinessPolicy) {
+            const fault = this.manager?.fault() ?? (!this.manager ? 'no-manager' : undefined);
+            if (fault) this.degrade(fault);
+            return this.manager;
+        }
         if (this.fallbackState !== 'none') return undefined;
         const fault: SpriteFaultReason | undefined = this.manager
             ? this.manager.fault()
@@ -745,6 +867,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private degrade(reason: SpriteFaultReason): void {
         if (this.fallbackState !== 'none') return;
         if (this.sprite && !this.spritesAlive()) return;
+        if (this.readinessPolicy && this.intendedFaults.has(reason)) return;
         const failed = this.manager;
         this.speciesId ??= failed?.getPokemonId();
         reportSpriteFault(this.scene, {
@@ -754,6 +877,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                 : 'none',
             reason,
         });
+        if (this.readinessPolicy) {
+            this.intendedFaults.add(reason);
+            this.syncReadiness();
+            return;
+        }
         this.fallbackState = 'recovering';
         this.showPlaceholder();
         void this.recover(failed, reason).then(next => this.adoptFallback(next));
@@ -871,6 +999,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      */
     private showPlaceholder(): void {
         if (!this.spritesAlive()) return;
+        if (this.readinessPolicy) {
+            this.sprite.anims.stop();
+            this.bodyReady = false;
+            this.refreshReadinessVisibility?.();
+            this.hideShadow();
+            return;
+        }
         const key = ensurePlaceholderTexture(this.scene);
         this.sprite.anims.stop();
         if (key) this.sprite.setTexture(key);

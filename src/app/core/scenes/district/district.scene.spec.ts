@@ -1,8 +1,23 @@
+import type { DatabaseService } from '../../services/database/database.service';
 import { DistrictScene } from './district.scene';
+import { worldTextRasterOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import SAFARI from '../../../../../public/maps/zone-safari.json';
-import { describe, expect, it } from 'vitest';
+import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
+import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
+import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
+import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
+import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
+import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
+import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
+import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
+import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
+import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
+import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
+import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
+import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
+import { afterEach, describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import SQUARE from '../../../../../public/maps/square.json';
@@ -36,6 +51,7 @@ import {
     districtPropDepth,
     monDepth,
     sortMonByFeet,
+    installDistrictViewportFit,
 } from './district-plumbing';
 import {
     SWAP_BODY_PX,
@@ -57,7 +73,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * and a scene double, through the district's OWN descriptor (H2 shipped it in
  * `guild-grounds-stations.ts`, free of Phaser for exactly this reason).
  *
- * Not the `DistrictScene` class itself: it is a Phaser scene whose base class
+ * These map tests do not construct `DistrictScene`: its Phaser base class
  * injects six services (save, music, presence, dialogs, the sprite loader…),
  * and standing one up under jsdom would drag the whole scene graph plus
  * trystero into the worker to assert on numbers that come from this function.
@@ -167,6 +183,8 @@ function fakeTextures(): FakeTextures {
 
 interface FakeScene {
     scene: unknown;
+    /** The scene's own emitter: mounted ground surfaces clear on its `shutdown`. */
+    readonly events: TestEventEmitter;
     /** Everything `add.*` handed out, in order. */
     readonly shapes: FakeShape[];
     /** Members of the static group the mount built. */
@@ -210,7 +228,9 @@ function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): F
         return object;
     };
 
+    const events = new TestEventEmitter();
     const scene = {
+        events,
         get shapes() {
             return shapes;
         },
@@ -225,6 +245,7 @@ function fakeScene(opts: { tileset?: boolean; textures?: FakeTextures } = {}): F
         },
         textures,
         shutdown() {
+            events.emit('shutdown');
             shapes.length = 0;
             grouped.length = 0;
             tileLayers.length = 0;
@@ -333,6 +354,19 @@ const TILE_DESCRIPTOR: DistrictDescriptor = {
 /** Committed home maps, by terrain id. */
 const CAMP_MAPS: Record<TerrainId, unknown> = {
     safari: SAFARI,
+    'beau-plains': BEAU_PLAINS,
+    'darkness-ridge': DARKNESS_RIDGE,
+    'dragon-cave': DRAGON_CAVE,
+    'energetic-forest': ENERGETIC_FOREST,
+    'mt-cleft': MT_CLEFT,
+    'mt-deepgreen': MT_DEEPGREEN,
+    'mt-discipline': MT_DISCIPLINE,
+    'overgrown-forest': OVERGROWN_FOREST,
+    'peanut-swamp': PEANUT_SWAMP,
+    'rub-a-dub-river': RUB_A_DUB_RIVER,
+    'scorched-plains': SCORCHED_PLAINS,
+    'transform-forest': TRANSFORM_FOREST,
+    'turtleshell-pond': TURTLESHELL_POND,
     forest: FOREST,
     canyon: CANYON,
     cliff: CLIFF,
@@ -1106,5 +1140,385 @@ describe('DistrictScene adopts visit-owned support facts', () => {
         expect(Reflect.get(scene, 'map')).toBe(data);
         expect(read).toHaveBeenCalledWith(data);
         expect(Reflect.get(scene, 'map').activeGroundSurfaces).toBe(supports);
+    });
+});
+
+
+describe('South viewport fit owns the base world zoom (#2257)', () => {
+    function rig(width = 1920) {
+        const listeners = new Set<() => void>();
+        const camera = { width, zoom: 3, setZoom: vi.fn((zoom: number) => { camera.zoom = zoom; }) };
+        const scene = { cameras: { main: camera }, scale: {
+            on: vi.fn((_event: string, fn: () => void) => listeners.add(fn)),
+            off: vi.fn((_event: string, fn: () => void) => listeners.delete(fn)),
+        } };
+        return { scene, camera, listeners, resize: () => { for (const fn of listeners) fn(); } };
+    }
+
+    it('fits real South native width at desktop and portrait while retaining the authored minimum', () => {
+        const r = rig();
+        const changed = vi.fn();
+        const release = installDistrictViewportFit(r.scene as never, 3, 504, changed);
+        expect(r.camera.zoom).toBe(4);
+        expect(changed).toHaveBeenLastCalledWith(4);
+        r.camera.width = 2338;
+        r.resize();
+        expect(r.camera.zoom).toBe(5);
+        r.camera.width = 1080;
+        r.resize();
+        expect(r.camera.zoom).toBe(3);
+        release();
+    });
+
+    it('retains story zoom relative to the base, avoids frame-driven updates, and retires visits', () => {
+        const r = rig();
+        const changed = vi.fn();
+        const release = installDistrictViewportFit(r.scene as never, 3, 504, changed);
+        r.camera.zoom = 6; // a story camera at 1.5 × its fitted base
+        r.camera.width = 2338;
+        r.resize();
+        expect(r.camera.zoom).toBe(7.5);
+        expect(changed).toHaveBeenCalledTimes(2);
+        r.resize();
+        expect(changed).toHaveBeenCalledTimes(2);
+        release(); release();
+        r.camera.width = 1920;
+        r.resize();
+        expect(r.camera.zoom).toBe(7.5);
+        expect(r.listeners.size).toBe(0);
+        r.camera.zoom = 3;
+        const second = installDistrictViewportFit(r.scene as never, 3, 504, changed);
+        expect(r.camera.zoom).toBe(4);
+        second();
+    });
+
+    it('the actual district text method uses the fitted base even during a story zoom', () => {
+        let destroyed: (() => void) | undefined;
+        const label = { text: 'Whiscash Pond', active: true, style: {}, setText: vi.fn(),
+            setScale: vi.fn().mockReturnThis(), once: (_event: string, fn: () => void) => { destroyed = fn; } };
+        const labels = new Set();
+        const scene = { descriptor: SOUTH_DESCRIPTOR, baseWorldZoom: 5, districtLabels: labels,
+            cameras: { main: { zoom: 7.5 } }, add: { text: () => label } };
+        const result = Reflect.get(DistrictScene.prototype, 'addDistrictText').call(scene, 0, 0, label.text, 8);
+        expect(worldTextRasterOf(result)?.resolution).toBe(3); // base 5; story 7.5 would be 4
+        expect(labels.has(label)).toBe(true);
+        destroyed!();
+        expect(labels.size).toBe(0);
+    });
+
+    it('opts in only the Landing; all other descriptors retain their authored policy', () => {
+        expect(SOUTH_DESCRIPTOR.fitViewportWidth).toBe(true);
+        expect(HUB_DESCRIPTOR.fitViewportWidth).toBeUndefined();
+        expect(NORTH_DESCRIPTOR.fitViewportWidth).toBeUndefined();
+    });
+});
+
+// Exercise the real inherited host, not just the Phaser-free talk selector.
+import { InteractableRegistry } from './district-interactables';
+import { SQUARE_TOWNSFOLK, townsfolkInteractable } from '../hub-world/square-pois';
+import { makeDb } from '../../../../testing/fake-save-db';
+import { SaveService } from '../../services/save/save.service';
+import { StoryStateService } from '../../services/story/story-state.service';
+import { signal } from '@angular/core';
+import { PmdAuthService } from '../../services/auth/pmd-auth.service';
+import type { StoryLine, StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+
+class AnthonyDistrictProbe extends DistrictScene {
+    playTalk(key: string): Promise<boolean> { return this.interactWith(key); }
+}
+
+async function anthonyScene(legacy?: string) {
+    const { service: rawDb, collections } = makeDb();
+        const db: DatabaseService = rawDb;
+    const save: SaveService = Object.assign(Object.create(SaveService.prototype),
+        { db, profileWrites: Promise.resolve() });
+    const revision = signal(0);
+    const story: StoryStateService = Object.assign(Object.create(StoryStateService.prototype),
+        { save, _revision: revision, revision: revision.asReadonly(), speciesName: () => 'Snubbull' });
+    if (legacy) await story.setChoice('awakening-anthony', legacy);
+    const registry = new InteractableRegistry();
+    const row = SQUARE_TOWNSFOLK.find(row => row.id === 'anthony-hater')!;
+    const def = townsfolkInteractable(row);
+    const driver = { setIdle: vi.fn() };
+    const body = { sprite: { x: row.x, y: row.y, active: true }, driver, facing: row.facing };
+    registry.add(def, body);
+    const say = vi.fn(async (_lines: (string | StoryLine)[]): Promise<StoryTextResult> => ({}));
+    let active = true;
+    const accountSession = signal(0);
+    const auth: PmdAuthService = Object.assign(Object.create(PmdAuthService.prototype),
+        { authIntent: 0, authIntentEpoch: signal(0), accountSession });
+    const scene: AnthonyDistrictProbe = Object.assign(Object.create(AnthonyDistrictProbe.prototype), {
+        debugVisit: 1, interactionDb: db, interactionAuth: auth, storyState: story, interactables: registry,
+        player: { sprite: { x: row.x - 20, y: row.y } },
+        scene: { isActive: () => active }, dialogBusy: false, cutsceneActive: false,
+        isUiCaptured: () => false, interactableClock: { gameDay: () => '2026-10-14' },
+        sayStory: say, storyText: (key: string) => key,
+    });
+    return { scene, say, db, save, story, collections, registry, def, body, driver,
+        changeAccount: () => accountSession.update(value => value + 1),
+        leave: () => { active = false; }, reenter: () => {
+            active = true; Reflect.set(scene, 'debugVisit', scene.debugLifecycleVisit + 1);
+            Reflect.set(scene, 'dialogBusy', false); Reflect.set(scene, 'interactableOwner', undefined);
+        } };
+}
+
+describe('the real District NPC choice host', () => {
+    it('offers actual no/yes options, one legacy greeting this visit and exact branch replies', async () => {
+        const h = await anthonyScene('yes');
+        h.say.mockImplementation(async lines => {
+            const line = lines[0];
+            return typeof line !== 'string' && line.choice ? { [line.choice.id]: 'yes' } : {};
+        });
+        await h.scene.playTalk(h.def.key);
+        const lines = h.say.mock.calls.flatMap(([lines]) => lines) as StoryLine[];
+        expect(lines.map(line => line.text)).toEqual([
+            'story.square.townsfolk.anthony-hater.legacy',
+            'story.square.townsfolk.anthony-hater.1',
+            'story.square.townsfolk.anthony-hater.reply.yes',
+        ]);
+        expect(lines[1].choice?.options.map(option => option.key)).toEqual(['no', 'yes']);
+        expect(lines.every(line => line.speaker?.dexNo === 209)).toBe(true);
+        expect(await h.story.getChoice('square-anthony-name')).toBe('yes');
+        expect(await h.story.getChoice('awakening-anthony')).toBe('yes');
+        await h.scene.playTalk(h.def.key); await h.scene.playTalk(h.def.key);
+        await h.scene.playTalk(h.def.key);
+        expect(h.say.mock.calls.filter(([lines]) => (lines[0] as StoryLine).text.endsWith('.legacy'))).toHaveLength(1);
+    });
+
+    it('ignores a held old question and its finally after reentry into the same scene object', async () => {
+        const h = await anthonyScene();
+        let finishOld!: (answer: StoryTextResult) => void;
+        let finishNew!: (answer: StoryTextResult) => void;
+        h.say.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
+        const old = h.scene.playTalk(h.def.key);
+        await vi.waitFor(() => expect(h.say).toHaveBeenCalledTimes(1));
+        h.leave(); h.reenter(); h.registry.clear(); h.registry.add(h.def, h.body);
+        h.say.mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
+        const next = h.scene.playTalk(h.def.key);
+        await vi.waitFor(() => expect(h.say).toHaveBeenCalledTimes(2));
+        finishOld({ 'square-anthony-name': 'yes' }); await old;
+        expect(await h.story.getChoice('square-anthony-name')).toBeNull();
+        expect(Reflect.get(h.scene, 'dialogBusy')).toBe(true);
+        expect(h.driver.setIdle).toHaveBeenCalledTimes(2);
+        finishNew({ 'square-anthony-name': 'no' }); await next;
+        expect(await h.story.getChoice('square-anthony-name')).toBe('no');
+        expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+    });
+
+    it('rejects queued old persistence through the actual replacement barrier', async () => {
+        const h = await anthonyScene();
+        let resolveQuestion!: (answer: StoryTextResult) => void;
+        h.say.mockImplementationOnce(() => new Promise(resolve => { resolveQuestion = resolve; }));
+        const talking = h.scene.playTalk(h.def.key);
+        await vi.waitFor(() => expect(h.say).toHaveBeenCalledTimes(1));
+        let release!: () => void; let entered!: () => void;
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const blocker = h.db.withSaveMutation(h.db.saveGeneration, () => true, async () => { entered(); await held; });
+        await started;
+        const mutation = vi.spyOn(h.db, 'withSaveMutation');
+        resolveQuestion({ 'square-anthony-name': 'yes' });
+        await vi.waitFor(() => expect(mutation).toHaveBeenCalled());
+        const replacement = h.db.replaceSave(async () => { h.collections.pmdProfile.rows.clear(); });
+        release(); await blocker; await replacement; await talking;
+        expect(await h.story.getChoice('square-anthony-name')).toBeNull();
+        expect(h.say).toHaveBeenCalledTimes(1);
+        expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+    });
+
+    it('keeps replacement behind an already-started actual profile persistence', async () => {
+        const h = await anthonyScene();
+        h.say.mockResolvedValue({ 'square-anthony-name': 'yes' });
+        let release!: () => void; let entered!: () => void;
+        const started = new Promise<void>(resolve => { entered = resolve; });
+        const held = new Promise<void>(resolve => { release = resolve; });
+        const upsert = h.collections.pmdProfile.upsert.bind(h.collections.pmdProfile);
+        vi.spyOn(h.collections.pmdProfile, 'upsert').mockImplementation(async row => { entered(); await held; return upsert(row); });
+        const talking = h.scene.playTalk(h.def.key); await started;
+        const replace = vi.fn(async () => { h.collections.pmdProfile.rows.clear(); });
+        const replacement = h.db.replaceSave(replace);
+        expect(replace).not.toHaveBeenCalled();
+        release(); await talking; await replacement;
+        expect(replace).toHaveBeenCalledTimes(1);
+        expect(await h.story.getChoice('square-anthony-name')).toBeNull();
+        expect(h.say).toHaveBeenCalledTimes(1);
+    });
+});
+
+it('retires the old account before its answer reaches the real queued profile mutator', async () => {
+    const h = await anthonyScene();
+    await h.save.getProfile();
+    let release!: () => void; let entered!: () => void;
+    const started = new Promise<void>(resolve => { entered = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const upsert = h.collections.pmdProfile.upsert.bind(h.collections.pmdProfile);
+    vi.spyOn(h.collections.pmdProfile, 'upsert').mockImplementation(async row => {
+        entered(); await held; return upsert(row);
+    });
+    const blocker = h.save.updateProfile({ money: 42 }); await started;
+    h.say.mockResolvedValue({ 'square-anthony-name': 'yes' });
+    const record = vi.spyOn(h.story, 'setChoiceOwned');
+    const talking = h.scene.playTalk(h.def.key);
+    await vi.waitFor(() => expect(record).toHaveBeenCalled());
+    h.changeAccount(); release(); await blocker; await talking;
+    expect(await h.story.getChoice('square-anthony-name')).toBeNull();
+    expect(h.say).toHaveBeenCalledTimes(1);
+    expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+});
+
+it('speaks AKHTOOP after real state revision refreshes the same authored NPC contract', async () => {
+    const h = await anthonyScene();
+    h.say.mockResolvedValue({ 'square-anthony-name': 'yes' });
+    const record = h.story.setChoiceOwned.bind(h.story);
+    vi.spyOn(h.story, 'setChoiceOwned').mockImplementation(async (...args) => {
+        const recorded = await record(...args);
+        expect(h.story.revision()).toBe(1);
+        const row = SQUARE_TOWNSFOLK.find(row => row.id === 'anthony-hater')!;
+        // This is the actual adapter used by HubWorldScene.refreshTownsfolkLines.
+        h.registry.add(townsfolkInteractable(row), h.body);
+        return recorded;
+    });
+    await h.scene.playTalk(h.def.key);
+    expect(await h.story.getChoice('square-anthony-name')).toBe('yes');
+    expect(h.say.mock.calls.map(([lines]) => (lines[0] as StoryLine).text)).toEqual([
+        'story.square.townsfolk.anthony-hater.1', 'story.square.townsfolk.anthony-hater.reply.yes',
+    ]);
+    expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+});
+
+it('does not open a legacy greeting or question after the captured NPC body retires', async () => {
+    const h = await anthonyScene();
+    let finish!: (choice: string | null) => void;
+    const read = vi.spyOn(h.story, 'getChoice').mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const talking = h.scene.playTalk(h.def.key);
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    h.body.sprite.active = false; finish('yes'); await talking;
+    expect(h.say).not.toHaveBeenCalled();
+    expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+});
+
+it('does not record for a replacement body or turn the retired body back', async () => {
+    const h = await anthonyScene();
+    let finish!: (result: StoryTextResult) => void;
+    h.say.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const talking = h.scene.playTalk(h.def.key);
+    await vi.waitFor(() => expect(h.say).toHaveBeenCalled());
+    h.registry.add(h.def, { ...h.body, sprite: { ...h.body.sprite } });
+    finish({ 'square-anthony-name': 'yes' }); await talking;
+    expect(await h.story.getChoice('square-anthony-name')).toBeNull();
+    expect(h.driver.setIdle).toHaveBeenCalledTimes(1);
+    expect(Reflect.get(h.scene, 'dialogBusy')).toBe(false);
+});
+
+// ─── admission hooks: between the mount and everything the map stages ───
+import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
+import { TestEventEmitter } from '../../../../testing/phaser.mock';
+import type { MountedDistrictMap } from './district-descriptor';
+
+/**
+ * `DistrictScene.onCreate` over the real Guild Grounds mount, recording the
+ * order of every step the hooks sit between. The walker's constructor is a
+ * sentinel that stops the run once it is reached.
+ */
+function stagingHarness(hooks: {
+    ready?: (mounted: MountedDistrictMap) => boolean;
+    unavailable?: (isCurrent: () => boolean) => Promise<void>;
+    missingMap?: boolean;
+} = {}) {
+    const steps: string[] = [];
+    const fixture = fakeScene();
+    Object.assign(Reflect.get(fixture, 'physics'), { disableUpdate: vi.fn() });
+    vi.spyOn(DistrictLighting, 'create').mockReturnValue({
+        mount: () => steps.push('lighting'),
+        destroy: vi.fn(),
+    } as unknown as DistrictLighting);
+    const camera = { setAlpha: vi.fn(), setZoom: vi.fn(), fadeIn: vi.fn() };
+    const descriptor = { ...NORTH_DESCRIPTOR, ambience: {} } as DistrictDescriptor;
+    const scene: DistrictScene = Object.assign(Object.create(DistrictScene.prototype), fixture, {
+        descriptor,
+        lightingVisit: new DistrictLightingVisit(),
+        events: new TestEventEmitter(),
+        scene: { isActive: () => true },
+        cameras: { main: camera },
+        cache: { tilemap: { get: () => (hooks.missingMap ? undefined : { data: north }) } },
+        stationPoints: new Map(), stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(),
+        clearInteractables: vi.fn(),
+        hubMenu: { setSceneGate: () => () => {} },
+        musicService: { play: vi.fn() },
+        ensureGroundSurfaceAssets: vi.fn(async () => {}),
+        adoptMap: (mounted: MountedDistrictMap) => {
+            steps.push('adopt');
+            Object.assign(scene, { spawnPoint: mounted.spawn });
+        },
+        mountDistrictAmbience: () => steps.push('ambience'),
+        save: { getLeader: async () => { steps.push('leader'); return undefined; } },
+        onLeaderResolved: vi.fn(),
+        injectableService: { createInjectableClass: () => { steps.push('walker'); throw new Error('walker-created'); } },
+    });
+    if (hooks.ready) {
+        const ready = hooks.ready;
+        Object.assign(scene, { districtMapReady: (mounted: MountedDistrictMap) => {
+            steps.push('ready');
+            return ready(mounted);
+        } });
+    }
+    if (hooks.unavailable) {
+        const unavailable = hooks.unavailable;
+        Object.assign(scene, { onDistrictUnavailable: async (isCurrent: () => boolean) => {
+            steps.push('unavailable');
+            await unavailable(isCurrent);
+        } });
+    }
+    const create = async () => {
+        try {
+            await DistrictScene.prototype.onCreate.call(scene, { from: 'hub' });
+        } catch (error) {
+            if (!(error instanceof Error) || error.message !== 'walker-created') throw error;
+        }
+    };
+    return { scene, fixture, steps, camera, create };
+}
+
+describe('DistrictScene admits a mounted map before staging it', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('asks after the mount and before adoption, lighting, ambience and the walker', async () => {
+        let seen: MountedDistrictMap | undefined;
+        const h = stagingHarness({ ready: mounted => { seen = mounted; return true; } });
+        await h.create();
+        expect(h.steps).toEqual(['ready', 'adopt', 'lighting', 'ambience', 'leader', 'walker']);
+        // The mount had already happened: the painting is drawn and the
+        // colliders built from the real Guild Grounds JSON.
+        expect(seen?.data.widthPx).toBe(912);
+        expect(h.fixture.bounds).toEqual({ x: 0, y: 0, w: 912, h: 696 });
+        expect(h.fixture.grouped.length).toBeGreaterThan(0);
+    });
+
+    it('a refused map stops staging and hands the visit to the unavailable hook', async () => {
+        let current: (() => boolean) | undefined;
+        const h = stagingHarness({ ready: () => false, unavailable: async isCurrent => { current = isCurrent; } });
+        await h.create();
+        expect(h.steps).toEqual(['ready', 'unavailable']);
+        expect(current?.()).toBe(true);
+        expect(h.camera.fadeIn).not.toHaveBeenCalled();
+        expect(h.camera.setAlpha).not.toHaveBeenCalledWith(1);
+    });
+
+    it('a missing map JSON reaches the unavailable hook too, before any mount', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const h = stagingHarness({ missingMap: true, ready: () => true, unavailable: async () => {} });
+        await h.create();
+        expect(h.steps).toEqual(['unavailable']);
+        expect(h.fixture.shapes).toEqual([]);
+    });
+
+    it('the defaults keep today’s path: every map is admitted, and the fallback is a no-op', async () => {
+        const h = stagingHarness();
+        await h.create();
+        expect(h.steps).toEqual(['adopt', 'lighting', 'ambience', 'leader', 'walker']);
+        const missing = stagingHarness({ missingMap: true });
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        await expect(missing.create()).resolves.toBeUndefined();
+        expect(missing.steps).toEqual([]);
     });
 });

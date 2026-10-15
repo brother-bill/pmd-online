@@ -4,6 +4,8 @@ import type { ZoneAmbienceDependencies, ZoneAmbienceDiagnostics, ZoneAmbienceRen
 import { parseZoneAmbienceSpec } from '../../../../../shared/lib/zones/zone-ambience-contract';
 import { packWaterStrip, WATER_STRIP_GUTTER_PX } from '../../district-painted-water';
 import type { PixelBuffer } from '../../district-water-mask';
+import type { ZoneAmbiencePresentation } from '../../../../../shared/lib/zones/zone-ambience-presentation';
+import { clipZoneAmbienceSprite, projectZoneAmbiencePoint } from '../../../../../shared/lib/zones/zone-ambience-presentation';
 import { DISTRICT_DEPTHS } from '../../district-plumbing';
 import { bakeWaterFrame, waterFrameIndex, wrapWater } from './water-frame';
 import { iterateWaterRegions } from './water-regions';
@@ -35,11 +37,12 @@ export interface WaterRendererOptions {
     pixels: PixelBuffer | (() => Promise<PixelBuffer | null>);
     budget: ZoneAmbienceBudget;
     depth?: number;
+    presentation?: ZoneAmbiencePresentation;
     /** Explicit authoring override. Default shore foam includes island/hole boundaries. */
     excludeHoleFoam?: readonly string[];
 }
 interface CachedAtlas { key: string; bytes: number; refs: number }
-interface WaterLayer { sprite: Phaser.GameObjects.Sprite; region: ZoneWaterRegion; bytes: number }
+interface WaterLayer { sprite: Phaser.GameObjects.Sprite; region: ZoneWaterRegion; bytes: number; x: number; y: number; width: number; height: number }
 interface Spray { sprite: Phaser.GameObjects.Sprite; x: number; y: number; phase: number }
 const caches = new WeakMap<object, WeakMap<object, Map<string, CachedAtlas>>>();
 let serial = 0;
@@ -135,7 +138,7 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
                         texture.add('spray', 0, 0, bounds.h, BALANCE.zoneAmbience.water.spray.sizePx, BALANCE.zoneAmbience.water.spray.sizePx);
                     }
                     context.putImageData(image, 0, 0);
-                    for (const [frame, rect] of strip.frames.entries()) texture.add(frame, 0, rect.x, rect.y, rect.w, rect.h);
+                    for (const [frame, rect] of strip.frames.entries()) texture.add(String(frame), 0, rect.x, rect.y, rect.w, rect.h);
                     texture.refresh();
                     atlas = { key, bytes, refs: 0 }; cache.set(id, atlas);
                 } catch {
@@ -154,9 +157,9 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
                 this.releases.delete(release);
             };
             this.releases.add(release);
-            const sprite = this.scene.add.sprite(bounds.x, bounds.y, atlas.key, 0).setOrigin(0, 0)
-                .setDepth(this.options.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:water:${raster.region.id}`);
-            const layer = { sprite, region: raster.region, bytes };
+            const sprite = this.scene.add.sprite(bounds.x, bounds.y, atlas.key, '0').setOrigin(0, 0)
+                .setDepth(this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer).setName(`${this.spec.slug}:water:${raster.region.id}`);
+            const layer = { sprite, region: raster.region, bytes, x: bounds.x, y: bounds.y, width: bounds.w, height: bounds.h };
             this.layers.push(layer);
             this.register(sprite, 'surface');
             sprite.once('destroy', () => {
@@ -196,7 +199,7 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
                 p++;
             }
             const x = p % raster.mask.width, y = Math.floor(p / raster.mask.width);
-            const sprite = this.scene.add.sprite(x, y, key, 'spray').setDepth(this.options.depth ?? DISTRICT_DEPTHS.animLayer).setVisible(false);
+            const sprite = this.scene.add.sprite(x, y, key, 'spray').setDepth(this.options.depth ?? this.options.presentation?.depth ?? DISTRICT_DEPTHS.animLayer).setVisible(false);
             const particle = { sprite, x, y, phase: i / count };
             this.spray.push(particle);
             sprite.once('destroy', () => {
@@ -218,7 +221,9 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
         const reduced = this.dependencies.reducedMotion();
         const frame = this.dependencies.lightingFrame();
         for (const layer of this.layers) {
-            layer.sprite.setFrame(reduced ? 0 : waterFrameIndex(this.elapsedMs, layer.region));
+            // Numeric zero selects Phaser's first atlas frame, which may be spray.
+            layer.sprite.setFrame(String(reduced ? 0 : waterFrameIndex(this.elapsedMs, layer.region)));
+            this.present(layer.sprite, layer.x, layer.y, layer.width, layer.height, true);
             if (!this.dependencies.registerLighting) layer.sprite.setTint(frame.tint);
         }
         const tuning = BALANCE.zoneAmbience.water.spray;
@@ -226,10 +231,19 @@ export class WaterRenderer implements ZoneAmbienceRenderer {
             const age = wrapWater(this.elapsedMs + particle.phase * tuning.lifetimeMs, tuning.lifetimeMs) / 1000;
             const fraction = age * 1000 / tuning.lifetimeMs;
             particle.sprite.setVisible(!reduced).setAlpha(tuning.opacity * (1 - fraction));
-            particle.sprite.setPosition(particle.x + Math.sin(particle.phase * Math.PI * 2) * tuning.speedPxPerSecond * age,
-                particle.y - tuning.speedPxPerSecond * age + tuning.gravityPxPerSecondSquared * age * age / 2);
+            const x = particle.x + Math.sin(particle.phase * Math.PI * 2) * tuning.speedPxPerSecond * age;
+            const y = particle.y - tuning.speedPxPerSecond * age + tuning.gravityPxPerSecondSquared * age * age / 2;
+            this.present(particle.sprite, x, y, tuning.sizePx, tuning.sizePx, !reduced, 0.5);
             if (!this.dependencies.registerLighting) particle.sprite.setTint(frame.tint);
         }
+    }
+    private present(sprite: Phaser.GameObjects.Sprite, x: number, y: number, width: number, height: number,
+        visible: boolean, origin = 0): void {
+        const presentation = this.options.presentation;
+        const point = projectZoneAmbiencePoint({ x, y }, presentation);
+        const clip = clipZoneAmbienceSprite({ x: x - width * origin, y: y - height * origin, width, height }, presentation);
+        sprite.setPosition(point.x, point.y).setScale(presentation?.scale ?? 1)
+            .setCrop(clip.crop.x, clip.crop.y, clip.crop.width, clip.crop.height).setVisible(visible && clip.visible);
     }
     suspend(): void { if (!this.dead) this.suspended = true; }
     resume(): void { if (this.valid()) { this.suspended = false; this.render(); } }

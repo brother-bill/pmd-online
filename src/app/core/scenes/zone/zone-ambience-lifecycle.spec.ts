@@ -35,7 +35,7 @@ function harness() {
         registerLightingArt: register, mountDistrictAmbience: ambience, createStations: stations,
         // The base's shutdown belongs to its own specs; invoke this hook with inert visit resources.
         lightingVisit: { cancel: vi.fn() }, stationNpcs: new Map(), stationSitters: new Map(),
-        swappableKeepers: new Set(), clearInteractables: vi.fn(),
+        swappableKeepers: new Set(), districtLabels: new Set(), clearInteractables: vi.fn(),
     };
     Object.assign(scene, sceneData);
     return { scene, row, events, sprites, register, visible, ambience, stations, textures, loader };

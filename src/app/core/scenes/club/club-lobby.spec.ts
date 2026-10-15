@@ -51,6 +51,21 @@ describe("the star's answer to 'dance'", () => {
         expect(rhythm.choose).not.toHaveBeenCalled();
     });
 
+    it('keeps the dance interaction available while a club actor is loading', async () => {
+        const { self, rhythm } = stage({ peers: 0 });
+        let finish!: (value: undefined) => void;
+        const actorLoad = new Promise<undefined>(resolve => { finish = resolve; });
+        const scene = Object.assign(Object.create(ClubScene.prototype) as object, self, {
+            clubVisitId: 1,
+            pokemonLoader: { loadPokemon: () => actorLoad },
+        }) as unknown as ClubScene;
+        const pending = scene['spawn']({ dexNo: '0025', name: 'Pikachu' }, 0, 0, { scale: 3 });
+        await scene.startRun();
+        expect(rhythm.start).toHaveBeenCalledWith('stadium-rave');
+        finish(undefined);
+        expect(await pending).toBeNull();
+    });
+
     it('offers her choices when anybody else is on the floor', async () => {
         expect(starEntry(1)).toBe('choose');
         expect(starEntry(7)).toBe('choose');

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from './tutorial-lines';
+import { TUTORIAL_JOURNAL_CHOICE_KEYS } from './tutorial.config';
 
 interface KeyTree {
     readonly [key: string]: KeyTree | string;
@@ -25,7 +26,7 @@ function resolve(pack: KeyTree, key: string): KeyTree | string | undefined {
     return value;
 }
 
-const keys = [...leafValues(TUTORIAL_LINES), ...Object.values(TUTORIAL_TIPS)];
+const keys = [...leafValues(TUTORIAL_LINES), ...Object.values(TUTORIAL_TIPS), ...Object.values(TUTORIAL_JOURNAL_CHOICE_KEYS)];
 
 describe('tutorial rescue dialogue', () => {
     for (const lang of ['en', 'es', 'ja']) {
@@ -50,6 +51,19 @@ describe('tutorial rescue dialogue', () => {
         for (const key of keys) {
             const value = resolve(pack, key) as string;
             expect(value.match(/[.!?…]+/gu)?.length ?? 0, key).toBeLessThanOrEqual(2);
+        }
+    });
+});
+
+
+describe('tutorial rank dialogue inventory provenance', () => {
+    it('lists the two real rank rows already consumed by the canonical payout scene', () => {
+        const source = readFileSync(join(nodeProcess?.cwd() ?? '', 'src/app/core/scenes/hub-world/hub-world.scene.ts'), 'utf8');
+        // The canonical scene already pays/announces these exact rows; no new dialogue is invented.
+        for (const [field, key] of Object.entries(TUTORIAL_LINES.rank)) {
+            expect(source.includes(`script.t('${key}'`) || source.includes(`script.t(TUTORIAL_LINES.rank.${field},`),
+                `real payout dialogue consumer for ${key}`).toBe(true);
+            expect(leafValues(TUTORIAL_LINES)).toContain(key);
         }
     });
 });

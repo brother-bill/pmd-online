@@ -1,3 +1,4 @@
+import { migrateStoryRecord } from '../../../shared/lib/story/story-record';
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
@@ -57,13 +58,21 @@ export class StoryDirectorService {
      * the same stance the ambient layer takes — a quiet town beats a broken
      * hub entry.
      */
-    async moment(moment: StoryMoment): Promise<StoryMomentAnswer> {
+    async moment(
+        moment: StoryMoment,
+        owned: () => boolean = () => true,
+    ): Promise<StoryMomentAnswer> {
         try {
+            if (!owned()) return { due: null, nudgeKeys: [] };
             const snapshot = await this.snapshot();
+            if (!owned()) return { due: null, nudgeKeys: [] };
             const campaigns = storyCampaigns();
             const state = await this.storyState.campaignsRecord();
+            if (!owned()) return { due: null, nudgeKeys: [] };
             const result = runStoryMoment(moment, snapshot, state, campaigns);
-            if (result.state !== state) await this.storyState.setCampaignsRecord(result.state);
+            if (result.state !== state) {
+                await this.storyState.setCampaignsRecord(result.state, owned);
+            }
             return { due: result.due, nudgeKeys: result.nudgeKeys };
         } catch (error) {
             console.error('[StoryDirector] moment failed', error);
@@ -79,13 +88,20 @@ export class StoryDirectorService {
      * calling `markBeat` directly still works and loses only the rest window,
      * which is why the shipped scenes keep working while they are wired over.
      */
-    async played(due: DueStoryBeat): Promise<void> {
-        await this.storyState.markBeat(due.beat.id);
+    async played(due: DueStoryBeat, owned: () => boolean = () => true): Promise<void> {
+        if (!owned()) return;
+        await this.storyState.markBeat(due.beat.id, owned);
+        if (!owned()) return;
         const state = await this.storyState.campaignsRecord();
+        if (!owned()) return;
         const next = afterBeatPlayed(state, due.delivery);
-        if (next !== state) await this.storyState.setCampaignsRecord(next);
-        await this.stampCompletion(due.campaignId);
-        await this.storyState.stampCampaignMilestones(await this.snapshot(), storyCampaigns());
+        if (next !== state) await this.storyState.setCampaignsRecord(next, owned);
+        if (!owned()) return;
+        await this.stampCompletion(due.campaignId, owned);
+        if (!owned()) return;
+        const snapshot = await this.snapshot();
+        if (!owned()) return;
+        await this.storyState.stampCampaignMilestones(snapshot, storyCampaigns(), undefined, owned);
     }
 
     /**
@@ -126,13 +142,15 @@ export class StoryDirectorService {
      * is additionally written by `DungeonScene` after Lugia, which is exactly
      * why this has to be safe to run twice.
      */
-    private async stampCompletion(campaignId: string): Promise<void> {
+    private async stampCompletion(campaignId: string, owned: () => boolean = () => true): Promise<void> {
+        if (!owned()) return;
         const campaign = storyCampaigns().find(entry => entry.id === campaignId);
         if (!campaign?.completionBeat) return;
         const snapshot = await this.snapshot();
+        if (!owned()) return;
         if (!isCampaignComplete(campaign, snapshot)) return;
         if (await this.storyState.hasBeat(campaign.completionBeat)) return;
-        await this.storyState.markBeat(campaign.completionBeat);
+        await this.storyState.markBeat(campaign.completionBeat, owned);
     }
 
     /**
@@ -146,16 +164,19 @@ export class StoryDirectorService {
     private async snapshot(): Promise<GateSnapshot> {
         await this.progress.whenLoaded();
         const profile = await this.save.getProfile();
+        // Use the same read-only legacy migration as StoryState. Otherwise
+        // an old awakening save would be offered the new tutorial again.
+        const story = migrateStoryRecord(profile.story);
         const stripSpine = (key: string) =>
             key.startsWith('spine.') ? key.slice('spine.'.length) : key;
 
         const beats = new Set(
-            Object.entries(profile.story?.beats ?? {})
+            Object.entries(story.beats)
                 .filter(([, done]) => done === true)
                 .map(([key]) => stripSpine(key)),
         );
         const choices = Object.fromEntries(
-            Object.entries(profile.story?.choices ?? {}).map(([key, option]) => [
+            Object.entries(story.choices).map(([key, option]) => [
                 stripSpine(key),
                 option,
             ]),

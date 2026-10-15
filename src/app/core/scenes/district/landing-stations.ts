@@ -165,6 +165,7 @@ export const SOUTH_DESCRIPTOR: DistrictDescriptor = {
     mapJson: 'maps/south.json',
     image: 'feature/district/south.png',
     zoom: 3,
+    fitViewportWidth: true,
     lighting: LANDING_LIGHTING,
     bgm: SOUTH_BGM,
     presence: 'south',

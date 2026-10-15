@@ -106,7 +106,7 @@ const LEGACY_FLAGS_BY_SCOPE: Record<string, string[]> = {
  * so act-scoped resets need this map to find them.
  */
 const CHOICES_BY_SCOPE: Record<string, string[]> = {
-    act1: ['awakening-anthony', 'bell-response', 'bidoof-savings', 'mt-blaze-quarrel'],
+    act1: ['awakening-anthony', 'square-anthony-name', 'bell-response', 'bidoof-savings', 'mt-blaze-quarrel'],
 };
 
 /**
@@ -138,9 +138,16 @@ export class StoryStateService {
         return record.beats[`spine.${beat}`] === true;
     }
 
-    async markBeat(beat: string): Promise<void> {
+    async markBeat(beat: string, owned: () => boolean = () => true): Promise<void> {
+        if (!owned()) return;
         const already = await this.hasBeat(beat);
+        if (!owned()) return;
+        let applied = false;
         const audited = await this.save.mutateProfile(current => {
+            // The profile writer may be queued behind another mutation. Check
+            // visit/account/save ownership again at the commit boundary.
+            if (!owned()) return { patch: {}, result: null };
+            applied = true;
             const record = storyRecordOf(current);
             return {
                 patch: {
@@ -148,6 +155,12 @@ export class StoryStateService {
                         ...record,
                         beats: { ...record.beats, [`spine.${beat}`]: true },
                     }),
+                    // Flat mirror for legacy/simple gates. Commit it alongside
+                    // the canonical beat so a retired visit cannot split them.
+                    storyFlags: {
+                        ...current.storyFlags,
+                        [beat.replace(/\./g, '-')]: true,
+                    },
                 },
                 // The profile as it stood inside the lock, so the audit row
                 // below describes the beats that were set BEFORE this one —
@@ -161,6 +174,7 @@ export class StoryStateService {
                 result: already ? null : { profile: current, at: new Date().toISOString() },
             };
         });
+        if (!applied) return;
         this._revision.update(n => n + 1);
         // Beats gate regions, dungeons and town features (doc 21 §2.1), so a
         // beat is an unlock and gets an audit row (owner 2026-09-21). Only the
@@ -176,8 +190,6 @@ export class StoryStateService {
                 { occurredAt: audited.at },
             );
         }
-        // Flat mirror for legacy/simple gates: 'act1.awakening' → 'act1-awakening'
-        await this.save.setStoryFlag(beat.replace(/\./g, '-'));
     }
 
     // ─── choices (doc 13 §8: tone / ripples / vows — lines change, routes never) ───
@@ -201,6 +213,20 @@ export class StoryStateService {
             };
         });
         this._revision.update(n => n + 1);
+    }
+
+    /** A confirmed local NPC answer; the caller owns the Database save barrier.
+     * Recheck in the queued profile mutator, not only before the asynchronous call. */
+    async setChoiceOwned(choiceId: string, optionKey: string, owned: () => boolean): Promise<boolean> {
+        const recorded = await this.save.mutateProfile(current => {
+            if (!owned()) return { patch: {}, result: false };
+            const record = storyRecordOf(current);
+            return { patch: { story: toStored({ ...record,
+                choices: { ...record.choices, [`spine.${choiceId}`]: optionKey },
+            }) }, result: true };
+        });
+        if (recorded && owned()) this._revision.update(n => n + 1);
+        return recorded && owned();
     }
 
     // ─── cast (doc 13 §13: recorded, not inferred) ───
@@ -344,11 +370,16 @@ export class StoryStateService {
      * the caller computed `next` from its own earlier read, and a beat marked
      * by another scene in between must survive this write.
      */
-    async setCampaignsRecord(next: StoryCampaignsRecord): Promise<void> {
-        await this.save.mutateProfile(current => ({
-            patch: { story: toStored({ ...storyRecordOf(current), campaigns: next }) },
-            result: null,
-        }));
+    async setCampaignsRecord(
+        next: StoryCampaignsRecord,
+        owned: () => boolean = () => true,
+    ): Promise<void> {
+        await this.save.mutateProfile(current => owned()
+            ? {
+                patch: { story: toStored({ ...storyRecordOf(current), campaigns: next }) },
+                result: null,
+            }
+            : { patch: {}, result: null });
     }
 
     /**
@@ -360,8 +391,10 @@ export class StoryStateService {
         snapshot: GateSnapshot,
         campaigns: readonly StoryCampaign[],
         nowIso: string = new Date().toISOString(),
+        owned: () => boolean = () => true,
     ): Promise<void> {
         await this.save.mutateProfile(current => {
+            if (!owned()) return { patch: {}, result: null };
             const record = storyRecordOf(current);
             const campaignsRecord = stampCampaignMilestones(
                 record.campaigns,

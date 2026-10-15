@@ -68,8 +68,28 @@ export type CampId =
     | 'spring'
     | 'cavestop';
 
-/** Only zone slugs with an authored, playable home map. */
-export const HOME_ZONE_IDS = ['safari'] as const satisfies readonly ZoneSlug[];
+/**
+ * Only zone slugs with an authored, playable home map: the friend area of
+ * every partner the deed can hand out, and of every species those partners
+ * evolve into (`terrain-descriptor.spec.ts` derives the set through
+ * `friendAreaFor()`). Safari leads, the rest follow in slug order.
+ */
+export const HOME_ZONE_IDS = [
+    'safari',
+    'beau-plains',
+    'darkness-ridge',
+    'dragon-cave',
+    'energetic-forest',
+    'mt-cleft',
+    'mt-deepgreen',
+    'mt-discipline',
+    'overgrown-forest',
+    'peanut-swamp',
+    'rub-a-dub-river',
+    'scorched-plains',
+    'transform-forest',
+    'turtleshell-pond',
+] as const satisfies readonly ZoneSlug[];
 export type HomeZoneId = (typeof HOME_ZONE_IDS)[number];
 export type TerrainId = CampId | HomeZoneId;
 
@@ -86,8 +106,9 @@ export interface TerrainDef {
     /**
      * Does this camp have water the pond station can stand on?
      *
-     * Two of the seven do: the canyon's river and the spring's pool. On the
-     * other five the pond is NOT mounted and the picker says where it went,
+     * Two of the seven camps do: the canyon's river and the spring's pool,
+     * and three of the home zones: Peanut Swamp, Rub-a-Dub River and
+     * Turtleshell Pond. Everywhere else the pond is NOT mounted and the picker says where it went,
      * because a station that silently disappears with a terrain choice is a
      * feature the player loses without being told (doc 19 §7).
      */
@@ -205,17 +226,39 @@ export const CAMPS: readonly TerrainDef[] = [
     },
 ] as const;
 
+/**
+ * What a home zone states for itself. `spawn` is the map's own authored
+ * `spawn` point, repeated so the descriptor's fallback lands on the same
+ * cell; `water` is true only where the map authors a `pond` point.
+ */
+const HOME_ZONE_METADATA: Readonly<Record<HomeZoneId, { water: boolean; spawn: MapPoint }>> = {
+    'safari': { water: false, spawn: { x: 440, y: 260 } },
+    'beau-plains': { water: false, spawn: { x: 432, y: 232 } },
+    'darkness-ridge': { water: false, spawn: { x: 408, y: 88 } },
+    'dragon-cave': { water: false, spawn: { x: 368, y: 272 } },
+    'energetic-forest': { water: false, spawn: { x: 316, y: 216 } },
+    'mt-cleft': { water: false, spawn: { x: 400, y: 96 } },
+    'mt-deepgreen': { water: false, spawn: { x: 344, y: 272 } },
+    'mt-discipline': { water: false, spawn: { x: 408, y: 192 } },
+    'overgrown-forest': { water: false, spawn: { x: 312, y: 216 } },
+    'peanut-swamp': { water: true, spawn: { x: 296, y: 208 } },
+    'rub-a-dub-river': { water: true, spawn: { x: 264, y: 296 } },
+    'scorched-plains': { water: false, spawn: { x: 408, y: 216 } },
+    'transform-forest': { water: false, spawn: { x: 282, y: 224 } },
+    'turtleshell-pond': { water: true, spawn: { x: 448, y: 312 } },
+};
+
 /** Safari ties for the most Rescue Team assignments (15); first in table order. */
 export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_IDS.map(id => ({
     id,
-    nameKey: 'story.home.terrain.safari.name',
-    blurbKey: 'story.home.terrain.safari.blurb',
-    water: false,
+    nameKey: `story.home.terrain.${id}.name`,
+    blurbKey: `story.home.terrain.${id}.blurb`,
+    water: HOME_ZONE_METADATA[id].water,
     descriptor: zoneDescriptor(ZONE_REGISTRY.find(zone => zone.slug === id)!, {
         key: Scenes.Plot,
         cacheKey: terrainCacheKey(id),
         presence: 'plot',
-        spawnDefault: { x: 440, y: 260 },
+        spawnDefault: HOME_ZONE_METADATA[id].spawn,
         spawns: { hub: 'spawn' },
         spawnFacings: { hub: 'left' },
         exits: { hub: { to: Scenes.HubWorld, spawnOnArrival: 'plot', intent: 'right' } },
