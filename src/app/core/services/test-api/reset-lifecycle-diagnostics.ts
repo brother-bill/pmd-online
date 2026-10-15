@@ -14,7 +14,7 @@ interface FileState {
     src?: unknown;
     xhrLoader?: { readyState?: number; status?: number } | null;
 }
-interface FileSet { entries?: FileState[]; size?: number }
+interface FileSet { values(): IterableIterator<FileState>; size: number }
 
 export interface ResetLifecycleOwner {
     scene?: { key: string; isActive?: () => boolean };
@@ -49,11 +49,17 @@ function fileSnapshot(file?: FileState) {
     };
 }
 function fileSetSnapshot(files?: FileSet | null) {
-    const entries = files?.entries ?? [];
+    const entries: ReturnType<typeof fileSnapshot>[] = [];
+    // Phaser 4 uses native Set collections, whose entries is a method.
+    // Read at most the retained bound and never retain live File references.
+    for (const file of files?.values() ?? []) {
+        if (entries.length === FILE_CAP) break;
+        entries.push(fileSnapshot(file));
+    }
     return {
         total: files?.size ?? entries.length,
         truncated: Math.max(0, (files?.size ?? entries.length) - FILE_CAP),
-        files: entries.slice(0, FILE_CAP).map(file => fileSnapshot(file)),
+        files: entries,
     };
 }
 
