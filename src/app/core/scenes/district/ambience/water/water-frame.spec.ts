@@ -51,6 +51,29 @@ describe('pure water frames', () => {
             }
         }
     });
+    it('keeps legacy still frames byte-identical at opacity one and scales final alpha after foam', () => {
+        const pond: ZoneWaterRegion = { id: 'pond', kind: 'still', outline: rectangle(1, 1, 6, 6),
+            holes: [rectangle(3, 3, 2, 2)], shoreFoam: true };
+        const native = { ...pixels, data: new Uint8ClampedArray(pixels.data) };
+        native.data[4 * (1 * 8 + 1) + 3] = 255;
+        native.data[4 * (2 * 8 + 2) + 3] = 0;
+        const untouched = new Uint8ClampedArray(native.data);
+        const raster = rasterWaterRegions(specFor([pond]))[0];
+        for (let phase = 0; phase < BALANCE.zoneAmbience.water.frameCount; phase++) {
+            const legacy = bakeWaterFrame(native, raster, phase);
+            const authored = (opacity: number) => bakeWaterFrame(native,
+                rasterWaterRegions(specFor([{ ...pond, kind: 'still', opacity }]))[0], phase);
+            expect(authored(1)).toEqual(legacy);
+            const translucent = authored(0.22), hidden = authored(0);
+            for (let i = 0; i < legacy.length; i += 4) {
+                expect(translucent.subarray(i, i + 3)).toEqual(legacy.subarray(i, i + 3));
+                expect(translucent[i + 3]).toBe(new Uint8ClampedArray([legacy[i + 3] * 0.22])[0]);
+                expect(hidden[i + 3]).toBe(0);
+            }
+        }
+        expect(native.data).toEqual(untouched);
+    });
+
     it('places falling foam in the authored foot and responds to falling height', () => {
         const fall: ZoneWaterRegion = { id: 'fall', kind: 'falling', outline: rectangle(1, 1, 6, 6), height: 6, footBand: rectangle(1, 5, 6, 2) };
         const raster = rasterWaterRegions(specFor([fall]))[0];
