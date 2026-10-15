@@ -14,7 +14,7 @@
 - `spawn` (432, 160) is on the east snow passage beside the east-edge hub exit (472, 152, 8×32). Its arrival body clears the ice/cliff boundary, and the fixture identifies it as entering west.
 - `house` (240, 330) puts the door in the wide southern snowfield. It has a reachable south-side approach, with the 112×112 house and 80×80 tent art boxes inside native bounds and outside scenery collision.
 - `sign` (176, 286) is a separate prompt on the west side of the same clearing, at least one station radius from the house.
-- The reach spec walks from the east arrival to the house and walks east into the real hub strip. It also checks standable negative witnesses on the upper ice wall/stairs, west/east cliff banks and isolated ice rocks, plus tier-one yard capacity against `blockedYardCells` and both full house art boxes.
+- The reach spec walks from the east arrival to the house and walks east into the real hub strip for every `rosterBodies` frame size. It also checks standable negative witnesses on the upper ice wall/stairs, west/east cliff banks and isolated ice rocks, plus tier-one yard capacity against `blockedYardCells` and both full house art boxes.
 - No wares station, NPC, pond, river or other unsupported home semantics were added.
 
 ## Behaviour (decided)
@@ -23,7 +23,8 @@ Treat the snowflake plaza as continuous ground with the surrounding snow basin, 
 
 ## Verification and limits
 
-- Focused geometry suite: `pnpm run test:dir src/app/core/scenes/plot/zone-frigid-cavern.geometry.spec.ts` — passed (5 tests).
+- Focused geometry suite: `pnpm run test:dir src/app/core/scenes/plot/zone-frigid-cavern.geometry.spec.ts` — passed (8 tests, including roster-sized walkers).
+- Scoped ESLint and app/spec `pnpm run typecheck` — passed (the typecheck used `NODE_OPTIONS=--max-old-space-size=4096`; Node's default heap was insufficient on the first attempt).
 - Full batch lint, app/spec typecheck and Angular unit suite remain pending for the operator's combined six-map validation. E2E remains with CI.
 - This deliverable adds geometry and reach evidence only. Terrain registry and home-service integration remain in the separately held operator batch.
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import MAP from '../../../../../public/maps/zone-frigid-cavern.json';
 import GROUND from '../../../../testing/fixtures/zone-frigid-cavern-obstacles.json';
+import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { mapReach, STATION_RADIUS } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
+import { rosterBodies, type SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../../../shared/config/house-registry';
 import { exteriorSize } from '../../../shared/lib/home/placement';
@@ -82,6 +84,17 @@ describe('frigid-cavern home geometry', () => {
             { x: 96, y: 180 },  // west ice boulder
             { x: 388, y: 284 }, // southern east ice boulder
         ]) expect(reach.standable(point), `${point.x},${point.y}`).toBe(false);
+    });
+
+    it.each(rosterBodies(FRAMES as SpriteFrameSizes))('$label roster body fits the connected home and east road', body => {
+        const bodyReach = mapReach(ground, spawn, body.box);
+        expect(bodyReach.standable(spawn)).toBe(true);
+        expect(bodyReach.walk(spawn, door).arrived).toBe(true);
+        const exit = data.exits.get('hub')!;
+        expect(bodyReach.walkInto(spawn, exit, 'E').arrived).toBe(true);
+        for (const point of [{ x: 240, y: 40 }, { x: 40, y: 300 }, { x: 440, y: 300 }]) {
+            expect(bodyReach.standable(point), `${body.label}: ${point.x},${point.y}`).toBe(false);
+        }
     });
 
     it('fits tier-one yard ground and full tent and house art inside the native snow clearing', () => {
