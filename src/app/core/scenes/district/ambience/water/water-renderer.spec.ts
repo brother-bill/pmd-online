@@ -1,8 +1,11 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import type { ZoneAmbienceDependencies, ZoneAmbienceSpec } from '../../../../../shared/lib/zones/zone-ambience-contract';
 import { WaterRenderer, ZoneAmbienceBudget } from './water-renderer';
+import { waterCycleSeconds } from './water-frame';
 
 const rectangle = (x: number, y: number, w: number, h: number) => [
     { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h },
@@ -20,17 +23,26 @@ function events() {
         emit(name: string, ...args: number[]) { for (const callback of [...(callbacks.get(name) ?? [])]) callback(...args); },
     };
 }
-function registry() {
+function registry(Texture?: typeof Phaser.Textures.Texture) {
+    const atlases = new Map<string, Phaser.Textures.Texture>();
     const textures = new Map<string, object>([['painting', {}]]);
     return {
         exists: (key: string) => textures.has(key), get: (key: string) => textures.get(key),
         remove: vi.fn((key: string) => textures.delete(key)),
+        frameName: (key: string, frame: string | number) => atlases.get(key)?.get(frame).name ?? frame,
+        atlas: (key: string) => atlases.get(key),
         createCanvas: vi.fn((key: string, width: number, height: number) => {
+            // Exercise the installed registry's actual add/get/Frame implementation;
+            // canvas/GPU allocation remains the existing boundary fixture.
+            const atlas: Phaser.Textures.Texture | undefined = Texture ? Object.assign(Object.create(Texture.prototype), {
+                key, frames: {}, firstFrame: '__BASE', frameTotal: 1, source: [{ width, height }],
+            }) : undefined;
+            if (atlas) atlases.set(key, atlas);
             const texture = { key, width, height, frames: new Map<string | number, { x: number; y: number; w: number; h: number }>(),
                 data: new Uint8ClampedArray(),
                 getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
                     putImageData: (image: { data: Uint8ClampedArray }) => { texture.data = new Uint8ClampedArray(image.data); } }),
-                add: (frame: string | number, _source: number, x: number, y: number, w: number, h: number) => { texture.frames.set(frame, { x, y, w, h }); }, refresh: vi.fn() };
+                add: (frame: string | number, _source: number, x: number, y: number, w: number, h: number) => { texture.frames.set(frame, { x, y, w, h }); atlas?.add(frame, 0, x, y, w, h); }, refresh: vi.fn() };
             textures.set(key, texture); return texture;
         }),
     };
@@ -39,7 +51,7 @@ function makeSprite(x: number, y: number, key: string, frame: string | number) {
         const bus = events();
         const sprite = { x, y, frame, texture: { key }, visible: true, alpha: 1, destroyed: false,
             setOrigin: vi.fn(() => sprite), setDepth: vi.fn(() => sprite), setName: vi.fn(() => sprite),
-            setTint: vi.fn(() => sprite), setFrame: vi.fn((value: number) => { sprite.frame = value; return sprite; }),
+            setTint: vi.fn(() => sprite), setFrame: vi.fn((value: string | number) => { sprite.frame = value; return sprite; }),
             setVisible: (value: boolean) => { sprite.visible = value; return sprite; },
             setAlpha: (value: number) => { sprite.alpha = value; return sprite; },
             setPosition: (px: number, py: number) => { sprite.x = px; sprite.y = py; return sprite; },
@@ -50,7 +62,8 @@ function makeSprite(x: number, y: number, key: string, frame: string | number) {
 function fakeScene(textures = registry()) {
     const sprites: ReturnType<typeof makeSprite>[] = [];
     const scene = { textures, events: events(), add: { sprite: (x: number, y: number, key: string, frame: string | number) => {
-        const sprite = makeSprite(x, y, key, frame);
+        const sprite = makeSprite(x, y, key, textures.frameName(key, frame));
+        sprite.setFrame.mockImplementation(value => { sprite.frame = textures.frameName(key, value); return sprite; });
         sprites.push(sprite); return sprite;
     } } };
     return { scene: scene as unknown as Phaser.Scene, textures, sprites, events: scene.events };
@@ -78,7 +91,7 @@ describe('service-free water renderer', () => {
         const atlas = fake.textures.createCanvas.mock.results[0].value as ReturnType<ReturnType<typeof registry>['createCanvas']>;
         expect(atlas.height).toBe(7);
         for (let frame = 0; frame < BALANCE.zoneAmbience.water.frameCount - 1; frame++) {
-            const rect = atlas.frames.get(frame)!;
+            const rect = atlas.frames.get(String(frame))!;
             for (let y = 0; y < rect.h; y++) for (let gutter = 0; gutter < 2; gutter++) expect(atlas.data[(y * atlas.width + rect.x + rect.w + gutter) * 4 + 3]).toBe(0);
         }
         expect(dependency.dependencies.registerLighting).toHaveBeenCalledWith({ sprite: fake.sprites[0], kind: 'surface' });
@@ -107,11 +120,39 @@ describe('service-free water renderer', () => {
         expect(fake.textures.createCanvas).toHaveBeenCalledTimes(2);
         a.renderer.destroy(); changed.destroy();
     });
+    it.each(['initial', 'reduced', 'loop'] as const)('selects %s water zero with the actual Phaser registry instead of spray', async stage => {
+        const require = createRequire(join(process.cwd(), 'package.json'));
+        const Texture: typeof Phaser.Textures.Texture = require(join(dirname(require.resolve('phaser/package.json')), 'src/textures/Texture.js'));
+        const fake = fakeScene(registry(Texture));
+        const dependency = deps();
+        const { renderer } = mount(fake, dependency);
+        expect(await renderer.ready).toBe(true);
+        const surface = fake.sprites[0];
+        const atlas = fake.textures.atlas(surface.texture.key)!;
+        expect(atlas.firstFrame).toBe('spray');
+        expect(atlas.get(0).name).toBe('spray');
+        expect(Number(atlas.get('0').name)).toBe(0);
+        if (stage === 'initial') expect(Number(surface.frame)).toBe(0);
+        renderer.update(60);
+        const nonzero = surface.frame;
+        expect(Number(nonzero)).toBeGreaterThan(0);
+        if (stage === 'loop') {
+            renderer.update(waterCycleSeconds(spec.water[0]) * 1000 - 60);
+            expect(Number(surface.frame)).toBe(0);
+        }
+        dependency.reduce(true); renderer.update(5000);
+        expect(Number(surface.frame)).toBe(0);
+        expect(fake.sprites.slice(1).every(sprite => sprite.frame === 'spray' && !sprite.visible)).toBe(true);
+        dependency.reduce(false); renderer.update(0);
+        expect(surface.frame).toBe(stage === 'loop' ? '0' : nonzero);
+        renderer.destroy();
+        expect(fake.textures.remove).toHaveBeenCalledOnce();
+    });
     it('freezes reduced motion at zero, hides spray and resumes without advancing frozen time', async () => {
         const { renderer, fake, dependency } = mount(); await renderer.ready;
         renderer.update(60); const movingFrame = fake.sprites[0].frame;
         dependency.reduce(true); renderer.update(5000);
-        expect(fake.sprites[0].frame).toBe(0);
+        expect(fake.sprites[0].frame).toBe('0');
         expect(fake.sprites.slice(1).every(sprite => !sprite.visible)).toBe(true);
         const position = { x: fake.sprites[1].x, y: fake.sprites[1].y };
         renderer.update(1000); expect({ x: fake.sprites[1].x, y: fake.sprites[1].y }).toEqual(position);

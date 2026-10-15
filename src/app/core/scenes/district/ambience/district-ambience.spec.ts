@@ -116,7 +116,8 @@ describe('district ambience composition', () => {
         h.night(); h.events.emit('update', 0, 1000);
         expect(fireflies.some(item => item.visible)).toBe(true);
         h.settings.setReduceMotion(true); h.events.emit('update', 0, 1000);
-        expect(water.setFrame).toHaveBeenLastCalledWith(0);
+        // The first authored atlas frame is named '0'; numeric 0 is Phaser's base frame.
+        expect(water.setFrame).toHaveBeenLastCalledWith('0');
         const positions = h.sprites.map(item => item.setPosition.mock.calls.at(-1));
         h.events.emit('update', 0, 1000);
         expect(h.sprites.map(item => item.setPosition.mock.calls.at(-1))).toEqual(positions);

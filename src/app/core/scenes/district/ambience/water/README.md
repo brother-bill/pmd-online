@@ -15,7 +15,12 @@ inside the union's boundary and includes hole boundaries by default. An explicit
 open outlets, so foam never follows the canvas boundary.
 
 Each nonempty region becomes a cropped transparent sprite atlas with the existing
-two-column gutters. Still water uses `waterShimmerFrame`. Flow crests travel with
+two-column gutters. Still crests use continuous world coordinates, so adjoining
+authored regions share their phase without hard cell boundaries or independent
+mean-colour recolouring. Their native painting colour is the base of a gentle
+highlight at the existing water opacity; troughs preserve that colour and peaks
+retain the painting beneath the translucent overlay. The legacy square's
+`waterShimmerFrame` remains unchanged. Flow crests travel with
 the normalized authored vector; falling streaks travel downward, with height
 attenuation and animated foam in the authored foot band. Foam and streaks are
 baked into the registered water surface. Optional spray uses a tiny frame in the
