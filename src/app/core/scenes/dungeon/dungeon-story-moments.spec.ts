@@ -2,6 +2,7 @@ import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
+import { BossFloor } from './boss-floor';
 import type { StoryMomentAnswer } from '../../services/story/story-director.service';
 import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
 import type { StoryMoment } from '../../../shared/lib/story/campaign';
@@ -77,7 +78,6 @@ function makeScene(options: {
         roomIndexAt: (pos: { x: number }) => (pos.x < 4 ? 1 : 2),
         buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }) }),
         dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
-        bossStoryBeat: null,
     }) as DungeonScene;
     return { scene, director, marked };
 }
@@ -97,13 +97,17 @@ async function enterFloor(scene: DungeonScene, bossFloor = false): Promise<void>
     await call(scene, 'maybeArmGraypatch', bossFloor, { x: 0, y: 0 });
 }
 
+/** The scene's boss floor (`boss-floor.ts`): a real controller over the stand-in. */
+const bossFloorOf = (scene: DungeonScene) => (scene as unknown as { bossFloor: BossFloor }).bossFloor;
+
+/** A private `BossFloor` method, called on the stand-in's controller. */
+const callBoss = (scene: DungeonScene, method: string) =>
+    (BossFloor.prototype as unknown as Record<string, () => unknown>)[method].apply(bossFloorOf(scene));
+
 /** Stage a boss floor, then win it. */
 async function clearBoss(scene: DungeonScene): Promise<void> {
-    (scene as unknown as { bossStoryBeat: unknown }).bossStoryBeat = call(
-        scene,
-        'raiseBossFloorMoment',
-    );
-    await call(scene, 'recordBossStoryBeat');
+    bossFloorOf(scene).askStoryBeat();
+    await callBoss(scene, 'recordBossStoryBeat');
 }
 
 describe('DungeonScene floor-enter moment — the graypatch room (A1-5)', () => {
@@ -249,7 +253,7 @@ describe('DungeonScene boss-floor moment — the guardian beats', () => {
         const { scene, director } = makeScene({ dungeonId: 'tiny-woods', floor: 5 });
 
         await clearBoss(scene);
-        await call(scene, 'recordBossStoryBeat');
+        await callBoss(scene, 'recordBossStoryBeat');
 
         expect(director.played).toHaveBeenCalledTimes(1);
     });

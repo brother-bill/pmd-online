@@ -23,7 +23,7 @@ function harness() {
     const flash = new Flash(camera as unknown as Phaser.Cameras.Scene2D.Camera);
     Object.assign(scene, { time: new Clock(scene), tweens: new TweenManager(scene),
         cameras: { main: { ...camera, fadeEffect: fade, flashEffect: flash } },
-        graypatchOverlay: { active: true, alpha: 0.4, scene }, bossScene: { camera: { holding: true } },
+        graypatchOverlay: { active: true, alpha: 0.4, scene }, bossFloor: { bossScene: { camera: { holding: true } } },
     });
     const clock = scene.time as Phaser.Time.Clock & { _active: Phaser.Time.TimerEvent[] };
     const manager = scene.tweens as Phaser.Tweens.TweenManager & { tweens: Phaser.Tweens.Tween[] };
