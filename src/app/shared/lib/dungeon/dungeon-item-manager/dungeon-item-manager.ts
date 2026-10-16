@@ -3,6 +3,7 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import type { ItemConfig } from '../../../types/dungeon-item-types';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { AssetService } from '../../../../core/services/asset.service';
+import { LoggerService } from '../../../../core/services/logger/logger.service';
 import { addCrispText } from '../../canvas-text/canvas-text';
 import { inject } from '@angular/core';
 
@@ -18,12 +19,13 @@ export class DungeonItemManager {
     private items = new Map<string, PlacedItem>();
 
     private assetService = inject(AssetService);
+    private readonly logger = inject(LoggerService);
 
     constructor(private scene: Scene, private tileSize: number = DungeonConfig.TILE.TILE_SIZE) {}
 
     preloadItemTextures() {
         Object.values(ITEM_CONFIGS).forEach(config => {
-            console.log('[Items] queued', config.texture, this.getItemTexturePath(config));
+            this.logger.debug('[Items] queued', config.texture, this.getItemTexturePath(config));
             // Use the class method instead of the standalone function
             const texturePath = this.getItemTexturePath(config);
             this.scene.load.image(config.texture, texturePath);

@@ -1450,7 +1450,7 @@ export class RestaurantScene extends DistrictScene {
         } catch (error) {
             // An unwritable save must not strand the player behind a closed
             // door: the results still open, saying nothing was paid.
-            console.error('[restaurant] settling the day failed', error);
+            this.crashReports.reportRejection('restaurant/settle-day')(error);
             payout = {
                 share: 0,
                 capped: 0,
@@ -1533,7 +1533,7 @@ export class RestaurantScene extends DistrictScene {
             const paid = await this.records.settleRetired(state);
             pay = { pay: paid.pay, banked: paid.banked, mult: paid.mult, newBestRun: paid.newBestRun };
         } catch (error) {
-            console.error('[restaurant] settling the retired run failed', error);
+            this.crashReports.reportRejection('restaurant/settle-retired-run')(error);
         }
         if (!this.scene.isActive()) return;
         await this.showRunSummary(state, pay);
@@ -1568,9 +1568,7 @@ export class RestaurantScene extends DistrictScene {
         if (checkpoint) {
             this.savedCheckpoint = checkpoint;
             if (this.restartFrom) this.restartFrom = { setup: { ...this.restartFrom.setup, resume: checkpoint }, open: true };
-            await this.records.saveCheckpoint(checkpoint).catch(error => {
-                console.error('[restaurant] saving the checkpoint failed', error);
-            });
+            await this.records.saveCheckpoint(checkpoint).catch(this.crashReports.reportRejection('restaurant/save-checkpoint'));
         }
         if (this.leaveAtPlanning && this.kitchen === kitchen && this.scene.isActive()) {
             this.leaveAtPlanning = false;

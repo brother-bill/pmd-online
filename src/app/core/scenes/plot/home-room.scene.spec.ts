@@ -171,7 +171,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             home3dWalk: { enterRoom: vi.fn() }, teardownInterior: vi.fn(), interiorOpen: false,
             lotHolder: signal<{ lot: object; name: string | null } | null>(null),
             loadLotHolder: vi.fn(async () => undefined),
-            plotCrashReports: { reportRejection: () => () => undefined },
+            crashReports: { reportRejection: () => () => undefined },
         });
         await staging.mountRoom.call(subject);
         expect(attachScene).toHaveBeenCalledOnce();

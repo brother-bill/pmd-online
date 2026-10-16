@@ -17,6 +17,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import {
     OTHER_TAB_CODES,
     type SaveDatabaseOpenError,
@@ -279,6 +280,7 @@ export class SaveDatabaseFailureDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly db = inject(DatabaseService);
     private readonly reloadPage = inject(PAGE_RELOAD);
+    private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
 
     private readonly gsiButton = viewChild.required<ElementRef<HTMLElement>>('gsiButton');
@@ -345,7 +347,12 @@ export class SaveDatabaseFailureDialogComponent {
         try {
             restored = await this.sync.restoreIntoRecreatedDatabase(blob);
         } catch (error) {
-            console.error('[save-db-recovery] restore failed', error);
+            // Reported, not just logged: the open failure that brought this
+            // dialog up is already filed (`DatabaseService`), and a restore
+            // that fails after it is the one outcome that leaves a player
+            // with no save at all. Reporting cannot throw into the dialog, so
+            // the failed step below still shows.
+            this.crashReports.reportRejection('save-db-recovery/restore')(error);
         }
         if (restored) {
             this.go('restored');
