@@ -94,3 +94,25 @@ export function queuesDiffer<W extends QueuedRegistryWrite<unknown>>(
     if (before.length !== after.length) return true;
     return before.some((q, i) => q.idempotencyKey !== after[i].idempotencyKey);
 }
+
+/**
+ * How long past a grant's `redeemBy` its queued redemption is still tried
+ * (doc 28 §3.1.7). The server refuses it the moment `redeemBy` passes, but
+ * this device's clock may run ahead of the server's; a day of slack means a
+ * fast clock never retires a redemption the register would still have taken.
+ */
+export const REDEMPTION_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Is this redemption past saving, by the server's clock? True once
+ * `redeemBy` is more than `REDEMPTION_GRACE_MS` behind `now`, or when the
+ * stored `redeemBy` is not a time at all. Retired without a request.
+ */
+export function redemptionExpired(
+    queued: QueuedRegistryWrite<{ redeemBy: string }>,
+    now: Date,
+    graceMs = REDEMPTION_GRACE_MS,
+): boolean {
+    const redeemBy = Date.parse(queued.body.redeemBy);
+    return Number.isNaN(redeemBy) || now.getTime() > redeemBy + graceMs;
+}

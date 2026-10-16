@@ -1938,6 +1938,24 @@
                 "refused_mint": "El Registro del Gremio rechazó un registro pendiente (HTTP {{status}}), así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
                 "refused_release": "El Registro del Gremio rechazó una liberación pendiente (HTTP {{status}}), así que se ha retirado de la cola. Tus Pokémon locales no han cambiado."
             },
+            "acquisition": {
+                "protocol-unsupported": "El Registro del Gremio ya no tramita reclutas de esta versión del juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
+                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio han cambiado desde que se cargó el juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
+                "dungeon-unknown": "El Registro del Gremio no tramita reclutas de esta mazmorra. Los reclutas de aquí se unen a tu equipo sin sello.",
+                "run-day-cap": "El Registro del Gremio ya ha abierto hoy todos los expedientes de expedición que puede para ti. Los reclutas se unen a tu equipo sin sello hasta mañana.",
+                "run-unknown": "El Registro del Gremio no tiene expediente para esta expedición. Este recluta se une a tu equipo sin sello.",
+                "run-expired": "El expediente de esta expedición en el Registro del Gremio se ha cerrado. Los reclutas a partir de ahora se unen a tu equipo sin sello.",
+                "floor-out-of-range": "El Registro del Gremio no puede tramitar un recluta de este piso. Se une a tu equipo sin sello.",
+                "floor-regressed": "El expediente de esta expedición en el Registro del Gremio ya ha pasado este piso. Este recluta se une a tu equipo sin sello.",
+                "pace": "El Registro del Gremio no puede tramitar un recluta de tan abajo tan poco después de partir. Se une a tu equipo sin sello.",
+                "species-not-in-pool": "El Registro del Gremio no tiene constancia de que ese Pokémon viva en este piso. Se une a tu equipo sin sello.",
+                "run-cap": "Esta expedición ya ha tramitado todos los reclutas que permite el Registro del Gremio. Los siguientes se unen a tu equipo sin sello.",
+                "day-cap": "Hoy ya has tramitado todos los reclutas que permite el Registro del Gremio. Los siguientes se unen a tu equipo sin sello hasta mañana.",
+                "grant-unknown": "El Registro del Gremio no encontró el trámite de un recluta, así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
+                "grant-expired": "El trámite de un recluta caducó antes de llegar al Registro del Gremio, así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello.",
+                "roster-cap": "Tu Registro del Gremio está lleno, así que el sello de un recluta está en espera. Libera algunos Pokémon y se tramitará en la próxima sincronización.",
+                "unknown": "El Registro del Gremio rechazó el trámite de un recluta, así que se ha retirado de la cola. Ese Pokémon sigue en tu equipo y puedes jugar con él sin sello."
+            },
             "title": "Equipo y Registro del Gremio",
             "tabs_label": "Filtro de registro",
             "tab": {
