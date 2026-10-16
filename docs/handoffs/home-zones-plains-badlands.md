@@ -122,7 +122,7 @@ All from `apps/pmd-online/`.
 - `pnpm run typecheck`: green with `NODE_OPTIONS=--max-old-space-size=4096`.
   The default heap died at 2 GiB before diagnostics, as the Sky Blue Plains
   handoff also found.
-- Full `pnpm run test`: see the job report.
+- Full `pnpm run test` (once, at the end): 1,002 files, all green.
 - No e2e added. `native-home-zones.spec.ts`'s sweep still lists the twenty
   core zones only.
 
