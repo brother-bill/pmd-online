@@ -24,7 +24,9 @@ import {
 } from '../../../shared/lib/multiplayer/protocol';
 import { decodeSparLobby, encodeSparLobby, parseSparAck } from './spar-lobby-link';
 import type { SparAck, SparLinkStamp, SparLobbyMessage } from './spar-lobby-link';
+import { declDigest, mintSparNonce } from '../../../shared/lib/multiplayer/dojo-seal';
 import type { SparSeal } from '../../../shared/lib/multiplayer/dojo-seal';
+import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
 
 /**
  * The Spar lobby over a fake network (audit F5 + doc 39 §2.11).
@@ -254,6 +256,24 @@ async function settle(ms = 0): Promise<void> {
         }
         quiet = CRYPTO.started() === started ? quiet + 1 : 0;
     }
+}
+
+/**
+ * Hold the client's next spend open: `reached` resolves once `start()` has
+ * passed its seal checks and called it, and the spend completes on `release`.
+ */
+function holdSpend(client: Client): { reached: Promise<void>; release: () => void } {
+    const spend = client.records.spendDojoTickets.getMockImplementation()!;
+    let release!: () => void;
+    let arrive!: () => void;
+    const gate = new Promise<void>(resolve => (release = resolve));
+    const reached = new Promise<void>(resolve => (arrive = resolve));
+    client.records.spendDojoTickets.mockImplementationOnce(async () => {
+        arrive();
+        await gate;
+        return spend();
+    });
+    return { reached, release };
 }
 
 /** Past every resend and the final interval: the outbox has given up. */
@@ -497,10 +517,10 @@ describe('Spar lobby delivery (doc 39 §2.11) — a transport that drops the fir
         expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
         expect(c['a'].records.balance).toBe(2);
         expect(c['a'].betting.cancel).toHaveBeenCalledOnce();
-        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 99 });
+        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 99, why: 'unacked' });
         expect(c['a'].dojo.pendingStart()).toBeNull();
         // The spectator that DID build the arena is told to stand down…
-        expect(c['c'].dojo.abortedStart()).toEqual({ seed: 99 });
+        expect(c['c'].dojo.abortedStart()).toEqual({ seed: 99, why: 'unacked' });
         // …and the seat that never got the start sees nothing unusual at all.
         expect(c['b'].dojo.abortedStart()).toBeNull();
         expect(c['b'].dojo.pendingStart()).toBeNull();
@@ -522,7 +542,7 @@ describe('Spar lobby delivery (doc 39 §2.11) — a transport that drops the fir
         c['a'].session.connected.delete('b');
         c['a'].session.onSparLobbyPeer?.('b', false);
         await settle();
-        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 5 });
+        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 5, why: 'unacked' });
         expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
     });
 
@@ -581,7 +601,7 @@ describe('a spent ticket always comes back (doc 62 §10.6 lane 0)', () => {
         expect(c['a'].records.balance).toBe(2);
         expect(c['a'].dojo.ticketsLeft()).toBe(2);
         expect(c['a'].betting.cancel).toHaveBeenCalledOnce();
-        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 5 });
+        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 5, why: 'unacked' });
         expect(c['a'].dojo.pendingStart()).toBeNull();
         expect(net.sent('abort')).toEqual([]);
         // The one timer left is `b`'s seal expiry: `a`'s sweep and its own
@@ -592,15 +612,11 @@ describe('a spent ticket always comes back (doc 62 §10.6 lane 0)', () => {
     it('leaving while the spend is still awaiting refunds once it resolves, and sends nothing', async () => {
         const { net, c } = party(['a', 'b']);
         await seatAndReady({ c }, ['a', 'b']);
-        const spend = c['a'].records.spendDojoTickets.getMockImplementation()!;
-        let release!: () => void;
-        const gate = new Promise<void>(resolve => (release = resolve));
-        c['a'].records.spendDojoTickets.mockImplementationOnce(async () => {
-            await gate;
-            return spend();
-        });
+        const { reached, release } = holdSpend(c['a']);
 
         const started = c['a'].dojo.start(6);
+        // Past the seal checks and into the spend: only now is a ticket at stake.
+        await reached;
         c['a'].session.onSparLobbyPeer?.('a', false);
         await settle();
         expect(c['a'].records.refundDojoTickets).not.toHaveBeenCalled();
@@ -625,7 +641,7 @@ describe('a spent ticket always comes back (doc 62 §10.6 lane 0)', () => {
         net.drop = packet => packet.action === 'dojoStart';
         expect(await c['a'].dojo.start(8)).not.toBeNull();
         await settle(GIVE_UP_MS);
-        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 8 });
+        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 8, why: 'unacked' });
         expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
 
         c['a'].session.onSparLobbyPeer?.('a', false);
@@ -704,8 +720,9 @@ describe('betting freezes the spar lobby', () => {
         expect(await s.dojo.start(789)).toBeNull();
     });
 
-    it('refuses foreign starts while a pool is active and preserves the accepted pool identity', () => {
-        const { c } = party(['host', 'peer']);
+    it('refuses foreign starts while a pool is active and preserves the accepted pool identity', async () => {
+        const { net, c } = party(['host', 'peer']);
+        await seatAndReady({ c }, ['host', 'peer']);
         const s = c['host'];
         s.betting.pool.set({ id: 'pool', host: 'peer', phase: 'running' });
         s.betting.active.set(true);
@@ -714,6 +731,7 @@ describe('betting freezes the spar lobby', () => {
             ruleset: s.dojo.ruleset(),
             seats: ['host', 'peer'],
             bettingPoolId: 'pool',
+            ...(await startSeals(net, ['host', 'peer'])),
         };
         const receive = (start: typeof payload, from: string) =>
             s.session.onSparLobby!({ k: 'start', start }, null, from);
@@ -1103,5 +1121,270 @@ describe('the Dojo seat seal (doc 62 §10.5)', () => {
         expect(z.dojo.seatAttested('b')).toBe(true);
         // A spectator joining voided nothing for the seats.
         expect(c['a'].dojo.blockReason()).toBeNull();
+    });
+});
+
+/** The `n` and `seals` a dsv opener puts on a start for these seats, read off the wire. */
+async function startSeals(net: FakeNet, seats: string[]): Promise<{ n: string; seals: Record<string, string> }> {
+    const decoded = (kind: SparLobbyMessage['k'], from?: string) =>
+        net.sent(kind, from).map(packet => decodeSparLobby('sparLobby', packet.payload)!.message);
+    const list = decoded('seats').at(-1);
+    if (list?.k !== 'seats' || !list.n) throw new Error('no lobby nonce on the wire');
+    const seals: Record<string, string> = {};
+    for (const seat of seats) {
+        const sent = decoded('seal', seat).at(-1);
+        if (sent?.k !== 'seal' || !sent.seal) throw new Error(`no seal from ${seat}`);
+        seals[seat] = await declDigest(sent.seal.decl);
+    }
+    return { n: list.n, seals };
+}
+
+/** Every `refuse` put on the wire from → to, decoded. */
+function refusals(net: FakeNet, from: string, to: string): { seed: number; reason: string }[] {
+    return net.sent('refuse', from, to).map(packet => {
+        const message = decodeSparLobby('sparLobby', packet.payload)!.message;
+        return message.k === 'refuse' ? { seed: message.seed, reason: message.reason } : { seed: NaN, reason: '' };
+    });
+}
+
+describe('start freshness (doc 62 §10.5, lane 5)', () => {
+    describe('the opener', () => {
+        it('sends the nonce and every seat’s declDigest, and freezes the fighters it sent', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            const expected = await startSeals(net, ['a', 'b']);
+            const payload = await c['a'].dojo.start(31);
+            expect(payload).toMatchObject({ seed: 31, seats: ['a', 'b'], ...expected });
+            const fighters = c['a'].dojo.frozenFighters(31);
+            expect(fighters?.['a'].pokemonId).toBe('a-leader');
+            expect(fighters?.['b'].pokemonId).toBe('b-leader');
+            expect(c['a'].dojo.frozenFighters(32)).toBeNull();
+        });
+
+        it.each([
+            ['a seat change mints a new nonce', (c: Record<string, Client>) => c['c'].dojo.takeSeat()],
+            [
+                'a seat re-seals for a new fighter',
+                (c: Record<string, Client>) => {
+                    const b = c['b'];
+                    b.account.leader = sealLeader('b-eevee', { species: 'eevee', dexNo: 133 });
+                    b.account.sync();
+                    b.session.localPresence.set({ species: 'eevee', shiny: 0, level: 12, mvs: '' });
+                },
+            ],
+            [
+                'a seat withdraws its seal',
+                (c: Record<string, Client>) => {
+                    c['b'].account.refusal = 'signed-out';
+                    c['b'].dojo.setSelfReady(true);
+                },
+            ],
+        ])('%s across the spend: the ticket comes back and nothing is sent', async (_, move) => {
+            const { net, c } = party(['a', 'b', 'c']);
+            await seatAndReady({ c }, ['a', 'b']);
+            const { reached, release } = holdSpend(c['a']);
+            const started = c['a'].dojo.start(21);
+            await reached;
+            move(c);
+            await settle();
+            release();
+            expect(await started).toBeNull();
+            await settle(GIVE_UP_MS);
+
+            expect(c['a'].records.spendDojoTickets).toHaveBeenCalledOnce();
+            expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+            expect(c['a'].records.balance).toBe(2);
+            expect(net.sent('start')).toEqual([]);
+            expect(net.sent('abort')).toEqual([]);
+            expect(c['a'].dojo.pendingStart()).toBeNull();
+            expect(c['a'].dojo.abortedStart()).toBeNull();
+            expect(c['a'].dojo.frozenFighters(21)).toBeNull();
+        });
+
+        it('a null betting lock after the spend refunds through the same path', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            c['a'].betting.pool.set({ id: 'pool', host: 'a', phase: 'open' });
+            c['a'].betting.active.set(true);
+            c['a'].betting.lock.mockReturnValueOnce(null);
+            expect(await c['a'].dojo.start(22)).toBeNull();
+            await settle();
+            expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+            expect(c['a'].records.balance).toBe(2);
+            expect(net.sent('start')).toEqual([]);
+        });
+
+        it('a fighter changed in the save is caught by the self-check before anything is spent', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            const a = c['a'];
+            // Combat inputs presence never shows, so nothing has re-sealed yet.
+            a.account.leader = { ...a.account.leader, xp: 999, heldItem: 'oran-berry' };
+            expect(a.dojo.blockReason()).toBeNull();
+            expect(await a.dojo.start(23)).toBeNull();
+            await settle();
+            expect(a.records.spendDojoTickets).not.toHaveBeenCalled();
+            expect(a.dojo.blockReason()).toBe('unsynced');
+            expect(net.sent('start')).toEqual([]);
+        });
+
+        it('a seat’s refuse aborts like an unacked seat: one refund, pool voided, the party told why', async () => {
+            const { net, c } = party(['a', 'b', 'c']);
+            await seatAndReady({ c }, ['a', 'b']);
+            c['a'].betting.pool.set({ id: 'pool', host: 'a', phase: 'open' });
+            c['a'].betting.active.set(true);
+            // While `a`'s start is on its way, `b`'s book loses `a`'s seal: a
+            // forged copy arrives first, and it fails its proof.
+            const seal = sealsSent(net, 'a', 'b').at(-1)!;
+            const forged = { ...seal, decl: { ...seal.decl, shiny: !seal.decl.shiny } };
+            net.drop = packet => {
+                if (packet.action === 'dojoStart' && packet.to === 'b') {
+                    c['b'].session.onSparLobby?.({ k: 'seal', seal: forged }, { ep: 99, seq: 1 }, 'a');
+                }
+                return false;
+            };
+
+            expect(await c['a'].dojo.start(24)).not.toBeNull();
+            await settle();
+            expect(c['b'].dojo.seatAttested('a')).toBe(false);
+
+            expect(refusals(net, 'b', 'a')).toEqual([{ seed: 24, reason: 'unattested' }]);
+            expect(c['b'].dojo.pendingStart()).toBeNull();
+            expect(c['b'].dojo.frozenFighters(24)).toBeNull();
+            expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+            expect(c['a'].records.balance).toBe(2);
+            expect(c['a'].betting.cancel).toHaveBeenCalledOnce();
+            expect(c['a'].dojo.pendingStart()).toBeNull();
+            for (const id of ['a', 'b', 'c']) {
+                expect(c[id].dojo.abortedStart()).toEqual({ seed: 24, why: 'refused' });
+            }
+            // The spectator had entered it; it is called off there too.
+            expect(c['c'].dojo.pendingStart()).toBeNull();
+
+            // A resent refusal and the outbox running out change nothing more.
+            await settle(GIVE_UP_MS);
+            expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+            expect(c['a'].betting.cancel).toHaveBeenCalledOnce();
+        });
+
+        it('a refuse for a start we did not send, or from a spectator, is ignored', async () => {
+            const { net, c } = party(['a', 'b', 'c']);
+            await seatAndReady({ c }, ['a', 'b']);
+            expect(await c['a'].dojo.start(25)).not.toBeNull();
+            await settle();
+            const refuse = (seed: number, from: string) =>
+                c['a'].session.onSparLobby?.({ k: 'refuse', seed, reason: 'stale' }, { ep: seed, seq: 1 }, from);
+            refuse(26, 'b');
+            refuse(25, 'c');
+            await settle();
+            expect(c['a'].records.refundDojoTickets).not.toHaveBeenCalled();
+            expect(c['a'].dojo.abortedStart()).toBeNull();
+            expect(net.sent('abort')).toEqual([]);
+        });
+    });
+
+    describe('a seat receiving a start', () => {
+        /** A start delivered to `b` by hand, as `a` (the opener) would stamp it. */
+        async function deliver(net: FakeNet, c: Record<string, Client>, patch: Partial<DojoStartPayload>) {
+            const start: DojoStartPayload = {
+                seed: 40,
+                ruleset: c['b'].dojo.ruleset(),
+                seats: ['a', 'b'],
+                ...(await startSeals(net, ['a', 'b'])),
+                ...patch,
+            };
+            // A fresh link epoch per start, so each one is applied on arrival.
+            c['b'].session.onSparLobby?.({ k: 'start', start }, { ep: start.seed, seq: 1 }, 'a');
+            await settle();
+        }
+
+        it('enters a start its own book backs, and freezes the fighters', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            await deliver(net, c, {});
+            expect(c['b'].dojo.pendingStart()).toMatchObject({ seed: 40, seats: ['a', 'b'] });
+            expect(Object.keys(c['b'].dojo.frozenFighters(40) ?? {})).toEqual(['a', 'b']);
+            expect(net.sent('refuse')).toEqual([]);
+        });
+
+        it('refuses a stale nonce', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            await deliver(net, c, { n: mintSparNonce() });
+            expect(c['b'].dojo.pendingStart()).toBeNull();
+            expect(c['b'].dojo.frozenFighters(40)).toBeNull();
+            expect(refusals(net, 'b', 'a')).toEqual([{ seed: 40, reason: 'stale' }]);
+        });
+
+        it('refuses a declDigest that is not the one in its book', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            const { seals } = await startSeals(net, ['a', 'b']);
+            await deliver(net, c, { seals: { ...seals, a: 'f'.repeat(64) } });
+            expect(c['b'].dojo.pendingStart()).toBeNull();
+            expect(refusals(net, 'b', 'a')).toEqual([{ seed: 40, reason: 'stale' }]);
+            // A seat the start leaves out of `seals` is no better.
+            await deliver(net, c, { seed: 41, seals: { b: seals['b'] } });
+            expect(refusals(net, 'b', 'a').at(-1)).toEqual({ seed: 41, reason: 'stale' });
+        });
+
+        it('refuses while a seat’s verification is still pending at receipt', async () => {
+            const { net, c } = party(['a', 'b']);
+            await seatAndReady({ c }, ['a', 'b']);
+            const start: DojoStartPayload = {
+                seed: 42,
+                ruleset: c['b'].dojo.ruleset(),
+                seats: ['a', 'b'],
+                ...(await startSeals(net, ['a', 'b'])),
+            };
+            // `a`'s seal again: its record is re-verifying, synchronously, before the start lands.
+            const seal = sealsSent(net, 'a', 'b').at(-1)!;
+            c['b'].session.onSparLobby?.({ k: 'seal', seal }, { ep: 99, seq: 1 }, 'a');
+            c['b'].session.onSparLobby?.({ k: 'start', start }, { ep: 99, seq: 2 }, 'a');
+            await settle();
+            expect(c['b'].dojo.pendingStart()).toBeNull();
+            expect(refusals(net, 'b', 'a')).toEqual([{ seed: 42, reason: 'unattested' }]);
+            // The verification finished afterwards; the refusal stands.
+            expect(c['b'].dojo.seatAttested('a')).toBe(true);
+            expect(c['b'].dojo.pendingStart()).toBeNull();
+        });
+
+        it('does not enter a legacy opener’s start, and sends it nothing it cannot decode', async () => {
+            const { net, c } = party(['a', 'b', 'c']);
+            await seatAndReady({ c }, ['a', 'b']);
+            // `c` is an older build holding a pool: it opens with no nonce and no seals.
+            net.legacy.add('c');
+            const sends = net.wire.filter(packet => packet.from === 'b').length;
+            c['b'].session.onSparLobby?.(
+                decodeSparLobby('dojoStart', { seed: 43, ruleset: {}, seats: ['a', 'b'] })!.message,
+                null,
+                'c',
+            );
+            await settle();
+            expect(c['b'].dojo.pendingStart()).toBeNull();
+            expect(c['b'].dojo.frozenFighters(43)).toBeNull();
+            expect(net.wire.filter(packet => packet.from === 'b')).toHaveLength(sends);
+        });
+
+        it('keeps the frozen fighters after the book moves on (a later seal: null)', async () => {
+            const { net, c } = party(['a', 'b', 'c']);
+            await seatAndReady({ c }, ['a', 'b']);
+            expect(await c['a'].dojo.start(44)).not.toBeNull();
+            await settle();
+            const frozen = c['b'].dojo.frozenFighters(44)!;
+            const copy = structuredClone(frozen);
+            expect(frozen['a'].pokemonId).toBe('a-leader');
+
+            c['a'].dojo.consumePendingStart();
+            c['b'].dojo.consumePendingStart();
+            c['a'].dojo.leaveSeat();
+            await settle();
+            expect(sealsSent(net, 'a', 'b').at(-1)).toBeNull();
+            expect(c['b'].dojo.seatAttested('a')).toBe(false);
+            for (const id of ['a', 'b', 'c']) {
+                expect(c[id].dojo.frozenFighters(44)).toEqual(copy);
+            }
+            expect(Object.isFrozen(frozen['a'])).toBe(true);
+        });
     });
 });

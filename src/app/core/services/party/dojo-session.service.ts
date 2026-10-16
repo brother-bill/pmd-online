@@ -8,7 +8,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../registry/registry.service';
 import { SaveService } from '../save/save.service';
 import { SparLobbyLinks } from './spar-lobby-link';
-import type { SparLinkStamp, SparLobbyMessage, SparUndelivered } from './spar-lobby-link';
+import type { SparAbortCause, SparLinkStamp, SparLobbyMessage, SparUndelivered } from './spar-lobby-link';
 import {
     admitSeal,
     attRef,
@@ -17,7 +17,13 @@ import {
     proofBytes,
     SealBook,
 } from '../../../shared/lib/multiplayer/dojo-seal';
-import type { SealDeclaration, SealStatus, SparSeal } from '../../../shared/lib/multiplayer/dojo-seal';
+import type {
+    SealDeclaration,
+    SealedSeat,
+    SealStatus,
+    SparRefuseReason,
+    SparSeal,
+} from '../../../shared/lib/multiplayer/dojo-seal';
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import {
     DOJO_DEFAULT_RULESET,
@@ -95,17 +101,52 @@ const SPAR_MAX_SEATS = seatRangeForMode('ffa').max;
  * How a start that already spent its ticket is called off (`abortStart`):
  * - `unacked` — sent, and a seat never acknowledged it or left first: tell
  *   the party to stand down;
+ * - `refused` — sent, and a seat answered that it will not enter (doc 62
+ *   §10.5): the same, and the party is told why;
  * - `left` — sent, and then WE left the party: there is nobody left to tell;
  * - `unsent` — spent, but nothing was sent: only the ticket comes back.
  */
-type StartAbort = 'unacked' | 'left' | 'unsent';
+type StartAbort = 'unacked' | 'refused' | 'left' | 'unsent';
 
-/** A start the opener sent and the seats have not all acknowledged yet. */
-interface StartInFlight {
+/** The last start the opener sent. */
+interface SentStart {
     payload: DojoStartPayload;
-    /** Seated peer → the seq its copy of `dojoStart` went out as. */
+    /**
+     * Seated peer → the seq its copy of `dojoStart` went out as, until that
+     * peer acks it. Empty once every seat has it — but the start is kept: a
+     * seat's `refuse` rides behind its ack, so it lands after this empties.
+     */
     awaiting: Map<string, number>;
 }
+
+/**
+ * What a start stands on (doc 62 §10.5): the room, the lobby nonce, the seat
+ * list and every seat's verified seal, read at one instant. The opener
+ * captures it before the spend and requires it unchanged after.
+ */
+interface StartBacking {
+    epoch: number;
+    n: string;
+    seats: readonly string[];
+    sealed: Readonly<Record<string, SealedSeat>>;
+}
+
+const sameBacking = (a: StartBacking, b: StartBacking | null): boolean =>
+    b !== null &&
+    a.epoch === b.epoch &&
+    a.n === b.n &&
+    a.seats.length === b.seats.length &&
+    a.seats.every((id, i) => id === b.seats[i] && a.sealed[id].declDigest === b.sealed[id]?.declDigest);
+
+/** Each seat's declaration, copied: nothing the book does afterwards reaches it. */
+const freezeFighters = (
+    sealed: Readonly<Record<string, SealedSeat>>,
+): Readonly<Record<string, SealDeclaration>> =>
+    Object.freeze(
+        Object.fromEntries(
+            Object.entries(sealed).map(([id, seat]) => [id, Object.freeze(structuredClone(seat.decl))]),
+        ),
+    );
 
 /**
  * Sparring lobby (design doc 25 §6, doc 26 §3 seat list).
@@ -162,6 +203,14 @@ interface StartInFlight {
  * opener (whose `seatAttested` is still always true) spending a ticket on a
  * match with a dsv seat in it.
  *
+ * START FRESHNESS (doc 62 §10.5, lane 5). The opener checks every seal
+ * before it spends, and again after the spend's await; the start carries
+ * the nonce and each seat's `declDigest`. A receiver enters only a start its
+ * OWN book backs, seat for seat, at receipt; otherwise it stays in the lobby
+ * and, if it is a seat and the opener speaks the seal, sends `refuse`, which
+ * the opener treats exactly like a seat that never got the start. Either
+ * side freezes the fighters it backed (`frozenFighters`) at that moment.
+ *
  * Nothing outside the Spar lobby reads the book: solo mazes, the solo dojo,
  * the roster, cooperative dungeons, menus and the offline save never ask.
  */
@@ -186,8 +235,8 @@ export class DojoSessionService {
     private readonly _pending = signal<DojoStartPayload | null>(null);
     /** Our own seat request still waiting for the host's answer. */
     private readonly _seatRequest = signal<'take' | 'leave' | null>(null);
-    /** The last start that was called off (doc 39 §2.11 part 3). */
-    private readonly _aborted = signal<{ seed: number } | null>(null);
+    /** The last start that was called off, and why (doc 39 §2.11 part 3, doc 62 §7). */
+    private readonly _aborted = signal<{ seed: number; why: SparAbortCause } | null>(null);
 
     readonly ruleset = this._ruleset.asReadonly();
     readonly seats = this._seats.asReadonly();
@@ -214,7 +263,10 @@ export class DojoSessionService {
      * behalf of a lobby nobody owns any more.
      */
     private disposed = false;
-    private inFlight: StartInFlight | null = null;
+    /** The last start we sent, until the next one, a refusal, or we leave. */
+    private sent: SentStart | null = null;
+    /** The fighters the last start sent or entered froze, by its seed (`frozenFighters`). */
+    private frozen: { seed: number; fighters: Readonly<Record<string, SealDeclaration>> } | null = null;
     /**
      * Bumped every time we leave the party, so a start whose spend was still
      * awaiting when we left can tell, once it resolves, that its lobby is gone.
@@ -338,6 +390,16 @@ export class DojoSessionService {
         return this.book.isEligible(peerId, Date.now());
     }
 
+    /**
+     * The fighters the start with this seed froze (doc 62 §10.6 lane 6):
+     * each seat's verified declaration, copied when the start was sent or
+     * received. A later seal, withdrawal or expiry in the book never alters
+     * it. Null for a start this client did not send or enter.
+     */
+    frozenFighters(seed: number): Readonly<Record<string, SealDeclaration>> | null {
+        return this.frozen?.seed === seed ? this.frozen.fighters : null;
+    }
+
     /** Wire the lobby channels. Safe to call repeatedly (idempotent). */
     listen(): void {
         if (this.disposed) return;
@@ -439,42 +501,58 @@ export class DojoSessionService {
     }
 
     /**
-     * Open the match: spend one dojo ticket, then send `dojoStart`.
+     * Open the match (doc 62 §10.5 "Start"): check every seal, spend one dojo
+     * ticket, check again, then send `dojoStart`.
      *
-     * The ticket is spent FIRST and the send only follows a successful
-     * spend, so a match can never exist that a ticket did not pay for. The
-     * ticket comes off the dojo's one balance — the same tickets the training
-     * mazes mint — so sparring and the mazes finally share a pool instead of
-     * sharing a constant. Every failure after a successful spend credits it
-     * back through `abortStart`: a betting lock that comes back null, leaving
-     * the party while the spend was still awaiting (nothing is sent then), a
-     * seat that never acknowledges the start, and leaving with it in flight.
-     * `seed` comes from the caller (the hub passes the run seed it already
-     * rolled) so this stays free of ambient randomness.
+     * 1. `blockReason()`, then the self-check (our fighter re-read from the
+     *    save), then every seat's verified seal over the current nonce. That
+     *    is captured — room epoch, nonce, seat list, each `declDigest`.
+     * 2. Only then the spend, so a match can never exist that a ticket did
+     *    not pay for, and a ticket is never spent on seals already stale.
+     * 3. The capture again after the spend's await: any seat change, new or
+     *    withdrawn seal, expiry or room change in between and nothing is sent.
+     * 4. The betting lock.
+     * 5. The send, carrying the nonce and the seals, so every seat can tell
+     *    whether its own book backs the same fighters.
+     *
+     * Every failure after a successful spend credits it back through
+     * `abortStart`: anything in 3 or 4, leaving the party while the spend was
+     * still awaiting (nothing is sent then), a seat that never acknowledges
+     * the start or refuses it, and leaving with it in flight. The ticket
+     * comes off the dojo's one balance, the same tickets the training mazes
+     * mint. `seed` comes from the caller (the hub passes the run seed it
+     * already rolled) so this stays free of ambient randomness.
      */
     async start(seed: number, now = Date.now()): Promise<DojoStartPayload | null> {
         // One start at a time: a second press while the first is still
         // waiting for its acks would spend a second ticket on the same seats.
-        if (this.blockReason() !== null || this.inFlight !== null) return null;
+        if (this.blockReason() !== null || this.inFlight() !== null) return null;
         this.starting = true;
         const pool = this.betting.active() ? this.betting.pool() : null;
         const generation = this.partyGeneration;
         /** A ticket came off the ledger and no `dojoStart` has gone out for it yet. */
         let unsent = false;
         try {
+            const backing = await this.verifyBeforeSpend();
+            if (!backing || this.partyGeneration !== generation) return null;
             const { record, spent } = await this.records.spendDojoTickets();
             this._tickets.set(record);
             if (!spent) return null;
             unsent = true;
             // We left the party while the spend was awaiting: these seats are gone.
             if (this.partyGeneration !== generation) return null;
+            // Nothing the seals stand on may have moved across the await.
+            this.syncEpoch();
+            if (!sameBacking(backing, this.startBacking(Date.now()))) return null;
             const bettingPoolId = pool ? this.betting.lock(this._seats(), this._ruleset()) : null;
             if (pool && !bettingPoolId) return null;
             const payload: DojoStartPayload = {
                 ...(bettingPoolId ? { bettingPoolId } : {}),
                 seed,
                 ruleset: this._ruleset(),
-                seats: [...this._seats()],
+                seats: [...backing.seats],
+                n: backing.n,
+                seals: Object.fromEntries(backing.seats.map(id => [id, backing.sealed[id].declDigest])),
             };
             const awaiting = new Map<string, number>();
             for (const peer of this.session.peers()) {
@@ -483,8 +561,9 @@ export class DojoSessionService {
                 // missing the start can make the match impossible.
                 if (seq !== null && payload.seats.includes(peer.peerId)) awaiting.set(peer.peerId, seq);
             }
-            this.inFlight = awaiting.size > 0 ? { payload, awaiting } : null;
+            this.sent = { payload, awaiting };
             unsent = false;
+            this.frozen = { seed, fighters: freezeFighters(backing.sealed) };
             this._aborted.set(null);
             this._pending.set(payload);
             return payload;
@@ -492,6 +571,51 @@ export class DojoSessionService {
             this.starting = false;
             if (unsent) this.abortStart('unsent');
         }
+    }
+
+    /**
+     * Start step 1 past `blockReason()`: our own fighter against the save,
+     * then every seat's seal. Null refuses the start before anything is
+     * spent — including when the self-check had to re-seal, because every
+     * peer must verify that new seal before it can back a start.
+     */
+    private async verifyBeforeSpend(): Promise<StartBacking | null> {
+        if (this.isSeated(this.session.selfId)) {
+            const before = this.ownSeal;
+            if (!(await this.sealSelf()) || this.ownSeal !== before) return null;
+        }
+        this.syncEpoch();
+        return this.startBacking(Date.now());
+    }
+
+    /**
+     * The current seat list's backing, or null if any seat lacks a verified,
+     * unexpired seal at `now` (or ours is self-refused).
+     */
+    private startBacking(now: number): StartBacking | null {
+        const n = this.book.currentNonce;
+        if (n === null) return null;
+        if (this.isSeated(this.session.selfId) && this._selfRefusal() !== null) return null;
+        const seats = [...this._seats()];
+        const sealed = this.sealedSeats(seats, now);
+        return sealed && { epoch: this.bookEpoch, n, seats, sealed };
+    }
+
+    /**
+     * Every seat's verified seal at `now`, or null if any seat has none: a
+     * pending verification, an expired or withdrawn seal and a peer without
+     * `dsv` all count as none. Synchronous — the book as it stands.
+     */
+    private sealedSeats(seats: readonly string[], now: number): Record<string, SealedSeat> | null {
+        if (seats.length === 0 || this.session.connectionEpoch() !== this.bookEpoch) return null;
+        const sealed: Record<string, SealedSeat> = {};
+        for (const id of seats) {
+            if (id !== this.session.selfId && !this.speaksSeal(id)) return null;
+            const seat = this.book.sealOf(id, now);
+            if (!seat) return null;
+            sealed[id] = seat;
+        }
+        return sealed;
     }
 
     /** The arena consumed the pending start — clear it and the ready flags. */
@@ -535,29 +659,32 @@ export class DojoSessionService {
                 this.receiveStart(message.start, from);
                 return;
             case 'abort':
-                this.receiveAbort(message.seed);
+                this.receiveAbort(message.seed, message.why ?? 'unacked');
                 return;
             case 'seal':
                 this.admit(from, message.seal);
                 return;
             case 'refuse':
-                // Start freshness (doc 62 §10.6 lane 5) answers a refusal.
-                // Nothing sends one yet, and nothing here may act on it.
+                this.receiveRefuse(message.seed, from);
                 return;
         }
     }
 
     private acked(from: string, ack: { ep: number; seq: number }): void {
         this.links.acked(from, ack);
-        const flight = this.inFlight;
-        if (flight) {
-            for (const [peerId, seq] of flight.awaiting) {
-                if (!this.links.isPending(peerId, seq)) flight.awaiting.delete(peerId);
-            }
-            // Every seat has the start: from here on the arena owns the match.
-            if (flight.awaiting.size === 0) this.inFlight = null;
+        // Every seat that has the start stops counting toward an unacked
+        // abort. Once none is left the arena owns the match; only a seat's
+        // refusal can still call it off.
+        const awaiting = this.sent?.awaiting ?? new Map<string, number>();
+        for (const [peerId, seq] of awaiting) {
+            if (!this.links.isPending(peerId, seq)) awaiting.delete(peerId);
         }
         if (!this.links.hasPending()) this.stopSweep();
+    }
+
+    /** The start we sent, while some seat has not acknowledged it yet. */
+    private inFlight(): SentStart | null {
+        return this.sent !== null && this.sent.awaiting.size > 0 ? this.sent : null;
     }
 
     private applyReady(peerId: string, ready: boolean): void {
@@ -567,6 +694,16 @@ export class DojoSessionService {
         this._ready.set(next);
     }
 
+    /**
+     * A peer's start. It is entered only when OUR book backs it at receipt
+     * (doc 62 §10.5): every seat holds a verified, unexpired seal — a
+     * verification still running does not — and the start's nonce and
+     * `seals` are exactly ours. Otherwise nothing is entered. A seat tells a
+     * dsv opener with `refuse`, which calls the match off and refunds; a
+     * legacy opener could not decode one, so it is sent nothing, and its
+     * ticket is lost on its own build (the one residual §10.5 names). A
+     * spectator never refuses: it is not a seat the match waits on.
+     */
     private receiveStart(payload: DojoStartPayload, from: string): void {
         const pool = this.betting.pool();
         if (this.betting.active() && (from !== pool?.host || payload.bettingPoolId !== pool.id))
@@ -579,23 +716,66 @@ export class DojoSessionService {
             ...this.session.peers().map(p => p.peerId),
         ]);
         const seed = Math.floor(payload.seed) || 1;
+        const seats = Array.isArray(payload.seats) ? payload.seats : [];
+        const backed = this.backs(payload, seats, Date.now());
+        if (!backed.ok) {
+            if (seats.includes(this.session.selfId) && this.speaksSeal(from)) {
+                // Heard, so the opener's abort for it is shown when it lands.
+                this.heardStarts.add(seed);
+                this.sendTo(from, { k: 'refuse', seed: payload.seed, reason: backed.reason });
+            }
+            return;
+        }
         this.heardStarts.add(seed);
+        this.frozen = { seed, fighters: freezeFighters(backed.sealed) };
         this._pending.set({
             bettingPoolId: payload.bettingPoolId,
             seed,
             ruleset: normalizeRuleset(payload.ruleset),
-            seats: (Array.isArray(payload.seats) ? payload.seats : []).filter(id => known.has(id)),
+            seats: seats.filter(id => known.has(id)),
+            n: payload.n,
+            seals: payload.seals,
         });
+    }
+
+    /**
+     * Does our book back this start, now? `unattested`: some seat has no
+     * verified seal here. `stale`: every seat has one, but the start names a
+     * different nonce or a different fighter than ours — or, from a legacy
+     * opener, none at all. The reason is a diagnostic only.
+     */
+    private backs(
+        start: DojoStartPayload,
+        seats: readonly string[],
+        now: number,
+    ): { ok: true; sealed: Record<string, SealedSeat> } | { ok: false; reason: SparRefuseReason } {
+        this.syncEpoch();
+        const sealed = this.sealedSeats(seats, now);
+        if (!sealed) return { ok: false, reason: 'unattested' };
+        const seals = start.seals ?? {};
+        const fresh =
+            start.n !== undefined &&
+            start.n === this.book.currentNonce &&
+            Object.keys(seals).length === new Set(seats).size &&
+            seats.every(id => seals[id] === sealed[id].declDigest);
+        return fresh ? { ok: true, sealed } : { ok: false, reason: 'stale' };
     }
 
     /**
      * The opener called its start off. A start we never heard needs nothing
      * — we never left the lobby — so it is not even announced.
      */
-    private receiveAbort(seed: number): void {
+    private receiveAbort(seed: number, why: SparAbortCause): void {
         if (!this.heardStarts.has(seed)) return;
         if (this._pending()?.seed === seed) this._pending.set(null);
-        this._aborted.set({ seed });
+        this._aborted.set({ seed, why });
+    }
+
+    /** A seat will not enter our start: called off exactly like a seat that never got it. */
+    private receiveRefuse(seed: number, from: string): void {
+        const sent = this.sent;
+        if (sent?.payload.seed !== seed || !sent.payload.seats.includes(from)) return;
+        this.abortStart('refused');
     }
 
     // ─── the seat list ───
@@ -684,7 +864,7 @@ export class DojoSessionService {
         this.dsvSeen.delete(peerId);
         this.book.peerLeft(peerId);
         this.onBookMoved();
-        if (this.inFlight?.awaiting.has(peerId)) {
+        if (this.sent?.awaiting.has(peerId)) {
             // A seat left before its start landed: that match cannot happen.
             this.abortStart();
         }
@@ -707,7 +887,10 @@ export class DojoSessionService {
         this.links.reset();
         this.stopSweep();
         // Before the seats go: the match they were starting cannot happen now.
-        this.abortStart('left');
+        // A start every seat already has is the arena's, and is left alone.
+        if (this.inFlight()) this.abortStart('left');
+        this.sent = null;
+        this.frozen = null;
         this.heardStarts.clear();
         this.freshHost = true;
         this._seats.set([]);
@@ -732,8 +915,8 @@ export class DojoSessionService {
             if (entry.message.k === 'seat') this._seatRequest.set(null);
             if (
                 entry.message.k === 'start' &&
-                this.inFlight?.payload.seed === entry.message.start.seed &&
-                this.inFlight.awaiting.has(entry.to)
+                this.sent?.payload.seed === entry.message.start.seed &&
+                this.sent.awaiting.has(entry.to)
             ) {
                 this.abortStart();
             }
@@ -745,12 +928,14 @@ export class DojoSessionService {
      * will not happen (doc 39 §2.11 part 3, doc 62 §10.5). The ticket is
      * credited back exactly once and NO result is written anywhere.
      *
-     * For a start that went out (`unacked`, `left`) the in-flight record is
-     * what makes it exactly once: it is taken here, so a second call finds
+     * For a start that went out (`unacked`, `refused`, `left`) the sent
+     * record is what makes it exactly once: it is taken here, so a second
+     * call — a refusal after a give-up, a give-up after a refusal — finds
      * nothing. The betting pool locked for it is voided and our own arena is
-     * told to stand down; on `unacked` every peer is told too (reliably). On
-     * `left` nobody is — the links are already reset, and a send would re-arm
-     * the sweep for a lobby we no longer belong to.
+     * told to stand down; on `unacked` and `refused` every peer is told too
+     * (reliably), with the cause. On `left` nobody is — the links are
+     * already reset, and a send would re-arm the sweep for a lobby we no
+     * longer belong to.
      *
      * `unsent` is the spend `start()` could not follow with a send. Nothing
      * reached a peer and no pool was locked, so only the ticket comes back;
@@ -758,16 +943,19 @@ export class DojoSessionService {
      */
     private abortStart(how: StartAbort = 'unacked'): void {
         if (how !== 'unsent') {
-            const flight = this.inFlight;
+            const flight = this.sent;
             if (!flight) return;
-            this.inFlight = null;
+            this.sent = null;
             const { seed, bettingPoolId } = flight.payload;
-            if (how === 'unacked') {
-                for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'abort', seed });
+            const why: SparAbortCause = how === 'refused' ? 'refused' : 'unacked';
+            if (how !== 'left') {
+                const abort: SparLobbyMessage =
+                    how === 'refused' ? { k: 'abort', seed, why: 'refused' } : { k: 'abort', seed };
+                for (const peer of this.session.peers()) this.sendTo(peer.peerId, abort);
             }
             if (bettingPoolId && this.betting.pool()?.id === bettingPoolId) this.betting.cancel();
             if (this._pending()?.seed === seed) this._pending.set(null);
-            this._aborted.set({ seed });
+            this._aborted.set({ seed, why });
         }
         void this.records
             .refundDojoTickets()
@@ -784,7 +972,7 @@ export class DojoSessionService {
         this.disposed = true;
         this.stopSweep();
         this.links.reset();
-        this.inFlight = null;
+        this.sent = null;
         // A verification resolving after this finds its record gone and writes nothing.
         this.resetSeal();
         if (this.session.onSparLobby === this.onLobby) this.session.onSparLobby = undefined;
@@ -905,9 +1093,13 @@ export class DojoSessionService {
      * NOW and `mirrorOf` it, signed over the current nonce, then put through
      * the same checks a peer runs. Only a seal that passes is sent. The same
      * seal again (nonce, attestation and fighter all unchanged) sends nothing.
+     *
+     * Resolves true only when this attempt ran to the end and we stand behind
+     * a seal for the fighter the save holds now — `start()`'s self-check. A
+     * refusal, a newer attempt or a nonce that moved underneath is false.
      */
-    private async sealSelf(): Promise<void> {
-        if (this.disposed) return;
+    private async sealSelf(): Promise<boolean> {
+        if (this.disposed) return false;
         this.syncEpoch();
         const attempt = ++this.sealAttempt;
         const self = this.session.selfId;
@@ -916,11 +1108,11 @@ export class DojoSessionService {
         if (!this.holdsSeat() || n === null) {
             this._selfRefusal.set(null);
             this.withdrawSelf();
-            return;
+            return false;
         }
         const current = () => !this.disposed && attempt === this.sealAttempt && n === this.book.currentNonce;
         const [material, leader] = await Promise.all([this.registry.sealMaterial(), this.save.getLeader()]);
-        if (!current()) return;
+        if (!current()) return false;
         if (!material.ok || !leader) return this.refuseSelf('seal-unavailable');
         const decl: SealDeclaration = {
             pokemonId: leader.id,
@@ -930,7 +1122,7 @@ export class DojoSessionService {
             mirror: mirrorOf(leader),
         };
         const [ref, digest] = await Promise.all([attRef(material.response.payload), declDigest(decl)]);
-        if (!current()) return;
+        if (!current()) return false;
         const sent = this.ownSeal;
         const standing = this.book.statusOf(self, Date.now());
         if (
@@ -939,39 +1131,40 @@ export class DojoSessionService {
             sent.declDigest === digest &&
             (standing === 'eligible' || standing === 'duplicate-user')
         ) {
-            return;
+            return true;
         }
         let proof: string;
         try {
             proof = toBase64(await material.sign(proofBytes({ peer: self, n, att: ref, decl: digest })));
         } catch {
             // The account or its stored key moved on while we signed.
-            if (current()) this.refuseSelf('seal-unavailable');
-            return;
+            return current() && this.refuseSelf('seal-unavailable');
         }
-        if (!current()) return;
+        if (!current()) return false;
         const seal: SparSeal = { n, attRef: ref, att: material.response, decl, proof };
         // The self-check: the same checks every peer will run, under our own id.
         const admitted = admitSeal(this.book, self, seal, { publicKey: this.publicKey });
         this.onBookMoved();
         await admitted;
-        if (!current()) return;
+        if (!current()) return false;
         this.onBookMoved();
         const status = this.book.statusOf(self, Date.now());
         // A registered fighter missing from the attestation was filed after it was signed.
         const refusal = status === 'no-row' && leader.registered === true ? 'unsynced' : SELF_REFUSAL[status];
         if (refusal) return this.refuseSelf(refusal);
-        if (status !== 'eligible' && status !== 'duplicate-user') return;
+        if (status !== 'eligible' && status !== 'duplicate-user') return false;
         this._selfRefusal.set(null);
         this.ownSeal = { seal, declDigest: digest };
         for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'seal', seal });
+        return true;
     }
 
-    /** A failed self-check: withdraw, drop ready, and say which line applies. */
-    private refuseSelf(reason: SelfRefusal): void {
+    /** A failed self-check: withdraw, drop ready, and say which line applies. Always false. */
+    private refuseSelf(reason: SelfRefusal): false {
         this._selfRefusal.set(reason);
         this.withdrawSelf();
         this.enforceReady();
+        return false;
     }
 
     /** We no longer stand behind a seal: `seal: null` to whoever had one from us. */

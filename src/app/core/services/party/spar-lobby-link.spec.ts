@@ -54,6 +54,11 @@ function legacyDecode(action: SparLobbyAction, payload: Record<string, unknown>)
             if (!Array.isArray(raw) || raw.length > 16) return null;
             return { k: 'seats', seats: [...new Set(raw as string[])] };
         }
+        case 'abort': {
+            const seed = payload['seed'];
+            if (typeof seed !== 'number' || !Number.isFinite(seed)) return null;
+            return { k: 'abort', seed };
+        }
         default:
             return null;
     }
@@ -82,6 +87,19 @@ describe('spar lobby wire — §10.2 kinds', () => {
             expect(action).toBe('sparLobby');
             expect(decodeSparLobby(action, payload)).toEqual({ message, stamp: { ep: 1, seq: 1 } });
         }
+    });
+
+    it('round-trips an abort with and without its cause; an older build reads the seed alone', () => {
+        for (const message of [{ k: 'abort', seed: 7 }, { k: 'abort', seed: 7, why: 'refused' }] as const) {
+            const { action, payload } = wire(message);
+            expect(decodeSparLobby(action, payload)?.message).toEqual(message);
+            expect(legacyDecode(action, payload)).toEqual({ k: 'abort', seed: 7 });
+        }
+        // An unknown cause is no cause: the plain line, never a dropped abort.
+        expect(decodeSparLobby('sparLobby', { k: 'abort', seed: 7, why: 'other' })?.message).toEqual({
+            k: 'abort',
+            seed: 7,
+        });
     });
 
     it('round-trips a start with n and seals, and leaves a legacy start exactly as it was', () => {

@@ -24,6 +24,8 @@ import { SaveService } from '../save/save.service';
 import { SealAccount, sealLeader, sealServer } from '../../../../testing/dojo-seal.fixture';
 import type { SealServer } from '../../../../testing/dojo-seal.fixture';
 import type { SparLobbyMessage } from './spar-lobby-link';
+import { declDigest, mintSparNonce } from '../../../shared/lib/multiplayer/dojo-seal';
+import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
 
 /** The registry's stand-in key (doc 62 §10.5): every seat here seals for real. */
 let SERVER: SealServer;
@@ -46,9 +48,12 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     };
     const record = { ...emptyDojoRecord(), tickets: 2 };
     const dialogs = { closeAll: vi.fn() };
-    const self = new SealAccount(SERVER, 1, sealLeader(`${selfId}-leader`));
-    /** `b-peer`'s account, for a spec that plays its seal by hand. */
-    const peer = new SealAccount(SERVER, 2, sealLeader('b-peer-leader'));
+    /** Every player's account; a spec plays the others' seals by hand. */
+    const accounts: Record<string, SealAccount> = Object.fromEntries(
+        ['a-host', 'b-peer', 'c-spectator'].map((id, i) => [id, new SealAccount(SERVER, i + 1, sealLeader(`${id}-leader`))]),
+    );
+    const self = accounts[selfId];
+    const peer = accounts['b-peer'];
     TestBed.configureTestingModule({ providers: [
         { provide: RegistryService, useValue: {
             sealMaterial: self.sealMaterial,
@@ -91,9 +96,30 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     const dojo = TestBed.inject(DojoSessionService);
     const payload = { seed: 123, ruleset: DOJO_DEFAULT_RULESET,
         seats: ['a-host', 'b-peer'], bettingPoolId: 'pool' };
-    const receive = () => (session as unknown as PartySessionService)
-        .onSparLobby!({ k: 'start', start: payload }, null, 'a-host');
-    return { dojo, run, sync, session, dialogs, transition, payload, receive, peer };
+    const lobby = (message: SparLobbyMessage, from: string) =>
+        (session as unknown as PartySessionService).onSparLobby!(message, null, from);
+    /** A start with no nonce and no seals: what a legacy opener sends. */
+    const receive = () => lobby({ k: 'start', start: payload }, 'a-host');
+    /**
+     * `a-host` (the lobby host) publishes the seats under a nonce and both
+     * seats seal over it, as they would over the wire; resolves once this
+     * client's book holds both, with the start a dsv opener would send.
+     */
+    const sealLobby = async (): Promise<DojoStartPayload> => {
+        const n = mintSparNonce();
+        lobby({ k: 'seats', seats: payload.seats, n }, 'a-host');
+        const seals: Record<string, string> = {};
+        for (const seat of payload.seats) {
+            const seal = await accounts[seat].sealOver(seat, n);
+            seals[seat] = await declDigest(seal.decl);
+            if (seat !== selfId) lobby({ k: 'seal', seal }, seat);
+        }
+        await vi.waitFor(() => {
+            for (const seat of payload.seats) expect(dojo.seatAttested(seat)).toBe(true);
+        });
+        return { ...payload, n, seals };
+    };
+    return { dojo, run, sync, session, dialogs, transition, payload, receive, lobby, sealLobby, peer };
 }
 
 afterEach(() => {
@@ -103,9 +129,10 @@ afterEach(() => {
 });
 
 describe('spar lobby to arena', () => {
-    it.each(['b-peer', 'c-spectator'])('enters %s without an open lobby and preserves the pool', selfId => {
+    it.each(['b-peer', 'c-spectator'])('enters %s without an open lobby and preserves the pool', async selfId => {
         const s = setup(selfId);
-        s.receive();
+        const start = await s.sealLobby();
+        s.lobby({ k: 'start', start }, 'a-host');
         TestBed.tick();
         expect(s.dojo.pendingStart()).toBeNull();
         expect(s.dialogs.closeAll).toHaveBeenCalledOnce();
@@ -153,11 +180,20 @@ describe('spar lobby to arena', () => {
         await s.dojo.start(123);
         TestBed.tick();
         const starts = s.session.sendSparLobby.mock.calls.filter(([message]) => message.k === 'start');
+        // The start carries the nonce and both seats' digests (doc 62 §10.2e).
+        const sealed = {
+            ...s.payload,
+            n,
+            seals: {
+                'a-host': await declDigest(s.dojo.frozenFighters(123)!['a-host']),
+                'b-peer': await declDigest((await s.peer.sealOver('b-peer', n)).decl),
+            },
+        };
         expect(starts.map(([message, , to]) => [message, to])).toEqual([
-            [{ k: 'start', start: s.payload }, 'b-peer'],
-            [{ k: 'start', start: s.payload }, 'c-spectator'],
+            [{ k: 'start', start: sealed }, 'b-peer'],
+            [{ k: 'start', start: sealed }, 'c-spectator'],
         ]);
-        expect(s.run.sparring()).toEqual(s.payload);
+        expect(s.run.sparring()).toEqual(sealed);
         expect(s.sync.isHosting()).toBe(true);
         expect(s.dojo.isReady('a-host')).toBe(false);
         expect(s.dojo.pendingStart()).toBeNull();
@@ -165,6 +201,30 @@ describe('spar lobby to arena', () => {
         s.receive();
         TestBed.tick();
         expect(s.transition).toHaveBeenCalledOnce();
+    });
+
+    it.each(['b-peer', 'c-spectator'])('%s does not enter a start its book does not back', async selfId => {
+        const s = setup(selfId);
+        const start = await s.sealLobby();
+        // A start with no nonce and no seals, as a legacy opener's would be.
+        s.receive();
+        TestBed.tick();
+        // A start over a nonce this lobby never had.
+        s.lobby({ k: 'start', start: { ...start, seed: 124, n: mintSparNonce() } }, 'a-host');
+        TestBed.tick();
+        expect(s.transition).not.toHaveBeenCalled();
+        expect(s.run.sparring()).toBeNull();
+        expect(s.dojo.pendingStart()).toBeNull();
+        // Only a seat answers; `a-host` advertises dsv, so it hears both.
+        const refused = s.session.sendSparLobby.mock.calls.filter(([message]) => message.k === 'refuse');
+        expect(refused.map(([message, , to]) => [message, to])).toEqual(
+            selfId === 'b-peer'
+                ? [
+                    [{ k: 'refuse', seed: 123, reason: 'stale' }, 'a-host'],
+                    [{ k: 'refuse', seed: 124, reason: 'stale' }, 'a-host'],
+                ]
+                : [],
+        );
     });
 
     it('does not replace an expedition or retain a start received after leaving the party', () => {
@@ -181,16 +241,17 @@ describe('spar lobby to arena', () => {
         expect(s.dojo.pendingStart()).toBeNull();
     });
 
-    it('tears down a mat whose start the opener called off, without a forfeit', () => {
+    it('tears down a mat whose start the opener called off, without a forfeit', async () => {
         const s = setup('b-peer', Scenes.Dungeon);
+        const start = await s.sealLobby();
         const scene = Object.assign(Object.create(DungeonScene.prototype) as DungeonScene, {
             scene: { key: Scenes.Dungeon },
             abortSparArena: vi.fn(),
         });
         TestBed.inject(SceneService).setCurrentScene(scene);
-        s.run.startSparring(s.payload);
+        s.run.startSparring(start);
         const lobby = (s.session as unknown as PartySessionService).onSparLobby!;
-        lobby({ k: 'start', start: s.payload }, { ep: 1, seq: 1 }, 'a-host');
+        lobby({ k: 'start', start }, { ep: 1, seq: 1 }, 'a-host');
         TestBed.tick();
         expect(scene.abortSparArena).not.toHaveBeenCalled();
         // A different match's abort is not ours.
