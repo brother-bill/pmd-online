@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import { assetsReachable, openApp } from '../helpers/boot';
 import type { Locator, Page } from '@playwright/test';
 
@@ -9,12 +9,13 @@ import type { Locator, Page } from '@playwright/test';
  * next Play never goes back to the beach. The F3 debug menu resets
  * story/progression/levels on demand.
  *
- * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the cold
- * open is the FIRST thing Play does on a save that owes it, which is the thing
- * being asserted, and the never-again half is a reload.
+ * COLD BOOT, the cold-open test only (it opts out of the shared page in
+ * `helpers/fixtures.ts`): the cold open is the FIRST thing Play does on a save
+ * that owes it, which is the thing being asserted, and the never-again half is
+ * a reload. The F3 test decides nothing a boot does, so it runs on the shared
+ * page: `environment.debugHooks` keeps F3 on in the e2e build, and the
+ * fixture's `resetGame` puts back the story and progression it wipes.
  */
-
-
 
 /**
  * Advance a story box by a line, and wait for the LINE rather than the clock.
@@ -117,8 +118,9 @@ test.describe('act 1 beach cold open', () => {
 });
 
 test.describe('f3 debug menu', () => {
-    test('toggles with F3 and resets story + progression', async ({ page }) => {
-        await openApp(page);
+    test('toggles with F3 and resets story + progression', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
 
         // Arrange some state to reset
         await page.evaluate(async () => {

@@ -16,8 +16,8 @@ import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkTo } 
  * - a key is event-driven, and Phaser emits `keydown-E` for every OS
  *   auto-repeat — so an E held past the repeat delay fired the door again.
  *
- * Both tests below reproduced it on the build before the fix: back in
- * `ClubScene` within two seconds of leaving it. Fixed twice over:
+ * Both held-input proofs below reproduced it on the build before the fix:
+ * back in `ClubScene` within two seconds of leaving it. Fixed twice over:
  *
  * - `stadium-door` is a real point on `north.json`, outside the prompt;
  * - `InteractEdge` makes every district's interact wait for the input to be
@@ -36,7 +36,8 @@ import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkTo } 
  *
  * Touch runs on the shared page by emulating it (CDP touch + the media query
  * `TouchDeviceService` watches), which mounts the real touch deck without a
- * cold boot; the emulation is undone before the test hands the page back.
+ * cold boot. It is switched on inside the club, after the keyboard proof, and
+ * undone before the test hands the page back.
  */
 
 /** Bellossom's post — the station anchor the walk-up radius is measured from. */
@@ -105,7 +106,7 @@ async function waitForGrounds(page: Page): Promise<void> {
  * with every one of those frames checked, so a bounce into the club and back
  * cannot hide between two reads.
  */
-async function expectOutsideTheStadium(page: Page): Promise<void> {
+async function expectOutsideTheStadium(page: Page, how: string): Promise<void> {
     const scenes = await page.evaluate(
         (frames: number) =>
             new Promise<string[]>(resolve => {
@@ -120,30 +121,45 @@ async function expectOutsideTheStadium(page: Page): Promise<void> {
             }),
         SETTLE_FRAMES,
     );
-    expect(scenes, 'the grounds handed the player back into the club').toEqual([
+    expect(scenes, `${how}: the grounds handed the player back into the club`).toEqual([
         'DistrictNorthScene',
     ]);
     const at = await playerPos(page);
-    expect(at).not.toBeNull();
+    expect(at, `${how}: no player on the grounds`).not.toBeNull();
     expect(
         Math.hypot(at!.x - STADIUM_DOOR.x, at!.y - STADIUM_DOOR.y),
-        `landed at (${at!.x},${at!.y}), not by the stadium's door`,
+        `${how}: landed at (${at!.x},${at!.y}), not by the stadium's door`,
     ).toBeLessThan(48);
     expect(
         Math.hypot(at!.x - STADIUM.x, at!.y - STADIUM.y),
-        'landed inside the door prompt, where a held press re-enters',
+        `${how}: landed inside the door prompt, where a held press re-enters`,
     ).toBeGreaterThanOrEqual(PROMPT_RADIUS);
+}
+
+/** From the grounds by the door, back into the club with one fresh E. */
+async function reenterByE(page: Page): Promise<void> {
+    await walkTo(page, { x: STADIUM.x, y: STADIUM.y + 30 }, 'the stadium door');
+    await page.keyboard.press('e');
+    await waitForScene(page, 'ClubScene');
+    await requirePlayerPos(page, 'the club floor');
+    await waitForPlayerControl(page, 30_000);
 }
 
 test.describe.configure({ mode: 'serial' });
 test.describe('leaving the Stadium (owner 2026-09-23)', () => {
-    test('E held through the exit, auto-repeating, does not re-open the door', async ({
+    // ONE test, ONE club entry: the touch case used to be its own test, and
+    // paid a second walk Guild Grounds → club → doorway, because the fixture
+    // resets between tests and a reset from INSIDE the club currently throws
+    // in `ClubScene.updateReflections`. Each proof still names its input in
+    // every assertion message, so a failure says which one bounced.
+    test('E held (auto-repeating) and the touch deck X held through the exit do not re-open the door', async ({
         game,
     }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
         await intoClubAtDoor(page);
 
+        // ── E, held through the exit and auto-repeating ──
         await page.keyboard.down('e');
         await waitForGrounds(page);
         // The OS's auto-repeat, arriving on the grounds: Playwright marks a
@@ -155,25 +171,12 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
         }
         await page.keyboard.up('e');
 
-        await expectOutsideTheStadium(page);
+        await expectOutsideTheStadium(page, 'E held');
         // …and the door still works: back into range, one fresh press.
-        await walkTo(page, { x: STADIUM.x, y: STADIUM.y + 30 }, 'the stadium door');
-        await page.keyboard.press('e');
-        await waitForScene(page, 'ClubScene');
-        await requirePlayerPos(page, 'the club floor');
-        await waitForPlayerControl(page, 30_000);
-        // Out again by Esc, the club's other way out, and it lands outside
-        // too. It also hands the next test a page on the grounds: the shared
-        // page's reset from INSIDE the club currently throws in
-        // `ClubScene.updateReflections` and costs a re-boot.
-        await page.keyboard.press('Escape');
-        await waitForGrounds(page);
-        await expectOutsideTheStadium(page);
-    });
+        await reenterByE(page);
+        await walkTo(page, CLUB_DOORWAY, "the club's doorway");
 
-    test('the touch deck X held through the exit does not re-open the door', async ({ game }) => {
-        const { page } = game;
-        await game.skipWithoutAssets(['feature/district/north.png']);
+        // ── the touch deck's X, held through the exit ──
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
         await cdp.send('Emulation.setEmulatedMedia', {
@@ -184,20 +187,28 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
         });
         try {
             const x = page.locator('app-touch-controls button.face-x');
-            await expect(x).toBeVisible();
-            await intoClubAtDoor(page);
+            await expect(x, 'the touch deck never mounted').toBeVisible();
 
             const touch = { pointerId: 7, isPrimary: true, pointerType: 'touch' };
             await x.dispatchEvent('pointerdown', touch);
             await waitForGrounds(page);
             await x.dispatchEvent('pointerup', touch);
 
-            await expectOutsideTheStadium(page);
+            await expectOutsideTheStadium(page, 'touch deck X held');
         } finally {
             await cdp.send('Emulation.setEmulatedMedia', { features: [] });
             await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
             await cdp.detach();
         }
+
+        // ── Esc, the club's other way out ──
+        // It lands outside too. It also hands the page back on the grounds:
+        // the shared page's reset from INSIDE the club throws (see above) and
+        // costs a re-boot.
+        await reenterByE(page);
+        await page.keyboard.press('Escape');
+        await waitForGrounds(page);
+        await expectOutsideTheStadium(page, 'Esc');
         expect(await currentScene(page)).toBe('DistrictNorthScene');
     });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import { DungeonScene } from './dungeon.scene';
+import type { BossFloor } from './boss-floor';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
@@ -15,6 +16,12 @@ import type { StoryLine } from '../../../shared/components/dialog/story-text-dia
 const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
 function invoke<T>(scene: object, method: string, ...args: unknown[]): T {
     return proto[method].call(scene, ...args) as T;
+}
+/** The stand-in's boss floor: a real `BossFloor` over the stand-in's own fields. */
+const bossFloorOf = (scene: object) => (scene as unknown as { bossFloor: BossFloor }).bossFloor as object;
+/** A `BossFloor` method, called past any stub the spec put on the instance. */
+function invokeBoss<T>(boss: object, method: string, ...args: unknown[]): T {
+    return (Object.getPrototypeOf(boss) as Record<string, (...a: unknown[]) => unknown>)[method].call(boss, ...args) as T;
 }
 function deferred() {
     let resolve!: () => void;
@@ -78,10 +85,8 @@ function harness(dungeonId = 'tiny-woods') {
         scene: { isActive: () => true },
         _cutsceneActive: false,
         bossIntroDone: false,
-        bossVisit: Promise.resolve('first'),
         run: { dungeon: () => definition, runSeed: () => 42, runInstanceId: () => 'shared-run', partyVotesEnabled: () => true, setPartyVotesEnabled: vi.fn(), isRaid: () => false, isPit: () => false },
         bossArena: {},
-        bossStandIns: [],
         enemies: [] as { id: string }[],
         player,
         events,
@@ -96,26 +101,30 @@ function harness(dungeonId = 'tiny-woods') {
         },
         dungeonTurnStore: { floorNumber: () => 3, setCutsceneActive: vi.fn() },
         turnEngine: { setEnemies: vi.fn(), stop: vi.fn() },
-        buildBossCutsceneCtx: async () => ctx,
         preloadCutscenePortraits: vi.fn(),
         refreshLeaderSwitchLock: vi.fn(),
         resyncPlayerGrid: vi.fn(),
+        seedFloorSyncEnemies: vi.fn(),
+        cutsceneStage: { destroyAll: () => liveActors.clear() },
+    });
+    const boss = Object.assign(bossFloorOf(scene), {
+        bossVisit: Promise.resolve('first'),
+        bossStandIns: [],
+        buildBossCutsceneCtx: async () => ctx,
         settleBossFormation: vi.fn(),
         spawnBosses: vi.fn(async () => bosses),
-        seedFloorSyncEnemies: vi.fn(),
         armBossScript: vi.fn(),
-        cutsceneStage: { destroyAll: () => liveActors.clear() },
         // The boss scene's camera (boss-scene-camera.ts has its own spec).
         openBossScene: vi.fn(),
         closeBossScene: vi.fn(async () => undefined),
     });
-    return { scene, ctx, peers, player, status, ready, events, liveActors, bosses };
+    return { scene, boss, ctx, peers, player, status, ready, events, liveActors, bosses };
 }
 
 describe('local boss cutscenes', () => {
     it.each(['tiny-woods', 'western-cave', 'surrounded-sea'])('%s removes presentation actors before the defined combat spawn', async id => {
         const h = harness(id);
-        await invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        await invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
         expect(h.liveActors.size).toBe(0);
         expect(h.scene.turnEngine.setEnemies).toHaveBeenCalledWith(h.bosses);
         expect(h.scene.enemies).toHaveLength(h.bosses.length);
@@ -130,8 +139,8 @@ describe('local boss cutscenes', () => {
         late.peers.push(early.status);
         const reading = deferred();
         vi.mocked(late.ctx.say).mockImplementationOnce(async () => { await reading.promise; return {}; });
-        const later = invoke<Promise<void>>(late.scene, 'runBossIntroCinematic', []);
-        const earlier = invoke<Promise<void>>(early.scene, 'runBossIntroCinematic', []);
+        const later = invokeBoss<Promise<void>>(late.boss, 'runBossIntroCinematic', []);
+        const earlier = invokeBoss<Promise<void>>(early.boss, 'runBossIntroCinematic', []);
         let enteredFight = false;
         void earlier.then(() => { enteredFight = true; });
         await early.ready.promise;
@@ -159,7 +168,7 @@ describe('local boss cutscenes', () => {
             await loading.promise;
             h.liveActors.add({});
         });
-        const run = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        const run = invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
         await started.promise;
         expect(h.ctx.say).not.toHaveBeenCalled();
         loading.resolve();
@@ -171,26 +180,26 @@ describe('local boss cutscenes', () => {
     it('cleans actors and presence when a dialogue fails', async () => {
         const h = harness();
         vi.mocked(h.ctx.say).mockRejectedValueOnce(new Error('dialog closed'));
-        await expect(invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', [])).rejects.toThrow('dialog closed');
+        await expect(invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', [])).rejects.toThrow('dialog closed');
         expect(h.liveActors.size).toBe(0);
         expect(h.status.inCutscene).toBe(0);
         // …and cuts the camera home rather than leaving it framed.
-        expect(h.scene.closeBossScene).toHaveBeenCalledWith(true);
+        expect(h.boss.closeBossScene).toHaveBeenCalledWith(true);
     });
 
     it('frames the walk-in for the whole scene and eases home once the bosses stand', async () => {
         const h = harness();
         h.peers.push({ inCutscene: 0 }, { inCutscene: 0 });
-        await invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
-        expect(h.scene.openBossScene).toHaveBeenCalledTimes(1);
-        const [ctx, planned] = vi.mocked(h.scene.openBossScene).mock.calls[0] as [unknown, { x: number; y: number }[]];
+        await invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
+        expect(h.boss.openBossScene).toHaveBeenCalledTimes(1);
+        const [ctx, planned] = vi.mocked(h.boss.openBossScene).mock.calls[0] as [unknown, { x: number; y: number }[]];
         expect(ctx).toBe(h.ctx);
         // The walk-in target, then one flank per teammate it stages.
         expect(planned).toEqual([{ x: 9, y: 8 }, { x: 8, y: 9 }, { x: 10, y: 9 }]);
-        expect(h.scene.closeBossScene).toHaveBeenCalledWith();
-        const opened = vi.mocked(h.scene.openBossScene).mock.invocationCallOrder[0];
-        const spawned = vi.mocked(h.scene.spawnBosses).mock.invocationCallOrder[0];
-        const homed = vi.mocked(h.scene.closeBossScene).mock.invocationCallOrder[0];
+        expect(h.boss.closeBossScene).toHaveBeenCalledWith();
+        const opened = vi.mocked(h.boss.openBossScene).mock.invocationCallOrder[0];
+        const spawned = vi.mocked(h.boss.spawnBosses).mock.invocationCallOrder[0];
+        const homed = vi.mocked(h.boss.closeBossScene).mock.invocationCallOrder[0];
         expect(opened).toBeLessThan(spawned);
         expect(spawned).toBeLessThan(homed);
     });
@@ -227,7 +236,6 @@ describe('local boss cutscenes', () => {
                     },
                     buildDungeonStoryScript: async () => h.ctx.script,
                     saveService: { setStoryFlag: vi.fn(async () => undefined) },
-                    recordBossStoryBeat: vi.fn(async () => undefined),
                     storySay: { say: vi.fn(async (lines: StoryLine[]) => {
                         const party = lines[0].choice!.party!;
                         // The second reader remains AFK. The dialog closes on the
@@ -238,27 +246,30 @@ describe('local boss cutscenes', () => {
                     }) },
                 });
                 Object.assign(h.scene.dungeonTurnStore, { addMessage: vi.fn(), setEndReason: vi.fn() });
+                Object.assign(h.boss, { recordBossStoryBeat: vi.fn(async () => undefined) });
             }
             intro.mockImplementation(async ctx => {
                 const h = clients.find(client => client.ctx === ctx)!;
-                const choice = await invoke<Promise<string>>(h.scene, 'bossPartyChoice', {
+                const choice = await invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', {
                     step: 'greeting', promptKey: 'story.test.prompt', optionKeys: ['fight', 'pass'], tieBreak: 'fight',
                 });
-                if (choice === 'pass') await invoke(h.scene, 'passBossWithoutFight');
+                if (choice === 'pass') await invokeBoss(h.boss, 'passBossWithoutFight');
             });
-            const runs = clients.map(h => invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []));
+            const runs = clients.map(h => invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []));
             await vi.advanceTimersByTimeAsync(BALANCE.partyVoteTimeoutMs);
             await Promise.all(runs);
             for (const h of clients) {
                 const scene = h.scene as typeof h.scene & {
-                    bossEncounterState: { step: string; openChoice: boolean; outcome: string };
                     storySay: { say: ReturnType<typeof vi.fn> };
                 };
-                expect(scene.bossEncounterState).toMatchObject({ step: 'greeting', openChoice: false, outcome });
+                const boss = h.boss as typeof h.boss & {
+                    bossEncounterState: { step: string; openChoice: boolean; outcome: string };
+                };
+                expect(boss.bossEncounterState).toMatchObject({ step: 'greeting', openChoice: false, outcome });
                 const lines = scene.storySay.say.mock.calls[0][0] as StoryLine[];
                 expect(lines[0].choice!.id).toBe('boss:shared-run:tiny-woods:greeting');
                 expect(await lines[0].choice!.party!.result).toBe(outcome);
-                expect(scene.spawnBosses).toHaveBeenCalledTimes(outcome === 'fight' ? 1 : 0);
+                expect(boss.spawnBosses).toHaveBeenCalledTimes(outcome === 'fight' ? 1 : 0);
                 expect(scene.seedFloorSyncEnemies).toHaveBeenCalledTimes(outcome === 'fight' ? 1 : 0);
                 expect((scene.dungeonTurnStore as typeof scene.dungeonTurnStore & { setEndReason: ReturnType<typeof vi.fn> }).setEndReason).toHaveBeenCalledTimes(outcome === 'pass' ? 1 : 0);
             }
@@ -285,7 +296,7 @@ describe('local boss cutscenes', () => {
         for (const event of ['update', 'shutdown']) {
             const h = harness();
             h.peers.push({ inCutscene: 1 });
-            const waiting = invoke<Promise<void>>(h.scene, 'waitForBossReaders');
+            const waiting = invokeBoss<Promise<void>>(h.boss, 'waitForBossReaders');
             if (event === 'update') h.peers.length = 0;
             h.events.emit(event);
             await waiting;
@@ -300,14 +311,14 @@ describe('local boss cutscenes', () => {
         const oldEngine = h.scene.turnEngine;
         const nextEngine = { setEnemies: vi.fn() };
         const nextEnemies = [{ id: 'new-visit-boss' }];
-        Object.assign(h.scene, {
-            entityGrid: oldGrid,
+        Object.assign(h.scene, { entityGrid: oldGrid });
+        Object.assign(h.boss, {
             bossEncounterFor: async () => ({ script: { intro: async () => undefined } }),
             buildBossCutsceneCtx: async () => classic ? null : h.ctx,
         });
-        h.scene.spawnBosses.mockImplementation(async () => { await loading.promise; return [body]; });
-        const intro = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
-        await vi.waitFor(() => expect(h.scene.spawnBosses).toHaveBeenCalledOnce());
+        h.boss.spawnBosses.mockImplementation(async () => { await loading.promise; return [body]; });
+        const intro = invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
+        await vi.waitFor(() => expect(h.boss.spawnBosses).toHaveBeenCalledOnce());
         Object.assign(h.scene, { turnEngine: nextEngine, entityGrid: { remove: vi.fn() }, enemies: nextEnemies });
         loading.resolve();
         await intro;
@@ -325,11 +336,11 @@ describe('local boss cutscenes', () => {
         const fade = vi.fn(() => fading.promise);
         const readers = vi.fn(async () => undefined);
         Object.assign(h.ctx, { director: { fadeFromWhite: fade } });
-        Object.assign(h.scene, {
+        Object.assign(h.boss, {
             bossEncounterFor: async () => ({ script: { intro: async () => undefined } }),
             waitForBossReaders: readers,
         });
-        const intro = invoke<Promise<void>>(h.scene, 'runBossIntroCinematic', []);
+        const intro = invokeBoss<Promise<void>>(h.boss, 'runBossIntroCinematic', []);
         await vi.waitFor(() => expect(fade).toHaveBeenCalledOnce());
         Object.assign(h.scene, { turnEngine: { setEnemies: vi.fn() } });
         fading.resolve();
@@ -343,7 +354,7 @@ describe('local boss cutscenes', () => {
         const storyState = { getChoice: vi.fn(async () => 'moltres'), setChoice: vi.fn() };
         Object.assign(h.scene, { storyState });
         Object.assign(h.ctx, { awardMoney: vi.fn() });
-        const { script } = await invoke<Promise<{ script: { outro(ctx: BossEncounterContext): Promise<void> } }>>(h.scene, 'bossEncounterFor', h.ctx);
+        const { script } = await invokeBoss<Promise<{ script: { outro(ctx: BossEncounterContext): Promise<void> } }>>(h.boss, 'bossEncounterFor', h.ctx);
         await script.outro(h.ctx);
         expect(storyState.getChoice).toHaveBeenCalledWith('mt-blaze-quarrel');
         expect(h.ctx.say).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ text: 'story.act1.moltres.outro.moltres' })]));
@@ -359,11 +370,11 @@ describe('local boss cutscenes', () => {
         const intro = vi.spyOn(bossEncounter('tiny-woods').first, 'intro').mockRejectedValue(new PartyVoteUnsupportedError());
         const fallback = vi.spyOn(GUARDIAN_TEMPLATE, 'intro').mockResolvedValue();
         try {
-            await invoke(h.scene, 'runBossIntroCinematic', []);
+            await invokeBoss(h.boss, 'runBossIntroCinematic', []);
             expect(fallback).toHaveBeenCalledWith(h.ctx);
             expect(h.scene.run.setPartyVotesEnabled).toHaveBeenCalledWith(false);
             expect(h.scene.turnEngine.setEnemies).toHaveBeenCalledWith(h.bosses);
-            expect((h.scene as unknown as { bossPassedWithoutFight: boolean }).bossPassedWithoutFight).toBe(false);
+            expect((h.boss as unknown as { bossPassedWithoutFight: boolean }).bossPassedWithoutFight).toBe(false);
         } finally { intro.mockRestore(); fallback.mockRestore(); }
     });
 
@@ -375,19 +386,20 @@ describe('local boss cutscenes', () => {
             bossArena: { playerSpawn: { x: 9, y: 12 }, bossSpawns: [{ x: 9, y: 4 }] },
             leaderEntry: { dexNo: 1 },
             buildDungeonStoryScript: async () => h.ctx.script,
-            bossFormation: () => new Map([['self', { x: 15, y: 15 }]]),
         });
-        const ctx = await invoke<Promise<BossEncounterContext>>(h.scene, 'buildBossCutsceneCtx');
+        Object.assign(h.boss, { bossFormation: () => new Map([['self', { x: 15, y: 15 }]]) });
+        const ctx = await invokeBoss<Promise<BossEncounterContext>>(h.boss, 'buildBossCutsceneCtx');
         expect(ctx.runSeed).toBe(42);
         expect(ctx.runId).toBe('shared-run');
         expect(ctx.progress).toBe((h.scene as unknown as { progress: unknown }).progress);
         expect(ctx.isActive?.()).toBe(true);
-        Object.assign(h.scene, { bossEncounterState: { dungeonId: 'tiny-woods', step: null } });
+        Object.assign(h.boss, { bossEncounterState: { dungeonId: 'tiny-woods', step: null } });
         ctx.setEncounterStep?.('articuno.greeting');
-        expect((h.scene as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
+        expect((h.boss as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
         const dialog = deferred();
         const say = vi.fn(() => dialog.promise.then(() => ({})));
-        Object.assign(h.scene, { storySay: { say }, measureBossSceneBoxSoon: vi.fn() });
+        Object.assign(h.scene, { storySay: { say } });
+        Object.assign(h.boss, { measureBossSceneBoxSoon: vi.fn() });
         const pending = ctx.say(['current visit']);
         expect(say).toHaveBeenCalledTimes(1);
         Object.assign(h.scene.run, { runInstanceId: () => 'next-visit' });
@@ -397,7 +409,7 @@ describe('local boss cutscenes', () => {
         expect(say).toHaveBeenCalledTimes(1);
         expect(ctx.isActive?.()).toBe(false);
         ctx.setEncounterStep?.('stale-update');
-        expect((h.scene as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
+        expect((h.boss as unknown as { bossEncounterState: { step: string } }).bossEncounterState.step).toBe('articuno.greeting');
         expect(ctx.bossTile).toEqual({ x: 9, y: 4 });
         expect(ctx.walkInTarget).toEqual({ x: 9, y: 8 });
     });
@@ -450,7 +462,7 @@ describe('boss vote lifecycle', () => {
                     return {};
                 }) },
             });
-            const results = await Promise.all(clients.map(h => invoke<Promise<string>>(h.scene, 'bossPartyChoice', choice)));
+            const results = await Promise.all(clients.map(h => invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', choice)));
             expect(results).toEqual([outcome, outcome]);
         }
     });
@@ -464,7 +476,7 @@ describe('boss vote lifecycle', () => {
             return {};
         });
         Object.assign(h.scene, { storySay: { say } });
-        const pending = invoke<Promise<string>>(h.scene, 'bossPartyChoice', choice);
+        const pending = invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', choice);
         await vi.advanceTimersByTimeAsync(0);
         expect(say).toHaveBeenCalledOnce();
         h.leave();
@@ -485,15 +497,15 @@ describe('boss vote lifecycle', () => {
             await lines[0].choice!.party!.result;
             return {};
         });
-        Object.assign(h.scene, {
-            storySay: { say },
+        Object.assign(h.scene, { storySay: { say } });
+        Object.assign(h.boss, {
             bossEncounterState: { dungeonId: 'tiny-woods', firstVisit: true, step: null, promptKey: null, openChoice: false, outcome: null },
         });
-        expect(await invoke(h.scene, 'bossPartyChoice', {
+        expect(await invokeBoss(h.boss, 'bossPartyChoice', {
             step: 'offer', promptKey: 'story.act1.mew.offer.prompt',
             optionKeys: ['story.act1.mew.offer.quiz', 'story.act1.mew.offer.fight'], tieBreak: 'story.act1.mew.offer.fight',
         })).toBe('story.act1.mew.offer.quiz');
-        expect((h.scene as unknown as { bossEncounterState: { promptKey: string } }).bossEncounterState.promptKey)
+        expect((h.boss as unknown as { bossEncounterState: { promptKey: string } }).bossEncounterState.promptKey)
             .toBe('story.act1.mew.offer.prompt');
     });
 
@@ -504,7 +516,7 @@ describe('boss vote lifecycle', () => {
             floorEntry: { clear: vi.fn() }, setGraypatch: vi.fn(), cleanupTurnSystem: vi.fn(),
         });
         Object.assign(h.scene.dungeonTurnStore, { endDungeon: vi.fn() });
-        const pending = invoke<Promise<string>>(h.scene, 'bossPartyChoice', choice);
+        const pending = invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', choice);
         const rejection = expect(pending).rejects.toBeInstanceOf(PartyVoteCancelledError);
         await vi.advanceTimersByTimeAsync(0);
         invoke(h.scene, 'onShutdown');

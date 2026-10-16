@@ -921,7 +921,7 @@ describe('host item outcomes', () => {
         expect(parseFloorEvent(events[0])).not.toBeNull();
     });
 
-    it('plays an eating cue and its log on an observer', () => {
+    it('plays an eating cue and its log on an observer', async () => {
         const { user, handler, ctx } = world('apple_red');
         const outcome = resolvePartyItem(handler, ctx, user, 'apple_red', { floorSeed: 37, seq: 2 }, false);
         const playNamed = vi.fn();
@@ -931,7 +931,7 @@ describe('host item outcomes', () => {
             ghostSprites: new Map([['user', { driver: { playNamed }, direction: 'down' }]]),
             dungeonTurnStore: { addMessage },
         } as unknown as DungeonScene;
-        DungeonScene.prototype['renderUsedItem'].call(scene, {
+        await DungeonScene.prototype['renderUsedItem'].call(scene, {
             kind: 'itemUsed', peerId: 'user', seq: 2, itemKey: 'apple_red', log: outcome.log,
         }, false);
         expect(playNamed).toHaveBeenCalledWith('Eat', 'down');
