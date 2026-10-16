@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, inject } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, effect, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../dialog/dialog.service';
@@ -21,6 +21,7 @@ export class JournalService {
     private readonly dialogs = inject(DialogService);
     private readonly scenes = inject(SceneService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly injector = inject(Injector);
     private readonly load = inject(JOURNAL_DIALOG_LOADER);
     private opening?: JournalOpening;
 
@@ -53,11 +54,11 @@ export class JournalService {
         const releaseDestroy = this.destroyRef.onDestroy(retire);
         events.on('shutdown', retire);
         events.on('destroy', retire);
-        const sceneChanges = this.scenes.getSceneChanges().subscribe(scene => {
-            if (scene !== owner) retire();
-        });
+        const sceneChanges = effect(() => {
+            if (this.scenes.currentScene() !== owner) retire();
+        }, { injector: this.injector, manualCleanup: true });
         release = () => {
-            sceneChanges.unsubscribe();
+            sceneChanges.destroy();
             events.off('shutdown', retire);
             events.off('destroy', retire);
             releaseDestroy();

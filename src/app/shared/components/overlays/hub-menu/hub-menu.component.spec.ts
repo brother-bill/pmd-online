@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
 import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HubMenuComponent } from './hub-menu.component';
@@ -49,16 +50,16 @@ const MAIN_LABELS = [
 ];
 
 /**
- * The scene the overlay thinks it is standing on. A `BehaviorSubject`, like
- * the real `SceneService`, so the component's scene signal has a value the
+ * The scene the overlay thinks it is standing on. A writable signal, like
+ * the real `SceneService`'s, so the component's scene has a value the
  * moment it is created — and so a test can walk from one map to the next.
  */
 function sceneStream(key: string | undefined) {
-    return new BehaviorSubject<unknown>(key ? { scene: { key } } : undefined);
+    return signal<unknown>(key ? { scene: { key } } : undefined);
 }
 
 function harness(options: {
-    scene: BehaviorSubject<unknown>;
+    scene: WritableSignal<unknown>;
     pad?: Subject<{ type: string; action: string }>;
     hubMenu?: Partial<HubMenuService>;
     hasOpenDialogs?: () => boolean;
@@ -90,8 +91,8 @@ function harness(options: {
             setOpen: vi.fn(), sceneAllows: () => true, ...options.hubMenu,
         } },
         { provide: SceneService, useValue: {
-            getCurrentScene: () => options.scene.value,
-            getSceneChanges: () => options.scene,
+            getCurrentScene: () => options.scene(),
+            currentScene: options.scene,
         } },
         { provide: DialogService, useValue: {
             hasOpenDialogs: options.hasOpenDialogs ?? (() => false),
@@ -385,7 +386,7 @@ describe('hub menu — where Tab opens it', () => {
             expect(root.querySelector('.ground-menu')).not.toBeNull();
             expect(open).toHaveBeenLastCalledWith(true);
 
-            scene.next({ scene: { key: Scenes.Dungeon } });
+            scene.set({ scene: { key: Scenes.Dungeon } });
             fixture.detectChanges();
             expect(root.querySelector('.ground-menu')).toBeNull();
             // …and the scene-side flag with it: a stuck `open` freezes the

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,13 +13,13 @@ import { Scenes } from '../../../enums/scenes';
 function render() {
     const eligible = signal(true), busy = signal(false), menuOpen = signal(false), dialog = signal(false), failed = signal(false);
     const request = vi.fn(async () => undefined);
-    const scene = new BehaviorSubject({ scene: { key: Scenes.BeachIntro } });
+    const scene = signal({ scene: { key: Scenes.BeachIntro } });
     const pad = new Subject<{ type: string; action: string }>(), unregisterAction = vi.fn();
     TestBed.configureTestingModule({ imports: [TutorialSkipComponent], providers: [
         { provide: TutorialSkipControlsService, useValue: { eligible, busy, menuOpen, failed, request,
             openMenu: () => menuOpen.set(true), closeMenu: () => menuOpen.set(false) } },
         { provide: DialogService, useValue: { hasOpenDialogs: dialog } },
-        { provide: SceneService, useValue: { getSceneChanges: () => scene } },
+        { provide: SceneService, useValue: { currentScene: scene } },
         { provide: TranslationService, useValue: { instant: (key: string) => key } },
         { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction, buttonEvents: () => pad } },
     ] });
@@ -46,14 +46,14 @@ describe('tutorial skip launcher and Beach-only menu', () => {
 
     it('leaves Hub menus and dialog focus ownership untouched', () => {
         const view = render();
-        view.scene.next({ scene: { key: Scenes.HubWorld } });
+        view.scene.set({ scene: { key: Scenes.HubWorld } });
         const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
         document.dispatchEvent(tab);
         expect(tab.defaultPrevented).toBe(false);
         expect(view.menuOpen()).toBe(false);
         view.dialog.set(true); view.fixture.detectChanges();
         expect(view.host.querySelector('button')).toBeNull();
-        view.scene.next({ scene: { key: Scenes.BeachIntro } });
+        view.scene.set({ scene: { key: Scenes.BeachIntro } });
         view.pad.next({ type: 'down', action: 'tutorialSkipMenu' });
         expect(view.menuOpen()).toBe(false);
     });

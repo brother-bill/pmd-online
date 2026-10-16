@@ -4,7 +4,7 @@ import { SparArenaEntryService } from '../../services/party/spar-arena-entry.ser
 import { PartyInviteService } from '../../services/party/party-invite.service';
 import { TradePromptService } from '../../services/trade/trade-prompt.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
-import type { AfterViewInit, ElementRef, OnDestroy, OnInit } from '@angular/core';
+import type { AfterViewInit, ElementRef, OnDestroy, OnInit, Signal } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -19,10 +19,9 @@ import { PreloaderScene } from '../../scenes';
 import { IntroScene } from '../../scenes';
 import { TitleScene } from '../../scenes';
 import { CommonModule } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { BaseUiOverlayComponent } from './base-ui/base-ui-overlay.component';
 import { SceneService } from '../../services/scene/scene.service';
-import type { Observable } from 'rxjs';
-import { combineLatest } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { UiOverlayAssetLoaderService } from '../../services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import { MainMenuScene } from '../../scenes';
@@ -168,7 +167,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     };
     private game?: Phaser.Game;
 
-    uiOverlayReady$: Observable<boolean>;
+    readonly uiOverlayReady: Signal<boolean>;
 
     constructor() {
         inject(SparArenaEntryService);
@@ -222,23 +221,20 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.assetService.getAssetUrl(MENU_BORDER_PATH),
         );
 
-        this.uiOverlayReady$ = combineLatest([
-            this.sceneService.getSceneChanges().pipe(map(scene => !!scene)),
-            this.translationService.loaded$,
-            this.uiOverlayAssetLoaderService.fontLoaded$,
+        // Scene, TRANSLATIONS, FONT, border. The middle two were named the
+        // other way round until 2026-09-22 — harmless only because the gate
+        // ANDs all four, and exactly the kind of thing that stops being
+        // harmless the first time someone reads one of them on its own.
+        const translationReady = toSignal(this.translationService.loaded$, { initialValue: false });
+        const fontReady = toSignal(this.uiOverlayAssetLoaderService.fontLoaded$, { initialValue: false });
+        const borderReady = toSignal(
             this.uiOverlayAssetLoaderService.borderState$.pipe(
                 map(s => s.status !== 'loading'), // "true" once attempt is done
             ),
-        ]).pipe(
-            // Order follows the combineLatest above: scene, TRANSLATIONS,
-            // FONT, border. The middle two were named the other way round
-            // until 2026-09-22 — harmless only because the gate ANDs all
-            // four, and exactly the kind of thing that stops being harmless
-            // the first time someone reads one of them on its own.
-            map(
-                ([sceneReady, translationReady, fontReady, borderReady]) =>
-                    sceneReady && translationReady && fontReady && borderReady,
-            ),
+            { initialValue: false },
+        );
+        this.uiOverlayReady = computed(
+            () => !!this.sceneService.currentScene() && translationReady() && fontReady() && borderReady(),
         );
     }
 

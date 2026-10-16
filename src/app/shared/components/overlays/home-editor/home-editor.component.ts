@@ -3,7 +3,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    HostListener,
     computed,
     effect,
     inject,
@@ -149,6 +148,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.docked]': 'docked()',
+        '(document:keydown)': 'onKeydown($event)',
     },
     imports: [
         PmdDialogFrameComponent,
@@ -1622,7 +1622,6 @@ export class HomeEditorComponent {
      * own opening had just destroyed the button that had focus (WCAG 2.1.2).
      * Tab is the browser's; the pane key is ours.
      */
-    @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.inputLive()) return;
         // A key something already acted on is not ours. Docked, the
