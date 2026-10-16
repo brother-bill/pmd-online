@@ -1686,16 +1686,11 @@ export class TestApiService {
                 ? liveZoneWaterTextures(this.scenes.getCurrentScene()?.game, keys) : null,
             /** Enter a registry zone; production admin hooks do not open this gate. */
             enterZone: async (slug: string) => {
+                // Checked here as well, so production never fetches the chunk.
                 if (!isDevMode() && !environment.debugHooks) return false;
-                const { ZONE_REGISTRY } = await import('../../../shared/config/zone-registry');
-                if (!ZONE_REGISTRY.some(row => row.slug === slug)) return false;
-                const { zoneMapAvailable } = await import('../../scenes/zone/zone-content');
-                if (!await zoneMapAvailable(slug)) return false;
-                const scene = this.scenes.getCurrentScene() as BaseScene | undefined;
-                if (!scene?.transitionTo) return false;
-                const { ZoneScene } = await import('../../scenes/zone/zone.scene');
-                await scene.transitionTo(Scenes.Zone, ZoneScene, { slug });
-                return true;
+                // Shared with the F3 zone browser's Enter, so the two cannot drift.
+                const { enterZone } = await import('../../scenes/zone/enter-zone');
+                return enterZone(() => this.scenes.getCurrentScene() as BaseScene | undefined, slug);
             },
             /**
              * Pin the seed of the run the HUB is about to start, so a probe
