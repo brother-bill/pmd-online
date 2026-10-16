@@ -3,7 +3,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    HostListener,
     computed,
     effect,
     inject,
@@ -73,6 +72,9 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     selector: 'app-restaurant-planning',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(keydown)': 'onKeydown($event)',
+    },
     imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.planning.title')" scroll="body">
@@ -933,7 +935,6 @@ export class RestaurantPlanningComponent {
      * through the bindings, so a remap of the home editor's keys applies here
      * too (it is the same interaction model, §15.2).
      */
-    @HostListener('keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.planning.draft() || event.defaultPrevented) return;
         const action = this.bindings.actionFor(event, [INPUT_ACTIONS.HOME_ROTATE, INPUT_ACTIONS.HOME_BACK]);

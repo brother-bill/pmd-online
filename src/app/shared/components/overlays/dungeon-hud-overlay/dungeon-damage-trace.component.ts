@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject, isDevMode } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, isDevMode } from '@angular/core';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
@@ -11,6 +11,9 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
     selector: 'app-dungeon-damage-trace',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(window:keydown.f3)': 'onToggle($event)',
+    },
     imports: [AutoScrollOverflowDirective],
     template: `
         @if (devMode && store.damageTraceEnabled()) {
@@ -78,7 +81,6 @@ export class DungeonDamageTraceComponent {
     protected readonly store = inject(DungeonTurnStore);
     protected readonly devMode = isDevMode();
 
-    @HostListener('window:keydown.f3', ['$event'])
     onToggle(event: Event): void {
         if (!this.devMode) return;
         event.preventDefault();

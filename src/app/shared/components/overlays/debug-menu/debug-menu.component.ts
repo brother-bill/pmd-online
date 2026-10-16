@@ -2,7 +2,6 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import {
     ChangeDetectionStrategy,
     Component,
-    HostListener,
     computed,
     inject,
     isDevMode,
@@ -66,6 +65,9 @@ const GARDEN_KIT_CANS = 3;
     standalone: true,
     imports: [DebugAssetMapComponent, DebugAssetGalleryComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown.F3)': 'onToggle($event)',
+    },
     template: `
         @if (open()) {
             <div class="debug-panel" role="dialog" aria-label="Debug menu">
@@ -420,7 +422,6 @@ export class DebugMenuComponent {
         }
     }
 
-    @HostListener('document:keydown.F3', ['$event'])
     onToggle(event: Event): void {
         if (!this.enabled()) return;
         event.preventDefault(); // browser default F3 = find

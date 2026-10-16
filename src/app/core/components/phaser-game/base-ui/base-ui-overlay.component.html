@@ -1,6 +1,6 @@
 <div class="overlay-wrapper">
     <!-- your overlay content goes here -->
-    <ng-container [ngSwitch]="(currentScene$ | async)?.scene?.key">
+    <ng-container [ngSwitch]="currentScene()?.scene?.key">
         <app-main-menu-overlay *ngSwitchCase="Scenes.MainMenu"></app-main-menu-overlay>
         <app-personality-quiz-overlay
             *ngSwitchCase="Scenes.PersonalityQuiz"></app-personality-quiz-overlay>

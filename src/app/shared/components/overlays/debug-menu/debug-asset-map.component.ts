@@ -1,10 +1,9 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    EventEmitter,
-    Output,
     computed,
     inject,
+    output,
     signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -303,7 +302,7 @@ export class DebugAssetMapComponent {
     private readonly assets = inject(AssetService);
     private readonly gallery = inject(AssetGalleryService);
 
-    @Output() readonly closed = new EventEmitter<void>();
+    readonly closed = output<void>();
 
     protected readonly tab = signal<'items' | 'statuses' | 'traps' | 'music'>('items');
     protected readonly status = signal<string | null>(null);
