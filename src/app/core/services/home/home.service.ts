@@ -74,10 +74,11 @@ export interface HomeVisitResult {
 }
 
 /**
- * Friends-tab activation belongs to the final UI integration. Accepted
- * friends come from FriendsService, never from the public home directory.
+ * The road sign's Friends tab and the Add friend actions (doc 19 §4) are on.
+ * Accepted friends come from FriendsService, never from the public home
+ * directory; a friends-only home is reached by the friend's account id.
  */
-export const HOME_FRIENDS_AVAILABLE = false;
+export const HOME_FRIENDS_AVAILABLE = true;
 
 /** The authored rows, projected as directory cards. Always available. */
 export function modelHomeEntries(): HomeDirectoryEntry[] {
