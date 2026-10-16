@@ -159,6 +159,7 @@ import type { RescueJob } from '../../services/rescue/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
+import { RescueThanksService } from '../../services/rescue/rescue-thanks.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
@@ -237,6 +238,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
+    private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
@@ -2001,6 +2003,20 @@ export class HubWorldScene extends DistrictScene {
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
         if (this.run.isActive() || !alive()) return;
+        // Rescue thank-yous (#2027), both directions, at the first quiet
+        // moment back in town: a gift this save sent whose answer was lost is
+        // settled, and gifts other players sent US for rescuing them are
+        // added, collected and announced. Before the owed-grant drain, so an
+        // item gift that found the bag full is offered room in the same pass.
+        try {
+            await this.rescueThanks.recoverSends();
+            if (!alive()) return;
+            const received = await this.rescueThanks.receivePending();
+            if (received.length > 0 && alive()) await this.rescueThanks.announce(received);
+        } catch (error) {
+            console.error('[Hub] rescue thank-you delivery failed', error);
+        }
+        if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is
         // placed silently if it fits, and only stops to ask for room if it
@@ -2510,6 +2526,19 @@ export class HubWorldScene extends DistrictScene {
             if (!alive() || !result) return; // Later — everything stays parked
 
             if (result.action === 'resume') {
+                // An answered SOS (#2027): the rescued player may thank the
+                // rescuer before heading back down. Asked here, once the
+                // rescue is confirmed and the player has chosen to go on, and
+                // never for a code rescue — it has no job for a gift to ride.
+                const answered = rows.find(row => row.state === result.state);
+                if (answered?.rescueStatus === 'rescued' && result.state.rescueJobId != null) {
+                    try {
+                        await this.rescueThanks.offer(result.state.rescueJobId, answered.rescueJob?.claimedByName ?? null);
+                    } catch (error) {
+                        console.error('[Hub] rescue thank-you failed', error);
+                    }
+                    if (!alive()) return;
+                }
                 if (result.state.dungeonId === PIT_ID) {
                     this.launchFrozenPit(result.state);
                 } else {

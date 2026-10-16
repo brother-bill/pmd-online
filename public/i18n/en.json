@@ -1189,7 +1189,37 @@
             "keep-waiting": "Keep waiting",
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
-            "claim-expired": "This rescue claim expired. No rescue reward is available."
+            "claim-expired": "This rescue claim expired. No rescue reward is available.",
+            "thanks": {
+                "title": "Thank your rescuer",
+                "subtitle": "Your team was rescued! Send your rescuer a thank-you gift?",
+                "subtitle-named": "{{name}} rescued your team! Send them a thank-you gift?",
+                "choices": "Thank-you gifts",
+                "empty": "There's nothing in your bag or purse to send.",
+                "poke-cell": "Poké",
+                "poke-label": "Poké, {{money}} in your purse",
+                "poke-info": "Send some Poké — up to {{max}}.",
+                "item-label": "{{item}}, {{count}} in your bag",
+                "amount-label": "How much Poké? (1 to {{max}})",
+                "amount-invalid": "Enter an amount from 1 to {{max}}.",
+                "prompt": "Choose a gift",
+                "send-item": "Send {{item}}",
+                "send-poke": "Send {{amount}} Poké",
+                "sending": "Sending…",
+                "skip": "Skip",
+                "done": "Done",
+                "sent": "Sent! {{gift}} is on its way to your rescuer.",
+                "poke": "{{amount}} Poké",
+                "unavailable": "The gift couldn't be sent right now. It's still yours, and it will be sent on your next visit to town.",
+                "not-owned": "That gift isn't in your bag or purse any more. Choose another.",
+                "refused": {
+                    "already-thanked": "This rescue has already been thanked. Nothing was taken.",
+                    "bad-gift": "That gift can't be sent. It's still yours — choose another.",
+                    "not-rescued": "This rescue isn't confirmed yet. Nothing was taken.",
+                    "not-your-job": "Only the rescued team can send thanks for this rescue. Nothing was taken."
+                },
+                "received": "{{fromName}} of {{teamName}} sent you {{gift}} as thanks!"
+            }
         },
         "campaign": {
             "act1": {

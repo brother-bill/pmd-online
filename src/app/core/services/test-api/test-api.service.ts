@@ -95,6 +95,7 @@ import { WorldConfigService } from '../world/world-config.service';
 import { TradeLedgerService } from '../trade/trade-ledger.service';
 import { TradePromptService } from '../trade/trade-prompt.service';
 import { TradeSessionService } from '../trade/trade-session.service';
+import { RescueThanksService } from '../rescue/rescue-thanks.service';
 import type { TradeMessageKind, TradeRow } from '../../../shared/lib/multiplayer/trade-protocol';
 import { partyTagMark } from '../../../shared/config/party-tag.config';
 import { EmoteService } from '../emote/emote.service';
@@ -1574,6 +1575,26 @@ export class TestApiService {
             fishingHeld: () => this.fishing.heldForYou(),
             storageContents: () => this.save.getStorage(),
             addToBag: (itemId: string, qty: number) => this.save.addToBag(itemId, qty),
+            /**
+             * Rescue thank-yous (#2027), through the service hub entry and
+             * the expedition board use. `offerRescueThanks` opens the picker
+             * the rescued player sees after an answered SOS and resolves
+             * immediately (the spec drives the dialog);
+             * `receiveRescueThanks` is the rescuer's town-visit pass — add,
+             * collect — and starts the announcement without waiting on it,
+             * resolving to the thanks ids it collected.
+             */
+            offerRescueThanks: (jobId: number, rescuerName: string | null = null) => {
+                void this.injector.get(RescueThanksService).offer(jobId, rescuerName);
+                return true;
+            },
+            receiveRescueThanks: async () => {
+                const thanks = this.injector.get(RescueThanksService);
+                const received = await thanks.receivePending();
+                void thanks.announce(received);
+                return received.map(entry => entry.thanksId);
+            },
+            rescueThanksJournal: async () => (await this.save.getProfile()).rescueThanksJournal ?? {},
             /**
              * Forced-grant probes (owner playtest 2026-09-12). `grantItem`
              * drives the real ledger path, so a probe can reproduce the

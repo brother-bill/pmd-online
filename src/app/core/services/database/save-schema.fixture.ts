@@ -66,13 +66,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdProfile": {
-        "version": 5,
-        "fingerprint": "a060d732",
+        "version": 6,
+        "fingerprint": "717f1265",
         "previous": {
-            "version": 4,
-            "commit": "fbfc19eb",
+            "version": 5,
+            "commit": "5a3bc88d",
             "schema": {
-                "version": 4,
+                "version": 5,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -100,6 +100,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "bankMoney": {
                         "type": "number"
+                    },
+                    "deedPurchase": {
+                        "type": "object"
                     },
                     "rankPoints": {
                         "type": "number"

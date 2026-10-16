@@ -1,47 +1,104 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
+import type { ElementRef } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
+import { TranslationService } from '@singularity/ngx-utils';
+import type { RescueThanksGift } from '@singularity/pmd-contracts';
+import type { RescueThanksSendOutcome } from '../../../../core/services/rescue/rescue-thanks.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
-import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
+import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
+import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { describeItem } from '../../../config/item-registry';
-import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { hasItemIcon } from '../../../lib/items/item-icon';
 
-/** One offerable item: where it comes from decides where it's deducted. */
+/** One bag stack the rescued player can give from (unstuck copies only). */
 export interface RescueRewardOption {
-    itemKey: string;
+    itemId: string;
     name: string;
     count: number;
-    source: 'run' | 'storage';
 }
 
 export interface RescueRewardData {
+    /** The rescuer's pseudonym, when the server named them. */
+    rescuerName: string | null;
     options: RescueRewardOption[];
+    /** The purse, for the Poké choice. */
+    money: number;
+    /** The server's cap on a Poké thank-you (`RESCUE_THANKS_POKE_CAP`). */
+    pokeCap: number;
+    /** Send the gift; the dialog only shows what came back. */
+    send(gift: RescueThanksGift): Promise<RescueThanksSendOutcome>;
 }
 
-/** The picked option, or null/undefined when the player skips. */
-export type RescueRewardResult = RescueRewardOption | null;
+/** `sent` once the server took the gift; `skipped` for every other close. */
+export type RescueRewardResult = 'sent' | 'skipped';
+
+/** The Poké cell's key. No item id has a colon in it. */
+const POKE = 'poke:';
+
+const POKE_ITEM_ID = 'poke_money';
+
+interface GiftCell {
+    key: string;
+    itemId: string;
+    name: string;
+    count: number;
+}
+
+/** Messages the status line can show, by what the send came back with. */
+const OUTCOME_KEYS = {
+    'already-thanked': 'story.rescue.thanks.refused.already-thanked',
+    'bad-gift': 'story.rescue.thanks.refused.bad-gift',
+    'not-rescued': 'story.rescue.thanks.refused.not-rescued',
+    'not-your-job': 'story.rescue.thanks.refused.not-your-job',
+    unavailable: 'story.rescue.thanks.unavailable',
+    'not-owned': 'story.rescue.thanks.not-owned',
+} as const;
 
 /**
- * SOS thank-you picker (2026-07-21): after choosing to post a rescue, the
- * fallen player may attach ONE item from their frozen run inventory or
- * from Kangaskhan storage. It's deducted immediately and paid to whoever
- * completes the rescue; if the SOS expires or is withdrawn it refunds to
- * storage.
+ * The rescue thank-you picker (#2027; owner decision 2026-10-13): once an
+ * SOS is answered, the rescued player picks ONE item from their bag, or an
+ * amount of Poké up to the server cap, and sends it to the rescuer — or
+ * skips. It used to be the posting-time "attach a reward" picker; that
+ * flow is gone and this dialog asks after the rescue instead.
  *
- * ## A windowed chooser in a SMALL dialog (doc 29 §7a / §7b)
+ * ## The pick is an icon grid
  *
- * A row is a name, a source and ONE Offer button, so this is an
- * `appPmdCursorList`; the frame declares `scroll="none"` and an
- * `app-pmd-cursor-rail` replaces the bar.
+ * The same primitive the partner pick and Kecleon's shelves use (doc 29
+ * §6c): the @angular/aria grid owns the arrows, the roving tabindex and the
+ * single tab stop, and PmdIconGridDirective adds the measured window and the
+ * page turn. The d-pad arrives as those arrow keys (DialogService forwards
+ * them to any role=grid), and A clicks the focused cell. Every cell's
+ * accessible name says what it is and how many there are; aria-pressed
+ * carries the choice the gold border only shows.
  *
- * `pageSize="auto"` needs a list box that is NOT derived from the list's own
- * rows (§3.6's third trap), and the two shipped adopters got that by giving
- * the whole PANEL a definite height. That is the wrong trade here: this is a
- * three-item pick inside a modal that interrupts a run, and a 92dvh panel
- * holding three rows would be mostly empty. The requirement is only that the
- * box be definite, so it is the `.pane` that states a height and the panel
- * stays content-sized around it.
+ * ## Two steps, on purpose
+ *
+ * Pressing a cell CHOOSES it and moves focus on — to the Send button, which
+ * then names the gift, or for Poké to the amount field first. The gift
+ * leaves the bag or purse, so one Enter on the wrong cell must not be the
+ * decision, and the button naming the gift is where a screen reader hears
+ * it read back before it is sent.
+ *
+ * ## Nothing is taken here
+ *
+ * The dialog sends through data.send and shows the answer in its status
+ * line (a polite live region). RescueThanksService takes the gift only
+ * after the server accepted it; on a refusal the dialog says so and the
+ * gift is still where it was. A bad gift (or one no longer owned) keeps the
+ * picker open for another choice; every other answer ends it with a Done
+ * button that takes focus, and closing hands focus back to whatever opened
+ * the dialog (the CDK's restore).
  */
 @Component({
     selector: 'app-rescue-reward-dialog',
@@ -49,208 +106,460 @@ export type RescueRewardResult = RescueRewardOption | null;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         PmdDialogFrameComponent,
-        PmdCursorListDirective,
-        PmdCursorRowDirective,
         PmdCursorRailComponent,
-        AutoScrollOverflowDirective,
+        PmdIconGridDirective,
+        Grid,
+        GridRow,
+        GridCell,
+        GridCellWidget,
+        ItemIconComponent,
     ],
     template: `
-        <app-pmd-dialog-frame label="Attach a thank-you reward" scroll="none">
-            <h2 class="title" pmdDialogHeader>Attach a thank-you?</h2>
-            <p class="hint" pmdDialogHeader>
-                Offer one item to whoever rescues you. It's set aside now — and returned to
-                storage if no rescue comes.
-            </p>
-
+        <app-pmd-dialog-frame [title]="t('story.rescue.thanks.title')" [subtitle]="subtitle" scroll="none">
             <div class="pane">
                 <ul
-                    class="rows"
-                    [appPmdCursorList]="data.options"
-                    pageSize="auto"
-                    #list="appPmdCursorList"
-                    ariaLabel="Items you can offer">
-                    @for (slot of list.window(); track slot.item.source + slot.item.itemKey) {
-                    @let opt = slot.item;
-                    <li class="row" [appPmdCursorRow]="slot">
-                        <span class="name" appAutoScrollLine>{{ opt.name }} <small>×{{ opt.count }}</small></span>
-                        <span class="source" appAutoScrollLine>{{ opt.source === 'run' ? 'satchel' : 'storage' }}</span>
-                        <button
-                            type="button"
-                            class="pmd-button action"
-                            [attr.aria-label]="'Offer one ' + opt.name"
-                            [attr.aria-current]="slot.active ? 'true' : null"
-                            [attr.tabindex]="slot.active ? 0 : -1"
-                            (pointerenter)="hoverRow($event, slot.index)"
-                            (focus)="list.pointTo(slot.index)"
-                            (click)="dialogRef.close(opt)">
-                            Offer
-                        </button>
+                    class="grid"
+                    ngGrid
+                    focusMode="roving"
+                    rowWrap="nowrap"
+                    colWrap="continuous"
+                    #grid="appPmdIconGrid"
+                    [appPmdIconGrid]="cells"
+                    [ariaLabel]="t('story.rescue.thanks.choices')">
+                    @for (row of grid.rows(); track row.index) {
+                    <li class="grid-row" ngGridRow [rowIndex]="row.index">
+                        @for (slot of row.cells; track slot.item.key) {
+                        @let cell = slot.item;
+                        <span class="cell" ngGridCell [colIndex]="slot.column">
+                            <button
+                                type="button"
+                                class="icon"
+                                ngGridCellWidget
+                                [class.pmd-cursor-active]="slot.active"
+                                [class.selected]="chosen() === cell.key"
+                                [attr.aria-pressed]="chosen() === cell.key"
+                                [attr.aria-label]="cellLabel(cell)"
+                                [attr.aria-disabled]="phase() === 'choosing' ? null : 'true'"
+                                (pointerenter)="grid.hover($event, slot.index)"
+                                (focus)="grid.pointTo(slot.index)"
+                                (click)="choose(cell)">
+                                @if (showsIcon(cell.itemId)) {
+                                <app-item-icon class="art" [itemId]="cell.itemId" (failed)="iconFailed(cell.itemId)" />
+                                } @else {
+                                <span class="art glyph" aria-hidden="true">?</span>
+                                }
+                                @if (cell.key !== poke) {
+                                <span class="count" aria-hidden="true">×{{ cell.count }}</span>
+                                }
+                            </button>
+                        </span>
+                        }
                     </li>
                     } @empty {
-                    <li class="row empty">Nothing to offer — the SOS goes out as-is.</li>
+                    <li class="grid-row" ngGridRow>
+                        <span class="cell empty" ngGridCell>{{ t('story.rescue.thanks.empty') }}</span>
+                    </li>
                     }
                 </ul>
-                <app-pmd-cursor-rail [list]="list" />
+                <app-pmd-cursor-rail [list]="grid" />
             </div>
 
-            <div class="info" role="note" pmdDialogFooter>{{ infoText() }}</div>
-            <button
-                type="button"
-                class="pmd-button close"
-                pmdDialogFooter
-                (click)="dialogRef.close(null)">
-                No reward — just send the SOS
-            </button>
+            <!-- ONE footer element, outside every control-flow block: content
+                 inside an if block cannot reach the frame's footer slot. -->
+            <div class="footer" pmdDialogFooter>
+                <p class="info">{{ infoText() }}</p>
+
+                @if (chosen() === poke && phase() === 'choosing') {
+                <label class="amount">
+                    <span>{{ t('story.rescue.thanks.amount-label', { max: maxPokeText }) }}</span>
+                    <input
+                        #amountInput
+                        type="number"
+                        inputmode="numeric"
+                        min="1"
+                        [max]="maxPoke"
+                        step="1"
+                        [value]="amount()"
+                        [attr.aria-invalid]="amountValid() ? null : 'true'"
+                        (input)="setAmount($event)"
+                        (keydown.enter)="send()" />
+                </label>
+                }
+
+                <p class="status" role="status">{{ status() }}</p>
+
+                <div class="actions">
+                    @if (phase() === 'done') {
+                    <button #doneButton type="button" class="pmd-button pmd-button--primary" (click)="close()">
+                        {{ t('story.rescue.thanks.done') }}
+                    </button>
+                    } @else {
+                    <!-- aria-disabled, never [disabled]: the button stays a
+                         stop in the walk, so whoever reaches it first hears
+                         what to do, and pressing it hands them back to the
+                         grid. -->
+                    <button
+                        #sendButton
+                        type="button"
+                        class="pmd-button pmd-button--primary send"
+                        [class.blocked]="!canSend()"
+                        [attr.aria-disabled]="canSend() ? null : 'true'"
+                        (click)="send()">
+                        {{ sendLabel() }}
+                    </button>
+                    <button
+                        type="button"
+                        class="pmd-button skip"
+                        [attr.aria-disabled]="phase() === 'sending' ? 'true' : null"
+                        (click)="skip()">
+                        {{ t('story.rescue.thanks.skip') }}
+                    </button>
+                    }
+                </div>
+            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 420px;
-                max-height: calc(80dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                width: 440px;
+                max-height: calc(86dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
+                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
             }
 
-            /* The list's box, stated here rather than on the panel. A
-               measured window cannot be derived from the rows it measures
-               (doc 29 §3.6) — that is circular and settles on one row — but
-               "definite" is all it needs, and a definite PANE keeps this
-               modal the size of the choice it interrupts a run to ask. The
-               dvh cap is the short-viewport half: on a landscape phone the
-               220px would be most of the screen. */
+            /* The grid's box, stated here rather than on the panel: a
+               measured window cannot be derived from the cells it measures
+               (doc 29 §3.6), and a definite pane keeps this modal the size
+               of the choice. The dvh cap is the landscape-phone half. */
             .pane {
                 display: flex;
                 flex-direction: column;
-                height: calc(220px * var(--ui-font-scale, 1));
-                max-height: calc(45dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(150px * var(--ui-font-scale, 1));
+                max-height: calc(36dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            .title {
-                margin: 0 0 4px;
-                font-size: calc(18px * var(--ui-font-scale, 1));
-            }
-
-            .hint {
-                margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                opacity: 0.7;
-            }
-
-            .rows {
+            /* No flex or overflow: the directive host-binds them. */
+            .grid {
                 list-style: none;
                 margin: 0;
                 padding: 0;
-                /* No scroller and no flex of its own: the directive
-                   host-binds overflow: hidden plus flex: 1 1 0 and renders
-                   exactly the rows that fit. */
+                display: flex;
+                flex-direction: column;
+                row-gap: var(--pmd-icon-gap);
             }
 
-            /* Uniform by arithmetic, never by a clip (doc 29 §6.1):
+            .grid-row {
+                display: flex;
+                flex-wrap: nowrap;
+                column-gap: var(--pmd-icon-gap);
+                flex: 0 0 auto;
+            }
 
-                 button  11 x 1 + 12 padding + 2 border = 25
-                 row     25 + 6 padding + 2 border      = 33
-                 stride  33 + 2 margin                  = 35 */
-            .row {
+            /* A FIXED box, so the column count is measurable. Padding 0: the
+               cell delegates its tab stop and the ring belongs to the button. */
+            .cell {
+                display: block;
+                flex: 0 0 auto;
+                box-sizing: border-box;
+                width: var(--pmd-icon-cell);
+                height: var(--pmd-icon-cell);
+                padding: 0;
+            }
+
+            .cell.empty {
+                width: auto;
+                height: auto;
+                flex: 1 1 auto;
+                padding: var(--pmd-ring-clearance);
+                color: rgba(255, 255, 255, 0.75);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            /* 44 authored px against the 24 CSS-px minimum of 2.5.8. */
+            .icon {
+                position: relative;
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                justify-content: center;
                 box-sizing: border-box;
-                min-height: calc(33px * var(--ui-font-scale, 1));
+                width: 100%;
+                height: 100%;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
                 border-radius: 4px;
-                padding: 3px 8px;
-                margin-bottom: 2px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: white;
+                font-family: inherit;
+                cursor: pointer;
             }
 
-            .row.pmd-cursor-active {
-                background: rgba(128, 216, 255, 0.18);
-                border-color: rgba(128, 216, 255, 0.5);
+            .icon:hover {
+                background: rgba(255, 255, 255, 0.18);
             }
 
-            .name {
-                flex: 1;
-                /* A flex item's automatic minimum is min-content, which is
-                   wide enough for the whole unbroken name — without this the
-                   name never overflows at all and the ROW grows instead,
-                   which is the one thing a measured window cannot survive. */
-                min-width: 0;
+            .icon.pmd-cursor-active {
+                background: rgba(128, 216, 255, 0.22);
+                border-color: rgba(128, 216, 255, 0.65);
             }
 
-            /* One line each: a wrapped line is a taller row, and one taller
-               row desynchronises the measured window from what it measured.
-               Panned rather than ellipsed — appAutoScrollLine owns the
-               overflow of both, because the item name IS the choice here. */
-            .name,
-            .source {
-                white-space: nowrap;
+            /* After the cursor rule, so a cell that is both reads as chosen;
+               the Send button says it in words. */
+            .icon.selected {
+                border: 2px solid var(--pmd-gold-bright);
+                background: rgba(255, 213, 79, 0.16);
+            }
+
+            .art {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+            }
+
+            .art.glyph {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
 
-            .source {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                color: var(--pmd-info);
+            .count {
+                position: absolute;
+                right: 2px;
+                bottom: 1px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1;
+                text-shadow: 0 0 2px black;
             }
 
-            .action {
+            .footer {
+                display: flex;
+                flex-direction: column;
+            }
+
+            .info,
+            .status {
+                margin: 6px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                /* Stated: screen space re-resolves AND re-rounds 'normal' at
-                   every used font size (ui-scale.config.ts). */
-                line-height: 1;
-                padding: 6px 10px;
-            }
-
-            .row.empty {
-                justify-content: flex-start;
-                opacity: 0.75;
+                line-height: 1.35;
             }
 
             .info {
-                flex: 0 0 auto;
-                height: calc(3 * 1.35 * 11px * var(--ui-font-scale, 1) + 6px);
-                overflow: hidden;
-                margin-top: 6px;
-                padding-top: 4px;
-                border-top: 1px solid rgba(255, 255, 255, 0.25);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 1.35;
+                min-height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
                 opacity: 0.85;
             }
 
-            .close {
+            .status {
+                color: var(--pmd-info);
+            }
+
+            .status:empty {
+                display: none;
+            }
+
+            .amount {
+                display: flex;
+                align-items: center;
+                gap: 8px;
                 margin-top: 6px;
-                align-self: flex-end;
-                padding: 6px 14px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .amount input {
+                width: 7em;
+                font: inherit;
+                padding: var(--pmd-ring-clearance);
+            }
+
+            .amount input[aria-invalid='true'] {
+                outline: 2px solid var(--pmd-warn);
+            }
+
+            .actions {
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+                margin-top: 8px;
+            }
+
+            .actions .pmd-button {
+                padding: 8px 14px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .send.blocked {
+                opacity: 0.6;
+                cursor: default;
             }
         `,
     ],
 })
 export class RescueRewardDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<RescueRewardResult>>(DialogRef);
+    private readonly dialogRef = inject<DialogRef<RescueRewardResult>>(DialogRef);
     protected readonly data = inject<RescueRewardData>(DIALOG_DATA);
+    private readonly trans = inject(TranslationService);
+    private readonly injector = inject(Injector);
 
-    private readonly list = viewChild(PmdCursorListDirective);
+    private readonly grid = viewChild<PmdIconGridDirective<GiftCell>>('grid');
+    private readonly sendButton = viewChild<ElementRef<HTMLButtonElement>>('sendButton');
+    private readonly doneButton = viewChild<ElementRef<HTMLButtonElement>>('doneButton');
+    private readonly amountInput = viewChild<ElementRef<HTMLInputElement>>('amountInput');
 
-    /**
-     * What the CURSOR is on, not what the mouse last touched. The old
-     * `hovered` signal only a pointer could move meant a player arrowing
-     * through the offers never saw this pane change — the same defect doc 29
-     * §7 filed against the shop.
-     */
-    protected readonly infoText = computed(() => {
-        const options = this.data.options;
-        if (options.length === 0) return '';
-        const index = Math.min(this.list()?.cursor() ?? 0, options.length - 1);
-        return describeItem(options[index].itemKey);
+    protected readonly poke = POKE;
+    protected readonly maxPoke = Math.max(0, Math.min(this.data.pokeCap, Math.floor(this.data.money)));
+    protected readonly maxPokeText = String(this.maxPoke);
+
+    protected readonly subtitle = this.data.rescuerName
+        ? this.t('story.rescue.thanks.subtitle-named', { name: this.data.rescuerName })
+        : this.t('story.rescue.thanks.subtitle');
+
+    /** Poké first (when there is any to give), then the bag in its own order. */
+    protected readonly cells: GiftCell[] = [
+        ...(this.maxPoke >= 1
+            ? [{ key: POKE, itemId: POKE_ITEM_ID, name: this.t('story.rescue.thanks.poke-cell'), count: this.data.money }]
+            : []),
+        ...this.data.options.map(option => ({ key: option.itemId, ...option })),
+    ];
+
+    protected readonly chosen = signal<string | null>(null);
+    protected readonly amount = signal(Math.min(this.maxPoke, 100));
+    protected readonly phase = signal<'choosing' | 'sending' | 'done'>('choosing');
+    protected readonly status = signal('');
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected readonly amountValid = computed(() => {
+        const amount = this.amount();
+        return Number.isInteger(amount) && amount >= 1 && amount <= this.maxPoke;
     });
 
-    /**
-     * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4). A phantom
-     * preview before the tap's own activation is the double-fire that gate
-     * exists to stop.
-     */
-    protected hoverRow(event: PointerEvent, index: number): void {
-        if (event.pointerType !== 'mouse') return;
-        this.list()?.pointTo(index);
+    protected readonly canSend = computed(() => {
+        if (this.phase() !== 'choosing') return false;
+        const chosen = this.chosen();
+        if (!chosen) return false;
+        return chosen !== POKE || this.amountValid();
+    });
+
+    protected readonly sendLabel = computed(() => {
+        if (this.phase() === 'sending') return this.t('story.rescue.thanks.sending');
+        const cell = this.chosenCell();
+        if (!cell) return this.t('story.rescue.thanks.prompt');
+        return cell.key === POKE
+            ? this.t('story.rescue.thanks.send-poke', { amount: String(this.amount()) })
+            : this.t('story.rescue.thanks.send-item', { item: cell.name });
+    });
+
+    /** What the CURSOR is on, so arrowing through the gifts reads them out. */
+    protected readonly infoText = computed(() => {
+        if (this.cells.length === 0) return '';
+        const index = Math.min(this.grid()?.cursor() ?? 0, this.cells.length - 1);
+        const cell = this.cells[index];
+        return cell.key === POKE
+            ? this.t('story.rescue.thanks.poke-info', { max: String(this.maxPoke) })
+            : describeItem(cell.itemId);
+    });
+
+    private readonly chosenCell = computed(() => this.cells.find(cell => cell.key === this.chosen()) ?? null);
+
+    protected cellLabel(cell: GiftCell): string {
+        return cell.key === POKE
+            ? this.t('story.rescue.thanks.poke-label', { money: String(cell.count) })
+            : this.t('story.rescue.thanks.item-label', { item: cell.name, count: String(cell.count) });
+    }
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
+    }
+
+    /** Choose a cell and move focus on to what comes next. */
+    protected choose(cell: GiftCell): void {
+        if (this.phase() !== 'choosing') return;
+        this.chosen.set(cell.key);
+        this.status.set('');
+        afterNextRender(
+            () => {
+                const amount = this.amountInput()?.nativeElement;
+                if (cell.key === POKE && amount) {
+                    amount.focus();
+                    amount.select();
+                    return;
+                }
+                this.sendButton()?.nativeElement.focus();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    protected setAmount(event: Event): void {
+        const value = Number((event.target as HTMLInputElement).value);
+        this.amount.set(Number.isFinite(value) ? Math.floor(value) : 0);
+        this.status.set(this.amountValid() ? '' : this.t('story.rescue.thanks.amount-invalid', { max: String(this.maxPoke) }));
+    }
+
+    protected async send(): Promise<void> {
+        if (this.phase() !== 'choosing') return;
+        const cell = this.chosenCell();
+        if (!cell) {
+            // Nothing chosen yet: back to the gifts rather than a dead press
+            this.grid()?.focusCursor();
+            return;
+        }
+        if (!this.canSend()) {
+            this.amountInput()?.nativeElement.focus();
+            return;
+        }
+        const gift: RescueThanksGift =
+            cell.key === POKE ? { kind: 'poke', amount: this.amount() } : { kind: 'item', itemId: cell.itemId };
+        this.phase.set('sending');
+        this.status.set(this.t('story.rescue.thanks.sending'));
+        const outcome = await this.data.send(gift);
+        if (outcome.kind === 'sent') {
+            this.finish(this.t('story.rescue.thanks.sent', { gift: this.giftName(gift, cell) }), 'sent');
+            return;
+        }
+        const message = this.t(OUTCOME_KEYS[outcome.kind === 'refused' ? outcome.code : outcome.kind]);
+        if (outcome.kind === 'not-owned' || (outcome.kind === 'refused' && outcome.code === 'bad-gift')) {
+            // The gift is still theirs and another may go: back to the grid
+            this.phase.set('choosing');
+            this.chosen.set(null);
+            this.status.set(message);
+            afterNextRender(() => this.grid()?.focusCursor(), { injector: this.injector });
+            return;
+        }
+        this.finish(message, 'skipped');
+    }
+
+    protected skip(): void {
+        if (this.phase() === 'sending') return;
+        this.dialogRef.close('skipped');
+    }
+
+    protected close(): void {
+        this.dialogRef.close(this.result);
+    }
+
+    private result: RescueRewardResult = 'skipped';
+
+    private finish(message: string, result: RescueRewardResult): void {
+        this.result = result;
+        this.phase.set('done');
+        this.status.set(message);
+        afterNextRender(() => this.doneButton()?.nativeElement.focus(), { injector: this.injector });
+    }
+
+    private giftName(gift: RescueThanksGift, cell: GiftCell): string {
+        return gift.kind === 'poke' ? this.t('story.rescue.thanks.poke', { amount: String(gift.amount) }) : cell.name;
+    }
+
+    /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
+    protected t(key: string, params?: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
     }
 }
