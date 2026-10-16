@@ -1,0 +1,161 @@
+# Scripts
+
+Command-line tools for the game's content, assets and checks, grouped by
+kind. Run everything from `apps/pmd-online/`. Where a `package.json` script
+runs a file, the table names it (`pnpm run <name>`); a dash means you run
+the file directly, with the command shown or in the file's header comment.
+Every script's header says what it reads, what it writes and why it exists.
+
+Most TypeScript here runs on `node --experimental-strip-types` (or
+`--experimental-transform-types`) with
+[`ts-extension-resolver.mjs`](ts-extension-resolver.mjs) as the loader, so it
+can import app source directly. The `package.json` scripts already pass both.
+[`tsconfig.json`](tsconfig.json) is the project `pnpm run typecheck` checks
+this folder with.
+
+## Generators
+
+They write committed files: `*.generated.ts` tables, fixtures that specs
+read, or registry blocks. A generator with a `--check` mode fails when its
+committed output is out of date instead of rewriting it.
+
+| File | `pnpm run` | Writes |
+|---|---|---|
+| [`generate-spawn-tables.ts`](generate-spawn-tables.ts) | `generate:spawn-tables` | Each dungeon's weighted species pool (doc 02 §5) |
+| [`generate-fishing-pools.ts`](generate-fishing-pools.ts) | `generate:fishing-pools` | The pond's fishing pools by tier (doc 27) |
+| [`generate-mega-stones.ts`](generate-mega-stones.ts) | `generate:mega-stones` | One held item per Mega Stone, inlined into the item registry |
+| [`generate-move-data.ts`](generate-move-data.ts) | `generate:move-data` | Explorers of Sky move PP, accuracy and descriptions |
+| [`generate-recruit-data.ts`](generate-recruit-data.ts) | `generate:recruit-data` | Explorers of Sky recruit rates |
+| [`generate-iq-data.ts`](generate-iq-data.ts) | `generate:iq-data` | Explorers of Sky IQ skills and groups |
+| [`generate-learnset-data.ts`](generate-learnset-data.ts) | `generate:learnset-data` | Explorers of Sky level-up learnsets |
+| [`generate-evolution-data.ts`](generate-evolution-data.ts) | `generate:evolution-data` | Explorers of Sky evolution methods |
+| [`faq-source.ts`](faq-source.ts) | — | Not a generator: where the Explorers of Sky generators (spawn tables, moves, recruit rates, IQ, learnsets, evolutions) find their guides, which are not in the repository ([`docs/faq/README.md`](../docs/faq/README.md)) |
+| [`generate-evolution-edges.ts`](generate-evolution-edges.ts) | `generate:evolution-edges`; `--check` is `validate:evolution-edges` | The evolution edges the Guild Register accepts (doc 28) |
+| [`generate-market-items.ts`](generate-market-items.ts) | `generate:market-items`; `--check` is `validate:market-items` | The Trade Post's item table in `@singularity/pmd-contracts` (doc 24 §4.1) |
+| [`generate-credits.ts`](generate-credits.ts) | `generate:credits`; `--check` is `validate:credits` | The Settings → Credits table |
+| [`generate-asset-attribution.ts`](generate-asset-attribution.ts) | `generate:asset-attribution` | The attribution records in `public/asset-attribution/`, read-only against the CDN; helpers in [`assets/`](assets/) |
+| [`generate-save-schema-fixture.ts`](generate-save-schema-fixture.ts) | `generate:save-schema-fixture` | The save-migration spec's fixture; run after any `database.schema.ts` change |
+| [`generate-zone-registry.ts`](generate-zone-registry.ts) | `generate:zone-registry <manifest>` (accepts `--check`) | The zone registry table and its frozen input manifest |
+| [`beatmap.py`](beatmap.py) | `generate:beatmap` | Rhythm-minigame charts from the song's audio ([`README-beatmap.md`](README-beatmap.md)) |
+| [`emit-map-obstacles.ts`](emit-map-obstacles.ts) | `emit:map-obstacles <map>` | An outdoor map's collision fixture, for `station-reach.ts` |
+| [`emit-sheet-manifest.ts`](emit-sheet-manifest.ts) | `emit:objects-manifest`, `emit:icon-manifest` | A frozen copy of a CDN sheet manifest, for offline specs |
+| [`emit-sprite-frames.ts`](emit-sprite-frames.ts) | `emit:sprite-frames` | Every roster sprite's frame size, for the walker body |
+| [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) | `sync:sprite-coverage` | `sprite-coverage.ts` from what the CDN actually serves |
+| [`author-zone-collision.ts`](author-zone-collision.ts) | `author:zone-collision <slug> …` | A zone map's collision from a walkable mask |
+| [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
+| [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
+| [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |
+| [`splitSprites/`](splitSprites/) | — | Legacy character-sheet splitter ([`docs/sprite-asset-authoring.md`](../docs/sprite-asset-authoring.md)); needs Pillow and TexturePacker |
+
+## Validators
+
+They change nothing and exit non-zero on a problem. `pnpm run
+validate:content` runs the content set together (the dungeon registry, item
+textures, story keys, and the market-item and evolution-edge `--check`s).
+Several of them HEAD-check the live CDN, so they need the network.
+
+| File | `pnpm run` | Checks |
+|---|---|---|
+| [`validate-dungeon-registry.ts`](validate-dungeon-registry.ts) | `validate:content` | The 104-dungeon registry, its bosses and spawn tables, and every tileset on the CDN (doc 02 §7) |
+| [`validate-story-keys.ts`](validate-story-keys.ts) | `validate:story-keys`, `validate:content` | Every `story.*`, `dungeon.log.*` and `transfer.*` key used in code exists in `en.json` |
+| [`verify-spritecollab-bytes.ts`](verify-spritecollab-bytes.ts) | `verify:spritecollab-bytes` | The served sprites and portraits, byte for byte, against SpriteCollab |
+| [`patch-notes/validate.mjs`](patch-notes/validate.mjs) | `validate:patch-notes` | `docs/patch-notes/` before anything is published from it, through the reader in [`patch-notes/notes.mjs`](patch-notes/notes.mjs) that the publish script shares |
+| [`patch-notes/publish-backfill.mjs`](patch-notes/publish-backfill.mjs) | — | Not a check: the owner's one-off publish of the backfilled notes as tags and GitHub Releases, with their own `gh` login |
+
+## Audits
+
+Reports, not gates: each one prints (or writes) what it found, for a person
+to act on.
+
+| File | `pnpm run` | Reports |
+|---|---|---|
+| [`audit-item-assets.ts`](audit-item-assets.ts) | `audit:items` (also in `validate:content`) | Every item, dish, badge and object texture the registries name, HEAD-checked on the CDN |
+| [`audit-sprite-coverage.ts`](audit-sprite-coverage.ts) | `audit:sprites` | Dex numbers with no sprite manifest on the CDN |
+| [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
+| [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
+| [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
+| [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |
+| [`audit-rank-badges.ts`](audit-rank-badges.ts) | `audit:rank-badges` | Whether the CDN carries art for every team rank badge |
+| [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7) |
+| [`score-redraw-candidates.ts`](score-redraw-candidates.ts) | `score:redraw-candidates` | Scores a furniture redraw batch's candidates before the pick |
+
+## Measurements (`measure-*`)
+
+Numbers for a before/after comparison, printed rather than asserted in a
+spec. All but `measure-sprite-load.ts`, which downloads from the live CDN,
+run offline.
+
+| File | `pnpm run` | Measures |
+|---|---|---|
+| [`measure-sprite-load.ts`](measure-sprite-load.ts) | `measure:sprite-load` | The bytes each sprite animation set costs, downloaded from the live CDN |
+| [`measure-camera-jitter.ts`](measure-camera-jitter.ts) | `measure:camera-jitter` | Camera render jitter, replayed from Phaser's own arithmetic |
+| [`measure-kitchen.ts`](measure-kitchen.ts) | `measure:kitchen` | The café's tick cost and wire bytes (doc 45 §3.2, §3.7) |
+| [`measure-secondary-terrain.ts`](measure-secondary-terrain.ts) | — | Secondary terrain (water, lava and the like) and its shoreline on 24 fixed-seed floors at four dungeon levels. It imports app code a plain loader cannot resolve, so bundle it first: `node -e "const r=require('node:module').createRequire(require.resolve('@angular/build/package.json')); r('esbuild').buildSync({entryPoints:['scripts/measure-secondary-terrain.ts'],bundle:true,platform:'node',outfile:'/tmp/pmd-terrain-measure.cjs'});"`, then `node /tmp/pmd-terrain-measure.cjs` |
+
+## Browser probes and captures (`probe-*`, `capture-*`, `mp-*`)
+
+Playwright scripts that drive the real game in headless Chromium, for what a
+unit spec cannot see: real layout, focus order, real WebRTC links, real
+frames. **They need a running app.** Serve a build (or `pnpm run dev`, on
+port 4201) and pass its URL as the first argument; the defaults in the
+headers (ports 4373 and 4374) are what their authors served on. None of them
+is part of the e2e suite, and none is in `package.json` unless named below.
+
+| File | Probes or captures |
+|---|---|
+| [`probe-dialog-rows.cjs`](probe-dialog-rows.cjs) | How many list rows each dialog really shows, per viewport |
+| [`probe-gate-row-clip.cjs`](probe-gate-row-clip.cjs) | The dungeon gate's rows and focus ring at two font scales |
+| [`probe-home-editor.cjs`](probe-home-editor.cjs) | The home editor's palette pane: visible rows and sideways overflow |
+| [`probe-hover-detail.cjs`](probe-hover-detail.cjs) | Where the storage grid's hover card lands |
+| [`probe-list-keys.cjs`](probe-list-keys.cjs) | A keyboard-only walk of every retro-list chooser (doc 29 §7b) |
+| [`probe-register-keys.cjs`](probe-register-keys.cjs) | A keyboard-only walk of the Team & Guild Register |
+| [`probe-placeholder-ledger.cjs`](probe-placeholder-ledger.cjs) | The F3 asset gallery's placeholder tab |
+| [`capture-home-3d-perspective.cjs`](capture-home-3d-perspective.cjs) | Every standing furniture piece in the 3D editor, at both camera pitches |
+| [`capture-home-editor.cjs`](capture-home-editor.cjs) | The home editor in 2D and 3D, desktop and phone |
+| [`capture-home-yard.cjs`](capture-home-yard.cjs) | The home yard at noon and at night, in 2D and 3D |
+| [`capture-house-v2.cjs`](capture-house-v2.cjs) | The V2 house on the Luminous Spring camp, before and after, by day and by night |
+| [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |
+| [`mp-two-clients.mjs`](mp-two-clients.mjs) | Two real clients in one party, side by side, with an optional desync watcher; needs `pnpm run dev` |
+| [`mp-restaurant.mjs`](mp-restaurant.mjs) (`pnpm run probe:mp-restaurant`) | The café over a real WebRTC link, two clients and a two-day run |
+
+`pnpm run probe:signaling` runs a related probe that lives with its audit,
+[`docs/audit/probe-signaling-relays.mjs`](../docs/audit/probe-signaling-relays.mjs).
+
+## Title film (`title-film/`, `title-capture/`)
+
+The title screen's intro video, trailer and wordmark. Neither has a
+`package.json` script, and neither commits its output.
+
+- [`title-capture/`](title-capture/README.md) films the gameplay clips from
+  the built game on a stepped clock: `node scripts/title-capture/capture.mjs
+  <beat …>`.
+- [`title-film/`](title-film/README.md) is the motion-graphics composition
+  that frames those clips and renders the film: `node
+  scripts/title-film/render.mjs <cut>`.
+
+Their READMEs have the end-to-end steps; they need Playwright and ffmpeg.
+
+## Phaser parity (`phaser-parity/`)
+
+Frames from the built game on a frozen clock, compared pixel by pixel
+against the Phaser 3 reference set in
+[`docs/reference/phaser3/`](../docs/reference/phaser3/README.md) (doc 47
+P4-1). No `package.json` script.
+
+| File | Job |
+|---|---|
+| [`phaser-parity/capture.mjs`](phaser-parity/capture.mjs) | One PNG per scene per device pixel ratio: `node scripts/phaser-parity/capture.mjs [--only …] [--dpr …] [--out …]` |
+| [`phaser-parity/diff.mjs`](phaser-parity/diff.mjs) | Diffs a capture against the reference: `node scripts/phaser-parity/diff.mjs <candidate-dir>` |
+| [`phaser-parity/compare.mjs`](phaser-parity/compare.mjs) | The pixel comparison both of them use |
+| [`phaser-parity/determinism.js`](phaser-parity/determinism.js) | The page-side script that makes two captures of a frame identical |
+
+## Tests of the scripts themselves
+
+| File | Run by |
+|---|---|
+| [`library-resolution.test.mjs`](library-resolution.test.mjs) | `test:library-resolution` (also the first step of `pnpm run test`) |
+| [`author-zone-collision.spec.ts`](author-zone-collision.spec.ts) | `test:dir scripts` |
+| [`assets/*.spec.ts`](assets/) | `test:asset-attribution`, and `test:dir scripts` |
+| [`patch-notes/patch-notes.test.mjs`](patch-notes/patch-notes.test.mjs) | `test:patch-notes` |
+| [`playwright-ci-policy.test.mjs`](playwright-ci-policy.test.mjs) | — (`node --test scripts/playwright-ci-policy.test.mjs`) |
+| [`beatmap_test.py`](beatmap_test.py) | — (`python3 -m unittest discover -s scripts -p beatmap_test.py`; needs numpy) |
