@@ -122,8 +122,10 @@ describe('the lake and shore homes stand on what their paintings show (#2613)', 
 
         it('authors the home points, one road east, and a pond on painted water', () => {
             expect(map.stations.map(point => point.name).sort()).toEqual(['house', 'pond', 'sign', 'spawn']);
-            expect([...map.exits.keys()]).toEqual(['hub']);
+            // A zone visit leaves by `square`; it is the home's road, rect for rect.
+            expect([...map.exits.keys()].sort()).toEqual(['hub', 'square']);
             const exit = map.exits.get('hub')!;
+            expect(map.exits.get('square')).toEqual(exit);
             expect(spawn.x + 8, 'the arrival stands west of the road').toBeLessThan(exit.x);
             expect(station(zone.slug, 'pond')).toEqual(zone.water[0]);
         });

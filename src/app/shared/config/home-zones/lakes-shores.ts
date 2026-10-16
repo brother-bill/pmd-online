@@ -9,8 +9,8 @@ import type { HomeZoneBatch } from './home-zone-row';
  */
 export const LAKES_SHORES = {
     offered: [
-        { id: 'shallow-beach', water: true, spawn: { x: 528, y: 116 }, width: 552, height: 288 },
-        { id: 'ice-floe-beach', water: true, spawn: { x: 336, y: 84 }, width: 425, height: 288 },
+        { id: 'shallow-beach', water: true, spawn: { x: 532, y: 148 }, width: 552, height: 288 },
+        { id: 'ice-floe-beach', water: true, spawn: { x: 336, y: 76 }, width: 425, height: 288 },
     ],
     pending: [
         'waterfall-lake',

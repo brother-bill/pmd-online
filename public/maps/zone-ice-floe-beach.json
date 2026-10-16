@@ -412,7 +412,7 @@
           "name": "spawn",
           "type": "",
           "x": 336,
-          "y": 84,
+          "y": 76,
           "point": true,
           "rotation": 0,
           "visible": true
@@ -464,10 +464,21 @@
           "height": 24,
           "rotation": 0,
           "visible": true
+        },
+        {
+          "id": 250,
+          "name": "square",
+          "type": "",
+          "x": 352,
+          "y": 72,
+          "width": 8,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
         }
       ]
     }
   ],
-  "nextobjectid": 250,
+  "nextobjectid": 251,
   "nextlayerid": 5
 }
