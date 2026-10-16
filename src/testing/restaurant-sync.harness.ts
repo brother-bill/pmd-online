@@ -1,3 +1,4 @@
+import { mulberry32 } from '@singularity/pmd-contracts';
 import type { KitchenMessage, KitchenTransport } from '../app/core/services/restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../app/core/services/restaurant/kitchen-transport';
 import type { KitchenSessionOptions } from '../app/core/services/restaurant/restaurant-session';
@@ -19,17 +20,6 @@ import type { CkFramePayload, KitchenDir } from '../app/shared/lib/kitchen/kitch
  * Trystero, only `KitchenTransport`, so the sync spec fakes at that seam and
  * spends its time on the protocol rather than on DI.
  */
-
-export function mulberry32(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 
 export interface FakeRoomOptions {
     seed: number;

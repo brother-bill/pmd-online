@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { clamp } from '../util/clamp';
 
 /**
  * Sparring rulesets (design doc 25 §6) — pure data, no Angular/Phaser, JSON
@@ -83,9 +84,10 @@ export function seatRangeForMode(mode: DojoMode): { min: number; max: number } {
     return { min: 2, max: BALANCE.dojoMaxSeats };
 }
 
-function clamp(value: number, min: number, max: number, fallback: number): number {
+/** Rounded, then held inside `[min, max]`; a non-finite value takes `fallback`. */
+function clampWhole(value: number, min: number, max: number, fallback: number): number {
     if (!Number.isFinite(value)) return fallback;
-    return Math.max(min, Math.min(max, Math.round(value)));
+    return clamp(Math.round(value), min, max);
 }
 
 /**
@@ -103,14 +105,14 @@ export function normalizeRuleset(input?: Partial<DojoRuleset> | null): DojoRules
     const turnLimit =
         rawTurnLimit === 0
             ? 0
-            : clamp(
+            : clampWhole(
                   rawTurnLimit ?? DOJO_DEFAULT_RULESET.turnLimit,
                   BALANCE.dojoTurnLimitMin,
                   BALANCE.dojoTurnLimitMax,
                   DOJO_DEFAULT_RULESET.turnLimit,
               );
     // Even best-of values can draw a series — round up to the next odd
-    const bestOfRaw = clamp(
+    const bestOfRaw = clampWhole(
         input?.bestOf ?? DOJO_DEFAULT_RULESET.bestOf,
         1,
         BALANCE.dojoBestOfMax,
@@ -122,7 +124,7 @@ export function normalizeRuleset(input?: Partial<DojoRuleset> | null): DojoRules
         // the flag (or drops it) is a SYNCED match, which is the safer
         // reading of a missing term.
         levelSync: input?.levelSync !== false,
-        levelCap: clamp(
+        levelCap: clampWhole(
             input?.levelCap ?? DOJO_DEFAULT_RULESET.levelCap,
             BALANCE.dojoLevelCapMin,
             BALANCE.dojoLevelCapMax,

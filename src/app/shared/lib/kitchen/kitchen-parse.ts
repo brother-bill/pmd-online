@@ -53,6 +53,7 @@ import type {
 } from './kitchen-protocol';
 import type { StrokeDir, StrokeState } from './kitchen-work';
 import { STROKE_GAP_MAX, STROKE_QUARTERS } from './kitchen-work';
+import { isRecord } from '../util/is-record';
 
 /**
  * The café's parse gate (doc 45 §3.3) — `multiplayer/parse.ts`'s rules, for
@@ -111,9 +112,6 @@ const MAX_VESSELS = 16;
 const MAX_NAME_CHARS = 64;
 
 // ─── primitives ───
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function int(value: unknown, min: number, max: number): number | null {
     return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
