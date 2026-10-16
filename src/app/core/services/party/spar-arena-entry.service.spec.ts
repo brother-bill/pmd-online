@@ -19,7 +19,7 @@ import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-rules
 import { emptyDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import { resetGameplayRng } from '../../../shared/lib/dungeon/rng';
-import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../registry/registry.service';
+import { RegistryService } from '../registry/registry.service';
 import { SaveService } from '../save/save.service';
 import { SealAccount, sealLeader, sealServer } from '../../../../testing/dojo-seal.fixture';
 import type { SealServer } from '../../../../testing/dojo-seal.fixture';
@@ -58,9 +58,9 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         { provide: RegistryService, useValue: {
             sealMaterial: self.sealMaterial,
             attestationPayload: self.attestationPayload,
+            attestationPublicKey: () => SERVER.publicKey,
         } },
         { provide: SaveService, useValue: { getLeader: self.getLeader } },
-        { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: SERVER.publicKey },
         { provide: PartySessionService, useValue: session },
         { provide: SparBettingService, useValue: {
             active: () => true,
