@@ -14,6 +14,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
 
 /**
  * Friend plots (design doc 22 §6.4, ticket #2018): the three slots beside a
@@ -32,6 +33,19 @@ import { CrashReportService } from '../crash-report/crash-report.service';
  * `home.service.ts` is deliberately untouched: the home snapshot and the
  * directory are its subject, and plots are a separate set of routes.
  */
+
+/**
+ * The slot view a sign was entered into (doc 22 §6.4, option A): which slot,
+ * the ground it draws, and the plot visit operation it belongs to — the plot
+ * and the room are two scenes, so the hand-off between them lives here.
+ */
+export interface FriendLotView {
+    slot: number;
+    room: RoomLayout;
+    /** Sold: the holder's lot. Unsold: the show home, house and all. */
+    sold: boolean;
+    operation: number;
+}
 
 /** The deed list, one row per deed this account holds. */
 export type MyDeed = MyDeedsResponse['deeds'][number];
@@ -87,6 +101,8 @@ export class FriendPlotsService {
     readonly deedsFailure = computed(() => this.visible().failure);
     /** Targets with a write in flight (`slot:<host>:<n>`), so a button can say "busy". */
     readonly busy = signal<readonly string[]>([]);
+    /** The slot view on screen, or the one just left; the plot scene clears it on return. */
+    readonly lot = signal<FriendLotView | null>(null);
 
     private readonly actions = new Map<string, Promise<FriendPlotsActionResult>>();
     private deedsVersion = 0;

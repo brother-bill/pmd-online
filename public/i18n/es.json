@@ -2937,7 +2937,8 @@
                     "owner-decorate-on": "{{team}} te ha dado permiso para decorar.",
                     "owner-decorate-off": "{{team}} todavía no te ha dado permiso para decorar.",
                     "neighbour": "{{team}} tiene la escritura de esta parcela.",
-                    "prompt": "Leer el letrero",
+                    "tour": "Visitar la casa de muestra",
+                    "look": "Echar un vistazo",
                     "close": "Cerrar"
                 },
                 "buy": {

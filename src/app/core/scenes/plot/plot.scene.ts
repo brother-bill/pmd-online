@@ -168,9 +168,11 @@ import type {
 import { friendCardName } from '../../../shared/components/dialog/friend-action/friend-action.component';
 import {
     FRIEND_PLOT_SLOTS,
+    friendLotRoom,
     friendPlotKey,
+    friendPlotSigns,
     friendPlotSlotOf,
-    friendPlotSlotOfStation,
+    showHouseFor,
 } from '../../../shared/config/friend-plots';
 import type { FriendPlotKey } from '../../../shared/config/friend-plots';
 
@@ -276,8 +278,9 @@ function residentFromSnap(
  * entirely (2026-10-13) and gave the same shop to Sudowoodo on the square
  * (`square-stations.ts`, `wareshop`), so the yard has its cells back.
  *
- * `plot-<n>` are the friend-plot signs (doc 22 §6.4, ticket #2018), off the
- * same layer's `plot_<n>` points (`friend-plots.ts`).
+ * `plot-<n>` are the friend-plot signs (doc 22 §6.4, ticket #2018). They are
+ * not on the maps: `friend-plots.ts` holds each terrain's three, picked
+ * against the shipped collision and held to it by `friend-plot-reach.spec.ts`.
  */
 type PlotAnchorKey = 'door' | 'sign' | 'pond' | FriendPlotKey;
 
@@ -832,11 +835,10 @@ export class PlotScene extends DistrictScene {
             if (station.name === 'house') this.anchors.door = point;
             else if (station.name === 'sign') this.anchors.sign = point;
             else if (station.name === 'pond' && this.terrain.water) this.anchors.pond = point;
-            else {
-                const slot = friendPlotSlotOfStation(station.name);
-                if (slot !== null) this.anchors[friendPlotKey(slot)] = point;
-            }
         }
+        friendPlotSigns(this.terrain.id).forEach((point, slot) => {
+            this.anchors[friendPlotKey(slot)] = { ...point };
+        });
         for (const required of ['door', 'sign'] as const) {
             if (this.anchors[required]) continue;
             console.warn(
@@ -966,8 +968,13 @@ export class PlotScene extends DistrictScene {
         this.refreshYardGeometry();
 
         if (this.arrivedFrom === 'room') {
+            // Out of a slot's view, the walker is back at that slot's sign.
+            const lot = this.friendPlots.lot();
+            this.friendPlots.lot.set(null);
+            const back = lot ? this.anchors[friendPlotKey(lot.slot)] : undefined;
             const door = this.doorPoint();
-            this.placeLeader(door.x, door.y + CELL_PX);
+            if (back) this.placeLeader(back.x, back.y + CELL_PX);
+            else this.placeLeader(door.x, door.y + CELL_PX);
             this.player.face('down');
         }
         this.createSignpost();
@@ -1920,7 +1927,7 @@ export class PlotScene extends DistrictScene {
             this.nearestTarget = null;
             this.yardInteraction = undefined;
             const verb = this.interiorInteraction();
-            const label = this.atDoor() ? this.storyText(this.interiorRooms().length > 1
+            const label = this.atDoor() ? this.storyText(this.interiorRooms().length > 1 && !this.lotView()
                 ? 'story.home.room.travel' : 'story.home.plot.leave')
                 : this.nearbyResident()?.name ?? (verb ? this.interactionLabel(verb) : '');
             this.interactPrompt.setText(this.interactionPrompt(label))
@@ -2430,12 +2437,77 @@ export class PlotScene extends DistrictScene {
                 { data: { host, slot, read: this.plotRead }, backdropClass: 'cdk-overlay-transparent-backdrop' },
             );
             const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
-            if (!result?.changed || !this.scene.isActive()) return;
-            await this.loadFriendPlots();
-            if (result.doneKey && this.scene.isActive()) await this.sayLines([result.doneKey]);
+            if (!result || !this.scene.isActive()) return;
+            if (result.changed) await this.loadFriendPlots();
+            if (!this.scene.isActive()) return;
+            if (result.doneKey) await this.sayLines([result.doneKey]);
+            else if (result.enter) {
+                this.dialogBusy = false;
+                await this.enterLot(slot);
+            }
         } finally {
             this.dialogBusy = false;
         }
+    }
+
+    /**
+     * Walk into a slot's view (option A): the show home while it is for
+     * sale, the holder's lot once sold. It is the house's own room scene,
+     * handed the slot's ground instead of a room — read-only for everyone,
+     * and its door leads back out to the slot's sign.
+     */
+    private async enterLot(slot: number): Promise<void> {
+        if (this.roomScene || this.departing || !this.player?.sprite) return;
+        const plot = this.plotRead?.ok ? this.plotRead.plots.find(row => row.slot === slot) ?? null : null;
+        this.friendPlots.lot.set({
+            slot,
+            room: friendLotRoom(slot, plot),
+            sold: !!plot?.owner,
+            operation: this.visits.operation(),
+        });
+        await this.enterInterior();
+    }
+
+    /** The slot view this room scene is showing, if it is one. */
+    private lotView() {
+        const lot = this.friendPlots.lot();
+        return this.roomScene && lot && lot.operation === this.visits.operation() ? lot : null;
+    }
+
+    /**
+     * A slot's ground: plain grass (no camp is cut under it — it is not the
+     * base's yard), with the show home standing on its centre cell while the
+     * slot is for sale, exactly where the base's own house stands in its yard.
+     */
+    private lotGroundArt(slot: number, room: RoomLayout): YardGroundArt {
+        if (this.lotView()?.sold) return { ground: null, supports: [], house: null };
+        const house = showHouseFor(slot);
+        const texture = this.sheetLoader.textureKey('objects', house.sheet);
+        const door = yardDoorCell(room);
+        return {
+            ground: null,
+            supports: [],
+            house: this.textures.exists(texture)
+                ? {
+                    def: house,
+                    texture,
+                    frame: stillFrameName(house.sheet),
+                    door: { x: door.x * CELL_PX + CELL_PX / 2, y: door.y * CELL_PX + CELL_PX / 2 },
+                }
+                : null,
+        };
+    }
+
+    /** The show home's sheet; true when it landed and the view should redraw. */
+    private async loadLotArt(slot: number): Promise<boolean> {
+        if (this.lotView()?.sold) return false;
+        const house = showHouseFor(slot);
+        const key = this.sheetLoader.textureKey('objects', house.sheet);
+        const had = this.textures.exists(key);
+        if (!had && this.sheetLoader.exists('objects', house.sheet)) {
+            await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0);
+        }
+        return !had && this.textures.exists(key);
     }
 
     /**
@@ -2467,7 +2539,7 @@ export class PlotScene extends DistrictScene {
         const room = this.viewRoom();
         if (!room) return undefined;
         return resolveHomeInteract(room, this.cursorCell(), {
-            readOnly: this.visits.readOnly(),
+            readOnly: this.visits.readOnly() || !!this.lotView(),
         });
     }
 
@@ -2939,6 +3011,8 @@ export class PlotScene extends DistrictScene {
      * about whose house they are drawing.
      */
     private viewRoom(): RoomLayout | undefined {
+        const lot = this.lotView();
+        if (lot) return lot.room;
         const snapshot = this.visits.snapshot();
         if (snapshot) return snapshot.rooms.find(room => room.id === this.visitedRoomId())
             ?? snapshot.rooms.find(room => room.id !== EXTERIOR_ID);
@@ -2999,7 +3073,9 @@ export class PlotScene extends DistrictScene {
             // screen (the host's while visiting, doc 58 §1.6), the
             // structure's skin and where everybody is standing — once when
             // the view opens, and every frame while it draws (doc 58 §1.2).
-            this.detachHome3d = this.home3d.attachScene({
+            // A slot's view is somebody's lot or a show home: no 3D, no editor,
+            // no residents (the editor and the residents are the house's).
+            if (!this.lotView()) this.detachHome3d = this.home3d.attachScene({
                 room: () => this.viewRoom(),
                 facts: () => ({
                     style: this.homeStyle().id,
@@ -3014,7 +3090,7 @@ export class PlotScene extends DistrictScene {
                 frame: () => this.home3dFrame(),
             });
             this.applyRoomEffects();
-            this.editor.setInsideHouse(!!saved && !this.visits.readOnly());
+            this.editor.setInsideHouse(!!saved && !this.visits.readOnly() && !this.lotView());
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             if (saved && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
@@ -3071,6 +3147,7 @@ export class PlotScene extends DistrictScene {
 
     private async openRoomDoor(): Promise<void> {
         await this.home3dWalk.leaveRoom();
+        if (this.lotView()) return this.leaveInterior();
         const rooms = this.interiorRooms();
         if (rooms.length <= 1) return this.leaveInterior();
         this.dialogBusy = true;
@@ -3587,6 +3664,8 @@ export class PlotScene extends DistrictScene {
      */
     private async loadYardArt(): Promise<boolean> {
         const visit = this.stagingGeneration;
+        const lot = this.lotView();
+        if (lot) return this.loadLotArt(lot.slot);
         const descriptor = this.viewTerrain().descriptor;
         const house = this.viewStructure();
         const houseKey = this.sheetLoader.textureKey('objects', house.sheet);
@@ -3633,6 +3712,8 @@ export class PlotScene extends DistrictScene {
 
     /** The yard pane's ground and structure, for `interior-set.ts`. */
     private yardGroundArt(room: RoomLayout): YardGroundArt {
+        const lot = this.lotView();
+        if (lot) return this.lotGroundArt(lot.slot, room);
         const camp = this.yardOnCamp(room);
         if (!camp) return { ground: null, house: null };
         const cut = this.yardCut(room, camp.descriptor, camp.origin);
@@ -3876,6 +3957,7 @@ export class PlotScene extends DistrictScene {
      * room is still its room.
      */
     private async spawnResidents(room: RoomLayout): Promise<void> {
+        if (this.lotView()) return;
         const visit = this.stagingGeneration;
         let residents: { id: string; species: string; shiny: boolean }[];
         const visited = this.visits.snapshot();
@@ -4119,6 +4201,8 @@ export class PlotScene extends DistrictScene {
 
     /** Which room presence says we are in: a saved room's id, 'tent', or '' (the yard). */
     private presenceRoom(): string {
+        const lot = this.lotView();
+        if (lot) return `lot-${lot.slot}`;
         return this.roomScene ? (this.viewRoom()?.id ?? 'tent') : '';
     }
 

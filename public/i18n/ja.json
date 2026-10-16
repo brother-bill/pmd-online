@@ -2937,7 +2937,8 @@
                     "owner-decorate-on": "{{team}} が 飾りつけを許可してくれた。",
                     "owner-decorate-off": "{{team}} は まだ 飾りつけを許可していない。",
                     "neighbour": "この区画の権利書は {{team}} が持っている。",
-                    "prompt": "看板を読む",
+                    "tour": "モデルハウスを見る",
+                    "look": "見てまわる",
                     "close": "閉じる"
                 },
                 "buy": {

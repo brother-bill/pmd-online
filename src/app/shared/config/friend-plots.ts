@@ -1,19 +1,43 @@
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
+import type { FriendPlot } from '@singularity/pmd-contracts';
+import type { MapPoint } from '../../core/scenes/district/district-map';
+import { EXTERIOR_ID } from '../lib/home/placement';
+import type { PlacedItem, RoomLayout } from '../lib/home/placement';
+import { sanitizePlaced } from '../lib/home/home-snapshot';
+import { houseForTier } from './house-registry';
+import type { HouseDef } from './house-registry';
 import { MODEL_HOMES } from './model-homes';
 import type { ModelHome } from './model-homes';
+import type { TerrainId } from './terrain-registry';
 
 /**
- * The three friend-plot slots beside every home (design doc 22 §3.1, §6.4,
- * ticket #2018), as the plot scene stands them up.
+ * The three friend-plot slots beside every home (design doc 22 §6.4, ticket
+ * #2018), as the plot scene stands them up.
  *
- * Each slot is one of the three model homes until somebody buys it: slot
- * `n` keeps `MODEL_HOMES[n]` as its **show home** behind a "For sale" sign,
- * and a sold slot is the friend's lot behind a sign with their name on it.
+ * Doc 22 §3.1 drew three neighbour lots on a 640×448 west road that was never
+ * built; a base stands on one of the terrain maps instead, and none of them
+ * has room for three more houses beside a yard that grows to 13×13 cells. So
+ * by the owner's call (2026-10-16, option A) the road carries three SIGNS, and
+ * each slot's ground is its own small view, entered from its sign the way the
+ * house is entered from its door:
  *
- * A slot's sign stands on the terrain map's own `plot_<n>` station point,
- * the same "Stations" layer the base's `house`, `sign` and `pond` come from
- * (`terrain-registry.ts`), so a slot the map does not carry is simply not
- * drawn rather than parked at a guessed coordinate.
+ *  - an unsold slot is **For sale** and shows its **show home** — model home
+ *    `n`'s yard and house (`model-homes.ts`), read-only;
+ *  - a sold slot carries the holder's name and shows **their lot**: their
+ *    placements, in plot-local cells, on a `FRIEND_PLOT_LOT` footprint.
+ *
+ * ## Where the signs stand
+ *
+ * `FRIEND_PLOT_SIGNS` is one row per terrain, picked against each map's
+ * shipped collision (the `emit:map-obstacles` fixtures) by flooding from the
+ * arrival spawn: every sign is walk-up-able for the roster's largest and
+ * smallest walkers, offered by the prompt over the base's own points, at
+ * least one walk-up radius from them and from each other, below a standable
+ * cell (where a deed holder arrives), on the map with its art, clear of the
+ * spawn and the road home, and outside the yard at every tier the map allows.
+ * Nearest the road sign first. `friend-plot-reach.spec.ts` holds every row to
+ * those rules, so a re-cut map that breaks one fails there, not in a
+ * playtest.
  */
 
 /** Slot numbers, in order — exactly one per server slot. */
@@ -21,6 +45,45 @@ export const FRIEND_PLOT_SLOTS: readonly number[] = Array.from(
     { length: FRIEND_PLOT_CONFIG.maxPlotsPerHome },
     (_, slot) => slot,
 );
+
+/** Each terrain's three sign points, slot order, in map px. */
+export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>> = {
+    forest: [{ x: 340, y: 400 }, { x: 284, y: 348 }, { x: 344, y: 264 }],
+    cliff: [{ x: 700, y: 292 }, { x: 644, y: 348 }, { x: 692, y: 404 }],
+    cavestop: [{ x: 344, y: 408 }, { x: 396, y: 376 }, { x: 292, y: 384 }],
+    snow: [{ x: 440, y: 192 }, { x: 492, y: 248 }, { x: 536, y: 152 }],
+    canyon: [{ x: 1060, y: 332 }, { x: 1004, y: 388 }, { x: 1016, y: 296 }],
+    spring: [{ x: 280, y: 304 }, { x: 232, y: 336 }, { x: 192, y: 296 }],
+    garden: [{ x: 168, y: 280 }, { x: 176, y: 224 }, { x: 228, y: 200 }],
+    safari: [{ x: 408, y: 236 }, { x: 404, y: 180 }, { x: 408, y: 124 }],
+    'beau-plains': [{ x: 368, y: 224 }, { x: 416, y: 192 }, { x: 364, y: 168 }],
+    'darkness-ridge': [{ x: 360, y: 72 }, { x: 304, y: 72 }, { x: 248, y: 72 }],
+    'dragon-cave': [{ x: 340, y: 208 }, { x: 308, y: 160 }, { x: 252, y: 160 }],
+    'energetic-forest': [{ x: 176, y: 176 }, { x: 232, y: 176 }, { x: 288, y: 176 }],
+    'mt-cleft': [{ x: 232, y: 56 }, { x: 288, y: 108 }, { x: 200, y: 160 }],
+    'mt-deepgreen': [{ x: 224, y: 144 }, { x: 280, y: 144 }, { x: 324, y: 108 }],
+    'mt-discipline': [{ x: 400, y: 152 }, { x: 356, y: 116 }, { x: 300, y: 96 }],
+    'overgrown-forest': [{ x: 168, y: 152 }, { x: 224, y: 152 }, { x: 280, y: 152 }],
+    'peanut-swamp': [{ x: 156, y: 244 }, { x: 156, y: 188 }, { x: 132, y: 296 }],
+    'rub-a-dub-river': [{ x: 288, y: 264 }, { x: 332, y: 300 }, { x: 240, y: 168 }],
+    'scorched-plains': [{ x: 352, y: 200 }, { x: 340, y: 144 }, { x: 284, y: 144 }],
+    'transform-forest': [{ x: 168, y: 184 }, { x: 256, y: 184 }, { x: 200, y: 132 }],
+    'turtleshell-pond': [{ x: 232, y: 272 }, { x: 432, y: 224 }, { x: 432, y: 168 }],
+    'frigid-cavern': [{ x: 176, y: 208 }, { x: 232, y: 208 }, { x: 144, y: 160 }],
+    'poison-swamp': [{ x: 108, y: 288 }, { x: 164, y: 288 }, { x: 220, y: 288 }],
+    'flyaway-forest': [{ x: 184, y: 160 }, { x: 240, y: 160 }, { x: 284, y: 196 }],
+    'sky-blue-plains': [{ x: 216, y: 256 }, { x: 232, y: 200 }, { x: 252, y: 300 }],
+    'boulder-cave': [{ x: 252, y: 200 }, { x: 252, y: 144 }, { x: 276, y: 92 }],
+    'magnetic-quarry': [{ x: 328, y: 152 }, { x: 272, y: 204 }, { x: 364, y: 108 }],
+};
+
+/**
+ * A sold lot's ground, in cells. The server bounds plot-local cells to
+ * `plotSize` (32); this is the authored footprint the client clamps to —
+ * the size of a tier-3 yard, which holds the 40 pieces a plot may carry with
+ * room to walk between them. A piece outside it is not drawn.
+ */
+export const FRIEND_PLOT_LOT = { w: 9, h: 9 } as const;
 
 /** A slot's walk-up key on the plot scene. */
 export type FriendPlotKey = `plot-${number}`;
@@ -37,18 +100,43 @@ export function friendPlotSlotOf(key: string): number | null {
     return FRIEND_PLOT_SLOTS.includes(slot) ? slot : null;
 }
 
-/** The terrain map's station point a slot's sign stands on. */
-export function friendPlotStation(slot: number): string {
-    return `plot_${slot}`;
-}
-
-/** The slot a map station names (`plot_<n>`), or null. */
-export function friendPlotSlotOfStation(name: string): number | null {
-    const match = /^plot_(\d+)$/.exec(name);
-    return match ? friendPlotSlotOf(`plot-${match[1]}`) : null;
+/** Where a terrain's slot signs stand. */
+export function friendPlotSigns(terrain: TerrainId): readonly MapPoint[] {
+    return FRIEND_PLOT_SIGNS[terrain] ?? [];
 }
 
 /** What an unsold slot keeps standing: the model home of the same index. */
 export function showHomeFor(slot: number): ModelHome {
     return MODEL_HOMES[slot % MODEL_HOMES.length];
+}
+
+/** The show home's structure, at its own tier. */
+export function showHouseFor(slot: number): HouseDef {
+    const { snapshot } = showHomeFor(slot);
+    return houseForTier(snapshot.house, snapshot.tier);
+}
+
+/**
+ * The ground a slot's view draws: the show home's yard while unsold, the
+ * holder's pieces once sold. A yard-shaped room either way, so the room
+ * scene draws it outdoors. The holder's pieces go through the same
+ * sanitiser a visited home's do — this build's registry, the registry's
+ * layer, the footprint — because they are another player's data.
+ */
+export function friendLotRoom(slot: number, plot: Pick<FriendPlot, 'owner' | 'placed'> | null): RoomLayout {
+    if (!plot?.owner) {
+        const yard = showHomeFor(slot).snapshot.rooms.find(room => room.id === EXTERIOR_ID);
+        return {
+            id: EXTERIOR_ID,
+            w: yard?.w ?? FRIEND_PLOT_LOT.w,
+            h: yard?.h ?? FRIEND_PLOT_LOT.h,
+            placed: (yard?.placed ?? []).map(item => ({ ...item })),
+        };
+    }
+    const placed: PlacedItem[] = [];
+    for (const raw of plot.placed.slice(0, FRIEND_PLOT_CONFIG.maxPlacedPerPlot)) {
+        const item = sanitizePlaced(raw, FRIEND_PLOT_LOT);
+        if (item) placed.push(item);
+    }
+    return { id: EXTERIOR_ID, ...FRIEND_PLOT_LOT, placed };
 }

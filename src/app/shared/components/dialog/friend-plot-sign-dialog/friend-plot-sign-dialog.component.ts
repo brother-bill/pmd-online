@@ -25,6 +25,9 @@ import { friendCardName } from '../friend-action/friend-action.component';
  *    plot", or why a friend cannot buy one more;
  *  - **the deed holder**: Give up deed (which says out loud: no refund).
  *
+ * Everyone gets **Tour the show home** (unsold) or **Look around** (sold):
+ * the slot's own view, which the plot scene opens once the sign is down.
+ *
  * Every irreversible verb asks first through `DialogService.confirm` with
  * Cancel focused, and every outcome is spoken in the one polite live region.
  * The sign closes with `changed: true` after anything that moved the server,
@@ -48,6 +51,8 @@ export interface FriendPlotSignResult {
     changed: boolean;
     /** The line the scene says once the sign is down, after a deed changed hands. */
     doneKey?: string;
+    /** Walk into the slot's view: the show home, or the holder's lot. */
+    enter?: boolean;
 }
 
 type SignView =
@@ -123,6 +128,9 @@ type SignView =
             <p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
 
             <div class="actions" pmdDialogFooter>
+                <button type="button" class="pmd-button action" (click)="enter()">
+                    {{ t(owner() === null ? 'story.home.plots.sign.tour' : 'story.home.plots.sign.look') }}
+                </button>
                 <button type="button" class="pmd-button action" (click)="close()">
                     {{ t('story.home.plots.sign.close') }}
                 </button>
@@ -153,7 +161,7 @@ type SignView =
             line-height: 1.2;
             color: var(--pmd-info);
         }
-        .actions { display: flex; justify-content: flex-end; }
+        .actions { display: flex; justify-content: flex-end; gap: 6px; }
     `],
 })
 export class FriendPlotSignDialogComponent {
@@ -337,6 +345,12 @@ export class FriendPlotSignDialogComponent {
 
     protected close(): void {
         this.ref.close({ changed: this.changed });
+    }
+
+    /** Look around the slot — read-only for everyone, the deed holder included. */
+    protected enter(): void {
+        if (this.busy()) return;
+        this.ref.close({ changed: this.changed, enter: true });
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */

@@ -3822,7 +3822,8 @@
                     "owner-decorate-on": "{{team}} has said you may decorate.",
                     "owner-decorate-off": "{{team}} has not said you may decorate yet.",
                     "neighbour": "{{team}} holds the deed to this plot.",
-                    "prompt": "Read the sign",
+                    "tour": "Tour the show home",
+                    "look": "Look around",
                     "close": "Close"
                 },
                 "buy": {

@@ -147,7 +147,7 @@ function sanitizeSwatch(value: unknown): SwatchRef | undefined {
  * registry and sits inside the room: a peer cannot make us look up art we
  * do not have, and cannot park a sofa at (9e99, -4).
  */
-function sanitizePlaced(value: unknown, room: { w: number; h: number }): PlacedItem | null {
+export function sanitizePlaced(value: unknown, room: { w: number; h: number }): PlacedItem | null {
     if (typeof value !== 'object' || value === null) return null;
     const raw = value as Record<string, unknown>;
     const def = getFurnitureDef(str(raw['furnitureId'], 64));
