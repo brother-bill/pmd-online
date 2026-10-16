@@ -83,6 +83,7 @@ export interface ZonePainting {
     readonly image: string;
     readonly width: number;
     readonly height: number;
+    readonly sha256: string;
 }
 
 /** A zone's painting as the CDN manifest records it, or `undefined` if it has none. */

@@ -1,32 +1,6 @@
-import SAFARI from '../../../../testing/fixtures/zone-safari-obstacles.json';
-import BEAU_PLAINS from '../../../../testing/fixtures/zone-beau-plains-obstacles.json';
-import DARKNESS_RIDGE from '../../../../testing/fixtures/zone-darkness-ridge-obstacles.json';
-import DRAGON_CAVE from '../../../../testing/fixtures/zone-dragon-cave-obstacles.json';
-import ENERGETIC_FOREST from '../../../../testing/fixtures/zone-energetic-forest-obstacles.json';
-import MT_CLEFT from '../../../../testing/fixtures/zone-mt-cleft-obstacles.json';
-import MT_DEEPGREEN from '../../../../testing/fixtures/zone-mt-deepgreen-obstacles.json';
-import MT_DISCIPLINE from '../../../../testing/fixtures/zone-mt-discipline-obstacles.json';
-import OVERGROWN_FOREST from '../../../../testing/fixtures/zone-overgrown-forest-obstacles.json';
-import PEANUT_SWAMP from '../../../../testing/fixtures/zone-peanut-swamp-obstacles.json';
-import RUB_A_DUB_RIVER from '../../../../testing/fixtures/zone-rub-a-dub-river-obstacles.json';
-import SCORCHED_PLAINS from '../../../../testing/fixtures/zone-scorched-plains-obstacles.json';
-import TRANSFORM_FOREST from '../../../../testing/fixtures/zone-transform-forest-obstacles.json';
-import TURTLESHELL_POND from '../../../../testing/fixtures/zone-turtleshell-pond-obstacles.json';
-import FRIGID_CAVERN from '../../../../testing/fixtures/zone-frigid-cavern-obstacles.json';
-import POISON_SWAMP from '../../../../testing/fixtures/zone-poison-swamp-obstacles.json';
-import FLYAWAY_FOREST from '../../../../testing/fixtures/zone-flyaway-forest-obstacles.json';
-import SKY_BLUE_PLAINS from '../../../../testing/fixtures/zone-sky-blue-plains-obstacles.json';
-import BOULDER_CAVE from '../../../../testing/fixtures/zone-boulder-cave-obstacles.json';
-import MAGNETIC_QUARRY from '../../../../testing/fixtures/zone-magnetic-quarry-obstacles.json';
 import { describe, expect, it } from 'vitest';
-import CANYON from '../../../../testing/fixtures/canyon-obstacles.json';
-import CAVESTOP from '../../../../testing/fixtures/cavestop-obstacles.json';
-import CLIFF from '../../../../testing/fixtures/cliff-obstacles.json';
-import FOREST from '../../../../testing/fixtures/forest-obstacles.json';
-import GARDEN from '../../../../testing/fixtures/garden-obstacles.json';
-import SNOW from '../../../../testing/fixtures/snow-obstacles.json';
-import SPRING from '../../../../testing/fixtures/spring-obstacles.json';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
+import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
 import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
@@ -38,35 +12,9 @@ import { exteriorSize } from '../../../shared/lib/home/placement';
 import { yardOrigin } from './base-ground';
 import { FRIEND_PLOT_SIGNS, FRIEND_PLOT_SLOTS, friendPlotKey } from '../../../shared/config/friend-plots';
 
-const FIXTURES: Record<TerrainId, ObstacleFixture> = {
-    safari: SAFARI as ObstacleFixture,
-    'beau-plains': BEAU_PLAINS as ObstacleFixture,
-    'darkness-ridge': DARKNESS_RIDGE as ObstacleFixture,
-    'dragon-cave': DRAGON_CAVE as ObstacleFixture,
-    'energetic-forest': ENERGETIC_FOREST as ObstacleFixture,
-    'mt-cleft': MT_CLEFT as ObstacleFixture,
-    'mt-deepgreen': MT_DEEPGREEN as ObstacleFixture,
-    'mt-discipline': MT_DISCIPLINE as ObstacleFixture,
-    'overgrown-forest': OVERGROWN_FOREST as ObstacleFixture,
-    'peanut-swamp': PEANUT_SWAMP as ObstacleFixture,
-    'rub-a-dub-river': RUB_A_DUB_RIVER as ObstacleFixture,
-    'scorched-plains': SCORCHED_PLAINS as ObstacleFixture,
-    'transform-forest': TRANSFORM_FOREST as ObstacleFixture,
-    'turtleshell-pond': TURTLESHELL_POND as ObstacleFixture,
-    'frigid-cavern': FRIGID_CAVERN as ObstacleFixture,
-    'poison-swamp': POISON_SWAMP as ObstacleFixture,
-    'flyaway-forest': FLYAWAY_FOREST as ObstacleFixture,
-    'sky-blue-plains': SKY_BLUE_PLAINS as ObstacleFixture,
-    'boulder-cave': BOULDER_CAVE as ObstacleFixture,
-    'magnetic-quarry': MAGNETIC_QUARRY as ObstacleFixture,
-    forest: FOREST as ObstacleFixture,
-    canyon: CANYON as ObstacleFixture,
-    cliff: CLIFF as ObstacleFixture,
-    snow: SNOW as ObstacleFixture,
-    garden: GARDEN as ObstacleFixture,
-    spring: SPRING as ObstacleFixture,
-    cavestop: CAVESTOP as ObstacleFixture,
-};
+const FIXTURES: Record<TerrainId, ObstacleFixture> = Object.fromEntries(
+    TERRAINS.map(terrain => [terrain.id, terrainObstacles(terrain.id)]),
+) as Record<TerrainId, ObstacleFixture>;
 
 /**
  * Can you walk to a friend-plot sign? (doc 22 §6.4, ticket #2018, option A.)

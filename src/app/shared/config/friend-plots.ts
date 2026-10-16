@@ -75,6 +75,8 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'sky-blue-plains': [{ x: 216, y: 256 }, { x: 232, y: 200 }, { x: 252, y: 300 }],
     'boulder-cave': [{ x: 252, y: 200 }, { x: 252, y: 144 }, { x: 276, y: 92 }],
     'magnetic-quarry': [{ x: 328, y: 152 }, { x: 272, y: 204 }, { x: 364, y: 108 }],
+    'ice-floe-beach': [{ x: 300, y: 56 }, { x: 216, y: 88 }, { x: 236, y: 240 }],
+    'shallow-beach': [{ x: 416, y: 152 }, { x: 176, y: 144 }, { x: 112, y: 128 }],
 };
 
 /**
