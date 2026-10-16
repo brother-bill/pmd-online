@@ -20,11 +20,13 @@ import {
  * `environment.debugHooks`), and `routeAttestation` answers the client's
  * `POST /api/pmd/registry/attestation { holderKey }` with a payload signed by
  * the private half — exactly the bytes api-time would sign
- * (`attestationBytes`), with the device key the client sent as `holder`.
+ * (`attestationBytes`), with the device key the client sent as `holder` and
+ * a row per filed Pokémon whose `mirrorHash` is `mirrorOf` over the save,
+ * as a landed `PUT /pmd/save` would have left it.
  * No production key is read, and none is committed.
  */
 
-/** The leader a client fields, as its save holds it: what the row is signed over. */
+/** A Pokémon as the client's save holds it (`__pmdTestApi.saveLeader`): what its row is signed over. */
 export interface LeaderRow extends RegisterMirrorSource {
     id: string;
     species: string;
@@ -35,8 +37,12 @@ export interface LeaderRow extends RegisterMirrorSource {
 export interface RegisterAccount {
     user: number;
     teamName: string;
-    /** Read when the request lands, so the row follows whatever the save holds then. */
-    leader: () => Promise<LeaderRow>;
+    /**
+     * The rows the register has filed for this account, read when the
+     * request lands: the save's leader once it is filed, nothing before
+     * (an unregistered fighter, doc 62 §7).
+     */
+    rows: () => Promise<LeaderRow[]>;
 }
 
 export interface RegistrySigner {
@@ -63,7 +69,7 @@ export async function registrySigner(): Promise<RegistrySigner> {
         const request = route.request();
         if (request.method() !== 'POST') return route.fallback();
         const { holderKey } = request.postDataJSON() as { holderKey: string };
-        const leader = await account.leader();
+        const rows = await account.rows();
         const now = Date.now();
         const response = await sign({
             user: account.user,
@@ -71,15 +77,15 @@ export async function registrySigner(): Promise<RegistrySigner> {
             rankTier: 1,
             issuedAt: new Date(now - HOUR_MS).toISOString(),
             expiresAt: new Date(now + 23 * HOUR_MS).toISOString(),
-            pokemon: [{
-                id: leader.id,
-                species: leader.species,
-                dexNo: leader.dexNo,
-                shiny: leader.shiny ?? false,
-                mirrorHash: await canonicalHash(mirrorOf(leader)),
-                level: leader.level,
-                moves: [...leader.moves],
-            }],
+            pokemon: await Promise.all(rows.map(async row => ({
+                id: row.id,
+                species: row.species,
+                dexNo: row.dexNo,
+                shiny: row.shiny ?? false,
+                mirrorHash: await canonicalHash(mirrorOf(row)),
+                level: row.level,
+                moves: [...row.moves],
+            }))),
             holder: { alg: 'Ed25519', key: holderKey },
         });
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(response) });
