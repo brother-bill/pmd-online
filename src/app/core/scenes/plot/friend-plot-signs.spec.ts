@@ -246,7 +246,7 @@ describe('friend-plot signs on the plot scene', () => {
 
         it('stands the show house on the centre cell while unsold, and nothing once sold', () => {
             const { scene } = subject();
-            Object.assign(scene, { roomScene: true, sheetLoader: { textureKey: (_kind: string, sheet: string) => `objects-${sheet}` } });
+            Object.assign(scene, { roomScene: true, sheetLoader: { textureKey: (_kind: string, sheet: string) => `objects-${sheet}`, get: () => undefined } });
             const room = friendLotRoom(0, null);
             scene.friendPlots.lot.set({ slot: 0, room, sold: false, operation: 3 });
             const art = call(scene, 'yardGroundArt', room) as { ground: unknown; house: { door: { x: number; y: number } } | null };

@@ -110,9 +110,21 @@ export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
  * complete painting: window masks address source pixels, and the shared
  * renderer deliberately rejects atlas-frame emission. An authored sheet
  * (`house.visual`) animates its door and flicker by frame name, so it is
- * never forced to `__BASE`; with a confirmed night sheet (`night.visual`,
- * from `confirmHouseVisual`, loaded as `night.texture`) its own painted night
- * replaces the generated bake, and without one it is a day-only surface.
+ * never forced to `__BASE`.
+ *
+ * The lighting an authored house gets turns on its NIGHT sheet (the no-pool
+ * rule), and the three cases are distinct:
+ *  - a confirmed night pair (`night.visual.night`, from `confirmHouseVisual`,
+ *    loaded as `night.texture`): its painted night replaces the generated
+ *    bake, and it carries its own lit openings, so it gets neither the
+ *    window seeds nor the door pool;
+ *  - day only (no night entry, a malformed one, a failed load, a night atlas
+ *    missing a cell): the ordinary generated dusk grade and the door pool,
+ *    which follows the structure's door anchor rather than any painting's
+ *    pixels — but never the window seeds, which address the legacy painting;
+ *  - no authored sheet at all (`drawableHouse` already resolved a missing
+ *    day sheet to `visual.legacy`): the legacy painting's seeds and pool,
+ *    exactly as before the redraw.
  */
 export function plotStructureTarget(
     house: HouseDef, sprite: LightingSprite, night?: { visual: ResolvedHouseVisual; texture: string },
@@ -126,7 +138,7 @@ export function plotStructureTarget(
         sprite, kind: 'surface',
         windows: wholePainting ? profile.openings : [],
         emissionDepth: sprite.depth,
-        emissive: wholePainting && profile.doorPool,
+        emissive: house.visual ? !visual && profile.doorPool : wholePainting && profile.doorPool,
         lightDepth: DISTRICT_LIGHTING_DEPTHS.groundLight,
         projectedShadow: true,
         ...(visual && night ? { authoredNight: {
