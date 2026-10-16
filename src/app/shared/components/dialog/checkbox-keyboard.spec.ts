@@ -132,7 +132,7 @@ function expectCheckboxSemantics(box: HTMLInputElement): void {
     expect(accessibleName(box).length).toBeGreaterThan(0);
 }
 
-const transStub = { instant: (key: string) => key };
+const transStub = { instant: (key: string) => key, getCurrentLang: () => 'en' };
 
 function tick(): void {
     TestBed.inject(ApplicationRef).tick();
@@ -216,6 +216,8 @@ describe('checkbox keyboard operability', () => {
                             setReduceMotion: (on: boolean) => setReduceMotion(on),
                             alwaysDaytime: alwaysDaytime.asReadonly(),
                             setAlwaysDaytime: (on: boolean) => setAlwaysDaytime(on),
+                            language: signal(undefined).asReadonly(),
+                            setLanguage: () => undefined,
                         },
                     },
                     {

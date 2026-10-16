@@ -12,6 +12,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { openCredits } from '../credits-dialog/credits-dialog.component';
+import { PAGE_RELOAD } from '../save-database-failure-dialog/save-database-failure-dialog.component';
 import {
     BrobotTransferService,
     linkStartKey,
@@ -25,12 +26,20 @@ import {
     UI_SCALE_PREF_MIN,
     UI_SCALE_PREF_STEP,
 } from '../../../config/ui-scale.config';
+import {
+    DEFAULT_GAME_LANGUAGE,
+    GAME_LANGUAGES,
+    GAME_LANGUAGE_NAMES,
+    type GameLanguage,
+    isGameLanguage,
+} from '../../../config/language.config';
 
 /**
  * Main menu → Settings. Every control applies live (music reacts while you
  * drag, the interface resizes under the dialog itself) and persists to
  * localStorage — audio via AudioSettingsService, UI size via
- * UiSettingsService.
+ * UiSettingsService. The one exception is Language: it persists at once but
+ * applies on the next boot, which "Restart now" starts.
  *
  * All three input worlds reach the sliders without anything extra here:
  * keyboard through the native range input, gamepad through
@@ -164,6 +173,44 @@ import {
             <p id="always-daytime-hint" class="chat-hint">
                 {{ t('story.settings.interface.daytimeHint') }}
             </p>
+
+            <!-- Native radios, one name: Tab lands on the checked one and the
+                 arrows move the choice (DialogService leaves a radio's arrows
+                 alone); the pad's d-pad walks each radio and A checks it.
+                 Each name is in its own language and says so (SC 3.1.2). -->
+            <div class="row language-row">
+                <span id="language-label">{{ t('story.settings.language.label') }}</span>
+                <div
+                    class="language-options"
+                    role="radiogroup"
+                    aria-labelledby="language-label"
+                    aria-describedby="language-hint">
+                    @for (language of languages; track language.code) {
+                        <label class="language-option" [attr.lang]="language.code">
+                            <input
+                                type="radio"
+                                name="pmd-language"
+                                [value]="language.code"
+                                [checked]="language.code === selectedLanguage()"
+                                (change)="onLanguage(language.code)" />
+                            {{ language.name }}
+                        </label>
+                    }
+                </div>
+            </div>
+            <p id="language-hint" class="chat-hint">
+                {{ t('story.settings.language.hint') }}
+            </p>
+            <!-- Always in the DOM (and never display:none), so the sentence
+                 is announced when a pick makes a restart necessary. -->
+            <p class="language-pending" role="status" aria-live="polite">{{ languagePending() ? t('story.settings.language.pending') : '' }}</p>
+            @if (languagePending()) {
+                <div class="scale-actions">
+                    <button type="button" class="pmd-button language-restart" (click)="restart()">
+                        {{ t('story.settings.language.restart') }}
+                    </button>
+                </div>
+            }
 
             @if (chat.chatEnabled()) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
@@ -429,6 +476,40 @@ import {
                 overflow-wrap: anywhere;
             }
 
+            .language-options {
+                grid-column: 2 / -1;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px 14px;
+            }
+
+            .language-option {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                cursor: pointer;
+            }
+
+            .language-option input[type='radio'] {
+                width: 18px;
+                height: 18px;
+                margin: 0;
+                accent-color: var(--pmd-gold);
+                cursor: pointer;
+            }
+
+            /* Styled like a hint but its own class: .chat-hint with a status
+               role already names the account section's notice line. */
+            .language-pending {
+                margin: -6px 0 12px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                opacity: 0.7;
+            }
+
+            .language-pending:empty {
+                margin: 0;
+            }
+
             .scale-actions {
                 display: flex;
                 justify-content: flex-start;
@@ -464,6 +545,7 @@ export class AudioSettingsDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly reloadPage = inject(PAGE_RELOAD);
     private accountActionId = 0;
     private readonly accountAction = signal<{ id: number; version: number; userId: number | undefined; kind: 'link' | 'unlink' } | null>(null);
     protected readonly accountBusy = computed(() => {
@@ -583,6 +665,41 @@ export class AudioSettingsDialogComponent {
         } finally {
             if (!navigating && this.accountAction() === action) this.accountAction.set(null);
         }
+    }
+
+    /** The picker's options, each named in its own language. */
+    protected readonly languages = GAME_LANGUAGES.map(code => ({
+        code,
+        name: GAME_LANGUAGE_NAMES[code],
+    }));
+
+    /**
+     * The pack this session is running in. Fixed for the dialog's life: a
+     * pick is applied by a boot, never live (see `UiSettingsService.language`).
+     */
+    private readonly activeLanguage: GameLanguage = (() => {
+        const current = this.trans.getCurrentLang();
+        return isGameLanguage(current) ? current : DEFAULT_GAME_LANGUAGE;
+    })();
+
+    /** The saved pick, or — before there is one — what is running now. */
+    protected readonly selectedLanguage = computed(
+        () => this.uiSettings.language() ?? this.activeLanguage,
+    );
+
+    /** A pick that the running game is not in yet: offer the restart. */
+    protected readonly languagePending = computed(
+        () => this.selectedLanguage() !== this.activeLanguage,
+    );
+
+    protected onLanguage(language: GameLanguage): void {
+        this.uiSettings.setLanguage(language);
+        this.blip();
+    }
+
+    /** Applies the pick the only way it can be: by booting again in it. */
+    protected restart(): void {
+        this.reloadPage();
     }
 
     /**

@@ -202,3 +202,52 @@ describe('Shared reduced-motion preference', () => {
         expect(prefersReducedMotion()).toBe(true);
     });
 });
+
+describe('Language persistence', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('holds no choice until the player makes one, so a boot follows the browser', () => {
+        expect(freshService().language()).toBeUndefined();
+        freshService().setScale(1.5);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).not.toHaveProperty('language');
+        expect(freshService().language()).toBeUndefined();
+    });
+
+    it('survives a reload beside the other settings, in the same blob and version', () => {
+        const service = freshService();
+        service.setScale(1.25);
+        service.setAlwaysDaytime(true);
+        service.setLanguage('ja');
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ v: 1, language: 'ja' });
+        const reloaded = freshService();
+        expect(reloaded.language()).toBe('ja');
+        expect(reloaded.scale()).toBe(1.25);
+        expect(reloaded.alwaysDaytime()).toBe(true);
+        reloaded.setScale(1.5);
+        expect(freshService().language()).toBe('ja');
+        freshService().setLanguage('es');
+        expect(freshService().language()).toBe('es');
+    });
+
+    it('ignores a stored value that is not a pack the game ships', () => {
+        for (const language of ['fr', 'EN', '', 1, null, ['ja'], { code: 'ja' }]) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, scale: 1, language }));
+            expect(freshService().language(), JSON.stringify(language)).toBeUndefined();
+        }
+    });
+
+    it('refuses an unknown code at runtime rather than persisting it', () => {
+        const service = freshService();
+        service.setLanguage('es');
+        service.setLanguage('fr' as never);
+        expect(service.language()).toBe('es');
+        expect(freshService().language()).toBe('es');
+    });
+
+    it('keeps the session choice when storage cannot persist it', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
+        const service = freshService();
+        service.setLanguage('ja');
+        expect(service.language()).toBe('ja');
+    });
+});
