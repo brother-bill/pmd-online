@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { environment } from '../../../../environments/environment';
 import { MARKET } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 export interface PmdReadResult<T> {
     data: T | null;
@@ -118,9 +118,9 @@ export class PmdReadService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
         try {
-            const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`, {
+            const res = await fetch(pmdApiUrl(path), {
                 method: 'GET',
-                headers: { Authorization: `Bearer ${token}` },
+                headers: bearerHeader(token),
                 signal: controller.signal,
             });
             if (res.status === 429 && current()) await this.backOff(res);

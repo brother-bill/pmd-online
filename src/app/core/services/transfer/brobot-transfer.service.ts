@@ -10,7 +10,6 @@ import type {
     TransferResponse,
     TravellingPokemon,
 } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -19,6 +18,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry } from '../database/database.service';
 import { TransferNoticeService } from './transfer-notice.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Where the page goes to link Twitch. A token rather than a bare
@@ -123,10 +123,6 @@ export class BrobotTransferService {
     /** Idempotency keys of writes whose outcome is still unknown, by attempt. */
     private readonly attempts = new Map<string, string>();
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     // ── the list ────────────────────────────────────────────────────────────
 
     /** Every brobot Pokémon on the linked Twitch account, and where each is. */
@@ -138,7 +134,7 @@ export class BrobotTransferService {
         if (!token) return this.auth.isSignedIn() ? { kind: 'offline' } : { kind: 'signed-out' };
 
         const res = await this.fetchWithTimeout('/pmd/transfer/brobot', {
-            headers: { Authorization: `Bearer ${token}` },
+            headers: bearerHeader(token),
         });
         if (!res) return { kind: 'offline' };
         if (res.status === 401) return { kind: 'signed-out' };
@@ -236,7 +232,7 @@ export class BrobotTransferService {
             returnUrl: TWITCH_LINK_RETURN_PATH,
         });
         const res = await this.fetchWithTimeout(`/auth/twitch/link?${query.toString()}`, {
-            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+            headers: { ...bearerHeader(token), Accept: 'application/json' },
         });
         if (!res) return 'offline';
         if (res.status === 401) return 'signed-out';
@@ -283,7 +279,7 @@ export class BrobotTransferService {
             `/pmd/transfer/brobot/${encodeURIComponent(brobotId)}/${direction}`,
             {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}`, 'Idempotency-Key': key },
+                headers: { ...bearerHeader(token), 'Idempotency-Key': key },
             },
         );
         // No answer, or a 5xx: the server may have done it. Keep the key, so
@@ -312,7 +308,7 @@ export class BrobotTransferService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TRANSFER.requestTimeoutMs);
         try {
-            return await fetch(this.apiUrl(path), { ...init, signal: controller.signal });
+            return await fetch(pmdApiUrl(path), { ...init, signal: controller.signal });
         } catch {
             return null;
         } finally {

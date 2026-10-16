@@ -9,13 +9,13 @@ import {
     WikiCommentSchema,
 } from '@singularity/pmd-contracts';
 import type { WikiComment, WikiCommentErrorCode, WikiCommentPage } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import {
     BuildVersionService,
     DEV_BUILD_VERSION,
 } from '../../../core/services/build-version/build-version.service';
+import { bearerHeader, optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Why a write did not happen, in ONE union the UI switches on.
@@ -150,10 +150,6 @@ export class WikiCommentsService {
 
     // ─── transport ───
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
      * The bearer token, or null — and null is NOT a signed-out player (see
      * `PmdAuthService.getValidAccessToken`). A read sends what it has; a write
@@ -182,9 +178,9 @@ export class WikiCommentsService {
         const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
         try {
             const token = await this.token();
-            const res = await fetch(this.apiUrl(`${path}?${params}`), {
+            const res = await fetch(pmdApiUrl(`${path}?${params}`), {
                 method: 'GET',
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                headers: optionalBearerHeader(token),
                 signal: controller.signal,
             });
             if (!res.ok) return null;
@@ -207,10 +203,10 @@ export class WikiCommentsService {
         try {
             const token = await this.token();
             if (!token) return { ok: false, reason: 'signed_out' };
-            const res = await fetch(this.apiUrl(path), {
+            const res = await fetch(pmdApiUrl(path), {
                 method,
                 headers: {
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                     ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
                 },
                 body: body === undefined ? undefined : JSON.stringify(body),

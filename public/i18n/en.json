@@ -2649,6 +2649,8 @@
                 "blocked-not-ready": "Waiting for everyone to say they are ready.",
                 "blocked-tickets": "No tickets left. Win a bout in the training mazes to earn more.",
                 "blocked-unattested": "Chansey checks her ledger and shakes her head. \"Sorry — only registered Pokémon may spar. Have them looked at first!\"",
+                "blocked-unsynced": "Chansey turns back a page of her ledger. \"Oh! Your fighter has changed since the Guild last saw them. Let the Guild see them again, then come back to spar!\"",
+                "blocked-seal-unavailable": "Chansey closes her ledger gently. \"Sparring with other players needs a team filed with the Guild. The training mazes are open to you any time!\"",
                 "offline": "The signal is down, so a party cannot be formed — everything else here still works."
             },
             "rules": {

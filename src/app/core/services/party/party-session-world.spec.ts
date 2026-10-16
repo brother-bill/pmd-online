@@ -274,7 +274,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs', 'dsv']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }

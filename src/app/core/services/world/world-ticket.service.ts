@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../../../shared/lib/multiplayer/world-room';
 import { WorldConfigService } from './world-config.service';
+import { optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -39,9 +39,9 @@ export class WorldTicketService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TICKET_TIMEOUT_MS);
         try {
-            const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/world/ticket`, {
+            const res = await fetch(pmdApiUrl('/pmd/world/ticket'), {
                 method: 'POST',
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
+                headers: optionalBearerHeader(token),
                 signal: controller.signal,
             });
             const body: unknown = await res.json().catch(() => null);

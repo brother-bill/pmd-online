@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { SparArenaEntryService } from './spar-arena-entry.service';
 import { DojoSessionService } from './dojo-session.service';
@@ -19,13 +19,26 @@ import { DOJO_DEFAULT_RULESET } from '../../../shared/lib/multiplayer/dojo-rules
 import { emptyDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import { buildDojoArena } from '../../../shared/lib/dungeon/dojo/dojo-arena-builder';
 import { resetGameplayRng } from '../../../shared/lib/dungeon/rng';
+import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../registry/registry.service';
+import { SaveService } from '../save/save.service';
+import { SealAccount, sealLeader, sealServer } from '../../../../testing/dojo-seal.fixture';
+import type { SealServer } from '../../../../testing/dojo-seal.fixture';
+import type { SparLobbyMessage } from './spar-lobby-link';
+
+/** The registry's stand-in key (doc 62 §10.5): every seat here seals for real. */
+let SERVER: SealServer;
+beforeAll(async () => {
+    SERVER = await sealServer();
+});
 
 function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     const session = {
         selfId,
         isActive: signal(true),
         peers: () => ['a-host', 'b-peer', 'c-spectator'].filter(id => id !== selfId)
-            .map(peerId => ({ peerId, location: 'hub', floor: 0 })),
+            .map(peerId => ({ peerId, location: 'hub', floor: 0, dsv: 1 })),
+        connectionEpoch: () => 1,
+        localPresence: signal({ species: 'pikachu', shiny: 0, level: 12, mvs: '' }),
         peersOnFloor: () => [],
         sendSparLobby: vi.fn(),
         sendSparAck: vi.fn(),
@@ -33,7 +46,16 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
     };
     const record = { ...emptyDojoRecord(), tickets: 2 };
     const dialogs = { closeAll: vi.fn() };
+    const self = new SealAccount(SERVER, 1, sealLeader(`${selfId}-leader`));
+    /** `b-peer`'s account, for a spec that plays its seal by hand. */
+    const peer = new SealAccount(SERVER, 2, sealLeader('b-peer-leader'));
     TestBed.configureTestingModule({ providers: [
+        { provide: RegistryService, useValue: {
+            sealMaterial: self.sealMaterial,
+            attestationPayload: self.attestationPayload,
+        } },
+        { provide: SaveService, useValue: { getLeader: self.getLeader } },
+        { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: SERVER.publicKey },
         { provide: PartySessionService, useValue: session },
         { provide: SparBettingService, useValue: {
             active: () => true,
@@ -71,7 +93,7 @@ function setup(selfId = 'a-host', key = Scenes.DistrictNorth) {
         seats: ['a-host', 'b-peer'], bettingPoolId: 'pool' };
     const receive = () => (session as unknown as PartySessionService)
         .onSparLobby!({ k: 'start', start: payload }, null, 'a-host');
-    return { dojo, run, sync, session, dialogs, transition, payload, receive };
+    return { dojo, run, sync, session, dialogs, transition, payload, receive, peer };
 }
 
 afterEach(() => {
@@ -114,8 +136,19 @@ describe('spar lobby to arena', () => {
         lobby({ k: 'seat', take: true }, { ep: 1, seq: 1 }, 'b-peer');
         vi.mocked(betting.active).mockReturnValue(true);
         await s.dojo.refreshTickets();
+        // Both seats seal (doc 62 §10.5): ours by itself, b-peer's over the
+        // nonce our last seat list carried.
+        const lists = s.session.sendSparLobby.mock.calls
+            .map(([message]) => message as SparLobbyMessage)
+            .filter(message => message.k === 'seats');
+        const n = lists.at(-1)?.k === 'seats' ? lists.at(-1)!.n! : '';
+        lobby({ k: 'seal', seal: await s.peer.sealOver('b-peer', n) }, { ep: 1, seq: 2 }, 'b-peer');
+        await vi.waitFor(() => {
+            expect(s.dojo.seatAttested('a-host')).toBe(true);
+            expect(s.dojo.seatAttested('b-peer')).toBe(true);
+        });
         s.dojo.setSelfReady(true);
-        lobby({ k: 'rdy', ready: true }, { ep: 1, seq: 2 }, 'b-peer');
+        lobby({ k: 'rdy', ready: true }, { ep: 1, seq: 3 }, 'b-peer');
         s.session.sendSparLobby.mockClear();
         await s.dojo.start(123);
         TestBed.tick();

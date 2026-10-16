@@ -6,12 +6,12 @@ import {
     UnlockEventSchema,
 } from '@singularity/pmd-contracts';
 import type { UnlockEvent } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from './unlock-ledger.store';
 import type { PmdUnlockLedgerRow } from '../database/database.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * The unlock audit ledger's flush (owner, 2026-09-21).
@@ -149,12 +149,11 @@ export class UnlockLedgerService {
         if (!body.success) return null;
 
         try {
-            const url = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/unlocks`;
-            const res = await fetch(url, {
+            const res = await fetch(pmdApiUrl('/pmd/unlocks'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                 },
                 body: JSON.stringify(body.data),
             });

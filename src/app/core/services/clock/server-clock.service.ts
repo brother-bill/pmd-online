@@ -6,9 +6,9 @@ import {
     nextGameDayRollover,
 } from '@singularity/pmd-contracts';
 import type { DailyResponse } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { DAILY } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /** Everything the clock knows, as `__pmdTestApi.serverClockState()` reports it. */
 export interface ServerClockState {
@@ -220,7 +220,7 @@ export class ServerClock {
             let afterMono: number;
             try {
                 before = Date.now();
-                res = await fetch(this.apiUrl('/pmd/daily'), { headers, signal: controller.signal });
+                res = await fetch(pmdApiUrl('/pmd/daily'), { headers, signal: controller.signal });
                 after = Date.now();
                 afterMono = performance.now();
             } finally {
@@ -280,10 +280,6 @@ export class ServerClock {
         this.rolloverTimer = setTimeout(() => this.refreshDay(), Math.max(1, delay));
     }
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
      * Bearer header when there is one. `GET /pmd/daily` is `@Public()`, so a
      * guest gets the server's clock too; the token only lets the route's
@@ -291,6 +287,6 @@ export class ServerClock {
      */
     private async authHeaders(): Promise<Record<string, string>> {
         const token = await this.auth.getValidAccessToken().catch(() => null);
-        return token ? { Authorization: `Bearer ${token}` } : {};
+        return optionalBearerHeader(token);
     }
 }

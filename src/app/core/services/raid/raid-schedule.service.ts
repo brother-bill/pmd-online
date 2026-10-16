@@ -1,9 +1,9 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { RAID_SCHEDULE, RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { DAILY } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
+import { pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /** A resolved raid week plus where the answer came from. */
 export interface ResolvedRaidWeek {
@@ -55,10 +55,6 @@ export class RaidScheduleService {
 
     private inFlight: Promise<ResolvedRaidWeek> | null = null;
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
      * The game week on this clock, computed here. Always available.
      * `gameWeekKey` only produces well-formed keys, so `raidForWeekKey`
@@ -103,7 +99,7 @@ export class RaidScheduleService {
             try {
                 // No token, deliberately: `GET /pmd/raid` is `@Public()` in
                 // api-time (doc 21 §4.2) — the week is the same for everyone.
-                res = await fetch(this.apiUrl('/pmd/raid'), { signal: controller.signal });
+                res = await fetch(pmdApiUrl('/pmd/raid'), { signal: controller.signal });
             } finally {
                 clearTimeout(timer);
             }

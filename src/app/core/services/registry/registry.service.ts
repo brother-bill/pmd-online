@@ -19,7 +19,6 @@ import {
     ReleaseResponseSchema,
     type PrizeSource,
 } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -61,6 +60,7 @@ import {
 } from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 interface AttestationOwner {
     userId: number | null;
@@ -383,10 +383,6 @@ export class RegistryService {
 
     // ─── transport ───
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
      * Signed-in, best-effort WRITE. Unlike a read this reports what the server
      * said, because the queue's decision — keep, drop, or stop sending
@@ -418,11 +414,11 @@ export class RegistryService {
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token) return { data: null };
-            const res = await fetch(this.apiUrl(path), {
+            const res = await fetch(pmdApiUrl(path), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                     // Preserve the legacy queue key; server idempotency is
                     // by acquisition context for mints and row id for releases.
                     ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
@@ -1333,9 +1329,9 @@ export class RegistryService {
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token || !owned()) return null;
-            const res = await fetch(this.apiUrl(ATTESTATION_PATH), {
+            const res = await fetch(pmdApiUrl(ATTESTATION_PATH), {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                headers: { 'Content-Type': 'application/json', ...bearerHeader(token) },
                 body: JSON.stringify({ holderKey: key.publicKey }),
             });
             if (!owned()) return null;

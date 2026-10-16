@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { RescueJobSchema, RescueJobsListResponseSchema } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
 export type PostRescueInput = Omit<PostRescueRequest, 'rewardItemId'>;
@@ -101,10 +101,6 @@ export function rescueJobToMission(job: RescueJob): Mission {
 export class RescueService {
     private readonly auth = inject(PmdAuthService);
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     private async request<T>(
         path: string,
         method: 'GET' | 'POST',
@@ -113,11 +109,11 @@ export class RescueService {
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token) return null;
-            const res = await fetch(this.apiUrl(path), {
+            const res = await fetch(pmdApiUrl(path), {
                 method,
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                 },
                 body: body === undefined ? undefined : JSON.stringify(body),
             });
@@ -178,9 +174,9 @@ export class RescueService {
                 });
             });
             if (!token || controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
-            const response = await fetch(this.apiUrl(`/pmd/rescues/${jobId}/complete`), {
+            const response = await fetch(pmdApiUrl(`/pmd/rescues/${jobId}/complete`), {
                 method: 'POST', signal: controller.signal,
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                headers: { 'Content-Type': 'application/json', ...bearerHeader(token) },
             });
             const body: unknown = await response.json();
             if (controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
