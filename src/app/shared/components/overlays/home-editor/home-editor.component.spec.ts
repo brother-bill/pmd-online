@@ -26,6 +26,9 @@ import {
     HomeEditorControlsHintService,
 } from '../../../../core/services/home/home-editor-controls-hint.service';
 import { enText } from '../../../../../testing/en-pack';
+import { signal } from '@angular/core';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 
 /**
  * The editor's palette used to have exactly ONE route into
@@ -2058,5 +2061,75 @@ describe('reconciliation notice', () => {
         expect(copies.filter(copy => copy.getAttribute('role') === 'status')).toHaveLength(1);
         docked.destroy();
         await home3d.close();
+    });
+});
+
+describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4, WCAG 2.1.1)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('opens on my deed with the editor key, names whose plot it is, and places with Enter', async () => {
+        const puts: unknown[] = [];
+        let version = 3;
+        let placed: unknown[] = [];
+        const row = () => ({
+            slot: 1, mayDecorate: true, placed, version, updatedAt: '2026-10-16T00:00:00Z',
+            owner: { userId: 5, teamName: 'Team 5', alias: 'Calm Eevee #5', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
+        });
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+            if (init?.method === 'PUT') {
+                const body = JSON.parse(String(init.body)) as { placed: unknown[] };
+                puts.push(body);
+                placed = body.placed;
+                version++;
+                return new Response(null, { status: 204 });
+            }
+            if (String(url).endsWith('/plots/mine')) {
+                return Response.json({ deeds: [{ ...row(), host: { ...row().owner, userId: 328 } }], refunds: [] });
+            }
+            const empty = (slot: number) => ({ slot, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '' });
+            return Response.json({ plots: [empty(0), row(), empty(2)], viewer: { isFriend: true, canBuy: false, ownedSlot: 1 } });
+        }));
+        const ui = await setup([{ itemId: 'crate', qty: 1 }], {
+            open: false,
+            providers: [
+                { provide: PmdAuthService, useValue: {
+                    user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, getValidAccessToken: async () => 'bearer',
+                } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
+            ],
+        });
+        const root: HTMLElement = ui.fixture.nativeElement;
+        await ui.store.loadForView();
+        // The slot view hands over my deed and opens the door.
+        ui.store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        const dock = Array.from(root.querySelectorAll('.dock-button')).map(button => button.textContent ?? '');
+        expect(dock.some(text => text.includes('story.home.editor.action.decorate'))).toBe(true);
+        // Nobody lives on a lot.
+        expect(dock.some(text => text.includes('story.home.residents.title'))).toBe(false);
+
+        ui.press(ui.bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR)[0]);
+        await vi.waitFor(() => expect(ui.store.open()).toBe(true));
+        ui.fixture.detectChanges();
+        expect(ui.store.plotMode()).toBe(true);
+        expect(root.querySelector('h2.title')?.textContent).toContain('story.home.plots.editor.title');
+        const tabs = Array.from(root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent ?? '');
+        expect(tabs.some(text => text.includes('story.home.editor.tab.swatches'))).toBe(false);
+
+        // The same loop as at home: Down to the row, Enter to take it, arrows, Enter.
+        ui.press('ArrowDown');
+        ui.press('Enter');
+        expect(ui.store.heldFurnitureId()).toBe('crate');
+        const start = ui.store.cursor();
+        ui.press('ArrowDown');
+        ui.press('ArrowRight');
+        expect(ui.store.cursor()).toEqual({ x: start.x + 1, y: start.y + 1 });
+        ui.press('Enter');
+        await vi.waitFor(() => expect(puts).toHaveLength(1));
+        expect(puts[0]).toMatchObject({ baseVersion: 3, placed: [{ furnitureId: 'crate', x: start.x + 1, y: start.y + 1 }] });
+        await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
+        // Nothing left the storeroom: placing on a deed transfers nothing.
+        expect(await ui.save.getStorage()).toEqual([{ itemId: 'crate', qty: 1, lockedQty: 0 }]);
     });
 });
