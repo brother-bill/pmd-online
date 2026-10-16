@@ -68,6 +68,43 @@ export interface HouseDef {
      * lands; nothing else in the game reads the flag.
      */
     awaitingArt?: boolean;
+    /**
+     * An authored sheet pair (`house-visual.ts`), absent for every structure
+     * that is one held frame. Rendering metadata only: it never rides a save
+     * or the wire, which carry the `id`.
+     */
+    visual?: HouseVisualDef;
+}
+
+/** The door rows of an authored house sheet, top to bottom. */
+export type HouseDoorPose = 'closed' | 'ajar' | 'open';
+
+/**
+ * What an authored house sheet pair is, written down so the runtime can hold
+ * the live manifest and the loaded atlases to it before trusting either.
+ *
+ * `day` is the row's `sheet`; `night` is its painted-night twin on the same
+ * grid. Rows are door poses (`doorRows`, the manifest's `row_directions`),
+ * columns are night-flicker phases — byte-identical by day, so cycling them
+ * by day costs nothing to look at and keeps the night draw's frame in step.
+ *
+ * `legacy` is the complete structure to draw while the replacement is not on
+ * the CDN (or does not match this geometry). It has no `visual` of its own,
+ * so `drawableHouse` resolves to it in one step and never recurses.
+ */
+export interface HouseVisualDef {
+    readonly day: string;
+    readonly night: string;
+    /** Native sheet and cell size in px, as accepted. */
+    readonly geometry: {
+        readonly width: number;
+        readonly height: number;
+        readonly frameWidth: number;
+        readonly frameHeight: number;
+    };
+    readonly doorRows: readonly HouseDoorPose[];
+    readonly flickerColumns: number;
+    readonly legacy: HouseDef;
 }
 
 const TENT: HouseDef = {
@@ -105,18 +142,44 @@ function starterTent(theme: StarterHomeTheme): HouseDef {
 const STARTER_TENTS: readonly HouseDef[] = STARTER_HOME_THEMES.map(starterTent);
 const STARTER_TENT_IDS: ReadonlySet<HouseId> = new Set(STARTER_TENTS.map(house => house.id));
 
+/**
+ * The plain house as it stood before the redraw: one held 112² frame. Kept
+ * whole so a CDN without the accepted V2 sheets draws exactly this.
+ */
+const LEGACY_HOUSE: HouseDef = {
+    id: 'house',
+    sheet: 'House_Normal.None',
+    art: { w: 112, h: 112 },
+    // 112² of art, of which the lower 48px is wall and the rest is roof.
+    footprint: { w: 5, h: 3 },
+    minTier: 1,
+    style: 'house',
+    nameKey: 'story.home.house.house.name',
+};
+
+/**
+ * The owner-accepted redraw (2026-10-15, `docs/art/house-redraw-2015/
+ * accepted/`): the same display box, footprint and door anchor, on a 448×336
+ * sheet of 112² cells — rows closed / ajar / open, four night-flicker columns.
+ */
+const HOUSE: HouseDef = {
+    ...LEGACY_HOUSE,
+    sheet: 'House_Normal_V2.None',
+    art: { ...LEGACY_HOUSE.art },
+    footprint: { ...LEGACY_HOUSE.footprint },
+    visual: {
+        day: 'House_Normal_V2.None',
+        night: 'House_Normal_V2.Night',
+        geometry: { width: 448, height: 336, frameWidth: 112, frameHeight: 112 },
+        doorRows: ['closed', 'ajar', 'open'],
+        flickerColumns: 4,
+        legacy: LEGACY_HOUSE,
+    },
+};
+
 export const HOUSES: readonly HouseDef[] = [
     TENT,
-    {
-        id: 'house',
-        sheet: 'House_Normal.None',
-        art: { w: 112, h: 112 },
-        // 112² of art, of which the lower 48px is wall and the rest is roof.
-        footprint: { w: 5, h: 3 },
-        minTier: 1,
-        style: 'house',
-        nameKey: 'story.home.house.house.name',
-    },
+    HOUSE,
     // ─── the two the operator still has to cut (doc 33 §4) ───
     {
         id: 'dome',
@@ -204,10 +267,16 @@ export function houseForTier(house: HouseId, tier: number, tent?: HouseId): Hous
  *
  * A starter tent whose sheet has not landed is the plain tent: the same size
  * and the same ground, so nothing about the yard moves when the art arrives.
- * The other awaiting rows (the dome, the hut) keep their own fallback in the
- * scene, which is no structure drawn at all.
+ * A replacement sheet that has not landed is its `legacy` definition — one
+ * step, never re-resolved, so a CDN with neither draws what a CDN without the
+ * legacy sheet always drew. The other awaiting rows (the dome, the hut) keep
+ * their own fallback in the scene, which is no structure drawn at all.
+ *
+ * `exists` is the caller's whole test for a usable sheet: the plot passes
+ * the manifest AND the accepted geometry (`houseSheetUsable`).
  */
 export function drawableHouse(house: HouseDef, exists: (sheet: string) => boolean): HouseDef {
+    if (house.visual) return exists(house.sheet) ? house : house.visual.legacy;
     if (house.id === 'tent' || !isTentFamily(house.id) || exists(house.sheet)) return house;
     return TENT;
 }

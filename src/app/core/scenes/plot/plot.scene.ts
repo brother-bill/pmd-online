@@ -52,7 +52,11 @@ import { HomeTerrainService } from '../../services/home/home-terrain.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseDoorPose } from '../../../shared/config/house-registry';
+import {
+    confirmHouseVisual, houseDoorRowAt, houseFrameAt, houseSheetUsable, resolveHouseVisual,
+} from '../../../shared/lib/home/house-visual';
+import type { HouseDoorMotion, ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
@@ -67,7 +71,7 @@ import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
-import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
+import { Home3dOverlayService, home3dYardHouse } from '../../services/home/home-3d-overlay.service';
 import { HomeVisitStore } from '../../services/home/home-visit.store';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
@@ -350,6 +354,12 @@ export class PlotScene extends DistrictScene {
     /** The structure on the plot this visit (tier 0 is always a tent). */
     private structure?: HouseDef;
     private structureSprite?: Phaser.GameObjects.Sprite;
+    /**
+     * The structure's authored sheets, when it has them and they passed both
+     * the manifest and the atlas test: its door move and the reduced-motion
+     * read taken when it was stood up. Local rendering state only.
+     */
+    private structureVisual?: { visual: ResolvedHouseVisual; door: HouseDoorMotion; reducedMotion: boolean };
     private structureLoad = 0;
     /** The camp's own scenery — PMDO's `Decorations`, minus what the yard took. */
     private campProps?: DistrictPropSet;
@@ -537,7 +547,59 @@ export class PlotScene extends DistrictScene {
         const house = snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
-        return drawableHouse(house, sheet => this.sheetLoader.exists('objects', sheet));
+        // The accepted V2 house is drawn only on the grid it was accepted on;
+        // anything else is its legacy painting (`houseSheetUsable`).
+        return drawableHouse(house, sheet => houseSheetUsable(house, sheet, key => this.sheetLoader.get('objects', key)));
+    }
+
+    /**
+     * The manifest-checked night sheet loaded beside the day sheet, and both
+     * atlases held to the accepted grid (`confirmHouseVisual`). Null for a
+     * structure with no authored sheets; `night` null when the night sheet is
+     * absent, malformed or fails to load — a daytime house either way.
+     */
+    private async loadHouseVisual(house: HouseDef): Promise<ResolvedHouseVisual | null> {
+        const night = resolveHouseVisual(house, key => this.sheetLoader.get('objects', key))?.night;
+        if (night) await this.sheetLoader.ensureLoaded(this, 'objects', night, 1, 0);
+        return this.loadedHouseVisual(house);
+    }
+
+    /** The authored sheets as far as the texture registry holds them right now. */
+    private loadedHouseVisual(house: HouseDef): ResolvedHouseVisual | null {
+        return confirmHouseVisual(resolveHouseVisual(house, key => this.sheetLoader.get('objects', key)), (key, name) => {
+            const texture = this.sheetLoader.textureKey('objects', key);
+            if (!this.textures.exists(texture)) return undefined;
+            const atlas = this.textures.get(texture);
+            if (!atlas.has(name)) return undefined;
+            const frame = atlas.get(name);
+            return { width: frame.width, height: frame.height };
+        });
+    }
+
+    /**
+     * Move the authored door (a no-op for a structure without one), from the
+     * pose on screen now, on the scene's clock. Reduced motion snaps.
+     */
+    private moveHouseDoor(to: HouseDoorPose): void {
+        const state = this.structureVisual;
+        if (!state) return;
+        const now = this.time.now;
+        const row = houseDoorRowAt(state.visual, state.door, now, state.reducedMotion);
+        state.door = { from: state.visual.doorRows[row] ?? to, to, startedAt: now };
+        this.drawHouseFrame();
+    }
+
+    /**
+     * The authored structure's frame this tick: its door row and flicker
+     * column off the scene's own clock — never gameplay RNG, never anything
+     * saved or sent. Runs on `update`, so the lighting's `postupdate` maps
+     * the frame on screen to its night twin.
+     */
+    private drawHouseFrame(): void {
+        const state = this.structureVisual, sprite = this.structureSprite;
+        if (!state || !sprite?.active) return;
+        const name = houseFrameAt(state.visual, state.door, this.time.now, state.reducedMotion);
+        if (sprite.frame.name !== name) sprite.setFrame(name);
     }
 
     /**
@@ -696,6 +758,7 @@ export class PlotScene extends DistrictScene {
         this.anchors = {};
         this.structure = undefined;
         this.structureSprite = undefined;
+        this.structureVisual = undefined;
         this.campProps = undefined;
         this.campWater = undefined;
         this.interiorOpen = false;
@@ -1096,11 +1159,15 @@ export class PlotScene extends DistrictScene {
         // A live visit ends when its host does (doc 22 §6.1)
         const watchVisitHost = () => this.watchVisitHost();
         this.events.on('update', watchVisitHost);
+        // The authored house's door and night flicker, before lighting's postupdate.
+        const drawHouseFrame = () => this.drawHouseFrame();
+        this.events.on('update', drawHouseFrame);
         this.events.once('shutdown', () => {
             this.events.off('update', updateRoomWalker);
             this.events.off('update', updateCursorVisual);
             this.events.off('update', updateYardWalkerDepth);
             this.events.off('update', watchVisitHost);
+            this.events.off('update', drawHouseFrame);
         });
         this.stagingSettled = true;
     }
@@ -1151,6 +1218,7 @@ export class PlotScene extends DistrictScene {
         const load = ++this.structureLoad;
         this.structureSprite?.destroy();
         this.structureSprite = undefined;
+        this.structureVisual = undefined;
         const at = this.anchors.door;
         if (!at) return;
         const house = this.viewStructure();
@@ -1167,21 +1235,31 @@ export class PlotScene extends DistrictScene {
             }
             return;
         }
-        // One frame, held: a house does not animate.
+        // One frame, held — unless the sheet is an authored one, whose frame
+        // `drawHouseFrame` picks by name; nothing plays through `anims`.
         if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return;
+        if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
+        const visual = await this.loadHouseVisual(house);
         if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
         // Staged for a visit that has since been begun or ended: the house
         // read above is the old visit's, and the next stage draws its own.
         if (stage && !this.stageOwns(stage)) return;
         const texture = this.sheetLoader.textureKey('objects', house.sheet);
         if (!this.textures.exists(texture)) return;
+        const door: HouseDoorMotion = { from: 'closed', to: 'closed', startedAt: this.time.now };
+        const reducedMotion = prefersReducedMotion();
         this.structureSprite = this.add
-            .sprite(at.x, at.y, texture, stillFrameName(house.sheet))
+            .sprite(at.x, at.y, texture, visual
+                ? houseFrameAt(visual, door, this.time.now, reducedMotion)
+                : stillFrameName(house.sheet))
             .setOrigin(0.5, 1)
             .setDisplaySize(house.art.w, house.art.h)
             // Its feet are on the door cell — the middle of its own yard.
             .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
-        this.registerLightingArt(plotStructureTarget(house, this.structureSprite));
+        if (visual) this.structureVisual = { visual, door, reducedMotion };
+        this.registerLightingArt(plotStructureTarget(house, this.structureSprite, visual?.night ? {
+            visual, texture: this.sheetLoader.textureKey('objects', visual.night),
+        } : undefined));
     }
 
     /**
@@ -2705,14 +2783,22 @@ export class PlotScene extends DistrictScene {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
         this.departing = true;
         this.player.inputLocked = true;
-        await this.handoffInterior(
-            () => this.fadeOut(BALANCE.homeRoomFadeMs),
-            () => { this.restaging = true; },
-            async () => {
-                const { HomeRoomScene } = await import('./home-room.scene');
-                await this.transitionTo(Scenes.HomeRoom, HomeRoomScene);
-            },
-        );
+        // The door swings during the fade (its move is shorter than the fade),
+        // so walking in costs no extra time; a failed handoff shuts it again.
+        this.moveHouseDoor('open');
+        try {
+            await this.handoffInterior(
+                () => this.fadeOut(BALANCE.homeRoomFadeMs),
+                () => { this.restaging = true; },
+                async () => {
+                    const { HomeRoomScene } = await import('./home-room.scene');
+                    await this.transitionTo(Scenes.HomeRoom, HomeRoomScene);
+                },
+            );
+        } catch (error) {
+            if (this.scene.isActive()) this.moveHouseDoor('closed');
+            throw error;
+        }
     }
 
     private async mountRoom(): Promise<void> {
@@ -3401,12 +3487,8 @@ export class PlotScene extends DistrictScene {
             ground: cut && camp.descriptor.image ? { image: camp.descriptor.image, cut } : null,
             supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
             house: this.sheetLoader.exists('objects', house.sheet)
-                ? {
-                    sheet: house.sheet,
-                    w: house.art.w,
-                    h: house.art.h,
-                    door: { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
-                }
+                ? home3dYardHouse(house, { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
+                    this.loadedHouseVisual(house))
                 : null,
         };
     }
@@ -3949,6 +4031,7 @@ export class PlotScene extends DistrictScene {
             this.campWater?.destroy();
             this.campWater = undefined;
             this.structureSprite = undefined;
+            this.structureVisual = undefined;
             this.teardownInterior();
             this.sitting = undefined;
             this.yardInteraction = undefined;

@@ -4,7 +4,7 @@ import { lightingAtTime, mixTint } from './lighting-clock';
 import { acquireDuskTexture, acquireGlowTexture, acquireShadowTexture, acquireWindowTexture, lightingCache } from './lighting-textures';
 import type { BakedTexture, ShadowTexture } from './lighting-textures';
 import type {
-    BuildingShadow, CornerTints, LightingFrame, LightingProfile, LightingRegistration, LightingRenderer,
+    AuthoredNight, BuildingShadow, CornerTints, LightingFrame, LightingProfile, LightingRegistration, LightingRenderer,
     LightingSprite, LightingTarget, Point, TextureLease,
 } from './lighting.types';
 import { castShadowVector, sunShadowStrength } from './soft-shadow';
@@ -56,15 +56,53 @@ function applyTint(sprite: LightingSprite, base: CornerTints, tint: number, mode
     const colours = base.map(colour => composeLightingTint(colour, tint)) as unknown as CornerTints;
     sprite.setTint(...colours).setTintMode(mode);
 }
-/** Same animation frame and transforms; the source remains in its original display list. */
-export function syncLightingDraw(source: LightingSprite, draw: Phaser.GameObjects.Image): void {
+/**
+ * Same animation frame and transforms; the source remains in its original display list.
+ * `frame` defaults to the source's own name, which is right for a bake that cloned the
+ * source's frames; an authored night sheet names its frames differently and passes the
+ * mapped one.
+ */
+export function syncLightingDraw(
+    source: LightingSprite, draw: Phaser.GameObjects.Image, frame = String(source.frame.name),
+): void {
     // Texture.get(0) selects firstFrame, which is the whole baked atlas.
     // Animation frame zero must remain a named slice, just like frames 1–11.
-    draw.setFrame(String(source.frame.name));
+    draw.setFrame(frame);
     draw.setPosition(source.x, source.y).setOrigin(source.originX, source.originY)
         .setScale(source.scaleX, source.scaleY).setRotation(source.rotation)
         .setFlip(source.flipX, source.flipY).setScrollFactor(source.scrollFactorX, source.scrollFactorY)
         .setDepth(source.depth).setVisible(source.visible);
+}
+/** How the day draw and an authored night draw share one dusk mix. */
+export interface AuthoredNightBlend {
+    /** Multiplier on the day draw's lit RGB. */
+    readonly dayRgb: number;
+    /** The night draw's alpha, as a share of the day draw's own. */
+    readonly nightAlpha: number;
+    /** True: the alpha-preserving RGB crossfade mode; false: a NORMAL draw. */
+    readonly crossfade: boolean;
+}
+/**
+ * The transition policy for an authored night pair. With the crossfade mode
+ * the night's RGB fades in as the day's fades out and the day's alpha stays
+ * the only alpha — the same mix the generated bake uses. Without it (a
+ * renderer that refused the custom blend mode) a NORMAL night draw mid-fade
+ * would composite twice over every edge, so the day holds until the night
+ * endpoint and the mapped night frame is then drawn whole over it. The two
+ * sheets share one alpha silhouette (accepted cell proof), so it covers the
+ * day exactly: no additive halo, and never a blank house.
+ */
+export function authoredNightBlend(duskMix: number, crossfade: boolean): AuthoredNightBlend {
+    const mix = Number.isFinite(duskMix) ? Math.max(0, Math.min(1, duskMix)) : 0;
+    if (crossfade) return { dayRgb: 1 - mix, nightAlpha: mix, crossfade };
+    return { dayRgb: 1, nightAlpha: mix >= 1 ? 1 : 0, crossfade };
+}
+/** The target's authored night, when its sheet is loaded and maps the frame on screen. */
+function usableAuthoredNight(scene: Phaser.Scene, target: LightingTarget): AuthoredNight | undefined {
+    const authored = target.authoredNight;
+    if (!authored || target.kind !== 'surface' || !scene.textures.exists(authored.texture)) return undefined;
+    const frame = authored.frameFor(String(target.sprite.frame.name));
+    return frame && scene.textures.get(authored.texture).has(frame) ? authored : undefined;
 }
 interface StaticShadow {
     readonly def: BuildingShadow;
@@ -78,6 +116,9 @@ interface TargetState {
     texture: Phaser.Textures.Texture;
     release: (() => void)[];
     dusk?: Phaser.GameObjects.Image;
+    /** Set at registration only when usable; replaces the bake, masks and bloom. */
+    authored?: AuthoredNight;
+    night?: Phaser.GameObjects.Image;
     window?: Phaser.GameObjects.Image;
     windowResource?: BakedTexture;
     bloom?: Phaser.GameObjects.Image;
@@ -173,7 +214,7 @@ export class TownLighting implements LightingRenderer {
         if ([...this.targets].some(state => state.target.sprite === target.sprite)) throw new Error('Lighting target already registered');
         const sprite = target.sprite;
         const state: TargetState = { target, base: tints(sprite), mode: sprite.tintMode,
-            texture: sprite.texture, release: [], dead: false };
+            texture: sprite.texture, release: [], dead: false, authored: usableAuthoredNight(this.scene, target) };
         this.targets.add(state);
         const destroy = (): void => this.remove(state);
         sprite.once(Phaser.GameObjects.Events.DESTROY, destroy);
@@ -191,7 +232,7 @@ export class TownLighting implements LightingRenderer {
                 if (!this.sleeping) this.renderTarget(state);
             });
         }
-        if (target.emissive && target.lightDepth !== undefined) {
+        if (target.emissive && target.lightDepth !== undefined && !state.authored) {
             this.use(state, acquireGlowTexture(this.scene.textures), resource => {
                 state.bloom = this.scene.add.image(sprite.x, sprite.y, resource.texture.key, '__BASE')
                     .setDisplaySize(config.glow.bloomWidth, config.glow.bloomHeight)
@@ -231,6 +272,16 @@ export class TownLighting implements LightingRenderer {
         // One attempt per target, including failed/budget-refused allocations.
         // Keep leases across toggles; removal/shutdown remains their sole owner.
         state.surfacePrepared = true;
+        if (state.authored) {
+            // The art carries its own night palette and lit openings: no dusk bake,
+            // no window mask, no readback. The sheet is the loader's; only the draw is ours.
+            try {
+                state.night = this.scene.add.image(0, 0, state.authored.texture,
+                    state.authored.frameFor(String(state.target.sprite.frame.name))).setAlpha(0).setVisible(false);
+                this.scene.children.moveAbove(state.night, state.target.sprite);
+            } catch { state.night?.destroy(); state.night = undefined; }
+            return;
+        }
         if (this.crossfadeMode !== null) this.use(state, acquireDuskTexture(this.scene.textures, state.texture), resource => {
             state.dusk = this.scene.add.image(0, 0, resource.texture.key, '__BASE').setAlpha(0)
                 .setBlendMode(this.crossfadeMode ?? Phaser.BlendModes.NORMAL);
@@ -275,7 +326,9 @@ export class TownLighting implements LightingRenderer {
         const paired = state.dusk && sprite.texture === state.texture && state.dusk.texture.has(sprite.frame.name)
             && sprite.blendMode === Phaser.BlendModes.NORMAL
             && (state.mode === Phaser.TintModes.MULTIPLY || state.mode === Phaser.TintModes.FILL);
-        if (paired && state.dusk) {
+        if (state.authored) {
+            this.renderAuthored(state, state.authored, tint);
+        } else if (paired && state.dusk) {
             syncLightingDraw(sprite, state.dusk);
             // Keep source alpha exactly intact; only its RGB contribution fades.
             applyTint(sprite, state.base, mixTint(0x000000, frame.tint, 1 - frame.duskMix), state.mode);
@@ -315,6 +368,38 @@ export class TownLighting implements LightingRenderer {
             if (lit) this.scene.children.moveBelow(state.shadow, sprite);
         }
     }
+    /**
+     * The authored pair: the day frame on screen mapped to its night twin by
+     * row and column, never by name. Its night palette is the art's own, so
+     * the night draw carries only the semantic tint — no grade, no ambient
+     * multiply on top of a palette already authored for the dark.
+     */
+    private renderAuthored(state: TargetState, authored: AuthoredNight, tint: number): void {
+        const { sprite } = state.target;
+        const night = state.night;
+        const name = night && sprite.texture === state.texture ? authored.frameFor(String(sprite.frame.name)) : undefined;
+        const paired = night && name !== undefined && night.texture.has(name)
+            && sprite.blendMode === Phaser.BlendModes.NORMAL
+            && (state.mode === Phaser.TintModes.MULTIPLY || state.mode === Phaser.TintModes.FILL);
+        if (!paired || !night || name === undefined) {
+            night?.setVisible(false);
+            applyTint(sprite, state.base, tint, state.mode);
+            return;
+        }
+        const blend = authoredNightBlend(this.frame.duskMix, this.crossfadeMode !== null);
+        syncLightingDraw(sprite, night, name);
+        if (blend.crossfade) {
+            applyTint(sprite, state.base, mixTint(0x000000, this.frame.tint, blend.dayRgb), state.mode);
+            night.setBlendMode(this.crossfadeMode ?? Phaser.BlendModes.NORMAL);
+        } else {
+            applyTint(sprite, state.base, tint, state.mode);
+            night.setBlendMode(Phaser.BlendModes.NORMAL);
+            if (blend.nightAlpha === 0) night.setVisible(false);
+        }
+        applyTint(night, state.base, 0xffffff, state.mode);
+        night.setAlpha(sprite.alpha * blend.nightAlpha);
+        this.scene.children.moveAbove(night, sprite);
+    }
     private restore(state: TargetState): void {
         const sprite = state.target.sprite;
         applyTint(sprite, state.base, 0xffffff, state.mode);
@@ -324,7 +409,8 @@ export class TownLighting implements LightingRenderer {
         this.sleeping = true;
         for (const state of this.targets) {
             this.restore(state);
-            state.dusk?.setVisible(false); state.window?.setVisible(false); state.bloom?.setVisible(false); state.shadow?.setVisible(false);
+            state.dusk?.setVisible(false); state.night?.setVisible(false); state.window?.setVisible(false);
+            state.bloom?.setVisible(false); state.shadow?.setVisible(false);
         }
         for (const pool of this.pools) pool.sprite.setAlpha(0);
         for (const shadow of this.staticShadows) shadow.image?.setVisible(false);
@@ -334,7 +420,7 @@ export class TownLighting implements LightingRenderer {
         if (state.dead) return;
         state.dead = true;
         this.restore(state);
-        state.dusk?.destroy(); state.window?.destroy(); state.bloom?.destroy(); state.shadow?.destroy();
+        state.dusk?.destroy(); state.night?.destroy(); state.window?.destroy(); state.bloom?.destroy(); state.shadow?.destroy();
         for (const release of state.release) release();
         this.targets.delete(state);
     }

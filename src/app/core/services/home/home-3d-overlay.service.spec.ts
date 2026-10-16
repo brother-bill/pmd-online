@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { Home3dOverlayService, type Home3dSceneFacts } from './home-3d-overlay.service';
+import { getHouse } from '../../../shared/config/house-registry';
+import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
+import { Home3dOverlayService, home3dYardHouse, type Home3dSceneFacts } from './home-3d-overlay.service';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
 
 describe('Home3dOverlayService visit-owned yard facts', () => {
@@ -17,5 +19,47 @@ describe('Home3dOverlayService visit-owned yard facts', () => {
         overlay.attachScene({ room: () => undefined, facts: () => next, frame: () => null });
         detach(); expect(overlay.sceneFacts()).toBe(next);
         expect(overlay.sceneFacts()?.yard?.supports).toEqual([]);
+    });
+});
+
+describe('the yard house as the 3D view reads it', () => {
+    const house = getHouse('house')!;
+    const visual: ResolvedHouseVisual = {
+        day: 'House_Normal_V2.None', night: 'House_Normal_V2.Night', doorRows: ['closed', 'ajar', 'open'],
+        flickerColumns: 4, frame: { w: 112, h: 112 },
+    };
+
+    it('carries the resolved visual as static, serialisable local facts', () => {
+        const yard = home3dYardHouse(house, { x: 40, y: 72 }, visual);
+        expect(yard).toEqual({ sheet: 'House_Normal_V2.None', w: 112, h: 112, door: { x: 40, y: 72 }, visual });
+        // A copy: the view's facts never alias the plot's live state.
+        expect(yard.visual).not.toBe(visual);
+        expect(yard.visual?.doorRows).not.toBe(visual.doorRows);
+        expect(JSON.parse(JSON.stringify(yard))).toEqual(yard);
+        // Nothing that ticks: no door pose, phase, column or clock among the keys.
+        expect(Object.keys(yard.visual!).sort()).toEqual(['day', 'doorRows', 'flickerColumns', 'frame', 'night']);
+    });
+
+    it('serialises identically however long the scene runs, so the surface key is stable', () => {
+        TestBed.configureTestingModule({ providers: [Home3dOverlayService,
+            { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
+        ] });
+        const overlay = TestBed.inject(Home3dOverlayService);
+        let now = 0;
+        overlay.attachScene({
+            room: () => undefined, frame: () => null,
+            facts: () => ({ style: 'house', residents: [], yard: { ground: null, house: home3dYardHouse(house, { x: now % 7, y: 72 }, visual) } }),
+        });
+        const key = () => JSON.stringify(overlay.sceneFacts()?.yard?.house?.visual);
+        const first = key();
+        for (now = 0; now < 5000; now += 250) expect(key()).toBe(first);
+    });
+
+    it('omits the visual for a day-only or legacy house, and for a visual of another sheet', () => {
+        const legacy = house.visual!.legacy;
+        expect(home3dYardHouse(legacy, { x: 0, y: 0 }, null)).toEqual({ sheet: 'House_Normal.None', w: 112, h: 112, door: { x: 0, y: 0 } });
+        expect(home3dYardHouse(legacy, { x: 0, y: 0 }, visual).visual).toBeUndefined();
+        expect(home3dYardHouse(house, { x: 0, y: 0 }, { ...visual, night: null }).visual?.night).toBeNull();
+        expect(home3dYardHouse(getHouse('tent')!, { x: 0, y: 0 }, null)).not.toHaveProperty('visual');
     });
 });
