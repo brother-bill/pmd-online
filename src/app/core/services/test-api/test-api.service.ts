@@ -92,6 +92,10 @@ import { PartySessionService } from '../party/party-session.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
+import { RegistryService } from '../registry/registry.service';
+import { SavePushedEvents } from '../sync/save-pushed';
+import { DojoSessionService } from '../party/dojo-session.service';
+import type { RemotePeerEntity } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
 import { TradeLedgerService } from '../trade/trade-ledger.service';
 import { TradePromptService } from '../trade/trade-prompt.service';
 import { TradeSessionService } from '../trade/trade-session.service';
@@ -333,6 +337,8 @@ export class TestApiService {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
+    private readonly registry = inject(RegistryService);
+    private readonly dojo = inject(DojoSessionService);
     /**
      * Resolves the trade services at the first trade hook, never at install:
      * `PhaserGameComponent` builds `TradePromptService`, and its constructor
@@ -3232,6 +3238,87 @@ export class TestApiService {
              *   __pmdTestApi.useWorldRelay('ws://localhost:44647')
              */
             useWorldRelay: (url: string) => this.worldConfig.useTestRelay(url),
+
+            /**
+             * Verify the Guild Register's attestations under an ephemeral
+             * public key (base64, raw 32 bytes) the two-peer dojo e2e
+             * generated at runtime; its `page.route` stub of
+             * `POST /api/pmd/registry/attestation` signs with the private
+             * half (doc 62 §9 lane 7, `RegistryService.useTestAttestationKey`).
+             * Refused unless dev or `environment.debugHooks`. Then asks for
+             * the attestation again, as hub entry does, and says whether one
+             * verified — so call it once the save holds its leader, and
+             * again (it is idempotent) while the session is still restoring.
+             *
+             *   __pmdTestApi.useRegistryKey(publicKeyBase64)
+             */
+            useRegistryKey: async (publicKey: string) => {
+                // A load already out (hub entry's) finishes under the old key
+                // first, so its refusal cannot land after the handover.
+                await this.registry.refreshAttestation();
+                this.registry.useTestAttestationKey(publicKey);
+                // What hub entry does: ask for, and verify, our attestation.
+                // A seat already taken re-seals once it lands (the dojo's
+                // `attestationPayload` effect). Signed out, it asks nothing.
+                await this.registry.refreshAttestation();
+                return {
+                    published: this.registry.attestationPayload() !== null,
+                    rejection: this.registry.attestationRejection(),
+                };
+            },
+
+            /**
+             * "A `PUT /pmd/save` just landed" (`SavePushedEvents`), without
+             * syncing anything: the register's signed mirror is behind, so
+             * the attestation is asked for again (doc 62 §7). The suite's
+             * stub then answers with whatever the server has filed by now.
+             */
+            savePushLanded: () => this.injector.get(SavePushedEvents).emit(),
+
+            /** One won bout's tickets, under the daily earn cap — what a Spar start spends. */
+            earnDojoTickets: async () => (await this.townRecords.recordDojoOutcome('win')).ticketsEarned,
+
+            /**
+             * The save leader, the fighter a dojo seat seals (doc 62 §10.1):
+             * its identity and the mirror fields `mirrorOf` hashes. The
+             * dojo-seal e2e's attestation stub signs its row from this.
+             */
+            saveLeader: async () => {
+                const leader = await this.save.getLeader();
+                return leader && {
+                    id: leader.id, species: leader.species, dexNo: leader.dexNo, shiny: leader.shiny === true,
+                    level: leader.level, xp: leader.xp, moves: [...leader.moves], iq: leader.iq ?? 0,
+                    heldItem: leader.heldItem ?? null,
+                    ...(leader.statBoosts ? { statBoosts: { ...leader.statBoosts } } : {}),
+                };
+            },
+
+            /**
+             * The spar this client stands in (doc 62 §10.6 lane 6), or null:
+             * the seats, each seat's frozen declaration, the level sync cap,
+             * and the fighters the arena actually built for the other seats
+             * (`DungeonScene.peerMirrors`).
+             */
+            sparArena: () => {
+                const spar = this.run.sparring();
+                if (!spar) return null;
+                const frozen = this.dojo.frozenFighters(spar.seed) ?? {};
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    peerMirrors?: Map<string, RemotePeerEntity>;
+                } | null;
+                return {
+                    seed: spar.seed,
+                    seats: [...spar.seats],
+                    levelCap: this.run.dojoLevelCap(),
+                    declarations: Object.fromEntries(Object.entries(frozen).map(([peerId, decl]) => [peerId, {
+                        pokemonId: decl.pokemonId, species: decl.species, level: decl.mirror.level,
+                        moves: [...decl.mirror.moves],
+                    }])),
+                    fighters: [...(scene?.peerMirrors ?? new Map<string, RemotePeerEntity>())].map(([peerId, body]) => ({
+                        peerId, species: body.speciesName, level: body.stats.level, moves: [...body.moves],
+                    })),
+                };
+            },
 
             /**
              * The world side of the session (doc 50 §7.1): where it stands,

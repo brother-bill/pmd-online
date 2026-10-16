@@ -5,7 +5,7 @@ import { DojoSessionService } from './dojo-session.service';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { TownRecordsService } from '../town-records/town-records.service';
-import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../registry/registry.service';
+import { RegistryService } from '../registry/registry.service';
 import { SaveService } from '../save/save.service';
 import {
     SealAccount,
@@ -177,7 +177,7 @@ interface Client {
     account: SealAccount;
 }
 
-/** The registry's stand-in key, made once for the file (`REGISTRY_ATTESTATION_PUBLIC_KEY`). */
+/** The registry's stand-in key, made once for the file (`RegistryService.attestationPublicKey`). */
 let SERVER: SealServer;
 let CRYPTO: ReturnType<typeof trackSubtleCrypto>;
 beforeAll(async () => {
@@ -203,10 +203,13 @@ function party(ids: string[]): { net: FakeNet; c: Record<string, Client>; join: 
                 { provide: TownRecordsService, useValue: records },
                 {
                     provide: RegistryService,
-                    useValue: { sealMaterial: account.sealMaterial, attestationPayload: account.attestationPayload },
+                    useValue: {
+                        sealMaterial: account.sealMaterial,
+                        attestationPayload: account.attestationPayload,
+                        attestationPublicKey: () => SERVER.publicKey,
+                    },
                 },
                 { provide: SaveService, useValue: { getLeader: account.getLeader } },
-                { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: SERVER.publicKey },
                 // The real clock arms a rollover timer and a re-sync interval,
                 // which the timer-count assertions here would count.
                 new FakeServerClock('2026-09-09T16:00:00Z').provider(),

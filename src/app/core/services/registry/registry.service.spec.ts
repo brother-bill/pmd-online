@@ -1528,3 +1528,36 @@ describe('RegistryService — device key and holder-bound attestation (doc 62 §
         expect(refresh).not.toHaveBeenCalled();
     });
 });
+
+describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () => {
+    afterEach(() => { vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+
+    it('is the published key until the suite hands over its own', async () => {
+        const { registry } = setup([], { attestationKey: 'published-key' });
+        expect(registry.attestationPublicKey()).toBe('published-key');
+        const signer = await registerSigner();
+        registry.useTestAttestationKey(signer.key);
+        expect(registry.attestationPublicKey()).toBe(signer.key);
+    });
+
+    it('verifies our own attestation and a peer\'s under the handed-over key, after boot', async () => {
+        // The shipped build's key is empty; the suite's key arrives once the
+        // service already exists, as `__pmdTestApi.useRegistryKey` does.
+        const proof = await signedProof();
+        const { registry } = setup([], { deviceKeys: proof.deviceKeys });
+        vi.stubGlobal('fetch', attestationFetch(() => proof.response));
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(registry.attestationRejection()).toBe('no-key');
+
+        // The refusal's retry back-off does not outlive the key it was under.
+        registry.useTestAttestationKey(proof.key);
+        await registry.refreshAttestation();
+        expect(registry.attestationPayload()?.user).toBe(42);
+        expect((await registry.sealMaterial()).ok).toBe(true);
+        expect((await registry.checkPeerAttestation(proof.response.payload, proof.response.sig)).ok).toBe(true);
+
+        // A key the server did not sign with verifies nothing.
+        registry.useTestAttestationKey((await registerSigner()).key);
+        expect((await registry.checkPeerAttestation(proof.response.payload, proof.response.sig)).ok).toBe(false);
+    });
+});
