@@ -1,32 +1,31 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { assetsReachable, HUB_ENTRY_BEATS, openApp } from '../helpers/boot';
+import { openApp } from '../helpers/boot';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
- * COLD BOOT: these cases assert the save-driven destination of the real Play
- * button after a reload. The shared square fixture and playFromMenu would
- * preselect the destination being tested. No boot or TestAPI changes needed.
+ * A welcomed home owner's Play starts on their plot, and the plot's east road
+ * still reaches the square.
+ *
+ * Which saves start at home is a DECISION, and it is decided in unit specs:
+ * `home-arrival.service.spec.ts`'s "cold Play destination for the e2e seeds"
+ * replays the four seeds this file used to boot (a legacy save, an imported
+ * welcome flag with no home, a welcomed tier-1 owner, a pending plaza beat),
+ * and `hub-world/home-start.spec.ts` holds the menu to the answer (Plot, or the square
+ * at its plaza spawn). What is left for a browser is the seam: the destination
+ * has to survive a real reload, the PlotScene has to come up standing, and its
+ * road home has to be walkable into the square's west spawn.
+ *
+ * On the shared page, with one real reload rather than a cold page: the save
+ * is seeded in ONE evaluate on the fixture's fresh save, then the page reloads
+ * and the real Play button routes from what IndexedDB kept. The reload is the
+ * subject, so it is the only page load this file buys. It leaves the page in
+ * the square, where the next test's reset expects it.
  */
-async function prepare(page: Page, opts: { welcomed?: boolean; tier?: number; plazaBeat?: boolean } = {}): Promise<void> {
-    await openApp(page);
-    test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-    await page.evaluate(async options => {
-        const api = (window as any).__pmdTestApi;
-        await api.completeQuiz('Docile', 'Charmander');
-        await api.recruitPartner('Pikachu');
-        for (const beat of options.beats) await api.markStoryBeat(beat);
-        if (options.tier !== undefined) await api.setHomeTier(options.tier);
-        if (options.welcomed) {
-            await api.markStoryBeat('square.plot');
-            await api.markStoryBeat('home.arrival');
-        }
-        if (options.plazaBeat) await api.markCleared('tiny-woods');
-    }, { ...opts, beats: [...HUB_ENTRY_BEATS] });
-    // Reload without restamping anything: destination and ownership must survive.
-    await openApp(page);
-    await page.getByRole('option', { name: /^play$/i }).click();
-}
+
+/** The square's west-road arrival (`spawn-west`), and its plaza spawn. */
+const WEST_SPAWN = { x: 20, y: 306 };
+const CENTRE_SPAWN = { x: 300, y: 300 };
 
 async function sceneIs(page: Page, name: string): Promise<void> {
     await page.waitForFunction(expected => (window as any).__pmdTestApi.currentScene() === expected,
@@ -42,22 +41,22 @@ async function near(page: Page, expected: { x: number; y: number }): Promise<voi
     }).toPass({ timeout: 30_000 });
 }
 
-test('legacy Play stays in the square until the home welcome is recorded', async ({ page }) => {
-    await prepare(page);
-    await sceneIs(page, 'HubWorldScene');
-    await waitForPlayerControl(page);
-    await near(page, { x: 300, y: 300 });
-});
+test('welcomed Play starts at the purchased home and its east road reaches the square', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const { page } = game;
+    // The fixture's reset already stamped the starter and spent the entry beats.
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.recruitPartner('Pikachu');
+        await api.setHomeTier(1);
+        await api.markStoryBeat('square.plot');
+        await api.markStoryBeat('home.arrival');
+    });
+    // Reload without restamping anything: destination and ownership must survive.
+    // `openApp` is the fixture's own load (same URL, same waits): this test's one page load.
+    await openApp(page);
+    await page.getByRole('option', { name: /^play$/i }).click();
 
-test('an imported welcome flag without a home cannot send Play onto a plot', async ({ page }) => {
-    await prepare(page, { welcomed: true });
-    await sceneIs(page, 'HubWorldScene');
-    await waitForPlayerControl(page);
-    await near(page, { x: 300, y: 300 });
-});
-
-test('welcomed Play starts at the purchased home and its east road reaches the square', async ({ page }) => {
-    await prepare(page, { welcomed: true, tier: 1 });
     await sceneIs(page, 'PlotScene');
     await waitForPlayerControl(page);
     // Player control precedes the async saved-layout and house-art loads.
@@ -73,17 +72,7 @@ test('welcomed Play starts at the purchased home and its east road reaches the s
     const toward = base.exits.hub.x + base.exits.hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
     await walkIntoExit(page, toward, 'HubWorldScene');
     await waitForPlayerControl(page);
-    await near(page, { x: 20, y: 306 });
+    await near(page, WEST_SPAWN);
     const arrived = await playerPos(page);
-    expect(Math.hypot(arrived!.x - 300, arrived!.y - 300)).toBeGreaterThan(100);
-});
-
-test('a pending plaza story beat overrides a welcomed home without completing the beat', async ({ page }) => {
-    await prepare(page, { welcomed: true, tier: 1, plazaBeat: true });
-    await sceneIs(page, 'HubWorldScene');
-    await expect(page.locator('app-story-text-dialog')).toBeVisible({ timeout: 90_000 });
-    await near(page, { x: 300, y: 300 });
-    const record = await page.evaluate(() => (window as any).__pmdTestApi.getStoryRecord());
-    expect(record.beats['spine.act1.alakazam-sighting']).not.toBe(true);
-    expect(record.beats['spine.home.arrival']).toBe(true);
+    expect(Math.hypot(arrived!.x - CENTRE_SPAWN.x, arrived!.y - CENTRE_SPAWN.y)).toBeGreaterThan(100);
 });

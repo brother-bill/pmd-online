@@ -32,7 +32,8 @@ import type { HouseDef } from '../../../shared/config/house-registry';
 import { sheetFrameName } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
 import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
-import { TERRAINS, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
+import { HOME_ZONE_IDS, TERRAINS, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
 import { lightingCache } from '../../../shared/lib/lighting/lighting-textures';
@@ -111,7 +112,7 @@ const V2_VISUAL: ResolvedHouseVisual = {
     flickerColumns: 4, frame: { w: 112, h: 112 },
 };
 
-function setup() {
+function setup(terrain: TerrainId = 'forest') {
     const fixture = sceneFixture();
     let hour = 21;
     const clock = {
@@ -122,7 +123,7 @@ function setup() {
     const create = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag, options) =>
         tag === 'canvas' ? canvas.make(8, 8) : create(tag, options));
-    const lighting = DistrictLighting.create(fixture.scene, litPlotDescriptor(terrainFor('forest')), clock)!;
+    const lighting = DistrictLighting.create(fixture.scene, litPlotDescriptor(terrainFor(terrain)), clock)!;
     return { ...fixture, lighting, clock, setHour: (next: number) => { hour = next; } };
 }
 
@@ -263,6 +264,29 @@ describe('plot lighting profiles', () => {
         const target = plotStructureTarget(LEGACY, sprite.asSprite());
         expect(sprite.frame.name).toBe('house-frame');
         expect(target.windows).toEqual([]); expect(target.emissive).toBe(false);
+    });
+});
+
+describe('a native home-zone plot after dark', () => {
+    // The browser proves this once, on a real canvas (`native-home-zones.spec.ts`,
+    // the Rub-a-Dub River journey). The grade does not vary by terrain, so the
+    // other nineteen are proved here: each zone's own descriptor, its painting
+    // mounted the way `DistrictScene` mounts it, and midnight against noon.
+    const luma = (tint: number): number => BALANCE.lighting.grade.luma.reduce(
+        (sum, weight, channel) => sum + ((tint >> (16 - 8 * channel)) & 0xff) * weight, 0);
+
+    it.each(HOME_ZONE_IDS.map(id => [id] as const))('%s: the mounted painting darkens at midnight', async id => {
+        const { scene, lighting, events, draws, setHour } = setup(id);
+        const profile = PLOT_LIGHTING[id];
+        const below = new LightingSpriteFixture(textureFixture(`plot-${id}-below`, profile.width, profile.height));
+        setHour(12);
+        lighting.mount({ below: below.asSprite(), tileLayers: [] });
+        await lighting.ready();
+        const noon = below.tintTopLeft;
+        setHour(0); events.emit('postupdate');
+        expect(luma(below.tintTopLeft), `${id} at midnight`).toBeLessThan(luma(noon) * 0.8);
+        expect(draws.some(draw => draw.visible && draw.alpha > 0), `${id} dusk twin`).toBe(true);
+        lighting.destroy(); lightingCache(scene.textures).destroy();
     });
 });
 
