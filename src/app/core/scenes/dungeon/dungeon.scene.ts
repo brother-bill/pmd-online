@@ -23,7 +23,7 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
-import type { UnlockRunRef } from '@singularity/pmd-contracts';
+import type { AcquisitionRunGrant, AcquisitionSlotGrant, UnlockRunRef } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -394,6 +394,10 @@ import { DatabaseService } from '../../services/database/database.service';
 import { PAGE_RELOAD } from '../../../shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
+import type { AcquisitionAnswer } from '../../services/registry/registry.service';
+import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
+import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { RescueCodeDialogComponent } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -856,6 +860,21 @@ export class DungeonScene extends BaseScene {
      * advances the run.
      */
     private secretRoom?: SecretRoom;
+    /**
+     * This run's acquisition run (doc 28 §3.1.9 step 1), asked in the
+     * background on the run's fresh entry and tagged with the run instance
+     * it was asked for. `grant` stays null until a grant lands, and for good
+     * after a miss (kept in `missed`): a recruit offered before then is
+     * local, as one offered offline is. Lives on the scene, not the save — a resume asks again
+     * (§3.1.5 call 1, "a parked run that has no `runKey`").
+     */
+    private acquisitionRun: {
+        runId: string;
+        grant: AcquisitionRunGrant | null;
+        missed?: AcquisitionAnswer<AcquisitionRunGrant>;
+    } | null = null;
+    /** Refusal lines already put in this run's log, so a cap says so once. */
+    private acquisitionRefusalsSaid = new Set<string>();
     /** The bazaar's keepers while one is the detour (doc 30 §1.3.2). */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
@@ -2985,6 +3004,9 @@ export class DungeonScene extends BaseScene {
             if (this.fillRestedBelly) {
                 this.dungeonTurnStore.addMessage('dungeon.log.rested', { bonus: restedBonus });
             }
+            // Fresh run, resume or join alike: one run grant per run
+            // instance, never awaited here — the floor builds either way.
+            this.openAcquisitionRun();
         }
 
         const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
@@ -3376,54 +3398,7 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.onWildRecruit =
             this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.()
                 ? undefined
-                : async recruit => {
-            // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
-            // roster never turns into a Pokémon that agreed to join and then
-            // vanished. The refusal names the remedy — Set free at the team
-            // desk — and the wild Pokémon simply stays wild.
-            if (!(await this.saveService.canAddToRoster())) {
-                this.dungeonTurnStore.addMessage(
-                    'story.register.cap.wild',
-                    { species: recruit.species, cap: BALANCE.rosterCap },
-                );
-                return null;
-            }
-            // The player decides (PMD rule) — declining leaves the wild
-            // pokemon where it fell and costs nothing
-            const accepted = await this.dialogService.confirm(
-                {
-                    title: `${recruit.shiny ? '✨ Shiny ' : ''}${recruit.species} wants to join!`,
-                    body: `${recruit.shiny ? 'A SHINY ' : ''}${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
-                    confirmLabel: 'Welcome aboard',
-                    cancelLabel: 'Turn them away',
-                },
-                STORY_DIALOG_BACKDROP,
-            );
-            if (!accepted) {
-                this.dungeonTurnStore.addMessage('dungeon.log.recruit.declined', {
-                    name: recruit.species,
-                });
-                return null;
-            }
-            const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
-                moves: recruit.moves,
-                shiny: recruit.shiny === true,
-                origin: 'wild',
-            });
-            // A party floor holds no local-only ally (doc 51 §3 E): the roster
-            // write above is ours alone (recruitment.ts), but a body on the
-            // floor would fight and take tiles on this screen only. The
-            // recruit keeps its party slot and walks in on the next solo run.
-            if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
-            if (entry.partySlot > 0 && this.entityGrid) {
-                const spawned = await this.spawnAllyEntity(entry, recruit.position);
-                if (spawned) return 'party';
-                // Couldn't materialize the sprite — demote to storage
-                await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
-                return 'storage';
-            }
-            return entry.partySlot > 0 ? 'party' : 'storage';
-        };
+                : async recruit => this.offerWildRecruit(recruit);
 
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];
@@ -7283,6 +7258,203 @@ export class DungeonScene extends BaseScene {
             if (!pos) continue;
             await this.spawnAllyEntity(member, pos);
         }
+    }
+
+    /**
+     * A wild Pokémon asks to join (`TurnEngine.onWildRecruit`, doc 03 §3).
+     *
+     * Online in a solo expedition, the offer shows the identity the Guild
+     * Register authored for this slot, and the recruit is written and
+     * redeemed from it (doc 28 §3.1.9). Everything else (offline, signed
+     * out, refused, too slow, a party run, a wild shown shiny) is today's
+     * local recruit, unsealed. Whatever the offer showed is what joins:
+     * nothing after the dialog opens changes the species, coat or gender.
+     */
+    private async offerWildRecruit(recruit: {
+        species: string;
+        level: number;
+        moves: string[];
+        position: GridPosition;
+        shiny?: boolean;
+    }): Promise<'party' | 'storage' | null> {
+        // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
+        // roster never turns into a Pokémon that agreed to join and then
+        // vanished, and before the slot, so it never spends one. The
+        // refusal names the remedy — Set free at the team desk — and the
+        // wild Pokémon simply stays wild.
+        if (!(await this.saveService.canAddToRoster())) {
+            this.dungeonTurnStore.addMessage(
+                'story.register.cap.wild',
+                { species: recruit.species, cap: BALANCE.rosterCap },
+            );
+            return null;
+        }
+        const grant = await this.askRecruitSlot(recruit);
+        // The player decides (PMD rule) — declining leaves the wild
+        // pokemon where it fell and costs nothing. A declined grant is left
+        // to expire unredeemed (§3.1.9 step 8).
+        const accepted = await this.dialogService.confirm(
+            this.wildRecruitPrompt(recruit, grant),
+            STORY_DIALOG_BACKDROP,
+        );
+        if (!accepted) {
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.declined', {
+                name: recruit.species,
+            });
+            return null;
+        }
+        const entry = grant
+            ? await this.joinGrantedRecruit(grant, recruit)
+            : await this.saveService.addToRoster(recruit.species, recruit.level, {
+                  moves: recruit.moves,
+                  shiny: recruit.shiny === true,
+                  origin: 'wild',
+              });
+        // A party floor holds no local-only ally (doc 51 §3 E): the roster
+        // write above is ours alone (recruitment.ts), but a body on the
+        // floor would fight and take tiles on this screen only. The
+        // recruit keeps its party slot and walks in on the next solo run.
+        if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
+        if (entry.partySlot > 0 && this.entityGrid) {
+            const spawned = await this.spawnAllyEntity(entry, recruit.position);
+            if (spawned) return 'party';
+            // Couldn't materialize the sprite — demote to storage
+            await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
+            return 'storage';
+        }
+        return entry.partySlot > 0 ? 'party' : 'storage';
+    }
+
+    /**
+     * The recruit offer (`DialogService.confirm`). With a grant it is the
+     * GRANTED coat, plus the filing line; a rare grant on a plain wild
+     * also gets the sparkle line, since the floor never showed it.
+     */
+    private wildRecruitPrompt(
+        recruit: { species: string; level: number; shiny?: boolean },
+        grant: AcquisitionSlotGrant | null,
+    ): ConfirmData {
+        const shiny = grant ? grant.shiny : recruit.shiny === true;
+        const body = grant
+            ? grant.shiny
+                ? 'story.dungeon.recruit.body-filed-sparkle'
+                : 'story.dungeon.recruit.body-filed'
+            : shiny
+              ? 'story.dungeon.recruit.body-shiny'
+              : 'story.dungeon.recruit.body';
+        const params = { name: recruit.species, level: recruit.level };
+        const t = (key: string): string => {
+            const value = this.trans.instant(key, params);
+            return typeof value === 'string' ? value : key;
+        };
+        return {
+            title: t(shiny ? 'story.dungeon.recruit.title-shiny' : 'story.dungeon.recruit.title'),
+            body: t(body),
+            confirmLabel: t('story.dungeon.recruit.accept'),
+            cancelLabel: t('story.dungeon.recruit.decline'),
+        };
+    }
+
+    /**
+     * Ask the Guild Register for this recruit's slot (§3.1.9 step 4), or
+     * null for a local offer. Never asked for a wild shown shiny (decision
+     * C1: it keeps its floor coat, unsealed), outside a solo expedition, in
+     * a detour room, or before the run grant has landed. A refusal puts its
+     * keyed line in the log, once per run.
+     */
+    private async askRecruitSlot(recruit: {
+        species: string;
+        shiny?: boolean;
+    }): Promise<AcquisitionSlotGrant | null> {
+        if (recruit.shiny === true || this.secretRoom || !this.mayAskAcquisition()) return null;
+        const open = this.acquisitionRun;
+        if (!open || open.runId !== this.run.runInstanceId()) return null;
+        if (!open.grant) {
+            if (open.missed) this.sayAcquisitionRefusal(open.missed);
+            return null;
+        }
+        const answer = await this.guildRegistry.requestSlot({
+            run: open.grant,
+            floor: this.dungeonTurnStore.floorNumber(),
+            species: recruit.species,
+            requestKey: newIdempotencyKey(),
+        });
+        if (answer.ok) return answer.grant;
+        this.sayAcquisitionRefusal(answer);
+        return null;
+    }
+
+    /**
+     * The player said yes to a granted offer: queue, write under the
+     * reserved id with the granted identity, redeem (`acceptGrant`). The
+     * recruit is caught whatever the redemption says. Should the call
+     * itself fail after the roster write, the entry it wrote is the one
+     * that joins, still the granted identity and unsealed.
+     */
+    private async joinGrantedRecruit(
+        grant: AcquisitionSlotGrant,
+        recruit: { level: number; moves: string[] },
+    ): Promise<PmdRosterEntry> {
+        try {
+            return (await this.guildRegistry.acceptGrant(grant, {
+                level: recruit.level,
+                moves: recruit.moves,
+            })).entry;
+        } catch (error) {
+            const caught = (await this.saveService.getRoster()).find(
+                row => row.id === grant.acquisitionKey,
+            );
+            if (!caught) throw error;
+            this.crashReports.reportRejection('dungeon/recruit-redeem')(error);
+            return caught;
+        }
+    }
+
+    /** Solo expeditions only (§3.1.9 step 1): no raid, Pit, dojo, tutorial, free-roam or party run. */
+    private mayAskAcquisition(): boolean {
+        return (
+            this.run.isActive() &&
+            this.run.capRunKind() === 'expedition' &&
+            this.mayFieldLocalAllies()
+        );
+    }
+
+    /**
+     * Ask for this run's acquisition run (§3.1.5 call 1) in the background,
+     * on the run's fresh entry. Its Idempotency-Key is minted once, here, for
+     * this run instance. A miss is kept so the first recruit can say why.
+     */
+    private openAcquisitionRun(): void {
+        this.acquisitionRefusalsSaid.clear();
+        this.acquisitionRun = null;
+        const dungeonId = this.run.dungeon()?.id;
+        if (!dungeonId || !this.mayAskAcquisition()) return;
+        const open: NonNullable<DungeonScene['acquisitionRun']> = {
+            runId: this.run.runInstanceId(),
+            grant: null,
+        };
+        this.acquisitionRun = open;
+        void this.guildRegistry
+            .requestRunGrant({ dungeonId, requestKey: newIdempotencyKey() })
+            .then(answer => {
+                if (answer.ok) open.grant = answer.grant;
+                else open.missed = answer;
+            })
+            .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
+    }
+
+    /**
+     * A refused run or slot says so in the log, in the Register's words
+     * (`story.register.acquisition.*`), once per code per run. Only a
+     * server's refusal: offline, timed out or signed out stays quiet, as
+     * play did before the protocol.
+     */
+    private sayAcquisitionRefusal(answer: AcquisitionAnswer<unknown>): void {
+        if (answer.ok || answer.reason !== 'refused') return;
+        const key = acquisitionRefusalKey(answer.code);
+        if (this.acquisitionRefusalsSaid.has(key)) return;
+        this.acquisitionRefusalsSaid.add(key);
+        this.dungeonTurnStore.addMessage(key);
     }
 
     /**
