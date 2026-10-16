@@ -20,8 +20,8 @@ affiliation with any of them and no endorsement from them.
   [Trystero](https://github.com/dmotz/trystero) for peer-to-peer party play.
   It stores saves locally in RxDB. A small backend in the monorepo keeps the
   shared state that outlives a session.
-- Design documents, audits and handoffs under `docs/`. `STATUS.md` is the
-  project overview.
+- Design documents, audits and handoffs under `docs/`; [`docs/README.md`](docs/README.md)
+  says what each folder is. `STATUS.md` is the project overview.
 - **No sprite, tile or music library.** The game loads its art and audio
   from a CDN at run time. The one exception is the game font in
   `public/fonts/`. Credit records for the served art and audio are in

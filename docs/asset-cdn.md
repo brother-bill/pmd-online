@@ -121,7 +121,7 @@ the bucket policy is the single source of truth.
 curl -s -o /dev/null -w "%{http_code}\n" -I https://assets.tahatime.com/particle/manifest.json
 
 # 2. What does CORS say for YOUR origin?
-curl -s -D- -o /dev/null -H "Origin: https://local1.pmd-online.com" \
+curl -s -D- -o /dev/null -H "Origin: https://your-dev-origin.example" \
   https://assets.tahatime.com/particle/manifest.json | grep -i access-control
 # Expect: access-control-allow-origin: * (the bucket's wildcard policy).
 # An echoed/fixed origin or missing ACAO = stale cache or zone rule interference.
