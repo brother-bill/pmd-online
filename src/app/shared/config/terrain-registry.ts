@@ -1,5 +1,5 @@
 import { zoneDescriptor } from '../../core/scenes/zone/zone-descriptor';
-import { ZONE_REGISTRY, type ZoneSlug } from './zone-registry';
+import { ZONE_REGISTRY, type ZoneSlug, type ZoneTag } from './zone-registry';
 import { HOME_ZONE_ROWS } from './home-zones';
 import type { DistrictDescriptor } from '../../core/scenes/district/district-descriptor';
 import type { MapPoint } from '../../core/scenes/district/district-map';
@@ -234,6 +234,38 @@ export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_ROWS.map(({ id, water
 
 /** Camps first, then the authored home zones. */
 export const TERRAINS: readonly TerrainDef[] = [...CAMPS, ...HOME_ZONES];
+
+/**
+ * The zone tags a home zone can be filed under in the Change of Ground
+ * picker, in the order its habitat list shows them — the friend-area order
+ * of the zone registry. Time-of-day tags, `camp`, `arena` and
+ * `intro-candidate` describe a map, not where it is, so they are not here.
+ */
+export const HABITAT_TAGS = [
+    'plains', 'badlands', 'pond', 'forest', 'volcano', 'ruins', 'desert', 'lake',
+    'river', 'mountain', 'swamp', 'cave', 'beach', 'ice', 'island', 'sea', 'sky',
+] as const satisfies readonly ZoneTag[];
+export type HabitatTag = (typeof HABITAT_TAGS)[number];
+
+/** A picker habitat: the seven camps as one, then each home-zone habitat. */
+export type TerrainHabitat = 'camps' | HabitatTag;
+export const TERRAIN_HABITATS: readonly TerrainHabitat[] = ['camps', ...HABITAT_TAGS];
+
+function isHabitatTag(tag: ZoneTag): tag is HabitatTag {
+    return HABITAT_TAGS.some(habitat => habitat === tag);
+}
+
+/**
+ * Where the picker files a ground: a camp under Camps, a home zone under its
+ * zone row's FIRST habitat tag. Every friend area's first tag is its habitat
+ * today (`terrain-picker-dialog.component.spec.ts` holds each row to it), so
+ * a later tag can only matter for a row that leads with a non-habitat one.
+ */
+export function terrainHabitat(id: TerrainId): TerrainHabitat {
+    if (!isHomeZone(id)) return 'camps';
+    const tags = ZONE_REGISTRY.find(zone => zone.slug === id)?.tags ?? [];
+    return tags.find(isHabitatTag) ?? 'camps';
+}
 
 /** What a save that has never picked stands on — and what a bad value clamps to. */
 export const DEFAULT_TERRAIN: TerrainId = 'forest';

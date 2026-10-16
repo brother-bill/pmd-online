@@ -3244,9 +3244,29 @@
                     "moved": "ウソッキー「引っ越し完了！　足元に気をつけて、もう{{ground}}だよ」"
                 },
                 "groups": {
-                    "camps": "キャンプ",
-                    "zones": "ホームエリア"
+                    "camps": "キャンプ"
                 },
+                "habitats": {
+                    "plains": "平原",
+                    "badlands": "荒れ地",
+                    "pond": "池",
+                    "forest": "森",
+                    "volcano": "火山",
+                    "ruins": "遺跡",
+                    "desert": "砂漠",
+                    "lake": "湖",
+                    "river": "川",
+                    "mountain": "山",
+                    "swamp": "沼地",
+                    "cave": "洞窟",
+                    "beach": "浜辺",
+                    "ice": "氷原",
+                    "island": "島",
+                    "sea": "海",
+                    "sky": "空"
+                },
+                "habitat-list": "地形",
+                "habitat-count": "{{habitat}}（{{count}}か所）",
                 "safari": {
                     "name": "サファリ",
                     "blurb": "大きなアカシアの下に広がる草原。白い岩と広い空に囲まれています。"

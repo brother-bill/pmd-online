@@ -4129,9 +4129,29 @@
                     "moved": "Sudowoodo: “Moved! Mind the step — it is {{ground}} now.”"
                 },
                 "groups": {
-                    "camps": "Camps",
-                    "zones": "Home zones"
+                    "camps": "Camps"
                 },
+                "habitats": {
+                    "plains": "Plains",
+                    "badlands": "Badlands",
+                    "pond": "Ponds",
+                    "forest": "Forests",
+                    "volcano": "Volcanoes",
+                    "ruins": "Ruins",
+                    "desert": "Deserts",
+                    "lake": "Lakes",
+                    "river": "Rivers",
+                    "mountain": "Mountains",
+                    "swamp": "Swamps",
+                    "cave": "Caves",
+                    "beach": "Beaches",
+                    "ice": "Ice fields",
+                    "island": "Islands",
+                    "sea": "Sea",
+                    "sky": "Sky"
+                },
+                "habitat-list": "Habitats",
+                "habitat-count": "{{habitat}}, grounds: {{count}}",
                 "safari": {
                     "name": "Safari",
                     "blurb": "Open grass beneath spreading acacias, with pale rocks and a wide sky."
