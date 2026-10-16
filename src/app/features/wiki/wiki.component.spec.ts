@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WikiComponent } from './wiki.component';
@@ -281,6 +282,7 @@ describe('embedded Journal wiki', () => {
         const region = document.createElement('div');
         region.setAttribute('data-pmd-scroll-region', '');
         document.body.append(region); region.append(fixture.nativeElement);
+        onTestFinished(() => region.remove());
         fixture.detectChanges(); await fixture.whenStable();
         const root: HTMLElement = fixture.nativeElement;
         const originalUrl = location.href;
@@ -305,6 +307,6 @@ describe('embedded Journal wiki', () => {
         expect(root.textContent).toContain('story.journal.coop_title');
         expect(root.getAttribute('lang')).toBe('en');
         expect([...root.querySelectorAll('h3')].find(heading => heading.textContent?.includes('story.journal.coop_title'))?.getAttribute('lang')).toBe('en');
-        fixture.destroy(); region.remove();
+        fixture.destroy();
     }, 30_000);
 });

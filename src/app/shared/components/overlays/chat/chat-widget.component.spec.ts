@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { computed, signal } from '@angular/core';
@@ -576,6 +577,7 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
             const field = document.createElement(tag);
             if (tag === 'div') Object.defineProperty(field, 'isContentEditable', { value: true });
             document.body.append(field);
+            onTestFinished(() => field.remove());
             field.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true }));
             expect(ui.chat.panelOpen(), tag).toBe(false);
             field.remove();
@@ -605,10 +607,10 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         ui.modalOpen.set(true);
         const dialogField = document.createElement('input');
         document.body.append(dialogField);
+        onTestFinished(() => dialogField.remove());
         dialogField.focus();
         await new Promise(resolve => setTimeout(resolve));
         expect(document.activeElement).toBe(dialogField);
-        dialogField.remove();
     });
 
     it('keeps typing and panel navigation away from document/game handlers, but releases keyup', async () => {

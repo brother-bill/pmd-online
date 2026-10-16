@@ -382,13 +382,13 @@ describe('PmdHoverDetailDirective', () => {
 
         const outside = document.createElement('button');
         document.body.appendChild(outside);
+        onTestFinished(() => outside.remove());
         widget(el, 1).dispatchEvent(
             new FocusEvent('focusout', { bubbles: true, relatedTarget: outside }),
         );
         vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
         flush();
         expect(cardText()).toBeNull();
-        outside.remove();
     });
 
     /** Moving between cells is not leaving the grid. */
