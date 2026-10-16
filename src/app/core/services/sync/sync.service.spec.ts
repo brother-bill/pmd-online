@@ -6,6 +6,7 @@ import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SyncService } from './sync.service';
 import { ReconcileLease } from './reconcile-lease';
+import { SavePushedEvents } from './save-pushed';
 import { writeLastSynced } from './last-synced';
 
 /**
@@ -318,6 +319,20 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
 
         expect(sync.conflict()).toBeNull();
         expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(1);
+    });
+
+    it('announces a landed push — and only a landed one — so the attestation can follow', async () => {
+        const sync = makeService();
+        const pushed = vi.fn();
+        TestBed.inject(SavePushedEvents).listen(pushed);
+        releaseSession();
+        await settle();
+        expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(1);
+        expect(pushed).toHaveBeenCalledTimes(1);
+
+        routes.set('PUT /api/pmd/save', () => json(500, {}));
+        expect(await sync.pushSnapshot()).toBe(false);
+        expect(pushed).toHaveBeenCalledTimes(1);
     });
 
     it('restores silently onto a fresh install', async () => {
