@@ -242,7 +242,7 @@ none or in two. As of 2026-10-16:
 | `forests.ts` | — | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest |
 | `ruins.ts` | — | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant |
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — |
-| `fire-heights.ts` | — | crater, volcanic-pit, mt-moonview, rainbow-peak, stratos-lookout |
+| `fire-heights.ts` | crater, mt-moonview | volcanic-pit, rainbow-peak, stratos-lookout |
 | `caves-islands.ts` | — | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island |
 | `lakes-shores.ts` | — | waterfall-lake, mystic-lake, tadpole-pond, shallow-beach, ice-floe-beach |
 | `sea.ts` | — | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave |
