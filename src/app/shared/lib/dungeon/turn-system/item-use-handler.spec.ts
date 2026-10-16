@@ -9,7 +9,7 @@ vi.mock('phaser', async () =>
 );
 
 import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
-import { StatusEngine, hasStatus, statusRefusing, walkBlocker } from './status-engine';
+import { STATUS_ACTIONS, StatusEngine, hasStatus, walkBlocker } from './status-engine';
 import { ITEM_REGISTRY, isThrowOnlyItem } from '../../../config/item-registry';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { EventBus, AppEvents } from '../../../events';
@@ -906,7 +906,7 @@ describe('host item outcomes', () => {
         applyCombatSheet(user, { hp: 1, statuses: ['immobilized'] });
         expect(hasStatus(user, 'immobilized')).toBe(true);
         expect(new StatusEngine(() => 0).canAct(user)).toBe(true);
-        expect(statusRefusing(user, 'useItem')).toBeNull();
+        expect(STATUS_ACTIONS.immobilized.useItem).toBe(true);
         expect(walkBlocker(user)).toBe('immobilized');
 
         const outcome = resolvePartyItem(handler, ctx, user, 'oran_berry', { floorSeed: 37, seq: 4 });

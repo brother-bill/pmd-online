@@ -86,16 +86,6 @@ for (const m of MEGA_FORMES) {
     (BY_BASE.get(key) ?? BY_BASE.set(key, []).get(key)!).push(m);
 }
 
-/** The mega forme a stone item grants, if any. */
-export function megaFormeForStone(stoneId: string): MegaForme | undefined {
-    return BY_STONE_ID.get(stoneId);
-}
-
-/** Is this item a mega stone? */
-export function isMegaStone(itemId: string | null | undefined): boolean {
-    return !!itemId && BY_STONE_ID.has(itemId);
-}
-
 /**
  * The mega forme a Pokémon actually gets from a held item: the item must be
  * a stone AND it must match the holder's base species (a Charizard can't
@@ -151,13 +141,4 @@ function sameSpecies(a: string, b: string): boolean {
 
 function normSpecies(s: string): string {
     return s.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-/**
- * Pretty a possibly-mega species name for the HUD / messages:
- * "Charizard-Mega-X" → "Mega Charizard X"; normal names pass through.
- */
-export function speciesDisplayName(speciesName: string): string {
-    const byMega = MEGA_FORMES.find(m => m.megaSpecies === speciesName);
-    return byMega ? byMega.displayName : speciesName;
 }

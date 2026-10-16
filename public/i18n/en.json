@@ -4129,9 +4129,29 @@
                     "moved": "Sudowoodo: “Moved! Mind the step — it is {{ground}} now.”"
                 },
                 "groups": {
-                    "camps": "Camps",
-                    "zones": "Home zones"
+                    "camps": "Camps"
                 },
+                "habitats": {
+                    "plains": "Plains",
+                    "badlands": "Badlands",
+                    "pond": "Ponds",
+                    "forest": "Forests",
+                    "volcano": "Volcanoes",
+                    "ruins": "Ruins",
+                    "desert": "Deserts",
+                    "lake": "Lakes",
+                    "river": "Rivers",
+                    "mountain": "Mountains",
+                    "swamp": "Swamps",
+                    "cave": "Caves",
+                    "beach": "Beaches",
+                    "ice": "Ice fields",
+                    "island": "Islands",
+                    "sea": "Sea",
+                    "sky": "Sky"
+                },
+                "habitat-list": "Habitats",
+                "habitat-count": "{{habitat}}, grounds: {{count}}",
                 "safari": {
                     "name": "Safari",
                     "blurb": "Open grass beneath spreading acacias, with pale rocks and a wide sky."
@@ -4239,6 +4259,158 @@
                 "magnetic-quarry": {
                     "name": "Magnetic Quarry",
                     "blurb": "A sheltered clearing among boulders below an old quarry cave."
+                },
+                "healing-forest": {
+                    "name": "Healing Forest",
+                    "blurb": "A sunlit lawn beneath a great tree’s roots, with dark forest pools on either side."
+                },
+                "mushroom-forest": {
+                    "name": "Mushroom Forest",
+                    "blurb": "Giant red and violet mushrooms ring a soft clearing, a fallen log in the middle."
+                },
+                "secretive-forest": {
+                    "name": "Secretive Forest",
+                    "blurb": "Cobwebs hang in dark blue trees around a cluster of stumps in a pale glow."
+                },
+                "jungle": {
+                    "name": "Jungle",
+                    "blurb": "A vast tree stands rooted in a blue pool, ringed by palms, ferns and red blooms."
+                },
+                "mist-rise-forest": {
+                    "name": "Mist-Rise Forest",
+                    "blurb": "A huge mossy stump rises from soft green ground, with little pools of water below."
+                },
+                "ancient-ruins": {
+                    "name": "Ancient Ruins",
+                    "blurb": "Cracked stone tiles lead up to twin stairways and a vine-hung temple front."
+                },
+                "aged-chamber-an": {
+                    "name": "Aged Chamber AN",
+                    "blurb": "A carved blue stone chamber, a green ring glowing on the dais at its heart."
+                },
+                "aged-chamber-o": {
+                    "name": "Aged Chamber O?",
+                    "blurb": "A carved blue stone chamber, a violet ring glowing on the dais at its heart."
+                },
+                "decrepit-lab": {
+                    "name": "Decrepit Lab",
+                    "blurb": "Cracked green tiles circle a big red dome, with old consoles and tanks along the walls."
+                },
+                "power-plant": {
+                    "name": "Power Plant",
+                    "blurb": "Four big generators flank a turbine, with cables and yellow drums on stained tiles."
+                },
+                "sacred-field": {
+                    "name": "Sacred Field",
+                    "blurb": "A grassy hilltop under open sky, grey stones set in a ring around a tall rock."
+                },
+                "wild-plains": {
+                    "name": "Wild Plains",
+                    "blurb": "Sunny grass rolls out to green hills, with a little heap of rocks in the middle."
+                },
+                "ravaged-field": {
+                    "name": "Ravaged Field",
+                    "blurb": "A dusty track winds between grass patches, cracked rock shelves and bare dead trees."
+                },
+                "thunder-meadow": {
+                    "name": "Thunder Meadow",
+                    "blurb": "A yellow-grass plateau under heavy storm clouds, a lone bare tree in the middle."
+                },
+                "furnace-desert": {
+                    "name": "Furnace Desert",
+                    "blurb": "Rippling hot sand around a glowing sinkhole, with sandfalls pouring down the rocks."
+                },
+                "crater": {
+                    "name": "Crater",
+                    "blurb": "Rings of red-hot rock spiral into a glowing vent, walled in by dark boulders."
+                },
+                "volcanic-pit": {
+                    "name": "Volcanic Pit",
+                    "blurb": "Lava falls pour all around a spiked stone platform at the end of a narrow causeway."
+                },
+                "mt-moonview": {
+                    "name": "Mt. Moonview",
+                    "blurb": "A moonlit hilltop with old standing stones, pines twinkling on the slopes below."
+                },
+                "rainbow-peak": {
+                    "name": "Rainbow Peak",
+                    "blurb": "Stone steps climb a rock spire above the clouds, rainbows arching on every side."
+                },
+                "stratos-lookout": {
+                    "name": "Stratos Lookout",
+                    "blurb": "A pale cloud road runs up between dark swirling clouds and tall sky pillars."
+                },
+                "echo-cave": {
+                    "name": "Echo Cave",
+                    "blurb": "A round mossy floor under dripping stalactites, with a pale ring at its heart."
+                },
+                "cryptic-cave": {
+                    "name": "Cryptic Cave",
+                    "blurb": "A stone path climbs through dark crystal pillars to a pale dais, sparks in the air."
+                },
+                "legendary-island": {
+                    "name": "Legendary Island",
+                    "blurb": "Three rocky peaks — one fiery, one frozen, one green — joined by a tiled path."
+                },
+                "southern-island": {
+                    "name": "Southern Island",
+                    "blurb": "A small grassy isle in a turquoise sea, with palm trees and old white stone pillars."
+                },
+                "final-island": {
+                    "name": "Final Island",
+                    "blurb": "A floating grass island rimmed with rock, small islets drifting all around it."
+                },
+                "enclosed-island": {
+                    "name": "Enclosed Island",
+                    "blurb": "A pale stone pillar-top in a deep ring of sea, reached by one narrow stone path."
+                },
+                "waterfall-lake": {
+                    "name": "Waterfall Lake",
+                    "blurb": "A waterfall spills into a wide blue lake, a tiny grassy islet in its deep heart."
+                },
+                "mystic-lake": {
+                    "name": "Mystic Lake",
+                    "blurb": "A dark, still lake where pale glowing plants rise from little violet islets."
+                },
+                "tadpole-pond": {
+                    "name": "Tadpole Pond",
+                    "blurb": "Giant lily pads and log stepping posts dot a shallow pond full of pink lotuses."
+                },
+                "shallow-beach": {
+                    "name": "Shallow Beach",
+                    "blurb": "White sand, palm trees and pineapple huts beside a warm, shallow surf."
+                },
+                "ice-floe-beach": {
+                    "name": "Ice Floe Beach",
+                    "blurb": "Broad ice floes drift on deep blue water, crowded with smaller chunks of ice."
+                },
+                "treasure-sea": {
+                    "name": "Treasure Sea",
+                    "blurb": "A shipwreck rests on a sunny seabed, planks and barrels scattered among the coral."
+                },
+                "deep-sea-floor": {
+                    "name": "Deep-Sea Floor",
+                    "blurb": "A glowing white bloom lights rings of deep blue water on the dark sea floor."
+                },
+                "bountiful-sea": {
+                    "name": "Bountiful Sea",
+                    "blurb": "A spiral of sea-green sand between pale rocks and round golden shell dens."
+                },
+                "serene-sea": {
+                    "name": "Serene Sea",
+                    "blurb": "A calm blue seabed of coral mounds and fallen pillars below a sunken stair."
+                },
+                "deep-sea-current": {
+                    "name": "Deep-Sea Current",
+                    "blurb": "Faint currents swirl around a smooth round rise in the deep blue dark."
+                },
+                "seafloor-cave": {
+                    "name": "Seafloor Cave",
+                    "blurb": "A crimson brick floor runs between glittering crystals to a round blue seal."
+                },
+                "seafloor-cave-glowing": {
+                    "name": "Seafloor Cave (glowing)",
+                    "blurb": "Bright pink lines glow along the crimson floor and blaze around the round seal."
                 }
             },
             "house": {

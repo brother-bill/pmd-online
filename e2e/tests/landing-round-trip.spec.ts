@@ -204,16 +204,12 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
             expect(Math.abs(pos!.y - SPAWN_NORTH.y)).toBeLessThan(48);
         }).toPass({ timeout: 30_000 });
         await waitForPlayerControl(page, 30_000);
-        const originalViewport = page.viewportSize();
+        // The painting on a real canvas, fitted to the camera. How the fit
+        // answers a RESIZE is arithmetic, not a canvas fact: the rule over
+        // every viewport this spec used to resize through is
+        // `district-plumbing.spec.ts`, and the walker standing still across
+        // one is `district.scene.spec.ts`, driving the scene's own handler.
         await expectSouthViewportFit(page, 'entry');
-        const beforeResize = await playerPos(page);
-        for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-            await page.setViewportSize(viewport);
-            await expectSouthViewportFit(page, `${viewport.width}x${viewport.height}`);
-            expect(await playerPos(page)).toEqual(beforeResize);
-        }
-        if (originalViewport) await page.setViewportSize(originalViewport);
-        await expectSouthViewportFit(page, 'restored');
 
         // The map's own anchors reached the scene — station points off
         // `south.json`, not the table's fallbacks.

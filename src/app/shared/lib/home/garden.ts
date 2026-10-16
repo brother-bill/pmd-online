@@ -185,16 +185,6 @@ export function asCrop(item: PlacedItem): Crop | undefined {
     return { item, crop, state };
 }
 
-/** Every flower in a room, in `placed` order (which is stable across saves). */
-export function flowersIn(room: RoomLayout): Flower[] {
-    const out: Flower[] = [];
-    for (const item of room.placed) {
-        const flower = asFlower(item);
-        if (flower) out.push(flower);
-    }
-    return out;
-}
-
 const STAGES = new Set<string>([...FLOWER_STAGE_LADDER, 'wilted']);
 /** A crop never wilts, so `wilted` on one is as unknown as any other stage. */
 const CROP_STAGES = new Set<string>(FLOWER_STAGE_LADDER);

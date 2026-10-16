@@ -605,10 +605,6 @@ export class DungeonRunService {
         this._onBossFloor.set(false);
     }
 
-    pitFloor(): number {
-        return this._pitFloor();
-    }
-
     runSeed(): number {
         return this._runSeed();
     }

@@ -1,7 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import {
     UI_SCALE_PREF_DEFAULT,
-    UI_SCALE_PREF_STEPS,
     clampUiScalePref,
 } from '../../../shared/config/ui-scale.config';
 import { setReducedMotionOverride, systemPrefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -77,9 +76,6 @@ export class UiSettingsService {
      * drawn once — a live switch would leave half the screen in the old pack.
      */
     readonly language = this._language.asReadonly();
-
-    /** The selectable values, low to high — the control renders these. */
-    readonly scaleSteps = UI_SCALE_PREF_STEPS;
 
     constructor() {
         try {

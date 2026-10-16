@@ -55,9 +55,9 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(await service.load()).toBe('safari');
         expect(service.def().descriptor.zoom).toBe(4);
         expect(service.chosen()).toBe(true);
-        // A zone with no authored home (no partner's friend area) is not
-        // ground this build can draw, so a save naming it stands on the default.
-        terrain = 'waterfall-lake';
+        // A zone that is no friend area at all (a boss arena) is not ground
+        // this build can draw, so a save naming it stands on the default.
+        terrain = 'magma-cavern';
         expect(await service.load()).toBe('forest');
     });
 

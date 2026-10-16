@@ -187,12 +187,3 @@ export function teamLetter(teamId: string): string {
     return (teamId || 'a').charAt(0).toUpperCase();
 }
 
-/** Is this seat count legal for the mode? (lobby Start gate) */
-export function seatCountValid(seats: readonly string[], mode: DojoMode): boolean {
-    const filled = seats.filter(Boolean).length;
-    const { min, max } = seatRangeForMode(mode);
-    if (filled !== seats.length) return false; // a hole in the seat list
-    if (filled < min || filled > max) return false;
-    if (mode === 'ffa') return true;
-    return filled === min;
-}

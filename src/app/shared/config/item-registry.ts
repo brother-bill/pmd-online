@@ -235,7 +235,7 @@ export interface ItemDef {
     /**
      * Mega stone (2026-07-16): while its matching base species holds it, the
      * Pokémon enters dungeons in mega form. The forme is resolved from the
-     * item id via `megaFormeForStone` — this is just the "is a stone" marker.
+     * item id via `resolveMega` — this is just the "is a stone" marker.
      */
     megaStone?: boolean;
     /** An evolution item (doc 16): consumed at the Luminous Spring, not equippable. */

@@ -5,7 +5,8 @@ interface NativeDungeonStage extends Phaser.Scene {
     readonly graypatchOverlay?: Phaser.GameObjects.Rectangle;
     readonly cutsceneActive?: boolean;
     readonly bossIntroActive?: boolean;
-    readonly bossScene?: { readonly camera: { readonly holding: boolean } } | null;
+    /** `DungeonScene.bossFloor` — the boss scene's camera hold lives on it. */
+    readonly bossFloor?: { readonly bossScene: { readonly camera: { readonly holding: boolean } } | null };
     readonly debugLifecycleVisit?: number;
     readonly debugLifecycleTasks?: readonly string[];
     readonly debugLifecycleTaskOwners?: readonly { label: string; visit: number }[];
@@ -38,7 +39,7 @@ export function dungeonStageSnapshot(scene: NativeDungeonStage | null, enabled: 
         available: true as const,
         sceneStatus: scene.sys.settings.status, sceneActive: scene.sys.settings.active,
         cutsceneActive: scene.cutsceneActive, bossIntroActive: scene.bossIntroActive,
-        cameraHeld: scene.bossScene?.camera.holding ?? null,
+        cameraHeld: scene.bossFloor?.bossScene?.camera.holding ?? null,
         visit: scene.debugLifecycleVisit,
         tasks: (scene.debugLifecycleTasks ?? []).slice(0, LIMIT).map(label => label.slice(0, 160)),
         taskOwners: (scene.debugLifecycleTaskOwners ?? []).slice(0, LIMIT).map(task => ({ label: task.label.slice(0, 160), visit: task.visit })),

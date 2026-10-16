@@ -1,6 +1,10 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 
+// COLD BOOT (takes Playwright's own `{ page }`, not the shared `{ game }`):
+// the subject is the public /wiki reader, which boots no game, so a page
+// standing in the square has nothing to offer it.
+
 async function reader(page: Page, fragment = ''): Promise<void> {
     // Public reader only: no account, game save or auth/provider hooks.
     // Optional discussion/health reads may report unavailable locally.

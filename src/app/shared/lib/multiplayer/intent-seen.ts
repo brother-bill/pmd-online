@@ -47,11 +47,6 @@ export function seenOf(seen: SeenBook, from: string | number): number {
     return seen[String(from)] ?? 0;
 }
 
-/** True when `seq` from `from` has already been applied. */
-export function isDuplicate(seen: SeenBook, from: string | number, seq: number): boolean {
-    return seq <= seenOf(seen, from);
-}
-
 /**
  * Record the arrival of `seq` from `from`.
  *
@@ -112,13 +107,4 @@ export function prune(
     delete nextSeen[key];
     delete nextAhead[key];
     return { seen: nextSeen, ahead: nextAhead };
-}
-
-/**
- * The sender's counter after adopting a snapshot or re-entering (doc 39
- * §2.7): never below what the host already remembers of us, or every new
- * intent would be deduplicated as stale — a total, silent mute.
- */
-export function reanchor(selfSeq: number, seen: SeenBook, selfId: string | number): number {
-    return Math.max(selfSeq, seenOf(seen, selfId));
 }

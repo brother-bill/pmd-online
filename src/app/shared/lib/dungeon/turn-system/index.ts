@@ -21,7 +21,6 @@ export {
     StatusEngine,
     STATUS_META,
     hasStatus,
-    hasAnyStatus,
     hasAfflictingStatus,
     isMoveProof,
     screenScalarFor,
@@ -92,7 +91,7 @@ export {
 } from './weather-rules';
 export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
-export { TileInteractionHandler, TrapType, TRAP_POOL } from './tile-interaction-handler';
+export { TileInteractionHandler, TrapType } from './tile-interaction-handler';
 export { TrapEffectHandler } from './trap-effect-handler';
 export { ItemUseHandler } from './item-use-handler';
 export { PPTracker } from './pp-tracker';

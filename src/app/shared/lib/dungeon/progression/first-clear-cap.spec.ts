@@ -15,7 +15,6 @@ import {
     everyMemberCleared,
     firstClearEntrant,
     firstClearLevelCap,
-    strictestLevelCap,
 } from './first-clear-cap';
 import { levelForXp, xpForLevel } from './xp-engine';
 
@@ -232,17 +231,8 @@ describe('first-clear level cap (doc 02 §3.1)', () => {
             // brings nothing, so the pit's own entry level is the only rule.
             for (const def of DUNGEON_REGISTRY) {
                 const cap = firstClearLevelCap(def, { kind: 'pit', cleared: false });
-                expect(strictestLevelCap(PIT_ENTRY_LEVEL, cap), def.id).toBe(PIT_ENTRY_LEVEL);
+                expect(cap === null || cap >= PIT_ENTRY_LEVEL, def.id).toBe(true);
             }
-        });
-
-        it('the stricter of two caps wins, and no cap is not a cap', () => {
-            expect(strictestLevelCap(15, 20)).toBe(15);
-            expect(strictestLevelCap(20, 15)).toBe(15);
-            expect(strictestLevelCap(null, 20)).toBe(20);
-            expect(strictestLevelCap(20, undefined)).toBe(20);
-            expect(strictestLevelCap(null, undefined)).toBeNull();
-            expect(strictestLevelCap()).toBeNull();
         });
 
         it('a body already synced lower is not raised by a looser first-clear cap', () => {

@@ -123,7 +123,7 @@ export class PmdSpriteSheets {
 
     /**
      * The sheet for `dexId` with the animations `set` names (a role set —
-     * never `FULL_ANIMATIONS`). `shiny` takes the shiny coat when the species
+     * never a full variant). `shiny` takes the shiny coat when the species
      * has one, the normal coat otherwise (the pit rule). Rejects when the
      * manifest, or the set's FIRST role (the one the view stands in), cannot
      * be loaded; a later role that fails is left out and logged.

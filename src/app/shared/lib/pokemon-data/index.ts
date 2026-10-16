@@ -36,12 +36,9 @@ export type { MegaForme } from './pmd-mega';
 export {
     MEGA_FORMES,
     megaStoneId,
-    megaFormeForStone,
-    isMegaStone,
     resolveMega,
     megaEligibility,
     megaFormeByName,
-    speciesDisplayName,
 } from './pmd-mega';
 
 // Ability effects (PMD-authentic descriptions + structured mechanics)
@@ -55,8 +52,6 @@ export {
 // Gummi → IQ (type-derived, all generations)
 export {
     GUMMI_TYPES,
-    WONDER_GUMMI_IQ,
-    NECTAR_IQ,
     MAX_IQ,
     gummiIqGain,
     clampIq,
