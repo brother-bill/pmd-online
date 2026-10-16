@@ -56,16 +56,17 @@ function setup(price = 0, canPay = true, locale?: object) {
 }
 
 describe('the terrain picker home zones', () => {
-    it('lists the seven camps followed by the twenty home zones, Safari first', () => {
+    it('lists the seven camps followed by every home zone, Safari first', () => {
         const { component } = setup();
         const rows = component.rows();
-        expect(rows.slice(0, 7).map(row => row.id)).toEqual(CAMPS.map(camp => camp.id));
-        expect(rows.slice(7).map(row => row.id)).toEqual([...HOME_ZONE_IDS]);
-        expect(rows.slice(7).map(row => row.id)).toEqual(HOME_ZONES.map(zone => zone.id));
-        expect(rows).toHaveLength(27);
-        expect(rows.slice(0, 7).every(row => row.group === 'story.home.terrain.groups.camps')).toBe(true);
-        expect(rows.slice(7).every(row => row.group === 'story.home.terrain.groups.zones')).toBe(true);
-        expect(rows[7]).toMatchObject({
+        const camps = CAMPS.length;
+        expect(rows.slice(0, camps).map(row => row.id)).toEqual(CAMPS.map(camp => camp.id));
+        expect(rows.slice(camps).map(row => row.id)).toEqual([...HOME_ZONE_IDS]);
+        expect(rows.slice(camps).map(row => row.id)).toEqual(HOME_ZONES.map(zone => zone.id));
+        expect(rows).toHaveLength(TERRAINS.length);
+        expect(rows.slice(0, camps).every(row => row.group === 'story.home.terrain.groups.camps')).toBe(true);
+        expect(rows.slice(camps).every(row => row.group === 'story.home.terrain.groups.zones')).toBe(true);
+        expect(rows[camps]).toMatchObject({
             id: 'safari', name: 'story.home.terrain.safari.name',
             water: 'story.home.terrain.pond-elsewhere', current: false,
         });
@@ -73,7 +74,7 @@ describe('the terrain picker home zones', () => {
 
     it('allows the first home-zone pick for free', async () => {
         const { component, choose, spendMoney, close } = setup();
-        await component.pick(component.rows()[7]);
+        await component.pick(component.rows()[CAMPS.length]);
         expect(spendMoney).not.toHaveBeenCalled();
         expect(choose).toHaveBeenCalledExactlyOnceWith('safari');
         expect(close).toHaveBeenCalledExactlyOnceWith('safari');
@@ -81,17 +82,17 @@ describe('the terrain picker home zones', () => {
 
     it('requires payment at Wares before moving onto a home zone', async () => {
         const { component, choose, spendMoney, close } = setup(500, false);
-        await component.pick(component.rows()[7]);
+        await component.pick(component.rows()[CAMPS.length]);
         expect(spendMoney).toHaveBeenCalledExactlyOnceWith(500);
         expect(choose).not.toHaveBeenCalled();
         expect(close).not.toHaveBeenCalled();
         expect(component.notice()).toBe('story.home.terrain.too-poor');
     });
 
-    it('keeps all twenty-seven rows one cursor list, positioned absolutely', async () => {
-        // The picker grew from eight rows to twenty-seven: still ONE list with
-        // a measured window, so the rows a screen reader hears are numbered
-        // out of the whole set and the active row is the one tab stop.
+    it('keeps every row one cursor list, positioned absolutely', async () => {
+        // The picker grew from eight rows to one per terrain: still ONE list
+        // with a measured window, so the rows a screen reader hears are
+        // numbered out of the whole set and the active row is the one tab stop.
         setup();
         const fixture = TestBed.createComponent(TerrainPickerDialogComponent);
         fixture.detectChanges();
@@ -113,7 +114,7 @@ describe('the terrain picker home zones', () => {
         for (const row of rows) expect(row.getAttribute('aria-setsize')).toBe(String(TERRAINS.length));
         const last = rows.find(row => row.getAttribute('aria-posinset') === String(TERRAINS.length));
         expect(last?.querySelector('.card-name')?.textContent?.trim())
-            .toBe('story.home.terrain.magnetic-quarry.name');
+            .toBe(TERRAINS[TERRAINS.length - 1].nameKey);
         const stops = rows.map(row => row.querySelector('button')!).filter(button => button.tabIndex === 0);
         expect(stops).toEqual([last!.querySelector('button')]);
     });

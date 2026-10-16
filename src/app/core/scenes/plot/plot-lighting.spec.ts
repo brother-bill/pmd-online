@@ -1,31 +1,4 @@
-import SAFARI from '../../../../../public/maps/zone-safari.json';
-import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
-import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
-import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
-import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
-import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
-import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
-import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
-import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
-import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
-import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
-import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
-import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
-import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
-import FRIGID_CAVERN from '../../../../../public/maps/zone-frigid-cavern.json';
-import POISON_SWAMP from '../../../../../public/maps/zone-poison-swamp.json';
-import FLYAWAY_FOREST from '../../../../../public/maps/zone-flyaway-forest.json';
-import SKY_BLUE_PLAINS from '../../../../../public/maps/zone-sky-blue-plains.json';
-import BOULDER_CAVE from '../../../../../public/maps/zone-boulder-cave.json';
-import MAGNETIC_QUARRY from '../../../../../public/maps/zone-magnetic-quarry.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import FOREST from '../../../../../public/maps/forest.json';
-import CLIFF from '../../../../../public/maps/cliff.json';
-import CAVESTOP from '../../../../../public/maps/cavestop.json';
-import SNOW from '../../../../../public/maps/snow.json';
-import CANYON from '../../../../../public/maps/canyon.json';
-import SPRING from '../../../../../public/maps/spring.json';
-import GARDEN from '../../../../../public/maps/garden.json';
 import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
 import { HOUSES, getHouse, houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
@@ -49,39 +22,11 @@ import { PlotScene } from './plot.scene';
 import { HouseVisualController } from './house-visual-controller';
 import { HOUSE_LIGHTING, PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { newYorkTime } from '../../../../testing/civil-time';
+import { terrainMapJson } from '../../../../testing/home-zone-maps';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-const maps = {
-    safari: SAFARI,
-    'beau-plains': BEAU_PLAINS,
-    'darkness-ridge': DARKNESS_RIDGE,
-    'dragon-cave': DRAGON_CAVE,
-    'energetic-forest': ENERGETIC_FOREST,
-    'mt-cleft': MT_CLEFT,
-    'mt-deepgreen': MT_DEEPGREEN,
-    'mt-discipline': MT_DISCIPLINE,
-    'overgrown-forest': OVERGROWN_FOREST,
-    'peanut-swamp': PEANUT_SWAMP,
-    'rub-a-dub-river': RUB_A_DUB_RIVER,
-    'scorched-plains': SCORCHED_PLAINS,
-    'transform-forest': TRANSFORM_FOREST,
-    'turtleshell-pond': TURTLESHELL_POND,
-    'frigid-cavern': FRIGID_CAVERN,
-    'poison-swamp': POISON_SWAMP,
-    'flyaway-forest': FLYAWAY_FOREST,
-    'sky-blue-plains': SKY_BLUE_PLAINS,
-    'boulder-cave': BOULDER_CAVE,
-    'magnetic-quarry': MAGNETIC_QUARRY,
-    forest: FOREST,
-    cliff: CLIFF,
-    cavestop: CAVESTOP,
-    snow: SNOW,
-    canyon: CANYON,
-    spring: SPRING,
-    garden: GARDEN,
-} satisfies Record<TerrainId, unknown>;
 // Exercise the scene's real lifecycle methods without constructing its Angular services.
 const methods = PlotScene.prototype as unknown as {
     resolveDescriptor(): Promise<DistrictDescriptor>;
@@ -137,7 +82,7 @@ describe('plot lighting profiles', () => {
     it('covers exactly the playable terrains, with bounds and paths matching their maps', () => {
         expect(Object.keys(PLOT_LIGHTING).sort()).toEqual(TERRAINS.map(t => t.id).sort());
         for (const terrain of TERRAINS) {
-            const map = readDistrictMap(maps[terrain.id]);
+            const map = readDistrictMap(terrainMapJson(terrain.id));
             const profile = PLOT_LIGHTING[terrain.id];
             expect([profile.width, profile.height]).toEqual([map.widthPx, map.heightPx]);
             expect(profile.openings).toEqual([]);
