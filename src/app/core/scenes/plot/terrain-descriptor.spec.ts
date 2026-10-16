@@ -1,34 +1,9 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from '../../../shared/config/friend-areas.config';
-import SAFARI from '../../../../../public/maps/zone-safari.json';
-import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
-import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
-import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
-import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
-import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
-import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
-import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
-import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
-import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
-import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
-import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
-import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
-import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
-import FRIGID_CAVERN from '../../../../../public/maps/zone-frigid-cavern.json';
-import POISON_SWAMP from '../../../../../public/maps/zone-poison-swamp.json';
-import FLYAWAY_FOREST from '../../../../../public/maps/zone-flyaway-forest.json';
-import SKY_BLUE_PLAINS from '../../../../../public/maps/zone-sky-blue-plains.json';
-import BOULDER_CAVE from '../../../../../public/maps/zone-boulder-cave.json';
-import MAGNETIC_QUARRY from '../../../../../public/maps/zone-magnetic-quarry.json';
 import { describe, expect, it } from 'vitest';
-import CANYON from '../../../../../public/maps/canyon.json';
-import CAVESTOP from '../../../../../public/maps/cavestop.json';
-import CLIFF from '../../../../../public/maps/cliff.json';
-import FOREST from '../../../../../public/maps/forest.json';
-import GARDEN from '../../../../../public/maps/garden.json';
-import SNOW from '../../../../../public/maps/snow.json';
-import SPRING from '../../../../../public/maps/spring.json';
 import { readDistrictMap } from '../district/district-map';
-import type { TiledMapJson } from '../district/district-map';
+import { terrainMapJson, zonePainting } from '../../../../testing/home-zone-maps';
 import { districtCacheKey } from '../district/district-descriptor';
 import {
     CAMPS,
@@ -42,7 +17,7 @@ import {
     sanitizeTerrainId,
     terrainCacheKey,
 } from '../../../shared/config/terrain-registry';
-import type { TerrainId } from '../../../shared/config/terrain-registry';
+import { HOME_ZONE_BATCHES } from '../../../shared/config/home-zones';
 import { HOUSES, houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
@@ -72,36 +47,6 @@ import { zoneMusic } from '../zone/zone-descriptor';
  * That authoring is what this spec guards.
  */
 
-const MAPS: Record<TerrainId, TiledMapJson> = {
-    safari: SAFARI as unknown as TiledMapJson,
-    'beau-plains': BEAU_PLAINS as unknown as TiledMapJson,
-    'darkness-ridge': DARKNESS_RIDGE as unknown as TiledMapJson,
-    'dragon-cave': DRAGON_CAVE as unknown as TiledMapJson,
-    'energetic-forest': ENERGETIC_FOREST as unknown as TiledMapJson,
-    'mt-cleft': MT_CLEFT as unknown as TiledMapJson,
-    'mt-deepgreen': MT_DEEPGREEN as unknown as TiledMapJson,
-    'mt-discipline': MT_DISCIPLINE as unknown as TiledMapJson,
-    'overgrown-forest': OVERGROWN_FOREST as unknown as TiledMapJson,
-    'peanut-swamp': PEANUT_SWAMP as unknown as TiledMapJson,
-    'rub-a-dub-river': RUB_A_DUB_RIVER as unknown as TiledMapJson,
-    'scorched-plains': SCORCHED_PLAINS as unknown as TiledMapJson,
-    'transform-forest': TRANSFORM_FOREST as unknown as TiledMapJson,
-    'turtleshell-pond': TURTLESHELL_POND as unknown as TiledMapJson,
-    'frigid-cavern': FRIGID_CAVERN as unknown as TiledMapJson,
-    'poison-swamp': POISON_SWAMP as unknown as TiledMapJson,
-    'flyaway-forest': FLYAWAY_FOREST as unknown as TiledMapJson,
-    'sky-blue-plains': SKY_BLUE_PLAINS as unknown as TiledMapJson,
-    'boulder-cave': BOULDER_CAVE as unknown as TiledMapJson,
-    'magnetic-quarry': MAGNETIC_QUARRY as unknown as TiledMapJson,
-    forest: FOREST as unknown as TiledMapJson,
-    canyon: CANYON as unknown as TiledMapJson,
-    cliff: CLIFF as unknown as TiledMapJson,
-    snow: SNOW as unknown as TiledMapJson,
-    garden: GARDEN as unknown as TiledMapJson,
-    spring: SPRING as unknown as TiledMapJson,
-    cavestop: CAVESTOP as unknown as TiledMapJson,
-};
-
 describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     it('offers all seven camps the dump gave collision for, and not `peak`', () => {
         expect(CAMPS.map(terrain => terrain.id)).toEqual([
@@ -128,12 +73,14 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         expect(counts.get(HOME_ZONES[0].id)).toBe(Math.max(...counts.values()));
     });
 
-    it('authors exactly the partner evolution homes and all primary-type fallback zones', () => {
-        // The deed offers the friend area of the partner a player can be
-        // handed, and of every species that line becomes — a Bulbasaur that
-        // evolves still has its plains to go home to. A zone outside that
-        // set may still be required by the explicit primary-type fallback
-        // table. Require their union, without dropping any partner coverage.
+    it('offers every partner, evolution and type-fallback home, and only friend areas', () => {
+        // The deed's FIRST home is the partner's friend area or its type
+        // fallback (doc 22, owner 2026-10-16), so those are the floor: the
+        // friend area of every partner a player can be handed, of every
+        // species that line becomes — a Bulbasaur that evolves still has its
+        // plains to go home to — and every primary-type fallback zone. Any
+        // friend area may be offered beyond that (Sudowoodo's Change of
+        // Ground row), so this is a superset check, not an equality.
         const dex = pmdGenerations.get(9).species;
         const species = new Set<string>();
         const homes = new Set<string>();
@@ -145,7 +92,12 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         };
         for (const partner of PARTNER_CANDIDATES) visit(partner);
         for (const fallback of Object.values(TYPE_FALLBACK_ZONE)) homes.add(fallback);
-        expect(new Set(HOME_ZONE_IDS)).toEqual(homes);
+        const offered = new Set<string>(HOME_ZONE_IDS);
+        for (const home of homes) expect(offered.has(home), `${home} is a partner or fallback home`).toBe(true);
+        for (const id of HOME_ZONE_IDS) {
+            expect(ZONE_REGISTRY.find(zone => zone.slug === id)?.kind, `${id} registry row`).toBe('friend-area');
+        }
+        expect(offered.size).toBe(HOME_ZONE_IDS.length);
         expect(HOME_ZONES.map(terrain => terrain.id)).toEqual([...HOME_ZONE_IDS]);
         expect(HOME_ZONE_IDS.slice(0, 14)).toEqual([
             'safari', 'beau-plains', 'darkness-ridge', 'dragon-cave',
@@ -155,10 +107,24 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         ]);
     });
 
+    it.each(HOME_ZONES.map(terrain => [terrain.id] as const))(
+        '%s: the home map is its painting, at the painting\'s native size',
+        id => {
+            // The unit half of the e2e painting sweep, which does not grow
+            // with the batches: a map cut to the wrong size mounts a painting
+            // that is stretched, cropped or ringed with void.
+            const map = readDistrictMap(terrainMapJson(id));
+            const painting = zonePainting(id);
+            expect(painting, `${id} in zone-manifest.json`).toBeDefined();
+            expect(map.belowImage).toBe(painting!.image);
+            expect([map.widthPx, map.heightPx]).toEqual([painting!.width, painting!.height]);
+        },
+    );
+
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
         '%s: the map carries the points a base needs, and no wares stall',
         (id, terrain) => {
-            const map = readDistrictMap(MAPS[id]);
+            const map = readDistrictMap(terrainMapJson(id));
 
             // The arrival point, the door and the sign. A missing one is not
             // a design choice on a painted map — it is authoring that did not
@@ -180,7 +146,7 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
         '%s: the road home is a rect on the map, not a descriptor fallback',
         (id, terrain) => {
-            const map = readDistrictMap(MAPS[id]);
+            const map = readDistrictMap(terrainMapJson(id));
             const exit = terrain.descriptor.exits['hub'];
             expect(Object.keys(terrain.descriptor.exits)).toEqual(['hub']);
             expect(exit.to).toBe(Scenes.HubWorld);
@@ -211,7 +177,7 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
         '%s: the descriptor draws the painting the map declares',
         (id, terrain) => {
-            const map = readDistrictMap(MAPS[id]);
+            const map = readDistrictMap(terrainMapJson(id));
             const descriptor = terrain.descriptor;
             expect(descriptor.image).toBe(map.belowImage);
             // An `Above Player` layer is a real thing on exactly one camp
@@ -266,7 +232,8 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         expect(sanitizeTerrainId('safari')).toBe('safari');
         expect(terrainFor('safari')).toBe(HOME_ZONES[0]);
         expect(sanitizeTerrainId('energetic-forest')).toBe('energetic-forest');
-        expect(sanitizeTerrainId('waterfall-lake')).toBe(DEFAULT_TERRAIN);
+        // A boss arena is a zone, never a home.
+        expect(sanitizeTerrainId('magma-cavern')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId('peak')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId('../../../etc/passwd')).toBe(DEFAULT_TERRAIN);
         expect(sanitizeTerrainId(undefined)).toBe(DEFAULT_TERRAIN);
@@ -309,5 +276,71 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
             'dome',
             'hut',
         ]);
+    });
+});
+
+const LOCALES = ['en', 'es', 'ja'] as const;
+
+function pack(locale: string): Record<string, unknown> {
+    const path = ['public/i18n', 'apps/pmd-online/public/i18n']
+        .map(base => join(process.cwd(), base, `${locale}.json`))
+        .find(existsSync);
+    if (!path) throw new Error(`missing locale file: ${locale}.json`);
+    return JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>;
+}
+
+function lookup(bundle: Record<string, unknown>, key: string): unknown {
+    let node: unknown = bundle;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
+    return node;
+}
+
+/**
+ * The friend-area ledger (#2613, doc 22).
+ *
+ * Every friend-area row of the zone registry is in exactly one place: a core
+ * home, a home a map batch has offered, a home a batch still owes, or
+ * excluded with a reason. A slug dropped from every batch, or listed in two,
+ * fails here — which is what lets seven batches edit seven files without
+ * any of them owning the whole list.
+ */
+describe('the friend-area ledger (#2613)', () => {
+    const batches = Object.entries(HOME_ZONE_BATCHES);
+    const ids = (rows: readonly { id: string }[]): string[] => rows.map(row => row.id);
+    const core = ids(HOME_ZONE_BATCHES['core'].offered);
+    const offered = batches.filter(([name]) => name !== 'core').flatMap(([, batch]) => ids(batch.offered));
+    const pending = batches.flatMap(([, batch]) => [...batch.pending]);
+    const excluded = batches.flatMap(([, batch]) => Object.keys(batch.excluded ?? {}));
+
+    it('accounts for every friend area exactly once: core, offered, pending or excluded', () => {
+        const friendAreas = ZONE_REGISTRY.filter(zone => zone.kind === 'friend-area').map(zone => zone.slug);
+        const ledger = [...core, ...offered, ...pending, ...excluded];
+        // Disjoint, and no slug twice inside one set either.
+        expect(ledger.filter((slug, index) => ledger.indexOf(slug) !== index)).toEqual([]);
+        expect([...ledger].sort()).toEqual([...friendAreas].sort());
+    });
+
+    it('offers homes in batch order, core first, and nothing a batch does not list', () => {
+        expect(batches[0][0]).toBe('core');
+        expect(HOME_ZONE_BATCHES['core'].pending).toEqual([]);
+        expect([...HOME_ZONE_IDS]).toEqual([...core, ...offered]);
+    });
+
+    it('gives every exclusion its reason', () => {
+        for (const [, batch] of batches) {
+            for (const [slug, reason] of Object.entries(batch.excluded ?? {})) {
+                expect(reason?.length, `${slug} excluded without a reason`).toBeGreaterThan(20);
+            }
+        }
+    });
+
+    it.each(LOCALES)('%s: names every offered and pending friend area, with a blurb', locale => {
+        const bundle = pack(locale);
+        for (const slug of [...core, ...offered, ...pending]) {
+            const name = lookup(bundle, `story.home.terrain.${slug}.name`);
+            const blurb = lookup(bundle, `story.home.terrain.${slug}.blurb`);
+            expect(typeof name === 'string' && name.length > 1, `${locale} ${slug}.name`).toBe(true);
+            expect(typeof blurb === 'string' && blurb.length > 20, `${locale} ${slug}.blurb`).toBe(true);
+        }
     });
 });

@@ -1,5 +1,6 @@
 import { zoneDescriptor } from '../../core/scenes/zone/zone-descriptor';
 import { ZONE_REGISTRY, type ZoneSlug } from './zone-registry';
+import { HOME_ZONE_ROWS } from './home-zones';
 import type { DistrictDescriptor } from '../../core/scenes/district/district-descriptor';
 import type { MapPoint } from '../../core/scenes/district/district-map';
 import { Scenes } from '../enums/scenes';
@@ -33,8 +34,9 @@ import {
  * - `spawn`  — where the square's west road puts you down;
  * - `house`  — the structure's DOOR, i.e. the sprite's bottom-centre cell;
  * - `sign`   — the visiting signpost, at the exit;
- * - `pond`   — only on a camp that HAS water: the canyon's river and the
- *              spring's pool. The other five simply do not have any, and the
+ * - `pond`   — only on ground that HAS water: the canyon's river and the
+ *              spring's pool among the camps, and each home zone whose row
+ *              says `water`. The rest simply do not have any, and the
  *              honest thing is to say so in the PICKER
  *              (`story.home.terrain.pond-elsewhere`) rather than paint a
  *              puddle in — Whiscash keeps his pier on the Landing, and a
@@ -69,34 +71,13 @@ export type CampId =
     | 'cavestop';
 
 /**
- * Only zone slugs with an authored, playable home map: the friend area of
- * every partner the deed can hand out, and of every species those partners
- * evolve into, plus the primary-type fallback zones (`terrain-descriptor.spec.ts`
- * derives both sets). Safari and the original fourteen keep their order;
- * the six authored fallback maps follow them.
+ * Only zone slugs with an authored, playable home map, in deed order: core
+ * first, then each map batch's offered rows (`home-zones/index.ts`). The
+ * rows are the source; this is their ids, still a literal union.
  */
-export const HOME_ZONE_IDS = [
-    'safari',
-    'beau-plains',
-    'darkness-ridge',
-    'dragon-cave',
-    'energetic-forest',
-    'mt-cleft',
-    'mt-deepgreen',
-    'mt-discipline',
-    'overgrown-forest',
-    'peanut-swamp',
-    'rub-a-dub-river',
-    'scorched-plains',
-    'transform-forest',
-    'turtleshell-pond',
-    'frigid-cavern',
-    'poison-swamp',
-    'flyaway-forest',
-    'sky-blue-plains',
-    'boulder-cave',
-    'magnetic-quarry',
-] as const satisfies readonly ZoneSlug[];
+export const HOME_ZONE_IDS = Object.freeze(
+    HOME_ZONE_ROWS.map(row => row.id),
+) satisfies readonly ZoneSlug[];
 export type HomeZoneId = (typeof HOME_ZONE_IDS)[number];
 export type TerrainId = CampId | HomeZoneId;
 
@@ -113,11 +94,12 @@ export interface TerrainDef {
     /**
      * Does this camp have water the pond station can stand on?
      *
-     * Two of the seven camps do: the canyon's river and the spring's pool,
-     * and three of the home zones: Peanut Swamp, Rub-a-Dub River and
-     * Turtleshell Pond. Everywhere else the pond is NOT mounted and the picker says where it went,
-     * because a station that silently disappears with a terrain choice is a
-     * feature the player loses without being told (doc 19 §7).
+     * Two of the seven camps do: the canyon's river and the spring's pool.
+     * A home zone does where its map authors a `pond` point (its row's
+     * `water`). Everywhere else the pond is NOT mounted and the picker says
+     * where it went, because a station that silently disappears with a
+     * terrain choice is a feature the player loses without being told
+     * (doc 19 §7).
      */
     water: boolean;
     descriptor: DistrictDescriptor;
@@ -233,45 +215,17 @@ export const CAMPS: readonly TerrainDef[] = [
     },
 ] as const;
 
-/**
- * What a home zone states for itself. `spawn` is the map's own authored
- * `spawn` point, repeated so the descriptor's fallback lands on the same
- * cell; `water` is true only where the map authors a `pond` point.
- */
-const HOME_ZONE_METADATA: Readonly<Record<HomeZoneId, { water: boolean; spawn: MapPoint }>> = {
-    'safari': { water: false, spawn: { x: 440, y: 260 } },
-    'beau-plains': { water: false, spawn: { x: 432, y: 232 } },
-    'darkness-ridge': { water: false, spawn: { x: 408, y: 88 } },
-    'dragon-cave': { water: false, spawn: { x: 368, y: 272 } },
-    'energetic-forest': { water: false, spawn: { x: 316, y: 216 } },
-    'mt-cleft': { water: false, spawn: { x: 400, y: 96 } },
-    'mt-deepgreen': { water: false, spawn: { x: 344, y: 272 } },
-    'mt-discipline': { water: false, spawn: { x: 384, y: 192 } },
-    'overgrown-forest': { water: false, spawn: { x: 312, y: 216 } },
-    'peanut-swamp': { water: true, spawn: { x: 296, y: 208 } },
-    'rub-a-dub-river': { water: true, spawn: { x: 264, y: 296 } },
-    'scorched-plains': { water: false, spawn: { x: 408, y: 216 } },
-    'transform-forest': { water: false, spawn: { x: 282, y: 224 } },
-    'turtleshell-pond': { water: true, spawn: { x: 448, y: 312 } },
-    'frigid-cavern': { water: false, spawn: { x: 432, y: 160 } },
-    'poison-swamp': { water: false, spawn: { x: 368, y: 192 } },
-    'flyaway-forest': { water: false, spawn: { x: 304, y: 184 } },
-    'sky-blue-plains': { water: false, spawn: { x: 360, y: 220 } },
-    'boulder-cave': { water: false, spawn: { x: 304, y: 328 } },
-    'magnetic-quarry': { water: false, spawn: { x: 384, y: 200 } },
-};
-
 /** Safari ties for the most Rescue Team assignments (15); first in table order. */
-export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_IDS.map(id => ({
+export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_ROWS.map(({ id, water, spawn }) => ({
     id,
     nameKey: `story.home.terrain.${id}.name`,
     blurbKey: `story.home.terrain.${id}.blurb`,
-    water: HOME_ZONE_METADATA[id].water,
+    water,
     descriptor: zoneDescriptor(ZONE_REGISTRY.find(zone => zone.slug === id)!, {
         key: Scenes.Plot,
         cacheKey: terrainCacheKey(id),
         presence: 'plot',
-        spawnDefault: HOME_ZONE_METADATA[id].spawn,
+        spawnDefault: spawn,
         spawns: { hub: 'spawn' },
         spawnFacings: { hub: 'left' },
         exits: { hub: { to: Scenes.HubWorld, spawnOnArrival: 'plot', intent: 'right' } },
