@@ -28,9 +28,13 @@ import type {
     QueuedRegistration,
     QueuedRelease,
     RegistrationReceipt,
+    SealMaterial,
+    SealRefusal,
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { DatabaseService, type PmdRosterEntry, type RosterOrigin } from '../database/database.service';
+import { SavePushedEvents } from '../sync/save-pushed';
+import { DeviceKeyStore, type DeviceKey } from './device-key.store';
 
 interface AttestationOwner {
     userId: number | null;
@@ -55,6 +59,12 @@ const LEGACY_HELD_PRIZE_SOURCE: Record<PendingPrize['origin'], PrizeSource> = {
     boss: 'pit-trial',
     raid: 'weekly-raid',
 };
+
+/** The holder-key attestation route (doc 62 §3). The GET beside it signs no holder. */
+const ATTESTATION_PATH = '/pmd/registry/attestation';
+
+/** Why our OWN attestation was refused for want of a matching holder key. */
+type HolderRefusal = Extract<SealRefusal, 'no-key' | 'legacy-attestation' | 'holder-mismatch'>;
 
 interface RegistryFailure {
     key: string;
@@ -187,9 +197,21 @@ export class RegistryService {
     private attestationTimer: ReturnType<typeof setTimeout> | null = null;
     private attestationDestroyed = false;
     private readonly attestationAccountEffect = effect(() => { this.syncAttestationOwner(); });
+    private readonly deviceKeys = inject(DeviceKeyStore);
+    /** Why the last attestation we checked could not be ours to seal with. */
+    private readonly _holderRefusal = signal<HolderRefusal | null>(null);
+    /**
+     * Save pushes seen, and the push count the published attestation was
+     * fetched after. Behind means the server has a newer mirror than the one
+     * we hold signed, so the cache is a fallback rather than an answer.
+     */
+    private savePushes = 0;
+    private attestationFreshAt = 0;
 
     constructor() {
+        const stopListening = inject(SavePushedEvents).listen(() => this.onSavePushed());
         this.destroyRef.onDestroy(() => {
+            stopListening();
             this.attestationDestroyed = true;
             this.clearAttestation();
             this.attestationInFlight = null;
@@ -214,7 +236,14 @@ export class RegistryService {
             this.nextAttestationFetchAt = 0;
             this.clearAttestation();
             this._attestationRejection.set(null);
-            if (previous) this.reads.invalidate(['/pmd/registry/attestation']);
+            this._holderRefusal.set(null);
+            this.attestationFreshAt = this.savePushes;
+            // A device key belongs to the account signed in NOW (doc 62 §3).
+            // Signed out keeps it: a restoring or offline session reads as no
+            // user too, and dropping there would re-key every boot.
+            if (next.userId !== null && next.userId !== previous?.userId) {
+                void this.deviceKeys.retainOnly(next.userId);
+            }
         }
         return this.attestationOwner!;
     }
@@ -232,6 +261,7 @@ export class RegistryService {
         this._attestation.set(response);
         this._attestationPayload.set(payload);
         this._attestationRejection.set(null);
+        this._holderRefusal.set(null);
         const expire = () => {
             if (!this.ownsAttestation(owner)) { this.clearAttestation(); return; }
             const remaining = Date.parse(payload.expiresAt) - Date.now();
@@ -260,7 +290,7 @@ export class RegistryService {
 
     /** Doubles per 429, reset by the next write the server accepts. */
     private writeBackoffMs: number = REGISTRY.writeBackoffMs;
-    /** Epoch ms before which the attestation GET is not worth repeating. */
+    /** Epoch ms before which the attestation POST is not worth repeating. */
     private nextAttestationFetchAt = 0;
 
     /**
@@ -279,29 +309,6 @@ export class RegistryService {
 
     private apiUrl(path: string): string {
         return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
-    /**
-     * Signed-in, best-effort READ through the shared cache. Null covers every
-     * "the register did not answer" case — signed out, offline, 4xx, 5xx —
-     * because every caller reacts the same way: carry on without it.
-     */
-    private async read<T>(path: string, owned: () => boolean = () => true): Promise<T | null> {
-        const result = await this.reads.read(path, body => body as T);
-        if (!owned()) return null;
-        // A read that the server REFUSED is reported the same way a write's
-        // is. Without this the Register surfaces a failed mint and stays
-        // silent about a failed attestation, purely because one is a POST
-        // and the other goes through the shared read cache.
-        if (result.status !== undefined) {
-            this.setFailure(path, {
-                key: 'story.register.sync.http_error',
-                status: result.status,
-            });
-        } else if (result.source === 'server') {
-            this.setFailure(path, null);
-        }
-        return result.source === 'server' ? result.data : null;
     }
 
     /**
@@ -828,12 +835,13 @@ export class RegistryService {
         return this.register(entry, prize.origin, { weekKey: prize.weekKey });
     }
 
-    // ─── attestation (doc 28 §7) ───
+    // ─── attestation (doc 28 §7, doc 62 §3) ───
 
     /**
      * Fetch and verify the guild's attestation, cached until it expires.
      * Called on hub entry when signed in; returns null (never throws) when
-     * signed out, offline, expired, or the signature does not check out.
+     * signed out, offline, expired, the signature does not check out, or it
+     * does not name this device's key as its `holder`.
      */
     refreshAttestation(): Promise<SignedAttestation | null> {
         const owner = this.syncAttestationOwner();
@@ -851,6 +859,25 @@ export class RegistryService {
         return pending;
     }
 
+    /**
+     * A save push landed, so the server's mirror moved and the attestation we
+     * hold signs the old one. Ask again — after any load already in flight,
+     * which started before the push and may answer from the cache.
+     *
+     * One at a time: dialogs push directly, so pushes come in bursts, and a
+     * push landing while this refresh is out still leaves the cache marked
+     * behind for the next hub entry to ask about.
+     */
+    private onSavePushed(): void {
+        this.savePushes++;
+        if (!this.attestationOwner || this.attestationOwner.userId === null) return;
+        this.pushRefresh ??= (this.attestationInFlight ?? Promise.resolve(null))
+            .then(() => this.refreshAttestation())
+            .finally(() => { this.pushRefresh = null; });
+    }
+
+    private pushRefresh: Promise<unknown> | null = null;
+
     private async loadAttestation(owner: AttestationOwner): Promise<SignedAttestation | null> {
         const owned = () => this.ownsAttestation(owner);
         // A replacement increments generation immediately but may still be
@@ -859,25 +886,38 @@ export class RegistryService {
             const current = await this.save.getTownRecords();
             return active() ? current : null;
         });
-        if (!records || !owned()) return null;
-        const stored = records.attestation;
-        if (stored) {
-            const cached = await this.checkAttestation(stored, owner);
-            if (!owned()) return null;
-            if (cached) return this.publishAttestation(cached.response, cached.payload, owner);
-        }
-        if (Date.now() < this.nextAttestationFetchAt) {
+        if (!records || !owned() || owner.userId === null) return null;
+        const key = await this.deviceKeys.getOrCreate(owner.userId);
+        if (!owned()) return null;
+        if (!key) {
             this.clearAttestation();
+            this._holderRefusal.set('no-key');
             return null;
         }
-        const res = await this.read<unknown>('/pmd/registry/attestation', owned);
+        const stored = records.attestation;
+        const cached = stored ? await this.checkAttestation(stored, owner, key) : null;
         if (!owned()) return null;
-        const verified = await this.checkAttestation(res, owner);
+        // Not behind a save push: the cache IS the answer, offline or not.
+        if (cached && this.attestationFreshAt >= this.savePushes) {
+            return this.publishAttestation(cached.response, cached.payload, owner);
+        }
+        // Otherwise a cached one is still the best we have if no fresher one
+        // arrives — it is valid, merely signed over an older mirror.
+        const fallBack = () => {
+            if (cached) return this.publishAttestation(cached.response, cached.payload, owner);
+            this.clearAttestation();
+            return null;
+        };
+        if (Date.now() < this.nextAttestationFetchAt) return fallBack();
+        const pushes = this.savePushes;
+        const res = await this.postAttestation(key, owned);
+        if (!owned()) return null;
+        const verified = await this.checkAttestation(res, owner, key);
         if (!owned()) return null;
         if (!verified) {
-            this.nextAttestationFetchAt = Date.now() + REGISTRY.attestationRetryMs;
-            this.clearAttestation();
-            return null;
+            this.nextAttestationFetchAt = Math.max(this.nextAttestationFetchAt,
+                Date.now() + REGISTRY.attestationRetryMs);
+            return fallBack();
         }
         // The database barrier serializes replacement against started writes;
         // the town-record mutator checks ownership again after its own queue.
@@ -887,16 +927,102 @@ export class RegistryService {
                 : { patch: {}, result: false }));
         if (!persisted || !owned()) return null;
         this.nextAttestationFetchAt = 0;
+        this.attestationFreshAt = Math.max(this.attestationFreshAt, pushes);
         return this.publishAttestation(verified.response, verified.payload, owner);
     }
 
-    private async checkAttestation(response: unknown, owner: AttestationOwner) {
+    /**
+     * `POST /pmd/registry/attestation { holderKey }` — the attestation with
+     * this device's key signed in as `holder`. Null for every "no answer",
+     * which the caller treats like an unverifiable one.
+     *
+     * Not `write()`: this asks for a statement, it changes nothing, and it is
+     * throttled like the GET it replaces rather than out of the write bucket.
+     */
+    private async postAttestation(key: DeviceKey, owned: () => boolean): Promise<unknown> {
+        try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token || !owned()) return null;
+            const res = await fetch(this.apiUrl(ATTESTATION_PATH), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ holderKey: key.publicKey }),
+            });
+            if (!owned()) return null;
+            if (res.status === 429) {
+                this.nextAttestationFetchAt = Date.now() +
+                    retryAfterDelayMs(res.headers.get('Retry-After'), REGISTRY.attestationRetryMs);
+            }
+            // Reported like any refusal, a 404 included — that is a backend
+            // without the route (doc 62 §10.6 lane 2), and it leaves us with
+            // no attestation rather than falling back to the holder-less GET.
+            if (!res.ok) {
+                this.setFailure(ATTESTATION_PATH, { key: 'story.register.sync.http_error', status: res.status });
+                return null;
+            }
+            this.setFailure(ATTESTATION_PATH, null);
+            return (await res.json()) as unknown;
+        } catch {
+            // Offline: the cache, if any, carries on. Silent, as reads are.
+            return null;
+        }
+    }
+
+    /**
+     * Our OWN attestation: the signature, this account, and this device's key
+     * as `holder`. A holder-less (legacy GET) one or another device's is
+     * refused, so the next load asks the server for ours.
+     */
+    private async checkAttestation(response: unknown, owner: AttestationOwner, key: DeviceKey) {
         const result = await verifyAttestation(response, this.attestationPublicKey);
         if (!this.ownsAttestation(owner)) return null;
         this._attestationRejection.set(result.ok ? null : result.reason);
         // A valid peer signature is not evidence of this local account.
         if (!result.ok || result.payload.user !== owner.userId) return null;
+        const holder = result.payload.holder;
+        if (!holder) {
+            this._holderRefusal.set('legacy-attestation');
+            return null;
+        }
+        if (holder.key !== key.publicKey) {
+            this._holderRefusal.set('holder-mismatch');
+            return null;
+        }
         return { response: AttestationResponseSchema.parse(response), payload: result.payload };
+    }
+
+    /**
+     * What a seat seal is made from (doc 62 §10.5 "Our own seal"): the
+     * published attestation, which names this device's key as `holder`, and a
+     * signer for that key. Or why not. Reads only — it never fetches; hub
+     * entry and save pushes are what keep the attestation current.
+     */
+    async sealMaterial(): Promise<SealMaterial> {
+        const owner = this.syncAttestationOwner();
+        const userId = owner.userId;
+        if (userId === null || !this.ownsAttestation(owner)) return { ok: false, reason: 'signed-out' };
+        const key = await this.deviceKeys.get(userId);
+        if (!this.ownsAttestation(owner)) return { ok: false, reason: 'signed-out' };
+        if (!key) return { ok: false, reason: 'no-key' };
+        const response = this.attestation();
+        const payload = this.attestationPayload();
+        if (!response || !payload) {
+            const refusal = this._holderRefusal();
+            return { ok: false, reason: refusal && refusal !== 'no-key' ? refusal : 'no-attestation' };
+        }
+        // Published under a key that has since been dropped or replaced.
+        if (!payload.holder) return { ok: false, reason: 'legacy-attestation' };
+        if (payload.holder.key !== key.publicKey) return { ok: false, reason: 'holder-mismatch' };
+        return {
+            ok: true,
+            response,
+            payload,
+            devicePublicKey: key.publicKey,
+            sign: async bytes => {
+                if (!this.ownsAttestation(owner)) throw new Error('seal material belongs to another account');
+                return this.deviceKeys.sign(key, bytes);
+            },
+        };
     }
 
     /**
