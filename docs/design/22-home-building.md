@@ -670,6 +670,44 @@ home `n`'s yard and house while unsold, the holder's pieces on a 9×9 lot
 once sold. Read-only for everyone in this ticket; live and model-home
 visits show no slots, having no account id to read them by.)_
 
+_(shipped 2026-10-16, the decorate flow: a deed holder with "May decorate"
+furnishes their OWN slot from their own inventory, live or async.)_
+
+- **The gate** is `plotEditTarget()` (`shared/lib/home/plot-edit-gate.ts`):
+  the viewer's own slot, by account id, on a road with an account behind it.
+  The slot view hands it to `HomeEditorStore.setPlotTarget`, and only the
+  view does (`loadForView` clears it). `openEditor` opens **plot mode**
+  there and nowhere else, so MP-1 holds for the host's house, yard, chest
+  and every other slot. Plot mode is the same overlay and keyboard/pad/touch
+  verbs on one room: the `FRIEND_PLOT_LOT` (9×9) at
+  `maxPlacedPerPlot`, with no swatches, residents or 3D. The home's own
+  rooms are set aside and come back on close.
+- **Saving** is `FriendPlotsService.saveLayout`, which PUTs
+  `/pmd/homes/:host/plots/:slot/layout` with `baseVersion`. No plot-mode
+  path reaches `SaveService`. Each commit is passed as a change, so on a 409
+  the slot is re-read and the same change reapplied, at most twice. If the
+  change no longer fits, it is refused out loud and the newer copy shown.
+  Pack up rides the same path.
+- **The loan** (`shared/lib/home/plot-loans.ts`) is available = owned −
+  placed at home − pieces on deeds. Placing at home is already a transfer,
+  so the storeroom plus the bag is "owned − placed at home", and placing on a
+  deed moves nothing. Pack up, eviction and give-up return pieces with no
+  credit, because the deed list (`GET /pmd/plots/mine`, kept per account in
+  localStorage by `PlotLoansService` for offline) is what changed. The home
+  editor subtracts the loan too, and the storage dialog says "N on loan at
+  <host>".
+- **Revoked**: a 403 `decoration-forbidden`, a re-read, or a live host's
+  re-sent snapshot closes the editor. The pieces stay where they are and
+  the Decorate door shuts. Pack up (sign, My deeds) needs no permission.
+- **Live**: after a save the deed holder sends `plotDirty { slot, version }`
+  to the host. It is a party-only action, targeted and parsed by
+  `parsePlotDirty`, and not on `WORLD_ACTIONS`. The host believes it only
+  as "read again": it must come from a peer standing on the plot and name a
+  newer version, and the read waits for the host tick and
+  `BALANCE.plotDirtyRefetchMinMs`. The host then re-reads its plots and
+  sends them as `homeSnap.plots` (trimmed first under the 12 KB budget),
+  which also gives live visits their signs. Peers draw only `homeSnap`.
+
 **Authority and live updates.** This is MP-1's one visit exception: a deed
 holder writes their own plot through api-time, never the host's `pmdHome` or
 save snapshot. Commit to the server first, then send a P2P `plotDirty` hint

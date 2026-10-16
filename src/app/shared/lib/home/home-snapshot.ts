@@ -1,3 +1,5 @@
+import { FRIEND_PLOT_CONFIG, FriendPlotSchema } from '@singularity/pmd-contracts';
+import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -49,6 +51,19 @@ export interface HomeResidentSnap {
     shiny: boolean;
 }
 
+/**
+ * A live host's friend plots (doc 22 §6.4): its account id — the road the
+ * slots are on, and the `:host` a deed holder saves to — and the three slots
+ * as the host last read them from api-time. Only a live `homeSnap` carries
+ * this; an async visit reads the slots from the server itself. A peer draws
+ * these and nothing else: the `plotDirty` hint that made the host re-read
+ * them is never drawn.
+ */
+export interface SnapshotPlots {
+    host: number;
+    plots: FriendPlot[];
+}
+
 /** Everything a visitor needs to draw somebody else's home. */
 export interface HomeSnapshot {
     tier: number;
@@ -78,6 +93,8 @@ export interface HomeSnapshot {
     rankTier: number;
     visibility: HomeVisibility;
     updatedAt: string;
+    /** A signed-in live host's friend plots; absent everywhere else. */
+    plots?: SnapshotPlots;
 }
 
 /**
@@ -204,6 +221,40 @@ function sanitizeRoom(value: unknown, index: number): RoomLayout | null {
     };
 }
 
+/**
+ * A live host's plots, through the server's own schema (bounds on slots,
+ * pieces and cells) and then with every free-text field cut to a label's
+ * length — the schema bounds the shape, not how long a team name may be.
+ * Pieces stay plot-local here; `friendLotRoom` clamps them to the lot and to
+ * this build's registry when one is drawn, as it does for a server read.
+ */
+function sanitizePlots(value: unknown): SnapshotPlots | undefined {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const raw = value as Record<string, unknown>;
+    const host = int(raw['host'], 0);
+    if (!Number.isSafeInteger(host) || host <= 0) return undefined;
+    const rows = Array.isArray(raw['plots']) ? raw['plots'].slice(0, FRIEND_PLOT_CONFIG.maxPlotsPerHome) : [];
+    const plots: FriendPlot[] = [];
+    for (const row of rows) {
+        const parsed = FriendPlotSchema.safeParse(row);
+        if (!parsed.success || plots.some(plot => plot.slot === parsed.data.slot)) continue;
+        const { owner } = parsed.data;
+        plots.push({
+            ...parsed.data,
+            owner: owner && {
+                ...owner,
+                teamName: owner.teamName.slice(0, MAX_NAME_LENGTH),
+                alias: owner.alias.slice(0, MAX_NAME_LENGTH),
+                aliasAvatar: owner.aliasAvatar.slice(0, MAX_NAME_LENGTH),
+                leaderSpecies: owner.leaderSpecies?.slice(0, MAX_NAME_LENGTH) ?? null,
+            },
+            updatedAt: parsed.data.updatedAt.slice(0, 32),
+        });
+    }
+    if (plots.length === 0) return undefined;
+    return { host, plots: plots.sort((a, b) => a.slot - b.slot) };
+}
+
 function sanitizeResident(value: unknown): HomeResidentSnap | null {
     if (typeof value === 'string') {
         return value ? { species: value.slice(0, MAX_NAME_LENGTH), shiny: false } : null;
@@ -243,6 +294,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
     }
 
     const tier = int(raw['tier'], 0);
+    const plots = sanitizePlots(raw['plots']);
     return {
         tier: clampHomeTier(tier),
         // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
@@ -262,6 +314,7 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         rankTier: Math.max(0, Math.min(RANK_TIERS.length, int(raw['rankTier'], 0))),
         visibility: normalizeVisibility(raw['visibility']),
         updatedAt: str(raw['updatedAt'], 32),
+        ...(plots ? { plots } : {}),
     };
 }
 
@@ -291,6 +344,18 @@ export function boundHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
 
     let out: HomeSnapshot = { ...snapshot, residents: [] };
     if (homeSnapshotBytes(out) <= cap) return out;
+
+    // A friend's pieces next, last slot first (doc 22 §6.4): the visitor
+    // came for the house, and a deed holder edits from api-time's copy, so
+    // a short lot here only shortens what the other guests see.
+    if (out.plots) {
+        const plots = out.plots.plots.map(plot => ({ ...plot, placed: [...plot.placed] }));
+        out = { ...out, plots: { ...out.plots, plots } };
+        for (const plot of [...plots].reverse()) {
+            while (plot.placed.length > 0 && homeSnapshotBytes(out) > cap) plot.placed.pop();
+            if (homeSnapshotBytes(out) <= cap) return out;
+        }
+    }
 
     // Drop furniture a piece at a time, yard first, then the last room in.
     const order = [...out.rooms]

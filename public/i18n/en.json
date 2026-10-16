@@ -3910,6 +3910,14 @@
                     "given-up": "You gave up the deed. The plot is for sale again.",
                     "packed": "Packed up. Everything on the plot came back to you."
                 },
+                "editor": {
+                    "title": "Your plot at {{team}}'s home",
+                    "opened": "Decorating your plot at {{team}}'s home. Everything you place here stays yours.",
+                    "frozen": "{{team}} has not said you may decorate. Your pieces stay as they are, and you can still pack up.",
+                    "not-yours": "This plot is not yours to decorate.",
+                    "conflict": "Your plot changed somewhere else, and that no longer fits. This is how it stands now.",
+                    "reapplied": "Your plot had changed somewhere else. Saved on top of the newer copy."
+                },
                 "outcome": {
                     "not-friends": "Only friends can do that.",
                     "own-home": "You cannot buy a plot beside your own home.",
@@ -5313,6 +5321,7 @@
             "back": "Back",
             "slots": "{{count}} slots",
             "locked": "Locked",
+            "on-loan": "{{count}} on loan at {{team}}",
             "actions-label": "What to do with {{item}}",
             "deposit": "Deposit",
             "deposit-one": "Deposit one {{item}}",

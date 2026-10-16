@@ -355,6 +355,57 @@ describe('boundHomeSnapshot (doc 22 §6.1: the 12 KB party budget)', () => {
     });
 });
 
+describe('a live host\'s friend plots in the snapshot (doc 22 §6.4)', () => {
+    const owner = { userId: 2, teamName: 'Team 2', alias: 'Calm Eevee #2', aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2 };
+    const piece = (i: number) => ({ instanceId: `crate-placed-on-a-friend-plot-number-${i}`, furnitureId: 'crate', x: i % 9, y: Math.floor(i / 9), rot: 0, layer: 'object' });
+    const row = (slot: number, placed = 0) => ({
+        slot, owner: slot === 0 ? owner : null, mayDecorate: slot === 0,
+        placed: Array.from({ length: placed }, (_, i) => piece(i)), version: 3, updatedAt: '2026-10-16T00:00:00Z',
+    });
+
+    it('carries the host\'s account id and its slots, through the server\'s own schema', () => {
+        const parsed = sanitizeHomeSnapshot({ ...validSnapshot(), plots: { host: 1, plots: [row(2), row(0, 2), row(1)] } })!;
+        expect(parsed.plots!.host).toBe(1);
+        expect(parsed.plots!.plots.map(plot => plot.slot)).toEqual([0, 1, 2]);
+        expect(parsed.plots!.plots[0]).toMatchObject({ owner: { userId: 2 }, mayDecorate: true, version: 3 });
+        expect(parsed.plots!.plots[0].placed).toHaveLength(2);
+    });
+
+    it('drops what the schema refuses, cuts free text to a label, and is absent when nothing is left', () => {
+        const long = 'x'.repeat(500);
+        const parsed = sanitizeHomeSnapshot({
+            ...validSnapshot(),
+            plots: {
+                host: 1,
+                plots: [
+                    { ...row(0), owner: { ...owner, teamName: long } },
+                    row(0), // a second slot 0 is not a slot
+                    { ...row(1), slot: 9 },
+                    { ...row(2), placed: [{ ...piece(0), x: 99 }] },
+                ],
+            },
+        })!;
+        expect(parsed.plots!.plots.map(plot => plot.slot)).toEqual([0]);
+        expect(parsed.plots!.plots[0].owner!.teamName).toHaveLength(MAX_NAME_LENGTH);
+        expect(sanitizeHomeSnapshot({ ...validSnapshot(), plots: { host: -3, plots: [row(0)] } })!.plots).toBeUndefined();
+        expect(sanitizeHomeSnapshot({ ...validSnapshot(), plots: { host: 1, plots: 'nope' } })!.plots).toBeUndefined();
+        expect(sanitizeHomeSnapshot(validSnapshot())!.plots).toBeUndefined();
+    });
+
+    it('under the 12 KB budget, a friend\'s pieces go before the house\'s', () => {
+        const plots = { host: 1, plots: [row(0, 40), { ...row(1, 40), owner }, { ...row(2, 40), owner }] };
+        const big = { ...validSnapshot(), plots } as HomeSnapshot;
+        expect(homeSnapshotBytes(big)).toBeGreaterThan(BALANCE.homeSnapshotMaxBytes);
+        const bounded = boundHomeSnapshot(big);
+        expect(homeSnapshotBytes(bounded)).toBeLessThanOrEqual(BALANCE.homeSnapshotMaxBytes);
+        expect(bounded.rooms).toEqual(big.rooms);
+        // The last slot is trimmed first, and the input is not touched.
+        expect(bounded.plots!.plots[2].placed.length).toBeLessThan(40);
+        expect(bounded.plots!.plots[0].placed).toHaveLength(40);
+        expect(big.plots!.plots[2].placed).toHaveLength(40);
+    });
+});
+
 describe('model homes (doc 22 §3.1, §6.3 — the offline face)', () => {
     it('all three survive their own sanitiser', () => {
         expect(MODEL_HOMES).toHaveLength(3);

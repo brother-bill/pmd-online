@@ -166,7 +166,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             viewRoom: () => lotRoom, lotView: () => lot,
             loadShadowArt: async () => undefined, loadAnimatedProps: async () => true,
             spawnResidents: async () => undefined, buildHouse: vi.fn(), applyRoomEffects: vi.fn(),
-            home3d: { attachScene }, editor: { setInsideHouse: vi.fn() },
+            home3d: { attachScene }, editor: { setInsideHouse: vi.fn(), setPlotTarget: vi.fn() },
             visits: { readOnly: () => true, operation: () => 0 },
             home3dWalk: { enterRoom: vi.fn() }, teardownInterior: vi.fn(), interiorOpen: false,
             lotHolder: signal<{ lot: object; name: string | null } | null>(null),

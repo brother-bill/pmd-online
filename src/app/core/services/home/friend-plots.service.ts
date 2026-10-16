@@ -4,6 +4,7 @@ import {
     FRIEND_PLOT_ERROR_CODES,
     FriendPlotsResponseSchema,
     MyDeedsResponseSchema,
+    type FriendPlot,
     type FriendPlotErrorCode,
     type FriendPlotsResponse,
     type MyDeedsResponse,
@@ -14,7 +15,9 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { PlotLoansService } from './plot-loans.service';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
+import type { PlotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
 
 /**
  * Friend plots (design doc 22 §6.4, ticket #2018): the three slots beside a
@@ -45,7 +48,41 @@ export interface FriendLotView {
     /** Sold: the holder's lot. Unsold: the show home, house and all. */
     sold: boolean;
     operation: number;
+    /**
+     * The viewer's own deed, when this slot is theirs (`plotEditTarget`):
+     * the decorate flow's door. Null for every other slot and every guest.
+     */
+    edit: PlotEditTarget | null;
 }
+
+/** One slot's pieces and the version they were read at — a layout save's base. */
+export interface PlotLayoutBase {
+    placed: FriendPlot['placed'];
+    version: number;
+}
+
+/**
+ * What a layout save ended as (`saveLayout`).
+ *
+ * `plot` is the slot as the server now holds it, whenever that is known: the
+ * fresh deed after a success, or the copy a 409 re-read found when the change
+ * no longer fitted on top of it (`conflict`). `reapplied` says the change went
+ * in on somebody else's newer copy rather than on the one it was made against.
+ */
+export interface PlotLayoutResult {
+    outcome: FriendPlotsActionResult;
+    plot: (PlotLayoutBase & { mayDecorate: boolean }) | null;
+    reapplied: boolean;
+    conflict: boolean;
+}
+
+/**
+ * How many times a 409 is re-read and reapplied before giving up. One is the
+ * honest case (another tab, the host's pack-up); a second covers the race
+ * where the re-read itself goes stale. Past that the slot is busier than an
+ * edit can follow, and saying so beats looping.
+ */
+const MAX_REAPPLY = 2;
 
 /** The deed list, one row per deed this account holds. */
 export type MyDeed = MyDeedsResponse['deeds'][number];
@@ -89,6 +126,7 @@ export class FriendPlotsService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly loans = inject(PlotLoansService);
 
     private readonly state = signal<DeedsState>(this.empty(this.owner()));
     private readonly visible = computed(() => {
@@ -103,6 +141,14 @@ export class FriendPlotsService {
     readonly busy = signal<readonly string[]>([]);
     /** The slot view on screen, or the one just left; the plot scene clears it on return. */
     readonly lot = signal<FriendLotView | null>(null);
+    /** The signed-in account id, or null for a guest — whose deed a slot is, by id. */
+    readonly viewerId = computed(() => (this.auth.isSignedIn() ? this.auth.user()?.id ?? null : null));
+    /**
+     * Bumped when the host changes their own slots from here (permission,
+     * eviction), so a live host's next `homeSnap` carries the new truth
+     * instead of the copy it read before.
+     */
+    readonly mineChanged = signal(0);
 
     private readonly actions = new Map<string, Promise<FriendPlotsActionResult>>();
     private deedsVersion = 0;
@@ -175,6 +221,9 @@ export class FriendPlotsService {
                 return;
             }
             this.state.update(state => ({ ...state, deeds: parsed.data.deeds, failure: null }));
+            // The loan follows the server's list, offline copy included: a
+            // pack-up, eviction or give-up returns its pieces right here.
+            this.loans.record(owner.userId, parsed.data.deeds);
             if (parsed.data.refunds.length) await this.settleRefunds(owner, parsed.data.refunds);
         } catch {
             if (active()) this.state.update(state => ({ ...state, failure: this.notice('offline') }));
@@ -242,24 +291,87 @@ export class FriendPlotsService {
 
     /**
      * Take every piece off my plot. Allowed without "May decorate" — an
-     * empty layout is always mine to write — and without visiting.
+     * empty layout is always mine to write — and without visiting. Empty is
+     * empty whatever the server held, so a 409 is re-read and re-sent.
      */
-    packUp(host: number, slot: number, baseVersion: number): Promise<FriendPlotsActionResult> {
-        return this.act(FriendPlotsService.target(host, slot), `/homes/${host}/plots/${slot}/layout`, 'PUT', {
-            body: { placed: [], baseVersion },
-        });
+    async packUp(host: number, slot: number, baseVersion: number): Promise<FriendPlotsActionResult> {
+        const result = await this.saveLayout(host, slot, { placed: [], version: baseVersion }, () => []);
+        return result.outcome;
+    }
+
+    /**
+     * Write my slot's layout (`PUT /pmd/homes/:host/plots/:slot/layout`)
+     * against the version it was read at. Never the host's save: a deed
+     * holder's pieces live on the server's plot row, and nowhere else.
+     *
+     * `apply` is the CHANGE, not the result — "add this chair", "move that
+     * lamp" — so a 409 (somebody wrote the slot since `base` was read) can be
+     * answered by re-reading the slot and applying the same change to what is
+     * there now. `apply` returns null when the change no longer fits (the
+     * cell was taken, the lamp is gone); then nothing is sent and `plot` is
+     * the newer copy, for the editor to show instead.
+     */
+    async saveLayout(
+        host: number,
+        slot: number,
+        base: PlotLayoutBase,
+        apply: (placed: FriendPlot['placed']) => FriendPlot['placed'] | null,
+    ): Promise<PlotLayoutResult> {
+        let current: PlotLayoutBase & { mayDecorate?: boolean } = base;
+        let reapplied = false;
+        const target = FriendPlotsService.target(host, slot);
+        const path = `/homes/${host}/plots/${slot}/layout`;
+        for (let attempt = 0; ; attempt++) {
+            const next = apply(current.placed);
+            if (next === null) return this.layoutConflict(current, reapplied);
+            const outcome = await this.act(target, path, 'PUT', { body: { placed: next, baseVersion: current.version } });
+            if (outcome.code === 'success') {
+                const deed = this.deeds()?.find(row => row.host.userId === host && row.slot === slot);
+                return {
+                    outcome,
+                    plot: deed ? { placed: deed.placed, version: deed.version, mayDecorate: deed.mayDecorate } : null,
+                    reapplied,
+                    conflict: false,
+                };
+            }
+            if (outcome.code !== 'version-conflict' || attempt >= MAX_REAPPLY) {
+                return { outcome, plot: null, reapplied, conflict: outcome.code === 'version-conflict' };
+            }
+            const read = await this.plots(host);
+            if (!read.ok) return { outcome: read.outcome, plot: null, reapplied, conflict: false };
+            const row = read.plots.find(plot => plot.slot === slot);
+            const me = this.viewerId();
+            if (!row?.owner || row.owner.userId !== me) {
+                return { outcome: this.notice('not-plot-owner'), plot: null, reapplied, conflict: false };
+            }
+            current = { placed: row.placed, version: row.version, mayDecorate: row.mayDecorate };
+            reapplied = true;
+        }
+    }
+
+    private layoutConflict(current: PlotLayoutBase & { mayDecorate?: boolean }, reapplied: boolean): PlotLayoutResult {
+        return {
+            outcome: this.notice('version-conflict'),
+            plot: { placed: current.placed, version: current.version, mayDecorate: current.mayDecorate ?? true },
+            reapplied,
+            conflict: true,
+        };
     }
 
     /** Host only: grant or revoke "May decorate" on one of my slots. */
-    setPermission(slot: number, mayDecorate: boolean): Promise<FriendPlotsActionResult> {
-        return this.act(FriendPlotsService.target('mine', slot), `/homes/mine/plots/${slot}/permission`, 'PUT', {
+    async setPermission(slot: number, mayDecorate: boolean): Promise<FriendPlotsActionResult> {
+        const result = await this.act(FriendPlotsService.target('mine', slot), `/homes/mine/plots/${slot}/permission`, 'PUT', {
             body: { mayDecorate },
         });
+        if (result.code === 'success') this.mineChanged.update(n => n + 1);
+        return result;
     }
 
     /** Host only: evict a deed holder. The server refunds them the price. */
-    evict(slot: number): Promise<FriendPlotsActionResult> {
-        return this.act(FriendPlotsService.target('mine', slot), `/homes/mine/plots/${slot}`, 'DELETE');
+    async evict(slot: number): Promise<FriendPlotsActionResult> {
+        const result = await this.act(FriendPlotsService.target('mine', slot), `/homes/mine/plots/${slot}`, 'DELETE');
+        if (result.code === 'success') this.mineChanged.update(n => n + 1);
+        return result;
     }
 
     private act(
@@ -363,6 +475,7 @@ export class FriendPlotsService {
 
     private syncOwner(): Owner {
         const owner = this.owner();
+        this.loans.useAccount(owner.signedIn ? owner.userId : null);
         if (!this.current(this.state().owner)) {
             this.state.set(this.empty(owner));
             this.actions.clear();
