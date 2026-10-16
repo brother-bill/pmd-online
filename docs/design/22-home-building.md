@@ -686,7 +686,10 @@ live visits. Friend routes and the deed-list entry point belong to
 Friend plots never use Zosma; `homeSnap` and `plotDirty` are party traffic
 ([doc 50 §5.1](50-zosma-world-server.md#51-a-room-is-the-presence-location)).
 The 3D view renders these plots read-only
-([doc 58 §1.6](58-home-3d-walk-and-base-loop.md#16-visitors)).
+([doc 58 §1.6](58-home-3d-walk-and-base-loop.md#16-visitors)): walk mode
+draws a slot's own view — the show home and a "For sale" sign, or the
+holder's pieces and their name sign — and deed interactions stay on the 2D
+road's signs.
 
 ---
 
