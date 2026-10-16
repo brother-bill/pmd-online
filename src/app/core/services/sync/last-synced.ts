@@ -65,14 +65,6 @@ export function writeLastSynced(stamp: LastSyncedStamp): void {
     }
 }
 
-export function clearLastSynced(): void {
-    try {
-        localStorage.removeItem(LAST_SYNCED_KEY);
-    } catch {
-        /* nothing to do and nothing to report */
-    }
-}
-
 /**
  * The stamp, but only if it can speak for `userId` — a stamp written under a
  * different account says nothing about this one's cloud save, and acting on

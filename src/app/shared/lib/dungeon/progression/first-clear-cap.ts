@@ -124,20 +124,6 @@ export function everyMemberCleared(
 }
 
 /**
- * Several caps on one run → the strictest (lowest). `null`/`undefined` is
- * "no cap from this source". Any per-map cap a dungeon or mode brings goes
- * through here with the first-clear one, so the stricter always wins.
- */
-export function strictestLevelCap(...caps: readonly (number | null | undefined)[]): number | null {
-    let strictest: number | null = null;
-    for (const cap of caps) {
-        if (cap === null || cap === undefined) continue;
-        strictest = strictest === null ? cap : Math.min(strictest, cap);
-    }
-    return strictest;
-}
-
-/**
  * A capped entrant: a roster entry whose `levelCap` tells
  * `createRosterStats` to mark the stats it builds. Never persisted — the
  * scene writes a fixed field list back, and `level` there comes from

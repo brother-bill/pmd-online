@@ -1,7 +1,6 @@
 import {
     MAX_QUEUED_RUN_REPORTS,
     RUN_REPORT_MAX_AGE_MS,
-    dequeue,
     dequeueAll,
     enqueue,
     newIdempotencyKey,
@@ -33,7 +32,6 @@ describe('registry offline queues (doc 28 §5)', () => {
 
     it('drops exactly the writes the server accepted', () => {
         const queue = [write('a1'), write('b2'), write('c3')];
-        expect(dequeue(queue, 'b2').map(q => q.idempotencyKey)).toEqual(['a1', 'c3']);
         expect(dequeueAll(queue, ['a1', 'c3']).map(q => q.idempotencyKey)).toEqual(['b2']);
         // Draining nothing leaves the queue exactly as it was
         expect(dequeueAll(queue, [])).toHaveLength(3);
@@ -70,7 +68,7 @@ describe('registry offline queues (doc 28 §5)', () => {
     it('reports whether a prune actually changed anything', () => {
         const queue = [write('a1'), write('b2')];
         expect(queuesDiffer(queue, pruneRunReports(queue, NOW))).toBe(false);
-        expect(queuesDiffer(queue, dequeue(queue, 'a1'))).toBe(true);
+        expect(queuesDiffer(queue, dequeueAll(queue, ['a1']))).toBe(true);
     });
 
     it('mints a distinct idempotency key per write', () => {

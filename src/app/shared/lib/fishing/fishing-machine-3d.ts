@@ -38,11 +38,6 @@ export function fishingMachine3dConfig(
     };
 }
 
-/** One deterministic draw per cast selects its wait; the service rolls the bite separately. */
-export function drawsPerCast3d(_config: FishingMachine3dConfig): number {
-    return 1;
-}
-
 export interface FishingSnapshot3d {
     phase: FishingPhase3d;
     /** The tier supplied by FishingService at the bite, null before it. */

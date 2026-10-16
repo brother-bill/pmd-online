@@ -3549,8 +3549,7 @@ export const BALANCE = {
         specialPayMult: 1.5,
         /** Party bonus by chef count (index = chefs − 1): ÷ chefs × this (D2). */
         partyBonus: [1.0, 1.2, 1.35, 1.45],
-        /** Full pay for the first N paid services a game day, then `softCapPayMult`. */
-        fullPayServicesPerDay: 5,
+        /** A share above the game day's `run.fullPayPokePerDay` pays this much (`budgetedShare`, D5). */
         softCapPayMult: 0.5,
         /** Star thresholds × (base + perChef × chefs / 4) for team size. */
         starTeamBase: 0.7,

@@ -7,7 +7,6 @@ import {
     ownsRunMission,
     runMissionsFromPlan,
     runMissionsFromShared,
-    selectedStoryMissionId,
     unfinishedFloorObjectives,
 } from './run-missions';
 
@@ -77,9 +76,6 @@ describe('shared run missions (doc 05 §1 + doc 10 §2)', () => {
         expect(buildDungeonMissionPlan('tiny-woods', offers, 'story-guest').entries.map(
             entry => entry.mission.id,
         )).toEqual(['daily', 'story-guest']);
-        expect(selectedStoryMissionId(
-            buildDungeonMissionPlan('tiny-woods', offers, 'story-guest'),
-        )).toBe('story-guest');
     });
 
     it('advertises synchronized escorts and rescue jobs while gating find-item staging by ownership', () => {

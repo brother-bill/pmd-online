@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { RAID_SCHEDULE, RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pmd-contracts';
+import { RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pmd-contracts';
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
@@ -135,10 +135,5 @@ export class RaidScheduleService {
             this.current.set(fallback);
             return fallback;
         }
-    }
-
-    /** Sanity guard for the built-in rotation (used by the registry spec). */
-    get scheduleLength(): number {
-        return RAID_SCHEDULE.length;
     }
 }

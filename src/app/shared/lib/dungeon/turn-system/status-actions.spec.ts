@@ -15,7 +15,6 @@ import {
     isEmbargoed,
     isMuzzled,
     isRooted,
-    statusRefusing,
     terrifiedBlocksMove,
     walkBlocker,
     type StatusAction,
@@ -134,8 +133,6 @@ describe('the gates that live elsewhere agree with their row', () => {
         const barred = holding(makeEntity({ id: 'a', speciesName: 'Bulbasaur' }), 'embargo');
         expect(allows('embargo')).toEqual([true, true, false, false]);
         expect(isEmbargoed(barred)).toBe(true);
-        expect(statusRefusing(barred, 'useItem')).toBe('embargo');
-        expect(statusRefusing(barred, 'throwItem')).toBe('embargo');
     });
 
     it('Terrified: no attacks; a status move still goes (`terrifiedBlocksMove`)', () => {
@@ -148,7 +145,7 @@ describe('the gates that live elsewhere agree with their row', () => {
     it('Muzzled narrows eating only, so its item column stays open', () => {
         const muzzled = holding(makeEntity({ id: 'a', speciesName: 'Bulbasaur' }), 'muzzled');
         expect(isMuzzled(muzzled)).toBe(true);
-        expect(statusRefusing(muzzled, 'useItem')).toBeNull();
+        expect(allows('muzzled')[2]).toBe(true);
     });
 
     it('walkBlocker leaves the turn-takers out: they never reach a step', () => {

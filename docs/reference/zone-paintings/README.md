@@ -2,8 +2,9 @@
 
 First deliverable of the friend-areas epic. The art is 69 Red/Blue Rescue Team
 scene captures (58 friend areas, 11 boss arenas), prepared for publication under
-`feature/zone/` on the asset CDN with a `feature/zone/manifest.json` that the
-game reads through `ZoneManifestService` (`src/app/shared/lib/zones/`).
+`feature/zone/` on the asset CDN with a `feature/zone/manifest.json` that
+`pnpm run generate:zone-registry` turns into the game's zone registry
+(`src/app/shared/config/zone-registry.generated.ts`).
 
 **Status: real inbox processed and reviewed; upload and deployment pending.**
 The committed `staging/feature/zone/` contains 69 native-size RGBA PNGs plus
@@ -109,8 +110,9 @@ pnpm run test:dir src/app/shared/config/zone-registry.spec.ts
 python3 -m unittest discover -s docs/reference/zone-paintings/pipeline -p 'test_*.py'
 ```
 
-The registry contains identity fields only. Runtime image keys come from the
-typed `ZoneManifestService`, including any future district/zone reuse keys.
+The registry rows carry the manifest's image keys, including district/zone
+reuse keys, so the game never fetches the manifest at runtime (the runtime
+`ZoneManifestService` loader was removed as dead on 2026-10-16).
 The count remains 69 paintings (58 friend areas and 11 boss arenas).
 
 

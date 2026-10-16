@@ -15,7 +15,6 @@ import {
 } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 
 export class BaseScene extends Scene {
-    protected readonly shutdown$ = new Subject<void>();
     protected readonly destroy$ = new Subject<void>();
     protected readonly sceneService = inject(SceneService);
     protected readonly injectableService = inject(InjectableService);
@@ -204,7 +203,6 @@ export class BaseScene extends Scene {
         // (2026-09-20): the ambience's `anims.stop()` threw, four lines of
         // teardown below it never ran, and the orphaned Angular effect
         // outlived the scene to flush against dead physics on the next visit.
-        this.shutdown$.next();
         this.onShutdown();
         this.cleanupScene();
         // Hand-maintained cleanup lists drift as listeners get added (the
@@ -232,7 +230,6 @@ export class BaseScene extends Scene {
         this.debugVisitReady = undefined;
         // Same order as handleShutdown, for the same reason: the scene's own
         // teardown while its objects are alive, the sweep-up last.
-        this.shutdown$.complete();
         this.destroy$.next();
         this.onDestroy();
         this.cleanupScene();
