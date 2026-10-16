@@ -2548,6 +2548,17 @@ export const BALANCE = {
     homeLoanTier2: 9000,
     homeLoanTier3: 20000,
     homeLoanTier4: 45000,
+    /**
+     * The plain house's authored sheets (`House_Normal_V2`, owner-accepted
+     * 2026-10-15): four gentle night-flicker columns cycled at `flickerFps`,
+     * and the three door rows (closed, ajar, open) stepped through over
+     * `doorTransitionMs`. Both run on the scene's own clock; reduced motion
+     * holds the first night phase and snaps the door (`house-visual.ts`).
+     */
+    houseVisual: {
+        flickerFps: 2,
+        doorTransitionMs: 240,
+    },
 
     // ─── Home furniture and placement (doc 22 §9, T2b) ───
     /**

@@ -3,8 +3,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home-style.config';
+import type { HouseDef } from '../../../shared/config/house-registry';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import type { YardGroundCut } from '../../../shared/lib/home/yard-ground';
 import { FullViewHost } from '../full-view/full-view-host';
@@ -27,17 +29,48 @@ export interface Home3dResident {
  *    the 2D yard pane draws. Null: generic grass.
  *  - `house`: the structure standing on its door, as the plot stands it — its
  *    `objects/` sheet, display size in px, and the door point in the yard's
- *    own px. Null: no art yet, and no structure drawn.
+ *    own px. Null: no art yet, and no structure drawn. `visual` is its
+ *    authored sheet pair as the plot resolved it (`house-visual.ts`), when it
+ *    has one.
+ *
+ * A LOCAL rendering contract: none of this is saved or sent. And it is
+ * static — the view serialises the yard into its `surfaceKey`, so a ticking
+ * door pose or flicker phase here would rebuild the shell every frame.
  */
 export interface Home3dYardFacts {
     readonly supports?: readonly GroundSurfaceTile[];
     readonly ground: { readonly image: string; readonly cut: YardGroundCut } | null;
-    readonly house: {
-        readonly sheet: string;
-        readonly w: number;
-        readonly h: number;
-        readonly door: { readonly x: number; readonly y: number };
-    } | null;
+    readonly house: Home3dYardHouse | null;
+}
+
+export interface Home3dYardHouse {
+    readonly sheet: string;
+    readonly w: number;
+    readonly h: number;
+    readonly door: { readonly x: number; readonly y: number };
+    readonly visual?: ResolvedHouseVisual;
+}
+
+/**
+ * The yard's structure for the 3D view: sheet, display size, door, and the
+ * resolved authored sheets — copied, with no clock and no pose in them.
+ */
+export function home3dYardHouse(
+    house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null,
+): Home3dYardHouse {
+    return {
+        sheet: house.sheet,
+        w: house.art.w,
+        h: house.art.h,
+        door: { x: door.x, y: door.y },
+        ...(visual && visual.day === house.sheet ? { visual: {
+            day: visual.day,
+            night: visual.night,
+            doorRows: [...visual.doorRows],
+            flickerColumns: visual.flickerColumns,
+            frame: { w: visual.frame.w, h: visual.frame.h },
+        } } : {}),
+    };
 }
 
 /**

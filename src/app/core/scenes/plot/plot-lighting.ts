@@ -3,6 +3,8 @@ import { STARTER_HOME_THEMES } from '../../../shared/config/starter-home.config'
 import { isHomeZone } from '../../../shared/config/terrain-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
+import { houseNightFrame } from '../../../shared/lib/home/house-visual';
+import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import type { LightingProfile, LightingSprite, LightingTarget, WindowSeed } from '../../../shared/lib/lighting/lighting.types';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import { DISTRICT_LIGHTING_DEPTHS } from '../district/district-plumbing';
@@ -104,15 +106,22 @@ export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
 };
 
 /** The caller passes the actual houseForTier selection and the actual sprite.
- * Current selectable sheets are single-frame paintings. Use their base frame
- * only when it really is the complete painting: window masks address source
- * pixels, and the shared renderer deliberately rejects atlas-frame emission.
+ * Single-frame paintings use their base frame only when it really is the
+ * complete painting: window masks address source pixels, and the shared
+ * renderer deliberately rejects atlas-frame emission. An authored sheet
+ * (`house.visual`) animates its door and flicker by frame name, so it is
+ * never forced to `__BASE`; with a confirmed night sheet (`night.visual`,
+ * from `confirmHouseVisual`, loaded as `night.texture`) its own painted night
+ * replaces the generated bake, and without one it is a day-only surface.
  */
-export function plotStructureTarget(house: HouseDef, sprite: LightingSprite): LightingTarget {
+export function plotStructureTarget(
+    house: HouseDef, sprite: LightingSprite, night?: { visual: ResolvedHouseVisual; texture: string },
+): LightingTarget {
     const profile = HOUSE_LIGHTING[house.id];
     const source = sprite.texture.source[0];
-    const wholePainting = source?.width === profile.width && source.height === profile.height;
+    const wholePainting = !house.visual && source?.width === profile.width && source.height === profile.height;
     if (wholePainting) sprite.setFrame('__BASE');
+    const visual = house.visual && night?.visual.night && night.visual.day === house.sheet ? night.visual : undefined;
     return {
         sprite, kind: 'surface',
         windows: wholePainting ? profile.openings : [],
@@ -120,5 +129,9 @@ export function plotStructureTarget(house: HouseDef, sprite: LightingSprite): Li
         emissive: wholePainting && profile.doorPool,
         lightDepth: DISTRICT_LIGHTING_DEPTHS.groundLight,
         projectedShadow: true,
+        ...(visual && night ? { authoredNight: {
+            texture: night.texture,
+            frameFor: (dayFrame: string) => houseNightFrame(visual, dayFrame),
+        } } : {}),
     };
 }
