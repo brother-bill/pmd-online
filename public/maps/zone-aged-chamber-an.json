@@ -1,0 +1,338 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 60,
+  "height": 39,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/aged-chamber-an.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 1,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 480,
+          "height": 112,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 2,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 112,
+          "width": 136,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 3,
+          "name": "",
+          "type": "",
+          "x": 344,
+          "y": 112,
+          "width": 136,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 4,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 144,
+          "width": 48,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 5,
+          "name": "",
+          "type": "",
+          "x": 80,
+          "y": 144,
+          "width": 56,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 6,
+          "name": "",
+          "type": "",
+          "x": 344,
+          "y": 144,
+          "width": 56,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 7,
+          "name": "",
+          "type": "",
+          "x": 432,
+          "y": 144,
+          "width": 48,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 8,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 200,
+          "width": 32,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 9,
+          "name": "",
+          "type": "",
+          "x": 128,
+          "y": 200,
+          "width": 96,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 10,
+          "name": "",
+          "type": "",
+          "x": 256,
+          "y": 200,
+          "width": 96,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 11,
+          "name": "",
+          "type": "",
+          "x": 448,
+          "y": 200,
+          "width": 32,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 12,
+          "name": "",
+          "type": "",
+          "x": 72,
+          "y": 216,
+          "width": 16,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 13,
+          "name": "",
+          "type": "",
+          "x": 392,
+          "y": 216,
+          "width": 16,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 14,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 240,
+          "width": 48,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 15,
+          "name": "",
+          "type": "",
+          "x": 208,
+          "y": 240,
+          "width": 16,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 16,
+          "name": "",
+          "type": "",
+          "x": 256,
+          "y": 240,
+          "width": 16,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 17,
+          "name": "",
+          "type": "",
+          "x": 432,
+          "y": 240,
+          "width": 48,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 18,
+          "name": "",
+          "type": "",
+          "x": 96,
+          "y": 248,
+          "width": 16,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 19,
+          "name": "",
+          "type": "",
+          "x": 368,
+          "y": 248,
+          "width": 16,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 20,
+          "name": "",
+          "type": "",
+          "x": 144,
+          "y": 288,
+          "width": 16,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 21,
+          "name": "",
+          "type": "",
+          "x": 320,
+          "y": 288,
+          "width": 16,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 22,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 296,
+          "width": 64,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 23,
+          "name": "",
+          "type": "",
+          "x": 416,
+          "y": 296,
+          "width": 64,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 200,
+          "name": "spawn",
+          "x": 424,
+          "y": 200,
+          "point": true
+        },
+        {
+          "id": 201,
+          "name": "house",
+          "x": 168,
+          "y": 272,
+          "point": true
+        },
+        {
+          "id": 202,
+          "name": "sign",
+          "x": 304,
+          "y": 272,
+          "point": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 203,
+          "name": "hub",
+          "x": 440,
+          "y": 200,
+          "width": 8,
+          "height": 32
+        },
+        {
+          "id": 204,
+          "name": "square",
+          "x": 440,
+          "y": 200,
+          "width": 8,
+          "height": 32
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 205,
+  "nextlayerid": 5
+}
