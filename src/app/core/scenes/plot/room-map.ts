@@ -23,11 +23,6 @@ export const ROOM_ORIGIN: Readonly<RoomOrigin> = { x: 0, y: WALL_FACE_PX - CELL_
 /** Map rows above the room's own: the part of the wall face over row 0. */
 const FACE_ROWS_ABOVE = ROOM_ORIGIN.y / CELL_PX;
 
-/** Transient geometry only: tier-zero saves still have no editable rooms. */
-export function tentRoom(): RoomLayout {
-    return { id: 'tent', ...BALANCE.homeTentSize, placed: [] };
-}
-
 export function roomColliders(room: RoomLayout): ColliderSpec[] {
     return [...roomBlocked(room)].map(key => {
         const [x, y] = key.split(',').map(Number);
