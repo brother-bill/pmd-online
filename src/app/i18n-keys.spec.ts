@@ -321,7 +321,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.dojo.lobby.blocked-*': one(
         members<SparBlockReason>()([
             'betting-host', 'no-party', 'seats', 'seats-over', 'opener', 'not-ready', 'tickets',
-            'unattested',
+            'unattested', 'unsynced', 'seal-unavailable',
         ]),
     ),
     'story.dojo.rules.mode-*': one(members<DojoMode>()(['1v1', '2v2', 'ffa'])),

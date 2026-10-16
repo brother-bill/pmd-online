@@ -2428,6 +2428,8 @@ const PRESENCE_OPTIONAL: {
     mvs: v => text(v, MAX_PRESENCE_LIST_CHARS),
     rc: bit,
     vf: bit,
+    // Doc 62 §10.2a: the seal capability has exactly one version so far.
+    dsv: v => int(v, 1, 1),
     fs: v => int(v, 0, 2),
     // The sender's world peer id (doc 50 §7.2): '' outside a world.
     wid: v => (v === '' || WorldPeerIdSchema.safeParse(v).success ? (v as string) : null),
