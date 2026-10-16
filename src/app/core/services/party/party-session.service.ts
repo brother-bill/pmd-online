@@ -332,6 +332,14 @@ export interface PeerPresence {
      * Absent (older peers) reads as unsealed.
      */
     vf?: number;
+    /**
+     * 1 = this build speaks doc 62 §10 (the Dojo seat seal). A CAPABILITY,
+     * not eligibility: it is sent whether or not we hold a seal, and it says
+     * only that `seal` and `refuse` lobby messages are safe to send us. A
+     * peer whose presence lacks it is legacy — its seat fails closed and it
+     * is never sent a kind its decoder would drop. Party-only.
+     */
+    dsv?: number;
 
     /**
      * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
@@ -413,6 +421,8 @@ interface PresencePayload {
     rc: number;
     /** 1 = leader carries the Guild Register seal (see PeerPresence). */
     vf: number;
+    /** 1 = this build speaks the Dojo seat seal (see PeerPresence.dsv). */
+    dsv: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
@@ -678,6 +688,7 @@ export class PartySessionService {
         mvs: '',
         rc: 0,
         vf: 0,
+        dsv: 1,
         fs: 0,
         wid: '',
     };

@@ -1,11 +1,23 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { mirrorOf, toBase64 } from '@singularity/pmd-contracts';
 import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { ServerClock } from '../clock/server-clock.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../registry/registry.service';
+import { SaveService } from '../save/save.service';
 import { SparLobbyLinks } from './spar-lobby-link';
 import type { SparLinkStamp, SparLobbyMessage, SparUndelivered } from './spar-lobby-link';
+import {
+    admitSeal,
+    attRef,
+    declDigest,
+    mintSparNonce,
+    proofBytes,
+    SealBook,
+} from '../../../shared/lib/multiplayer/dojo-seal';
+import type { SealDeclaration, SealStatus, SparSeal } from '../../../shared/lib/multiplayer/dojo-seal';
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
 import {
     DOJO_DEFAULT_RULESET,
@@ -31,7 +43,47 @@ export type SparBlockReason =
     | 'opener'
     | 'not-ready'
     | 'tickets'
-    | 'unattested';
+    | 'unattested'
+    /** Our own fighter is not the one the Guild last synced (doc 62 §7). */
+    | 'unsynced'
+    /** No seal is possible on this client: signed out, no attestation, no key. */
+    | 'seal-unavailable';
+
+/** Why our OWN seat could not be sealed — the three lines doc 62 §7 gives a seat. */
+type SelfRefusal = Extract<SparBlockReason, 'unattested' | 'unsynced' | 'seal-unavailable'>;
+
+/**
+ * What a failed self-check of our own seal says to the player (doc 62 §7).
+ * A status missing here is not a self-refusal: `stale-nonce` means a newer
+ * seat list is already re-sealing, and `duplicate-user` (a second tab on the
+ * same account) is the book refusing BOTH seats, not this client's fault.
+ */
+const SELF_REFUSAL: Partial<Record<SealStatus, SelfRefusal>> = {
+    // The fighter has no row: an unregistered Pokémon is Chansey's ledger line.
+    'no-row': 'unattested',
+    // The fighter changed since the last synced save (level, moves, item, evolution).
+    'row-mismatch': 'unsynced',
+    'unsynced-row': 'unsynced',
+    'mirror-mismatch': 'unsynced',
+    // Nothing here can prove anything: no key, no usable attestation.
+    'no-key': 'seal-unavailable',
+    malformed: 'seal-unavailable',
+    'bad-signature': 'seal-unavailable',
+    expired: 'seal-unavailable',
+    'no-attestation': 'seal-unavailable',
+    'legacy-attestation': 'seal-unavailable',
+    'att-mismatch': 'seal-unavailable',
+    'bad-proof': 'seal-unavailable',
+};
+
+/** Our last sent seal, and the digest the dedupe compares. */
+interface OwnSeal {
+    seal: SparSeal;
+    declDigest: string;
+}
+
+/** `setTimeout`'s ceiling; a later expiry just re-arms when this fires. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 /** How often the lobby links are swept; the resend interval itself is 2 s. */
 const SPAR_LOBBY_SWEEP_MS = 500;
@@ -90,11 +142,28 @@ interface StartInFlight {
  * server costs is the party itself, and that is the WebRTC signaling layer's
  * `unavailable()` flag, which the tab reports plainly.
  *
- * T7b's guild-register attestation is not on this branch yet.
- * `seatAttested` is the seam it lands on: it currently answers "yes" for
- * every seat and is the ONE place doc 28 §5 has to be wired in — an
- * unattested seat then refuses with Chansey's keyed line without a single
- * other change here.
+ * THE SEAT SEAL (doc 62 §10.5). `seatAttested` reads one `SealBook`,
+ * synchronously. Every seat proves itself with a seal: the server's
+ * attestation naming its device key, and that key's signature over this
+ * lobby's nonce, the sender's peer id and the one Pokémon it fields. The
+ * lobby host mints the nonce inside every `publishSeats`, so any seat change
+ * voids every seal and each seat re-seals over the new one. A seal that
+ * arrives over a nonce we have not adopted yet is parked until the seat
+ * list carrying it lands.
+ *
+ * Presence `dsv: 1` is the capability. `seal` (and lane 5's `refuse`) go
+ * only to peers advertising it, so an older build never decodes a kind it
+ * would drop unacked; and a peer without it never holds a seal, so its seat
+ * fails closed as `unattested`. A legacy host sends no nonce at all, so in
+ * its lobby nobody can seal and every dsv client shows `unattested`.
+ *
+ * Ready is gated on the book: we will not set ready, and drop the ready we
+ * hold, while any seat lacks a verified seal. That is what stops a legacy
+ * opener (whose `seatAttested` is still always true) spending a ticket on a
+ * match with a dsv seat in it.
+ *
+ * Nothing outside the Spar lobby reads the book: solo mazes, the solo dojo,
+ * the roster, cooperative dungeons, menus and the offline save never ask.
  */
 @Injectable({ providedIn: 'root' })
 export class DojoSessionService {
@@ -104,6 +173,9 @@ export class DojoSessionService {
     private readonly records = inject(TownRecordsService);
     private readonly clock = inject(ServerClock);
     private readonly crashReports = inject(CrashReportService);
+    private readonly registry = inject(RegistryService);
+    private readonly save = inject(SaveService);
+    private readonly publicKey = inject(REGISTRY_ATTESTATION_PUBLIC_KEY);
 
     private readonly _ruleset = signal<DojoRuleset>(DOJO_DEFAULT_RULESET);
     /** Seated peer ids in seat order — the lobby host's list. Seat 0 opens. */
@@ -158,6 +230,35 @@ export class DojoSessionService {
      */
     private freshHost = true;
 
+    // ─── the seat seal (doc 62 §10.5) ───
+
+    /** Who holds a verified seal over the current nonce. */
+    private readonly book = new SealBook();
+    /** Moves with every change to the book, so a computed over `blockReason` follows it. */
+    private readonly _bookRev = signal(0);
+    /** The `connectionEpoch` the book belongs to; a move clears it. */
+    private bookEpoch: number;
+    /** Per peer, its newest seal over a nonce we have not adopted yet. */
+    private readonly parked = new Map<string, SparSeal>();
+    /** Peers whose `dsv` we have already answered with our seal. */
+    private readonly dsvSeen = new Set<string>();
+    /** What we last sent; null when we stand behind no seal. */
+    private ownSeal: OwnSeal | null = null;
+    /** Bumped by every seal attempt and every reset; only the newest attempt may write. */
+    private sealAttempt = 0;
+    private readonly _selfRefusal = signal<SelfRefusal | null>(null);
+    private expiryTimer: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * The fighter as our presence describes it. A cheap prompt to re-check,
+     * never the proof — the re-check reads the save. A leader swap or an
+     * evolution re-announces the species; a level-up in a maze patches the
+     * level; moves ride `mvs`.
+     */
+    private readonly fielded = computed(() => {
+        const self = this.session.localPresence();
+        return [self.species, self.shiny, self.level, self.mvs].join('|');
+    });
+
     constructor() {
         // The sweep interval only stops itself once nothing is unacked, so an
         // injector torn down mid-handshake (a spec's TestBed reset, an app
@@ -165,6 +266,22 @@ export class DojoSessionService {
         // threw inside an unrelated spec file and held the pointer bump.
         // dispose() stops it and makes sure nothing re-arms it.
         inject(DestroyRef).onDestroy(() => this.dispose());
+        this.bookEpoch = this.session.connectionEpoch();
+        this.book.setEpoch(this.bookEpoch);
+        // A peer's first dsv: it can read seals now, so it gets ours (§10.5).
+        effect(() => {
+            const capable = this.session.peers().filter(peer => peer.dsv === 1).map(peer => peer.peerId);
+            untracked(() => this.onSealCapable(capable));
+        });
+        // Our fighter changed while seated, or the attestation did (a save
+        // push landed, a sign-in): re-sign over it, or refuse it.
+        effect(() => {
+            this.fielded();
+            this.registry.attestationPayload();
+            untracked(() => {
+                if (this.holdsSeat()) this.resealSelf();
+            });
+        });
     }
 
     /**
@@ -210,13 +327,15 @@ export class DojoSessionService {
     }
 
     /**
-     * Doc 28 §5 attestation seam: only server-minted (registered) Pokémon
-     * spar. T7b #175 supplies the verify/cache this will call; until it
-     * lands every seat passes, so the lobby is fully usable and the refusal
-     * path is already wired and keyed (see `blockReason`).
+     * Doc 62 §4: does this seat hold a verified seal over the current nonce,
+     * unexpired NOW? A synchronous read of the book — a verification still
+     * running counts as no. A peer without `dsv` never does (it fails closed).
      */
-    seatAttested(_peerId: string): boolean {
-        return true;
+    seatAttested(peerId: string): boolean {
+        this._bookRev();
+        if (this.session.connectionEpoch() !== this.bookEpoch) return false;
+        if (peerId !== this.session.selfId && !this.speaksSeal(peerId)) return false;
+        return this.book.isEligible(peerId, Date.now());
     }
 
     /** Wire the lobby channels. Safe to call repeatedly (idempotent). */
@@ -232,6 +351,7 @@ export class DojoSessionService {
     private readonly onAck: NonNullable<PartySessionService['onSparAck']> = (ack, from) =>
         this.acked(from, ack);
     private readonly onLobbyPeer: NonNullable<PartySessionService['onSparLobbyPeer']> = (peerId, joined) => {
+        this.syncEpoch();
         if (peerId === this.session.selfId) this.leftParty();
         else if (joined) this.onPeerJoined(peerId);
         else this.onPeerLeft(peerId);
@@ -265,12 +385,23 @@ export class DojoSessionService {
     leaveSeat(): void {
         if (this.betting.active() || this._seatRequest() !== null) return;
         if (!this.isSeated(this.session.selfId)) return;
+        // Withdraw before the request: no seal of ours may outlive the seat.
+        this.sealAttempt++;
+        this._selfRefusal.set(null);
+        this.withdrawSelf();
         this.requestSeat(false);
         if (this.isReady(this.session.selfId)) this.setSelfReady(false);
     }
 
-    /** Toggle our own ready flag and tell the party. */
+    /**
+     * Toggle our own ready flag and tell the party. Ready is refused while
+     * any seat lacks a verified seal (doc 62 §10.5). Pressing it re-checks
+     * our own fighter against the save first: a fighter that changed since
+     * the seal drops the ready again, and a seal that failed gets another try.
+     */
     setSelfReady(ready: boolean): void {
+        if (ready && this.holdsSeat()) this.resealSelf();
+        if (ready && !this.everySeatSealed()) return;
         this.applyReady(this.session.selfId, ready);
         for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'rdy', ready });
     }
@@ -295,10 +426,13 @@ export class DojoSessionService {
         const { min, max } = seatRangeForMode(this._ruleset().mode);
         if (seats.length < min) return 'seats';
         if (seats.length > max) return 'seats-over';
+        // Before the opener check: ready is gated on every seal, so an
+        // unsealed seat is what holds up EVERY seat, not just the opener.
+        const sealed = this.sealBlock(seats);
+        if (sealed !== null) return sealed;
         // One opener, so one ticket: two seated peers pressing Start at once
         // would otherwise both pay (audit F5). A pool's host starts a pool.
         if (!betting && seats[0] !== this.session.selfId) return 'opener';
-        if (seats.some(id => !this.seatAttested(id))) return 'unattested';
         if (seats.some(id => !this.isReady(id))) return 'not-ready';
         if (!canSpendDojoTickets(this._tickets())) return 'tickets';
         return null;
@@ -382,6 +516,7 @@ export class DojoSessionService {
     // ─── receiving ───
 
     private receive(message: SparLobbyMessage, stamp: SparLinkStamp | null, from: string): void {
+        this.syncEpoch();
         for (const next of this.links.receive(from, message, stamp)) this.apply(next, from);
     }
 
@@ -394,13 +529,20 @@ export class DojoSessionService {
                 if (this.lobbyHost() === this.session.selfId) this.decideSeat(from, message.take);
                 return;
             case 'seats':
-                this.adoptSeats(message.seats, from);
+                this.adoptSeats(message.seats, message.n ?? null, from);
                 return;
             case 'start':
                 this.receiveStart(message.start, from);
                 return;
             case 'abort':
                 this.receiveAbort(message.seed);
+                return;
+            case 'seal':
+                this.admit(from, message.seal);
+                return;
+            case 'refuse':
+                // Start freshness (doc 62 §10.6 lane 5) answers a refusal.
+                // Nothing sends one yet, and nothing here may act on it.
                 return;
         }
     }
@@ -482,13 +624,23 @@ export class DojoSessionService {
             next = seats.filter(id => id !== peerId);
         }
         if (next !== seats) this.publishSeats(next);
-        else if (peerId !== this.session.selfId) this.sendTo(peerId, { k: 'seats', seats });
+        // The unchanged list, under the CURRENT nonce: a refusal mints nothing.
+        else if (peerId !== this.session.selfId) this.sendTo(peerId, this.seatsMessage(seats));
     }
 
+    /** The one place a lobby nonce is minted (doc 62 §10.2b): every list we publish. */
     private publishSeats(seats: string[]): void {
         this.freshHost = false;
         this._seats.set(seats);
-        for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'seats', seats });
+        this.adoptNonce(mintSparNonce());
+        const message = this.seatsMessage(seats);
+        for (const peer of this.session.peers()) this.sendTo(peer.peerId, message);
+    }
+
+    /** The host's list as it goes out, with the nonce we hold (none in a legacy host's lobby). */
+    private seatsMessage(seats: string[]): SparLobbyMessage {
+        const n = this.book.currentNonce;
+        return n === null ? { k: 'seats', seats } : { k: 'seats', seats, n };
     }
 
     /**
@@ -498,13 +650,17 @@ export class DojoSessionService {
      * host (a joiner that sorted first) adopts the previous host's handover
      * and republishes it as its own.
      */
-    private adoptSeats(seats: string[], from: string): void {
+    private adoptSeats(seats: string[], n: string | null, from: string): void {
         const host = this.lobbyHost();
         const iAmHost = host === this.session.selfId;
         if (iAmHost ? !this.freshHost : from > host) return;
         this._seatRequest.set(null);
-        if (iAmHost) this.publishSeats(seats);
-        else this._seats.set(seats);
+        if (iAmHost) {
+            this.publishSeats(seats);
+            return;
+        }
+        this._seats.set(seats);
+        this.adoptNonce(n);
     }
 
     // ─── membership ───
@@ -513,7 +669,7 @@ export class DojoSessionService {
         // Presence has not arrived yet, so the election here is still the
         // pre-join one: the host we were is the host that hands over.
         if (this.lobbyHost() === this.session.selfId && !this.freshHost) {
-            this.sendTo(peerId, { k: 'seats', seats: this._seats() });
+            this.sendTo(peerId, this.seatsMessage(this._seats()));
         }
         if (this.isReady(this.session.selfId)) this.sendTo(peerId, { k: 'rdy', ready: true });
     }
@@ -523,6 +679,11 @@ export class DojoSessionService {
         const next = new Set(this._ready());
         next.delete(peerId);
         this._ready.set(next);
+        // Its record and its attestation bytes; a rejoin is a new peer id.
+        this.parked.delete(peerId);
+        this.dsvSeen.delete(peerId);
+        this.book.peerLeft(peerId);
+        this.onBookMoved();
         if (this.inFlight?.awaiting.has(peerId)) {
             // A seat left before its start landed: that match cannot happen.
             this.abortStart();
@@ -552,12 +713,15 @@ export class DojoSessionService {
         this._seats.set([]);
         this._ready.set(new Set());
         this._seatRequest.set(null);
+        this.resetSeal();
     }
 
     // ─── delivery ───
 
     private sendTo(to: string, message: SparLobbyMessage, now = Date.now()): number | null {
         if (this.disposed) return null;
+        // An older build's decoder drops these unacked and stalls the link (doc 62 §5.1).
+        if ((message.k === 'seal' || message.k === 'refuse') && !this.speaksSeal(to)) return null;
         const seq = this.links.send(to, message, now);
         if (seq !== null) this.startSweep();
         return seq;
@@ -621,9 +785,234 @@ export class DojoSessionService {
         this.stopSweep();
         this.links.reset();
         this.inFlight = null;
+        // A verification resolving after this finds its record gone and writes nothing.
+        this.resetSeal();
         if (this.session.onSparLobby === this.onLobby) this.session.onSparLobby = undefined;
         if (this.session.onSparAck === this.onAck) this.session.onSparAck = undefined;
         if (this.session.onSparLobbyPeer === this.onLobbyPeer) this.session.onSparLobbyPeer = undefined;
+    }
+
+    // ─── the seat seal ───
+
+    /** Does this peer's presence advertise the seal protocol? */
+    private speaksSeal(peerId: string): boolean {
+        return this.session.peers().some(peer => peer.peerId === peerId && peer.dsv === 1);
+    }
+
+    /** Seated, and not on our way out of the seat. */
+    private holdsSeat(): boolean {
+        return this.isSeated(this.session.selfId) && this._seatRequest() !== 'leave';
+    }
+
+    private everySeatSealed(): boolean {
+        return this._seats().every(id => this.seatAttested(id));
+    }
+
+    /**
+     * The seal half of `blockReason`. Our own refusal first, when we are
+     * seated, because it names the one fix that is ours to make; then any
+     * seat without a verified seal (copied, legacy, bad, pending, expired).
+     */
+    private sealBlock(seats: readonly string[]): SparBlockReason | null {
+        const own = this.isSeated(this.session.selfId) ? this._selfRefusal() : null;
+        if (own !== null) return own;
+        return seats.some(id => !this.seatAttested(id)) ? 'unattested' : null;
+    }
+
+    /** `connectionEpoch` moved under us: the book is another room's. */
+    private syncEpoch(): void {
+        const epoch = this.session.connectionEpoch();
+        if (epoch === this.bookEpoch) return;
+        this.bookEpoch = epoch;
+        this.book.setEpoch(epoch);
+        this.parked.clear();
+        this.ownSeal = null;
+        this.sealAttempt++;
+        this.onBookMoved();
+    }
+
+    /** Leaving the party, or disposed: nothing of the seal survives. */
+    private resetSeal(): void {
+        this.sealAttempt++;
+        this.ownSeal = null;
+        this.parked.clear();
+        this.dsvSeen.clear();
+        this.book.setNonce(null);
+        this.book.clear();
+        this.bookEpoch = this.session.connectionEpoch();
+        this.book.setEpoch(this.bookEpoch);
+        this._selfRefusal.set(null);
+        this.onBookMoved();
+    }
+
+    /**
+     * A seat list was adopted or published. A new nonce voids every seal
+     * (the book's own rule), lets in the seals parked for it, and re-seals
+     * ours over it. The same nonce again (a refusal's resend) changes nothing.
+     */
+    private adoptNonce(n: string | null): void {
+        if (n === this.book.currentNonce) {
+            this.enforceReady();
+            return;
+        }
+        this.book.setNonce(n);
+        this.onBookMoved();
+        for (const [peerId, seal] of [...this.parked]) {
+            if (seal.n !== n) continue;
+            this.parked.delete(peerId);
+            this.admit(peerId, seal);
+        }
+        this.resealSelf();
+    }
+
+    /** A peer's `seal` (or its withdrawal): verify it, writing only under a current token. */
+    private admit(from: string, seal: SparSeal | null): void {
+        this.parked.delete(from);
+        if (seal !== null && seal.n !== this.book.currentNonce) {
+            // Over a seat list still on its way to us. Its older statement is
+            // superseded either way; this one waits for the list.
+            this.parked.set(from, seal);
+            this.book.withdraw(from);
+            this.onBookMoved();
+            return;
+        }
+        const admitted = admitSeal(this.book, from, seal, { publicKey: this.publicKey });
+        // `admitSeal` voids the old record synchronously, before any hashing.
+        this.onBookMoved();
+        admitted
+            .then(() => {
+                if (!this.disposed) this.onBookMoved();
+            })
+            .catch(this.crashReports.reportRejection('DojoSessionService.admit'));
+    }
+
+    /** Every peer that has just shown `dsv` gets the seal we stand behind. */
+    private onSealCapable(capable: readonly string[]): void {
+        if (this.disposed) return;
+        for (const peerId of capable) {
+            if (this.dsvSeen.has(peerId)) continue;
+            this.dsvSeen.add(peerId);
+            if (this.ownSeal) this.sendTo(peerId, { k: 'seal', seal: this.ownSeal.seal });
+        }
+    }
+
+    private resealSelf(): void {
+        this.sealSelf().catch(this.crashReports.reportRejection('DojoSessionService.sealSelf'));
+    }
+
+    /**
+     * Our own seal (doc 62 §10.5): ticket 4's material, the save leader read
+     * NOW and `mirrorOf` it, signed over the current nonce, then put through
+     * the same checks a peer runs. Only a seal that passes is sent. The same
+     * seal again (nonce, attestation and fighter all unchanged) sends nothing.
+     */
+    private async sealSelf(): Promise<void> {
+        if (this.disposed) return;
+        this.syncEpoch();
+        const attempt = ++this.sealAttempt;
+        const self = this.session.selfId;
+        const n = this.book.currentNonce;
+        // Not seated, or a legacy host that mints no nonce: nothing to seal over.
+        if (!this.holdsSeat() || n === null) {
+            this._selfRefusal.set(null);
+            this.withdrawSelf();
+            return;
+        }
+        const current = () => !this.disposed && attempt === this.sealAttempt && n === this.book.currentNonce;
+        const [material, leader] = await Promise.all([this.registry.sealMaterial(), this.save.getLeader()]);
+        if (!current()) return;
+        if (!material.ok || !leader) return this.refuseSelf('seal-unavailable');
+        const decl: SealDeclaration = {
+            pokemonId: leader.id,
+            species: leader.species,
+            dexNo: leader.dexNo,
+            shiny: leader.shiny === true,
+            mirror: mirrorOf(leader),
+        };
+        const [ref, digest] = await Promise.all([attRef(material.response.payload), declDigest(decl)]);
+        if (!current()) return;
+        const sent = this.ownSeal;
+        const standing = this.book.statusOf(self, Date.now());
+        if (
+            sent?.seal.n === n &&
+            sent.seal.attRef === ref &&
+            sent.declDigest === digest &&
+            (standing === 'eligible' || standing === 'duplicate-user')
+        ) {
+            return;
+        }
+        let proof: string;
+        try {
+            proof = toBase64(await material.sign(proofBytes({ peer: self, n, att: ref, decl: digest })));
+        } catch {
+            // The account or its stored key moved on while we signed.
+            if (current()) this.refuseSelf('seal-unavailable');
+            return;
+        }
+        if (!current()) return;
+        const seal: SparSeal = { n, attRef: ref, att: material.response, decl, proof };
+        // The self-check: the same checks every peer will run, under our own id.
+        const admitted = admitSeal(this.book, self, seal, { publicKey: this.publicKey });
+        this.onBookMoved();
+        await admitted;
+        if (!current()) return;
+        this.onBookMoved();
+        const status = this.book.statusOf(self, Date.now());
+        // A registered fighter missing from the attestation was filed after it was signed.
+        const refusal = status === 'no-row' && leader.registered === true ? 'unsynced' : SELF_REFUSAL[status];
+        if (refusal) return this.refuseSelf(refusal);
+        if (status !== 'eligible' && status !== 'duplicate-user') return;
+        this._selfRefusal.set(null);
+        this.ownSeal = { seal, declDigest: digest };
+        for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'seal', seal });
+    }
+
+    /** A failed self-check: withdraw, drop ready, and say which line applies. */
+    private refuseSelf(reason: SelfRefusal): void {
+        this._selfRefusal.set(reason);
+        this.withdrawSelf();
+        this.enforceReady();
+    }
+
+    /** We no longer stand behind a seal: `seal: null` to whoever had one from us. */
+    private withdrawSelf(): void {
+        const had = this.ownSeal !== null;
+        this.ownSeal = null;
+        this.book.withdraw(this.session.selfId);
+        this.onBookMoved();
+        if (!had) return;
+        for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'seal', seal: null });
+    }
+
+    /** Ready is held only while every seat is sealed. */
+    private enforceReady(): void {
+        if (this.isReady(this.session.selfId) && !this.everySeatSealed()) this.setSelfReady(false);
+    }
+
+    /** The book moved: re-render, re-arm the expiry timer, re-judge our ready. */
+    private onBookMoved(): void {
+        this._bookRev.update(rev => rev + 1);
+        this.armExpiry();
+        this.enforceReady();
+    }
+
+    /** ONE timer, at the book's earliest `expiresAt`; reads re-check it anyway. */
+    private armExpiry(): void {
+        if (this.expiryTimer !== null) clearTimeout(this.expiryTimer);
+        this.expiryTimer = null;
+        const at = this.book.earliestExpiry();
+        if (this.disposed || at === null) return;
+        const wait = Math.min(Math.max(0, at - Date.now()), MAX_TIMER_MS);
+        this.expiryTimer = setTimeout(() => this.onExpiry(), wait);
+    }
+
+    private onExpiry(): void {
+        this.expiryTimer = null;
+        if (this.disposed) return;
+        const lapsed = this.book.expire(Date.now());
+        this.onBookMoved();
+        // Ours lapsed: a fresher attestation re-seals; none withdraws it.
+        if (lapsed.includes(this.session.selfId)) this.resealSelf();
     }
 
     private startSweep(): void {

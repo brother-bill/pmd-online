@@ -1146,6 +1146,7 @@ describe('parse gate — presence', () => {
         mvs: 'Ember,Tackle,Quick Attack',
         rc: 0,
         vf: 1,
+        dsv: 1,
         fs: 2,
     };
     const minimal = {
@@ -1176,6 +1177,16 @@ describe('parse gate — presence', () => {
         expect(parsePresence({ ...minimal, wid: '' })).toEqual({ ...minimal, wid: '' });
         for (const bad of [{ wid: 'has space' }, { wid: 'x'.repeat(33) }, { wid: 7 }, { pt: '3FA' }, { pt: '3fa0' }, { pt: 3 }]) {
             expect(parsePresence({ ...minimal, ...bad }), JSON.stringify(bad)).toBeNull();
+        }
+    });
+
+    it('reads the seal capability dsv as exactly 1, and absent as legacy (doc 62 §10.2a)', () => {
+        expect(parsePresence({ ...minimal, dsv: 1 })).toEqual({ ...minimal, dsv: 1 });
+        // A legacy build sends nothing, and reads as no capability.
+        expect(parsePresence(minimal)?.dsv).toBeUndefined();
+        // One version exists: a 0, a future 2 or a wrong type is not a capability we speak.
+        for (const value of [0, 2, 1.5, '1', true, null]) {
+            expect(parsePresence({ ...minimal, dsv: value }), String(value)).toBeNull();
         }
     });
 
