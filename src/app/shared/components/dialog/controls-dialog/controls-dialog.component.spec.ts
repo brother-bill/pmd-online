@@ -539,7 +539,7 @@ describe('ControlsDialogComponent', () => {
     describe('opened from the home editor', () => {
         it('puts focus on the first row of the section it was asked for, and scrolls it into view', async () => {
             const scrolled = vi.fn();
-            const original = HTMLElement.prototype.scrollIntoView;
+            const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
             HTMLElement.prototype.scrollIntoView = function (this: HTMLElement, arg?: boolean | ScrollIntoViewOptions) {
                 scrolled(this, arg);
             };
@@ -558,7 +558,11 @@ describe('ControlsDialogComponent', () => {
                     TestBed.resetTestingModule();
                 }
             } finally {
-                HTMLElement.prototype.scrollIntoView = original;
+                // Put back exactly what was there. jsdom has no
+                // scrollIntoView, and writing the absent one back would leave
+                // an own `undefined` that shadows any later polyfill.
+                if (original) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+                else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
             }
         });
 

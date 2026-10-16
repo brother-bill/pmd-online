@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -247,10 +248,10 @@ describe('EmoteWheelComponent — opening (doc 23 §11.2)', () => {
         const h = setup();
         const input = document.createElement('input');
         document.body.appendChild(input);
+        onTestFinished(() => input.remove());
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));
         h.fixture.detectChanges();
         expect(h.box()).toBeNull();
-        input.remove();
     });
 });
 
