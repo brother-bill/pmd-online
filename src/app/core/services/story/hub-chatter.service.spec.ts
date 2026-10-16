@@ -283,6 +283,9 @@ describe('HubChatterService — offline', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
+        // Here, not at the end of the test: a failed expect would otherwise
+        // hand the next spec file in this worker a fetch that always rejects.
+        vi.unstubAllGlobals();
     });
 
     it('never touches the network to decide what the town says', async () => {
@@ -295,7 +298,6 @@ describe('HubChatterService — offline', () => {
         expect(play).not.toBeNull();
         service.noteHeard(play!.lines[0]);
         expect(fetchSpy).not.toHaveBeenCalled();
-        vi.unstubAllGlobals();
     });
 
     it('an unreadable save leaves the square quiet, never stuck', async () => {

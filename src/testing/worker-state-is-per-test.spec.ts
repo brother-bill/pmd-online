@@ -48,6 +48,7 @@ describe('worker-shared state is reset between tests', () => {
         spriteLoadMeter.beginScope('DirtyScene');
         spriteLoadMeter.record('Pikachu', 'https://example.test/pikachu.png');
         localStorage.setItem('pmd:input-bindings', '{"left":"q"}');
+        window.history.replaceState(null, '', '/wiki?title=0&debug#part');
         setVirtualPadEnabled(true);
         setVirtualButton(0, true);
         unregisterStoryCampaign('square');
@@ -71,6 +72,7 @@ describe('worker-shared state is reset between tests', () => {
         expect(EventBus.listenerCount(AppEvents.DUNGEON_CHANGED)).toBe(1);
         expect(spriteLoadMeter.report()?.requests).toBe(1);
         expect(localStorage.getItem('pmd:input-bindings')).not.toBeNull();
+        expect(window.location.search).toBe('?title=0&debug');
         expect(virtualGamepad()?.buttons[0].pressed).toBe(true);
         expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'stale-dlc']);
         expect(vi.isMockFunction(console.error)).toBe(true);
@@ -110,6 +112,10 @@ describe('worker-shared state is reset between tests', () => {
 
     it('hands the next test an empty localStorage', () => {
         expect(localStorage.length).toBe(0);
+    });
+
+    it('hands the next test a bare page URL', () => {
+        expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe('/');
     });
 
     it('hands the next test a disconnected touch pad', () => {

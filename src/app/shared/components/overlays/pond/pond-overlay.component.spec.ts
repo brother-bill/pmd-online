@@ -1,7 +1,7 @@
 import { DeferBlockBehavior, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { PondOverlayComponent } from './pond-overlay.component';
 import {
@@ -277,9 +277,9 @@ describe('Whiscash Pond — the lake in full view', () => {
             const close = vi.spyOn(TestBed.inject(PondOverlayService), 'close');
             const prompt = document.createElement('button');
             document.body.appendChild(prompt);
+            onTestFinished(() => prompt.remove());
             prompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
             expect(close).not.toHaveBeenCalled();
-            prompt.remove();
         });
 
         it('Rods & Prizes says what each rod DOES as well as what opens it', async () => {

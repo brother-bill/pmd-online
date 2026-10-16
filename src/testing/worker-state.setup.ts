@@ -74,6 +74,14 @@ beforeEach(() => {
     // with somebody else's saved preferences.
     if (typeof localStorage !== 'undefined') localStorage.clear();
 
+    // …and ONE location. `debugQuery`, `shouldShowTitle`, the asset base and
+    // the auth/Twitch callback readers all read the live URL, so a
+    // \`?title=0\` or \`?debug\` a spec put there (and did not take off, or
+    // took off only at the end of a test that then failed) is the next
+    // file's boot. Proved across a file boundary with a two-file order probe
+    // (2026-10-16): the next file read the previous file's search string.
+    if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+
     // The touch pad is module state that gameplay polls like a real pad: a
     // spec that mounts the touch controls (or presses a virtual button) and
     // stops before unmounting leaves a CONNECTED pad, with buttons held, for
