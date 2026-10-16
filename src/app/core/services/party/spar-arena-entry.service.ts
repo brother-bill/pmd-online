@@ -27,10 +27,14 @@ export class SparArenaEntryService {
             const active = this.session.isActive();
             untracked(() => {
                 const payload = this.dojo.consumePendingStart();
-                // A start must not replace an expedition or survive a party exit.
+                // A start must not replace an expedition or survive a party
+                // exit, and is entered only with the fighters it froze: a
+                // start our book refused or could not back has none (doc 62
+                // §10.5), so it never reaches the mat.
                 if (
                     !payload || !active || !WORLD_SCENES.includes(scene.scene.key) ||
-                    scene.scene.key === Scenes.Dungeon || this.run.isActive()
+                    scene.scene.key === Scenes.Dungeon || this.run.isActive() ||
+                    this.dojo.frozenFighters(payload.seed) === null
                 ) return;
                 this.run.startSparring(payload);
                 this.dialogs.closeAll();
