@@ -7,7 +7,8 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import { home3dTurnaroundArt } from './home-3d-art';
-import type { Home3dArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
+import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
+import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import {
     HOME_3D_WORLD_PER_PX,
     home3dYardShell,
@@ -46,8 +47,12 @@ export interface Home3dYardArt {
     readonly shell: Home3dYardShell;
     /** The camp painting's cut; null draws generic grass alone. */
     readonly ground: Home3dImageArt | null;
-    /** The structure's sheet frame; null draws no structure. */
-    readonly house: Home3dImageArt | null;
+    /**
+     * The structure: its sheet's first frame, or its authored day and night
+     * sheets (`home3dHouseArt`), drawn as one unlit paired facade. Null draws
+     * no structure.
+     */
+    readonly house: Home3dImageArt | Home3dHouseArt | null;
 }
 
 /** What the room drew, by kind — the e2e probe's furniture count. */
@@ -220,12 +225,17 @@ export class Home3dRoom {
     private readonly repeats: THREE.Texture[] = [];
     /** The light's colour on the pieces: white indoors, the town's tint in the yard (`setLightTint`). */
     private readonly lightTint = new THREE.Color(0xffffff);
+    /** The town's tint as given and its dusk, for the authored house (`setDuskMix`). */
+    private lightHex = 0xffffff;
+    private duskMix = 0;
     /** The standing pieces' meshes by instance id, rebuilt on demand after a `sync`. */
     private standing: Map<string, THREE.Mesh> | null = null;
     /** The selection highlight's piece (`setHighlight`), or null. */
     private highlighted: string | null = null;
     /** The pieces drawn see-through (`setSeeThrough`), by instance id. */
     private readonly seeThrough = new Set<string>();
+    /** The authored house's paired facade, when the yard stands one. */
+    private house: Home3dHouseFacade | null = null;
     private disposed = false;
     private supportDeadline: ReturnType<typeof setTimeout> | null = null;
     private supportFailed = false;
@@ -381,7 +391,28 @@ export class Home3dRoom {
      */
     setLightTint(colour: number): void {
         this.lightTint.set(colour);
+        this.lightHex = colour;
         for (const visual of this.pieces.values()) this.tintPiece(visual);
+        this.house?.setLight(colour, this.duskMix);
+    }
+
+    /**
+     * How far into the dusk the town is (`LightingFrame.duskMix`): the
+     * authored house's own night sheet fades in by it. Nothing else reads it.
+     */
+    setDuskMix(duskMix: number): void {
+        this.duskMix = duskMix;
+        this.house?.setLight(this.lightHex, duskMix);
+    }
+
+    /** The authored house's cell for this draw: its flicker, on the scene's clock. */
+    stepHouse(nowMs: number, reducedMotion: boolean): void {
+        if (!this.disposed) this.house?.step(nowMs, reducedMotion);
+    }
+
+    /** What the authored house shows now, or null without one — for a spec and the probe. */
+    houseLook(): Home3dHouseLook | null {
+        return this.house?.look() ?? null;
     }
 
     dispose(): void {
@@ -396,6 +427,7 @@ export class Home3dRoom {
         this.cards.length = 0;
         this.pieces.clear();
         this.standing = null;
+        this.house = null;
     }
 
     /**
@@ -403,7 +435,9 @@ export class Home3dRoom {
      * cut over it (one picture, never repeated — it IS the ground there), the
      * margin's four bands dimmed, and the structure as an upright facade,
      * its bottom edge on the door point, facing the open front like the
-     * plot's sprite. Lambert where light should fall, like a room's floor.
+     * plot's sprite. Lambert where light should fall, like a room's floor —
+     * except an authored house, whose own night palette must not be lit a
+     * second time: that is one unlit paired facade (`Home3dHouseFacade`).
      */
     private buildYard(yard: Home3dYardArt | null): void {
         const { grid } = this.shell;
@@ -482,7 +516,13 @@ export class Home3dRoom {
             });
             this.group.add(this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material));
         }
-        if (shell.house && yard?.house) {
+        const house = yard?.house ?? null;
+        if (!shell.house || !house) return;
+        if (house.kind === 'house') {
+            this.house = new Home3dHouseFacade(shell.house, house, this.textures, () => !this.disposed);
+            this.house.setLight(this.lightHex, this.duskMix);
+            this.group.add(this.house.mesh);
+        } else {
             const { x, z, w, h } = shell.house;
             const material = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide });
             const geometry = new THREE.PlaneGeometry(w, h);
@@ -492,7 +532,7 @@ export class Home3dRoom {
             facade.position.set(x, 0, z);
             facade.visible = false;
             this.group.add(facade);
-            void this.textures.load(yard.house).then(
+            void this.textures.load(house).then(
                 texture => {
                     if (this.disposed) return;
                     material.map = texture;

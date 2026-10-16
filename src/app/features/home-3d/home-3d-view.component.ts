@@ -43,7 +43,7 @@ import { lightingAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
-import { home3dFurnitureArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
+import { home3dFurnitureArt, home3dHouseArt, home3dSurfaceArt, type Home3dSheetLookup } from './home-3d-art';
 import type { Home3dCursorState } from './home-3d-cursor';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
@@ -647,13 +647,16 @@ export class Home3dViewComponent {
      * The yard's camp ground and structure, from the room scene's facts — the
      * same cut of the same painting, and the same sheet, the 2D yard pane
      * draws. Without facts (no room scene) it is generic grass and no house.
+     * An authored house (`visual`) hands over both of its sheets whole; one
+     * this manifest no longer describes is drawn as before, its first cell.
      */
     private yardArt(room: RoomLayout): Home3dYardArt {
         const facts = this.facts?.yard ?? null;
         const ground = facts?.ground ?? null;
         const cut = ground && isOutdoorRoom(room) ? ground.cut : null;
         const house = facts?.house ?? null;
-        const houseArt = house ? home3dFurnitureArt(house.sheet, true, this.lookup) : null;
+        const houseArt = (house?.visual ? home3dHouseArt(house.visual, this.lookup) : null)
+            ?? (house ? home3dFurnitureArt(house.sheet, true, this.lookup) : null);
         return {
             shell: home3dYardShell(room, cut, houseArt ? house : null),
             ground: ground && cut ? { kind: 'image', image: ground.image, region: cut.region } : null,

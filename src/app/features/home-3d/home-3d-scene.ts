@@ -14,6 +14,7 @@ import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.ser
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
+import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
 import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 import { Home3dOccluders } from './home-3d-see-through';
@@ -46,12 +47,13 @@ export interface Home3dSceneOptions {
     /** The frame this draw read, once the camera stands where it will render from. */
     readonly framed?: (frame: Home3dRoomFrame | null) => void;
     /**
-     * The town lighting's tint for now (`LightingFrame.tint`), and how far
-     * into the night it is — read while the YARD is on screen, which is lit
-     * like the town outside rather than like a room (owner playtest
-     * 2026-10-07). Absent: the yard is lit at noon.
+     * The town lighting's tint for now (`LightingFrame.tint`), how far into
+     * the night it is, and how far into the dusk (`duskMix`, which fades in
+     * an authored house's own night sheet) — read while the YARD is on
+     * screen, which is lit like the town outside rather than like a room
+     * (owner playtest 2026-10-07). Absent: the yard is lit at noon.
      */
-    readonly outdoorLight?: () => { readonly tint: number; readonly nightStrength: number };
+    readonly outdoorLight?: () => { readonly tint: number; readonly nightStrength: number; readonly duskMix: number };
 }
 
 /** A resident to stand in the room: who, which coat, which cell. */
@@ -261,13 +263,14 @@ export class Home3dScene {
         }
         if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
         this.lightSampledAt = nowMs;
-        const frame = this.options.outdoorLight?.() ?? { tint: 0xffffff, nightStrength: 0 };
+        const frame = this.options.outdoorLight?.() ?? { tint: 0xffffff, nightStrength: 0, duskMix: 0 };
         this.ambient.color.set(outdoor.ambient.colour).multiply(new THREE.Color(frame.tint));
         this.ambient.intensity = outdoor.ambient.intensity;
         this.key.color.set(outdoor.key.colour).multiply(new THREE.Color(frame.tint));
         this.key.intensity = outdoor.key.intensity * (1 - Math.max(0, Math.min(1, frame.nightStrength)));
         this.tint.set(frame.tint);
         this.room.setLightTint(frame.tint);
+        this.room.setDuskMix(frame.duskMix);
     }
 
     /**
@@ -342,6 +345,11 @@ export class Home3dScene {
             highlighted: this.room.highlightedPiece(),
             seeThrough: this.room.seenThrough(),
         };
+    }
+
+    /** What the yard's authored house shows now (cell, night share), or null without one — for a spec and the probe. */
+    houseLook(): Home3dHouseLook | null {
+        return this.disposed ? null : this.room.houseLook();
     }
 
     /** `width`/`height` in device pixels; the density cap is the quality's. */
@@ -538,6 +546,8 @@ export class Home3dScene {
         this.pivot.x = this.options.camera.targetX?.() ?? this.room.shell.centre.x;
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.light(nowMs);
+        // The authored house's flicker cell; reduced motion holds its first phase.
+        this.room.stepHouse(nowMs, this.reducedMotion);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.room.faceView(pose.az);
         // One CSS px at the cursor's distance, so its lines keep their width at any zoom.
