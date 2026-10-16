@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
 import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';
 import { moltresEncounter, MOLTRES_QUARREL_CHOICE_ID, MOLTRES_SIDES } from './moltres-encounter';
 import type { MoltresSide } from './moltres-encounter';
@@ -8,6 +10,10 @@ import { buildVoteResult } from '../../../shared/lib/multiplayer/party-vote';
 import { bossEncounterScript, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { StoryStateService } from '../../services/story/story-state.service';
+import { SaveService } from '../../services/save/save.service';
+import { UnlockLedgerStore } from '../../services/unlock-ledger/unlock-ledger.store';
+import type { PmdProfile } from '../../services/database/database.service';
 
 function harness(side: MoltresSide) {
     const said: string[] = [];
@@ -42,6 +48,29 @@ function harness(side: MoltresSide) {
     };
     return { ctx, story, said, boss, cameo, play: moltresEncounter(story),
         context: ctx as unknown as BossEncounterContext };
+}
+
+/** The real story service over an in-memory profile: the record as saved. */
+function savedStory() {
+    let profile = { id: 'main' } as PmdProfile;
+    const save = {
+        getProfile: async () => profile,
+        mutateProfile: async <T>(
+            mutator: (current: PmdProfile) => { patch: Partial<PmdProfile>; result: T },
+        ): Promise<T> => {
+            const { patch, result } = mutator(profile);
+            profile = { ...profile, ...patch };
+            return result;
+        },
+    };
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: SaveService, useValue: save },
+            { provide: UnlockLedgerStore, useValue: {} },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+        ],
+    });
+    return { story: TestBed.inject(StoryStateService), profile: () => profile };
 }
 
 describe('the Mt. Blaze quarrel', () => {
@@ -132,6 +161,20 @@ describe('the Mt. Blaze quarrel', () => {
         expect(h.said).toContain(`story.act1.moltres.outro.${side}`);
         expect(h.ctx.awardMoney).toHaveBeenCalledWith(1000);
         expect(h.story.setChoice).toHaveBeenCalledTimes(1);
+    });
+
+    // The browser sides with ONE bird (e2e boss-encounters); this is both
+    // sides' save record, under the key the e2e reads back.
+    it.each(MOLTRES_SIDES)('saves %s as spine.mt-blaze-quarrel and reads it back for the outro', async side => {
+        const saved = savedStory();
+        const h = harness(side);
+        const play = moltresEncounter(saved.story);
+        await play.intro(h.context);
+        expect(saved.profile().story?.choices).toEqual({ 'spine.mt-blaze-quarrel': side });
+        await play.outro(h.context);
+        const other = side === 'moltres' ? 'zapdos' : 'moltres';
+        expect(h.said).toContain(`story.act1.moltres.outro.${side}`);
+        expect(h.said).not.toContain(`story.act1.moltres.outro.${other}`);
     });
 
     it('uses the shared seeded tie verdict identically on two clients', async () => {
