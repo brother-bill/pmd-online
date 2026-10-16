@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -452,12 +453,12 @@ describe('home-visit dialog Friends tab', () => {
             user.set({ id: 7 });
             const elsewhere = document.createElement('button');
             document.body.append(elsewhere);
+            onTestFinished(() => elsewhere.remove());
             elsewhere.focus();
             release(Response.json({ code: 'not-friends' }, { status: 409 }));
             await settle();
             expect(notice()).toBe('');
             expect(document.activeElement).toBe(elsewhere);
-            elsewhere.remove();
         });
 
         it('a newer dialog that took focus keeps it when the scheduled focus move runs', async () => {
@@ -471,11 +472,11 @@ describe('home-visit dialog Friends tab', () => {
             const inside = document.createElement('button');
             other.append(inside);
             document.body.append(other);
+            onTestFinished(() => other.remove());
             inside.focus();
             await settle();
             expect(notice()).toBe('story.friends.outcome.success');
             expect(document.activeElement).toBe(inside);
-            other.remove();
         });
 
         it('a failed DELETE keeps the friend and a usable Remove, and says why', async () => {

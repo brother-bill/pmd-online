@@ -29,6 +29,8 @@ import { RANK_TIERS } from '../../../config/rank.config';
 import { poolUsage } from '../../../lib/items/storage-pools';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
+import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
+import { zoneDevToolsOpen } from '../../../../core/scenes/zone/enter-zone';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
 import {
@@ -63,7 +65,7 @@ const GARDEN_KIT_CANS = 3;
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
-    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent],
+    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent, DebugZoneBrowserComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(document:keydown.F3)': 'onToggle($event)',
@@ -166,6 +168,13 @@ const GARDEN_KIT_CANS = 3;
                 <button class="debug-btn" (click)="toggleGallery()">
                     {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
+                <!-- Dev and e2e builds only: NOT the admin-under-?debug path
+                     that opens the rest of this menu in production. -->
+                @if (zoneBrowserAllowed) {
+                    <button class="debug-btn" (click)="toggleZoneBrowser()">
+                        {{ zoneBrowserOpen() ? 'Close zone browser' : 'Zone browser (paintings + maps)' }}
+                    </button>
+                }
 
                 <!-- Doc 47 P4-7: one frame's render-node tree, the same
                      capture as __pmdTestApi.renderGraph(), with repeated
@@ -191,6 +200,14 @@ const GARDEN_KIT_CANS = 3;
             </div>
             @if (assetMapOpen()) {
                 <app-debug-asset-map (closed)="assetMapOpen.set(false)" />
+            }
+            <!-- Deferred so its 452-row table and map code stay out of the
+                 main chunk; the gate is checked again here, not just on the
+                 button. -->
+            @if (zoneBrowserAllowed && zoneBrowserOpen()) {
+                @defer (on immediate) {
+                    <app-debug-zone-browser (closed)="zoneBrowserOpen.set(false)" />
+                }
             }
         }
         <!-- OUTSIDE the F3 block on purpose. The gallery gates the square's
@@ -360,25 +377,48 @@ export class DebugMenuComponent {
     protected readonly status = signal<string | null>(null);
     protected readonly wipeArmed = signal(false);
     protected readonly assetMapOpen = signal(false);
+    protected readonly zoneBrowserOpen = signal(false);
+
+    /**
+     * The zone browser's own gate (`zoneDevToolsOpen`): a dev build or the
+     * e2e build's `debugHooks`, and never `canUseDebugTools()` alone — an
+     * admin under `?debug` in production gets the menu but not this panel.
+     */
+    protected readonly zoneBrowserAllowed = zoneDevToolsOpen();
 
     /** The staging base in force (doc 30 §3.4), or null for the real CDN. */
     protected readonly assetOverride = signal(this.assets.getBaseOverride());
 
     /**
-     * The two asset panels share the column to the right of this menu, so
-     * only one of them is up at a time — two overlapping fixed panels is
-     * the bug, not a layout to solve.
+     * The two asset panels and the zone browser share the column to the
+     * right of this menu, so only one of them is up at a time — two
+     * overlapping fixed panels is the bug, not a layout to solve.
      */
     protected toggleAssetMap(): void {
         const next = !this.assetMapOpen();
         this.assetMapOpen.set(next);
-        if (next) this.gallery.setOpen(false);
+        if (next) {
+            this.gallery.setOpen(false);
+            this.zoneBrowserOpen.set(false);
+        }
     }
 
     protected toggleGallery(): void {
         const next = !this.gallery.open();
         this.gallery.setOpen(next);
-        if (next) this.assetMapOpen.set(false);
+        if (next) {
+            this.assetMapOpen.set(false);
+            this.zoneBrowserOpen.set(false);
+        }
+    }
+
+    protected toggleZoneBrowser(): void {
+        const next = !this.zoneBrowserOpen();
+        this.zoneBrowserOpen.set(next);
+        if (next) {
+            this.assetMapOpen.set(false);
+            this.gallery.setOpen(false);
+        }
     }
 
     /**

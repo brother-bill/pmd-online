@@ -75,6 +75,11 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'sky-blue-plains': [{ x: 216, y: 256 }, { x: 232, y: 200 }, { x: 252, y: 300 }],
     'boulder-cave': [{ x: 252, y: 200 }, { x: 252, y: 144 }, { x: 276, y: 92 }],
     'magnetic-quarry': [{ x: 328, y: 152 }, { x: 272, y: 204 }, { x: 364, y: 108 }],
+    'sacred-field': [{ x: 184, y: 192 }, { x: 236, y: 220 }, { x: 288, y: 244 }],
+    'wild-plains': [{ x: 136, y: 296 }, { x: 216, y: 296 }, { x: 196, y: 180 }],
+    'ravaged-field': [{ x: 296, y: 264 }, { x: 204, y: 228 }, { x: 172, y: 276 }],
+    'thunder-meadow': [{ x: 212, y: 300 }, { x: 284, y: 248 }, { x: 308, y: 196 }],
+    'furnace-desert': [{ x: 256, y: 244 }, { x: 224, y: 300 }, { x: 284, y: 192 }],
 };
 
 /**

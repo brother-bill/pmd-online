@@ -38,6 +38,13 @@ describe('AppComponent', () => {
         }).compileComponents();
     });
 
+    // Creating the component installs the dev test API on `window`; the next
+    // spec file in this worker would otherwise inherit one bound to a
+    // destroyed injector.
+    afterEach(() => {
+        delete (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi;
+    });
+
     it('should create the app component', () => {
         const fixture = TestBed.createComponent(AppComponent);
         fixture.detectChanges();
