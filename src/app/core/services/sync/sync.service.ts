@@ -18,6 +18,7 @@ import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
@@ -69,6 +70,7 @@ export class SyncService {
     private readonly unlocks = inject(UnlockLedgerService);
     private readonly notices = inject(TransferNoticeService);
     private readonly pushed = inject(SavePushedEvents);
+    private readonly crashReports = inject(CrashReportService);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -336,7 +338,7 @@ export class SyncService {
                 this.notices.show('transfer.sync.droppedMany', { count: dropped.length });
             }
         } catch (error) {
-            console.error('[Sync] dropping Pokémon now in brobot failed', error);
+            this.crashReports.reportRejection('sync/drop-brobot-transfers')(error);
         }
         const away = new Set(ids);
         return { ...sent, roster: sent.roster.filter(entry => !away.has(entry.id)) };

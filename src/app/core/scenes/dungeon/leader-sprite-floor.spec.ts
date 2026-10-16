@@ -175,6 +175,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
         run: { isPit: () => false },
         floorSync: { hostCarryEscorts: vi.fn() },
         crashReports: { reportRejection: () => () => undefined },
+        logger: { debug: vi.fn(), info: vi.fn() },
         dungeonGenerationResult: {
             generationSteps: [{ dungeon_generation_info: { player_spawn_x: 5, player_spawn_y: 6 } }],
         },
@@ -235,7 +236,6 @@ describe('a shiny leader on floor 2 (owner report 2026-09-30)', () => {
     let warn: MockInstance<typeof console.warn>;
     beforeEach(() => {
         warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
     afterEach(() => vi.restoreAllMocks());
 
@@ -310,7 +310,6 @@ describe('a leader whose sprite fails to load still plays', () => {
     let warn: MockInstance<typeof console.warn>;
     beforeEach(() => {
         warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-        vi.spyOn(console, 'log').mockImplementation(() => undefined);
     });
     afterEach(() => vi.restoreAllMocks());
 

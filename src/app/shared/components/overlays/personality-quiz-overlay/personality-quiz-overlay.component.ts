@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import type { Observable } from 'rxjs';
 import { Subject } from 'rxjs';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
+import { LoggerService } from '../../../../core/services/logger/logger.service';
 import { map } from 'rxjs/operators';
 import { MenuOverlayComponent } from '../../menu/menu-overlay/menu-overlay.component';
 import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
@@ -159,6 +160,7 @@ import { DREAM_BACK, DREAM_FRONT, dreamLayerBackground } from './dream-layers';
 })
 export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
     private uiOverlayAssetLoaderService = inject(UiOverlayAssetLoaderService);
+    private readonly logger = inject(LoggerService);
 
     private destroy$ = new Subject<void>();
     borderStyle$: Observable<string | null>;
@@ -173,7 +175,7 @@ export class PersonalityQuizOverlayComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit() {
-        console.log('PersonalityQuizOverlayComponent initialized');
+        this.logger.debug('PersonalityQuizOverlayComponent initialized');
     }
 
     ngOnDestroy() {

@@ -306,7 +306,7 @@ export class LandingScene extends DistrictScene {
                 });
                 await this.sayStory([whiscash('story.square.pond.closed')]);
             } catch (error) {
-                console.error('[Story] pond closed line failed', error);
+                this.crashReports.reportRejection('landing/pond-closed-line')(error);
             }
             return;
         }
@@ -366,7 +366,7 @@ export class LandingScene extends DistrictScene {
             this.refreshStationTints();
         } catch (error) {
             // A cutscene failure must never gate the feature behind it.
-            console.error('[Story] pond unlock failed', error);
+            this.crashReports.reportRejection('landing/pond-unlock')(error);
         }
     }
 

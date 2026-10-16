@@ -6,6 +6,7 @@ import { INTRO_BEAT } from './intro-owed';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 /**
  * The beach's way in and out: it plays the beat the director hands it at its
@@ -21,7 +22,9 @@ function makeScene(opts: { held?: string[]; throws?: boolean } = {}) {
         partner: { species: 'Pikachu', dexNo: 25, name: 'Pikachu' },
     };
     const staged: unknown[] = [];
+    const crashReports = fakeCrashReports();
     const scene = Object.assign(Object.create(BeachIntroScene.prototype), {
+        crashReports,
         db: { saveGeneration: 0, withSaveMutation: async (_generation: number, active: () => boolean, work: (owned: () => boolean) => Promise<void>) => { if (active()) await work(active); } },
         auth: { accountVersion: 0, isSignedIn: () => false },
         run: { isActive: () => false }, session: { isActive: () => false },
@@ -38,7 +41,7 @@ function makeScene(opts: { held?: string[]; throws?: boolean } = {}) {
         transitionTo: vi.fn(async () => undefined),
         addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot),
     });
-    return { scene, director, staged, pair };
+    return { scene, director, staged, pair, crashReports };
 }
 
 const play = (scene: object) =>
@@ -57,11 +60,10 @@ describe('BeachIntroScene', () => {
     });
 
     it('records the beat even when the scene throws, so it cannot loop', async () => {
-        const { scene, director } = makeScene({ throws: true });
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { scene, director, crashReports } = makeScene({ throws: true });
         await play(scene);
 
-        expect(error).toHaveBeenCalled();
+        expect(crashReports.wheres()).toEqual(['beach-intro/stage']);
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
         expect(scene.transitionTo).toHaveBeenCalledTimes(1);
     });

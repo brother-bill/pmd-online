@@ -157,7 +157,6 @@ import type { CraftingDialogData } from '../../../shared/components/dialog/craft
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { districtArtVisit } from '../district/district-lighting';
 import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
-import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { ServerClock } from '../../services/clock/server-clock.service';
 import { FriendPlotsService } from '../../services/home/friend-plots.service';
 import type { FriendLotView, FriendPlotsRead } from '../../services/home/friend-plots.service';
@@ -361,7 +360,6 @@ export class PlotScene extends DistrictScene {
     private readonly serverClock = inject(ServerClock);
     private readonly garden = inject(GardenService);
     private readonly terrains = inject(HomeTerrainService);
-    private readonly plotCrashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
     private readonly friendPlots = inject(FriendPlotsService);
 
@@ -1088,7 +1086,7 @@ export class PlotScene extends DistrictScene {
                 if (!this.stageOwns(stage)) return;
                 void this.maybeWelcomeHome(stage).catch(error => {
                     if (error instanceof SceneLoadCancelled) return;
-                    this.plotCrashReports.reportRejection('PlotScene.homeArrival')(error);
+                    this.crashReports.reportRejection('PlotScene.homeArrival')(error);
                 });
             });
         }
@@ -1126,10 +1124,10 @@ export class PlotScene extends DistrictScene {
             // already has frame 0 of both composited (the Landing's rule, H3), so
             // holding the fade-in on two CDN fetches trades a visible delay for a
             // ripple and a flower.
-            void this.createCampScenery().catch(this.plotCrashReports.reportRejection('PlotScene.createCampScenery'));
+            void this.createCampScenery().catch(this.crashReports.reportRejection('PlotScene.createCampScenery'));
             // The friend plots are a network read: the signs stand up when it
             // answers, and the fade-in never waits on it.
-            void this.loadFriendPlots(stage).catch(this.plotCrashReports.reportRejection('PlotScene.loadFriendPlots'));
+            void this.loadFriendPlots(stage).catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
             // A camp we arrived on by restarting the scene (a visit begun, or a
             // visit ended) owes the player the line that says where they are.
             void this.saySettledLine(stage);
@@ -1223,7 +1221,7 @@ export class PlotScene extends DistrictScene {
                 return;
             }
             if (this.editor.open() && this.editor.heldFurnitureId()) {
-                void this.editor.placeAt(cell).catch(this.plotCrashReports.reportRejection('PlotScene.placeAt'));
+                void this.editor.placeAt(cell).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
                 return;
             }
             if (this.inRoom(room, cell)) this.editor.setCursor(cell);
@@ -1473,7 +1471,7 @@ export class PlotScene extends DistrictScene {
         } catch (error) {
             // A camp that fails to hand over its flowers is a camp with
             // flowers painted on it — never a base that would not load.
-            console.error('[Plot] seeding the camp flower beds failed', error);
+            this.crashReports.reportRejection('PlotScene.seedCampFlowers')(error);
         }
     }
 
@@ -1790,9 +1788,9 @@ export class PlotScene extends DistrictScene {
                     this.yardSet?.destroy();
                     this.yardSet = undefined;
                 }
-                if (changed) void this.createStructure().catch(this.plotCrashReports.reportRejection('PlotScene.createStructure'));
+                if (changed) void this.createStructure().catch(this.crashReports.reportRejection('PlotScene.createStructure'));
                 else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
-                void this.refreshYard().catch(this.plotCrashReports.reportRejection('PlotScene.refreshYard'));
+                void this.refreshYard().catch(this.crashReports.reportRejection('PlotScene.refreshYard'));
                 this.followLivePlots();
             });
         });
@@ -2402,7 +2400,7 @@ export class PlotScene extends DistrictScene {
         // Once per staging, my deeds too — for the loan (doc 22 §6.4): what
         // stands on a friend's plot is not free to place at home, and the
         // list is kept offline for when this read cannot be made.
-        if (stage) void this.friendPlots.refreshDeeds().catch(this.plotCrashReports.reportRejection('PlotScene.refreshDeeds'));
+        if (stage) void this.friendPlots.refreshDeeds().catch(this.crashReports.reportRejection('PlotScene.refreshDeeds'));
         const live = this.livePlots();
         const read = !host ? null
             : live && !host.mine ? await this.livePlotRead(host.userId, live.plots)
@@ -2450,7 +2448,7 @@ export class PlotScene extends DistrictScene {
         const previous = this.signedLivePlots;
         this.signedLivePlots = plots;
         if (previous === undefined || previous === plots || this.roomScene) return;
-        void this.loadFriendPlots().catch(this.plotCrashReports.reportRejection('PlotScene.loadFriendPlots'));
+        void this.loadFriendPlots().catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
     }
 
     /** The slot as last read; null when unsold or unknown. */
@@ -3062,7 +3060,7 @@ export class PlotScene extends DistrictScene {
             if (this.restageForTerrain('visit')) return;
             this.destroyGhosts();
             this.arriveAtPlotSign();
-            void this.loadFriendPlots().catch(this.plotCrashReports.reportRejection('PlotScene.loadFriendPlots'));
+            void this.loadFriendPlots().catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
             this.cameras.main.fadeIn(300, 0, 0, 0);
             await this.sayLines([this.visitArrivalKey(state.source)]);
         } finally {
@@ -3162,7 +3160,7 @@ export class PlotScene extends DistrictScene {
             this.pendingLineKey = lineKey;
             if (this.restageForTerrain('visit')) return;
             this.pendingLineKey = undefined;
-            void this.loadFriendPlots().catch(this.plotCrashReports.reportRejection('PlotScene.loadFriendPlots'));
+            void this.loadFriendPlots().catch(this.crashReports.reportRejection('PlotScene.loadFriendPlots'));
             this.cameras.main.fadeIn(300, 0, 0, 0);
             if (lineKey) await this.sayLines([lineKey]);
         } finally {
@@ -3297,7 +3295,7 @@ export class PlotScene extends DistrictScene {
                 lot: () => this.home3dLot(),
             });
             const lot = this.lotView();
-            if (lot?.sold) void this.loadLotHolder(lot).catch(this.plotCrashReports.reportRejection('PlotScene.loadLotHolder'));
+            if (lot?.sold) void this.loadLotHolder(lot).catch(this.crashReports.reportRejection('PlotScene.loadLotHolder'));
             this.applyRoomEffects();
             // The editor's door: my own house, or my own deed's lot with
             // "May decorate" (doc 22 §6.4) — never anything else on a visit.

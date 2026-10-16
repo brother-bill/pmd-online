@@ -8,6 +8,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { HUB_CAST } from '../../../shared/config/hub-chatter';
 import type { HubCastId } from '../../../shared/config/hub-chatter';
 import { enNode } from '../../../../testing/en-pack';
+import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /** The real en.json — these specs read the lines that actually ship. */
 const transStub = {
@@ -38,9 +40,10 @@ interface FakeSave {
     throws?: boolean;
 }
 
-function configure(fake: FakeSave = {}) {
+function configure(fake: FakeSave = {}, crashReports = fakeCrashReports()) {
     TestBed.configureTestingModule({
         providers: [
+            { provide: CrashReportService, useValue: crashReports },
             {
                 provide: SaveService,
                 useValue: {
@@ -296,24 +299,27 @@ describe('HubChatterService — offline', () => {
     });
 
     it('an unreadable save leaves the square quiet, never stuck', async () => {
-        const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-        const service = configure({ throws: true });
+        const crashReports = fakeCrashReports();
+        const service = configure({ throws: true }, crashReports);
 
         expect(await service.refresh(DAY)).toBe(false);
         expect(service.ready()).toBe(false);
         // The hub keeps running: pick() answers, it just answers "nothing".
         expect(service.pick(EVERYONE, NOW)).toBeNull();
         expect(service.overheard()).toEqual([]);
-        expect(errors).toHaveBeenCalled();
+        expect(crashReports.reported).toEqual([
+            { where: 'hub-chatter/snapshot', error: expect.objectContaining({ message: 'profile unreadable' }) },
+        ]);
     });
 
     it('recovers on the next refresh once the save is readable again', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const crashReports = fakeCrashReports();
         const fake: FakeSave = { throws: true };
-        const service = configure(fake);
+        const service = configure(fake, crashReports);
         expect(await service.refresh(DAY)).toBe(false);
         fake.throws = false;
         expect(await service.refresh(DAY)).toBe(true);
+        expect(crashReports.wheres()).toEqual(['hub-chatter/snapshot']);
         expect(service.pick(EVERYONE, NOW)).not.toBeNull();
     });
 });
