@@ -118,6 +118,57 @@ The plot and the yard pane now draw the animated house.
 - A restart that keeps `from: 'room'` (a visit begun or ended on another
   camp right after coming out) stages and closes the door again. That
   matches where it puts the walker, on the porch.
+- Friend-plot slots (#979, merged under this work): entering a slot's view
+  from its sign is `enterInterior({ door: false })`. The house's own door
+  does not swing, because the player went in by the sign. Coming back out
+  of a slot puts the walker at that sign and leaves the house closed (it is
+  never staged open). A slot's show home in the yard pane goes through the
+  same contract as the base's own house (`drawableOnCdn`, `yardHouseArt`,
+  `loadYardHouse`). So a V2 show home flickers and gets its night pair, and
+  a CDN without the V2 art draws the legacy painting.
+
+## 3D yard (2026-10-16)
+
+The 3D editor's yard draws the same pair (`features/home-3d/home-3d-house.ts`).
+
+- `home3dHouseArt` (`home-3d-art.ts`) turns `Home3dYardFacts.house.visual`
+  into the two WHOLE sheets (`objects/<manifest image>`, region null). It
+  holds this manifest to the resolved grid. If the day sheet does not match,
+  the view falls back to the old first-cell crop (`home3dFurnitureArt`). If
+  the night sheet does not match, the house is day-only.
+  `home3dHouseRegion` cuts the cells from the manifest's frame geometry, and
+  `home3dSheetUv` maps a cell to a UV window.
+- `Home3dHouseFacade` is ONE unlit `ShaderMaterial` plane. The plane is the
+  same size, door anchor and orientation as the Lambert facade it replaces,
+  and only the authored house gets it. Its colour is
+  `day.rgb * tint * (1 - duskMix) + night.rgb * duskMix`, with the day's
+  alpha as the only cut. That is the 2D crossfade in one draw, so there is
+  no second silhouette and nothing to z-fight, and the night palette is never
+  lit a second time. The rest of the yard keeps its Lambert lighting and
+  tints.
+- The two sheets load once from the scene's `PmdAssetTextures` (unchanged).
+  A flicker tick moves a UV window. It never cuts or loads a texture.
+- `outdoorLight` now carries `duskMix` from the same `lightingAtTime` frame.
+  `Home3dRoom.setDuskMix` feeds it, and `Home3dScene.draw` calls
+  `stepHouse(now, reducedMotion)` each frame. `houseFlickerColumn` gives the
+  column at `BALANCE.houseVisual.flickerFps`. Reduced motion holds column 0.
+  The row is always `closed`. The editor never animates the door: walking in
+  is the plot's.
+- Fallbacks: a night sheet that fails, never arrives or is the wrong size
+  leaves the day facade graded by the town tint, the same as the cards. A day
+  sheet that fails or is the wrong size draws no structure, which is what the
+  old facade did. Loads that land after `dispose` are dropped. The sheets
+  belong to the texture source, so `disposeObject` frees only the facade's
+  geometry and material. Support/ground readiness and context loss are
+  untouched.
+- Evidence: `home-3d-house.spec.ts`. Also a throwaway headless-Chromium
+  probe (swiftshader WebGL2) with synthetic sheets. It compiled one program
+  with no diagnostics and read back the exact day cell at noon, a blend at
+  dusk 0.5, and the exact night cell at 23:00. Transparent texels showed the
+  background, cell edges did not bleed, and reduced motion held column 0.
+- Box note: on the fleet box, a bare `pnpm run typecheck` runs out of
+  memory in `tsconfig.spec.json`, on clean `main` as well.
+  `NODE_OPTIONS=--max-old-space-size=6144 pnpm run typecheck` passes.
 
 ## Pending
 
@@ -125,4 +176,5 @@ The plot and the yard pane now draw the animated house.
   e2e specs still `skipWithoutAssets('objects/House_Normal.None.png')`, which
   stays correct for the legacy fallback.
 - In-game review of the V2 house at noon and at night (2D plot, yard pane,
-  3D Stage/Plan) after publication.
+  3D Stage/Plan) after publication. Browser evidence for the 3D yard on the
+  real CDN sheets is still pending.

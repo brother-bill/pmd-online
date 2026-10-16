@@ -24,6 +24,7 @@ import type { YardGroundArt } from './interior-set';
 import { HOUSE_LIGHTING, PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-lighting';
 import { PlotScene } from './plot.scene';
 import { terrainFor } from '../../../shared/config/terrain-registry';
+import { showHouseFor } from '../../../shared/config/friend-plots';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
@@ -36,7 +37,7 @@ afterEach(() => vi.restoreAllMocks());
  */
 
 const methods = PlotScene.prototype as unknown as {
-    enterInterior(): Promise<void>;
+    enterInterior(opts?: { door?: boolean }): Promise<void>;
     shutDoorAfterReveal(stage: { generation: number; owner: number }): void;
     resetVisitState(): void;
     onDistrictCreate(): Promise<void>;
@@ -66,6 +67,12 @@ function cells(texture: Adder, key: string, holes: readonly string[] = []): void
         const name = sheetFrameName(key, row, col);
         if (!holes.includes(name)) texture.add(name, 0, col * 112, row * 112, 112, 112);
     }
+}
+
+/** `FriendPlotsService.lot`, as the scene reads it: a signal holding the slot view, or null. */
+function lotSignal(initial: { slot: number; operation?: number } | null = null) {
+    let value = initial;
+    return Object.assign(() => value, { set: (next: typeof value) => { value = next; } });
 }
 
 /** A live fixture sprite, typed as the controller takes it. */
@@ -497,6 +504,14 @@ describe('walking in: the door opens on the house, then the existing fade', () =
         expect(f.order.at(-1)).toBe('transition');
     });
 
+    it('a slot’s sign is not the house’s door: no swing, straight to the fade', async () => {
+        const f = entering();
+        const play = vi.spyOn(f.visuals, 'play');
+        await methods.enterInterior.call(f.subject, { door: false });
+        expect(play).not.toHaveBeenCalled();
+        expect(f.order).toEqual([`fade:${cell(0, 0)}`, 'suspend', 'transition']);
+    });
+
     it('a shutdown mid-swing settles the await and walks nowhere', async () => {
         const f = entering();
         const walking = methods.enterInterior.call(f.subject);
@@ -571,20 +586,21 @@ describe('coming back out: open, revealed, then shut', () => {
     });
 
     it('stages the house open before the structure is drawn on a return, closed otherwise', async () => {
-        for (const from of ['room', 'hub', 'plot']) {
+        for (const [from, lot] of [['room', null], ['hub', null], ['plot', null], ['room', { slot: 1 }]] as const) {
             const visuals = new HouseVisualController({ now: () => 0, reducedMotion: () => false });
             const poses: string[] = [];
             const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
                 roomScene: false, arrivedFrom: from, houseVisuals: visuals,
-                stagingGeneration: 1, stagingOwner: 0, visits: { operation: () => 0 },
-                scene: { isActive: () => true },
+                stagingGeneration: 1, stagingOwner: 0, visits: { operation: () => 0, visit: () => undefined },
+                scene: { isActive: () => true }, friendPlots: { lot: lotSignal(lot) },
                 resumeOutdoorLighting: vi.fn(), editor: { loadForView: vi.fn(async () => undefined) },
-                refreshYardGeometry: vi.fn(), anchors: { door: { x: 100, y: 100 } },
+                refreshYardGeometry: vi.fn(), anchors: { door: { x: 100, y: 100 }, 'plot-1': { x: 40, y: 40 } },
                 placeLeader: vi.fn(), player: { face: vi.fn() }, createSignpost: vi.fn(),
                 createStructure: vi.fn(async () => { poses.push(visuals.pose()); }),
             });
             await methods.onDistrictCreate.call(subject);
-            expect(poses).toEqual([from === 'room' ? 'open' : 'closed']);
+            // Out of a slot's view (#979) the player is at the slot's sign: the house never opened.
+            expect(poses).toEqual([from === 'room' && !lot ? 'open' : 'closed']);
         }
     });
 });
@@ -624,8 +640,9 @@ describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets
         const loaded = opts.loaded ?? [belowTextureKey(DESCRIPTOR)];
         const live = opts.live ?? ACCEPTED;
         const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
-            stagingGeneration: 1, scene: { isActive: () => true },
-            visits: { snapshot: () => undefined, readOnly: () => false },
+            stagingGeneration: 1, scene: { isActive: () => true }, roomScene: true,
+            friendPlots: { lot: lotSignal() },
+            visits: { snapshot: () => undefined, readOnly: () => false, operation: () => 0 },
             viewTerrain: () => ({ descriptor: DESCRIPTOR }),
             viewStructure: () => opts.house ?? V2,
             ensureDistrictAssets: vi.fn(async () => undefined),
@@ -685,6 +702,26 @@ describe('loadYardArt, yardGroundArt and home3dYardFacts resolve the same sheets
         expect(art).toMatchObject({ def: LEGACY, frame: `${LEGACY.sheet}_000_000.png`, visual: null });
         expect(art.nightTexture).toBeUndefined();
         expect(methods.home3dYardFacts.call(f.subject)!.house!.visual).toBeUndefined();
+    });
+
+    it('a slot’s show home (#979) is drawn off the same contract: V2 with its night, legacy without the art', async () => {
+        const slot = [0, 1, 2, 3, 4, 5, 6, 7].find(n => showHouseFor(n).id === 'house');
+        expect(slot).toBeDefined();
+        const lot = { slot: slot!, operation: 0, sold: false, room };
+        const f = yardScene({ loaded: [] });
+        Object.assign(f.subject, { friendPlots: { lot: lotSignal(lot) } });
+        expect(await methods.loadYardArt.call(f.subject)).toBe(true);
+        expect(f.subject.sheetLoader.ensureLoaded.mock.calls.map(call => call[2])).toEqual([DAY, NIGHT]);
+        expect(methods.yardGroundArt.call(f.subject, room).house).toMatchObject({
+            def: V2, visual: VISUAL, nightTexture: NIGHT_KEY, frame: cell(0),
+        });
+        // Already in: nothing new to redraw.
+        expect(await methods.loadYardArt.call(f.subject)).toBe(false);
+
+        const bare = yardScene({ live: [], loaded: [] });
+        Object.assign(bare.subject, { friendPlots: { lot: lotSignal(lot) } });
+        await methods.loadYardArt.call(bare.subject);
+        expect(methods.yardGroundArt.call(bare.subject, room).house).toMatchObject({ def: LEGACY, visual: null });
     });
 
     it('a camp load that throws still draws what it has', async () => {

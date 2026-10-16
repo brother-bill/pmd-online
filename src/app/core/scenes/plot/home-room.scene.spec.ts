@@ -138,7 +138,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 applyRoomEffects: vi.fn(), editor: { setInsideHouse: vi.fn() },
                 visits: { readOnly: () => false },
                 home3dWalk: { enterRoom: vi.fn() }, teardownInterior: vi.fn(),
-                interiorOpen: false,
+                interiorOpen: false, lotView: () => null,
             };
             let settled = false;
             const pending = staging.mountRoom.call(subject).then(() => { settled = true; });
