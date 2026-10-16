@@ -4133,6 +4133,12 @@
                 "motionOn": "Sí",
                 "motionOff": "No"
             },
+            "language": {
+                "label": "Idioma",
+                "hint": "Cambia el idioma de todo el juego y se recuerda. Se aplica al reiniciar el juego.",
+                "pending": "Reinicia el juego para cambiar al nuevo idioma.",
+                "restart": "Reiniciar ahora"
+            },
             "controls": {
                 "change": "Cambiar controles…"
             },

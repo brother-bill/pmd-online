@@ -11,8 +11,9 @@ import { TranslateService } from '@ngx-translate/core';
  * since styles.scss sizes the dialog heading's line box by `:lang()`, left a
  * kana title in the game font's 0.625 box that halves it. Listening to
  * ngx-translate's own `onLangChange` covers every switch, whoever calls
- * `use()` (ngx-utils' `TranslationService.init`, its bootstrap initializer,
- * a future language picker) — so there is one place this happens.
+ * `use()` (ngx-utils' `provideTranslation` initializer, or
+ * `provideGameLanguage`, which starts the boot in the pack picked in
+ * Settings → Language) — so there is one place this happens.
  */
 export function provideDocumentLanguage(): EnvironmentProviders {
     return provideEnvironmentInitializer(() => {
