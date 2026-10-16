@@ -4,18 +4,28 @@ import { EventEmitter } from 'node:events';
 import { BossArenaBackdrop, bossArenaRoom } from './boss-arena-backdrop';
 import { buildBossArena } from './boss-arena-builder';
 import { ZONE_REGISTRY } from '../../../config/zone-registry';
+import { BOSS_ARENAS } from '../../../config/boss-arenas.config';
+import { getDungeonById } from '../../../config/dungeon-registry';
 
 function harness(cached = true) {
     const loader = Object.assign(new EventEmitter(), {
         image: vi.fn(), spritesheet: vi.fn(), isLoading: () => false, start: vi.fn(),
     });
+    // Geometry setters write back, like Phaser's, so observation() reads what show() applied.
     const sprite = {
-        width: 536, height: 480, x: -16, y: -36, scaleX: 1, scaleY: 1, depth: -1, visible: true, name: 'boss painting',
-        _crop: { x: 112, y: 108, width: 312, height: 264 },
-        setOrigin: vi.fn().mockReturnThis(), setDepth: vi.fn().mockReturnThis(),
-        setScale: vi.fn().mockReturnThis(), setPosition: vi.fn().mockReturnThis(),
+        width: 536, height: 480, x: 0, y: 0, scaleX: 1, scaleY: 1, depth: 0, visible: true, name: 'boss painting',
+        _crop: undefined as { x: number; y: number; width: number; height: number } | undefined,
+        setOrigin: vi.fn().mockReturnThis(),
+        setDepth: vi.fn(function (this: { depth: number }, depth: number) { this.depth = depth; return this; }),
+        setScale: vi.fn(function (this: { scaleX: number; scaleY: number }, scale: number) {
+            this.scaleX = this.scaleY = scale; return this;
+        }),
+        setPosition: vi.fn(function (this: { x: number; y: number }, x: number, y: number) { this.x = x; this.y = y; return this; }),
         setVisible: vi.fn().mockReturnThis(), stop: vi.fn().mockReturnThis(), setFrame: vi.fn().mockReturnThis(),
-        setCrop: vi.fn().mockReturnThis(), setTexture: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
+        setCrop: vi.fn(function (this: { _crop?: object }, x: number, y: number, width: number, height: number) {
+            this._crop = { x, y, width, height }; return this;
+        }),
+        setTexture: vi.fn().mockReturnThis(), destroy: vi.fn(), play: vi.fn(),
         anims: { create: vi.fn() },
     };
     const tile = (x: number, y: number) => ({ x, y, visible: true, scene: {}, setVisible: vi.fn() });
@@ -174,6 +184,37 @@ describe('boss arena backdrop', () => {
         h.backdrop.destroy();
         expect(h.sprite.destroy).toHaveBeenCalledOnce();
         expect(h.floor.setVisible).toHaveBeenLastCalledWith(true);
+    });
+
+    // The crops the boss-arena e2e read off each live boss floor (seed 3216), one
+    // per painting. They are the cover crop of the fixed room over the native
+    // painting, so the dungeon (and its swarm count) cannot move them.
+    const arenaCrops: Readonly<Record<string, { x: number; y: number; width: number; height: number }>> = {
+        'mt-thunder': { x: 60, y: 44, width: 312, height: 264 },
+        'mt-blaze': { x: 112, y: 108, width: 312, height: 264 },
+        'mt-faraway': { x: 96, y: 92, width: 312, height: 264 },
+        'northern-range': { x: 60, y: 8, width: 312, height: 264 },
+        'stormy-sea': { x: 84, y: 64, width: 312, height: 264 },
+        'magma-cavern': { x: 60, y: 44, width: 312, height: 264 },
+        'sky-tower': { x: 108, y: 116, width: 312, height: 264 },
+        'mt-steel': { x: 64, y: 36, width: 312, height: 264 },
+    };
+
+    it.each(Object.entries(BOSS_ARENAS))('%s presents the %s painting cropped to the room behind its tiles', async (dungeonId, slug) => {
+        const crop = arenaCrops[slug!];
+        expect(crop, `${slug} has an expected crop`).toBeDefined();
+        const bossArena = buildBossArena(getDungeonById(dungeonId)!.boss.count ?? 1);
+        expect(bossArenaRoom(bossArena)).toEqual({ x: 96, y: 72, width: 312, height: 264 });
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+        const h = harness();
+        try {
+            await h.backdrop.show(dungeonId, bossArena, h.roots, url, false);
+            const observed = h.backdrop.observation();
+            expect(observed.slug).toBe(slug);
+            expect(observed.presentation).toEqual({ scale: 1, origin: { x: 96, y: 72 }, crop, depth: -0.5 });
+            expect(observed.objects[0]).toMatchObject({ x: 96 - crop.x, y: 72 - crop.y, scaleX: 1, scaleY: 1,
+                depth: -1, visible: true, crop });
+        } finally { h.backdrop.destroy(); vi.unstubAllGlobals(); }
     });
 
     it('leaves tiles alone for an unmapped dungeon or a failed art request', async () => {

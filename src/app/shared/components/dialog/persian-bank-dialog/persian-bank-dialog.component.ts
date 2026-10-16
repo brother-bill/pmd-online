@@ -13,6 +13,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import type { TerrainId } from '../../../config/terrain-registry';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -237,6 +238,7 @@ export class PersianBankDialogComponent {
     protected readonly buying = signal(false);
     private readonly terrains = inject(HomeTerrainService);
     private readonly dialogs = inject(DialogService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslationService);
 
     protected readonly deeds = signal<DeedOffer[]>([]);
@@ -331,7 +333,7 @@ export class PersianBankDialogComponent {
             );
             await firstValueFrom(ref.closed);
         } catch (error) {
-            console.error('[Home] the deed could not ask which ground', error);
+            this.crashReports.reportRejection('persian-bank/ask-ground')(error);
         }
     }
 

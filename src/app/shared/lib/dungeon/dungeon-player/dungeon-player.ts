@@ -23,6 +23,7 @@ import {
 } from '../grid-walk';
 import { movementCornersClear } from '../turn-system/movement-corners';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
+import type { LoggerService } from '../../../../core/services/logger/logger.service';
 
 interface MovementInput {
     dx: number;
@@ -225,6 +226,8 @@ export class DungeonPlayer {
         startX: number,
         startY: number,
         dungeonDataManager: DungeonDataManager,
+        /** The scene's logger; this class is built outside an injection context. */
+        private readonly logger: Pick<LoggerService, 'debug'>,
         private animationDriver?: IDungeonAnimationDriver,
         /** The scene's `DebugToolsService.canUseDebugTools()` at build time. */
         private readonly debugTools = false,
@@ -492,7 +495,7 @@ export class DungeonPlayer {
 
         // Ensure cleanup of event listener
         this.destroy$.pipe(take(1)).subscribe(() => {
-            console.log('Destroying player turn off update handler');
+            this.logger.debug('Destroying player turn off update handler');
             this.scene.events.off('update', updateHandler);
         });
     }

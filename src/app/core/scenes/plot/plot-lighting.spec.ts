@@ -363,7 +363,7 @@ describe('plot lighting lifecycle', () => {
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
             followLivePlots: vi.fn(),
             yardSize: () => ({ w: 8, h: 4 }),
-            plotCrashReports: { reportRejection: () => vi.fn() },
+            crashReports: { reportRejection: () => vi.fn() },
         };
         methods.watchYard.call(subject); refresh();
         expect(destroy).toHaveBeenCalledOnce();

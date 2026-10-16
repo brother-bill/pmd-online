@@ -54,6 +54,7 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../lib/items/storage-pools';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 
 /**
  * The dialog's tabs: the two lists it moves items between, and the
@@ -990,6 +991,7 @@ export class StorageDialogComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslateService);
     private readonly dialog = inject(DialogService);
     private readonly injector = inject(Injector);
@@ -1777,7 +1779,7 @@ export class StorageDialogComponent {
                 .join(', ');
             this.notice.set(`${this.notice()} ${this.t('story.grant.arrived', { items })}`.trim());
         } catch (error) {
-            console.error('[Storage] delivering owed items failed', error);
+            this.crashReports.reportRejection('storage/owed-grants')(error);
         }
     }
 

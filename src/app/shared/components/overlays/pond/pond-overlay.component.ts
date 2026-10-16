@@ -41,6 +41,7 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
 import { FullViewComponent } from '../full-view/full-view.component';
 import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../../../features/fishing-3d/lakeside-view.component';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 
 interface LogRow {
     species: string;
@@ -456,6 +457,7 @@ export class PondOverlayComponent {
     private readonly pond = inject(PondOverlayService);
     private readonly dialogs = inject(DialogService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
@@ -648,7 +650,7 @@ export class PondOverlayComponent {
         try {
             this.held.set(await this.fishing.heldForYou());
         } catch (error) {
-            console.error('[Pond] reading held catches failed', error);
+            this.crashReports.reportRejection('pond/held-catches')(error);
         }
     }
 

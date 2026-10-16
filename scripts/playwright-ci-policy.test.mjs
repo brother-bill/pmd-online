@@ -49,6 +49,21 @@ function value(node, ci) {
     assert.fail(`Unsupported policy expression: ${node.getText()}`);
 }
 
+/** The reporter names a `reporter:` entry yields, in order; tuples only. */
+function reporterNames(node, ci) {
+    if (ts.isConditionalExpression(node)) {
+        return reporterNames(value(node.condition, ci) ? node.whenTrue : node.whenFalse, ci);
+    }
+    assert.ok(ts.isArrayLiteralExpression(node), `reporter must be a literal list: ${node.getText()}`);
+    return node.elements.map(entry => {
+        assert.ok(ts.isArrayLiteralExpression(entry), `reporter entry must be a tuple: ${entry.getText()}`);
+        assert.ok(ts.isStringLiteral(entry.elements[0]));
+        return entry.elements[0].text;
+    });
+}
+
+const BUDGET_REPORTER = './reporters/suite-budget.ts';
+
 const main = readConfig('playwright.config.ts');
 const party = readConfig('party-connectivity.config.ts');
 
@@ -109,4 +124,17 @@ test('party probe: keep its own artifacts, parallelism and server inheritance', 
     for (const name of ['trace', 'screenshot', 'video']) {
         assert.equal(value(property(use, name)), 'off');
     }
+});
+
+test('main: the suite budget reporter runs after html, under CI and locally', () => {
+    const reporter = property(main.config, 'reporter');
+    for (const ci of [false, true]) {
+        const names = reporterNames(reporter, ci);
+        assert.equal(names.filter(name => name === BUDGET_REPORTER).length, 1, `ci=${ci}: ${names}`);
+        // html empties its folder in its own onEnd; the timings file goes in after.
+        assert.ok(names.indexOf('html') >= 0, `ci=${ci}: ${names}`);
+        assert.ok(names.indexOf(BUDGET_REPORTER) > names.indexOf('html'), `ci=${ci}: ${names}`);
+    }
+    // A killed CI shard still needs to say which test was running.
+    assert.deepEqual(reporterNames(reporter, true), ['list', 'html', BUDGET_REPORTER]);
 });
