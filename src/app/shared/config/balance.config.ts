@@ -2725,6 +2725,13 @@ export const BALANCE = {
     /** How often the owner re-checks who is standing on their plot. */
     homeVisitHostTickMs: 1500,
     /**
+     * The fastest a host re-reads its friend plots on a `plotDirty` hint
+     * (doc 22 §6.4). A deed holder saves once per commit; the hint is a
+     * peer's word, so a burst of them (or a hostile peer's flood) costs one
+     * `GET /pmd/homes/mine/plots` per window, never one per message.
+     */
+    plotDirtyRefetchMinMs: 2000,
+    /**
      * Publish throttle for `PUT /pmd/homes/mine` — the editor's Done marks
      * dirty, this coalesces the bursts, mirroring SyncService's 5-minute
      * checkpoint window (doc 09 §2). Never a write per placement.

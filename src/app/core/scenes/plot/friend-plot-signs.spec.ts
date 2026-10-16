@@ -38,7 +38,7 @@ function subject(visit: Record<string, unknown> | null = null) {
         roomScene: false,
         arrivedFrom: 'hub',
         terrain: { id: 'forest', water: false, descriptor: { mapJson: 'maps/forest.json' } },
-        editor: { tier: () => 1 },
+        editor: { tier: () => 1, plotView: () => null },
         anchors: {} as Record<string, { x: number; y: number }>,
         plotSigns: new Map(),
         plotRead: null as FriendPlotsRead | null,
@@ -62,7 +62,11 @@ function subject(visit: Record<string, unknown> | null = null) {
         },
         registerLightingArt: vi.fn(),
         storyText: (key: string, params?: Record<string, string>) => (params ? `${key}|${Object.values(params).join('|')}` : key),
-        friendPlots: { plots: vi.fn(async () => read(null)), lot: signal<unknown>(null) },
+        friendPlots: {
+            plots: vi.fn(async () => read(null)),
+            lot: signal<unknown>(null),
+            viewerId: signal<number | null>(null),
+        },
         dialogService: { open: vi.fn(() => ({ closed })) },
         sayLines: vi.fn(async () => undefined),
         placeLeader: vi.fn(),
@@ -220,7 +224,7 @@ describe('friend-plot signs on the plot scene', () => {
             closed.next({ changed: false, enter: true });
             closed.complete();
             await vi.waitFor(() => expect(enterInterior).toHaveBeenCalled());
-            expect(scene.friendPlots.lot()).toEqual({ slot: 2, room: friendLotRoom(2, null), sold: false, operation: 3 });
+            expect(scene.friendPlots.lot()).toEqual({ slot: 2, room: friendLotRoom(2, null), sold: false, operation: 3, edit: null });
         });
 
         it('…and the holder\'s lot once sold', async () => {
@@ -254,6 +258,89 @@ describe('friend-plot signs on the plot scene', () => {
             expect(art.house?.door).toEqual({ x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 });
             scene.friendPlots.lot.set({ slot: 0, room, sold: true, operation: 3 });
             expect((call(scene, 'yardGroundArt', room) as { house: unknown }).house).toBeNull();
+        });
+
+        describe('the decorate gate (doc 22 §6.4)', () => {
+            const enterable = (scene: object) => Object.assign(scene, {
+                enterInterior: vi.fn(async () => undefined), departing: false, player: { face: vi.fn(), sprite: {} },
+            });
+            const edit = (scene: { friendPlots: { lot: () => unknown } }) => (scene.friendPlots.lot() as { edit: unknown }).edit;
+            /** Slot 1 held by `owner`, with or without "May decorate". */
+            const held = (owner: number, mayDecorate: boolean) => {
+                const plots = (read(owner) as Extract<FriendPlotsRead, { ok: true }>).plots
+                    .map(plot => (plot.slot === 1 ? { ...plot, mayDecorate } : plot));
+                return { ok: true as const, plots, viewer: { isFriend: true, canBuy: false, ownedSlot: 1 } };
+            };
+            const host = { kind: 'async', plotKey: 'async:328', teamName: 'Old name', owner: card(328) };
+
+            it('opens on my own deed on a friend\'s road, frozen until the host says yes', async () => {
+                const { scene } = subject(host);
+                enterable(scene);
+                scene.friendPlots.viewerId.set(5);
+                scene.plotRead = held(5, false);
+                await call(scene, 'enterLot', 1);
+                expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: false });
+                scene.plotRead = held(5, true);
+                await call(scene, 'enterLot', 1);
+                expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
+            });
+
+            it('stays shut everywhere else: another holder, an unsold slot, a guest, my own road, a model home', async () => {
+                const someoneElse = subject(host).scene;
+                enterable(someoneElse);
+                someoneElse.friendPlots.viewerId.set(6);
+                someoneElse.plotRead = held(5, true);
+                await call(someoneElse, 'enterLot', 1);
+                expect(edit(someoneElse)).toBeNull();
+                await call(someoneElse, 'enterLot', 0);
+                expect(edit(someoneElse)).toBeNull();
+
+                const guest = subject(host).scene;
+                enterable(guest);
+                guest.plotRead = held(5, true);
+                await call(guest, 'enterLot', 1);
+                expect(edit(guest)).toBeNull();
+
+                // At home every slot is a friend's, even one naming my own id.
+                const home = subject().scene;
+                enterable(home);
+                home.friendPlots.viewerId.set(5);
+                home.plotRead = held(5, true);
+                await call(home, 'enterLot', 1);
+                expect(edit(home)).toBeNull();
+
+                const model = subject({ kind: 'model', plotKey: 'model:bidoof', teamName: 'Team Bidoof' }).scene;
+                enterable(model);
+                model.friendPlots.viewerId.set(5);
+                model.plotRead = held(5, true);
+                await call(model, 'enterLot', 1);
+                expect(edit(model)).toBeNull();
+            });
+
+            it('a live host\'s road comes from its homeSnap: the signs, the gate, and the lot every peer draws', async () => {
+                const plots = held(5, true).plots;
+                const visit = { kind: 'live', plotKey: 'peer-9', teamName: 'Team 9', snapshot: { plots: { host: 328, plots } } };
+                const { scene, labels } = subject(visit);
+                enterable(scene);
+                scene.friendPlots.viewerId.set(5);
+                call(scene, 'onMapRead', map());
+                await call(scene, 'loadFriendPlots');
+                expect(call(scene, 'plotHost')).toEqual({ mine: false, userId: 328, teamName: 'Team 9' });
+                expect(labels[1].text).toBe('story.home.plots.sign.owned|Team 5');
+                // Only for the viewer block — the slots drawn are the snapshot's.
+                expect(scene.friendPlots.plots).toHaveBeenCalledWith(328);
+                await call(scene, 'enterLot', 1);
+                expect(edit(scene)).toEqual({ host: 328, hostName: 'Team 9', slot: 1, mayDecorate: true });
+
+                // The host re-read after a save and re-sent: the lot follows the
+                // snapshot, never the copy the view was entered with.
+                scene.roomScene = true;
+                const crate = { instanceId: 'crate-1', furnitureId: 'crate', x: 2, y: 3, rot: 0, layer: 'object' };
+                const saved = plots.map(plot => (plot.slot === 1 ? { ...plot, placed: [crate], version: 1 } : plot));
+                visit.snapshot = { plots: { host: 328, plots: saved } };
+                expect((call(scene, 'viewRoom') as { placed: unknown[] }).placed).toEqual(friendLotRoom(1, saved[1]).placed);
+                expect((call(scene, 'viewRoom') as { placed: unknown[] }).placed).toHaveLength(1);
+            });
         });
 
         it('coming back out puts the walker at that slot\'s sign and forgets the slot', async () => {

@@ -179,6 +179,23 @@ export interface PartyInviteReplyPayload {
 }
 
 /**
+ * A deed holder saved their friend plot (doc 22 §6.4), told to the live host
+ * it stands beside — party-only, targeted, and never on Zosma's
+ * `WORLD_ACTIONS`. A HINT, not data: it carries no pieces, nobody draws it,
+ * and the host's answer is to re-read its own plots from api-time and send
+ * them in its next `homeSnap`, which is the one thing other peers render.
+ * `version` is what the saver now holds, so a host already at least that
+ * fresh skips the read. The id is inside Trystero's 12-byte cap.
+ */
+export const PLOT_DIRTY_ACTION = 'plotDirty';
+
+export interface PlotDirtyPayload {
+    [key: string]: number;
+    slot: number;
+    version: number;
+}
+
+/**
  * Sparring opener (design doc 25 §6), broadcast runStart-style rather than
  * as a seq-numbered floor event: every seat needs the seed, ruleset and
  * seat order BEFORE the arena floor exists, exactly like a shared-seed run

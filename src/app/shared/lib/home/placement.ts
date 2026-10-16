@@ -283,6 +283,12 @@ export interface PlacementContext {
     /** Editing an existing instance: it does not block or count against itself. */
     movingInstanceId?: string;
     /**
+     * The bucket's cap when it is not the tier's: a friend plot holds
+     * `FRIEND_PLOT_CONFIG.maxPlacedPerPlot` whatever the host's tier is
+     * (doc 22 §6.4). Absent means `slotCap(tier, exterior)`, as always.
+     */
+    cap?: number;
+    /**
      * Cells of this room the GROUND refuses (doc 33 §3, W5a) — `"x,y"` keys.
      *
      * The yard is a square of cells around the door, and a real camp is not a
@@ -380,7 +386,7 @@ export function validatePlacement(
 
     // (6) the tier's slot cap — moving an existing piece does not add one
     const adding = movingInstanceId ? 0 : 1;
-    if (ctx.placedInBucket + adding > slotCap(ctx.tier, exterior)) return no('slots-full');
+    if (ctx.placedInBucket + adding > (ctx.cap ?? slotCap(ctx.tier, exterior))) return no('slots-full');
 
     // (7) the door path. The yard has no door to seal, and only pieces that
     //     STAND on the floor can seal one.

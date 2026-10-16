@@ -16,6 +16,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
+import { PlotLoansService } from '../../../../core/services/home/plot-loans.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -994,6 +995,7 @@ export class StorageDialogComponent {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pointerMedia = inject(PmdPointerMediaService);
+    private readonly loans = inject(PlotLoansService);
     /**
      * The card's big step. The triggers step by it too: the card is a page
      * owner (`appPmdPager`), and while focus is in it, it is the ACTIVE one,
@@ -1353,6 +1355,14 @@ export class StorageDialogComponent {
             parts.push(
                 `${this.t('story.bag.sticky.marker')} ×${cell.stickyQty}`,
             );
+        }
+        // The furniture loan (doc 22 §6.4): a piece standing on a friend's
+        // plot never left this pile, so the count above includes it — and
+        // the line says where it is, rather than letting it look free.
+        if (!cell.locked) {
+            for (const loan of this.loans.hostsFor(cell.itemId)) {
+                parts.push(this.t('story.storage.on-loan', { count: loan.count, team: loan.name }));
+            }
         }
         return parts.join(' · ');
     }

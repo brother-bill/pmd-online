@@ -2995,6 +2995,14 @@
                     "given-up": "Renunciaste a la escritura. La parcela vuelve a estar en venta.",
                     "packed": "Recogido. Todo lo que había en la parcela volvió contigo."
                 },
+                "editor": {
+                    "title": "Tu parcela junto a la casa de {{team}}",
+                    "opened": "Decoras tu parcela junto a la casa de {{team}}. Todo lo que pongas aquí sigue siendo tuyo.",
+                    "frozen": "{{team}} no te ha dado permiso para decorar. Tus muebles se quedan como están, y aún puedes recogerlos.",
+                    "not-yours": "Esta parcela no es tuya para decorarla.",
+                    "conflict": "Tu parcela cambió en otro lugar y eso ya no cabe. Así está ahora.",
+                    "reapplied": "Tu parcela había cambiado en otro lugar. Se guardó sobre la copia más nueva."
+                },
                 "outcome": {
                     "not-friends": "Solo los amigos pueden hacer eso.",
                     "own-home": "No puedes comprar una parcela junto a tu propia casa.",
@@ -4396,6 +4404,7 @@
             "back": "Atrás",
             "slots": "{{count}} huecos",
             "locked": "Bloqueado",
+            "on-loan": "{{count}} prestado(s) en casa de {{team}}",
             "actions-label": "Qué hacer con {{item}}",
             "deposit": "Guardar",
             "deposit-one": "Guardar un {{item}}",

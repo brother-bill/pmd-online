@@ -158,7 +158,10 @@ import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-li
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { ServerClock } from '../../services/clock/server-clock.service';
 import { FriendPlotsService } from '../../services/home/friend-plots.service';
-import type { FriendPlotsRead } from '../../services/home/friend-plots.service';
+import type { FriendPlotsRead, FriendLotView } from '../../services/home/friend-plots.service';
+import { plotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
+import type { PlotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
+import type { FriendPlot, FriendPlotsResponse } from '@singularity/pmd-contracts';
 import { FriendPlotSignDialogComponent } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type {
     FriendPlotHost,
@@ -507,6 +510,18 @@ export class PlotScene extends DistrictScene {
      * the arrival, and coming back out of the host's house is not another.
      */
     private plotArrivalOperation = -1;
+    /**
+     * The server's `viewer` block for a live host's road, once per visit:
+     * the slots themselves come from `homeSnap` (the only thing a peer
+     * draws), but who may buy one is still api-time's to say.
+     */
+    private liveViewer: { operation: number; viewer: FriendPlotsResponse['viewer'] } | null = null;
+    /** Follows a live host's re-sent plots for "May decorate" while a lot view is up. */
+    private plotPermissionWatcher?: EffectRef;
+    /** The last live slot drawn as a lot, so a redraw reuses one room object per copy. */
+    private liveLotMemo: { plot: FriendPlot; room: RoomLayout } | null = null;
+    /** The live host's plots the signs were last stood up from (see `followLivePlots`). */
+    private signedLivePlots: unknown = undefined;
 
     // ─── visiting (T2c) ───
     /** True while the visit dialog / a visit transition owns the scene. */
@@ -1767,6 +1782,7 @@ export class PlotScene extends DistrictScene {
                 if (changed) void this.createStructure().catch(this.plotCrashReports.reportRejection('PlotScene.createStructure'));
                 else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
                 void this.refreshYard().catch(this.plotCrashReports.reportRejection('PlotScene.refreshYard'));
+                this.followLivePlots();
             });
         });
     }
@@ -2356,6 +2372,12 @@ export class PlotScene extends DistrictScene {
     private plotHost(): FriendPlotHost | null {
         const visit = this.visits.visit();
         if (!visit) return { mine: true };
+        // A live host who is signed in sends its road with its house
+        // (`homeSnap.plots`, doc 22 §6.4): the slots are on that account.
+        if (visit.kind === 'live') {
+            const plots = visit.snapshot?.plots;
+            return plots ? { mine: false, userId: plots.host, teamName: visit.teamName } : null;
+        }
         if (visit.kind !== 'async') return null;
         const userId = visit.owner?.userId ?? Number(visit.plotKey.replace(/^async:/, ''));
         if (!Number.isSafeInteger(userId) || userId <= 0) return null;
@@ -2366,11 +2388,58 @@ export class PlotScene extends DistrictScene {
     private async loadFriendPlots(stage?: StagingTicket): Promise<void> {
         const host = this.plotHost();
         const ticket = ++this.plotReadTicket;
-        const read = host ? await this.friendPlots.plots(host.mine ? 'mine' : host.userId) : null;
+        // Once per staging, my deeds too — for the loan (doc 22 §6.4): what
+        // stands on a friend's plot is not free to place at home, and the
+        // list is kept offline for when this read cannot be made.
+        if (stage) void this.friendPlots.refreshDeeds().catch(this.plotCrashReports.reportRejection('PlotScene.refreshDeeds'));
+        const live = this.livePlots();
+        const read = !host ? null
+            : live && !host.mine ? await this.livePlotRead(host.userId, live.plots)
+                : await this.friendPlots.plots(host.mine ? 'mine' : host.userId);
         if (ticket !== this.plotReadTicket || !this.scene.isActive()) return;
         if (stage && !this.stageOwns(stage)) return;
         this.plotRead = read;
         this.drawPlotSigns(host !== null);
+    }
+
+    /** A live host's road as its latest `homeSnap` carried it; undefined on any other visit. */
+    private livePlots() {
+        const visit = this.visits.visit();
+        return visit?.kind === 'live' ? visit.snapshot?.plots : undefined;
+    }
+
+    /**
+     * A live host's slots as its `homeSnap` drew them, with the server's
+     * `viewer` block beside them (read once per visit). Offline, the viewer
+     * is what the slots themselves can say — which slot is mine — and
+     * nobody is offered a purchase the server has not agreed to.
+     */
+    private async livePlotRead(host: number, plots: FriendPlot[]): Promise<FriendPlotsRead> {
+        const operation = this.visits.operation();
+        if (this.liveViewer?.operation !== operation) {
+            const read = await this.friendPlots.plots(host);
+            if (read.ok) this.liveViewer = { operation, viewer: read.viewer };
+        }
+        const me = this.friendPlots.viewerId();
+        const viewer = this.liveViewer?.operation === operation ? this.liveViewer.viewer : {
+            isFriend: false,
+            canBuy: false,
+            ownedSlot: plots.find(plot => plot.owner !== null && plot.owner.userId === me)?.slot ?? null,
+        };
+        return { ok: true, plots, viewer };
+    }
+
+    /**
+     * A live host re-sent its road (a deed holder saved, a sign sold, a
+     * permission changed): the signs follow it. The first copy is the
+     * staging's own read, so only a CHANGE re-stands them.
+     */
+    private followLivePlots(): void {
+        const plots = this.livePlots();
+        const previous = this.signedLivePlots;
+        this.signedLivePlots = plots;
+        if (previous === undefined || previous === plots || this.roomScene) return;
+        void this.loadFriendPlots().catch(this.plotCrashReports.reportRejection('PlotScene.loadFriendPlots'));
     }
 
     /** The slot as last read; null when unsold or unknown. */
@@ -2464,8 +2533,59 @@ export class PlotScene extends DistrictScene {
             room: friendLotRoom(slot, plot),
             sold: !!plot?.owner,
             operation: this.visits.operation(),
+            edit: this.plotEditGate(slot, plot),
         });
         await this.enterInterior();
+    }
+
+    /**
+     * The decorate gate for one slot of the road on screen: the viewer's
+     * own deed (frozen or not), or null — every other slot, the host's own
+     * road, a guest, a model home. MP-1 stays whole around it.
+     */
+    private plotEditGate(slot: number, plot: Pick<FriendPlot, 'owner' | 'mayDecorate'> | null): PlotEditTarget | null {
+        const host = this.plotHost();
+        return plotEditTarget({
+            viewerUserId: this.friendPlots.viewerId(),
+            hostUserId: host && !host.mine ? host.userId : null,
+            hostName: host && !host.mine ? host.teamName : '',
+            slot,
+            plot,
+        });
+    }
+
+    /**
+     * The lot to draw for a slot view: my own deed as the editor holds it
+     * (the working copy, or what my last save left), else a live host's
+     * latest `homeSnap` copy, else the copy the view was entered with.
+     */
+    private lotRoom(lot: FriendLotView): RoomLayout {
+        const mine = this.editor.plotView();
+        if (mine && lot.edit && mine.host === lot.edit.host && mine.slot === lot.slot) return mine.room;
+        const live = this.livePlots()?.plots.find(plot => plot.slot === lot.slot);
+        if (!live) return lot.room;
+        if (this.liveLotMemo?.plot !== live) this.liveLotMemo = { plot: live, room: friendLotRoom(lot.slot, live) };
+        return this.liveLotMemo.room;
+    }
+
+    /**
+     * On a live road, the host's re-sent plots are where "May decorate"
+     * changes arrive: follow them into the editor's door, so a revoke
+     * freezes an open editor and a grant opens the door, without a re-read.
+     */
+    private watchPlotPermission(lot: FriendLotView): void {
+        this.plotPermissionWatcher?.destroy();
+        this.plotPermissionWatcher = undefined;
+        if (!lot.edit || this.visits.visit()?.kind !== 'live') return;
+        this.plotPermissionWatcher = this.sceneEffect(() => {
+            const live = this.livePlots()?.plots.find(plot => plot.slot === lot.slot) ?? null;
+            untracked(() => {
+                if (!live || !this.lotView()) return;
+                const edit = this.plotEditGate(lot.slot, live);
+                this.editor.setPlotTarget(edit);
+                this.editor.setInsideHouse(!!edit?.mayDecorate);
+            });
+        });
     }
 
     /** The slot view this room scene is showing, if it is one. */
@@ -3012,7 +3132,7 @@ export class PlotScene extends DistrictScene {
      */
     private viewRoom(): RoomLayout | undefined {
         const lot = this.lotView();
-        if (lot) return lot.room;
+        if (lot) return this.lotRoom(lot);
         const snapshot = this.visits.snapshot();
         if (snapshot) return snapshot.rooms.find(room => room.id === this.visitedRoomId())
             ?? snapshot.rooms.find(room => room.id !== EXTERIOR_ID);
@@ -3090,7 +3210,15 @@ export class PlotScene extends DistrictScene {
                 frame: () => this.home3dFrame(),
             });
             this.applyRoomEffects();
-            this.editor.setInsideHouse(!!saved && !this.visits.readOnly() && !this.lotView());
+            // The editor's door: my own house, or my own deed's lot with
+            // "May decorate" (doc 22 §6.4) — never anything else on a visit.
+            // `loadForView` cleared any older target; only a lot sets one.
+            const lot = this.lotView();
+            if (lot) {
+                this.editor.setPlotTarget(lot.edit);
+                this.watchPlotPermission(lot);
+            }
+            this.editor.setInsideHouse(!!saved && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             if (saved && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
@@ -3245,6 +3373,8 @@ export class PlotScene extends DistrictScene {
         // resurrect work; the watcher can.
         this.roomWatcher?.destroy();
         this.roomWatcher = undefined;
+        this.plotPermissionWatcher?.destroy();
+        this.plotPermissionWatcher = undefined;
         this.adoptOutdoorLighting(undefined);
         this.detachHome3d?.();
         this.detachHome3d = undefined;
