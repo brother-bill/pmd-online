@@ -327,6 +327,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
             refreshYard: vi.fn(async () => undefined),
             watchYard: vi.fn(),
             createCampScenery: vi.fn(async () => undefined),
+            loadFriendPlots: vi.fn(async () => undefined),
             saySettledLine: vi.fn(async () => undefined),
             time: { addEvent: vi.fn() },
             input: { on: vi.fn(), keyboard: { on: vi.fn() } },
