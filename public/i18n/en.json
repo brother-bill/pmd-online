@@ -5018,6 +5018,12 @@
                 "motionOn": "On",
                 "motionOff": "Off"
             },
+            "language": {
+                "label": "Language",
+                "hint": "Changes the language of the whole game, and is remembered. Takes effect when the game restarts.",
+                "pending": "Restart the game to switch to the new language.",
+                "restart": "Restart now"
+            },
             "controls": {
                 "change": "Change controls…"
             },

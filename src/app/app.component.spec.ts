@@ -18,10 +18,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 
 describe('AppComponent', () => {
-    const mockTranslationService = {
-        init: vi.fn(),
-    };
-
     const mockAssetService = {
         getAssetUrl: vi.fn((path: string) => `/assets/${path}`),
     };
@@ -31,10 +27,9 @@ describe('AppComponent', () => {
             imports: [AppComponent, RouterModule.forRoot([])],
             providers: [
                 { provide: AuthFlowHostService, useValue: { installHost: vi.fn() } },
-                {
-                    provide: TranslationService,
-                    useValue: mockTranslationService,
-                },
+                // The packs are initialised before bootstrap (provideGameLanguage),
+                // not by the component; the test API still injects the service.
+                { provide: TranslationService, useValue: {} },
                 {
                     provide: AssetService,
                     useValue: mockAssetService,
@@ -48,7 +43,6 @@ describe('AppComponent', () => {
         fixture.detectChanges();
         const app = fixture.componentInstance;
         expect(app).toBeTruthy();
-        expect(mockTranslationService.init).toHaveBeenCalled();
     });
 
     it(`should have as title 'pmd-online'`, () => {

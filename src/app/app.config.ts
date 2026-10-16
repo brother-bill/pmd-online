@@ -14,6 +14,7 @@ import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shared/providers/pmd-sound-fx.provider';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
+import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 
@@ -35,6 +36,9 @@ export const appConfig: ApplicationConfig = {
         // are fetched under the deploy's build stamp (a cached en.json from
         // the previous deploy rendered new keys raw — playtest 2026-09-27).
         provideBuildStampedTranslations(),
+        // en/es/ja, in the language saved in Settings (else the browser's),
+        // and bootstrap waits for that pack as it does for English.
+        provideGameLanguage(),
         // <html lang> follows the active pack: the dialog heading's
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),

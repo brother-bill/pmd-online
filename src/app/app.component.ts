@@ -3,7 +3,6 @@ import { InputDeviceService } from './core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
-import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
 import { TestApiService } from './core/services/test-api/test-api.service';
 import { HomeVisitStore } from './core/services/home/home-visit.store';
@@ -22,7 +21,6 @@ import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
-    private trans = inject(TranslationService);
     private assetService = inject(AssetService);
     private testApi = inject(TestApiService);
     private homeVisits = inject(HomeVisitStore);
@@ -35,7 +33,9 @@ export class AppComponent {
 
     constructor() {
         inject(InputDeviceService).start();
-        this.trans.init();
+        // The language packs are initialised before bootstrap, by
+        // provideGameLanguage (app.config.ts), so the first frame is
+        // already in the player's language.
         inject(AuthFlowHostService).installHost();
         // Dev-only e2e hook (doc 11 §1); no-op in production builds
         this.testApi.install();
