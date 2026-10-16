@@ -12,7 +12,6 @@ import {
     restaurantRecordOf,
     settleDay,
     starGrantItem,
-    unlockedBlueprints,
     unlockedDishes,
 } from './restaurant-records';
 import type { PmdRestaurantRecord, RestaurantDayOutcome } from './restaurant-records';
@@ -166,11 +165,10 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(restaurantRecordOf({ v: 1, cafeName: 7 })).not.toHaveProperty('cafeName');
     });
 
-    it('unlocks dishes and layouts by café level', () => {
+    it('unlocks dishes by café level', () => {
         const fresh = emptyRestaurantRecord();
         expect(unlockedDishes(fresh)).toContain('apple_slices');
         expect(unlockedDishes(fresh)).not.toContain('wonder_parfait');
-        expect(unlockedBlueprints(fresh)).toContain('diner');
         expect(unlockedDishes({ ...fresh, dishes: ['wonder_parfait'] })).toContain('wonder_parfait');
     });
 });

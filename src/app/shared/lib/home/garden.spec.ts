@@ -14,7 +14,6 @@ import {
     dryDays,
     emptyGardenRecord,
     flowerLook,
-    flowersIn,
     flowersTouch,
     gardenDayKey,
     harvestCrop,
@@ -967,7 +966,6 @@ describe('crop beds (doc 58 §4.2, item 4)', () => {
         expect(result.events).toEqual([]);
         expect(result.room.placed.map(item => item.instanceId)).toEqual(beds.map(item => item.instanceId));
         expect(result.room.placed.every(item => item.furnitureId === BED)).toBe(true);
-        expect(flowersIn(result.room)).toEqual([]);
     });
 
     it('harvests a ripe bed for one Reviver Seed and replants it as a seed', () => {

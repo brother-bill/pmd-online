@@ -50,14 +50,6 @@ export function enqueue<W extends QueuedRegistryWrite<unknown>>(
     return [...queue.filter(q => q.idempotencyKey !== write.idempotencyKey), write];
 }
 
-/** Remove a write the server accepted (or permanently rejected). */
-export function dequeue<W extends QueuedRegistryWrite<unknown>>(
-    queue: readonly W[],
-    idempotencyKey: string,
-): W[] {
-    return queue.filter(q => q.idempotencyKey !== idempotencyKey);
-}
-
 /** Remove several at once — one write per drained batch. */
 export function dequeueAll<W extends QueuedRegistryWrite<unknown>>(
     queue: readonly W[],

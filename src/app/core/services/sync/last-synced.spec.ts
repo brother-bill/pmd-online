@@ -1,6 +1,5 @@
 import {
     LAST_SYNCED_KEY,
-    clearLastSynced,
     readLastSynced,
     stampForUser,
     writeLastSynced,
@@ -14,8 +13,6 @@ describe('the last-synced stamp (doc 09 §2)', () => {
             contentHash: 'abc',
             userId: 7,
         });
-        clearLastSynced();
-        expect(readLastSynced()).toBeNull();
     });
 
     it('reads a damaged or half-written value as "never synced"', () => {

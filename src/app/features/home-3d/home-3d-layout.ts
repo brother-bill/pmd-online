@@ -158,13 +158,6 @@ export interface Home3dShell {
     readonly span: number;
 }
 
-export interface Home3dResidentSpot {
-    readonly species: string;
-    readonly shiny: boolean;
-    readonly x: number;
-    readonly z: number;
-}
-
 export function homeGrid(room: Pick<RoomLayout, 'w' | 'h'>): WorldGrid {
     return { w: room.w, h: room.h, cellWorld: HOME_3D.cellWorld };
 }
@@ -559,18 +552,6 @@ export function home3dBoxFaces(box: Home3dBox): Home3dBoxFace[] {
             shade: normal.x > 0.5 ? HOME_3D.boxShade : 1,
             normal,
         };
-    });
-}
-
-/** A resident stands on the centre of its cell, as the 2D room's do. */
-export function home3dResidentSpots(
-    room: Pick<RoomLayout, 'w' | 'h'>,
-    residents: readonly { species: string; shiny: boolean; x: number; y: number }[],
-): Home3dResidentSpot[] {
-    const grid = homeGrid(room);
-    return residents.map(resident => {
-        const at = gridToWorld(grid, resident.x + 0.5, resident.y + 0.5);
-        return { species: resident.species, shiny: resident.shiny, x: at.x, z: at.z };
     });
 }
 

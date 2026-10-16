@@ -1,6 +1,5 @@
 // core/services/dungeon-loader.service.ts
 import { Injectable, inject } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
 import { AssetService } from '../../../../core/services/asset.service';
 import type Phaser from 'phaser';
 import { SceneLoadCancelled, SceneLoadVisit } from '../scene-load-visit';
@@ -25,7 +24,6 @@ export class DungeonLoaderService {
         visit: SceneLoadVisit;
         result: Promise<LoadedDungeon | undefined>;
     }>();
-    private state$ = new BehaviorSubject<Map<string, LoadedDungeon>>(new Map());
 
     // Use these helpers everywhere so keys never collide
     atlasKey(mapName: string) {
@@ -35,9 +33,6 @@ export class DungeonLoaderService {
         return `dungeon:tiles:${mapName}`;
     }
 
-    getState$() {
-        return this.state$.asObservable();
-    }
     get(mapName: string) {
         return this.loaded.get(mapName);
     }
@@ -119,10 +114,7 @@ export class DungeonLoaderService {
         } catch (error) {
             if (error instanceof SceneLoadCancelled) {
                 // Cancellation is retryable; do not poison the room's swatch cache.
-                if (this.loaded.get(mapName) === entry) {
-                    this.loaded.delete(mapName);
-                    this.state$.next(new Map(this.loaded));
-                }
+                if (this.loaded.get(mapName) === entry) this.loaded.delete(mapName);
             } else publish('error', String(error));
             return undefined;
         } finally {
@@ -145,7 +137,6 @@ export class DungeonLoaderService {
         }
 
         this.loaded.delete(mapName);
-        this.state$.next(new Map(this.loaded));
     }
 
     unloadAllExcept(scene: Phaser.Scene, keep: string) {
@@ -163,7 +154,6 @@ export class DungeonLoaderService {
         };
         const next = { ...prev, ...patch };
         this.loaded.set(mapName, next);
-        this.state$.next(new Map(this.loaded));
         return next;
     }
 }

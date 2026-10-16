@@ -1,5 +1,5 @@
 import type { AheadBook, SeenBook } from './intent-seen';
-import { isDuplicate, prune, reanchor, record, seenOf } from './intent-seen';
+import { prune, record, seenOf } from './intent-seen';
 
 /**
  * Doc 39 §2.4's watermark maths, built for the café's `ck*` channel
@@ -18,10 +18,9 @@ describe('intent-seen', () => {
         }
         expect(seenOf(book.seen, 'aaa')).toBe(3);
         for (const seq of [1, 2, 3]) {
-            expect(isDuplicate(book.seen, 'aaa', seq)).toBe(true);
             expect(record(book.seen, book.ahead, 'aaa', seq)).toMatchObject({ verdict: 'duplicate', ready: [] });
         }
-        expect(isDuplicate(book.seen, 'aaa', 4)).toBe(false);
+        expect(record(book.seen, book.ahead, 'aaa', 4)).toMatchObject({ verdict: 'next', ready: [4] });
     });
 
     it('buffers what arrives early and releases it in order once the gap fills', () => {
@@ -79,11 +78,8 @@ describe('intent-seen', () => {
         expect(ahead).toEqual({ x: [3] });
     });
 
-    it('prunes a departed sender, and re-anchors a returning one above the host\'s memory', () => {
+    it('prunes a departed sender', () => {
         const pruned = prune({ x: 4, y: 2 }, { x: [6] }, 'x');
         expect(pruned).toEqual({ seen: { y: 2 }, ahead: {} });
-        expect(reanchor(1, { me: 12 }, 'me')).toBe(12);
-        expect(reanchor(20, { me: 12 }, 'me')).toBe(20);
-        expect(reanchor(3, {}, 'me')).toBe(3);
     });
 });

@@ -9,14 +9,12 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne } from './terrain-traversal';
-import { TRAP_DEFS, TrapType, trapDef, trapDisplayName } from '../../../config/trap-table';
+import { TrapType, trapDef, trapDisplayName } from '../../../config/trap-table';
 
 // The enum moved to the trap table (doc 30 §1.2) — it is the table's key, and
 // the table is the one place a trap is declared. Re-exported here because
 // "TrapType from the tile handler" is how the turn system already imports it.
 export { TrapType };
-
-export const TRAP_POOL: TrapType[] = TRAP_DEFS.map(def => def.type);
 
 export interface TileInteractionResult {
     type:
