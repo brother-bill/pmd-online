@@ -117,7 +117,7 @@ function fakeRecords(tickets = 2) {
 function fakeBetting() {
     const pool = signal<{ id: string; host: string; phase: string } | null>(null);
     const active = signal(false);
-    return { pool, active, lock: vi.fn(() => 'pool'), cancel: vi.fn() };
+    return { pool, active, lock: vi.fn((): string | null => 'pool'), cancel: vi.fn() };
 }
 
 interface Client {
@@ -450,6 +450,98 @@ describe('Spar lobby delivery (doc 39 §2.11) — a transport that drops the fir
         expect(c['a'].dojo.blockReason()).toBeNull();
         expect(await c['a'].dojo.start(2)).toBeNull();
         expect(c['a'].records.spendDojoTickets).toHaveBeenCalledOnce();
+    });
+});
+
+describe('a spent ticket always comes back (doc 62 §10.6 lane 0)', () => {
+    it('a betting lock that fails after the spend refunds exactly once and sends nothing', async () => {
+        const { net, c } = party(['a', 'b']);
+        await seatAndReady({ c }, ['a', 'b']);
+        c['a'].betting.pool.set({ id: 'pool', host: 'a', phase: 'open' });
+        c['a'].betting.active.set(true);
+        c['a'].betting.lock.mockReturnValueOnce(null);
+
+        expect(await c['a'].dojo.start(11)).toBeNull();
+        await settle(GIVE_UP_MS);
+
+        expect(c['a'].records.spendDojoTickets).toHaveBeenCalledOnce();
+        expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+        expect(c['a'].records.balance).toBe(2);
+        expect(c['a'].dojo.ticketsLeft()).toBe(2);
+        expect(net.sent('start')).toEqual([]);
+        expect(net.sent('abort')).toEqual([]);
+        // No pool was locked, so there is none to void; nothing was built either.
+        expect(c['a'].betting.cancel).not.toHaveBeenCalled();
+        expect(c['a'].dojo.abortedStart()).toBeNull();
+        expect(c['a'].dojo.pendingStart()).toBeNull();
+    });
+
+    it('leaving the party with a start in flight refunds it, voids its pool and tells nobody', async () => {
+        const { net, c } = party(['a', 'b']);
+        await seatAndReady({ c }, ['a', 'b']);
+        c['a'].betting.pool.set({ id: 'pool', host: 'a', phase: 'open' });
+        c['a'].betting.active.set(true);
+        net.drop = packet => packet.action === 'dojoStart';
+        expect(await c['a'].dojo.start(5)).not.toBeNull();
+        expect(c['a'].records.balance).toBe(1);
+
+        c['a'].session.onSparLobbyPeer?.('a', false);
+        await settle(GIVE_UP_MS);
+
+        expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+        expect(c['a'].records.balance).toBe(2);
+        expect(c['a'].dojo.ticketsLeft()).toBe(2);
+        expect(c['a'].betting.cancel).toHaveBeenCalledOnce();
+        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 5 });
+        expect(c['a'].dojo.pendingStart()).toBeNull();
+        expect(net.sent('abort')).toEqual([]);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('leaving while the spend is still awaiting refunds once it resolves, and sends nothing', async () => {
+        const { net, c } = party(['a', 'b']);
+        await seatAndReady({ c }, ['a', 'b']);
+        const spend = c['a'].records.spendDojoTickets.getMockImplementation()!;
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => (release = resolve));
+        c['a'].records.spendDojoTickets.mockImplementationOnce(async () => {
+            await gate;
+            return spend();
+        });
+
+        const started = c['a'].dojo.start(6);
+        c['a'].session.onSparLobbyPeer?.('a', false);
+        await settle();
+        expect(c['a'].records.refundDojoTickets).not.toHaveBeenCalled();
+
+        release();
+        expect(await started).toBeNull();
+        await settle(GIVE_UP_MS);
+
+        expect(c['a'].records.spendDojoTickets).toHaveBeenCalledOnce();
+        expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+        expect(c['a'].records.balance).toBe(2);
+        expect(c['a'].dojo.ticketsLeft()).toBe(2);
+        expect(net.sent('start')).toEqual([]);
+        expect(net.sent('abort')).toEqual([]);
+        expect(c['a'].dojo.abortedStart()).toBeNull();
+        expect(c['a'].dojo.pendingStart()).toBeNull();
+    });
+
+    it('an unacked abort refunds exactly once, even when we leave the party afterwards', async () => {
+        const { net, c } = party(['a', 'b']);
+        await seatAndReady({ c }, ['a', 'b']);
+        net.drop = packet => packet.action === 'dojoStart';
+        expect(await c['a'].dojo.start(8)).not.toBeNull();
+        await settle(GIVE_UP_MS);
+        expect(c['a'].dojo.abortedStart()).toEqual({ seed: 8 });
+        expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+
+        c['a'].session.onSparLobbyPeer?.('a', false);
+        await settle(GIVE_UP_MS);
+
+        expect(c['a'].records.refundDojoTickets).toHaveBeenCalledOnce();
+        expect(c['a'].records.balance).toBe(2);
     });
 });
 
