@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import type { Page, Route } from '@playwright/test';
 import {
     PendingRescueThanksResponseSchema,
@@ -8,6 +7,7 @@ import {
     SendRescueThanksRequestSchema,
 } from '@singularity/pmd-contracts';
 import type { RescueThanks } from '@singularity/pmd-contracts';
+import { test, expect } from '../helpers/fixtures';
 import { assetsReachable, openApp, playFromMenu } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
 
