@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { setGameplayRng } from '../../../shared/lib/dungeon/rng';
 import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';
 import { drawMewQuestions, MEW_GIFT, MEW_QUESTIONS, mewQuestionKey, playMewIntro } from './mew-encounter';
 
@@ -60,6 +61,30 @@ describe('Mew first-visit party quiz', () => {
         expect(h.lines.slice(-2)).toEqual(['story.act1.mew.wrong', 'story.act1.mew.taunt']);
         expect(h.stripeWipe).toHaveBeenCalledOnce();
         expect(h.passWithoutFight).not.toHaveBeenCalled();
+    });
+    // The browser walks the passing branch (e2e boss-encounters). A failing
+    // reply there is a real vote, so every wrong option counts, not only the
+    // tie-break the harness above returns.
+    it.each([1, 2, 3])('every wrong reply at q%s ends the quiz on the fight whiteout', async at => {
+        const question = drawMewQuestions(42)[at - 1];
+        for (const wrong of question.optionKeys.filter(option => option !== question.correctKey)) {
+            const h = harness('quiz');
+            h.partyChoice.mockImplementation(async (choice: BossPartyChoice) => {
+                if (choice.step === 'offer') return 'story.act1.mew.offer.quiz';
+                const asked = drawMewQuestions(42)[Number(choice.step.slice(1)) - 1];
+                return mewQuestionKey(`${asked.id}.${choice.step === `q${at}` ? wrong : asked.correctKey}`);
+            });
+            await playMewIntro(h.ctx);
+            expect(h.partyChoice.mock.calls.map(([choice]) => choice.step)).toEqual(
+                ['offer', 'q1', 'q2', 'q3'].slice(0, at + 1));
+            expect(h.lines.slice(-2)).toEqual(['story.act1.mew.wrong', 'story.act1.mew.taunt']);
+            expect(h.passWithoutFight).not.toHaveBeenCalled();
+            expect(h.ctx.music.play).toHaveBeenLastCalledWith(BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
+            expect(h.stripeWipe).toHaveBeenCalledOnce();
+            expect(h.ctx.director.fadeToWhite).toHaveBeenLastCalledWith(450);
+            expect(h.ctx.director.clearStripes).toHaveBeenCalledOnce();
+            expect(h.destroy).toHaveBeenCalledOnce();
+        }
     });
     it('passes with one Reviver Seed only after all three correct answers', async () => {
         const h = harness();
