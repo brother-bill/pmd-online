@@ -17,6 +17,12 @@ import { DANGER_RANGE_TILES } from '../../../shared/lib/multiplayer/floor-state'
 import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
 import { applyCombatSheet } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
+import {
+    buildSealedFighter,
+    sealCombatSheet,
+    sealPresence,
+} from '../../../shared/lib/dungeon/turn-system/sealed-fighter';
+import type { SealDeclaration } from '../../../shared/lib/multiplayer/dojo-seal';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
@@ -266,6 +272,7 @@ import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul
 import { SyncService } from '../../services/sync/sync.service';
 import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
+import { DojoSessionService } from '../../services/party/dojo-session.service';
 import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-sync.service';
@@ -564,6 +571,8 @@ export class DungeonScene extends BaseScene {
     private readonly crafting = inject(CraftingService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
+    /** The fighters a spar's start froze (`sealedSeat`, doc 62 §10.6 lane 6). */
+    private readonly dojo = inject(DojoSessionService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly partyVote = inject(PartyVoteService);
     private readonly db = inject(DatabaseService);
@@ -2393,8 +2402,19 @@ export class DungeonScene extends BaseScene {
                 this.peerMirrors.delete(peer.peerId);
                 mirror = undefined;
             }
+            // An arena seat fights as the declaration its start froze, never
+            // as presence describes it, and a seat with none is not fought.
+            const sealed = this.sealedSeat(peer.peerId);
+            if (sealed === null) {
+                if (mirror) {
+                    this.entityGrid.remove(mirror);
+                    this.peerMirrors.delete(peer.peerId);
+                }
+                continue;
+            }
             if (
                 mirror &&
+                !sealed &&
                 mirror.speciesName !== peer.species &&
                 this.knownSpecies(peer.species)
             ) {
@@ -2407,13 +2427,15 @@ export class DungeonScene extends BaseScene {
             if (!mirror) {
                 // Never displace whoever holds the tile — retry next tick
                 if (this.entityGrid.getAt(to)) continue;
-                mirror = new RemotePeerEntity(peer.peerId, peer.species, peer.level ?? 5, to);
+                mirror = sealed
+                    ? buildSealedFighter(peer.peerId, sealed, this.sealedFighterCap(), to)
+                    : new RemotePeerEntity(peer.peerId, peer.species, peer.level ?? 5, to);
                 this.entityGrid.add(mirror);
                 this.peerMirrors.set(peer.peerId, mirror);
             } else if (mirror.position.x !== to.x || mirror.position.y !== to.y) {
                 this.reconcileCommittedPeerPosition(peer.peerId, to);
             }
-            applyPeerPresenceToMirror(mirror, peer);
+            applyPeerPresenceToMirror(mirror, sealed ? sealPresence(peer, sealed, this.sealedFighterCap()) : peer);
             // Sparring (doc 25 §4): point the mirror at its seat. Re-applied
             // on every presence tick alongside the stats, so a mirror rebuilt
             // mid-match (species arriving late) never comes back friendly.
@@ -3679,12 +3701,13 @@ export class DungeonScene extends BaseScene {
                 const at = this.floorSync.peerSharedPos(from);
                 const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
                 if (!at || !this.turnEngine || !this.floorSync.hostResolvesCombat()) return 'sheet';
-                const sheet = intent.sheet ?? (source ? combatSheetOf(source) : undefined);
+                const sent = intent.sheet ?? (source ? combatSheetOf(source) : undefined);
+                const sheet = sent && this.foldablePeerSheet(from, sent);
                 const species = sheet?.species ?? source?.speciesName;
                 if (!sheet || !this.knownSpecies(species)) return 'sheet';
                 // A detached body prevents a host's self effect being applied
                 // once by resolution and again when its itemUsed comes back.
-                const mirror = new RemotePeerEntity(from, species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+                const mirror = this.detachedPeerBody(from, species!, sheet, at);
                 applyCombatSheet(mirror, sheet, this.runLevelCap());
                 mirror.direction = source?.direction ?? 'down';
                 return this.turnEngine.resolvePartyItemUse(mirror, intent.itemKey,
@@ -8101,6 +8124,7 @@ export class DungeonScene extends BaseScene {
                 runCap: this.runLevelCap(),
                 sharedPos: peerId => this.floorSync.peerSharedPos(peerId),
                 mirrorAt: (peerId, at, sheet) => this.strikeMirror(peerId, at, sheet),
+                sealSheet: (peerId, sheet) => this.foldablePeerSheet(peerId, sheet),
                 bystanders: peerId => [
                     ...(this.playerAdapter ? [this.playerAdapter] : []),
                     ...[...this.peerMirrors].filter(([id]) => id !== peerId).map(([, mirror]) => mirror),
@@ -8170,7 +8194,7 @@ export class DungeonScene extends BaseScene {
             this.peerMirrors.delete(peerId);
         }
         if (!this.knownSpecies(sheet.species) || grid.getAt(at)) return undefined;
-        const built = new RemotePeerEntity(peerId, sheet.species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+        const built = this.detachedPeerBody(peerId, sheet.species!, sheet, at);
         grid.add(built);
         this.peerMirrors.set(peerId, built);
         return built;
@@ -8190,6 +8214,57 @@ export class DungeonScene extends BaseScene {
                 hostFirstClear: this.run.hostFirstClear(),
             }) ?? undefined
         );
+    }
+
+    /**
+     * The fighter an arena SEAT fights as (doc 62 §10.6 lane 6): the
+     * declaration its seal verified, frozen when the start was sent or
+     * entered (`DojoSessionService.frozenFighters`). `undefined` for anybody
+     * who is not a seat of this spar (co-op, solo, a spectator), so nothing
+     * about them changes; `null` for a seat the start froze nobody for,
+     * which is not fought (unreachable: such a start never reaches the mat).
+     */
+    private sealedSeat(peerId: string): SealDeclaration | null | undefined {
+        const spar = this.run.sparring();
+        if (!spar?.seats.includes(peerId)) return undefined;
+        return this.dojo.frozenFighters(spar.seed)?.[peerId] ?? null;
+    }
+
+    /** A sealed fighter's level ceiling: the ruleset's level sync, and the run's cap. */
+    private sealedFighterCap(): number | undefined {
+        const caps = [this.run.dojoLevelCap(), this.runLevelCap()].filter(
+            (cap): cap is number => cap !== null && cap !== undefined,
+        );
+        return caps.length > 0 ? Math.min(...caps) : undefined;
+    }
+
+    /**
+     * The sheet a teammate's body may fold (`applyCombatSheet`): as sent off
+     * an arena; sealed to the declaration for an arena seat
+     * (`sealCombatSheet`), so a sheet never exceeds it; null for a seat with
+     * no frozen fighter.
+     */
+    private foldablePeerSheet(peerId: string, sheet: CombatSheet): CombatSheet | null {
+        const sealed = this.sealedSeat(peerId);
+        if (sealed === undefined) return sheet;
+        return sealed && sealCombatSheet(sheet, sealed, this.sealedFighterCap());
+    }
+
+    /**
+     * A teammate's body before its sheet folds on: an arena seat's from its
+     * declaration (`buildSealedFighter`), anybody else's from the sheet's
+     * species and level.
+     */
+    private detachedPeerBody(
+        peerId: string,
+        species: string,
+        sheet: CombatSheet,
+        at: GridPosition,
+    ): RemotePeerEntity {
+        const sealed = this.sealedSeat(peerId);
+        return sealed
+            ? buildSealedFighter(peerId, sealed, this.sealedFighterCap(), at)
+            : new RemotePeerEntity(peerId, species, sheet.level ?? BALANCE.starterLevel, { ...at });
     }
 
     /**
@@ -8535,13 +8610,13 @@ export class DungeonScene extends BaseScene {
         intent: Extract<FloorIntent, { kind: 'throwItem' }>,
     ): HostThrowOutcome | StrikeRefusal {
         const engine = this.turnEngine;
-        const sheet = intent.sheet;
+        const sheet = intent.sheet && this.foldablePeerSheet(from, intent.sheet);
         const at = this.floorSync.peerSharedPos(from);
         if (!engine || !sheet || !at || !this.floorSync.hostResolvesCombat()) return 'sheet';
         const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
         const species = sheet.species ?? source?.speciesName;
         if (!this.knownSpecies(species) || !getPMDSpecies(species!)) return 'sheet';
-        const mirror = new RemotePeerEntity(from, species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+        const mirror = this.detachedPeerBody(from, species!, sheet, at);
         const fold = applyCombatSheet(mirror, sheet, this.runLevelCap());
         if (fold.clamped) {
             mplog('host', `throw #${seq} from ${sid(from)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`);
