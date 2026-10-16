@@ -13,7 +13,6 @@ import {
     addCafeCosmetic,
     awardMilestones,
     cafeStyle,
-    earnedAccessories,
     milestoneFactsOf,
     wearCafeCosmetic,
 } from './restaurant-rewards';
@@ -79,7 +78,7 @@ describe('restaurant rewards (doc 45 §16.4)', () => {
             'complete_remix',
         ]);
         expect(awardMilestones(reload(first.record), done).earned).toEqual([]);
-        expect(earnedAccessories(first.record)).toEqual(['chef-toque', 'bow-tie', 'party-hat', 'golden-toque', 'top-hat']);
+        expect(first.earned.flatMap(m => [...m.accessories])).toEqual(['chef-toque', 'bow-tie', 'party-hat', 'golden-toque', 'top-hat']);
     });
 
     it('does not count the lost day as survived', () => {

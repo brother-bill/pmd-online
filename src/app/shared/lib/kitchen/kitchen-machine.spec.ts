@@ -5,7 +5,6 @@ import { gameplayRng, seedGameplayRng, withSeededRng } from '../dungeon/rng';
 import { KitchenBot } from './kitchen-bot';
 import type { KitchenItem, KitchenSetup, KitchenState } from './kitchen-machine';
 import {
-    chefPay,
     gridOf,
     initKitchen,
     kitchenHash,
@@ -850,13 +849,6 @@ describe('kitchen machine — score, stars and pay (§7.2, D2)', () => {
         relaxed.score.takings = 99_999;
         relaxed.score.served = 12;
         expect(starsFor(relaxed)).toBe(2);
-    });
-
-    it('splits the takings with a party bonus, halved past the day\'s full-pay services', () => {
-        expect(chefPay(550, 1, 0)).toBe(550);
-        expect(chefPay(1000, 2, 0)).toBe(600);
-        expect(chefPay(1500, 4, 0)).toBe(544);
-        expect(chefPay(1000, 2, R.fullPayServicesPerDay)).toBe(300);
     });
 
     it('pays the daily special ×1.5', () => {

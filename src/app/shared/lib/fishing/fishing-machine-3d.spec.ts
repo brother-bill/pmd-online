@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BALANCE } from '../../config/balance.config';
-import { drawsPerCast3d, FishingMachine3d, fishingMachine3dConfig } from './fishing-machine-3d';
+import { FishingMachine3d, fishingMachine3dConfig } from './fishing-machine-3d';
 
 describe('FishingMachine3d single-strike flow', () => {
     afterEach(() => vi.restoreAllMocks());
@@ -10,7 +10,6 @@ describe('FishingMachine3d single-strike flow', () => {
         const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
         const config = fishingMachine3dConfig();
         const machine = new FishingMachine3d(config, 1_000);
-        expect(drawsPerCast3d(config)).toBe(1);
         expect(random).toHaveBeenCalledTimes(1);
         expect(machine.tick(1_000 + config.waitMinMs - 1)).toBe('wait');
         expect(machine.tick(1_000 + config.waitMaxMs)).toBe('bite');

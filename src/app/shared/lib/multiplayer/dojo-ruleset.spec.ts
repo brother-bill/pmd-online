@@ -3,7 +3,6 @@ import {
     DOJO_DEFAULT_RULESET,
     DOJO_UNRESTRICTED_RULESET,
     normalizeRuleset,
-    seatCountValid,
     seatRangeForMode,
     teamIdAt,
     teamLetter,
@@ -16,7 +15,6 @@ import {
     decideByTurnLimit,
     initialMatchState,
     liveTeams,
-    nextGame,
     orderHitsBySpeed,
     seriesComplete,
     seriesWinner,
@@ -106,13 +104,6 @@ describe('dojo rulesets (doc 25 §6)', () => {
         expect(seatRangeForMode('1v1')).toEqual({ min: 2, max: 2 });
         expect(seatRangeForMode('2v2')).toEqual({ min: 4, max: 4 });
         expect(seatRangeForMode('ffa')).toEqual({ min: 2, max: BALANCE.dojoMaxSeats });
-        expect(seatCountValid([A, B], '1v1')).toBe(true);
-        expect(seatCountValid([A], '1v1')).toBe(false);
-        expect(seatCountValid([A, B, C], '1v1')).toBe(false);
-        expect(seatCountValid([A, B, C, D], '2v2')).toBe(true);
-        expect(seatCountValid([A, B, C], 'ffa')).toBe(true);
-        // A hole in the seat list is never startable
-        expect(seatCountValid([A, ''], '1v1')).toBe(false);
     });
 
     it('teams derive from seat ORDER alone, so every client agrees', () => {
@@ -224,19 +215,13 @@ describe('dojo match outcomes (doc 25 §6)', () => {
         expect(turnLimitReached({ ...match1v1({ turnLimit: 0 }) }, 9999)).toBe(false);
     });
 
-    it('series: a best-of resolves, and a rematch keeps the tally', () => {
+    it('series: a best-of resolves', () => {
         const base = match1v1({ bestOf: 3 });
         const oneNil = { ...base, wins: { a: 1 }, result: { winnerTeam: 'a', reason: 'ko' as const } };
         expect(seriesWinner(oneNil)).toBeNull();
         expect(seriesComplete(oneNil)).toBe(false);
 
-        const rolled = nextGame(oneNil, 12);
-        expect(rolled.game).toBe(2);
-        expect(rolled.startRound).toBe(12);
-        expect(rolled.result).toBeUndefined();
-        expect(rolled.wins).toEqual({ a: 1 });
-
-        const twoNil = { ...rolled, wins: { a: 2 }, result: { winnerTeam: 'a', reason: 'ko' as const } };
+        const twoNil = { ...oneNil, game: 2, wins: { a: 2 } };
         expect(seriesWinner(twoNil)).toBe('a');
         expect(seriesComplete(twoNil)).toBe(true);
     });

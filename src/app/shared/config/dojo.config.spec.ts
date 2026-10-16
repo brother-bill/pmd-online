@@ -4,13 +4,11 @@ import {
     DOJO_ID,
     DOJO_RULESETS,
     DOJO_TRAP_POOL,
-    beltRank,
     dojoBoutUnlocked,
     dojoDungeonDef,
     dojoHeadCount,
     getDojoBout,
     getDojoRuleset,
-    highestBelt,
 } from './dojo.config';
 import { DEFAULT_TRAP_TYPES } from '../lib/dungeon/dungeon-state';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
@@ -31,14 +29,6 @@ describe('dojo config (Marowak Dojo)', () => {
         expect(dojoBoutUnlocked(gang, [])).toBe(false);
         expect(dojoBoutUnlocked(gang, ['white'])).toBe(true);
         expect(dojoBoutUnlocked(DOJO_BOUTS[0], [])).toBe(true);
-    });
-
-    it('ranks belts by ladder position, not insertion order', () => {
-        expect(beltRank('white')).toBe(0);
-        expect(beltRank('black')).toBe(DOJO_BELTS.length - 1);
-        expect(highestBelt([])).toBeNull();
-        expect(highestBelt(['yellow', 'white'])).toBe('yellow');
-        expect(highestBelt(['black', 'white'])).toBe('black');
     });
 
     it('every ruleset a bout names exists, with a sane level cap', () => {

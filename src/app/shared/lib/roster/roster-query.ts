@@ -117,11 +117,6 @@ export function activeFilterCount(
     ).length;
 }
 
-/** True when nothing is narrowed — lets callers skip the filter work. */
-export function isUnfiltered(filters: RosterFilters): boolean {
-    return activeFilterCount(filters) === 0;
-}
-
 /** An entry's origin, with the honest answer for entries that lack one. */
 export function originOf(entry: PmdRosterEntry): RosterOrigin {
     return entry.origin ?? 'unfiled';

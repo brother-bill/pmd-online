@@ -71,14 +71,6 @@ export class ProgressionService {
         return this._state().dungeons.has(dungeonId);
     }
 
-    isRegionOpen(regionId: string): boolean {
-        return this._state().regions.has(regionId);
-    }
-
-    isThreadOpen(threadId: string): boolean {
-        return this._state().threads.has(threadId);
-    }
-
     /**
      * Why a dungeon is shut, or null if it is open. Structured, not a
      * sentence — the dialog turns it into an i18n string.

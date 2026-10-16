@@ -3354,6 +3354,158 @@
                 "magnetic-quarry": {
                     "name": "Cantera Magnética",
                     "blurb": "Un claro protegido entre rocas, bajo una antigua cueva de cantera."
+                },
+                "healing-forest": {
+                    "name": "Bosque Sanador",
+                    "blurb": "Un césped soleado bajo las raíces de un gran árbol, con pozas oscuras a cada lado."
+                },
+                "mushroom-forest": {
+                    "name": "Bosque de Setas",
+                    "blurb": "Setas gigantes rojas y violetas rodean un claro mullido con un tronco caído en medio."
+                },
+                "secretive-forest": {
+                    "name": "Bosque Secreto",
+                    "blurb": "Telarañas cuelgan de los árboles azul oscuro en torno a unos tocones bañados de luz pálida."
+                },
+                "jungle": {
+                    "name": "Selva",
+                    "blurb": "Un árbol enorme hunde sus raíces en una poza azul, rodeado de palmeras, helechos y flores rojas."
+                },
+                "mist-rise-forest": {
+                    "name": "Bosque Brumoso",
+                    "blurb": "Un enorme tocón cubierto de musgo se alza sobre suelo verde y mullido, con pequeñas pozas abajo."
+                },
+                "ancient-ruins": {
+                    "name": "Vieja Reliquia",
+                    "blurb": "Losas de piedra agrietadas llevan a dos escalinatas y a una fachada de templo cubierta de enredaderas."
+                },
+                "aged-chamber-an": {
+                    "name": "Vieja Cámara AN",
+                    "blurb": "Una cámara de piedra azul tallada, con un anillo verde que brilla en el estrado central."
+                },
+                "aged-chamber-o": {
+                    "name": "Vieja Cámara O?",
+                    "blurb": "Una cámara de piedra azul tallada, con un anillo violeta que brilla en el estrado central."
+                },
+                "decrepit-lab": {
+                    "name": "Vieja Central",
+                    "blurb": "Baldosas verdes agrietadas rodean una gran cúpula roja, con viejas consolas y tanques junto a las paredes."
+                },
+                "power-plant": {
+                    "name": "Central Energía",
+                    "blurb": "Cuatro grandes generadores flanquean una turbina, con cables y bidones amarillos sobre baldosas manchadas."
+                },
+                "sacred-field": {
+                    "name": "Campo Sagrado",
+                    "blurb": "Una colina de hierba bajo el cielo abierto, con piedras grises en círculo alrededor de una roca alta."
+                },
+                "wild-plains": {
+                    "name": "Pradera Salvaje",
+                    "blurb": "La hierba soleada se extiende hasta verdes colinas, con un montoncito de rocas en el centro."
+                },
+                "ravaged-field": {
+                    "name": "Campo Terroso",
+                    "blurb": "Un camino polvoriento serpentea entre manchas de hierba, rocas agrietadas y árboles secos."
+                },
+                "thunder-meadow": {
+                    "name": "Prado del Trueno",
+                    "blurb": "Una meseta de hierba amarilla bajo densos nubarrones, con un árbol pelado solitario en medio."
+                },
+                "furnace-desert": {
+                    "name": "Desierto Horno",
+                    "blurb": "Arena ardiente y ondulada alrededor de un hoyo resplandeciente, con cascadas de arena entre las rocas."
+                },
+                "crater": {
+                    "name": "Cráter",
+                    "blurb": "Anillos de roca al rojo vivo se enroscan hacia una boca encendida, cercados por rocas oscuras."
+                },
+                "volcanic-pit": {
+                    "name": "Caldera",
+                    "blurb": "Cascadas de lava caen alrededor de una plataforma de piedra con púas al final de un estrecho paso."
+                },
+                "mt-moonview": {
+                    "name": "Monte Selene",
+                    "blurb": "Una cima bajo la luna con viejas piedras en pie y pinos que centellean en las laderas."
+                },
+                "rainbow-peak": {
+                    "name": "Pico Arco Iris",
+                    "blurb": "Unos escalones de piedra suben por un pico rocoso sobre las nubes, entre arcoíris por todas partes."
+                },
+                "stratos-lookout": {
+                    "name": "Mirador Estratos",
+                    "blurb": "Un camino de nubes pálidas asciende entre nubarrones arremolinados y altos pilares celestes."
+                },
+                "echo-cave": {
+                    "name": "Cueva del Eco",
+                    "blurb": "Un suelo redondo y musgoso bajo estalactitas que gotean, con un anillo pálido en el centro."
+                },
+                "cryptic-cave": {
+                    "name": "Cueva Enigmática",
+                    "blurb": "Un sendero de piedra sube entre oscuros pilares de cristal hasta un estrado pálido, con chispas en el aire."
+                },
+                "legendary-island": {
+                    "name": "Isla Legendaria",
+                    "blurb": "Tres picos rocosos (uno ardiente, otro helado y otro verde) unidos por un camino de losas."
+                },
+                "southern-island": {
+                    "name": "Isla Sureña",
+                    "blurb": "Un islote de hierba en un mar turquesa, con palmeras y viejos pilares de piedra blanca."
+                },
+                "final-island": {
+                    "name": "Isla Final",
+                    "blurb": "Una isla de hierba flotante bordeada de roca, con islotes que flotan a su alrededor."
+                },
+                "enclosed-island": {
+                    "name": "Isla Recluida",
+                    "blurb": "Una cima de columnas de piedra pálida en un hondo anillo de mar, a la que lleva un estrecho camino."
+                },
+                "waterfall-lake": {
+                    "name": "Lago Cascada",
+                    "blurb": "Una cascada cae en un amplio lago azul, con un diminuto islote de hierba en su parte más honda."
+                },
+                "mystic-lake": {
+                    "name": "Lago Místico",
+                    "blurb": "Un lago oscuro y quieto donde plantas pálidas y luminosas brotan de islotes violetas."
+                },
+                "tadpole-pond": {
+                    "name": "Charca Renacuajo",
+                    "blurb": "Nenúfares gigantes y troncos para saltar salpican una charca poco honda llena de lotos rosas."
+                },
+                "shallow-beach": {
+                    "name": "Cala Chica",
+                    "blurb": "Arena blanca, palmeras y cabañas de piña junto a un oleaje cálido y poco profundo."
+                },
+                "ice-floe-beach": {
+                    "name": "Playa Cubito",
+                    "blurb": "Grandes témpanos flotan sobre el agua azul oscuro, entre muchos trozos de hielo más pequeños."
+                },
+                "treasure-sea": {
+                    "name": "Mar del Tesoro",
+                    "blurb": "Un barco hundido reposa en un fondo marino soleado, con tablas y barriles entre el coral."
+                },
+                "deep-sea-floor": {
+                    "name": "Fosa Abisal",
+                    "blurb": "Una flor blanca y luminosa ilumina anillos de agua azul profundo en el oscuro fondo del mar."
+                },
+                "bountiful-sea": {
+                    "name": "Mar Rico",
+                    "blurb": "Una espiral de arena verde mar entre rocas pálidas y redondas guaridas de concha doradas."
+                },
+                "serene-sea": {
+                    "name": "Mar Sereno",
+                    "blurb": "Un tranquilo fondo marino azul con montículos de coral y pilares caídos bajo una escalera hundida."
+                },
+                "deep-sea-current": {
+                    "name": "Corriente Marina",
+                    "blurb": "Corrientes tenues se arremolinan en torno a un montículo liso y redondo en la penumbra azul."
+                },
+                "seafloor-cave": {
+                    "name": "Cueva Submarina",
+                    "blurb": "Un suelo de ladrillo carmesí avanza entre cristales relucientes hasta un sello azul redondo."
+                },
+                "seafloor-cave-glowing": {
+                    "name": "Cueva Submarina (luminosa)",
+                    "blurb": "Líneas rosas y brillantes recorren el suelo carmesí y arden alrededor del sello redondo."
                 }
             },
             "house": {

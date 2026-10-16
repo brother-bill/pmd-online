@@ -510,9 +510,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     protected preloadAmbienceSheets(): void { this.poiSheets.preloadManifests(this, ['bg']); }
 
-    /** Copied snapshots and readiness for existing scene-based browser probes. */
+    /** Copied snapshots for existing scene-based browser probes. */
     ambienceDiagnostics() { return this.districtAmbience?.diagnostics(); }
-    ambienceReady(): Promise<boolean> { return this.districtAmbience?.ready ?? Promise.resolve(true); }
 
     protected clearDistrictAmbience(): void {
         this.districtAmbience?.destroy();

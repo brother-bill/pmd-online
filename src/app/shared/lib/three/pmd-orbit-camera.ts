@@ -122,15 +122,11 @@ export const LAKE_KEYS: Readonly<Record<string, LakeKey | 'recentre'>> = {
  * worlds cannot drift apart:
  * - **Left stick** — the pad's, the touch deck's (`virtual-pad.ts`, which
  *   `activeGamepad()` already returns), and the keyboard's arrows / WASD.
- *   Outside the wrangle it orbits; during it, it is the rod (D4 (a)) and the
- *   camera does not move for it.
+ *   It orbits.
  * - **Right stick** — the pad's, and a mouse or one-finger drag on the
  *   scene. It ALWAYS orbits, so the camera is never unavailable.
  * - **Triggers** — LT/RT, Q/E (and -/+), the wheel, and a pinch: zoom.
  * - **R3** — R (and C), and the on-screen button: recentre.
- * - **The reel pad** — touch's rod, because one finger cannot both orbit
- *   and pull. A press on either end is a full pull without moving, so it is
- *   not a drag-only control (WCAG 2.5.7).
  *
  * Sign convention, everywhere: a vector points the way the thumb pushes
  * (x right, y down, as the Gamepad API reports it), and the camera swings
@@ -150,13 +146,10 @@ export class PmdOrbitCamera {
     private readonly orbit: OrbitConfig;
 
     private reducedMotion: boolean;
-    private wrangling = false;
 
     private readonly held = new Set<LakeKey>();
     private readonly pointers = new Map<number, { x: number; y: number }>();
     private pinchSpan = 0;
-    private reel: number | null = null;
-    private padPull: PullVector = NO_PULL;
     private r3Was = false;
 
     constructor(options: PmdOrbitCameraOptions) {
@@ -171,40 +164,6 @@ export class PmdOrbitCamera {
 
     setReducedMotion(on: boolean): void {
         this.reducedMotion = on;
-    }
-
-    /**
-     * The wrangle is on (F3D-5 flips this on the machine's phase): the left
-     * stick, and so the keyboard's arrows, become the rod. Leaving it drops
-     * any pull, so a stick still held from the fight does not swing the
-     * camera the instant the fish lands — the player has to re-push.
-     */
-    setWrangling(on: boolean): void {
-        if (on === this.wrangling) return;
-        this.wrangling = on;
-        this.reel = null;
-        this.padPull = NO_PULL;
-        this.held.delete('left');
-        this.held.delete('right');
-        this.held.delete('up');
-        this.held.delete('down');
-    }
-
-    get isWrangling(): boolean {
-        return this.wrangling;
-    }
-
-    /**
-     * The rod's direction during the wrangle, for the machine to read: the
-     * reel pad while a finger is on it, else the keyboard, else the left
-     * stick. Zero outside the wrangle.
-     */
-    pull(): PullVector {
-        if (!this.wrangling) return NO_PULL;
-        if (this.reel !== null) return { x: this.reel, y: 0 };
-        const keys = this.keyVector();
-        if (keys.x !== 0 || keys.y !== 0) return keys;
-        return this.padPull;
     }
 
     // ─── world 1: keyboard + mouse ───
@@ -283,17 +242,6 @@ export class PmdOrbitCamera {
         return this.pointers.size > 0;
     }
 
-    // ─── world 3: the reel pad ───
-
-    /**
-     * Where the finger sits on the reel pad, -1 (left end) to 1 (right end),
-     * or null when it lifts. Position, not travel: a press on an end pulls
-     * fully without any drag at all.
-     */
-    setReelPad(x: number | null): void {
-        this.reel = x === null ? null : clamp(x, -1, 1);
-    }
-
     // ─── world 2: the gamepad, and every frame ───
 
     /** Back to the start pose, the short way round. */
@@ -318,7 +266,7 @@ export class PmdOrbitCamera {
 
         const O = this.orbit;
         const keys = this.keyVector();
-        if (!this.wrangling) this.orbitBy(keys.x * O.keyRadPerSec * dtSec, keys.y * O.keyRadPerSec * dtSec);
+        this.orbitBy(keys.x * O.keyRadPerSec * dtSec, keys.y * O.keyRadPerSec * dtSec);
         const zoomKeys = (this.held.has('zoomOut') ? 1 : 0) - (this.held.has('zoomIn') ? 1 : 0);
         if (zoomKeys !== 0) this.zoomBy(zoomKeys * O.zoomPerSec * dtSec);
 
@@ -337,8 +285,7 @@ export class PmdOrbitCamera {
         this.orbitBy(right.x * O.stickRadPerSec * dtSec, right.y * O.stickRadPerSec * dtSec);
 
         const left = padStick(pad, 'left', O.stickDeadzone);
-        if (this.wrangling) this.padPull = left;
-        else if (O.leftStickOrbits !== false) {
+        if (O.leftStickOrbits !== false) {
             this.orbitBy(left.x * O.stickRadPerSec * dtSec, left.y * O.stickRadPerSec * dtSec);
         }
 

@@ -104,12 +104,6 @@ export function milestoneGrantId(milestoneId: string, itemId: string): string {
     return `restaurant:milestone:${milestoneId}:${itemId}`;
 }
 
-/** Every accessory this player's milestones have earned — what R16's owned set reads. */
-export function earnedAccessories(record: PmdRestaurantRecord): string[] {
-    const held = record.milestones ?? [];
-    return MILESTONES.filter(m => held.includes(m.id)).flatMap(m => [...m.accessories]);
-}
-
 // ─── café cosmetics ───
 
 export function getCafeCosmetic(id: string): CafeCosmeticDef | undefined {

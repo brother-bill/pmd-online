@@ -5,7 +5,6 @@ export {
     firstClearEntrant,
     firstClearLevelCap,
     isLevelCapped,
-    strictestLevelCap,
 } from './first-clear-cap';
 export type { CapRunKind, CappedRosterEntry } from './first-clear-cap';
 export type { LevelUpResult } from './level-up';
