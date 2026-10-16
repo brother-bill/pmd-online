@@ -23,7 +23,7 @@ const manifest = (entries: readonly SheetEntry[]) => (key: string) => entries.fi
 const DAY_ENTRY = ENTRIES.find(entry => entry.key === VISUAL.day)!;
 const NIGHT_ENTRY = ENTRIES.find(entry => entry.key === VISUAL.night)!;
 
-type Atlas = { frames: Record<string, { frame: { w: number; h: number } }> };
+interface Atlas { frames: Record<string, { frame: { w: number; h: number } }> }
 const ATLASES: Record<string, Atlas> = { [VISUAL.day]: DAY_ATLAS as Atlas, [VISUAL.night]: NIGHT_ATLAS as Atlas };
 const loaded = (atlases: Record<string, Atlas>) => (key: string, name: string) => {
     const frame = atlases[key]?.frames[name]?.frame;

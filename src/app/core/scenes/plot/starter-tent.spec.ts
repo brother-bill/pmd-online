@@ -35,8 +35,11 @@ function scene(opts: {
         anchors: { door: { x: 200, y: 300 } },
         scene: { isActive: () => true },
         yardSize: () => ({ w: 8, h: 4 }),
+        time: { now: 0 },
         sheetLoader: {
             exists: (_category: string, sheet: string) => opts.live.includes(sheet),
+            // A bare entry: enough for a held-frame sheet, never the accepted V2 grid.
+            get: (_category: string, sheet: string) => opts.live.includes(sheet) ? { key: sheet } : undefined,
             ensureLoaded: vi.fn().mockResolvedValue(true),
             textureKey: (_category: string, sheet: string) => sheet,
         },
@@ -48,6 +51,7 @@ function scene(opts: {
             },
         },
         registerLightingArt: vi.fn(),
+        loadHouseVisual: vi.fn().mockResolvedValue(null),
         viewStructure: () => methods.viewStructure.call(subject),
     };
     return { subject, drawn };
@@ -74,6 +78,9 @@ describe('PlotScene — the starter tent', () => {
             .toBe('tent_pikachu');
         expect(scene({ live, snapshot: { house: 'tent_pikachu', tier: 1 } }).subject.viewStructure().id)
             .toBe('house');
+        // Without the accepted V2 sheet that plain house is its legacy painting.
+        expect(scene({ live, snapshot: { house: 'tent_pikachu', tier: 1 } }).subject.viewStructure())
+            .toBe(getHouse('house')!.visual!.legacy);
         // The visitor's own manifest decides: no art here, the plain tent.
         expect(scene({ live: ['Tent.Flip'], snapshot: { house: 'tent_pikachu', tier: 0 } }).subject.viewStructure().id)
             .toBe('tent');

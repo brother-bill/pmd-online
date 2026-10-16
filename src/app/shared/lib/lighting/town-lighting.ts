@@ -63,7 +63,7 @@ function applyTint(sprite: LightingSprite, base: CornerTints, tint: number, mode
  * mapped one.
  */
 export function syncLightingDraw(
-    source: LightingSprite, draw: Phaser.GameObjects.Image, frame: string = String(source.frame.name),
+    source: LightingSprite, draw: Phaser.GameObjects.Image, frame = String(source.frame.name),
 ): void {
     // Texture.get(0) selects firstFrame, which is the whole baked atlas.
     // Animation frame zero must remain a named slice, just like frames 1–11.
