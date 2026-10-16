@@ -11,7 +11,12 @@
  * roster either way — just without its seal until the reply lands.
  */
 
-import type { AttestationPayload, AttestationResponse, PrizeSource } from '@singularity/pmd-contracts';
+import type {
+    AcquisitionSlotGrant,
+    AttestationPayload,
+    AttestationResponse,
+    PrizeSource,
+} from '@singularity/pmd-contracts';
 import type { RosterOrigin } from '../../../core/services/database/database.service';
 
 /** Local mint queue data, adapted to the origin-specific shared API contracts. */
@@ -91,6 +96,20 @@ export interface QueuedRegistryWrite<TBody> {
 }
 
 export type QueuedRegistration = QueuedRegistryWrite<RegistrationRequest>;
+
+/**
+ * A wild recruit's redemption waiting for the network (doc 28 §3.1.9). The
+ * body is the slot grant itself, exactly as the server sent it: the three
+ * keys it minted (`runKey`, `slotKey`, `acquisitionKey`) and the identity it
+ * authored. Persisted the moment the offer is accepted and BEFORE the roster
+ * write, so every send — the first and each replay — names the same grant
+ * under the same Idempotency-Key. Nothing here is minted per attempt.
+ *
+ * Only a slot grant can make one. There is no shape that names an existing
+ * roster entry, so no queue entry can ask the register to seal a Pokémon
+ * the server did not grant first (§3.1.12).
+ */
+export type QueuedAcquisition = QueuedRegistryWrite<AcquisitionSlotGrant>;
 export type QueuedRelease = QueuedRegistryWrite<ReleaseRequest>;
 export type QueuedRunReport = QueuedRegistryWrite<RunStartReport | RunEndReport> & {
     phase: 'start' | 'end';

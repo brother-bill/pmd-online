@@ -1,16 +1,28 @@
-import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal } from '@angular/core';
 import {
+    ACQUISITION_CATALOG_VERSION,
+    ACQUISITION_ERRORS,
+    ACQUISITION_PROTOCOL_VERSION,
+    AcquisitionRunGrantSchema,
+    AcquisitionSlotGrantSchema,
     AttestationResponseSchema,
     PMD_REGISTRY_PUBLIC_KEY,
+    RedeemAcquisitionResponseSchema,
+    acquisitionDungeon,
+    acquisitionEligibility,
+    type AcquisitionErrorCode,
+    type AcquisitionRunGrant,
+    type AcquisitionSlotGrant,
     type AttestationCheck,
     type AttestationPayload,
     MintResponseSchema,
     ReleaseResponseSchema,
     type PrizeSource,
 } from '@singularity/pmd-contracts';
-import { REGISTRY } from '../../../shared/config/balance.config';
+import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { ServerClock } from '../clock/server-clock.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
@@ -20,10 +32,19 @@ import {
     newIdempotencyKey,
     pruneRunReports,
     queuesDiffer,
+    redemptionExpired,
 } from '../../../shared/lib/registry/registry-queue';
+import {
+    acquisitionRefusalKey,
+    grantAnswersAsk,
+    grantMatchesEntry,
+    parseAcquisitionCode,
+    receiptMatchesGrant,
+} from '../../../shared/lib/registry/acquisition-grant';
 import { verifyAttestation } from '../../../shared/lib/registry/attestation';
 import type {
     PendingPrize,
+    QueuedAcquisition,
     QueuedRegistration,
     QueuedRelease,
     RegistrationReceipt,
@@ -31,7 +52,12 @@ import type {
     SealRefusal,
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
-import { DatabaseService, type PmdRosterEntry, type RosterOrigin } from '../database/database.service';
+import {
+    DatabaseService,
+    type PmdRosterEntry,
+    type PmdTownRecords,
+    type RosterOrigin,
+} from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
@@ -95,6 +121,8 @@ interface WriteResult<T> {
     status?: number;
     /** True when this client declined to send — budget spent or writes parked. */
     halted?: true;
+    /** A refusal's parsed body, read only for writes that asked for it. */
+    refusal?: unknown;
 }
 
 /**
@@ -116,13 +144,52 @@ const REGISTRY_READ_PATHS = ['/pmd/registry', '/pmd/raid'] as const;
 
 /** Queued writes still waiting, and when this client will next try them. */
 export interface RegistrySyncStatus {
-    /** Pending mints + pending releases. */
+    /** Pending mints + pending wild-recruit redemptions + pending releases. */
     pending: number;
     /** Epoch ms of the earliest next attempt; 0 when writes are not parked. */
     retryAt: number;
 }
 
 const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+
+/** Every queued write the Register notice counts. */
+function pendingCount(records: PmdTownRecords): number {
+    return (
+        records.pendingRegistrations.length +
+        (records.pendingAcquisitions ?? []).length +
+        records.pendingReleases.length
+    );
+}
+
+/** The acquisition protocol's three routes (doc 28 §3.1.5). */
+const ACQUISITION_PATH = '/pmd/registry/acquisition';
+
+/**
+ * Why an acquisition ask came back with no grant. Every one of them means the
+ * same thing to play — the recruit is today's local one, unsealed (§3.1.10's
+ * "missed slots") — and the reason is for the caller's log line and copy.
+ *
+ * - `signed-out` — no account, so nothing to ask with (guests stay local).
+ * - `ineligible` — this client's own catalog already says no; nothing sent.
+ * - `refused` — the server said no; `code` names why when it said so.
+ * - `offline` — no answer: no network, a 5xx, or writes parked by a 429.
+ * - `timeout` — no answer inside the offer's wait; a grant after it is dropped.
+ * - `invalid` — an answer that does not answer the question asked.
+ */
+export type AcquisitionMiss = 'signed-out' | 'ineligible' | 'refused' | 'offline' | 'timeout' | 'invalid';
+
+export type AcquisitionAnswer<T> =
+    | { ok: true; grant: T }
+    | { ok: false; reason: AcquisitionMiss; code: AcquisitionErrorCode | null };
+
+/** What a redemption did to the roster entry it names. */
+export type RedemptionOutcome =
+    /** Redeemed and bound: the entry carries the seal now. */
+    | 'sealed'
+    /** Still queued — offline, parked, or `roster-cap` until a set-free. */
+    | 'pending'
+    /** Settled without a seal: refused, expired, or the entry is no longer the grant's. */
+    | 'unsealed';
 
 /** Acquisition facts needed by the shipped mint routes, persisted for replay. */
 export interface RegistrationContext {
@@ -156,6 +223,15 @@ export class RegistryService {
     private readonly reads = inject(PmdReadService);
     private readonly save = inject(SaveService);
     private readonly unlockLedger = inject(UnlockLedgerStore);
+    /**
+     * Resolved on first use, not at construction: the clock arms its
+     * day-rollover timer when it is built, and only a queued redemption ever
+     * needs it. Every other user of this service never pays for that timer.
+     */
+    private readonly injector = inject(Injector);
+    private get clock(): ServerClock {
+        return this.injector.get(ServerClock);
+    }
 
     /** Last verified attestation, or null when signed out/offline/expired. */
     private readonly _attestation = signal<SignedAttestation | null>(null);
@@ -316,6 +392,7 @@ export class RegistryService {
         path: string,
         body?: unknown,
         idempotencyKey?: string,
+        opts: { readRefusal?: boolean } = {},
     ): Promise<WriteResult<T>> {
         // A 429 the server has not yet forgiven applies to every write, not
         // just the path that earned it: the bucket is per ACCOUNT. Asking
@@ -361,7 +438,9 @@ export class RegistryService {
                     key: 'story.register.sync.http_error',
                     status: res.status,
                 });
-                return { data: null, status: res.status };
+                if (!opts.readRefusal) return { data: null, status: res.status };
+                const refusal: unknown = await res.json().catch(() => null);
+                return { data: null, status: res.status, refusal };
             }
             const result = (await res.json()) as T;
             if (result === null) {
@@ -536,11 +615,13 @@ export class RegistryService {
     private async applyReceipt(
         receipt: RegistrationReceipt,
         context: { origin: RosterOrigin; weekKey?: string } | null = null,
+        expect?: (current: PmdRosterEntry) => boolean,
     ): Promise<PmdRosterEntry | null> {
         const entry = await this.save.adoptRegisteredId(
             receipt.localId,
             receipt.id,
             receipt.registeredAt || new Date().toISOString(),
+            expect,
         );
         // The seal itself is an unlock (owner 2026-09-21), and one of the two
         // the server can check HARD: it minted the row, so a ledger entry
@@ -572,10 +653,292 @@ export class RegistryService {
                 const pendingRegistrations = enqueue(records.pendingRegistrations, queued);
                 return {
                     patch: { pendingRegistrations },
-                    result: pendingRegistrations.length + records.pendingReleases.length,
+                    result: pendingCount({ ...records, pendingRegistrations }),
                 };
             }),
         );
+    }
+
+    // ─── wild recruits: the acquisition protocol (doc 28 §3.1) ───
+
+    /**
+     * Open an acquisition run (§3.1.5 call 1): the `runKey` every slot of
+     * this run is asked under. Never throws and never blocks play — any
+     * answer but a grant is a run whose recruits are local, as today.
+     *
+     * `requestKey` is the Idempotency-Key. Mint it ONCE per run instance
+     * (`newIdempotencyKey()`) and send the same one on every retry, so a
+     * retry through a dropped response returns the run the server already
+     * opened instead of opening a second one.
+     */
+    async requestRunGrant(ask: {
+        dungeonId: string;
+        partyRunId?: string;
+        requestKey: string;
+    }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
+        // The catalog is the server's too: a dungeon outside it is refused
+        // there, so asking would spend a request on a known answer.
+        if (!acquisitionDungeon(ask.dungeonId)) {
+            return { ok: false, reason: 'ineligible', code: ACQUISITION_ERRORS.dungeonUnknown };
+        }
+        const partyRunId =
+            ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
+        const res = await this.acquisitionWrite(
+            `${ACQUISITION_PATH}/runs`,
+            {
+                protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                dungeonId: ask.dungeonId,
+                ...partyRunId,
+            },
+            ask.requestKey,
+        );
+        if ('miss' in res) return res.miss;
+        const parsed = AcquisitionRunGrantSchema.safeParse(res.data);
+        if (
+            !parsed.success ||
+            parsed.data.dungeonId !== ask.dungeonId ||
+            parsed.data.catalogVersion !== ACQUISITION_CATALOG_VERSION
+        ) {
+            return { ok: false, reason: 'invalid', code: null };
+        }
+        return { ok: true, grant: parsed.data };
+    }
+
+    /**
+     * Ask for a recruit slot (§3.1.9 step 4), after the roll succeeded and the
+     * roster cap check passed, before the offer is drawn. Waits at most
+     * `waitMs`; a grant that lands later is dropped, and so is one that does
+     * not answer the question asked (`grantAnswersAsk`). Either way the offer
+     * is the local one, and the server keeps counting the abandoned slot.
+     *
+     * Nothing about the recruit is sent but its species and floor; no roster
+     * entry is named, because none exists yet. `requestKey` is minted once
+     * per offer.
+     */
+    async requestSlot(
+        ask: { run: AcquisitionRunGrant; floor: number; species: string; requestKey: string },
+        waitMs: number = BALANCE.acquisitionSlotWaitMs,
+    ): Promise<AcquisitionAnswer<AcquisitionSlotGrant>> {
+        const eligibility = acquisitionEligibility({
+            catalogVersion: ask.run.catalogVersion,
+            dungeonId: ask.run.dungeonId,
+            floor: ask.floor,
+            species: ask.species,
+        });
+        if (!eligibility.eligible) return { ok: false, reason: 'ineligible', code: eligibility.code };
+        const path = `${ACQUISITION_PATH}/runs/${encodeURIComponent(ask.run.runKey)}/slots`;
+        const answer = this.acquisitionWrite(
+            path,
+            {
+                protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                floor: ask.floor,
+                species: ask.species,
+            },
+            ask.requestKey,
+        ).then((res): AcquisitionAnswer<AcquisitionSlotGrant> => {
+            if ('miss' in res) return res.miss;
+            const parsed = AcquisitionSlotGrantSchema.safeParse(res.data);
+            const asked = {
+                runKey: ask.run.runKey,
+                floor: ask.floor,
+                species: ask.species,
+                dexNo: eligibility.dexNo,
+                gender: eligibility.gender,
+            };
+            return parsed.success && grantAnswersAsk(parsed.data, asked)
+                ? { ok: true, grant: parsed.data }
+                : { ok: false, reason: 'invalid', code: null };
+        });
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timedOut = new Promise<AcquisitionAnswer<AcquisitionSlotGrant>>(resolve => {
+            timer = setTimeout(() => resolve({ ok: false, reason: 'timeout', code: null }), waitMs);
+        });
+        try {
+            return await Promise.race([answer, timedOut]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    /**
+     * The player said yes to a granted offer (§3.1.9 steps 6 and 7), in the
+     * order that fails closed:
+     *
+     * 1. the redemption is queued, with its Idempotency-Key, BEFORE anything
+     *    else — a crash after this leaves a queue entry with no roster entry,
+     *    which the drain retires unposted;
+     * 2. the roster entry is written FROM the grant: under `acquisitionKey`,
+     *    with the granted species, coat and gender, and `origin: 'wild'`;
+     * 3. the redemption is sent, and a receipt seals the entry in place.
+     *
+     * The recruit is on the roster whatever step 3 says. Offline, it waits in
+     * the queue for up to `redeemBy` (§3.1.7); refused or expired, it stays
+     * caught and unsealed, still the species, coat and gender it was granted.
+     * Accepting the same grant twice queues and writes it once.
+     */
+    async acceptGrant(
+        grant: AcquisitionSlotGrant,
+        recruit: { level: number; moves?: string[]; toStorage?: boolean },
+    ): Promise<{ entry: PmdRosterEntry; seal: RedemptionOutcome }> {
+        const fresh: QueuedAcquisition = {
+            idempotencyKey: newIdempotencyKey(),
+            queuedAt: new Date().toISOString(),
+            body: grant,
+        };
+        const { queued, count } = await this.save.mutateTownRecords(records => {
+            const current = records.pendingAcquisitions ?? [];
+            const already = current.find(q => q.body.slotKey === grant.slotKey);
+            const pendingAcquisitions = already ? current : enqueue(current, fresh);
+            return {
+                patch: already ? {} : { pendingAcquisitions },
+                result: {
+                    queued: already ?? fresh,
+                    count: pendingCount({ ...records, pendingAcquisitions }),
+                },
+            };
+        });
+        this._pending.set(count);
+        const written = await this.save.addToRoster(grant.species, recruit.level, {
+            id: grant.acquisitionKey,
+            acquisitionKey: grant.acquisitionKey,
+            shiny: grant.shiny,
+            gender: grant.gender,
+            origin: 'wild',
+            ...(recruit.moves ? { moves: recruit.moves } : {}),
+            ...(recruit.toStorage ? { toStorage: true } : {}),
+        });
+        // The same gate the drain uses: only the grant's own entry is sent.
+        const { verdict, sealed } =
+            (await this.redeemable(queued)) === 'send'
+                ? await this.redeem(queued)
+                : { verdict: 'drop' as const, sealed: undefined };
+        const settled = verdict === 'ok' || verdict === 'drop';
+        if (settled) await this.settleAcquisitions([queued.idempotencyKey]);
+        const entry = sealed ?? written;
+        return {
+            entry,
+            seal: entry.registered === true ? 'sealed' : settled ? 'unsealed' : 'pending',
+        };
+    }
+
+    /** One drain step for a queued redemption: send it, or retire it for free. */
+    private async redeemQueued(queued: QueuedAcquisition, halted: boolean): Promise<WriteVerdict> {
+        const ready = await this.redeemable(queued);
+        if (ready !== 'send') return ready;
+        if (halted) return 'retry';
+        return (await this.redeem(queued)).verdict;
+    }
+
+    /**
+     * May this queued redemption be sent at all? Only while its body is still
+     * a well-formed grant, `redeemBy` is not a day gone by the server's
+     * clock, and the roster still holds the grant's own entry, unsealed and
+     * unchanged (`grantMatchesEntry`). Anything else is retired WITHOUT a
+     * request (`drop`): the drain never asks the register about a Pokémon
+     * that is not the one the grant was accepted as.
+     */
+    private async redeemable(queued: QueuedAcquisition): Promise<'send' | 'drop'> {
+        const parsed = AcquisitionSlotGrantSchema.safeParse(queued.body);
+        if (!parsed.success || redemptionExpired(queued, this.clock.now())) return 'drop';
+        const entry = (await this.save.getRoster()).find(row => row.id === parsed.data.acquisitionKey);
+        if (!entry || entry.registered === true || !grantMatchesEntry(parsed.data, entry)) return 'drop';
+        return 'send';
+    }
+
+    /**
+     * Redeem one grant (§3.1.5 call 3) and bind the receipt. The body is the
+     * two keys and the protocol version, never a Pokémon. The binding asks
+     * `grantMatchesEntry` again at the moment of the seal, so an entry that
+     * changed while the request was out is left unsealed rather than sealed
+     * as something it no longer is.
+     */
+    private async redeem(
+        queued: QueuedAcquisition,
+    ): Promise<{ verdict: WriteVerdict; sealed?: PmdRosterEntry }> {
+        const grant = queued.body;
+        const path = `${ACQUISITION_PATH}/redeem`;
+        const res = await this.write<unknown>(
+            path,
+            {
+                protocolVersion: ACQUISITION_PROTOCOL_VERSION,
+                slotKey: grant.slotKey,
+                acquisitionKey: grant.acquisitionKey,
+            },
+            queued.idempotencyKey,
+            { readRefusal: true },
+        );
+        if (res.data === null) {
+            const code = parseAcquisitionCode(res.refusal);
+            // A full register keeps the grant redeemable until `redeemBy`
+            // (§3.1.5), so a set-free can still make room for it.
+            if (code === ACQUISITION_ERRORS.rosterCap) {
+                this.setFailure(path, { key: acquisitionRefusalKey(code), status: res.status });
+                return { verdict: 'retry' };
+            }
+            const verdict = this.verdictFor(res);
+            // Every other refusal is final, the keyed ones above all
+            // (`grant-unknown`, `grant-expired`, `protocol-unsupported`): the
+            // recruit stays caught and unsealed, and the queue lets it go.
+            if (verdict === 'drop') {
+                this.setFailure(path, { key: acquisitionRefusalKey(code), status: res.status });
+            }
+            return { verdict };
+        }
+        const parsed = RedeemAcquisitionResponseSchema.safeParse(res.data);
+        if (!parsed.success || !receiptMatchesGrant(parsed.data.pokemon, grant)) {
+            this.setFailure(path, { key: 'story.register.sync.invalid_response' });
+            return { verdict: 'retry' };
+        }
+        const sealed = await this.applyReceipt(
+            {
+                localId: grant.acquisitionKey,
+                id: grant.acquisitionKey,
+                registeredAt: parsed.data.pokemon.createdAt,
+            },
+            { origin: 'wild' },
+            current => current.registered !== true && grantMatchesEntry(grant, current),
+        );
+        return { verdict: 'ok', ...(sealed ? { sealed } : {}) };
+    }
+
+    /** Dequeue settled redemptions by key, from the queue as it is now. */
+    private async settleAcquisitions(keys: readonly string[]): Promise<void> {
+        this._pending.set(
+            await this.save.mutateTownRecords(records => {
+                const pendingAcquisitions = dequeueAll(records.pendingAcquisitions ?? [], keys);
+                return {
+                    patch: { pendingAcquisitions },
+                    result: pendingCount({ ...records, pendingAcquisitions }),
+                };
+            }),
+        );
+    }
+
+    /**
+     * A run or slot ask, signed in and spoken for. Its failures are answers to
+     * the caller, not register sync trouble, so the path's failure line is
+     * cleared again: a day cap reached in a dungeon is not "Guild Register
+     * could not sync" on the Register page.
+     */
+    private async acquisitionWrite(
+        path: string,
+        body: unknown,
+        idempotencyKey: string,
+    ): Promise<{ data: unknown } | { miss: AcquisitionAnswer<never> }> {
+        if (!(await this.auth.getValidAccessToken())) {
+            return { miss: { ok: false, reason: 'signed-out', code: null } };
+        }
+        const res = await this.write<unknown>(path, body, idempotencyKey, { readRefusal: true });
+        this.setFailure(path, null);
+        if (res.data !== null) return { data: res.data };
+        const answered = res.status !== undefined && !res.halted && res.status < 500 && res.status !== 429;
+        return {
+            miss: answered
+                ? { ok: false, reason: 'refused', code: parseAcquisitionCode(res.refusal) }
+                : { ok: false, reason: 'offline', code: null },
+        };
     }
 
     // ─── release (doc 28 §4 "Set free") ───
@@ -601,7 +964,7 @@ export class RegistryService {
                 const pendingReleases = enqueue(records.pendingReleases, queued);
                 return {
                     patch: { pendingReleases },
-                    result: records.pendingRegistrations.length + pendingReleases.length,
+                    result: pendingCount({ ...records, pendingReleases }),
                 };
             }),
         );
@@ -668,8 +1031,7 @@ export class RegistryService {
 
     /** Read the queue lengths back into the Register notice. */
     async refreshSyncStatus(): Promise<void> {
-        const records = await this.save.getTownRecords();
-        this._pending.set(records.pendingRegistrations.length + records.pendingReleases.length);
+        this._pending.set(pendingCount(await this.save.getTownRecords()));
     }
 
     /**
@@ -693,7 +1055,7 @@ export class RegistryService {
     private async drain(): Promise<void> {
         if (!(await this.auth.getValidAccessToken())) return;
         const records = await this.save.getTownRecords();
-        this._pending.set(records.pendingRegistrations.length + records.pendingReleases.length);
+        this._pending.set(pendingCount(records));
 
         const pacing = {
             left: REGISTRY.drainWriteBudget,
@@ -709,6 +1071,8 @@ export class RegistryService {
 
         /** Registrations this pass finished with — confirmed OR retired. */
         const settledMints: string[] = [];
+        /** Redemptions this pass finished with — sealed, refused OR retired. */
+        const settledAcquisitions: string[] = [];
         /** Releases this pass finished with — confirmed OR retired. */
         const settledReleases: string[] = [];
         try {
@@ -733,6 +1097,17 @@ export class RegistryService {
                 // the Pokémon stays on the roster, playable, just unsealed.
                 if (verdict === 'ok' || verdict === 'drop') {
                     settledMints.push(queued.idempotencyKey);
+                }
+            }
+
+            // Wild recruits (doc 28 §3.1.9): the same pacing and budget, and
+            // the same settle-or-keep rule. A redemption that may not be sent
+            // — expired, or its entry is no longer the grant's — is retired
+            // for free, so a halt does not skip it either.
+            for (const queued of records.pendingAcquisitions ?? []) {
+                const verdict = await this.redeemQueued(queued, pacing.halted !== null);
+                if (verdict === 'ok' || verdict === 'drop') {
+                    settledAcquisitions.push(queued.idempotencyKey);
                 }
             }
 
@@ -763,16 +1138,31 @@ export class RegistryService {
                     current.pendingRegistrations,
                     settledMints,
                 );
+                const pendingAcquisitions = dequeueAll(
+                    current.pendingAcquisitions ?? [],
+                    settledAcquisitions,
+                );
                 const pendingReleases = dequeueAll(current.pendingReleases, settledReleases);
                 const changed =
                     settledMints.length > 0 ||
+                    settledAcquisitions.length > 0 ||
                     settledReleases.length > 0 ||
                     queuesDiffer(current.pendingRunReports, nextReports);
                 return {
                     patch: changed
-                        ? { pendingRegistrations, pendingReleases, pendingRunReports: nextReports }
+                        ? {
+                              pendingRegistrations,
+                              pendingAcquisitions,
+                              pendingReleases,
+                              pendingRunReports: nextReports,
+                          }
                         : {},
-                    result: pendingRegistrations.length + pendingReleases.length,
+                    result: pendingCount({
+                        ...current,
+                        pendingRegistrations,
+                        pendingAcquisitions,
+                        pendingReleases,
+                    }),
                 };
             }),
         );

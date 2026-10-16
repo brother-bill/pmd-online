@@ -2202,6 +2202,15 @@ export const BALANCE = {
      * virtual scroll, so the page number is a real, announceable position).
      */
     rosterPageSize: 50,
+    /**
+     * How long a recruit offer waits for its slot grant (doc 28 §3.1.9 step
+     * 4, decision C15) before it shows the local, unsealed offer instead. A
+     * design value: long enough for a grant to arrive on a decent link, short
+     * enough that a party floor's turn is not held behind a network call. A
+     * grant that lands after it is dropped; the server counts it as an
+     * abandoned slot.
+     */
+    acquisitionSlotWaitMs: 1_500,
     // ─── Retro lists (doc 29) ───
     /**
      * Rows an `appPmdCursorList` renders at once — the window the cursor moves,
