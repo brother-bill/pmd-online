@@ -432,6 +432,13 @@ const STORY_DIALOG_BACKDROP = {
     backdropClass: 'cdk-overlay-transparent-backdrop',
 } as const;
 
+/**
+ * A party run id the acquisition run may carry (`openAcquisitionRun`): the
+ * starter's `crypto.randomUUID()`. Its `legacy-<runSeed>` fallback is not
+ * one, and stays home.
+ */
+const PARTY_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** A boss scene's hold on the camera — `DungeonScene.bossScene`. */
 interface BossSceneState {
     camera: BossSceneCamera;
@@ -7286,12 +7293,17 @@ export class DungeonScene extends BaseScene {
     /**
      * A wild Pokémon asks to join (`TurnEngine.onWildRecruit`, doc 03 §3).
      *
-     * Online in a solo expedition, the offer shows the identity the Guild
-     * Register authored for this slot, and the recruit is written and
-     * redeemed from it (doc 28 §3.1.9). Everything else (offline, signed
-     * out, refused, too slow, a party run, a wild shown shiny) is today's
-     * local recruit, unsealed. Whatever the offer showed is what joins:
-     * nothing after the dialog opens changes the species, coat or gender.
+     * Online in an expedition, solo or party, the offer shows the identity
+     * the Guild Register authored for this slot, and the recruit is written
+     * and redeemed from it (doc 28 §3.1.9, §3.1.10). Everything else
+     * (offline, signed out, refused, too slow, a wild shown shiny) is
+     * today's local recruit, unsealed. Whatever the offer showed is what
+     * joins: nothing after the dialog opens changes the species, coat or
+     * gender.
+     *
+     * On a party floor the slot is this account's alone, asked under this
+     * client's own run and bearer, exactly as the floor host would ask for
+     * its own: nothing here reads or sends over the party link.
      */
     private async offerWildRecruit(recruit: {
         species: string;
@@ -7381,9 +7393,11 @@ export class DungeonScene extends BaseScene {
     /**
      * Ask the Guild Register for this recruit's slot (§3.1.9 step 4), or
      * null for a local offer. Never asked for a wild shown shiny (decision
-     * C1: it keeps its floor coat, unsealed), outside a solo expedition, in
-     * a detour room, or before the run grant has landed. A refusal puts its
-     * keyed line in the log, once per run.
+     * C1: it keeps its floor coat, unsealed — on a party floor that coat
+     * may be a peer's word, `enemyReinforced`, and it seals nothing either
+     * way), outside an expedition, in a detour room, or before the run
+     * grant has landed. A refusal puts its keyed line in the log, once per
+     * run.
      */
     private async askRecruitSlot(recruit: {
         species: string;
@@ -7433,19 +7447,26 @@ export class DungeonScene extends BaseScene {
         }
     }
 
-    /** Solo expeditions only (§3.1.9 step 1): no raid, Pit, dojo, tutorial, free-roam or party run. */
+    /**
+     * Expeditions only (§3.1.9 step 1): no raid, Pit, dojo, tutorial or
+     * free-roam. A party run asks like a solo one (§3.1.10): per account,
+     * and the floor host no differently from anyone else.
+     */
     private mayAskAcquisition(): boolean {
-        return (
-            this.run.isActive() &&
-            this.run.capRunKind() === 'expedition' &&
-            this.mayFieldLocalAllies()
-        );
+        return this.run.isActive() && this.run.capRunKind() === 'expedition';
     }
 
     /**
      * Ask for this run's acquisition run (§3.1.5 call 1) in the background,
      * on the run's fresh entry. Its Idempotency-Key is minted once, here, for
      * this run instance. A miss is kept so the first recruit can say why.
+     *
+     * A party run (§3.1.10) sends its shared run id as `partyRunId`, the
+     * audit link between the members' own runs and nothing more. Late
+     * joiners and rejoiners come through here on their own entry, so their
+     * pace clock starts then. The id goes only in its uuid form: a starter
+     * that sent none is `legacy-<runSeed>` here, and the shared seed is
+     * never sent (it would look like evidence, and it is not).
      */
     private openAcquisitionRun(): void {
         this.acquisitionRefusalsSaid.clear();
@@ -7457,8 +7478,12 @@ export class DungeonScene extends BaseScene {
             grant: null,
         };
         this.acquisitionRun = open;
+        const partyRunId =
+            !this.mayFieldLocalAllies() && PARTY_RUN_ID.test(open.runId)
+                ? { partyRunId: open.runId }
+                : {};
         void this.guildRegistry
-            .requestRunGrant({ dungeonId, requestKey: newIdempotencyKey() })
+            .requestRunGrant({ dungeonId, ...partyRunId, requestKey: newIdempotencyKey() })
             .then(answer => {
                 if (answer.ok) open.grant = answer.grant;
                 else open.missed = answer;
