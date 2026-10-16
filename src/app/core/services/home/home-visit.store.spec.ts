@@ -7,6 +7,7 @@ import { PartySessionService } from '../party/party-session.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { HomeResidentsService } from './home-residents.service';
+import { StoryStateService } from '../story/story-state.service';
 
 const owner = Object.freeze({ userId: 42, teamName: 'Team Owner', alias: 'Brave Charizard #42', aliasAvatar: 'Charizard', leaderSpecies: null, rankTier: 3 });
 const snapshot = MODEL_HOMES[0].snapshot;
@@ -99,6 +100,7 @@ it('the real HomeService cannot install a held authenticated visit after current
     vi.stubGlobal('fetch', fetchSpy);
     TestBed.configureTestingModule({ providers: [HomeVisitStore, HomeService, PmdAuthService,
         { provide: SaveService, useValue: {} }, { provide: HomeResidentsService, useValue: {} },
+        { provide: StoryStateService, useValue: {} },
         { provide: PartySessionService, useValue: { selfId: 'self', updateLocalStatus: vi.fn() } },
     ] });
     const store = TestBed.inject(HomeVisitStore), auth = TestBed.inject(PmdAuthService);

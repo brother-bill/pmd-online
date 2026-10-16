@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
-import { PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
+import { HOME_LIMITS, HomeDirectoryPageSchema, PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
 import { sanitizeHomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { tentRoom } from '../../../shared/lib/home/placement';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
+import { StoryStateService } from '../story/story-state.service';
 
 /**
  * The offline face (doc 19 §7, doc 22 §6.3), proven rather than asserted.
@@ -70,6 +73,26 @@ class FakeResidents {
     }
 }
 
+/**
+ * `StoryStateService.cast()`: the ORIGINAL hero is `hero`, and every other
+ * body in it — the original partner, today's hero and partner slots — is on
+ * a different starter line, so a tent that followed any of them is wrong.
+ */
+class FakeStory {
+    hero: string | null = 'Charmander';
+    fails = false;
+    reads = 0;
+    async cast() {
+        this.reads++;
+        if (this.fails) throw new Error('unreadable');
+        if (!this.hero) return null;
+        return {
+            original: { hero: { species: this.hero }, partner: { species: 'Squirtle' } },
+            current: { hero: { species: 'Squirtle' }, partner: { species: 'Bulbasaur' } },
+        } as never;
+    }
+}
+
 const owner = { userId: 42, teamName: 'Real Team', alias: 'Brave Charizard #42', aliasAvatar: 'Charizard', leaderSpecies: 'Totodile', rankTier: 3 };
 
 /** A fetch that is not there — the airplane-mode case. */
@@ -88,12 +111,14 @@ describe('HomeService (doc 22 §6.2)', () => {
     let auth: FakeAuth;
     let save: FakeSave;
     let residents: FakeResidents;
+    let story: FakeStory;
     let fetchSpy: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         auth = new FakeAuth();
         save = new FakeSave();
         residents = new FakeResidents();
+        story = new FakeStory();
         fetchSpy = vi.fn();
         vi.stubGlobal('fetch', fetchSpy);
 
@@ -103,6 +128,7 @@ describe('HomeService (doc 22 §6.2)', () => {
                 { provide: PmdAuthService, useValue: auth },
                 { provide: SaveService, useValue: save },
                 { provide: HomeResidentsService, useValue: residents },
+                { provide: StoryStateService, useValue: story },
             ],
         });
         service = TestBed.inject(HomeService);
@@ -386,9 +412,10 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(snapshot.teamName).toBe('Team Test');
         });
 
-        it('is null at tier 0 — a tent has nothing to walk through', async () => {
-            save.home = { id: 'main', tier: 0 };
-            expect(await service.buildMine()).toBeNull();
+        it('reads no story cast above tier 0, where no starter tent stands', async () => {
+            save.home = { ...save.home, house: 'tent_charmander' };
+            expect((await service.buildMine())!.house).toBe('house');
+            expect(story.reads).toBe(0);
         });
 
         it('drops a piece the registry does not know before it reaches a peer', async () => {
@@ -413,6 +440,123 @@ describe('HomeService (doc 22 §6.2)', () => {
         it('reads T2a\'s visibility spelling', async () => {
             save.home = { ...save.home, visibility: 'open' };
             expect((await service.buildMine())!.visibility).toBe('public');
+        });
+    });
+
+    describe('a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => {
+        /** A campsite save: no rooms of its own, standing on the host's ground. */
+        const campsite = (patch: Record<string, unknown> = {}) => ({
+            id: 'main', tier: 0, terrain: 'cavestop', house: 'house', visibility: 'public',
+            updatedAt: '2026-10-15T08:00:00.000Z', ...patch,
+        });
+
+        it('builds the transient tent on the host\'s ground with the host\'s residents', async () => {
+            save.home = campsite();
+            const snapshot = (await service.buildMine())!;
+            expect(snapshot.tier).toBe(0);
+            expect(snapshot.terrain).toBe('cavestop');
+            expect(snapshot.house).toBe('tent_charmander');
+            // The room the plot stands up at home, not a saved editable `main`.
+            expect(snapshot.rooms).toHaveLength(1);
+            expect(snapshot.rooms[0]).toMatchObject(tentRoom());
+            expect(snapshot.residents).toEqual([{ species: 'Bidoof', shiny: false }]);
+            // Building is a read: the save is exactly what it was.
+            expect(save.home).toEqual(campsite());
+        });
+
+        it('sends exactly the tent the contract allows', async () => {
+            expect(HOME_LIMITS.tentSize).toEqual(BALANCE.homeTentSize);
+            save.home = campsite();
+            const wire = JSON.parse(JSON.stringify(await service.buildMine()));
+            expect(wire.rooms).toEqual([{ id: 'tent', ...BALANCE.homeTentSize, placed: [] }]);
+            expect(PutHomeRequestSchema.parse(structuredClone(wire))).toEqual(wire);
+        });
+
+        it('sends no stray saved room: a campsite has nothing editable to send', async () => {
+            save.home = campsite({ rooms: [{ id: 'main', w: 8, h: 6, placed: [{ furnitureId: 'chest', x: 1, y: 1, rot: 0 }] }] });
+            const wire = JSON.parse(JSON.stringify(await service.buildMine()));
+            expect(wire.rooms).toEqual([tentRoom()]);
+        });
+
+        it.each([
+            ['the original hero, not the partner or today\'s slots', 'Pikachu', 'tent_pikachu'],
+            ['an evolved hero on its own line', 'Charizard', 'tent_charmander'],
+            ['the plain tent for a hero on no starter line', 'Bidoof', 'tent'],
+        ])('stands %s', async (_label, hero, tent) => {
+            save.home = campsite();
+            story.hero = hero;
+            expect((await service.buildMine())!.house).toBe(tent);
+        });
+
+        it('does not move house when the party leader changes', async () => {
+            save.home = campsite();
+            story.hero = 'Mudkip';
+            const before = (await service.buildMine())!;
+            vi.spyOn(save, 'getLeader').mockResolvedValue({ species: 'Totodile' } as never);
+            const after = (await service.buildMine())!;
+            expect(before.leaderSpecies).toBe('Pikachu');
+            expect(after.leaderSpecies).toBe('Totodile');
+            expect(after.house).toBe(before.house);
+            expect(after.house).toBe('tent_mudkip');
+        });
+
+        it.each([
+            ['absent (pre-quiz, a solo roster)', (fake: FakeStory) => { fake.hero = null; }],
+            ['unreadable', (fake: FakeStory) => { fake.fails = true; }],
+        ])('stands the plain tent when the cast is %s, and still builds', async (_label, arrange) => {
+            save.home = campsite();
+            arrange(story);
+            const snapshot = (await service.buildMine())!;
+            expect(snapshot.house).toBe('tent');
+            expect(snapshot.rooms.map(room => room.id)).toEqual(['tent']);
+        });
+
+        it('builds signed out, with no request, so a guest can host a live visit', async () => {
+            save.home = campsite();
+            expect(auth.isSignedIn()).toBe(false);
+            expect((await service.buildMine())!.tier).toBe(0);
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it('round-trips unchanged through the canonical PUT, visit and directory when public', async () => {
+            save.home = campsite();
+            auth.token = 'owner-token';
+            fetchSpy.mockResolvedValue(jsonResponse({}));
+            expect(await service.publishNow()).toBe(true);
+            const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+            expect(url).toContain('/pmd/homes/mine');
+            expect(init.method).toBe('PUT');
+            const body = JSON.parse(init.body as string);
+            const stored = PutHomeRequestSchema.parse(structuredClone(body));
+            expect(stored).toEqual(body);
+
+            // api-time serves back what it stored (api-time #347).
+            fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: stored, updatedAt: stored.updatedAt }));
+            const visit = (await service.fetchVisitHome(String(owner.userId)))!;
+            expect(visit.owner).toEqual(owner);
+            expect(visit.snapshot).toMatchObject({ tier: 0, terrain: 'cavestop', house: 'tent_charmander' });
+            expect(JSON.parse(JSON.stringify(visit.snapshot))).toEqual(body);
+
+            fetchSpy.mockResolvedValue(jsonResponse(HomeDirectoryPageSchema.parse({
+                items: [{ owner, tier: 0, updatedAt: stored.updatedAt }], nextCursor: null, hasMore: false,
+            })));
+            const page = await service.directory();
+            expect(page.source).toBe('server');
+            expect(page.entries.find(entry => entry.owner?.userId === owner.userId)?.tier).toBe(0);
+        });
+
+        it('never uploads a private campsite', async () => {
+            save.home = campsite({ visibility: 'private' });
+            auth.token = 'owner-token';
+            expect(await service.publishNow()).toBe(false);
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        it('keeps a tier-1 home\'s rooms and plain house exactly as before', async () => {
+            save.home = { ...save.home, terrain: 'cavestop' };
+            const snapshot = (await service.buildMine())!;
+            expect(snapshot.rooms.map(room => [room.id, room.w, room.h])).toEqual([['main', 8, 6], ['yard', 5, 5]]);
+            expect(snapshot.house).toBe('house');
         });
     });
 
@@ -525,6 +669,7 @@ function realSessionHome(signedIn = true) {
     TestBed.configureTestingModule({ providers: [HomeService, PmdAuthService,
         { provide: SaveService, useValue: new FakeSave() },
         { provide: HomeResidentsService, useValue: new FakeResidents() },
+        { provide: StoryStateService, useValue: new FakeStory() },
     ] });
     const service = TestBed.inject(HomeService), auth = TestBed.inject(PmdAuthService);
     const waitForHome = () => vi.waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => url.includes('/pmd/homes'))).toBe(true));

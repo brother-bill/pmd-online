@@ -5,6 +5,7 @@ import { HomeEditorStore } from './home-editor.store';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
+import { StoryStateService } from '../story/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EXTERIOR_ID, roomDoor } from '../../../shared/lib/home/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
@@ -165,6 +166,9 @@ function setup(configure: (save: FakeSave) => void = () => undefined) {
             // under test is not what it repairs, and letting it reach Dexie
             // from jsdom would open a database no spec asked for.
             { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
+            // The real HomeService is built for its publish throttle; the
+            // hero's tent it reads at tier 0 is not what the editor tests.
+            { provide: StoryStateService, useValue: { cast: async () => null } },
         ],
     });
     return { save, markDirty, store: TestBed.inject(HomeEditorStore) };

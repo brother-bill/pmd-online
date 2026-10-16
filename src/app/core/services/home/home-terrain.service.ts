@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { HomeService } from './home.service';
+import { HomeService, heroStarterTent } from './home.service';
 import { StoryStateService } from '../story/story-state.service';
 import {
     DEFAULT_TERRAIN,
@@ -10,11 +10,7 @@ import {
     terrainFor,
 } from '../../../shared/config/terrain-registry';
 import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import {
-    houseForTier,
-    sanitizeHouseId,
-    starterTentFor,
-} from '../../../shared/config/house-registry';
+import { houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
 
 /**
@@ -67,31 +63,18 @@ export class HomeTerrainService {
     private readonly _chosen = signal(false);
     readonly chosen = this._chosen.asReadonly();
 
-    /** Re-read `pmdHome`. Cheap, and every caller may await it. */
+    /**
+     * Re-read `pmdHome`, and the hero's tent with it (`heroStarterTent`), so
+     * an evolution shows the next time the plot opens. Cheap, and every
+     * caller may await it.
+     */
     async load(): Promise<TerrainId> {
-        const [home, heroTent] = await Promise.all([this.save.getHome(), this.readHeroTent()]);
+        const [home, heroTent] = await Promise.all([this.save.getHome(), heroStarterTent(this.story)]);
         this._terrain.set(sanitizeTerrainId(home.terrain));
         this._house.set(sanitizeHouseId(home.house));
         this._heroTent.set(heroTent);
         this._chosen.set(typeof home.terrain === 'string' && !!home.terrain);
         return this._terrain();
-    }
-
-    /**
-     * The ORIGINAL hero — the quiz starter's roster entry, followed through
-     * evolution — not whoever leads the party today: the tent is the body the
-     * player woke up in, and a leader swap does not move house. Re-read on
-     * every `load()`, so an evolution shows the next time the plot opens.
-     *
-     * A cast that cannot be read yet (pre-quiz, a solo roster) or at all is
-     * the plain tent, never a failed load: the camp still has to stand.
-     */
-    private async readHeroTent(): Promise<StarterTentId | undefined> {
-        try {
-            return starterTentFor((await this.story.cast())?.original.hero.species);
-        } catch {
-            return undefined;
-        }
     }
 
     /** The descriptor-carrying row, resolved with the default. */

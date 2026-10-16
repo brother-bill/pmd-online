@@ -24,7 +24,6 @@ import {
     roomMap,
     roomWalkBounds,
     safeRoomCell,
-    tentRoom,
 } from './room-map';
 import { roomFrame, roomPeers } from './room-frame';
 import type { RoomPeerFilter } from './room-frame';
@@ -112,12 +111,14 @@ import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
+    TENT_ROOM_ID,
     cellKey,
     exteriorSize,
     footprintCells,
     itemAt,
     roomDoor,
     slotCap,
+    tentRoom,
     yardDoorCell,
 } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
@@ -2757,11 +2758,18 @@ export class PlotScene extends DistrictScene {
      * The room on screen: a visitor's copy, or our own save. One accessor,
      * so the interior, the residents and the cursor can never disagree
      * about whose house they are drawing.
+     *
+     * A tier-0 host's snapshot carries its tent (the contract's one room for
+     * a campsite), and that is NOT a saved interior: it reads as none here,
+     * so a visited tent is the same transient `tentRoom()` the host stands
+     * in at home — never the visitor's own furnishings.
      */
     private viewRoom(): RoomLayout | undefined {
         const snapshot = this.visits.snapshot();
-        if (snapshot) return snapshot.rooms.find(room => room.id === this.visitedRoomId())
-            ?? snapshot.rooms.find(room => room.id !== EXTERIOR_ID);
+        if (snapshot) {
+            const interiors = snapshot.rooms.filter(room => room.id !== EXTERIOR_ID && room.id !== TENT_ROOM_ID);
+            return interiors.find(room => room.id === this.visitedRoomId()) ?? interiors[0];
+        }
         return this.editor.room();
     }
 
@@ -2880,8 +2888,9 @@ export class PlotScene extends DistrictScene {
         }
     }
 
+    /** The saved rooms a door can lead to; a visited tent is not one (`viewRoom()`). */
     private interiorRooms(): RoomLayout[] {
-        return this.plotRooms().filter(room => room.id !== EXTERIOR_ID);
+        return this.plotRooms().filter(room => room.id !== EXTERIOR_ID && room.id !== TENT_ROOM_ID);
     }
 
     /** Every room on the plot, the yard included: a visitor's copy, or our own save. */
@@ -3939,7 +3948,7 @@ export class PlotScene extends DistrictScene {
 
     /** Which room presence says we are in: a saved room's id, 'tent', or '' (the yard). */
     private presenceRoom(): string {
-        return this.roomScene ? (this.viewRoom()?.id ?? 'tent') : '';
+        return this.roomScene ? (this.viewRoom()?.id ?? TENT_ROOM_ID) : '';
     }
 
     /**
