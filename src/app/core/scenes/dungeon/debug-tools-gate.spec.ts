@@ -47,8 +47,9 @@ function eventScene(gateOpen = true) {
         onBus: vi.fn(),
         run: { isActive: () => true, onBossFloor: () => false, dungeon: () => undefined },
         performFloorAdvance: vi.fn(),
-        enterBossFloor: vi.fn(),
     }) as unknown as DungeonScene;
+    // The G key's boss arena goes through the scene's boss floor (boss-floor.ts).
+    Object.assign((scene as unknown as { bossFloor: object }).bossFloor, { enterBossFloor: vi.fn() });
     method('setupEventHandlers').call(scene);
     return { listeners, dialogService, scene };
 }
@@ -89,7 +90,7 @@ describe('the P species swap is behind the debug-tools gate', () => {
         expect(dialogService.open).not.toHaveBeenCalled();
         const priv = scene as unknown as Record<string, ReturnType<typeof vi.fn>>;
         expect(priv['performFloorAdvance']).not.toHaveBeenCalled();
-        expect(priv['enterBossFloor']).not.toHaveBeenCalled();
+        expect((priv['bossFloor'] as unknown as Record<string, ReturnType<typeof vi.fn>>)['enterBossFloor']).not.toHaveBeenCalled();
     });
 });
 

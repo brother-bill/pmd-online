@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
+import type { BossFloor } from './boss-floor';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { EnemyEntity } from '../../../shared/lib/dungeon/turn-system/enemy-entity';
 
-const spawn = (DungeonScene.prototype as unknown as {
-    spawnBosses(): Promise<EnemyEntity[]>;
-}).spawnBosses;
+/** `spawnBosses` on the stand-in's boss floor — a real controller over its fields. */
+const spawn = (scene: object): Promise<EnemyEntity[]> =>
+    (scene as unknown as { bossFloor: BossFloor }).bossFloor.spawnBosses();
 function harness(count: number) {
     const grid = new EntityGrid();
     const bodies: { destroy: ReturnType<typeof vi.fn> }[] = [];
@@ -37,7 +38,7 @@ describe('combat boss spawn visit ownership', () => {
     afterEach(() => vi.restoreAllMocks());
     it('stops before sprite loading if the run changes during asynchronous move lookup', async () => {
         const h = harness(1);
-        const pending = spawn.call(h.scene);
+        const pending = spawn(h.scene);
         Object.assign(h.scene.run, { runInstanceId: () => 'next-run' });
         expect(await pending).toEqual([]);
         expect(h.scene.pokemonLoader.loadPokemon).not.toHaveBeenCalled();
@@ -47,7 +48,7 @@ describe('combat boss spawn visit ownership', () => {
         const h = harness(1);
         let finish!: (manager: object) => void;
         h.scene.pokemonLoader.loadPokemon.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-        const pending = spawn.call(h.scene);
+        const pending = spawn(h.scene);
         await vi.waitFor(() => expect(h.scene.pokemonLoader.loadPokemon).toHaveBeenCalledOnce());
         const nextGrid = new EntityGrid();
         Object.assign(h.scene, { entityGrid: nextGrid, player: {} });
@@ -62,7 +63,7 @@ describe('combat boss spawn visit ownership', () => {
         let finish!: (manager: object) => void;
         h.scene.pokemonLoader.loadPokemon.mockResolvedValueOnce({})
             .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
-        const pending = spawn.call(h.scene);
+        const pending = spawn(h.scene);
         await vi.waitFor(() => expect(h.scene.pokemonLoader.loadPokemon).toHaveBeenCalledTimes(2));
         expect(h.grid.getAllEnemies()).toHaveLength(1);
         const nextGrid = new EntityGrid();

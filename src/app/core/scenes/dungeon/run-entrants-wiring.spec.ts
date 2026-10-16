@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
+import { BossFloor } from './boss-floor';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 
@@ -57,7 +58,9 @@ describe('the dungeon counts the run’s entrants', () => {
 
     it('holds a boss formation slot for the two entrants only', () => {
         const { scene } = standIn({ openingFloor: false, onBossFloor: true });
-        const formation = proto['bossFormation'].call(scene) as Map<string, unknown>;
+        const bossFloor = (scene as unknown as { bossFloor: BossFloor }).bossFloor;
+        const formation = (BossFloor.prototype as unknown as Record<string, () => unknown>)['bossFormation']
+            .call(bossFloor) as Map<string, unknown>;
         expect([...formation.keys()].sort()).toEqual(['ana', 'bea']);
     });
 });

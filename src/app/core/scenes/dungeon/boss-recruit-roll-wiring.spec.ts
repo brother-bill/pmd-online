@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
+import type { BossFloor } from './boss-floor';
 import { bossRecruitChance } from '../../../shared/lib/dungeon/progression';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 
@@ -36,11 +37,7 @@ function client(selfId: string, runSeed: number, heldItem = '') {
         dungeonTurnStore: { addMessage: () => undefined },
     }) as unknown as DungeonScene;
     const recruit = () =>
-        (
-            (DungeonScene.prototype as unknown as Record<string, (def: DungeonDef) => Promise<void>>)[
-                'maybeRecruitBoss'
-            ]
-        ).call(scene, DEF);
+        (scene as unknown as { bossFloor: BossFloor }).bossFloor.maybeRecruitBoss(DEF);
     return { recruit, offered: () => offers.length > 0 };
 }
 
