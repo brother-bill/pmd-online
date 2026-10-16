@@ -140,11 +140,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     at `--workers=2` put 2.5 GB into swap and `chrome-headless-shell` took a
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
-    `{ page }` and **says why in its header** (grep `COLD BOOT` — nine
-    files do: `persistence` (the reload), `move-wheel`'s viewports,
-    `ui-scale-probe`'s phone and its two fractional DPRs, `dungeon-run`,
-    `quiz`, the two first-entry cutscenes, `zosma-party`'s two players,
-    `slow-leader-sheet`'s empty HTTP cache).
+    `{ page }` (or `{ browser }`) and **says why in its header** (grep
+    `COLD BOOT` — 15 files do, counted 2026-10-16: `persistence` (the
+    reload), `move-wheel`'s viewports, `ui-scale-probe`'s phone and its two
+    fractional DPRs, `dungeon-run`, `quiz` and `quiz-fit`'s two viewports
+    (a save that never took the quiz), the first-entry story in
+    `story-act1`, `hub-cutscene`, `tutorial-rescue` and `tutorial-skip`,
+    `rescue-thanks` and `home-friends` (an account session is read at boot),
+    `zosma-party`'s two players, `slow-leader-sheet`'s empty HTTP cache,
+    and `wiki-navigation`, the public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
     `mission-board` into `persistence` and five `move-wheel` boots into three).
@@ -170,10 +174,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     screen, because that path is its subject — and it is the ONE dungeon
     smoke left (enter Tiny Woods, take three turns).
 - **A browser test has to need a browser.** On 2026-09-22 the suite went
-  from 98 tests to 52: every spec that only read `__pmdTestApi.dungeonState()`
-  or a bag/run-state store, or measured a CSS number `ui-scale.config.spec.ts`
-  already derives, became a unit spec, and the PR body maps each deleted
-  assertion to where it lives now. Before adding one, ask whether the thing
+  from 98 tests to 52 (30551ce7c): every spec that only read
+  `__pmdTestApi.dungeonState()` or a bag/run-state store, or measured a CSS
+  number `ui-scale.config.spec.ts` already derives, became a unit spec, and
+  the PR body maps each deleted assertion to where it lives now. It had
+  grown back to 103 tests in 56 files by 2026-10-16, counting each loop's
+  iterations. Before adding one, ask whether the thing
   asserted is the engine's (unit spec, the same seed) or the seam's (real
   input through Phaser's window listeners, a real reload, real layout, a
   CDN atlas on a real clock). Layout is two probes in `ui-scale-probe.spec.ts`
@@ -182,6 +188,33 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   reachability is its subject; every other spec warps (`enterRoad`,
   `openHubStation`, `openDistrictStation`) and the route it skipped is proved
   standable in `src/testing/station-reach.ts`.
+  - **An e2e test is for a player journey or browser-only wiring.** A new
+    zone, arena, NPC line or asset is a unit or table test, not one more
+    iteration of an e2e loop. A data table becomes ONE journey plus a table
+    check: `native-home-zones` gives one zone the whole journey, sweeps the
+    other nineteen's paintings in two parts, and leaves each zone's picker
+    row, saved choice and night grade to unit specs (its header maps them);
+    `boss-arena-ambience` enters three boss floors, and every arena is a row
+    in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
+  - **The budget: the whole suite runs in 20 minutes or less on hub-eu-1
+    with one worker.** build-sites-site.yml's e2e job has a 60-minute
+    `timeout-minutes`, and run 38877084250 hit it: the job was killed with
+    the suite still running. The budget is a third of that limit, and the
+    same job also builds the app and installs the browser. hub-eu-1 grants 2 CPUs and
+    `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
+    two, so one worker is what CI runs.
+  - **How to measure it.** In CI, `e2e/reporters/suite-budget.ts` does it.
+    It prints one live `::warning title=pmd-online e2e budget::` the moment
+    the run passes 20 minutes (live because a killed job never reaches
+    `onEnd`). It appends the total, the slowest tests and the slowest files
+    to the step summary. It also writes `e2e-timings.json` into the
+    `playwright-report-pmd-online` artifact, the per-test source for
+    anything finer. Locally, and **outside fleet jobs only**:
+    `cd e2e && CI=1 PMD_E2E_WORKERS=1 npx playwright test`. The variable is
+    `PMD_E2E_WORKERS`, not `CI_WORKERS` (that is the config's constant).
+    A fleet job cannot run Playwright at all: `config/fleet-e2e-guard.mjs`
+    refuses at config load, so a budget question there is answered from a
+    CI run's table.
 - **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
   `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
@@ -208,8 +241,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
-  escape hatch is `test.slow()` (×3) with a comment naming why, and today
-  nine tests have it: `garden-breeding` (both), `landing-round-trip`,
+  escape hatch is `test.slow()` (×3) with a comment naming why, and eight
+  tests have it (counted 2026-10-16): `garden-breeding` (both),
   `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
   `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
   Each boots more than once, waits on a day roll, reads a whole story scene
@@ -223,8 +256,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   printed as diagnostics — if you are tempted to assert on one, read that
   spec's header first.
   - **…and a `waitForTimeout` is a wall-clock assertion with the assertion
-    left out.** Thirty-four became nine, then SIX when the walks became
-    warps (2026-09-22), and every survivor is a COMMAND
+    left out.** Thirty-four became nine, then six when the walks became
+    warps (2026-09-22), and THREE today (2026-10-16: `turn-pacing-probe`'s
+    press cadence and `base-terrain`'s 220ms hold). Every survivor is a COMMAND
     ("hold this key for 220ms") with a comment saying so; nothing waits FOR
     anything on a timer. The replacements are the vocabulary to reuse:
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
