@@ -40,6 +40,7 @@ import {
 } from '../../../shared/lib/economy/restaurant-rewards';
 import type { MilestoneDef } from '../../../shared/config/restaurant-quests.config';
 import type { CafeNameRefusal } from '../../../shared/lib/kitchen/cafe-sign';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /** What this session saw of a run, for its summary (§16.5) — the ledger does not keep these. */
 export interface RestaurantRunNotes {
@@ -94,6 +95,7 @@ export class RestaurantRecordsService {
     private readonly grants = inject(ItemGrantService);
     private readonly story = inject(StoryStateService);
     private readonly serverClock = inject(ServerClock);
+    private readonly crashReports = inject(CrashReportService);
 
     private readonly _record = signal<PmdRestaurantRecord>(restaurantRecordOf(undefined));
     /** The last record read or written — for dialogs that want it synchronously. */
@@ -357,7 +359,7 @@ export class RestaurantRecordsService {
                 };
             });
         } catch (error) {
-            console.error('[restaurant] claiming a quest failed', error);
+            this.crashReports.reportRejection('restaurant/claim-quest')(error);
             return { ok: false, reason: 'failed' };
         }
         if (!outcome.ok) return outcome;
@@ -396,7 +398,7 @@ export class RestaurantRecordsService {
             await this.save.earnMoney(def.price);
             return { ok: false, reason: result };
         } catch (error) {
-            console.error('[restaurant] buying a cosmetic failed', error);
+            this.crashReports.reportRejection('restaurant/buy-cosmetic')(error);
             await this.save.earnMoney(def.price);
             return { ok: false, reason: 'failed' };
         }
@@ -414,7 +416,7 @@ export class RestaurantRecordsService {
                 return { patch: { restaurant: next }, result: { ok: true } as CafeCosmeticResult };
             });
         } catch (error) {
-            console.error('[restaurant] wearing a cosmetic failed', error);
+            this.crashReports.reportRejection('restaurant/wear-cosmetic')(error);
             return { ok: false, reason: 'failed' };
         }
     }
@@ -438,7 +440,7 @@ export class RestaurantRecordsService {
                 };
             });
         } catch (error) {
-            console.error('[restaurant] renaming the café failed', error);
+            this.crashReports.reportRejection('restaurant/rename-cafe')(error);
             return { ok: false, reason: 'failed' };
         }
     }

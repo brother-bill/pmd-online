@@ -125,7 +125,7 @@ function plot() {
         loadAnimatedProps: vi.fn(() => yard.promise),
         watchYard: vi.fn(),
         createCampScenery: vi.fn(async () => undefined),
-        plotCrashReports: { reportRejection: () => () => undefined },
+        crashReports: { reportRejection: () => () => undefined },
     }) as unknown as Record<string, unknown> & {
         stagingGeneration: number;
         stagingSettled: boolean;

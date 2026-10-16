@@ -753,7 +753,7 @@ export class GuildGroundsScene extends DistrictScene {
             }
         } catch (error) {
             // A cutscene failure must never gate the feature behind it.
-            console.error('[Story] play yard opening failed', error);
+            this.crashReports.reportRejection('guild-grounds/yard-opening')(error);
         }
         this.openSimpleDialog(TableDialogComponent);
     }
