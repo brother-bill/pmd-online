@@ -337,6 +337,7 @@ describe('plot lighting lifecycle', () => {
             yardOrigin: { x: 0, y: 0 }, yardSet: { destroy },
             refreshYardGeometry: () => { subject.yardOrigin = { x: 24, y: 48 }; subject.structure = subject.viewStructure(); },
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
+            followLivePlots: vi.fn(),
             yardSize: () => ({ w: 8, h: 4 }),
             plotCrashReports: { reportRejection: () => vi.fn() },
         };

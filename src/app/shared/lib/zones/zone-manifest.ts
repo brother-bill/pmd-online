@@ -1,5 +1,6 @@
 import { ZONE_SOURCES, ZONE_TAGS } from './zone-contract';
 import type { ZoneSource, ZoneTag, ZoneFrames, ZoneSourceAlias, ZonePagedFrames } from './zone-contract';
+import { isRecord } from '../util/is-record';
 
 /**
  * `feature/zone/manifest.json` — Rescue Team zone paintings and native
@@ -61,9 +62,6 @@ export interface ZoneManifest {
     source: string;
     zones: ZoneManifestEntry[];
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-    typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
 

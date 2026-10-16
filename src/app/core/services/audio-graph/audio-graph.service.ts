@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { OnDestroy } from '@angular/core';
+import { clamp01 } from '../../../shared/lib/util/clamp';
 
 /**
  * The app's one WebAudio graph, and the only place a media element's LEVEL
@@ -229,7 +230,7 @@ export class MediaVolume {
     /** Jump to a level, abandoning any fade. */
     set(value: number): void {
         this.cancel();
-        this.wanted = clamp01(value);
+        this.wanted = safeGain(value);
         this.write(this.wanted);
     }
 
@@ -248,7 +249,7 @@ export class MediaVolume {
      * stop a track must not be left hanging by the next `play()`.
      */
     fadeTo(value: number, ms: number): Promise<void> {
-        const to = clamp01(value);
+        const to = safeGain(value);
         const from = this.reached;
         this.cancel();
         this.wanted = to;
@@ -297,7 +298,7 @@ export class MediaVolume {
             // Freeze the ramp at whatever it reached, or it keeps gliding
             // toward a target nobody wants any more.
             const now = gain.context.currentTime;
-            this.reached = clamp01(gain.gain.value);
+            this.reached = safeGain(gain.gain.value);
             gain.gain.cancelScheduledValues(now);
             gain.gain.setValueAtTime(this.reached, now);
         }
@@ -354,7 +355,7 @@ export class MediaVolume {
     }
 
     private write(value: number): void {
-        const level = clamp01(value);
+        const level = safeGain(value);
         this.reached = level;
         const gain = this.gain;
         if (gain) {
@@ -385,6 +386,7 @@ interface WebAudioWindow {
     webkitAudioContext?: new () => AudioContext;
 }
 
-function clamp01(value: number): number {
-    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
+/** A gain in 0..1. NaN and BOTH infinities read as silence, never as full volume. */
+function safeGain(value: number): number {
+    return Number.isFinite(value) ? clamp01(value) : 0;
 }

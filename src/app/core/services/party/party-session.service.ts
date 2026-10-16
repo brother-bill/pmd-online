@@ -156,8 +156,10 @@ import type {
     PartyInviteReply,
     PartyInviteReplyPayload,
     PartyWhereabouts,
+    PlotDirtyPayload,
     RunStartPayload,
 } from '../../../shared/lib/multiplayer/protocol';
+import { PLOT_DIRTY_ACTION } from '../../../shared/lib/multiplayer/protocol';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -169,6 +171,7 @@ import {
     parseMissionPlanResponse,
     parsePartyInvite,
     parsePartyInviteReply,
+    parsePlotDirty,
     parsePresence,
     parseRunStart,
     parseRhythmMessage,
@@ -902,6 +905,11 @@ export class PartySessionService {
      */
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
     /**
+     * A visitor saved their friend plot beside my home (doc 22 §6.4). Parsed
+     * before it gets here; it is a cue to re-read, never anything to draw.
+     */
+    onPlotDirty?: (payload: PlotDirtyPayload, fromPeerId: string) => void;
+    /**
      * A party member sent chat (doc 23) — ChatService validates + logs it.
      * `via` is `'world'` for a line the world room carried (never Team Talk:
      * a `k: 't'` from the world is dropped here) and absent for the party
@@ -1000,6 +1008,7 @@ export class PartySessionService {
     private sendTableSnapAction?: (payload: TableSnapshot, to: string) => void;
     private sendKitchenAction?: (message: KitchenMessage, to?: string) => void;
     private sendHomeSnapAction?: (payload: unknown, to: string) => void;
+    private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
@@ -1426,6 +1435,16 @@ export class PartySessionService {
         homeSnap.onMessage = (payload, context) => {
             if (isCurrentRoom()) this.onHomeSnap?.(payload, context.peerId);
         };
+        // Friend plots (doc 22 §6.4): a deed holder's "I saved" to the ONE
+        // host they are visiting. Party room only — the world room never
+        // makes this action, and `WORLD_ACTIONS` does not list it.
+        const plotDirty = makeAction<PlotDirtyPayload>(PLOT_DIRTY_ACTION);
+        this.sendPlotDirtyAction = (payload, to) => void plotDirty.send(payload, { target: to } as never);
+        plotDirty.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const hint = parsePlotDirty(payload);
+            if (hint) this.onPlotDirty?.(hint, context.peerId);
+        };
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
@@ -1636,6 +1655,7 @@ export class PartySessionService {
         this.sendTradeAction = undefined;
         if (room) this.onTradeSessionLeave?.();
         this.sendHomeSnapAction = undefined;
+        this.sendPlotDirtyAction = undefined;
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
@@ -2247,6 +2267,11 @@ export class PartySessionService {
      */
     sendHomeSnap(snapshot: unknown, toPeerId: string): void {
         this.sendHomeSnapAction?.(snapshot, toPeerId);
+    }
+
+    /** Deed holder → the live host: my plot changed, re-read it (doc 22 §6.4). */
+    sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
+        this.sendPlotDirtyAction?.(payload, toPeerId);
     }
 
     /**

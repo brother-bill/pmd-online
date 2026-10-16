@@ -349,6 +349,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   state, `floor-state.ts`'s numeric hash, `yard-games.ts`'s stream seed,
   `save-content.ts`, `schema-fingerprint.ts`, which may not import);
   `rng-dedup.equivalence.spec.ts` pins the swapped ones bit-identical.
+- Small guards and maths: `shared/lib/util/` — `isRecord` (a plain object,
+  arrays EXCLUDED; every `parse*` reader starts there), `clamp`/`clamp01`
+  (`low` wins on an inverted range, NaN passes through) and `mintId()`
+  (`randomUUID` with the non-secure-context fallback; its argument prefixes
+  only the fallback). Never a private copy; a different rule gets its own
+  name (`audio-graph`'s `safeGain`, `dojo-ruleset`'s `clampWhole`).
 - Tuning numbers: ALL of them go in `shared/config/balance.config.ts` —
   multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
   `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only

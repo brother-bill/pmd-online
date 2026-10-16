@@ -49,6 +49,7 @@ import { ItemGrantService, type GrantResult } from '../grant/item-grant.service'
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { ServerClock } from '../clock/server-clock.service';
+import { mintId } from '../../../shared/lib/util/mint-id';
 
 /**
  * Session phase: the lake machine's phases plus idle and cancellable
@@ -122,13 +123,6 @@ const PATIENT_SETTING = 'patientFishing';
 /** The lake's row for a roll: the bite's tier, or junk. */
 export function catchTier(caught: FishingCatch): Fish3dTier {
     return caught.kind === 'pokemon' ? caught.tier : 'junk';
-}
-
-/** A fresh per-landing token for a berry's grant id (`fishingCatchGrantId`). */
-function newLandingToken(): string {
-    const uuid = globalThis.crypto?.randomUUID;
-    if (typeof uuid === 'function') return globalThis.crypto.randomUUID();
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 /**
@@ -656,7 +650,7 @@ export class FishingService {
             }
             case 'berry': {
                 const itemId = berryItemId ?? 'oran_berry';
-                const grantId = fishingCatchGrantId(newLandingToken());
+                const grantId = fishingCatchGrantId(mintId());
                 const placed = await this.grants.grant({ id: grantId, itemId, source: 'fishing' });
                 const landedIn = await this.destinationOf(placed, grantId);
                 const item = getItemDef(itemId)?.name ?? itemId;
@@ -677,7 +671,7 @@ export class FishingService {
                 // with the row's fixed quantity.
                 const itemId = berryItemId ?? junk.itemIds?.[0] ?? 'wood';
                 const qty = junk.qty ?? 1;
-                const grantId = fishingCatchGrantId(newLandingToken());
+                const grantId = fishingCatchGrantId(mintId());
                 const placed = await this.grants.grant({ id: grantId, itemId, qty, source: 'fishing' });
                 const landedIn = await this.destinationOf(placed, grantId);
                 const item = getItemDef(itemId)?.name ?? itemId;

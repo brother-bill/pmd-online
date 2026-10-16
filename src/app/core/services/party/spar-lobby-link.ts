@@ -22,6 +22,7 @@ import {
     INTENT_RESEND_MAX_TRIES,
     MAX_WIRE_SEATS,
 } from '../../../shared/lib/multiplayer/protocol';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * The Spar lobby's reliable links — doc 39 §2.11 part 1, and audit F5.
@@ -355,10 +356,6 @@ export function encodeSparLobby(
                 payload: { k: 'refuse', seed: message.seed, reason: message.reason, ...stamped },
             };
     }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function positiveInt(value: unknown): number | null {

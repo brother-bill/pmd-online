@@ -7,6 +7,7 @@ import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen
 import { sanitizeRewardFields } from './restaurant-rewards';
 import type { CafeNameRefusal } from '../kitchen/cafe-sign';
 import { cafeNameOf, checkCafeName } from '../kitchen/cafe-sign';
+import { isRecord } from '../util/is-record';
 
 /**
  * Spinda's Café's own save record (doc 45 §7.3, as §16.6 extends it) — and
@@ -91,8 +92,6 @@ export function emptyRestaurantRecord(): PmdRestaurantRecord {
 
 // ─── reading ───
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 const strings = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 const count = (value: unknown): number =>

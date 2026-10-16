@@ -424,3 +424,29 @@ describe('RNG dedup round 3 — hash32, shuffleInPlace, freshSeed and gameplaySe
         }
     });
 });
+
+// ─── Round 4: the café sync harness ──────────────────────────────────────
+
+/** src/testing/restaurant-sync.harness.ts's mulberry32 (unsigned state). */
+function oldHarnessMulberry32(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+describe('RNG dedup round 4 — the café sync harness stream', () => {
+    it("pmd-contracts' mulberry32 draws what the harness's unsigned copy drew", () => {
+        const seeds = numbers(2000, 17);
+        const draws = (make: (seed: number) => () => number) =>
+            sweep(seeds.map(seed => [seed] as const), seed => {
+                const next = make(seed);
+                return Array.from({ length: 16 }, () => next());
+            });
+        expect(draws(mulberry32)).toEqual(draws(oldHarnessMulberry32));
+    });
+});

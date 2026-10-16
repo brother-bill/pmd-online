@@ -32,14 +32,12 @@ import {
     floorRingStep,
     floorTileColour,
     floorTiles,
-    hsvToInt,
-    hueRing,
     resolveClubVisit,
     sortClubActor,
     spotlightAngleDeg,
-    spotlightCone,
     stoolSpots,
 } from './club-stage';
+import { coneTriangle, hsvToInt, hueRing } from '../../../shared/lib/lights/rgb-rig';
 
 /** The districts' one walk-up knob, spelled once for the club's tests. */
 const WALK_UP_RADIUS_PX = BALANCE.walkUpPromptRadiusPx;
@@ -130,9 +128,9 @@ describe('dancerSpots', () => {
     });
 });
 
-describe('spotlightCone', () => {
+describe('the spotlight cone (coneTriangle)', () => {
     it('hangs straight down at angle 0', () => {
-        const cone = spotlightCone(100, 0, 0, 200, 10);
+        const cone = coneTriangle(100, 0, 0, 200, 10);
         expect(cone.x1).toBe(100);
         expect(cone.y2).toBeGreaterThan(cone.y1);
         expect(cone.y3).toBeGreaterThan(cone.y1);
@@ -141,12 +139,12 @@ describe('spotlightCone', () => {
     });
 
     it('leans right for a positive angle', () => {
-        const cone = spotlightCone(100, 0, 30, 200, 10);
+        const cone = coneTriangle(100, 0, 30, 200, 10);
         expect((cone.x2 + cone.x3) / 2).toBeGreaterThan(100);
     });
 
     it('keeps the cone as long as asked — it never stops short', () => {
-        const cone = spotlightCone(0, 0, 0, 500, 12);
+        const cone = coneTriangle(0, 0, 0, 500, 12);
         expect(Math.hypot(cone.x2, cone.y2)).toBeCloseTo(500, 6);
         expect(Math.hypot(cone.x3, cone.y3)).toBeCloseTo(500, 6);
     });

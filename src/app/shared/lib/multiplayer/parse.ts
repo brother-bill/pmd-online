@@ -8,6 +8,7 @@ import type { TradeMessage, TradeRow } from './trade-protocol';
 import { isTradeable } from '../items/item-trade';
 import { stackCapFor } from '../items/item-stacking';
 import {
+    FRIEND_PLOT_CONFIG,
     fromBase64,
     MissionSchema,
     RegisterMirrorSchema,
@@ -72,6 +73,7 @@ import type {
     PeerStrikeTiming,
     PeerVfxHit,
     PeerItemAction,
+    PlotDirtyPayload,
     ReplicatedHit,
     ResolvedStrike,
     RunStartPayload,
@@ -94,6 +96,7 @@ import type {
     TableSnapshot,
     TableState,
 } from './seq-table';
+import { isRecord } from '../util/is-record';
 
 /**
  * The parse gate for every UNTRUSTED multiplayer payload (doc 19 §1, MP-1).
@@ -186,9 +189,6 @@ const MAX_ENEMY_IDS = 512;
 export const MAX_SHARED_MISSIONS = BALANCE.partyMaxPlayers * BOARD.maxAcceptedMissions;
 /** Seats/spectators at one table, and team entries in one arena. */
 export const MAX_SEATS = 16;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A finite number (rejects NaN/Infinity, which poison every comparison). */
 const num = (value: unknown): number | null =>
@@ -2293,6 +2293,20 @@ export function parseWhereabouts(value: unknown): PartyWhereabouts | null {
     const run = optional(value['run'], parseRunStart);
     if (bad(run)) return null;
     return run !== undefined ? { location, run } : { location };
+}
+
+// ─── friend plots (doc 22 §6.4) ───
+
+/**
+ * The `plotDirty` hint: a real slot and a version, nothing else. It only
+ * ever makes the host re-read its own plots (rate-limited there), so the
+ * whole of what a hostile peer can do with it is ask for one read.
+ */
+export function parsePlotDirty(raw: unknown): PlotDirtyPayload | null {
+    if (!isRecord(raw)) return null;
+    const slot = int(raw['slot'], 0, FRIEND_PLOT_CONFIG.maxPlotsPerHome - 1);
+    const version = int(raw['version'], 0, Number.MAX_SAFE_INTEGER);
+    return slot === null || version === null ? null : { slot, version };
 }
 
 // ─── party invites (doc 50 §7a.2) ───
