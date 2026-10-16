@@ -46,6 +46,17 @@ export interface LightingFrame {
 }
 export type LightingSprite = Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
 export type CornerTints = readonly [number, number, number, number];
+/**
+ * A surface's own painted night, on a sheet loaded beside its day art. The
+ * day sheet and this one share a grid but not a frame prefix, so the target
+ * names the mapping rather than leaving the renderer to copy a frame name.
+ */
+export interface AuthoredNight {
+    /** Texture key of the loaded night sheet. The renderer never frees it. */
+    readonly texture: string;
+    /** The night frame for the day frame on screen; undefined for none. */
+    frameFor(dayFrame: string): string | undefined;
+}
 export interface LightingTarget {
     readonly sprite: LightingSprite;
     /** Painted/animated surfaces bake once. Actors and decorations use composed tint. */
@@ -57,6 +68,12 @@ export interface LightingTarget {
     /** Ampharos and other authored actor lights share the window emission threshold. */
     readonly emissive?: boolean;
     readonly lightDepth?: number;
+    /**
+     * Surfaces only. When its texture is loaded and maps the frame on screen,
+     * this replaces the generated dusk bake, window masks and bloom: the art
+     * already carries its night palette and its lit openings.
+     */
+    readonly authoredNight?: AuthoredNight;
 }
 export interface LightingRegistration {
     /** Update semantic tint here, never feed the already lit tint back into the grade. */

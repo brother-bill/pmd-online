@@ -26,7 +26,12 @@ import SNOW from '../../../../../public/maps/snow.json';
 import CANYON from '../../../../../public/maps/canyon.json';
 import SPRING from '../../../../../public/maps/spring.json';
 import GARDEN from '../../../../../public/maps/garden.json';
-import { HOUSES, houseForTier } from '../../../shared/config/house-registry';
+import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
+import { HOUSES, getHouse, houseForTier } from '../../../shared/config/house-registry';
+import type { HouseDef } from '../../../shared/config/house-registry';
+import { sheetFrameName } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { SheetEntry } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
+import type { HouseDoorMotion, ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import { TERRAINS, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
@@ -82,6 +87,10 @@ const methods = PlotScene.prototype as unknown as {
     restageForTerrain(caller: 'visit' | 'watcher'): boolean;
     viewStructure(): ReturnType<typeof houseForTier>;
     createStructure(): Promise<void>;
+    loadHouseVisual(house: HouseDef): Promise<ResolvedHouseVisual | null>;
+    loadedHouseVisual(house: HouseDef): ResolvedHouseVisual | null;
+    drawHouseFrame(): void;
+    moveHouseDoor(to: 'closed' | 'ajar' | 'open'): void;
     createSignpost(): void;
     watchYard(): void;
     mountRoom(): Promise<void>;
@@ -90,6 +99,17 @@ const methods = PlotScene.prototype as unknown as {
     onShutdown(): void;
     adoptOutdoorLighting(profile: object | undefined): void;
     outdoorLightingReady(): Promise<void>;
+};
+
+/** The committed owner-accepted entries; any other key is a bare held-frame entry. */
+const ACCEPTED_ENTRIES = HOUSE_ACCEPTANCE.manifestEntries as SheetEntry[];
+const manifestEntry = (key: string): SheetEntry =>
+    ACCEPTED_ENTRIES.find(entry => entry.key === key) ?? ({ key } as SheetEntry);
+const V2 = getHouse('house')!;
+const LEGACY = V2.visual!.legacy;
+const V2_VISUAL: ResolvedHouseVisual = {
+    day: 'House_Normal_V2.None', night: 'House_Normal_V2.Night', doorRows: ['closed', 'ajar', 'open'],
+    flickerColumns: 4, frame: { w: 112, h: 112 },
 };
 
 function setup() {
@@ -192,14 +212,15 @@ describe('plot lighting profiles', () => {
             const subject = {
                 visits: { snapshot: () => ({ house: house.id, tier }) },
                 terrains: { structureFor: () => houseForTier('house', 1) }, editor: { tier: () => 1 },
-                sheetLoader: { exists: () => true },
+                sheetLoader: { exists: () => true, get: (_category: string, key: string) => manifestEntry(key) },
             };
             expect(methods.viewStructure.call(subject)).toBe(selected);
             const profile = HOUSE_LIGHTING[selected.id];
             const sprite = new LightingSpriteFixture(textureFixture(selected.sheet, profile.width, profile.height));
             const target = plotStructureTarget(selected, sprite.asSprite());
-            expect(target.windows).toBe(profile.openings);
-            expect(target.emissive).toBe(profile.doorPool);
+            // Generated openings address the legacy painting's pixels; the authored sheet lights its own.
+            expect(target.windows).toEqual(selected.visual ? [] : profile.openings);
+            expect(target.emissive).toBe(!selected.visual && profile.doorPool);
             for (const { x, y, opening: r } of profile.openings) {
                 expect(r.x).toBeGreaterThanOrEqual(0); expect(r.y).toBeGreaterThanOrEqual(0);
                 expect(r.x + r.width).toBeLessThanOrEqual(profile.width);
@@ -210,6 +231,31 @@ describe('plot lighting profiles', () => {
         }
         expect(HOUSE_LIGHTING.tent.openings).toEqual([]);
         expect(HOUSE_LIGHTING.house.openings).toHaveLength(3);
+        // The legacy painting keeps exactly the openings and door pool it had.
+        const painting = new LightingSpriteFixture(textureFixture(LEGACY.sheet, 112, 112)).setFrame('House_Normal.None_000_000.png');
+        const legacy = plotStructureTarget(LEGACY, painting.asSprite());
+        expect(painting.frame.name).toBe('__BASE');
+        expect(legacy).toMatchObject({ windows: HOUSE_LIGHTING.house.openings, emissive: true });
+        expect(legacy.authoredNight).toBeUndefined();
+    });
+
+    it('never forces an authored house to __BASE, and pairs it with its night sheet by row and column', () => {
+        for (const [w, h] of [[448, 336], [112, 112]]) {
+            const sprite = new LightingSpriteFixture(textureFixture('sheet:objects:House_Normal_V2.None', w, h))
+                .setFrame('House_Normal_V2.None_001_002.png');
+            const target = plotStructureTarget(V2, sprite.asSprite(), { visual: V2_VISUAL, texture: 'night-key' });
+            expect(sprite.frame.name).toBe('House_Normal_V2.None_001_002.png');
+            expect(target).toMatchObject({ kind: 'surface', windows: [], emissive: false, projectedShadow: true });
+            expect(target.authoredNight?.texture).toBe('night-key');
+            expect(target.authoredNight?.frameFor('House_Normal_V2.None_001_002.png')).toBe('House_Normal_V2.Night_001_002.png');
+            expect(target.authoredNight?.frameFor('__BASE')).toBeUndefined();
+        }
+        const sprite = () => new LightingSpriteFixture(textureFixture('day', 448, 336)).asSprite();
+        // Day-only, no visual, a visual for another sheet, or the legacy row: no authored night.
+        expect(plotStructureTarget(V2, sprite(), { visual: { ...V2_VISUAL, night: null }, texture: 'n' }).authoredNight).toBeUndefined();
+        expect(plotStructureTarget(V2, sprite()).authoredNight).toBeUndefined();
+        expect(plotStructureTarget(V2, sprite(), { visual: { ...V2_VISUAL, day: 'Other.None' }, texture: 'n' }).authoredNight).toBeUndefined();
+        expect(plotStructureTarget(LEGACY, sprite(), { visual: V2_VISUAL, texture: 'n' }).authoredNight).toBeUndefined();
     });
 
     it('does not apply source-image seeds to an unexpected atlas', () => {
@@ -222,7 +268,7 @@ describe('plot lighting profiles', () => {
 
 describe('plot lighting lifecycle', () => {
     it('replaces the actual house sprite and discards a superseded house load', async () => {
-        let selected = houseForTier('house', 1);
+        let selected: HouseDef = LEGACY;
         const sprites: LightingSpriteFixture[] = [];
         const registrations = vi.fn();
         let finishFirst!: (loaded: boolean) => void;
@@ -230,6 +276,7 @@ describe('plot lighting lifecycle', () => {
             structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
             anchors: { door: { x: 200, y: 300 } }, viewStructure: () => selected,
             scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }),
+            time: { now: 0 }, loadHouseVisual: vi.fn().mockResolvedValue(null),
             sheetLoader: {
                 exists: () => true, textureKey: (_category: string, sheet: string) => sheet,
                 ensureLoaded: vi.fn().mockImplementationOnce(() => new Promise<boolean>(resolve => { finishFirst = resolve; }))
@@ -249,7 +296,7 @@ describe('plot lighting lifecycle', () => {
         finishFirst(true); await stale;
         expect(sprites).toHaveLength(1);
         expect(registrations.mock.calls[0][0]).toMatchObject({ windows: [], emissive: false });
-        selected = houseForTier('house', 1);
+        selected = LEGACY;
         await methods.createStructure.call(subject);
         expect(sprites[0].destroy).toHaveBeenCalledOnce();
         expect(sprites[1].frame.name).toBe('__BASE');
@@ -461,5 +508,126 @@ describe('plot lighting lifecycle', () => {
         // The shared cache deliberately retains reusable bakes until game teardown.
         scene.game.events.emit('destroy');
         expect(lightingCache(scene.textures).bytes).toBe(0);
+    });
+});
+
+describe('the authored V2 house on the plot', () => {
+    const DAY = V2_VISUAL.day, NIGHT = V2_VISUAL.night!;
+    /** A texture registry holding `loaded` sheets, each with every accepted cell unless `holes` says not. */
+    function registry(loaded: readonly string[], holes: readonly string[] = []) {
+        return {
+            exists: (key: string) => loaded.includes(key),
+            get: (key: string) => ({
+                has: (name: string) => name.startsWith(`${key}_`) && !holes.includes(name),
+                get: () => ({ width: 112, height: 112 }),
+            }),
+        };
+    }
+    function loaderSubject(opts: { live?: readonly SheetEntry[]; nightLoads?: boolean; holes?: string[] } = {}) {
+        const live = opts.live ?? ACCEPTED_ENTRIES;
+        const loaded = [DAY];
+        const subject = {
+            sheetLoader: {
+                get: (_category: string, key: string) => live.find(entry => entry.key === key),
+                textureKey: (_category: string, key: string) => key,
+                ensureLoaded: vi.fn(async (_scene: unknown, _category: string, key: string) => {
+                    if (key === NIGHT && opts.nightLoads === false) return false;
+                    loaded.push(key);
+                    return true;
+                }),
+            },
+            textures: registry(loaded, opts.holes),
+            loadedHouseVisual: (house: HouseDef) => methods.loadedHouseVisual.call(subject, house),
+        };
+        return subject;
+    }
+
+    it('loads and confirms the night sheet, and stays a day house when it fails', async () => {
+        const full = loaderSubject();
+        expect(await methods.loadHouseVisual.call(full, V2)).toEqual(V2_VISUAL);
+        expect(full.sheetLoader.ensureLoaded).toHaveBeenCalledExactlyOnceWith(full, 'objects', NIGHT, 1, 0);
+        // A failed night load never enters the authored path.
+        expect((await methods.loadHouseVisual.call(loaderSubject({ nightLoads: false }), V2))?.night).toBeNull();
+        // A loaded night atlas with a missing cell is day-only too.
+        const holed = loaderSubject({ holes: [sheetFrameName(NIGHT, 2, 3)] });
+        expect((await methods.loadHouseVisual.call(holed, V2))?.night).toBeNull();
+        // No night entry in the manifest: nothing is requested at all.
+        const dayOnly = loaderSubject({ live: ACCEPTED_ENTRIES.filter(entry => entry.key === DAY) });
+        expect((await methods.loadHouseVisual.call(dayOnly, V2))?.night).toBeNull();
+        expect(dayOnly.sheetLoader.ensureLoaded).not.toHaveBeenCalled();
+        // The legacy painting has no authored sheets.
+        expect(await methods.loadHouseVisual.call(loaderSubject(), LEGACY)).toBeNull();
+    });
+
+    it('stands the V2 house on its first cell and registers its authored night pair', async () => {
+        for (const visual of [V2_VISUAL, { ...V2_VISUAL, night: null }, null]) {
+            const frames: (string | undefined)[] = [];
+            const registrations = vi.fn();
+            const subject = {
+                structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
+                structureVisual: undefined as unknown,
+                anchors: { door: { x: 200, y: 300 } }, viewStructure: () => V2,
+                scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }), time: { now: 0 },
+                loadHouseVisual: vi.fn().mockResolvedValue(visual),
+                sheetLoader: {
+                    exists: () => true, textureKey: (_category: string, sheet: string) => `sheet:objects:${sheet}`,
+                    ensureLoaded: vi.fn().mockResolvedValue(true),
+                },
+                textures: { exists: () => true },
+                add: { sprite: (x: number, y: number, key: string, frame?: string) => {
+                    frames.push(frame);
+                    return new LightingSpriteFixture(textureFixture(key, 448, 336)).setFrame(frame ?? '__BASE').setPosition(x, y);
+                } },
+                registerLightingArt: registrations,
+            };
+            await methods.createStructure.call(subject);
+            expect(frames).toEqual([sheetFrameName(DAY, 0, 0)]);
+            expect(subject.structureSprite?.frame.name).toBe(sheetFrameName(DAY, 0, 0));
+            const target = registrations.mock.calls[0][0];
+            expect(target).toMatchObject({ kind: 'surface', windows: [], emissive: false });
+            if (visual?.night) {
+                expect(target.authoredNight.texture).toBe(`sheet:objects:${NIGHT}`);
+                expect(target.authoredNight.frameFor(sheetFrameName(DAY, 0, 0))).toBe(sheetFrameName(NIGHT, 0, 0));
+            } else {
+                expect(target.authoredNight).toBeUndefined();
+            }
+            expect(subject.structureVisual).toEqual(visual ? expect.objectContaining({ visual }) : undefined);
+        }
+    });
+
+    it('drives the door and flicker off the scene clock, and holds still under reduced motion', () => {
+        const sprite = new LightingSpriteFixture(textureFixture('day', 448, 336)).setFrame(sheetFrameName(DAY, 0, 0));
+        const subject = {
+            time: { now: 0 },
+            structureSprite: Object.assign(sprite, { active: true }),
+            structureVisual: {
+                visual: V2_VISUAL, reducedMotion: false,
+                door: { from: 'closed', to: 'closed', startedAt: 0 } as HouseDoorMotion,
+            },
+            drawHouseFrame: () => methods.drawHouseFrame.call(subject),
+        };
+        const at = (now: number) => { subject.time.now = now; methods.drawHouseFrame.call(subject); return sprite.frame.name; };
+        expect([0, 500, 1000, 1500, 2000].map(at)).toEqual([0, 1, 2, 3, 0].map(col => sheetFrameName(DAY, 0, col)));
+        subject.time.now = 2000;
+        methods.moveHouseDoor.call(subject, 'open');
+        expect([2000, 2080, 2160, 2500].map(at)).toEqual([
+            sheetFrameName(DAY, 0, 0), sheetFrameName(DAY, 1, 0), sheetFrameName(DAY, 2, 0), sheetFrameName(DAY, 2, 1),
+        ]);
+        // Shutting it from wherever it is now, mid-move included.
+        subject.time.now = 2580;
+        methods.moveHouseDoor.call(subject, 'closed');
+        expect(at(2580)).toBe(sheetFrameName(DAY, 2, 1));
+        expect(at(2820)).toBe(sheetFrameName(DAY, 0, 1));
+
+        subject.structureVisual.reducedMotion = true;
+        subject.time.now = 3000;
+        methods.moveHouseDoor.call(subject, 'open');
+        expect([3000, 3500, 4000, 4500].map(at)).toEqual(Array(4).fill(sheetFrameName(DAY, 2, 0)));
+        // No authored sheets, no frame driving: a held painting is left alone.
+        const held = new LightingSpriteFixture().setFrame('__BASE');
+        const plain = { time: { now: 9000 }, structureSprite: Object.assign(held, { active: true }), structureVisual: undefined };
+        methods.drawHouseFrame.call(plain);
+        methods.moveHouseDoor.call(plain, 'open');
+        expect(held.frame.name).toBe('__BASE');
     });
 });

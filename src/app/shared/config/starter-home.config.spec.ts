@@ -226,3 +226,57 @@ describe('house-registry — the starter tents', () => {
         expect(drawableHouse(tent, () => false)).toBe(tent);
     });
 });
+
+describe('house-registry — the accepted V2 house and its legacy painting', () => {
+    const house = getHouse('house')!;
+    const legacy = house.visual!.legacy;
+
+    it('points the house row at the accepted V2 day key without moving id, tier, style or footprint', () => {
+        expect(house).toMatchObject({
+            id: 'house', sheet: 'House_Normal_V2.None', art: { w: 112, h: 112 }, footprint: { w: 5, h: 3 },
+            minTier: 1, style: 'house', nameKey: 'story.home.house.house.name',
+        });
+        expect(house.visual).toMatchObject({ day: house.sheet, night: 'House_Normal_V2.Night' });
+        expect(HOUSES.map(row => row.id).filter(id => id === 'house')).toHaveLength(1);
+        expect(houseForTier('house', 1)).toBe(house);
+        expect(houseForTier('tent_pikachu', 2)).toBe(house);
+    });
+
+    it('keeps a complete legacy House_Normal.None definition with no visual of its own', () => {
+        expect(legacy).toEqual({
+            id: 'house', sheet: 'House_Normal.None', art: { w: 112, h: 112 }, footprint: { w: 5, h: 3 },
+            minTier: 1, style: 'house', nameKey: 'story.home.house.house.name',
+        });
+        expect(legacy.visual).toBeUndefined();
+        expect(legacy.art).not.toBe(house.art);
+        expect(legacy.footprint).not.toBe(house.footprint);
+    });
+
+    it('draws the legacy painting while the replacement is absent, in one step', () => {
+        const asked: string[] = [];
+        const exists = (live: string[]) => (sheet: string) => { asked.push(sheet); return live.includes(sheet); };
+        expect(drawableHouse(house, exists(['House_Normal.None']))).toBe(legacy);
+        expect(asked).toEqual(['House_Normal_V2.None']);
+        // Neither sheet: still the legacy definition (no recursion, no tent), and
+        // the scene's own missing-sheet rule decides what to draw.
+        expect(drawableHouse(house, () => false)).toBe(legacy);
+        expect(drawableHouse(house, exists(['House_Normal_V2.None']))).toBe(house);
+        // A day-only replacement is the replacement: the night sheet is not drawableHouse's question.
+        expect(drawableHouse(house, sheet => sheet === 'House_Normal_V2.None')).toBe(house);
+        expect(drawableHouse(legacy, () => false)).toBe(legacy);
+    });
+
+    it('keeps the hero-themed tents and the missing dome and hut exactly as before', () => {
+        const tent = getHouse('tent')!;
+        const themed = getHouse('tent_bulbasaur')!;
+        expect(drawableHouse(themed, sheet => sheet !== themed.sheet)).toBe(tent);
+        expect(drawableHouse(themed, () => true)).toBe(themed);
+        expect(houseForTier('house', 0, 'tent_bulbasaur')).toBe(themed);
+        for (const id of ['dome', 'hut'] as const) {
+            const row = getHouse(id)!;
+            expect(row.visual).toBeUndefined();
+            expect(drawableHouse(row, () => false)).toBe(row);
+        }
+        for (const row of HOUSES.filter(candidate => candidate.id !== 'house')) expect(row.visual).toBeUndefined();
+    });
+});
