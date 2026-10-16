@@ -659,6 +659,17 @@ A signed-in friend buys a deed to one slot in that home world:
 - **Arrival:** take the world map's `home` path, a party invite, or
   **Friends → My deeds → Visit**. A deed holder arrives at their own sign.
 
+_(decided 2026-10-16, owner, option A, shipped with #2018: the base maps have
+no room for three show houses beside a yard that grows to 13×13 cells, so
+§3.1's neighbour lots are **three signs** near the road sign instead —
+`FRIEND_PLOT_SIGNS` in `shared/config/friend-plots.ts`, one row per terrain,
+held to the shipped collision by `friend-plot-reach.spec.ts`. A sign reads
+"For sale" or the holder's name; **Tour the show home** / **Look around**
+opens the slot as its own yard-shaped view in the house's room scene: model
+home `n`'s yard and house while unsold, the holder's pieces on a 9×9 lot
+once sold. Read-only for everyone in this ticket; live and model-home
+visits show no slots, having no account id to read them by.)_
+
 **Authority and live updates.** This is MP-1's one visit exception: a deed
 holder writes their own plot through api-time, never the host's `pmdHome` or
 save snapshot. Commit to the server first, then send a P2P `plotDirty` hint
