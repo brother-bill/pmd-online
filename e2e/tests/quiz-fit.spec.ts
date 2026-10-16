@@ -26,6 +26,10 @@ import { APP_URL } from '../helpers/app-url';
  * the main-menu guard does — zero overlap AND every panel fully on screen —
  * rather than just the one that was reported.
  *
+ * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the quiz
+ * is what Play routes into on a save that has never completed it, and the
+ * shared page is one that always has. One boot per viewport.
+ *
  * This is DESIGN space (shared/config/ui-scale.config.ts): the box is the
  * Phaser canvas container divided by `--ui-scale`. A 360x780 browser viewport
  * gives a 360x202 16:9 container and a 1000x562 design box, against the 1080
