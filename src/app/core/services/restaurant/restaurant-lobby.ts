@@ -19,6 +19,7 @@ import { moveKey } from '../../../shared/lib/minigames/minigame-def';
 import type { TableHostOptions, TableState } from '../../../shared/lib/multiplayer/seq-table';
 import { dailySpecial } from '../../scenes/restaurant/daily-special';
 import { runPlaylist } from '../../scenes/restaurant/radio/radio-track';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * Spinda's chef's table (doc 45 §1.2, §3.8, §12) — the pure half of the lobby.
@@ -294,9 +295,6 @@ export function sameConfig(a: RestaurantConfig | null, b: RestaurantConfig | nul
 }
 
 // ─── parsing (untrusted: every card and start is somebody's wire payload) ───
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function assistIndex(value: unknown, table: readonly unknown[]): number | null {
     return Number.isInteger(value) && (value as number) >= 0 && (value as number) < table.length

@@ -16,6 +16,8 @@
  * without a TestBed.
  */
 
+import { clamp } from '../util/clamp';
+
 /** Gap kept between the panel and every screen edge when clamping. */
 export const CHAT_PANEL_EDGE_MARGIN_PX = 8;
 
@@ -50,10 +52,6 @@ export interface ChatPanelSize {
 
 /** The subset of `Storage` this module touches. */
 export type ChatPanelStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-function clamp(value: number, low: number, high: number): number {
-    return Math.min(Math.max(value, low), high);
-}
 
 /**
  * Put `position` back inside `viewport`.

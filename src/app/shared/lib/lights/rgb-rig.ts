@@ -9,7 +9,9 @@
  * reached into the club's module even if the club were standing still —
  * which, with two agents in this tree, it is not. This is therefore the
  * NEUTRAL home: nothing here knows about a club, a district or a Phaser
- * scene, and the interior can move onto it whenever its own owner wants to.
+ * scene. The interior has since moved onto it: the club's floor ring and its
+ * spotlight cones are `hueRing` and `coneTriangle`, and only the floor's own
+ * geometry and the beat stay in `club-stage.ts`.
  *
  * ## Why every one of these is a rotation and not a flash
  *

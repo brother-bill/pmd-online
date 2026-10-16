@@ -21,6 +21,8 @@
  *    payloads, and are dropped.
  */
 
+import { isRecord } from '../util/is-record';
+
 export type MpLogRoom = 'party' | 'world';
 export type MpLogDir = 'send' | 'recv' | 'sys';
 
@@ -214,10 +216,6 @@ function payloadBytes(payload: unknown): number | undefined {
     } catch {
         return undefined;
     }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Round-trip figures for one peer: the median, and the mean step between consecutive samples. */

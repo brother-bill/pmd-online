@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { clamp01 } from '../../../shared/lib/util/clamp';
 
 const STORAGE_KEY = 'pmd:audio-settings';
 
@@ -47,11 +48,11 @@ export class AudioSettingsService {
             const raw = localStorage.getItem(STORAGE_KEY);
             if (raw) {
                 const stored = JSON.parse(raw) as Partial<StoredSettings>;
-                if (typeof stored.music === 'number') this._music.set(clamp(stored.music));
-                if (typeof stored.sfx === 'number') this._sfx.set(clamp(stored.sfx));
+                if (typeof stored.music === 'number') this._music.set(clamp01(stored.music));
+                if (typeof stored.sfx === 'number') this._sfx.set(clamp01(stored.sfx));
                 if ((stored.v ?? 1) >= SETTINGS_VERSION) {
                     if (typeof stored.master === 'number') {
-                        this._master.set(clamp(stored.master));
+                        this._master.set(clamp01(stored.master));
                     }
                 } else {
                     // v1 → v2: re-baseline master to the new 30% default
@@ -64,17 +65,17 @@ export class AudioSettingsService {
     }
 
     setMaster(value: number): void {
-        this._master.set(clamp(value));
+        this._master.set(clamp01(value));
         this.persist();
     }
 
     setMusic(value: number): void {
-        this._music.set(clamp(value));
+        this._music.set(clamp01(value));
         this.persist();
     }
 
     setSfx(value: number): void {
-        this._sfx.set(clamp(value));
+        this._sfx.set(clamp01(value));
         this.persist();
     }
 
@@ -93,8 +94,4 @@ export class AudioSettingsService {
             /* storage full/blocked — settings stay session-only */
         }
     }
-}
-
-function clamp(value: number): number {
-    return Math.min(1, Math.max(0, value));
 }

@@ -16,6 +16,7 @@ import {
     WALKER_FEET_DY,
     districtActorDepth,
 } from '../district/district-plumbing';
+import { wrap01 } from '../../../shared/lib/lights/rgb-rig';
 
 /**
  * Where this visit hands the player back to, and what it offers — resolved
@@ -165,35 +166,6 @@ export function dancerSpots(
     return spots;
 }
 
-/**
- * The cone a spotlight throws, as a triangle in scene pixels.
- *
- * `spreadDeg` is the half-angle. The apex is the rig; the base is where the
- * cone meets the floor, which is why it is computed from `length` rather than
- * clipped to the floor line — a cone that stops short reads as a hole in the
- * light.
- */
-export function spotlightCone(
-    apexX: number,
-    apexY: number,
-    angleDeg: number,
-    length: number,
-    spreadDeg: number,
-): { x1: number; y1: number; x2: number; y2: number; x3: number; y3: number } {
-    const rad = (deg: number) => (deg * Math.PI) / 180;
-    const left = rad(angleDeg - spreadDeg);
-    const right = rad(angleDeg + spreadDeg);
-    return {
-        x1: apexX,
-        y1: apexY,
-        // Angle 0 is straight down, positive is to the right.
-        x2: apexX + Math.sin(left) * length,
-        y2: apexY + Math.cos(left) * length,
-        x3: apexX + Math.sin(right) * length,
-        y3: apexY + Math.cos(right) * length,
-    };
-}
-
 // ─────────────────────────────────────────────────────────────── the floor
 
 /** One tile of the RGB dance floor, in scene pixels. */
@@ -245,47 +217,6 @@ export function floorTiles(def: ClubFloorDef, stageWidth: number): FloorTile[] {
         }
     }
     return tiles;
-}
-
-/** 0..1, for any input, including negatives. */
-function wrap01(value: number): number {
-    return ((value % 1) + 1) % 1;
-}
-
-/**
- * The hue ring the floor rotates through, as packed 0xRRGGBB.
- *
- * Precomputed once because the alternative — `HSVToRGB` per tile per frame —
- * allocates a `Color` object 60 times a second per tile, and a room that
- * garbage-collects is a room that stutters. The ring's size is also the
- * flash-safety knob: more steps is a smaller luminance change per step (see
- * `CLUB_FLOOR`'s WCAG note).
- */
-export function hueRing(size: number, saturation: number, value: number): number[] {
-    const ring: number[] = [];
-    for (let i = 0; i < Math.max(1, size); i++) {
-        ring.push(hsvToInt(i / Math.max(1, size), saturation, value));
-    }
-    return ring;
-}
-
-/** HSV (all 0..1) → 0xRRGGBB. Local so the ring needs no Phaser. */
-export function hsvToInt(hue: number, saturation: number, value: number): number {
-    const h = wrap01(hue) * 6;
-    const c = value * saturation;
-    const x = c * (1 - Math.abs((h % 2) - 1));
-    const m = value - c;
-    let r = 0;
-    let g = 0;
-    let b = 0;
-    if (h < 1) [r, g, b] = [c, x, 0];
-    else if (h < 2) [r, g, b] = [x, c, 0];
-    else if (h < 3) [r, g, b] = [0, c, x];
-    else if (h < 4) [r, g, b] = [0, x, c];
-    else if (h < 5) [r, g, b] = [x, 0, c];
-    else [r, g, b] = [c, 0, x];
-    const to8 = (v: number) => Math.max(0, Math.min(255, Math.round((v + m) * 255)));
-    return (to8(r) << 16) | (to8(g) << 8) | to8(b);
 }
 
 /**
