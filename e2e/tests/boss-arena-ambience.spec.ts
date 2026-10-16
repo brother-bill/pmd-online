@@ -23,16 +23,14 @@ interface ArenaApi {
     currentScene(): string | null;
 }
 
-const arenas = [
-    { dungeon: 'mt-thunder', slug: 'mt-thunder', crop: { x: 60, y: 44, width: 312, height: 264 } },
-    { dungeon: 'mt-blaze', slug: 'mt-blaze', crop: { x: 112, y: 108, width: 312, height: 264 } },
-    { dungeon: 'mt-faraway', slug: 'mt-faraway', crop: { x: 96, y: 92, width: 312, height: 264 } },
-    { dungeon: 'northern-range', slug: 'northern-range', crop: { x: 60, y: 8, width: 312, height: 264 } },
-    { dungeon: 'stormy-sea', slug: 'stormy-sea', crop: { x: 84, y: 64, width: 312, height: 264 } },
-    { dungeon: 'magma-cavern', slug: 'magma-cavern', crop: { x: 60, y: 44, width: 312, height: 264 } },
-    { dungeon: 'sky-tower', slug: 'sky-tower', crop: { x: 108, y: 116, width: 312, height: 264 } },
-    { dungeon: 'mt-steel', slug: 'mt-steel', crop: { x: 64, y: 36, width: 312, height: 264 } },
-] as const;
+// Three boss-floor entries (plus mt-thunder's re-entry), in this order: the
+// missing-art case, one arena's painting and lifecycle, one ambience's motion.
+// What the other arenas used to prove here is engine-side and lives in unit
+// tables: each arena's presentation, crop and object depth in
+// boss-arena-backdrop.spec.ts (the crop is the fixed room's cover crop of the
+// native painting, so no seed or swarm count moves it), and each arena's
+// ambience effect in zone-ambience-real-zones.spec.ts, from the shipped sidecar.
+const thunder = { dungeon: 'mt-thunder', slug: 'mt-thunder', crop: { x: 60, y: 44, width: 312, height: 264 } } as const;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -220,128 +218,119 @@ test('missing native boss art leaves the real boss floor playable with its tile 
     } finally { await page.unroute(pattern, abortPainting); }
 });
 
-for (const arena of arenas) {
-    test(`${arena.slug}: renders its native painting through the genuine boss route`, async ({ game }, testInfo) => {
-        await game.skipWithoutAssets();
-        const page = game.page;
-        await enterBossFloor(page, arena.dungeon, 3216);
-        await advanceBossIntro(page);
-        await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
-        const rendered = await observation(page);
-        expect(rendered?.slug).toBe(arena.slug);
-        expect(rendered?.presentation).toMatchObject({ scale: 1, origin: { x: 96, y: 72 }, crop: arena.crop, depth: -0.5 });
-        expect(rendered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: arena.crop });
-        expect(rendered?.actors).toHaveLength(1);
-        const leader = rendered!.actors[0];
-        expect([leader.x, leader.y, leader.scaleX, leader.scaleY, leader.depth].every(Number.isFinite)).toBe(true);
-        expect(leader.x).toBeGreaterThanOrEqual(96);
-        expect(leader.x).toBeLessThan(408);
-        expect(leader.y).toBeGreaterThanOrEqual(72);
-        expect(leader.y).toBeLessThan(336);
-        expect(leader.scaleX).toBeGreaterThan(0);
-        expect(leader.scaleY).toBeGreaterThan(0);
-        expect(leader.depth).toBeGreaterThan(-1);
-        if (arena.slug === 'mt-thunder') {
-            const oldObservation = rendered!;
-            const exited = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.leaveDungeon());
-            expect(exited).toBe(true);
-            await expect.poll(() => page.evaluate(() =>
-                (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.currentScene(),
-            )).toBe('HubWorldScene');
-            // Returning to the hub opens the real expedition board after its
-            // preload. Resume there, then prove a new scene owner was created.
-            const board = page.locator('app-expedition-board-dialog');
-            await expect(board).toBeVisible({ timeout: 60_000 });
-            const resume = board.getByRole('button', { name: 'Resume Mt. Thunder' });
-            await expect(resume).toBeVisible();
-            await resume.click();
-            await expect.poll(() => introComplete(page)).toBe(true);
-            const jumped = await page.evaluate(() =>
-                (window as unknown as { __pmdTestApi: ArenaApi & { jumpToFloor(floor: number): Promise<boolean> } })
-                    .__pmdTestApi.jumpToFloor(99),
-            );
-            expect(jumped).toBe(true);
-            await page.waitForFunction(id =>
-                (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossEncounter()?.dungeonId === id,
-                arena.dungeon,
-            );
-            await page.locator('app-story-text-dialog').waitFor({ state: 'visible' });
-            await advanceBossIntro(page);
-            await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
-            const reentered = await observation(page);
-            expect(reentered).toMatchObject({ slug: arena.slug, presentation: oldObservation.presentation });
-            expect([reentered!.ownerId, reentered!.generation]).not.toEqual([oldObservation.ownerId, oldObservation.generation]);
-            expect(reentered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: arena.crop });
+test('mt-thunder: renders its native painting through the genuine boss route and a fresh owner on re-entry', async ({ game }, testInfo) => {
+    await game.skipWithoutAssets();
+    const page = game.page;
+    await enterBossFloor(page, thunder.dungeon, 3216);
+    await advanceBossIntro(page);
+    await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
+    const rendered = await observation(page);
+    expect(rendered?.slug).toBe(thunder.slug);
+    expect(rendered?.presentation).toMatchObject({ scale: 1, origin: { x: 96, y: 72 }, crop: thunder.crop, depth: -0.5 });
+    expect(rendered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: thunder.crop });
+    expect(rendered?.actors).toHaveLength(1);
+    const leader = rendered!.actors[0];
+    expect([leader.x, leader.y, leader.scaleX, leader.scaleY, leader.depth].every(Number.isFinite)).toBe(true);
+    expect(leader.x).toBeGreaterThanOrEqual(96);
+    expect(leader.x).toBeLessThan(408);
+    expect(leader.y).toBeGreaterThanOrEqual(72);
+    expect(leader.y).toBeLessThan(336);
+    expect(leader.scaleX).toBeGreaterThan(0);
+    expect(leader.scaleY).toBeGreaterThan(0);
+    expect(leader.depth).toBeGreaterThan(-1);
+    const oldObservation = rendered!;
+    const exited = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.leaveDungeon());
+    expect(exited).toBe(true);
+    await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.currentScene(),
+    )).toBe('HubWorldScene');
+    // Returning to the hub opens the real expedition board after its
+    // preload. Resume there, then prove a new scene owner was created.
+    const board = page.locator('app-expedition-board-dialog');
+    await expect(board).toBeVisible({ timeout: 60_000 });
+    const resume = board.getByRole('button', { name: 'Resume Mt. Thunder' });
+    await expect(resume).toBeVisible();
+    await resume.click();
+    await expect.poll(() => introComplete(page)).toBe(true);
+    const jumped = await page.evaluate(() =>
+        (window as unknown as { __pmdTestApi: ArenaApi & { jumpToFloor(floor: number): Promise<boolean> } })
+            .__pmdTestApi.jumpToFloor(99),
+    );
+    expect(jumped).toBe(true);
+    await page.waitForFunction(id =>
+        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossEncounter()?.dungeonId === id,
+        thunder.dungeon,
+    );
+    await page.locator('app-story-text-dialog').waitFor({ state: 'visible' });
+    await advanceBossIntro(page);
+    await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
+    const reentered = await observation(page);
+    expect(reentered).toMatchObject({ slug: thunder.slug, presentation: oldObservation.presentation });
+    expect([reentered!.ownerId, reentered!.generation]).not.toEqual([oldObservation.ownerId, oldObservation.generation]);
+    expect(reentered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: thunder.crop });
+    await testInfo.attach(`${thunder.slug}-boss-room`, { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('mt-blaze: authored ambience is visible, moves and obeys live reduced-motion changes', async ({ game }) => {
+    const dungeon = 'mt-blaze', effect = 'Heat_Wave.1';
+    await game.skipWithoutAssets();
+    const page = game.page;
+    await enterBossFloor(page, dungeon, 3217);
+    await advanceBossIntro(page);
+    await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
+    try {
+        // First settle a real reduced layout so the chosen member is visible in
+        // both freeze samples, rather than accidentally selecting a clipped pool entry.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const before = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.phaserLoop()?.frame);
+        expect(before).toBeDefined();
+        await page.waitForFunction(frame => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.phaserLoop()!.frame >= frame + 2, before!);
+        const initial = (await observation(page))!;
+        const effectObject = initial.objects.find(item => item.name.includes(effect) && item.visible);
+        expect(effectObject, `${effect} has an actually visible member in this owner`).toBeDefined();
+        expect(effectObject).toMatchObject({ visible: true });
+        expect(effectObject!.depth).toBeGreaterThan(-1);
+        const identity = { ownerId: initial.ownerId, generation: initial.generation, objectId: effectObject!.objectId };
+        expect(Object.values(identity).every(Number.isFinite)).toBe(true);
+        const start = { x: effectObject!.x, y: effectObject!.y };
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect.poll(async () => {
+            const { object } = await sampleObject(page, identity);
+            return !!object && (object.x !== start.x || object.y !== start.y);
+        }).toBe(true);
+        const moved = await sampleObject(page, identity);
+        await test.info().attach(`${dungeon}-${effect}-moving`, {
+            body: await page.screenshot(), contentType: 'image/png',
+        });
+        await test.info().attach(`${dungeon}-${effect}-moving-facts`, {
+            body: JSON.stringify({ identity, start, observed: moved }, null, 2), contentType: 'application/json',
+        });
+
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        const changedAt = (await sampleObject(page, identity)).frame;
+        await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(changedAt + 2);
+        const frozen = await sampleObject(page, identity);
+        expect(frozen.object).toMatchObject({ visible: true });
+        const frozenAt = { x: frozen.object!.x, y: frozen.object!.y };
+        // Each observation follows genuinely later rendered frames. An immediate
+        // equality sample cannot pass this freeze proof while the sprite moves.
+        const laterSamples: Awaited<ReturnType<typeof sampleObject>>[] = [];
+        for (const later of [4, 8, 12]) {
+            await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(frozen.frame + later);
+            const current = await sampleObject(page, identity);
+            expect(current.object).toMatchObject({ ...frozenAt, visible: true });
+            laterSamples.push(current);
         }
-        await testInfo.attach(`${arena.slug}-boss-room`, { body: await page.screenshot(), contentType: 'image/png' });
-    });
-}
-
-for (const { dungeon, effect } of [
-    { dungeon: 'mt-blaze', effect: 'Heat_Wave.1' },
-    { dungeon: 'mt-thunder', effect: 'Clouds_Overhead.1' },
-    { dungeon: 'stormy-sea', effect: '__zone-biome-' },
-] as const) {
-    test(`${dungeon}: authored ambience is visible, moves and obeys live reduced-motion changes`, async ({ game }) => {
-        await game.skipWithoutAssets();
-        const page = game.page;
-        await enterBossFloor(page, dungeon, 3217);
-        await advanceBossIntro(page);
-        await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
-        try {
-            // First settle a real reduced layout so the chosen member is visible in
-            // both freeze samples, rather than accidentally selecting a clipped pool entry.
-            await page.emulateMedia({ reducedMotion: 'reduce' });
-            const before = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.phaserLoop()?.frame);
-            expect(before).toBeDefined();
-            await page.waitForFunction(frame => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.phaserLoop()!.frame >= frame + 2, before!);
-            const initial = (await observation(page))!;
-            const effectObject = initial.objects.find(item => item.name.includes(effect) && item.visible);
-            expect(effectObject, `${effect} has an actually visible member in this owner`).toBeDefined();
-            expect(effectObject).toMatchObject({ visible: true });
-            expect(effectObject!.depth).toBeGreaterThan(-1);
-            const identity = { ownerId: initial.ownerId, generation: initial.generation, objectId: effectObject!.objectId };
-            expect(Object.values(identity).every(Number.isFinite)).toBe(true);
-            const start = { x: effectObject!.x, y: effectObject!.y };
-            await page.emulateMedia({ reducedMotion: 'no-preference' });
-            await expect.poll(async () => {
-                const { object } = await sampleObject(page, identity);
-                return !!object && (object.x !== start.x || object.y !== start.y);
-            }).toBe(true);
-            const moved = await sampleObject(page, identity);
-            await test.info().attach(`${dungeon}-${effect}-moving`, {
-                body: await page.screenshot(), contentType: 'image/png',
-            });
-            await test.info().attach(`${dungeon}-${effect}-moving-facts`, {
-                body: JSON.stringify({ identity, start, observed: moved }, null, 2), contentType: 'application/json',
-            });
-
-            await page.emulateMedia({ reducedMotion: 'reduce' });
-            const changedAt = (await sampleObject(page, identity)).frame;
-            await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(changedAt + 2);
-            const frozen = await sampleObject(page, identity);
-            expect(frozen.object).toMatchObject({ visible: true });
-            const frozenAt = { x: frozen.object!.x, y: frozen.object!.y };
-            // Each observation follows genuinely later rendered frames. An immediate
-            // equality sample cannot pass this freeze proof while the sprite moves.
-            const laterSamples: Awaited<ReturnType<typeof sampleObject>>[] = [];
-            for (const later of [4, 8, 12]) {
-                await expect.poll(async () => (await sampleObject(page, identity)).frame).toBeGreaterThanOrEqual(frozen.frame + later);
-                const current = await sampleObject(page, identity);
-                expect(current.object).toMatchObject({ ...frozenAt, visible: true });
-                laterSamples.push(current);
-            }
-            await test.info().attach(`${dungeon}-${effect}-frozen`, {
-                body: await page.screenshot(), contentType: 'image/png',
-            });
-            await test.info().attach(`${dungeon}-${effect}-frozen-facts`, {
-                body: JSON.stringify({ identity, settled: frozen, laterSamples }, null, 2), contentType: 'application/json',
-            });
-            await page.emulateMedia({ reducedMotion: 'no-preference' });
-            await expect.poll(async () => {
-                const { object } = await sampleObject(page, identity);
-                return !!object && (object.x !== frozenAt.x || object.y !== frozenAt.y);
-            }).toBe(true);
-        } finally { await page.emulateMedia({ reducedMotion: 'no-preference' }); }
-    });
-}
+        await test.info().attach(`${dungeon}-${effect}-frozen`, {
+            body: await page.screenshot(), contentType: 'image/png',
+        });
+        await test.info().attach(`${dungeon}-${effect}-frozen-facts`, {
+            body: JSON.stringify({ identity, settled: frozen, laterSamples }, null, 2), contentType: 'application/json',
+        });
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await expect.poll(async () => {
+            const { object } = await sampleObject(page, identity);
+            return !!object && (object.x !== frozenAt.x || object.y !== frozenAt.y);
+        }).toBe(true);
+    } finally { await page.emulateMedia({ reducedMotion: 'no-preference' }); }
+});

@@ -21,6 +21,7 @@ import {
 import { isCampaignComplete } from '../../../shared/lib/story/campaign';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../../../shared/lib/story/campaigns';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /** What a moment answered with — the beat to play and what the town may hint. */
 export interface StoryMomentAnswer {
@@ -49,6 +50,7 @@ export class StoryDirectorService {
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
+    private readonly crashReports = inject(CrashReportService);
 
     /**
      * Raise a moment. Returns the beat to play (or null) and any nudge lines
@@ -75,7 +77,7 @@ export class StoryDirectorService {
             }
             return { due: result.due, nudgeKeys: result.nudgeKeys };
         } catch (error) {
-            console.error('[StoryDirector] moment failed', error);
+            this.crashReports.reportRejection('story-director/moment')(error);
             return { due: null, nudgeKeys: [] };
         }
     }

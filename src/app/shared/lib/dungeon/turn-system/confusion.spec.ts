@@ -295,6 +295,7 @@ describe('the input layer steps where the confusion roll says', () => {
         const decided: EntityAction[] = [];
         const player = Object.assign(Object.create(DungeonPlayer.prototype) as object, {
             destroy$: new Subject<void>(),
+            logger: { debug: vi.fn() },
             input$: new Subject<{ dx: number; dy: number; timestamp: number }>(),
             update$: new Subject<{ time: number; delta: number }>(),
             keyTaps: { beginFrame: vi.fn() },
