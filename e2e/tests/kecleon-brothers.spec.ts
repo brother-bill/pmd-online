@@ -21,6 +21,9 @@ import { enterStallAlcove } from '../helpers/stall-alcove';
  *    to it is the only thing that can show the counter is on ground the
  *    player can reach from the square's spawn — `openHubStation('team')`
  *    opened her dialog perfectly for the whole time she was on another map.
+ *    `hub-station-reach.spec.ts` holds this route's legs, the counter edge
+ *    the lean stops on and the prompt there against the collider fixture,
+ *    so a station move or a re-cut hitbox fails offline before it fails here.
  *
  * The two brothers are the reason the walk is aimed at WALLS rather than at
  * points. A key press cannot place the walker more precisely than ~32px on a
