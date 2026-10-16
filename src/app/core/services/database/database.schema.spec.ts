@@ -142,15 +142,21 @@ describe('pmdTradeSchema (doc 54 §4.1)', () => {
     });
 });
 
-describe('pmdProfileSchema (doc 22 §1.1: the deed receipt)', () => {
-    it('is version 5 and does not require the receipt of older saves', () => {
+describe('pmdProfileSchema (doc 22 §1.1: the deed receipt; #2027: the thank-you journal)', () => {
+    it('is version 6 and requires neither receipt of older saves', () => {
         // A new TOP-LEVEL property moves the schema hash, and RxDB refuses to
         // open a stored collection whose hash moved without the version — the
-        // same reason pmdHome asserts its own. v5 added `deedPurchase`, so a
-        // save that predates the receipt migrates by the identity: it had no
-        // deed loan in flight, which is exactly what "absent" means.
-        expect(pmdProfileSchema.version).toBe(5);
+        // same reason pmdHome asserts its own. v5 added `deedPurchase` and v6
+        // `rescueThanksJournal`, so a save that predates either migrates by
+        // the identity: no deed loan in flight and no thank-you ever sent or
+        // received, which is exactly what "absent" means.
+        expect(pmdProfileSchema.version).toBe(6);
         expect(pmdProfileSchema.required).not.toContain('deedPurchase');
+        expect(pmdProfileSchema.required).not.toContain('rescueThanksJournal');
+    });
+
+    it('stores the thank-you journal free-form; the contracts schema validates it on read', () => {
+        expect(pmdProfileSchema.properties.rescueThanksJournal).toEqual({ type: 'object' });
     });
 
     it('stores the receipt as a free-form object, like storyFlags', () => {

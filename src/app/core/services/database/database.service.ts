@@ -25,7 +25,7 @@ import {
 } from './open-save-database';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
-import type { PmdSaveBlob, PmdStoryRecord } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
@@ -84,6 +84,13 @@ export interface PmdProfile {
      * purchase clears it to `{}`; `readDeedReceipt` is the only reader.
      */
     deedPurchase?: Record<string, unknown>;
+    /**
+     * Rescue thank-yous sent and received (profile schema v6), keyed and
+     * shaped as pmd-contracts' `RescueThanksJournal` — the type the cloud
+     * save carries. The stored field is free-form, so `readThanksJournal`
+     * re-validates it on every read and refuses one it cannot fully parse.
+     */
+    rescueThanksJournal?: RescueThanksJournal;
     /**
      * DEAD (profile schema v4). A second, spend-only ticket ledger that used
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
@@ -666,8 +673,10 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // lazily by StoryStateService.cast()); v4 added optional
             // activityTickets (absent = nothing spent today); v5 added
             // optional deedPurchase (absent = no deed loan in flight, which
-            // is what every save that predates the receipt means) — all
-            // optional, so every step is the identity transform.
+            // is what every save that predates the receipt means); v6 added
+            // optional rescueThanksJournal (absent = no thank-you ever sent
+            // or received) — all optional, so every step is the identity
+            // transform.
             // (#436 added a `6:` here, meant for pmdTownRecords. Production
             // ignores a strategy past the schema's version; RxDB's dev-mode
             // rejects the whole collection for it (COL12), and so does
@@ -678,6 +687,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 3: (d: unknown) => d,
                 4: (d: unknown) => d,
                 5: (d: unknown) => d,
+                6: (d: unknown) => d,
             },
         },
         pmdRoster: {
