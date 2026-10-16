@@ -304,7 +304,37 @@
             "keep-waiting": "Seguir esperando",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
-            "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible."
+            "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
+            "thanks": {
+                "title": "Agradece a quien te rescató",
+                "subtitle": "¡Tu equipo fue rescatado! ¿Quieres enviar un regalo de agradecimiento?",
+                "subtitle-named": "¡{{name}} rescató a tu equipo! ¿Quieres enviarle un regalo de agradecimiento?",
+                "choices": "Regalos de agradecimiento",
+                "empty": "No tienes nada en la bolsa ni en el monedero para enviar.",
+                "poke-cell": "Poké",
+                "poke-label": "Poké, {{money}} en tu monedero",
+                "poke-info": "Envía algo de Poké, hasta {{max}}.",
+                "item-label": "{{item}}, {{count}} en tu bolsa",
+                "amount-label": "¿Cuántos Poké? (de 1 a {{max}})",
+                "amount-invalid": "Escribe una cantidad de 1 a {{max}}.",
+                "prompt": "Elige un regalo",
+                "send-item": "Enviar {{item}}",
+                "send-poke": "Enviar {{amount}} Poké",
+                "sending": "Enviando…",
+                "skip": "Omitir",
+                "done": "Listo",
+                "sent": "¡Enviado! {{gift}} va de camino a quien te rescató.",
+                "poke": "{{amount}} Poké",
+                "unavailable": "No se pudo enviar el regalo ahora. Sigue siendo tuyo y se enviará en tu próxima visita al pueblo.",
+                "not-owned": "Ese regalo ya no está en tu bolsa ni en tu monedero. Elige otro.",
+                "refused": {
+                    "already-thanked": "Este rescate ya fue agradecido. No se ha quitado nada.",
+                    "bad-gift": "Ese regalo no se puede enviar. Sigue siendo tuyo: elige otro.",
+                    "not-rescued": "Este rescate aún no está confirmado. No se ha quitado nada.",
+                    "not-your-job": "Solo el equipo rescatado puede agradecer este rescate. No se ha quitado nada."
+                },
+                "received": "¡{{fromName}}, de {{teamName}}, te envió {{gift}} como agradecimiento!"
+            }
         },
         "campaign": {
             "act1": {
