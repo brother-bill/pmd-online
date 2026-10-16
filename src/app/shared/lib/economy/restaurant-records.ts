@@ -1,6 +1,5 @@
 import { gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
-import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import { RECIPES } from '../../config/recipes.config';
 import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
 import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
@@ -213,12 +212,6 @@ export function starsToNextLevel(xp: number): number | null {
 export function unlockedDishes(record: PmdRestaurantRecord): string[] {
     const level = cafeLevel(record.xp);
     return RECIPES.filter(dish => dish.tier <= level || record.dishes.includes(dish.id)).map(dish => dish.id);
-}
-
-/** Layout ids the café can open: every layout at or under its level, plus prizes. */
-export function unlockedBlueprints(record: PmdRestaurantRecord): string[] {
-    const level = cafeLevel(record.xp);
-    return BLUEPRINTS.filter(bp => bp.unlockLevel <= level || record.blueprints.includes(bp.id)).map(bp => bp.id);
 }
 
 // ─── pay ───

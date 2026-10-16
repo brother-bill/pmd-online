@@ -46,20 +46,6 @@ export const DOJO_BELTS = [
 
 export type DojoBelt = (typeof DOJO_BELTS)[number];
 
-/** Ladder position of a belt (higher = further up). */
-export function beltRank(belt: DojoBelt): number {
-    return DOJO_BELTS.indexOf(belt);
-}
-
-/** The highest belt in a held set, or null for an unbelted newcomer. */
-export function highestBelt(held: readonly string[]): DojoBelt | null {
-    let best: DojoBelt | null = null;
-    for (const belt of DOJO_BELTS) {
-        if (held.includes(belt)) best = belt;
-    }
-    return best;
-}
-
 /**
  * Traps the dojo is allowed to lay. Deliberately a SUBSET of the table
  * (doc 30 §1.2): a bagless, bellyless bout has no answer to a Grimy or

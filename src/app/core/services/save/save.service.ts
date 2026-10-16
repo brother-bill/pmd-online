@@ -26,7 +26,6 @@ import { decideDeedRepair, readDeedReceipt } from '../../../shared/lib/home/deed
 import { BLOB_CARRIES_BANK_MONEY } from '../../../shared/lib/market/blob-capabilities';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
-    applyRosterQuery,
     buildRosterSelector,
     clampPage,
     pageCountFor,
@@ -1078,17 +1077,6 @@ export class SaveService {
     }
 
     /**
-     * Drop the seal locally (a release the register confirmed, or one the
-     * player made offline that the register will confirm later).
-     */
-    async clearRegistration(id: string): Promise<void> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdRoster.findOne(id).exec();
-        if (!doc) return;
-        await doc.incrementalPatch({ registered: false });
-    }
-
-    /**
      * One page of the roster (doc 28 §7) — an RxDB
      * `.find().sort().skip().limit()`, so a thousand-entry roster never
      * materializes in a component.
@@ -1127,14 +1115,6 @@ export class SaveService {
             pageCount: pageCountFor(total, pageSize),
             nextCursor: null,
         };
-    }
-
-    /**
-     * Same query against an in-memory roster — the fallback for callers that
-     * already hold the entries, and the shape the specs exercise.
-     */
-    queryLoadedRoster(entries: readonly PmdRosterEntry[], query: RosterQuery): RosterPage {
-        return applyRosterQuery(entries, query);
     }
 
     // ─── town records (doc 19 / doc 28 §5) — THE owner of pmdTownRecords ───

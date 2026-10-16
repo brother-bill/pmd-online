@@ -863,10 +863,6 @@ export class PokemonSpriteManager {
         return this.getAnimKey(animName, this.currentVariant);
     }
 
-    _getShadowAtlasKey(animName: string): string {
-        return this.getShadowKey(animName, this.currentVariant);
-    }
-
     _getAnimMetadata(animName: string): any {
         return this.animationData[this.currentVariant]?.[animName];
     }

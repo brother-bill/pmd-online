@@ -23,7 +23,6 @@ import {
     fishingMachine3dConfig,
 } from '../../../shared/lib/fishing/fishing-machine-3d';
 import {
-    DRAWS_PER_ROLL,
     type FishingCatch,
     rollBite,
 } from '../../../shared/lib/fishing/fishing-roll';
@@ -902,9 +901,6 @@ export class FishingService {
     }
 
     // ─── Helpers ───
-
-    /** Draws consumed per bite roll — exposed for the determinism spec. */
-    static readonly drawsPerRoll = DRAWS_PER_ROLL;
 
     private pushMessage(text: string): void {
         this._messages.set([...this._messages(), text].slice(-8));

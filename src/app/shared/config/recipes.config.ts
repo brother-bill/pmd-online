@@ -13,9 +13,6 @@
  * not declared: see `shared/lib/kitchen/kitchen-recipes.ts`.
  */
 
-/** A process an ingredient or a vessel's contents can go through. */
-export type Process = 'chop' | 'boil' | 'fry' | 'press';
-
 /** Processes an ingredient goes through ON ITS OWN, before it meets a vessel. */
 export type IngredientProcess = 'chop';
 

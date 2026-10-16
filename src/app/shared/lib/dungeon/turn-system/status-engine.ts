@@ -852,19 +852,6 @@ const TURN_RULES = (Object.entries(STATUS_ACTIONS) as [StatusType, StatusActionR
 );
 
 /**
- * The first status on this body that refuses `action`, or null. Table order,
- * so the line a refusal prints is stable across peers.
- */
-export function statusRefusing(entity: DungeonEntity, action: StatusAction): StatusType | null {
-    const held = getStatuses(entity);
-    if (held.length === 0) return null;
-    for (const type of Object.keys(STATUS_ACTIONS) as StatusType[]) {
-        if (!STATUS_ACTIONS[type][action] && held.some(s => s.type === type)) return type;
-    }
-    return null;
-}
-
-/**
  * What stops this body WALKING on a turn it gets: Ingrain or a hold
  * (immobilized). The turn takers are left out on purpose, because they never
  * reach a step at all. Read by the engine's `canMoveTo` (every AI step,
@@ -1010,10 +997,6 @@ export function statusBeamKey(type: StatusType): string | undefined {
 
 export function hasStatus(entity: DungeonEntity, type: StatusType): boolean {
     return getStatuses(entity).some(s => s.type === type);
-}
-
-export function hasAnyStatus(entity: DungeonEntity): boolean {
-    return getStatuses(entity).length > 0;
 }
 
 /**

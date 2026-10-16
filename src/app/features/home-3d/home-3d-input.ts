@@ -388,11 +388,6 @@ export class Home3dControls {
         this.camera.wheel(deltaPx);
     }
 
-    /** Is a gesture steering the camera right now? */
-    get gesturing(): boolean {
-        return this.gestured && this.pointers.size > 0;
-    }
-
     /** A drag along x: the stage slides in the editor; walk mode follows its leader instead. */
     private slide(dxPx: number): void {
         if (!this.walk) this.camera.slide(dxPx);

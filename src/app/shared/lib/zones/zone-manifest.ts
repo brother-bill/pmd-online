@@ -17,9 +17,6 @@ import { isRecord } from '../util/is-record';
  * those the guessed key is a 404.
  */
 
-/** The CDN key of the manifest itself, relative to the asset base. */
-export const ZONE_MANIFEST_PATH = 'feature/zone/manifest.json';
-
 export const ZONE_KINDS = ['friend-area', 'boss-arena', 'map-background'] as const;
 export type ZoneKind = (typeof ZONE_KINDS)[number];
 
