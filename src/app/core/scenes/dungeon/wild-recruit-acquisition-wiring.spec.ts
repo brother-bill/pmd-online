@@ -33,6 +33,7 @@ import { enNode } from '../../../../testing/en-pack';
 const DUNGEON = 'tiny-woods';
 const SPECIES = 'Whismur';
 const HOUR = 60 * 60 * 1000;
+const HERO = 'hero';
 
 interface Call {
     path: string;
@@ -137,11 +138,26 @@ function fakeServer() {
 
 function services() {
     const collections = {
-        pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>('id', []),
+        // The hero leads (slot 0), so a recruit takes a party slot behind it.
+        pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>('id', [
+            {
+                id: HERO,
+                species: 'Pikachu',
+                dexNo: 25,
+                level: 5,
+                xp: 0,
+                moves: [],
+                heldItem: null,
+                partySlot: 0,
+                isBossRecruit: false,
+                recruitedAt: '2026-10-01T00:00:00.000Z',
+            } as PmdRosterEntry & Record<string, unknown>,
+        ]),
         pmdProfile: new FakeCollection<PmdProfile & Record<string, unknown>>('id', [
             {
                 id: 'main',
                 teamName: 'Rescue Team',
+                heroRosterId: HERO,
                 money: 0,
                 rankPoints: 0,
                 storyFlags: {},
@@ -254,7 +270,8 @@ function scene(opts: { kind?: CapRunKind; partyRun?: boolean; answer?: boolean; 
         nextRun: () => {
             runId = 'run-2';
         },
-        roster: () => save.getRoster(),
+        /** The roster bar the hero: what the run recruited. */
+        roster: async () => (await save.getRoster()).filter(entry => entry.id !== HERO),
         queue: async () => ((await save.getTownRecords()) as PmdTownRecords).pendingAcquisitions ?? [],
     };
 }
@@ -322,6 +339,9 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         server.state.slotRefusal = 'acquisition.day-cap';
         const s = scene();
         await s.enter();
+        // A local recruit's id is its species and Date.now(): two in one ms collide.
+        let clock = Date.now();
+        vi.spyOn(Date, 'now').mockImplementation(() => (clock += 1000));
 
         await s.offer();
         await s.offer();
