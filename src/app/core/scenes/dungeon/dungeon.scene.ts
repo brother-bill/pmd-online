@@ -17,13 +17,19 @@ import { DANGER_RANGE_TILES } from '../../../shared/lib/multiplayer/floor-state'
 import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
 import { applyCombatSheet } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
+import {
+    buildSealedFighter,
+    sealCombatSheet,
+    sealPresence,
+} from '../../../shared/lib/dungeon/turn-system/sealed-fighter';
+import type { SealDeclaration } from '../../../shared/lib/multiplayer/dojo-seal';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
-import type { UnlockRunRef } from '@singularity/pmd-contracts';
+import type { AcquisitionRunGrant, AcquisitionSlotGrant, UnlockRunRef } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
@@ -266,6 +272,7 @@ import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul
 import { SyncService } from '../../services/sync/sync.service';
 import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
+import { DojoSessionService } from '../../services/party/dojo-session.service';
 import type { StairsVotePayload } from '../../services/party/party-session.service';
 import { FloorSyncService } from '../../services/party/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../services/party/floor-sync.service';
@@ -394,6 +401,10 @@ import { DatabaseService } from '../../services/database/database.service';
 import { PAGE_RELOAD } from '../../../shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
+import type { AcquisitionAnswer } from '../../services/registry/registry.service';
+import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
+import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { RescueCodeDialogComponent } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -420,6 +431,13 @@ import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.ser
 const STORY_DIALOG_BACKDROP = {
     backdropClass: 'cdk-overlay-transparent-backdrop',
 } as const;
+
+/**
+ * A party run id the acquisition run may carry (`openAcquisitionRun`): the
+ * starter's `crypto.randomUUID()`. Its `legacy-<runSeed>` fallback is not
+ * one, and stays home.
+ */
+const PARTY_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A boss scene's hold on the camera — `DungeonScene.bossScene`. */
 interface BossSceneState {
@@ -560,6 +578,8 @@ export class DungeonScene extends BaseScene {
     private readonly crafting = inject(CraftingService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
+    /** The fighters a spar's start froze (`sealedSeat`, doc 62 §10.6 lane 6). */
+    private readonly dojo = inject(DojoSessionService);
     private readonly floorSync = inject(FloorSyncService);
     private readonly partyVote = inject(PartyVoteService);
     private readonly db = inject(DatabaseService);
@@ -856,6 +876,21 @@ export class DungeonScene extends BaseScene {
      * advances the run.
      */
     private secretRoom?: SecretRoom;
+    /**
+     * This run's acquisition run (doc 28 §3.1.9 step 1), asked in the
+     * background on the run's fresh entry and tagged with the run instance
+     * it was asked for. `grant` stays null until a grant lands, and for good
+     * after a miss (kept in `missed`): a recruit offered before then is
+     * local, as one offered offline is. Lives on the scene, not the save — a resume asks again
+     * (§3.1.5 call 1, "a parked run that has no `runKey`").
+     */
+    private acquisitionRun: {
+        runId: string;
+        grant: AcquisitionRunGrant | null;
+        missed?: AcquisitionAnswer<AcquisitionRunGrant>;
+    } | null = null;
+    /** Refusal lines already put in this run's log, so a cap says so once. */
+    private acquisitionRefusalsSaid = new Set<string>();
     /** The bazaar's keepers while one is the detour (doc 30 §1.3.2). */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
@@ -2374,8 +2409,19 @@ export class DungeonScene extends BaseScene {
                 this.peerMirrors.delete(peer.peerId);
                 mirror = undefined;
             }
+            // An arena seat fights as the declaration its start froze, never
+            // as presence describes it, and a seat with none is not fought.
+            const sealed = this.sealedSeat(peer.peerId);
+            if (sealed === null) {
+                if (mirror) {
+                    this.entityGrid.remove(mirror);
+                    this.peerMirrors.delete(peer.peerId);
+                }
+                continue;
+            }
             if (
                 mirror &&
+                !sealed &&
                 mirror.speciesName !== peer.species &&
                 this.knownSpecies(peer.species)
             ) {
@@ -2388,13 +2434,15 @@ export class DungeonScene extends BaseScene {
             if (!mirror) {
                 // Never displace whoever holds the tile — retry next tick
                 if (this.entityGrid.getAt(to)) continue;
-                mirror = new RemotePeerEntity(peer.peerId, peer.species, peer.level ?? 5, to);
+                mirror = sealed
+                    ? buildSealedFighter(peer.peerId, sealed, this.sealedFighterCap(), to)
+                    : new RemotePeerEntity(peer.peerId, peer.species, peer.level ?? 5, to);
                 this.entityGrid.add(mirror);
                 this.peerMirrors.set(peer.peerId, mirror);
             } else if (mirror.position.x !== to.x || mirror.position.y !== to.y) {
                 this.reconcileCommittedPeerPosition(peer.peerId, to);
             }
-            applyPeerPresenceToMirror(mirror, peer);
+            applyPeerPresenceToMirror(mirror, sealed ? sealPresence(peer, sealed, this.sealedFighterCap()) : peer);
             // Sparring (doc 25 §4): point the mirror at its seat. Re-applied
             // on every presence tick alongside the stats, so a mirror rebuilt
             // mid-match (species arriving late) never comes back friendly.
@@ -2985,6 +3033,9 @@ export class DungeonScene extends BaseScene {
             if (this.fillRestedBelly) {
                 this.dungeonTurnStore.addMessage('dungeon.log.rested', { bonus: restedBonus });
             }
+            // Fresh run, resume or join alike: one run grant per run
+            // instance, never awaited here — the floor builds either way.
+            this.openAcquisitionRun();
         }
 
         const bossFloor = this.run.isActive() && this.run.onBossFloor() && !!this.bossArena;
@@ -3376,54 +3427,7 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.onWildRecruit =
             this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.()
                 ? undefined
-                : async recruit => {
-            // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
-            // roster never turns into a Pokémon that agreed to join and then
-            // vanished. The refusal names the remedy — Set free at the team
-            // desk — and the wild Pokémon simply stays wild.
-            if (!(await this.saveService.canAddToRoster())) {
-                this.dungeonTurnStore.addMessage(
-                    'story.register.cap.wild',
-                    { species: recruit.species, cap: BALANCE.rosterCap },
-                );
-                return null;
-            }
-            // The player decides (PMD rule) — declining leaves the wild
-            // pokemon where it fell and costs nothing
-            const accepted = await this.dialogService.confirm(
-                {
-                    title: `${recruit.shiny ? '✨ Shiny ' : ''}${recruit.species} wants to join!`,
-                    body: `${recruit.shiny ? 'A SHINY ' : ''}${recruit.species} (Lv ${recruit.level}) is asking to join your team. Accept?`,
-                    confirmLabel: 'Welcome aboard',
-                    cancelLabel: 'Turn them away',
-                },
-                STORY_DIALOG_BACKDROP,
-            );
-            if (!accepted) {
-                this.dungeonTurnStore.addMessage('dungeon.log.recruit.declined', {
-                    name: recruit.species,
-                });
-                return null;
-            }
-            const entry = await this.saveService.addToRoster(recruit.species, recruit.level, {
-                moves: recruit.moves,
-                shiny: recruit.shiny === true,
-                origin: 'wild',
-            });
-            // A party floor holds no local-only ally (doc 51 §3 E): the roster
-            // write above is ours alone (recruitment.ts), but a body on the
-            // floor would fight and take tiles on this screen only. The
-            // recruit keeps its party slot and walks in on the next solo run.
-            if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
-            if (entry.partySlot > 0 && this.entityGrid) {
-                const spawned = await this.spawnAllyEntity(entry, recruit.position);
-                if (spawned) return 'party';
-                // Couldn't materialize the sprite — demote to storage
-                await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
-                return 'storage';
-            }
-            return entry.partySlot > 0 ? 'party' : 'storage';
-        };
+                : async recruit => this.offerWildRecruit(recruit);
 
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];
@@ -3704,12 +3708,13 @@ export class DungeonScene extends BaseScene {
                 const at = this.floorSync.peerSharedPos(from);
                 const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
                 if (!at || !this.turnEngine || !this.floorSync.hostResolvesCombat()) return 'sheet';
-                const sheet = intent.sheet ?? (source ? combatSheetOf(source) : undefined);
+                const sent = intent.sheet ?? (source ? combatSheetOf(source) : undefined);
+                const sheet = sent && this.foldablePeerSheet(from, sent);
                 const species = sheet?.species ?? source?.speciesName;
                 if (!sheet || !this.knownSpecies(species)) return 'sheet';
                 // A detached body prevents a host's self effect being applied
                 // once by resolution and again when its itemUsed comes back.
-                const mirror = new RemotePeerEntity(from, species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+                const mirror = this.detachedPeerBody(from, species!, sheet, at);
                 applyCombatSheet(mirror, sheet, this.runLevelCap());
                 mirror.direction = source?.direction ?? 'down';
                 return this.turnEngine.resolvePartyItemUse(mirror, intent.itemKey,
@@ -7286,6 +7291,221 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A wild Pokémon asks to join (`TurnEngine.onWildRecruit`, doc 03 §3).
+     *
+     * Online in an expedition, solo or party, the offer shows the identity
+     * the Guild Register authored for this slot, and the recruit is written
+     * and redeemed from it (doc 28 §3.1.9, §3.1.10). Everything else
+     * (offline, signed out, refused, too slow, a wild shown shiny) is
+     * today's local recruit, unsealed. Whatever the offer showed is what
+     * joins: nothing after the dialog opens changes the species, coat or
+     * gender.
+     *
+     * On a party floor the slot is this account's alone, asked under this
+     * client's own run and bearer, exactly as the floor host would ask for
+     * its own: nothing here reads or sends over the party link.
+     */
+    private async offerWildRecruit(recruit: {
+        species: string;
+        level: number;
+        moves: string[];
+        position: GridPosition;
+        shiny?: boolean;
+    }): Promise<'party' | 'storage' | null> {
+        // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
+        // roster never turns into a Pokémon that agreed to join and then
+        // vanished, and before the slot, so it never spends one. The
+        // refusal names the remedy — Set free at the team desk — and the
+        // wild Pokémon simply stays wild.
+        if (!(await this.saveService.canAddToRoster())) {
+            this.dungeonTurnStore.addMessage(
+                'story.register.cap.wild',
+                { species: recruit.species, cap: BALANCE.rosterCap },
+            );
+            return null;
+        }
+        const grant = await this.askRecruitSlot(recruit);
+        // The player decides (PMD rule) — declining leaves the wild
+        // pokemon where it fell and costs nothing. A declined grant is left
+        // to expire unredeemed (§3.1.9 step 8).
+        const accepted = await this.dialogService.confirm(
+            this.wildRecruitPrompt(recruit, grant),
+            STORY_DIALOG_BACKDROP,
+        );
+        if (!accepted) {
+            this.dungeonTurnStore.addMessage('dungeon.log.recruit.declined', {
+                name: recruit.species,
+            });
+            return null;
+        }
+        const entry = grant
+            ? await this.joinGrantedRecruit(grant, recruit)
+            : await this.saveService.addToRoster(recruit.species, recruit.level, {
+                  moves: recruit.moves,
+                  shiny: recruit.shiny === true,
+                  origin: 'wild',
+              });
+        // A party floor holds no local-only ally (doc 51 §3 E): the roster
+        // write above is ours alone (recruitment.ts), but a body on the
+        // floor would fight and take tiles on this screen only. The
+        // recruit keeps its party slot and walks in on the next solo run.
+        if (entry.partySlot > 0 && !this.mayFieldLocalAllies()) return 'party';
+        if (entry.partySlot > 0 && this.entityGrid) {
+            const spawned = await this.spawnAllyEntity(entry, recruit.position);
+            if (spawned) return 'party';
+            // Couldn't materialize the sprite — demote to storage
+            await this.saveService.updateRosterEntry(entry.id, { partySlot: -1 });
+            return 'storage';
+        }
+        return entry.partySlot > 0 ? 'party' : 'storage';
+    }
+
+    /**
+     * The recruit offer (`DialogService.confirm`). With a grant it is the
+     * GRANTED coat, plus the filing line; a rare grant on a plain wild
+     * also gets the sparkle line, since the floor never showed it.
+     */
+    private wildRecruitPrompt(
+        recruit: { species: string; level: number; shiny?: boolean },
+        grant: AcquisitionSlotGrant | null,
+    ): ConfirmData {
+        const shiny = grant ? grant.shiny : recruit.shiny === true;
+        const body = grant
+            ? grant.shiny
+                ? 'story.dungeon.recruit.body-filed-sparkle'
+                : 'story.dungeon.recruit.body-filed'
+            : shiny
+              ? 'story.dungeon.recruit.body-shiny'
+              : 'story.dungeon.recruit.body';
+        const params = { name: recruit.species, level: recruit.level };
+        const t = (key: string): string => {
+            const value = this.trans.instant(key, params);
+            return typeof value === 'string' ? value : key;
+        };
+        return {
+            title: t(shiny ? 'story.dungeon.recruit.title-shiny' : 'story.dungeon.recruit.title'),
+            body: t(body),
+            confirmLabel: t('story.dungeon.recruit.accept'),
+            cancelLabel: t('story.dungeon.recruit.decline'),
+        };
+    }
+
+    /**
+     * Ask the Guild Register for this recruit's slot (§3.1.9 step 4), or
+     * null for a local offer. Never asked for a wild shown shiny (decision
+     * C1: it keeps its floor coat, unsealed — on a party floor that coat
+     * may be a peer's word, `enemyReinforced`, and it seals nothing either
+     * way), outside an expedition, in a detour room, or before the run
+     * grant has landed. A refusal puts its keyed line in the log, once per
+     * run.
+     */
+    private async askRecruitSlot(recruit: {
+        species: string;
+        shiny?: boolean;
+    }): Promise<AcquisitionSlotGrant | null> {
+        if (recruit.shiny === true || this.secretRoom || !this.mayAskAcquisition()) return null;
+        const open = this.acquisitionRun;
+        if (!open || open.runId !== this.run.runInstanceId()) return null;
+        if (!open.grant) {
+            if (open.missed) this.sayAcquisitionRefusal(open.missed);
+            return null;
+        }
+        const answer = await this.guildRegistry.requestSlot({
+            run: open.grant,
+            floor: this.dungeonTurnStore.floorNumber(),
+            species: recruit.species,
+            requestKey: newIdempotencyKey(),
+        });
+        if (answer.ok) return answer.grant;
+        this.sayAcquisitionRefusal(answer);
+        return null;
+    }
+
+    /**
+     * The player said yes to a granted offer: queue, write under the
+     * reserved id with the granted identity, redeem (`acceptGrant`). The
+     * recruit is caught whatever the redemption says. Should the call
+     * itself fail after the roster write, the entry it wrote is the one
+     * that joins, still the granted identity and unsealed.
+     */
+    private async joinGrantedRecruit(
+        grant: AcquisitionSlotGrant,
+        recruit: { level: number; moves: string[] },
+    ): Promise<PmdRosterEntry> {
+        try {
+            return (await this.guildRegistry.acceptGrant(grant, {
+                level: recruit.level,
+                moves: recruit.moves,
+            })).entry;
+        } catch (error) {
+            const caught = (await this.saveService.getRoster()).find(
+                row => row.id === grant.acquisitionKey,
+            );
+            if (!caught) throw error;
+            this.crashReports.reportRejection('dungeon/recruit-redeem')(error);
+            return caught;
+        }
+    }
+
+    /**
+     * Expeditions only (§3.1.9 step 1): no raid, Pit, dojo, tutorial or
+     * free-roam. A party run asks like a solo one (§3.1.10): per account,
+     * and the floor host no differently from anyone else.
+     */
+    private mayAskAcquisition(): boolean {
+        return this.run.isActive() && this.run.capRunKind() === 'expedition';
+    }
+
+    /**
+     * Ask for this run's acquisition run (§3.1.5 call 1) in the background,
+     * on the run's fresh entry. Its Idempotency-Key is minted once, here, for
+     * this run instance. A miss is kept so the first recruit can say why.
+     *
+     * A party run (§3.1.10) sends its shared run id as `partyRunId`, the
+     * audit link between the members' own runs and nothing more. Late
+     * joiners and rejoiners come through here on their own entry, so their
+     * pace clock starts then. The id goes only in its uuid form: a starter
+     * that sent none is `legacy-<runSeed>` here, and the shared seed is
+     * never sent (it would look like evidence, and it is not).
+     */
+    private openAcquisitionRun(): void {
+        this.acquisitionRefusalsSaid.clear();
+        this.acquisitionRun = null;
+        const dungeonId = this.run.dungeon()?.id;
+        if (!dungeonId || !this.mayAskAcquisition()) return;
+        const open: NonNullable<DungeonScene['acquisitionRun']> = {
+            runId: this.run.runInstanceId(),
+            grant: null,
+        };
+        this.acquisitionRun = open;
+        const partyRunId =
+            !this.mayFieldLocalAllies() && PARTY_RUN_ID.test(open.runId)
+                ? { partyRunId: open.runId }
+                : {};
+        void this.guildRegistry
+            .requestRunGrant({ dungeonId, ...partyRunId, requestKey: newIdempotencyKey() })
+            .then(answer => {
+                if (answer.ok) open.grant = answer.grant;
+                else open.missed = answer;
+            })
+            .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
+    }
+
+    /**
+     * A refused run or slot says so in the log, in the Register's words
+     * (`story.register.acquisition.*`), once per code per run. Only a
+     * server's refusal: offline, timed out or signed out stays quiet, as
+     * play did before the protocol.
+     */
+    private sayAcquisitionRefusal(answer: AcquisitionAnswer<unknown>): void {
+        if (answer.ok || answer.reason !== 'refused') return;
+        const key = acquisitionRefusalKey(answer.code);
+        if (this.acquisitionRefusalsSaid.has(key)) return;
+        this.acquisitionRefusalsSaid.add(key);
+        this.dungeonTurnStore.addMessage(key);
+    }
+
+    /**
      * The one door for a local ally's body on this floor — the saved party
      * and a wild recruit alike (`coop-allies.ts`).
      */
@@ -7929,6 +8149,7 @@ export class DungeonScene extends BaseScene {
                 runCap: this.runLevelCap(),
                 sharedPos: peerId => this.floorSync.peerSharedPos(peerId),
                 mirrorAt: (peerId, at, sheet) => this.strikeMirror(peerId, at, sheet),
+                sealSheet: (peerId, sheet) => this.foldablePeerSheet(peerId, sheet),
                 bystanders: peerId => [
                     ...(this.playerAdapter ? [this.playerAdapter] : []),
                     ...[...this.peerMirrors].filter(([id]) => id !== peerId).map(([, mirror]) => mirror),
@@ -7998,7 +8219,7 @@ export class DungeonScene extends BaseScene {
             this.peerMirrors.delete(peerId);
         }
         if (!this.knownSpecies(sheet.species) || grid.getAt(at)) return undefined;
-        const built = new RemotePeerEntity(peerId, sheet.species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+        const built = this.detachedPeerBody(peerId, sheet.species!, sheet, at);
         grid.add(built);
         this.peerMirrors.set(peerId, built);
         return built;
@@ -8018,6 +8239,57 @@ export class DungeonScene extends BaseScene {
                 hostFirstClear: this.run.hostFirstClear(),
             }) ?? undefined
         );
+    }
+
+    /**
+     * The fighter an arena SEAT fights as (doc 62 §10.6 lane 6): the
+     * declaration its seal verified, frozen when the start was sent or
+     * entered (`DojoSessionService.frozenFighters`). `undefined` for anybody
+     * who is not a seat of this spar (co-op, solo, a spectator), so nothing
+     * about them changes; `null` for a seat the start froze nobody for,
+     * which is not fought (unreachable: such a start never reaches the mat).
+     */
+    private sealedSeat(peerId: string): SealDeclaration | null | undefined {
+        const spar = this.run.sparring();
+        if (!spar?.seats.includes(peerId)) return undefined;
+        return this.dojo.frozenFighters(spar.seed)?.[peerId] ?? null;
+    }
+
+    /** A sealed fighter's level ceiling: the ruleset's level sync, and the run's cap. */
+    private sealedFighterCap(): number | undefined {
+        const caps = [this.run.dojoLevelCap(), this.runLevelCap()].filter(
+            (cap): cap is number => cap !== null && cap !== undefined,
+        );
+        return caps.length > 0 ? Math.min(...caps) : undefined;
+    }
+
+    /**
+     * The sheet a teammate's body may fold (`applyCombatSheet`): as sent off
+     * an arena; sealed to the declaration for an arena seat
+     * (`sealCombatSheet`), so a sheet never exceeds it; null for a seat with
+     * no frozen fighter.
+     */
+    private foldablePeerSheet(peerId: string, sheet: CombatSheet): CombatSheet | null {
+        const sealed = this.sealedSeat(peerId);
+        if (sealed === undefined) return sheet;
+        return sealed && sealCombatSheet(sheet, sealed, this.sealedFighterCap());
+    }
+
+    /**
+     * A teammate's body before its sheet folds on: an arena seat's from its
+     * declaration (`buildSealedFighter`), anybody else's from the sheet's
+     * species and level.
+     */
+    private detachedPeerBody(
+        peerId: string,
+        species: string,
+        sheet: CombatSheet,
+        at: GridPosition,
+    ): RemotePeerEntity {
+        const sealed = this.sealedSeat(peerId);
+        return sealed
+            ? buildSealedFighter(peerId, sealed, this.sealedFighterCap(), at)
+            : new RemotePeerEntity(peerId, species, sheet.level ?? BALANCE.starterLevel, { ...at });
     }
 
     /**
@@ -8363,13 +8635,13 @@ export class DungeonScene extends BaseScene {
         intent: Extract<FloorIntent, { kind: 'throwItem' }>,
     ): HostThrowOutcome | StrikeRefusal {
         const engine = this.turnEngine;
-        const sheet = intent.sheet;
+        const sheet = intent.sheet && this.foldablePeerSheet(from, intent.sheet);
         const at = this.floorSync.peerSharedPos(from);
         if (!engine || !sheet || !at || !this.floorSync.hostResolvesCombat()) return 'sheet';
         const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
         const species = sheet.species ?? source?.speciesName;
         if (!this.knownSpecies(species) || !getPMDSpecies(species!)) return 'sheet';
-        const mirror = new RemotePeerEntity(from, species!, sheet.level ?? BALANCE.starterLevel, { ...at });
+        const mirror = this.detachedPeerBody(from, species!, sheet, at);
         const fold = applyCombatSheet(mirror, sheet, this.runLevelCap());
         if (fold.clamped) {
             mplog('host', `throw #${seq} from ${sid(from)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`);

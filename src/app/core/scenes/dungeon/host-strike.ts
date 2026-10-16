@@ -40,6 +40,13 @@ export interface HostedStrikeWorld {
      */
     mirrorAt(peerId: string, at: GridPos, sheet: CombatSheet): RemotePeerEntity | undefined;
     /**
+     * The sheet the attacker may fold. On an arena that is the sheet sealed
+     * to its seat's declaration (doc 62 §10.6 lane 6, `sealCombatSheet`),
+     * and null for a seat the start froze no fighter for, which refuses the
+     * strike. Absent, or off an arena: the sheet as sent.
+     */
+    sealSheet?(peerId: string, sheet: CombatSheet): CombatSheet | null;
+    /**
      * Every OTHER player-side body on this screen — our leader, the other
      * teammates' mirrors. Each is its owner's (doc 10 §2 owner authority), so
      * the resolution may not write them; a hit on one reaches its owner on
@@ -53,15 +60,17 @@ export interface HostedStrikeWorld {
 /**
  * FLOOR HOST: one teammate's `strike`, resolved on our engine (doc 55 §4.3).
  *
- * Fold the strike's sheet onto the attacker's mirror, clamped to the run's
- * cap (a clamp is logged: one level reaches the calc, whatever the client
- * believed), stand it on its ordered tile, and run `resolvePartyStrike` on
- * its own sub-stream. Enemy copies take the outcome for real — they are the
- * host's. A teammate's body, ours included, does not: it is put back as it
- * was, and its owner applies the hit from `strikeResolved`.
+ * Fold the strike's sheet (sealed first on an arena, `sealSheet`) onto the
+ * attacker's mirror, clamped to the run's cap (a clamp is logged: one level
+ * reaches the calc, whatever the client believed), stand it on its ordered
+ * tile, and run `resolvePartyStrike` on its own sub-stream. Enemy copies
+ * take the outcome for real — they are the host's. A teammate's body, ours
+ * included, does not: it is put back as it was, and its owner applies the
+ * hit from `strikeResolved`.
  *
- * Refused as `'sheet'`: a species this build does not know, or an attacker
- * with no tile (or no room on it) to strike from.
+ * Refused as `'sheet'`: a species this build does not know, an arena seat
+ * with no frozen fighter, or an attacker with no tile (or no room on it) to
+ * strike from.
  */
 export function resolveHostedStrike(
     world: HostedStrikeWorld,
@@ -69,7 +78,8 @@ export function resolveHostedStrike(
     seq: number,
     intent: StrikeIntent,
 ): HostStrikeOutcome | StrikeRefusal {
-    const sheet = intent.sheet;
+    const sheet = world.sealSheet ? world.sealSheet(peerId, intent.sheet) : intent.sheet;
+    if (!sheet) return 'sheet';
     if (sheet.species !== undefined && !getPMDSpecies(sheet.species)) return 'sheet';
     const at = world.sharedPos(peerId);
     if (!at) return 'sheet';

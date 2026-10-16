@@ -42,7 +42,7 @@ config.push({
 });
 
 // Override specific rules for pmd-online
-export default config.map(conf => {
+const overridden = config.map(conf => {
     if (conf.rules) {
         return {
             ...conf,
@@ -64,3 +64,18 @@ export default config.map(conf => {
     }
     return conf;
 });
+
+// Unawaited work in pure logic is either awaited, returned, or detached with a
+// `void` and a comment saying why — the app-wide 'off' above is the backlog,
+// not the rule (the per-folder counts are in the PR that added this block).
+// Must come AFTER the map, or the map's 'off' wins. dungeon-mystery stays out
+// through the ignores above.
+overridden.push({
+    files: ['src/app/shared/lib/**/*.ts'],
+    rules: {
+        '@typescript-eslint/no-floating-promises': 'error',
+        '@typescript-eslint/no-misused-promises': 'error',
+    },
+});
+
+export default overridden;

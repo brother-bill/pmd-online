@@ -5570,6 +5570,16 @@
                 "give": "Give {{item}}",
                 "keep": "Not now"
             },
+            "recruit": {
+                "title": "{{name}} wants to join!",
+                "title-shiny": "A shiny {{name}} wants to join!",
+                "body": "{{name}} (Lv {{level}}) is asking to join your team. Accept?",
+                "body-shiny": "A SHINY ✨ {{name}} (Lv {{level}}) is asking to join your team. Accept?",
+                "body-filed": "{{name}} (Lv {{level}}) is asking to join your team. Chansey has a Form 4-B ready to file it at the Guild Register. Accept?",
+                "body-filed-sparkle": "✨ Its coat catches the light: a SHINY {{name}} (Lv {{level}}) is asking to join your team! Chansey has a Form 4-B ready to file it at the Guild Register. Accept?",
+                "accept": "Welcome aboard",
+                "decline": "Turn them away"
+            },
             "leaveMission": {
                 "title": "Your mission here isn't done",
                 "body": "Still on this floor: {{jobs}}. Leave anyway?",
