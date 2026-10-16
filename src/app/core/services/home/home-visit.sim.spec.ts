@@ -1,5 +1,6 @@
 import { growHomeRooms } from '../../../shared/lib/home/home-growth';
-import { Injector } from '@angular/core';
+import { Injector, signal } from '@angular/core';
+import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { HomeService } from './home.service';
@@ -12,6 +13,10 @@ import { StoryStateService } from '../story/story-state.service';
 import { tentRoom } from '../../../shared/lib/home/placement';
 import type { PeerPresence } from '../party/party-session.service';
 import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
+import { FriendPlotsService } from './friend-plots.service';
+import type { FriendPlotsRead } from './friend-plots.service';
+import { parsePlotDirty } from '../../../shared/lib/multiplayer/parse';
+import type { PlotDirtyPayload } from '../../../shared/lib/multiplayer/protocol';
 
 /**
  * Two peers, in memory, over the `floor-sim.spec.ts` pattern (doc 22 §11):
@@ -25,6 +30,10 @@ import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
  *     policy: the store exposes no write and the received value never
  *     reaches a save;
  *  3. a visitor who has **never signed in** can live-visit.
+ *
+ * And for friend plots (doc 22 §6.4): a deed holder's `plotDirty` hint
+ * makes the live host re-read its plots from api-time and send them in its
+ * next `homeSnap` — which is the only thing any peer draws.
  */
 
 /** The party bus: presence is broadcast, `homeSnap` is addressed. */
@@ -32,6 +41,8 @@ class Bus {
     readonly presence = new Map<string, PeerPresence>();
     /** Every homeSnap that crossed the wire — the targeting audit trail. */
     readonly sends: { from: string; to: string; body: unknown }[] = [];
+    /** Every `plotDirty` hint, likewise addressed. */
+    readonly hints: { from: string; to: string; body: unknown }[] = [];
     private readonly inboxes = new Map<string, FakeSession>();
 
     register(session: FakeSession): void {
@@ -49,11 +60,17 @@ class Bus {
         // and it is what makes "the visitor got a COPY" true.
         this.inboxes.get(to)?.deliver(from, JSON.parse(JSON.stringify(body)));
     }
+
+    hint(from: string, to: string, body: unknown): void {
+        this.hints.push({ from, to, body });
+        this.inboxes.get(to)?.deliverHint(from, JSON.parse(JSON.stringify(body)));
+    }
 }
 
 /** A `PartySessionService` with the same surface and none of the network. */
 class FakeSession {
     onHomeSnap?: (payload: unknown, fromPeerId: string) => void;
+    onPlotDirty?: (payload: PlotDirtyPayload, fromPeerId: string) => void;
     private status: Record<string, unknown> = { location: 'hub', homeOwner: '' };
 
     constructor(
@@ -95,6 +112,16 @@ class FakeSession {
         this.onHomeSnap?.(payload, fromPeerId);
     }
 
+    sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
+        this.bus.hint(this.selfId, toPeerId, payload);
+    }
+
+    /** The real session parses before it hands on; so does this one. */
+    deliverHint(fromPeerId: string, payload: unknown): void {
+        const hint = parsePlotDirty(payload);
+        if (hint) this.onPlotDirty?.(hint, fromPeerId);
+    }
+
     /** Simulate quitting the game: presence stops, peers stop seeing us. */
     drop(): void {
         this.bus.presence.delete(this.selfId);
@@ -130,6 +157,10 @@ class FakeHomes {
 
     async fetchHome(): Promise<HomeSnapshot | null> {
         return null; // no server in this sim — live visits must not need one
+    }
+
+    async fetchVisitHome(): Promise<null> {
+        return null; // nor an account copy: an async visit here finds nobody home
     }
 }
 
@@ -170,21 +201,50 @@ interface Peer {
     id: string;
     session: FakeSession;
     homes: FakeHomes;
+    plots: FakeFriendPlots;
     store: HomeVisitStore;
+}
+
+/**
+ * The account half: api-time's plot rows for this peer's own road. A guest
+ * (`viewerId` null) has none — which is every peer, unless a spec signs one in.
+ */
+class FakeFriendPlots {
+    readonly viewerId = signal<number | null>(null);
+    readonly mineChanged = signal(0);
+    rows: FriendPlot[] = [0, 1, 2].map(slot => plotRow(slot));
+    readonly plots = vi.fn(async (_host: number | 'mine'): Promise<FriendPlotsRead> => ({
+        ok: true,
+        plots: this.rows.map(row => ({ ...row, placed: [...row.placed] })),
+        viewer: { isFriend: false, canBuy: false, ownedSlot: null },
+    }));
+}
+
+function plotRow(slot: number, version = 0, placed: FriendPlot['placed'] = [], owner: number | null = null): FriendPlot {
+    return {
+        slot,
+        owner: owner === null ? null : { userId: owner, teamName: `Team ${owner}`, alias: 'Calm Eevee', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
+        mayDecorate: owner !== null,
+        placed,
+        version,
+        updatedAt: '2026-10-16T00:00:00Z',
+    };
 }
 
 /** One peer = one injector, because a peer is one device. */
 function makePeer(id: string, bus: Bus): Peer {
     const session = new FakeSession(id, bus);
     const homes = new FakeHomes();
+    const plots = new FakeFriendPlots();
     const injector = Injector.create({
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: HomeService, useValue: homes },
+            { provide: FriendPlotsService, useValue: plots },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });
-    return { id, session, homes, store: injector.get(HomeVisitStore) };
+    return { id, session, homes, plots, store: injector.get(HomeVisitStore) };
 }
 
 /** Drive the owner's host tick by hand — no timers in a sim. */
@@ -209,6 +269,10 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
                 (peer.store as unknown as {
                     receiveSnap(p: unknown, f: string): void;
                 }).receiveSnap(payload, from);
+            peer.session.onPlotDirty = (payload, from) =>
+                (peer.store as unknown as {
+                    receivePlotDirty(p: PlotDirtyPayload, f: string): void;
+                }).receivePlotDirty(payload, from);
         }
     });
 
@@ -458,6 +522,102 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
         await again;
         expect(bus.sends).toHaveLength(2);
     });
+
+    describe('friend plots on a live road (doc 22 §6.4)', () => {
+        let now: number;
+        const crate = { instanceId: 'crate-1', furnitureId: 'crate', x: 2, y: 3, rot: 0, layer: 'object' };
+        const sentPlots = () => (bus.sends.at(-1)!.body as HomeSnapshot).plots;
+
+        beforeEach(() => {
+            now = 1_000_000;
+            vi.spyOn(Date, 'now').mockImplementation(() => now);
+            // The owner is signed in as account 1; the visitor holds slot 0.
+            owner.plots.viewerId.set(1);
+            owner.plots.rows[0] = plotRow(0, 4, [], 2);
+        });
+
+        async function visitOwner(peer: Peer): Promise<void> {
+            const visit = peer.store.begin({ kind: 'live', peerId: owner.id, teamName: 'Owner Team' });
+            await hostTick(owner);
+            await visit;
+        }
+
+        it('a signed-in host sends its road with its house; a guest host sends none', async () => {
+            await visitOwner(visitor);
+            expect(owner.plots.plots).toHaveBeenCalledExactlyOnceWith('mine');
+            expect(sentPlots()).toMatchObject({ host: 1, plots: [{ slot: 0, version: 4, owner: { userId: 2 } }, { slot: 1 }, { slot: 2 }] });
+            expect(visitor.store.snapshot()!.plots!.host).toBe(1);
+
+            owner.plots.viewerId.set(null);
+            owner.homes.snapshot = { ...ownerHome(), teamName: 'Guest now' };
+            await hostTick(owner);
+            expect(sentPlots()).toBeUndefined();
+        });
+
+        it('the hint makes the host re-read and re-send; peers draw only the homeSnap it sends', async () => {
+            await visitOwner(visitor);
+            await visitOwner(bystander);
+            const reads = owner.plots.plots.mock.calls.length;
+
+            // The deed holder saved (api-time now has version 5 with a crate)…
+            owner.plots.rows[0] = plotRow(0, 5, [crate], 2);
+            visitor.store.notifyPlotSaved(0, 5);
+            expect(bus.hints).toEqual([{ from: visitor.id, to: owner.id, body: { slot: 0, version: 5 } }]);
+            // …and the hint itself carries nothing a peer could draw.
+            expect(bystander.store.snapshot()!.plots!.plots[0].placed).toEqual([]);
+
+            now += BALANCE.plotDirtyRefetchMinMs;
+            await hostTick(owner);
+            expect(owner.plots.plots).toHaveBeenCalledTimes(reads + 1);
+            expect(owner.plots.plots).toHaveBeenLastCalledWith('mine');
+            for (const peer of [visitor, bystander]) {
+                expect(peer.store.snapshot()!.plots!.plots[0]).toMatchObject({ version: 5, placed: [crate] });
+            }
+        });
+
+        it('believes a hint only as far as one read per window, from someone on the plot, about something newer', async () => {
+            await visitOwner(visitor);
+            const reads = () => owner.plots.plots.mock.calls.length;
+            const before = reads();
+            now += BALANCE.plotDirtyRefetchMinMs;
+
+            // A peer who is not standing on my plot has no deed here to save.
+            bystander.session.sendPlotDirty({ slot: 0, version: 9 }, owner.id);
+            // A version I already hold is old news.
+            visitor.store.notifyPlotSaved(0, 4);
+            // Garbage never reaches the store at all.
+            visitor.session.sendPlotDirty({ slot: 7, version: -1 } as never, owner.id);
+            await hostTick(owner);
+            expect(reads()).toBe(before);
+
+            // A flood inside one window is one read, and the next window's.
+            for (let version = 5; version < 25; version++) visitor.store.notifyPlotSaved(0, version);
+            await hostTick(owner);
+            await hostTick(owner);
+            expect(reads()).toBe(before + 1);
+            visitor.store.notifyPlotSaved(0, 30);
+            await hostTick(owner);
+            expect(reads()).toBe(before + 1);
+            now += BALANCE.plotDirtyRefetchMinMs;
+            await hostTick(owner);
+            expect(reads()).toBe(before + 2);
+        });
+
+        it('a permission or eviction the host makes is re-read without any hint', async () => {
+            await visitOwner(visitor);
+            owner.plots.rows[0] = { ...plotRow(0, 4, [], 2), mayDecorate: false };
+            owner.plots.mineChanged.update(n => n + 1);
+            now += BALANCE.plotDirtyRefetchMinMs;
+            await hostTick(owner);
+            expect(visitor.store.snapshot()!.plots!.plots[0].mayDecorate).toBe(false);
+        });
+
+        it('only a live visit hints: an async road has nobody to tell', async () => {
+            await visitor.store.begin({ kind: 'async', userId: '1', teamName: 'Owner Team' });
+            visitor.store.notifyPlotSaved(0, 5);
+            expect(bus.hints).toEqual([]);
+        });
+    });
 });
 
 /**
@@ -492,6 +652,8 @@ function makeCampsitePeer(id: string, bus: Bus) {
                 },
             },
             { provide: HomeService, useClass: HomeService, deps: [] },
+            // Signed out, so no friend plots to send (doc 22 §6.4).
+            { provide: FriendPlotsService, useValue: new FakeFriendPlots() },
             { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
         ],
     });

@@ -1,4 +1,5 @@
 import type { ConnectedPosition } from '@angular/cdk/overlay';
+import { clamp } from '../../lib/util/clamp';
 
 /**
  * The part of a `DOMRect` this math reads. Declared structurally so a real
@@ -240,9 +241,4 @@ function cardLeft(input: HoverDetailPlacementInput, margin: number): number {
     const centred = (cell.left + cell.right) / 2 - card.width / 2;
     const inGrid = clamp(centred, grid.left, grid.right - card.width);
     return clamp(inGrid, margin, viewport.width - margin - card.width);
-}
-
-/** `max(min())`, so `low` wins when the span is narrower than the card. */
-function clamp(value: number, low: number, high: number): number {
-    return Math.max(low, Math.min(value, high));
 }

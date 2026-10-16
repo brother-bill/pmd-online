@@ -1,12 +1,20 @@
 import { reconcileRooms } from '../../../shared/lib/home/layout-reconcile';
 import { growHomeRooms } from '../../../shared/lib/home/home-growth';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
+import type { FriendPlot } from '@singularity/pmd-contracts';
 import { DailyCycleService } from '../daily/daily-cycle.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService } from './home.service';
 import { HomeVisitStore } from './home-visit.store';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
+import { FriendPlotsService } from './friend-plots.service';
+import { PlotLoansService } from './plot-loans.service';
+import { friendLotRoom } from '../../../shared/config/friend-plots';
+import { addCounts, availableFurniture, loanedCounts, placedCounts } from '../../../shared/lib/home/plot-loans';
+import { plotEditTarget, sameDeed } from '../../../shared/lib/home/plot-edit-gate';
+import type { PlotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
 import {
     FURNITURE_REGISTRY,
     getFurnitureDef,
@@ -53,6 +61,16 @@ import type {
  *
  * Every commit writes `pmdHome` immediately and marks the sync throttle
  * dirty: there is no Save button to forget, and a closed tab loses nothing.
+ *
+ * **Plot mode** (doc 22 §6.4) is the same editor on a friend-plot deed: the
+ * viewer's OWN slot, opened from that slot's view on somebody else's road.
+ * The rooms become the one lot (clamped to `FRIEND_PLOT_LOT`), the cap is
+ * the plot's, the palette is what is not already placed at home or on a
+ * deed (`plot-loans.ts`), and every commit is a
+ * `PUT /pmd/homes/:host/plots/:slot/layout` instead of a save write — the
+ * home's own rooms are set aside untouched and come back on close. Nothing
+ * the host owns is ever written, by construction: no plot-mode path reaches
+ * `SaveService`.
  */
 
 /** One row of the palette: a piece you own, and how many of it. */
@@ -123,6 +141,25 @@ type UndoStep =
 /** Re-exported for the T2b call sites; the rule lives in `placement`. */
 export { exteriorSize } from '../../../shared/lib/home/placement';
 
+/**
+ * A deed being decorated, or the last one that was: the server's copy of the
+ * lot (what a closed editor still shows) and the version it was read at.
+ */
+interface PlotSession {
+    target: PlotEditTarget;
+    room: RoomLayout;
+    version: number;
+}
+
+/** The home's own editor state, set aside while a plot is being decorated. */
+interface HomeStash {
+    rooms: RoomLayout[];
+    activeRoom: number;
+    instanceCounter: number;
+}
+
+type WirePlacement = FriendPlot['placed'][number];
+
 @Injectable({ providedIn: 'root' })
 export class HomeEditorStore {
     private readonly save = inject(SaveService);
@@ -131,6 +168,16 @@ export class HomeEditorStore {
     private readonly homes = inject(HomeService);
     private readonly visits = inject(HomeVisitStore);
     private readonly recovery = inject(FurnitureTransferRecovery);
+    private readonly loans = inject(PlotLoansService);
+    /**
+     * The network half of plot mode, resolved on first use: only a plot
+     * editor ever talks to the plot routes, and the home editor (and every
+     * spec of it) has no reason to construct an auth client.
+     */
+    private readonly injector = inject(Injector);
+    private plots(): FriendPlotsService {
+        return this.injector.get(FriendPlotsService);
+    }
 
     // ─── state ───
 
@@ -231,6 +278,29 @@ export class HomeEditorStore {
     private readonly _saving = signal(false);
     readonly saving = this._saving.asReadonly();
 
+    // ─── plot mode (doc 22 §6.4) ───
+
+    /** The deed the slot view on screen belongs to the viewer by, or null. */
+    private readonly _plotTarget = signal<PlotEditTarget | null>(null);
+    readonly plotTarget = this._plotTarget.asReadonly();
+    private readonly _plot = signal<PlotSession | null>(null);
+    private readonly _plotEditing = signal(false);
+    /** True while the open editor is decorating a friend plot, not the home. */
+    readonly plotMode = this._plotEditing.asReadonly();
+    private homeStash: HomeStash | null = null;
+
+    /**
+     * The lot this deed should be drawn as: the working copy while the
+     * editor is open on it, the server's last copy after — so a save made
+     * here shows at once, without waiting on anyone's re-read.
+     */
+    readonly plotView = computed<{ host: number; slot: number; room: RoomLayout } | null>(() => {
+        const plot = this._plot();
+        if (!plot) return null;
+        const room = this._plotEditing() ? this._rooms()[0] ?? plot.room : plot.room;
+        return { host: plot.target.host, slot: plot.target.slot, room };
+    });
+
     // ─── derived ───
 
     /**
@@ -268,8 +338,9 @@ export class HomeEditorStore {
             .reduce((sum, r) => sum + r.placed.length, 0);
     });
 
-    readonly slotsTotal = computed(() =>
-        slotCap(this._tier(), this.room()?.id === EXTERIOR_ID),
+    readonly slotsTotal = computed(() => this._plotEditing()
+        ? FRIEND_PLOT_CONFIG.maxPlacedPerPlot
+        : slotCap(this._tier(), this.room()?.id === EXTERIOR_ID),
     );
 
     /**
@@ -289,6 +360,11 @@ export class HomeEditorStore {
      */
     async openEditor(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
+        // The one door through MP-1 (doc 22 §6.4): standing in your OWN
+        // slot's view on a friend's road. The scene hands the target over
+        // only there, so everything else on a visit still refuses below.
+        const target = this._plotTarget();
+        if (target) return this.openPlot(target);
         // MP-1 (doc 22 §6): a visitor renders, never writes. The visit store
         // has no write path at all, so this refusal is not the guard — it is
         // the *explanation*, said out loud instead of a dead button.
@@ -323,10 +399,16 @@ export class HomeEditorStore {
      */
     async loadForView(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
+        // The home is being drawn, so no slot view owns the editor now; a
+        // lot's mount hands its deed back over after this (doc 22 §6.4).
+        this.setPlotTarget(null);
         return this.load();
     }
 
     private async load(): Promise<boolean> {
+        // A load is the home's: a plot left open is put away first, so the
+        // rooms read below can never be mistaken for the lot or vice versa.
+        this.exitPlot();
         // Before the first await: the save already has a lifted piece at its
         // origin, so the memory copy goes back there too — whether this load
         // then succeeds, fails or throws, no room is left with a hole in it.
@@ -483,6 +565,14 @@ export class HomeEditorStore {
      */
     close(): void {
         if (this.refuseWhileSaving()) return;
+        if (this._plotEditing()) {
+            // Every plot commit is already on the server, and the host's
+            // house did not change, so there is nothing to publish here.
+            this.exitPlot();
+            this._open.set(false);
+            this.announce('story.home.editor.closed');
+            return;
+        }
         this.putLiftedBack();
         this._open.set(false);
         this._held.set(null);
@@ -689,6 +779,7 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.nothing-held');
             return false;
         }
+        if (this._plotEditing()) return this.placeOnPlot(def);
         this._saving.set(true);
         try {
             const lifted = this._lifted();
@@ -805,6 +896,7 @@ export class HomeEditorStore {
     async putAway(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
         const lifted = this._lifted();
+        if (this._plotEditing()) return this.takeOffPlot(lifted);
         return lifted ? this.storeLifted(lifted) : this.storeUnderCursor();
     }
 
@@ -941,6 +1033,7 @@ export class HomeEditorStore {
      */
     async undo(): Promise<boolean> {
         if (this.refuseWhileSaving()) return false;
+        if (this._plotEditing()) return this.undoOnPlot();
         this._saving.set(true);
         try {
             const step = this._undo();
@@ -1033,6 +1126,355 @@ export class HomeEditorStore {
         }
     }
 
+    // ─── plot mode: decorating my deed on a friend's road (doc 22 §6.4) ───
+
+    /**
+     * The scene says whose slot view is on screen: the viewer's own deed
+     * (`plotEditTarget`), or null for anything else. Moving to a different
+     * deed, or to none, puts an open plot editor away; the same deed with
+     * "May decorate" taken away freezes it (`revokePlot`).
+     */
+    setPlotTarget(target: PlotEditTarget | null): void {
+        const previous = this._plotTarget();
+        this._plotTarget.set(target);
+        if (!sameDeed(previous, target)) {
+            if (this._plotEditing() && !this._saving()) {
+                this.exitPlot();
+                this._open.set(false);
+            }
+            this._plot.set(null);
+            return;
+        }
+        // Said once, when it changes — not again on every re-read that agrees.
+        if (target && !target.mayDecorate && (previous?.mayDecorate || this._plotEditing())) this.revokePlot();
+    }
+
+    /**
+     * "May decorate" is gone (a refused save, a re-read, or the host's next
+     * `homeSnap`): the editor closes, the pieces stay exactly where they
+     * stand, and the "Decorate" door shuts. Pack up needs no permission and
+     * lives on the sign and in My deeds, so it is untouched.
+     */
+    revokePlot(): void {
+        const target = this._plotTarget();
+        if (target?.mayDecorate) this._plotTarget.set({ ...target, mayDecorate: false });
+        this._insideHouse.set(false);
+        if (this._plotEditing()) {
+            this.exitPlot();
+            this._open.set(false);
+        }
+        this.refuse('story.home.plots.editor.frozen', undefined, { team: target?.hostName ?? '' });
+    }
+
+    /**
+     * Open the editor on my deed. The slot is re-read first, whatever the
+     * view was drawn from: the save needs the server's version, and the
+     * gate is asked again against the server's answer rather than a copy a
+     * peer sent.
+     */
+    private async openPlot(target: PlotEditTarget): Promise<boolean> {
+        if (!target.mayDecorate) {
+            this.refuse('story.home.plots.editor.frozen', undefined, { team: target.hostName });
+            return false;
+        }
+        this._saving.set(true);
+        try {
+            const plots = this.plots();
+            const read = await plots.plots(target.host);
+            // A re-sent snapshot may have re-issued the same deed meanwhile;
+            // only a different deed (or none) means the player moved on.
+            if (!sameDeed(this._plotTarget(), target)) return false;
+            if (!read.ok) {
+                this.refuse(read.outcome.key);
+                return false;
+            }
+            const row = read.plots.find(plot => plot.slot === target.slot) ?? null;
+            const fresh = plotEditTarget({
+                viewerUserId: plots.viewerId(),
+                hostUserId: target.host,
+                hostName: target.hostName,
+                slot: target.slot,
+                plot: row,
+            });
+            if (!fresh || !row) {
+                this.refuse('story.home.plots.editor.not-yours');
+                return false;
+            }
+            this._plotTarget.set(fresh);
+            if (!fresh.mayDecorate) {
+                this.revokePlot();
+                return false;
+            }
+            this.enterPlot(fresh, friendLotRoom(fresh.slot, row), row.version);
+        } finally {
+            this._saving.set(false);
+        }
+        await this.refreshCatalogue();
+        this._open.set(true);
+        this.announce('story.home.plots.editor.opened', undefined, { team: target.hostName });
+        return true;
+    }
+
+    /** Set the home aside and put the lot in its place, editor state and all. */
+    private enterPlot(target: PlotEditTarget, room: RoomLayout, version: number): void {
+        if (!this._plotEditing()) {
+            this.putLiftedBack();
+            this.homeStash = {
+                rooms: this._rooms(),
+                activeRoom: this._activeRoom(),
+                instanceCounter: this.instanceCounter,
+            };
+        }
+        this._plot.set({ target, room, version });
+        this._plotEditing.set(true);
+        this._rooms.set([room]);
+        this._activeRoom.set(0);
+        this._cursor.set(this.clamp({ x: Math.floor(room.w / 2), y: Math.floor(room.h / 2) }));
+        this._rot.set(0);
+        this._held.set(null);
+        this._undo.set(null);
+        this.instanceCounter = this.highestCounter() + 1;
+        this.announcedSets = new Set(this.completeSetKeys(room));
+    }
+
+    /** Put the lot away and give the home its own state back. Memory only. */
+    private exitPlot(): void {
+        if (!this._plotEditing()) return;
+        // A lifted piece never left the server's copy, so it goes back to
+        // its cell here exactly as it would at home.
+        this.putLiftedBack();
+        this._plotEditing.set(false);
+        const stash = this.homeStash;
+        this.homeStash = null;
+        this._rooms.set(stash?.rooms ?? []);
+        this._activeRoom.set(stash?.activeRoom ?? 0);
+        this.instanceCounter = stash?.instanceCounter ?? this.instanceCounter;
+        this._held.set(null);
+        this._undo.set(null);
+        this._rot.set(0);
+        void this.refreshCatalogue();
+    }
+
+    /** `place()` on the lot: one layout PUT; the piece itself never moves. */
+    private async placeOnPlot(def: FurnitureDef): Promise<boolean> {
+        this._saving.set(true);
+        try {
+            const lifted = this._lifted();
+            const room = this.room()!;
+            if (!lifted && this.ownedCount(def.id) <= 0) {
+                this.refuse('story.home.editor.none-left', def.nameKey);
+                return false;
+            }
+            if (!lifted && isFlowerRow(def.id)) await this.daily.resolve();
+            const candidate = lifted ? this.movedCandidate(lifted.item) : this.candidate(def);
+            const result = validatePlacement(this.contextFor(room), candidate);
+            if (!result.ok) {
+                this.refuse(refusalKey(result.reason), def.nameKey);
+                return false;
+            }
+            this.announce('story.home.editor.saving');
+            const saved = await this.commitPlot(placed => {
+                const without = placed.filter(item => item.instanceId !== candidate.instanceId);
+                // A move whose piece has gone (packed up elsewhere) is not a
+                // move any more; a new piece whose id is taken is not new.
+                if (lifted ? without.length === placed.length : without.length !== placed.length) return null;
+                const lot = { ...room, placed: without };
+                return validatePlacement(this.contextFor(lot), candidate).ok ? [...without, candidate] : null;
+            });
+            if (!saved) return false;
+            if (lifted) {
+                this._lifted.set(null);
+                this._held.set(null);
+                this._rot.set(0);
+                this._undo.set({ kind: 'move', from: lifted, instanceId: candidate.instanceId });
+                this.announcePlotSaved(saved, 'story.home.editor.moved', def.nameKey);
+                return true;
+            }
+            this.instanceCounter++;
+            this._undo.set({ kind: 'place', roomId: room.id, item: candidate });
+            this._catalogue.update(rows => rows.map(row => row.furnitureId === def.id
+                ? { ...row, owned: Math.max(0, row.owned - 1) } : row)
+                .filter(row => row.owned > 0));
+            if (!this.ownedCount(def.id)) this._held.set(null);
+            if (saved === 'reapplied' || !this.announceSetCompleted(this.room()!)) {
+                this.announcePlotSaved(saved, 'story.home.editor.placed', def.nameKey);
+            }
+            return true;
+        } finally {
+            this._saving.set(false);
+        }
+    }
+
+    /**
+     * Put away, on the lot: the piece comes off the plot and that is all —
+     * it never left the storeroom, so the palette's count comes back by
+     * itself (`plot-loans.ts`).
+     */
+    private async takeOffPlot(lifted: Placement | null): Promise<boolean> {
+        this._saving.set(true);
+        try {
+            const target = lifted?.item ?? this.itemUnderCursor();
+            const room = this.room();
+            if (!room || !target) {
+                this.refuse('story.home.editor.nothing-here');
+                return false;
+            }
+            const def = getFurnitureDef(target.furnitureId);
+            if (!lifted && this.carriesLoad(room, target)) {
+                this.refuse('story.home.editor.lift-loaded', def?.nameKey);
+                return false;
+            }
+            const saved = await this.commitPlot(placed => {
+                const without = placed.filter(item => item.instanceId !== target.instanceId);
+                return without.length === placed.length ? null : without;
+            });
+            if (!saved) return false;
+            this._lifted.set(null);
+            if (lifted) {
+                this._held.set(null);
+                this._rot.set(0);
+            }
+            this._undo.set({ kind: 'pick-up', roomId: lifted?.roomId ?? room.id, item: target });
+            await this.refreshCatalogue();
+            this.announcePlotSaved(saved, 'story.home.editor.picked-up', def?.nameKey);
+            return true;
+        } finally {
+            this._saving.set(false);
+        }
+    }
+
+    /** One level of undo on the lot, each step one layout PUT. */
+    private async undoOnPlot(): Promise<boolean> {
+        this._saving.set(true);
+        try {
+            const step = this._undo();
+            if (!step || step.kind === 'swatch') {
+                this.refuse('story.home.editor.nothing-to-undo');
+                return false;
+            }
+            if (this.putLiftedBack()) {
+                this._held.set(null);
+                this._rot.set(0);
+            }
+            const id = step.kind === 'move' ? step.instanceId : step.item.instanceId;
+            if (step.kind === 'pick-up' && this.ownedCount(step.item.furnitureId) <= 0) {
+                this.refuse('story.home.editor.nothing-to-undo');
+                return false;
+            }
+            const saved = await this.commitPlot(placed => {
+                const without = placed.filter(item => item.instanceId !== id);
+                if (step.kind === 'place') return without.length === placed.length ? null : without;
+                const back = step.kind === 'move' ? step.from.item : step.item;
+                if (step.kind === 'move' ? without.length === placed.length : without.length !== placed.length) return null;
+                const lot = { ...this.room()!, placed: without };
+                return validatePlacement(this.contextFor(lot), back).ok ? [...without, back] : null;
+            });
+            if (!saved) return false;
+            this._undo.set(null);
+            await this.refreshCatalogue();
+            this.announcePlotSaved(saved, 'story.home.editor.undone');
+            return true;
+        } finally {
+            this._saving.set(false);
+        }
+    }
+
+    /**
+     * Send one change to my deed (`FriendPlotsService.saveLayout`) and make
+     * the lot on screen the server's answer.
+     *
+     * `apply` is the change as a function of the pieces it lands on, so a
+     * 409 is re-read and the SAME change reapplied on the newer copy; a
+     * change that no longer fits there is refused out loud and the newer
+     * copy is shown instead. A refused permission freezes the plot. After
+     * a save, a live host is told (`plotDirty`) so its next `homeSnap` —
+     * the only thing other peers draw — carries the change.
+     */
+    private async commitPlot(apply: (placed: PlacedItem[]) => PlacedItem[] | null): Promise<'saved' | 'reapplied' | false> {
+        const plot = this._plot();
+        if (!plot) return false;
+        const { target } = plot;
+        let sent: PlacedItem[] | null = null;
+        const result = await this.plots().saveLayout(
+            target.host,
+            target.slot,
+            { placed: plot.room.placed.map(toWire), version: plot.version },
+            placed => {
+                sent = apply(lotFromWire(target.slot, placed).placed);
+                return sent ? sent.map(toWire) : null;
+            },
+        );
+        // The deed or the editor moved on while the request was out.
+        if (this._plot()?.target !== target || !this._plotEditing()) return false;
+        const outcome = result.outcome;
+        if (outcome.code === 'success') {
+            const room = result.plot ? lotFromWire(target.slot, result.plot.placed) : { ...plot.room, placed: sent ?? [] };
+            // A failed deeds re-read leaves the new version unknown. Guess
+            // the next one: a wrong guess is a 409, and a 409 heals itself.
+            const version = result.plot?.version ?? plot.version + 1;
+            this._plot.set({ target, room, version });
+            // The caller clears the hand in the same tick: every commit made
+            // while carrying is the move or the put-away of that very piece.
+            this._rooms.set([room]);
+            this.visits.notifyPlotSaved(target.slot, version);
+            return result.reapplied ? 'reapplied' : 'saved';
+        }
+        if (outcome.code === 'decoration-forbidden' || result.plot?.mayDecorate === false) {
+            if (result.plot) this.showServerPlot(target, result.plot.placed, result.plot.version);
+            this.revokePlot();
+            return false;
+        }
+        if (result.conflict && result.plot) {
+            this.showServerPlot(target, result.plot.placed, result.plot.version);
+            this.refuse('story.home.plots.editor.conflict');
+            return false;
+        }
+        if (outcome.code === 'not-plot-owner' || outcome.code === 'plot-gone') {
+            // The deed is gone (evicted, given up elsewhere): nothing here is mine.
+            this.refuse(outcome.key);
+            this.exitPlot();
+            this._open.set(false);
+            this._insideHouse.set(false);
+            return false;
+        }
+        this.refuse(outcome.code === 'stale' ? 'story.home.plots.outcome.offline' : outcome.key);
+        return false;
+    }
+
+    /** Show the server's copy of my lot — what is there, not what I meant. */
+    private showServerPlot(target: PlotEditTarget, placed: FriendPlot['placed'], version: number): void {
+        const room = lotFromWire(target.slot, placed);
+        this._plot.set({ target, room, version });
+        this._lifted.set(null);
+        this._held.set(null);
+        this._rot.set(0);
+        this._undo.set(null);
+        this._rooms.set([room]);
+        void this.refreshCatalogue();
+    }
+
+    /** The commit's own line, or the one that says it landed on a newer copy. */
+    private announcePlotSaved(saved: 'saved' | 'reapplied', key: string, itemKey?: string): void {
+        if (saved === 'reapplied') this.announce('story.home.plots.editor.reapplied', itemKey);
+        else this.announce(key, itemKey);
+    }
+
+    /**
+     * Pieces standing on deeds right now: the loan list, with the deed under
+     * edit counted from the working copy (and the piece in hand, which never
+     * left it) rather than from the list's older copy.
+     */
+    private piecesOnDeeds(): Map<string, number> {
+        const plot = this._plotEditing() ? this._plot() : null;
+        if (!plot) return this.loans.loaned();
+        const lot = this._rooms()[0]?.placed ?? [];
+        const lifted = this._lifted()?.item;
+        return addCounts(
+            loanedCounts(this.loans.deeds(), { host: plot.target.host, slot: plot.target.slot }),
+            placedCounts(lifted ? [...lot, lifted] : lot),
+        );
+    }
+
     // ─── inventory truth (doc 22 §4) ───
 
     /**
@@ -1103,6 +1545,7 @@ export class HomeEditorStore {
     }
 
     async refreshCatalogue(): Promise<void> {
+        const plotting = this._plotEditing();
         const [storage, bag] = await Promise.all([this.save.getStorage(), this.save.getBag()]);
         const counts = new Map<string, number>();
         for (const entry of storage) {
@@ -1116,9 +1559,16 @@ export class HomeEditorStore {
         for (const entry of bag) {
             counts.set(entry.itemId, (counts.get(entry.itemId) ?? 0) + entry.qty);
         }
+        // The loan (doc 22 §6.4): what stands on a friend's plot is still in
+        // the storeroom, and is not free to place twice. A plot editor counts
+        // its own deed from the working copy, which is newer than the list.
+        const available = availableFurniture(counts, this.piecesOnDeeds());
+        // The mode may have changed while the save was read; the catalogue
+        // is the one the editor is in now, so a stale read is dropped.
+        if (plotting !== this._plotEditing()) return;
 
         this._catalogue.set(
-            [...counts.entries()]
+            [...available.entries()]
                 .filter(([id]) => FURNITURE_REGISTRY[id])
                 .map(([id, owned]) => ({
                     furnitureId: id,
@@ -1128,7 +1578,7 @@ export class HomeEditorStore {
                 .sort((a, b) => a.def.label.localeCompare(b.def.label)),
         );
 
-        this._swatches.set(
+        this._swatches.set(plotting ? [] :
             [...counts.keys()]
                 .map(id => ({ id, def: getSwatchDef(id) }))
                 .filter((row): row is { id: string; def: SwatchDef } => !!row.def)
@@ -1154,6 +1604,8 @@ export class HomeEditorStore {
         instanceId: string,
         state: FlowerState,
     ): Promise<boolean> {
+        // A flower on a friend's plot is not the home's garden to water.
+        if (this._plotEditing()) return false;
         const room = this._rooms().find(r => r.id === roomId);
         if (!room?.placed.some(item => item.instanceId === instanceId)) return false;
         this.mutateRoom(roomId, r => ({
@@ -1179,6 +1631,10 @@ export class HomeEditorStore {
      * holding a stale room list cannot delete a room by omitting it.
      */
     async applyRooms(rooms: readonly RoomLayout[]): Promise<void> {
+        // The garden refuses while visiting, and plot mode only exists on a
+        // visit; were a roll ever to land here anyway, the lot is not the
+        // yard it was rolled for, and writing it into `pmdHome` would be.
+        if (this._plotEditing()) return;
         const byId = new Map(rooms.map(room => [room.id, room]));
         this._rooms.update(current =>
             current.map(room => byId.get(room.id) ?? room),
@@ -1203,6 +1659,8 @@ export class HomeEditorStore {
      * no half-committed state a crash can leave behind.
      */
     private async persist(): Promise<void> {
+        // The rooms are the lot in plot mode, never the home (see the header).
+        if (this._plotEditing()) return;
         await this.save.updateHome(this.homePatch(this._rooms()));
         this.sync.markDirty();
     }
@@ -1377,6 +1835,11 @@ export class HomeEditorStore {
     }
 
     private contextFor(room: RoomLayout) {
+        if (this._plotEditing()) {
+            // The lot is its own bucket at the plot's cap, on plain ground:
+            // the home yard's terrain veto is about a different piece of map.
+            return { room, tier: this._tier(), placedInBucket: room.placed.length, cap: FRIEND_PLOT_CONFIG.maxPlacedPerPlot };
+        }
         const exterior = room.id === EXTERIOR_ID;
         const placedInBucket = this._rooms()
             .filter(r => (r.id === EXTERIOR_ID) === exterior)
@@ -1479,4 +1942,21 @@ function withPlacement(rooms: RoomLayout[], placement: Placement): RoomLayout[] 
     return rooms.map(room => room.id === placement.roomId
         ? { ...room, placed: [...room.placed, placement.item] }
         : room);
+}
+
+/** A wire layout as the lot it is drawn on: sanitised and clamped like any other player's. */
+function lotFromWire(slot: number, placed: FriendPlot['placed']): RoomLayout {
+    // `friendLotRoom` is the one reader; the owner only says "sold".
+    return friendLotRoom(slot, { owner: SOLD, placed });
+}
+
+/** `friendLotRoom` reads a sold lot by its owner being present, never by who. */
+const SOLD = { userId: 0, teamName: '', alias: '', aliasAvatar: '', leaderSpecies: null, rankTier: 1 };
+
+/** A placed piece in the wire's shape: state only when it is a whole state. */
+function toWire(item: PlacedItem): WirePlacement {
+    const { state, ...rest } = item;
+    return state?.genes !== undefined && state.stage !== undefined
+        ? { ...rest, state: { ...state, genes: state.genes, stage: state.stage } }
+        : rest;
 }

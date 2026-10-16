@@ -20,6 +20,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import type { PlacementRect } from '../../hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { PlotLoansService } from '../../../../core/services/home/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { logText } from '../../../../../testing/log-text';
@@ -188,6 +189,21 @@ describe('StorageDialogComponent', () => {
         expect(label).toContain('×12');
         // …and the footer preview carries the same thing for sighted play.
         expect(el.querySelector('.info')!.textContent).toContain('oran-berry');
+    });
+
+    it('says where a piece on loan stands: "on loan at <host>" (doc 22 §6.4)', async () => {
+        // A piece on a friend's plot never left the pile (placing on a deed
+        // moves nothing), so the count includes it and the words say where.
+        TestBed.inject(PlotLoansService).record(5, [{
+            host: { userId: 328, teamName: 'Team 328', alias: 'Calm Eevee #328', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 2 },
+            slot: 1, mayDecorate: true, version: 2,
+            placed: [{ instanceId: 'oran-berry-1', furnitureId: 'oran-berry', x: 1, y: 1, rot: 0, layer: 'object' }],
+        }]);
+        const el = await render();
+        const label = cells(el)[0].querySelector('button')!.getAttribute('aria-label')!;
+        expect(label).toContain('×12');
+        expect(label).toContain('story.storage.on-loan');
+        expect(cells(el)[1].querySelector('button')!.getAttribute('aria-label')).not.toContain('story.storage.on-loan');
     });
 
     it('switches with Left/Right and lets a controller leave the tabs with Down', async () => {

@@ -1,11 +1,13 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
+import type { FriendPlot } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { FriendPlotsService } from './friend-plots.service';
+import { PlotLoansService } from './plot-loans.service';
 
 const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd`;
 const card = (userId: number) => ({
@@ -245,6 +247,104 @@ describe('FriendPlotsService (doc 22 §6.4)', () => {
             creditAnswer = null;
             await service.refreshDeeds();
             expect(writes()).toEqual([]);
+        });
+    });
+
+    describe('saving my plot\'s layout (the decorate flow)', () => {
+        const piece = (furnitureId: string, x: number) => ({ instanceId: `${furnitureId}-${x}`, furnitureId, x, y: 1, rot: 0, layer: 'object' });
+        const chair = piece('chair', 2);
+        const lamp = piece('lamp', 4);
+        /** Slot 1 of host 328, held by me (user 1), at `version`. */
+        const mineAt = (version: number, placed: unknown[], mayDecorate = true) => ({
+            plots: [plot(0), { ...plot(1, 1), version, placed, mayDecorate }, plot(2)],
+            viewer: { isFriend: true, canBuy: false, ownedSlot: 1 },
+        });
+        const deedAt = (version: number, placed: unknown[]) => ({
+            deeds: [{ host: card(328), slot: 1, mayDecorate: true, placed, version }], refunds: [],
+        });
+        const puts = () => writes().map(([url, init]) => ({ url: String(url), body: JSON.parse(String(init?.body)) }));
+        type Placed = FriendPlot['placed'];
+        const addChair = (placed: Placed): Placed | null =>
+            placed.some(item => item.instanceId === chair.instanceId) ? null : [...placed, chair];
+
+        it('PUTs the change against the version it was read at; the new version is the deed list\'s', async () => {
+            mine = deedAt(4, [chair]);
+            const result = await service.saveLayout(328, 1, { placed: [], version: 3 }, addChair);
+            expect(puts()).toEqual([{ url: `${base}/homes/328/plots/1/layout`, body: { placed: [chair], baseVersion: 3 } }]);
+            expect(result).toMatchObject({ outcome: { code: 'success' }, plot: { version: 4, placed: [chair] }, reapplied: false });
+        });
+
+        it('on a 409, re-reads the slot and applies the SAME change on top of the newer copy', async () => {
+            let put = 0;
+            fetchMock.mockImplementation(async (url, init) => {
+                if (init?.method) {
+                    return ++put === 1
+                        ? Response.json({ message: 'version-conflict', statusCode: 409 }, { status: 409 })
+                        : new Response(null, { status: 204 });
+                }
+                if (String(url).endsWith('/plots/mine')) return Response.json(deedAt(7, [lamp, chair]));
+                return Response.json(mineAt(6, [lamp]));
+            });
+            const result = await service.saveLayout(328, 1, { placed: [], version: 3 }, addChair);
+            expect(puts().map(write => write.body)).toEqual([
+                { placed: [chair], baseVersion: 3 },
+                { placed: [lamp, chair], baseVersion: 6 },
+            ]);
+            expect(fetchMock).toHaveBeenCalledWith(`${base}/homes/328/plots`, { headers: { Authorization: 'Bearer bearer' } });
+            expect(result).toMatchObject({ outcome: { code: 'success' }, plot: { version: 7 }, reapplied: true, conflict: false });
+        });
+
+        it('a change that no longer fits the newer copy is not sent; the newer copy comes back to show', async () => {
+            fetchMock.mockImplementation(async (url, init) => {
+                if (init?.method) return Response.json({ message: 'version-conflict' }, { status: 409 });
+                return Response.json(mineAt(6, [chair]));
+            });
+            const result = await service.saveLayout(328, 1, { placed: [], version: 3 }, addChair);
+            expect(puts()).toHaveLength(1);
+            expect(result).toMatchObject({
+                outcome: { code: 'version-conflict' }, plot: { version: 6, placed: [chair] }, reapplied: true, conflict: true,
+            });
+        });
+
+        it('stops after two re-reads, says why, and never loops', async () => {
+            fetchMock.mockImplementation(async (url, init) => {
+                if (init?.method) return Response.json({ message: 'version-conflict' }, { status: 409 });
+                return Response.json(mineAt(6, []));
+            });
+            const result = await service.saveLayout(328, 1, { placed: [], version: 3 }, addChair);
+            expect(puts()).toHaveLength(3);
+            expect(result).toMatchObject({ outcome: { code: 'version-conflict' }, conflict: true });
+        });
+
+        it('a slot that is no longer mine on the re-read is refused, not overwritten', async () => {
+            fetchMock.mockImplementation(async (url, init) => {
+                if (init?.method) return Response.json({ message: 'version-conflict' }, { status: 409 });
+                return Response.json({ ...mineAt(6, []), plots: [plot(0), { ...plot(1, 9), version: 6 }, plot(2)] });
+            });
+            const result = await service.saveLayout(328, 1, { placed: [], version: 3 }, addChair);
+            expect(puts()).toHaveLength(1);
+            expect(result.outcome.code).toBe('not-plot-owner');
+        });
+
+        it('pack up is empty whatever the server held, so its 409 is re-sent empty', async () => {
+            let put = 0;
+            fetchMock.mockImplementation(async (url, init) => {
+                if (init?.method) {
+                    return ++put === 1
+                        ? Response.json({ message: 'version-conflict' }, { status: 409 })
+                        : new Response(null, { status: 204 });
+                }
+                if (String(url).endsWith('/plots/mine')) return Response.json(deedAt(9, []));
+                return Response.json(mineAt(8, [chair, lamp], false));
+            });
+            expect((await service.packUp(328, 1, 3)).code).toBe('success');
+            expect(puts().map(write => write.body)).toEqual([{ placed: [], baseVersion: 3 }, { placed: [], baseVersion: 8 }]);
+        });
+
+        it('the deed list it re-reads is the loan: pieces on deeds are recorded for offline', async () => {
+            mine = deedAt(4, [chair, chair]);
+            await service.saveLayout(328, 1, { placed: [], version: 3 }, () => [chair]);
+            expect(TestBed.inject(PlotLoansService).loaned()).toEqual(new Map([['chair', 2]]));
         });
     });
 });

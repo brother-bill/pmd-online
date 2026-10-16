@@ -165,9 +165,12 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             <button type="button" class="pmd-button dock-button" (click)="openEditor()">
                 {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
             </button>
+            <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
+            @if (!store.plotTarget()) {
             <button type="button" class="pmd-button dock-button" (click)="openResidents()">
                 {{ inputDevice.binding(actions.HOME_RESIDENTS) }} {{ t('story.home.residents.title') }}
             </button>
+            }
         </div>
         }
         @if (store.reconciliationNotice()) {
@@ -180,7 +183,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             <app-pmd-dialog-frame
                 class="palette-frame"
                 role="region"
-                [attr.aria-label]="t('story.home.editor.title')"
+                [attr.aria-label]="editorTitle()"
                 [scroll]="activePane() === 'cursor' ? 'body' : 'none'">
                 <div pmdDialogHeader>
                     <!-- The header is the title and ONE small Controls button
@@ -191,7 +194,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                          opened at the home's section. The room and slot count
                          moved to the Cursor pane, where placing happens. -->
                     <div class="title-row">
-                        <h2 class="title">{{ t('story.home.editor.title') }}</h2>
+                        <h2 class="title">{{ editorTitle() }}</h2>
                         <button
                             type="button"
                             class="pmd-button controls-button"
@@ -212,7 +215,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         [owner]="docked() ? 'surface' : 'overlay'"
                         [tabs]="tabs()"
                         [selected]="activePane()"
-                        [ariaLabel]="t('story.home.editor.title')"
+                        [ariaLabel]="editorTitle()"
                         (selectedChange)="showPane($event)" />
                 </div>
 
@@ -1250,9 +1253,18 @@ export class HomeEditorComponent {
      * piece, then put it down" is one step forward, not two.
      */
     protected readonly panes: Pane[] = ['palette', 'cursor', 'swatches', 'sets'];
-    protected readonly tabs = computed<readonly PmdTab<Pane>[]>(() =>
-        this.panes.map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
+    protected readonly tabs = computed<readonly PmdTab<Pane>[]>(() => this.panes
+        // A friend plot is a yard: no wall, no floor, nothing to re-skin.
+        .filter(key => key !== 'swatches' || !this.store.plotMode())
+        .map(key => ({ key, label: this.t(`story.home.editor.tab.${key}`) })),
     );
+    /** Whose ground is being decorated, said in the heading the region is named by. */
+    protected readonly editorTitle = computed(() => {
+        const target = this.store.plotMode() ? this.store.plotTarget() : null;
+        return target
+            ? this.t('story.home.plots.editor.title', { team: target.hostName })
+            : this.t('story.home.editor.title');
+    });
     protected readonly activePane = signal<Pane>('palette');
     protected readonly isTouch = this.inputDevice.isTouch;
 
@@ -1463,7 +1475,8 @@ export class HomeEditorComponent {
      * makes a trial WebGL context.
      */
     protected readonly view3d = computed<{ readonly block: Home3dDeviceBlock | null } | null>(() => {
-        if (!this.store.open() || !this.home3d.enabled()) return null;
+        // The 3D view draws the HOUSE (doc 58); a friend plot has none.
+        if (!this.store.open() || this.store.plotMode() || !this.home3d.enabled()) return null;
         // Docked, the view is already up: there is nothing to ask the device.
         if (this.docked()) return { block: null };
         return { block: untracked(() => this.home3dDevice()) };
@@ -1584,6 +1597,13 @@ export class HomeEditorComponent {
                 if (this.home3d.isOpen()) void this.home3d.close();
             });
         });
+        // A friend plot has no Swatches tab; a pane left there at home opens
+        // on the palette instead of on a tab the strip no longer shows.
+        effect(() => {
+            if (this.store.plotMode() && this.activePane() === 'swatches') {
+                untracked(() => this.activePane.set('palette'));
+            }
+        });
         // The first-time "Press ? for controls": offered when the editor
         // opens (once per device), gone when it closes. The 2D copy owns it;
         // the docked copy only shows it.
@@ -1683,7 +1703,7 @@ export class HomeEditorComponent {
      */
     private dispatch(action: InputAction, source: 'key' | 'pad'): boolean {
         if (!this.store.open()) {
-            if (action === INPUT_ACTIONS.HOME_RESIDENTS && source === 'pad' && this.store.insideHouse()) {
+            if (action === INPUT_ACTIONS.HOME_RESIDENTS && source === 'pad' && this.store.insideHouse() && !this.store.plotTarget()) {
                 this.openResidents();
                 return true;
             }

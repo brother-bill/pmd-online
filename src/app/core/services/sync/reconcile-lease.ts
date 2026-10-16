@@ -24,6 +24,8 @@
  * hands the question on within seconds rather than wedging the device.
  */
 
+import { mintId } from '../../../shared/lib/util/mint-id';
+
 export const RECONCILE_LEASE_KEY = 'pmd.sync.reconcile-lease';
 
 /** How long a lease stays valid without a renewal. */
@@ -43,18 +45,11 @@ interface LeaseRecord {
     expiresAt: number;
 }
 
-let ownerSeq = 0;
-
-function newOwnerId(): string {
-    const uuid = globalThis.crypto?.randomUUID?.();
-    return uuid ?? `tab-${Date.now()}-${++ownerSeq}`;
-}
-
 export class ReconcileLease {
     private renewTimer: ReturnType<typeof setInterval> | null = null;
 
     /** `owner` is injectable so a spec can act as a second tab. */
-    constructor(private readonly owner: string = newOwnerId()) {}
+    constructor(private readonly owner: string = mintId('tab-')) {}
 
     /** True while this instance is the recorded holder. */
     get held(): boolean {
