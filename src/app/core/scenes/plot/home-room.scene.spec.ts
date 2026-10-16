@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 import { homeCraftingOpening, resolveHomeInteract } from '../../../shared/lib/home/home-interact';
 import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home/placement';
@@ -156,6 +157,38 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         });
     }
 
+    it("a friend-plot slot's view is drawn in 3D too, read-only: walk is armed, the editor is not", async () => {
+        const lotRoom: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
+        const lot = { slot: 1, room: lotRoom, sold: true, operation: 0 };
+        const attachScene = vi.fn((_source: { lot?(): unknown; room(): unknown }) => () => undefined);
+        const subject = staged({
+            player: { inputLocked: false }, suspendOutdoorLighting: vi.fn(),
+            viewRoom: () => lotRoom, lotView: () => lot,
+            loadShadowArt: async () => undefined, loadAnimatedProps: async () => true,
+            spawnResidents: async () => undefined, buildHouse: vi.fn(), applyRoomEffects: vi.fn(),
+            home3d: { attachScene }, editor: { setInsideHouse: vi.fn() },
+            visits: { readOnly: () => true, operation: () => 0 },
+            home3dWalk: { enterRoom: vi.fn() }, teardownInterior: vi.fn(), interiorOpen: false,
+            lotHolder: signal<{ lot: object; name: string | null } | null>(null),
+            loadLotHolder: vi.fn(async () => undefined),
+            plotCrashReports: { reportRejection: () => () => undefined },
+        });
+        await staging.mountRoom.call(subject);
+        expect(attachScene).toHaveBeenCalledOnce();
+        const source = attachScene.mock.calls[0][0];
+        expect(source.room()).toBe(lotRoom);
+        // A sold slot reads its holder for the sign; the sign follows it.
+        expect(subject.loadLotHolder).toHaveBeenCalledExactlyOnceWith(lot);
+        expect(source.lot?.()).toEqual({ slot: 1, sold: true, holder: null });
+        subject.lotHolder.set({ lot, name: 'Team Five' });
+        expect(source.lot?.()).toEqual({ slot: 1, sold: true, holder: 'Team Five' });
+        // A name read for another slot's view is never this one's.
+        subject.lotHolder.set({ lot: { ...lot }, name: 'Team Six' });
+        expect(source.lot?.()).toEqual({ slot: 1, sold: true, holder: null });
+        expect(subject.home3dWalk.enterRoom).toHaveBeenCalledOnce();
+        expect(subject.editor.setInsideHouse).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
     it('does not tear down a new room when an outgoing atlas await rejects late', async () => {
         const wait = deferred();
         const subject = {
@@ -243,7 +276,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
 
     describe('a failed exit from the room re-arms walk', () => {
-        function exiting(opts: { active?: boolean; room?: RoomLayout } = {}) {
+        function exiting(opts: { active?: boolean; room?: RoomLayout; lot?: object } = {}) {
             const order: string[] = [];
             const subject = {
                 roomScene: true, departing: false, restaging: false, houseOpen: true,
@@ -257,6 +290,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 editor: { setInsideHouse: vi.fn() },
                 visits: { readOnly: () => false },
                 viewRoom: () => opts.room ?? room,
+                lotView: () => opts.lot ?? null,
                 fadeOut: () => Promise.resolve(),
                 transitionTo: vi.fn(() => Promise.reject(new Error('transition failed'))),
                 cameras: { main: { fadeIn: vi.fn() } },
@@ -284,6 +318,14 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             const yard = exiting({ room: { id: EXTERIOR_ID, w: 8, h: 6, placed: [] } });
             await expect(staging.leaveInterior.call(yard.subject)).rejects.toThrow('transition failed');
             expect(yard.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+        });
+
+        it("a friend-plot slot's view is yard-shaped and armed walk, so it comes back too", async () => {
+            const slot = exiting({ room: { id: EXTERIOR_ID, w: 9, h: 9, placed: [] }, lot: { slot: 1 } });
+            await expect(staging.leaveInterior.call(slot.subject)).rejects.toThrow('transition failed');
+            expect(slot.order).toEqual(['leave', 'enter']);
+            // …and still without the editor: a slot is never the house's to edit.
+            expect(slot.subject.editor.setInsideHouse).toHaveBeenLastCalledWith(false);
         });
     });
 });

@@ -24,7 +24,6 @@ import {
     roomMap,
     roomWalkBounds,
     safeRoomCell,
-    tentRoom,
 } from './room-map';
 import { roomFrame, roomPeers } from './room-frame';
 import type { RoomPeerFilter } from './room-frame';
@@ -52,11 +51,12 @@ import { HomeTerrainService } from '../../services/home/home-terrain.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
-import type { HouseDef, HouseDoorPose } from '../../../shared/config/house-registry';
+import type { HouseDef } from '../../../shared/config/house-registry';
 import {
-    confirmHouseVisual, houseDoorRowAt, houseFrameAt, houseSheetUsable, resolveHouseVisual,
+    confirmHouseVisual, houseFrameName, houseSheetUsable, resolveHouseVisual,
 } from '../../../shared/lib/home/house-visual';
-import type { HouseDoorMotion, ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
+import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
+import { HouseVisualController } from './house-visual-controller';
 import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
@@ -112,12 +112,14 @@ import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
+    TENT_ROOM_ID,
     cellKey,
     exteriorSize,
     footprintCells,
     itemAt,
     roomDoor,
     slotCap,
+    tentRoom,
     yardDoorCell,
 } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
@@ -135,7 +137,7 @@ import {
 } from './interior-set';
 import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home/yard-ground';
-import type { Home3dRoomFrame, Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
+import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
 import { buildYardSet, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
@@ -158,7 +160,7 @@ import { PLOT_LIGHTING, litPlotDescriptor, plotStructureTarget } from './plot-li
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { ServerClock } from '../../services/clock/server-clock.service';
 import { FriendPlotsService } from '../../services/home/friend-plots.service';
-import type { FriendPlotsRead } from '../../services/home/friend-plots.service';
+import type { FriendLotView, FriendPlotsRead } from '../../services/home/friend-plots.service';
 import { FriendPlotSignDialogComponent } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type {
     FriendPlotHost,
@@ -168,6 +170,7 @@ import type {
 import { friendCardName } from '../../../shared/components/dialog/friend-action/friend-action.component';
 import {
     FRIEND_PLOT_SLOTS,
+    PLOT_SIGN_ART,
     friendLotRoom,
     friendPlotKey,
     friendPlotSigns,
@@ -220,13 +223,6 @@ const WATER_DROPS = 3;
 /** Gap between drops, and how long the splash is given before the line. */
 const WATER_DROP_GAP_MS = 130;
 const WATER_SPLASH_MS = 260;
-
-/**
- * Row of `objects/Sign.None.png`'s 40² frame where the posts meet their
- * painted shadow — read off the sheet: the art fills rows 0–30 and the
- * shadow's middle is 28.
- */
-const PLOT_SIGN_FEET_ROW = 28;
 
 /** Each refusal's line — the union is exhaustive, so none can ship mute. */
 const WATER_REFUSAL_KEYS: Record<WaterRefusal, string> = {
@@ -292,6 +288,15 @@ type PlotAnchorKey = 'door' | 'sign' | 'pond' | FriendPlotKey;
 interface StagingTicket {
     readonly generation: number;
     readonly owner: number;
+}
+
+/**
+ * A selected structure as this CDN can draw it. The accepted V2 house is
+ * drawn only on the grid it was accepted on; anything else is its legacy
+ * painting (`houseSheetUsable`).
+ */
+function drawableOnCdn(house: HouseDef, loader: Pick<SheetLoaderService, 'get'>): HouseDef {
+    return drawableHouse(house, sheet => houseSheetUsable(house, sheet, key => loader.get('objects', key)));
 }
 
 /**
@@ -378,11 +383,12 @@ export class PlotScene extends DistrictScene {
     private structure?: HouseDef;
     private structureSprite?: Phaser.GameObjects.Sprite;
     /**
-     * The structure's authored sheets, when it has them and they passed both
-     * the manifest and the atlas test: its door move and the reduced-motion
-     * read taken when it was stood up. Local rendering state only.
+     * This staging's house controller (`house-visual-controller.ts`): the
+     * authored door and night flicker for the structure on the camp and the
+     * yard pane's facade alike. A new one per staging (`resetVisitState`);
+     * the scene's shutdown disposes it, settling any door swing in flight.
      */
-    private structureVisual?: { visual: ResolvedHouseVisual; door: HouseDoorMotion; reducedMotion: boolean };
+    private houseVisuals?: HouseVisualController;
     private structureLoad = 0;
     /** The camp's own scenery — PMDO's `Decorations`, minus what the yard took. */
     private campProps?: DistrictPropSet;
@@ -502,6 +508,14 @@ export class PlotScene extends DistrictScene {
     /** Each standing slot's sign and the name painted over it. */
     private plotSigns = new Map<number, { sign: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text }>();
     /**
+     * In a sold slot's view, its holder's card name once read, for the slot
+     * it was read for: the plot scene's read stayed with that scene, and the
+     * 3D view's sign names them (`home3dLot`). A signal, because the view may
+     * be up before it lands; keyed on the slot view, because this scene is
+     * reused for the next one.
+     */
+    private readonly lotHolder = signal<{ readonly lot: FriendLotView; readonly name: string | null } | null>(null);
+    /**
      * The visit operation whose arrival at the deed holder's own sign has
      * been spent. NOT reset per staging: a restart onto the host's ground is
      * the arrival, and coming back out of the host's house is not another.
@@ -584,9 +598,7 @@ export class PlotScene extends DistrictScene {
         const house = snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
-        // The accepted V2 house is drawn only on the grid it was accepted on;
-        // anything else is its legacy painting (`houseSheetUsable`).
-        return drawableHouse(house, sheet => houseSheetUsable(house, sheet, key => this.sheetLoader.get('objects', key)));
+        return drawableOnCdn(house, this.sheetLoader);
     }
 
     /**
@@ -611,32 +623,6 @@ export class PlotScene extends DistrictScene {
             const frame = atlas.get(name);
             return { width: frame.width, height: frame.height };
         });
-    }
-
-    /**
-     * Move the authored door (a no-op for a structure without one), from the
-     * pose on screen now, on the scene's clock. Reduced motion snaps.
-     */
-    private moveHouseDoor(to: HouseDoorPose): void {
-        const state = this.structureVisual;
-        if (!state) return;
-        const now = this.time.now;
-        const row = houseDoorRowAt(state.visual, state.door, now, state.reducedMotion);
-        state.door = { from: state.visual.doorRows[row] ?? to, to, startedAt: now };
-        this.drawHouseFrame();
-    }
-
-    /**
-     * The authored structure's frame this tick: its door row and flicker
-     * column off the scene's own clock — never gameplay RNG, never anything
-     * saved or sent. Runs on `update`, so the lighting's `postupdate` maps
-     * the frame on screen to its night twin.
-     */
-    private drawHouseFrame(): void {
-        const state = this.structureVisual, sprite = this.structureSprite;
-        if (!state || !sprite?.active) return;
-        const name = houseFrameAt(state.visual, state.door, this.time.now, state.reducedMotion);
-        if (sprite.frame.name !== name) sprite.setFrame(name);
     }
 
     /**
@@ -744,7 +730,7 @@ export class PlotScene extends DistrictScene {
         // which scene you reached the plot from. Watering that plays no
         // splash is watering that looks like a dead key.
         this.particles.preloadManifest(this);
-        this.load.image('plot-sign', this.assetService.getAssetUrl('objects/Sign.None.png'));
+        this.load.image('plot-sign', this.assetService.getAssetUrl(PLOT_SIGN_ART.image));
 
         // Furniture props with real CDN art (doc 22 §8). Every other
         // catalogue row is a labelled primitive and needs no load at all,
@@ -795,7 +781,13 @@ export class PlotScene extends DistrictScene {
         this.anchors = {};
         this.structure = undefined;
         this.structureSprite = undefined;
-        this.structureVisual = undefined;
+        // The door and flicker belong to this staging; the last one's swing
+        // (if any) settles here, and its scene listeners go with it.
+        this.houseVisuals?.dispose();
+        this.houseVisuals = new HouseVisualController({
+            now: () => this.time.now,
+            reducedMotion: prefersReducedMotion,
+        });
         this.campProps = undefined;
         this.campWater = undefined;
         this.interiorOpen = false;
@@ -976,10 +968,31 @@ export class PlotScene extends DistrictScene {
             if (back) this.placeLeader(back.x, back.y + CELL_PX);
             else this.placeLeader(door.x, door.y + CELL_PX);
             this.player.face('down');
+            // Just walked out of the house: it is revealed with its door still
+            // open, and shuts once the fade-in is over (`onDistrictReady`). Out
+            // of a slot's view the player stands at that slot's sign, so the
+            // house never opened and stays shut.
+            if (!lot) this.houseVisuals?.stage('open');
         }
         this.createSignpost();
         this.arriveAtPlotSign();
         await this.createStructure(stage);
+    }
+
+    /**
+     * Back from the room, the house was staged with its door open
+     * (`onDistrictCreate`). Once the base class's fade-in has revealed it, lit
+     * as the clock says now, the door shuts: open, ajar, closed. Cosmetic, so
+     * the walker is not held for it; a stage that has moved on plays nothing.
+     * Every other arrival is closed from the first frame and registers nothing.
+     */
+    private shutDoorAfterReveal(stage: StagingTicket): void {
+        if (this.roomScene || this.arrivedFrom !== 'room') return;
+        const visuals = this.houseVisuals;
+        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
+            if (!this.stageOwns(stage) || this.houseVisuals !== visuals) return;
+            void visuals?.play('closed');
+        });
     }
 
     /** The grant gate also supports saves made before the tutorial handoff existed. */
@@ -1053,6 +1066,7 @@ export class PlotScene extends DistrictScene {
         await this.loadGlintArt();
         if (!this.stillStaging(stage)) return;
         // The base class reveals the map AFTER this ready hook returns.
+        this.shutDoorAfterReveal(stage);
         // Start the welcome only once the player's first view has faded in.
         if (!this.roomScene && !this.visits.readOnly()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
@@ -1211,15 +1225,14 @@ export class PlotScene extends DistrictScene {
         // A live visit ends when its host does (doc 22 §6.1)
         const watchVisitHost = () => this.watchVisitHost();
         this.events.on('update', watchVisitHost);
-        // The authored house's door and night flicker, before lighting's postupdate.
-        const drawHouseFrame = () => this.drawHouseFrame();
-        this.events.on('update', drawHouseFrame);
+        // The authored house's door and night flicker (the camp's structure,
+        // or the yard pane's facade), before the lighting's postupdate.
+        this.houseVisuals?.listen(this.events);
         this.events.once('shutdown', () => {
             this.events.off('update', updateRoomWalker);
             this.events.off('update', updateCursorVisual);
             this.events.off('update', updateYardWalkerDepth);
             this.events.off('update', watchVisitHost);
-            this.events.off('update', drawHouseFrame);
         });
         this.stagingSettled = true;
     }
@@ -1241,7 +1254,7 @@ export class PlotScene extends DistrictScene {
         // so that row, not the frame's empty bottom, stands on the anchor.
         const sign = this.add
             .image(at.x, at.y, 'plot-sign')
-            .setOrigin(0.5, PLOT_SIGN_FEET_ROW / 40)
+            .setOrigin(0.5, PLOT_SIGN_ART.feetRow / PLOT_SIGN_ART.h)
             .setDepth(DISTRICT_DEPTHS.prop);
         // Wood grain, no lettering — a surface like the stall's pieces, so
         // it takes the dusk grade instead of standing in daylight at night.
@@ -1268,9 +1281,9 @@ export class PlotScene extends DistrictScene {
     private async createStructure(stage?: StagingTicket): Promise<void> {
         const visit = districtArtVisit(this);
         const load = ++this.structureLoad;
+        // Destroying the sprite also releases it from the house controller.
         this.structureSprite?.destroy();
         this.structureSprite = undefined;
-        this.structureVisual = undefined;
         const at = this.anchors.door;
         if (!at) return;
         const house = this.viewStructure();
@@ -1288,7 +1301,7 @@ export class PlotScene extends DistrictScene {
             return;
         }
         // One frame, held — unless the sheet is an authored one, whose frame
-        // `drawHouseFrame` picks by name; nothing plays through `anims`.
+        // the house controller picks by name; nothing plays through `anims`.
         if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0))) return;
         if (!this.scene.isActive() || !visit() || load !== this.structureLoad) return;
         const visual = await this.loadHouseVisual(house);
@@ -1298,17 +1311,15 @@ export class PlotScene extends DistrictScene {
         if (stage && !this.stageOwns(stage)) return;
         const texture = this.sheetLoader.textureKey('objects', house.sheet);
         if (!this.textures.exists(texture)) return;
-        const door: HouseDoorMotion = { from: 'closed', to: 'closed', startedAt: this.time.now };
-        const reducedMotion = prefersReducedMotion();
         this.structureSprite = this.add
-            .sprite(at.x, at.y, texture, visual
-                ? houseFrameAt(visual, door, this.time.now, reducedMotion)
-                : stillFrameName(house.sheet))
+            .sprite(at.x, at.y, texture, visual ? houseFrameName(visual, 0, 0) : stillFrameName(house.sheet))
             .setOrigin(0.5, 1)
             .setDisplaySize(house.art.w, house.art.h)
             // Its feet are on the door cell — the middle of its own yard.
             .setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
-        if (visual) this.structureVisual = { visual, door, reducedMotion };
+        // The controller puts it on the staged pose (open, just back from the
+        // room) BEFORE it is lit, so the lighting pairs that frame's night twin.
+        if (visual) this.houseVisuals?.attach(this.structureSprite, visual);
         this.registerLightingArt(plotStructureTarget(house, this.structureSprite, visual?.night ? {
             visual, texture: this.sheetLoader.textureKey('objects', visual.night),
         } : undefined));
@@ -2409,10 +2420,10 @@ export class PlotScene extends DistrictScene {
             }
             const sign = this.add
                 .image(at.x, at.y, 'plot-sign')
-                .setOrigin(0.5, PLOT_SIGN_FEET_ROW / 40)
+                .setOrigin(0.5, PLOT_SIGN_ART.feetRow / PLOT_SIGN_ART.h)
                 .setDepth(DISTRICT_DEPTHS.prop);
             this.registerLightingArt({ sprite: sign, kind: 'surface' });
-            const label = this.addDistrictText(at.x, at.y - PLOT_SIGN_FEET_ROW - 2, text, 8, { color: PMD_INFO })
+            const label = this.addDistrictText(at.x, at.y - PLOT_SIGN_ART.feetRow - 2, text, 8, { color: PMD_INFO })
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.prop + 0.5);
             this.plotSigns.set(slot, { sign, label });
@@ -2465,13 +2476,33 @@ export class PlotScene extends DistrictScene {
             sold: !!plot?.owner,
             operation: this.visits.operation(),
         });
-        await this.enterInterior();
+        // Through the sign, not the house: the house's door stays shut.
+        await this.enterInterior({ door: false });
     }
 
     /** The slot view this room scene is showing, if it is one. */
     private lotView() {
         const lot = this.friendPlots.lot();
         return this.roomScene && lot && lot.operation === this.visits.operation() ? lot : null;
+    }
+
+    /** The slot view as the 3D view names its sign (`Home3dSceneSource.lot`). */
+    private home3dLot(): Home3dLotSign | null {
+        const lot = this.lotView();
+        if (!lot) return null;
+        const holder = this.lotHolder();
+        return { slot: lot.slot, sold: lot.sold, holder: lot.sold && holder?.lot === lot ? holder.name : null };
+    }
+
+    /**
+     * Read whose a sold slot is, for its sign in 3D. The 2D road read it, but
+     * in its own scene; this room reads the same slots again, and a failed
+     * read leaves the sign saying "Sold" rather than a wrong name.
+     */
+    private async loadLotHolder(lot: FriendLotView): Promise<void> {
+        await this.loadFriendPlots();
+        if (!this.scene.isActive() || this.lotView() !== lot) return;
+        this.lotHolder.set({ lot, name: this.plotOwnerName(lot.slot) });
     }
 
     /**
@@ -2481,33 +2512,59 @@ export class PlotScene extends DistrictScene {
      */
     private lotGroundArt(slot: number, room: RoomLayout): YardGroundArt {
         if (this.lotView()?.sold) return { ground: null, supports: [], house: null };
-        const house = showHouseFor(slot);
-        const texture = this.sheetLoader.textureKey('objects', house.sheet);
         const door = yardDoorCell(room);
         return {
             ground: null,
             supports: [],
-            house: this.textures.exists(texture)
-                ? {
-                    def: house,
-                    texture,
-                    frame: stillFrameName(house.sheet),
-                    door: { x: door.x * CELL_PX + CELL_PX / 2, y: door.y * CELL_PX + CELL_PX / 2 },
-                }
-                : null,
+            house: this.yardHouseArt(drawableOnCdn(showHouseFor(slot), this.sheetLoader),
+                { x: door.x * CELL_PX + CELL_PX / 2, y: door.y * CELL_PX + CELL_PX / 2 }),
         };
     }
 
-    /** The show home's sheet; true when it landed and the view should redraw. */
+    /** The show home's sheets; true when they landed and the view should redraw. */
     private async loadLotArt(slot: number): Promise<boolean> {
         if (this.lotView()?.sold) return false;
-        const house = showHouseFor(slot);
-        const key = this.sheetLoader.textureKey('objects', house.sheet);
-        const had = this.textures.exists(key);
-        if (!had && this.sheetLoader.exists('objects', house.sheet)) {
-            await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0);
-        }
-        return !had && this.textures.exists(key);
+        const visit = this.stagingGeneration;
+        const house = drawableOnCdn(showHouseFor(slot), this.sheetLoader);
+        const had = this.yardHouseLevel(house);
+        await this.loadYardHouse(house, () => this.scene.isActive() && visit === this.stagingGeneration);
+        return this.yardHouseLevel(house) > had;
+    }
+
+    /**
+     * A yard pane's structure (the base's own, or a slot's show home) off the
+     * same resolved contract as the camp's: the confirmed sheets as the
+     * registry holds them now, the night key only with them. Null with no
+     * sheet loaded.
+     */
+    private yardHouseArt(house: HouseDef, door: { x: number; y: number }): NonNullable<YardGroundArt['house']> | null {
+        const texture = this.sheetLoader.textureKey('objects', house.sheet);
+        if (!this.textures.exists(texture)) return null;
+        const visual = this.loadedHouseVisual(house);
+        return {
+            def: house,
+            texture,
+            frame: visual ? houseFrameName(visual, 0, 0) : stillFrameName(house.sheet),
+            door,
+            visual,
+            ...(visual?.night ? { nightTexture: this.sheetLoader.textureKey('objects', visual.night) } : {}),
+        };
+    }
+
+    /**
+     * What a yard pane would draw of `house` now: nothing (0), a held or
+     * day-only sheet (1), or the confirmed night pair (2). A step up is a redraw.
+     */
+    private yardHouseLevel(house: HouseDef): number {
+        if (!this.textures.exists(this.sheetLoader.textureKey('objects', house.sheet))) return 0;
+        return this.loadedHouseVisual(house)?.night ? 2 : 1;
+    }
+
+    /** The day sheet, then — by the camp structure's own tests — its night twin. */
+    private async loadYardHouse(house: HouseDef, current: () => boolean): Promise<void> {
+        if (!current() || !this.sheetLoader.exists('objects', house.sheet)) return;
+        if (!(await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0)) || !current()) return;
+        await this.loadHouseVisual(house);
     }
 
     /**
@@ -3009,13 +3066,20 @@ export class PlotScene extends DistrictScene {
      * The room on screen: a visitor's copy, or our own save. One accessor,
      * so the interior, the residents and the cursor can never disagree
      * about whose house they are drawing.
+     *
+     * A tier-0 host's snapshot carries its tent (the contract's one room for
+     * a campsite), and that is NOT a saved interior: it reads as none here,
+     * so a visited tent is the same transient `tentRoom()` the host stands
+     * in at home — never the visitor's own furnishings.
      */
     private viewRoom(): RoomLayout | undefined {
         const lot = this.lotView();
         if (lot) return lot.room;
         const snapshot = this.visits.snapshot();
-        if (snapshot) return snapshot.rooms.find(room => room.id === this.visitedRoomId())
-            ?? snapshot.rooms.find(room => room.id !== EXTERIOR_ID);
+        if (snapshot) {
+            const interiors = snapshot.rooms.filter(room => room.id !== EXTERIOR_ID && room.id !== TENT_ROOM_ID);
+            return interiors.find(room => room.id === this.visitedRoomId()) ?? interiors[0];
+        }
         return this.editor.room();
     }
 
@@ -3033,13 +3097,33 @@ export class PlotScene extends DistrictScene {
         return this.interiorOpen && !!this.houseSet;
     }
 
-    private async enterInterior(): Promise<void> {
+    private async enterInterior({ door: throughDoor = true }: { door?: boolean } = {}): Promise<void> {
         if (this.roomScene || this.departing || !this.player?.sprite) return;
         this.departing = true;
         this.player.inputLocked = true;
-        // The door swings during the fade (its move is shorter than the fade),
-        // so walking in costs no extra time; a failed handoff shuts it again.
-        this.moveHouseDoor('open');
+        // The door opens on the house the player can see — closed, ajar, open
+        // — and only then the fade. A house with no authored door (or none
+        // drawn), or a way in that is not its door (a slot's sign), skips
+        // straight to the fade.
+        //
+        // The staging and the visit are read at the press, not off the stage
+        // ticket: a settled stage keeps standing through a visit that changed
+        // on the same ground, and its ticket's owner is then already stale.
+        const generation = this.stagingGeneration, operation = this.visits.operation();
+        const visuals = this.houseVisuals;
+        const current = () => this.scene.isActive() && generation === this.stagingGeneration && this.houseVisuals === visuals;
+        const door = visuals && throughDoor ? await visuals.play('open') : 'skipped';
+        if (door === 'cancelled' || !current() || operation !== this.visits.operation()) {
+            // Shut down, restarted or replaced: whoever owns the scene now owns
+            // the walk. A visit that moved under the swing leaves this scene
+            // standing, so it gets its walker and its closed door back.
+            if (current()) {
+                this.departing = false;
+                this.player.inputLocked = false;
+                visuals?.stage('closed');
+            }
+            return;
+        }
         try {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
@@ -3050,7 +3134,8 @@ export class PlotScene extends DistrictScene {
                 },
             );
         } catch (error) {
-            if (this.scene.isActive()) this.moveHouseDoor('closed');
+            // `handoffInterior` has already given back the walker and the light.
+            if (this.scene.isActive()) this.houseVisuals?.stage('closed');
             throw error;
         }
     }
@@ -3073,9 +3158,10 @@ export class PlotScene extends DistrictScene {
             // screen (the host's while visiting, doc 58 §1.6), the
             // structure's skin and where everybody is standing — once when
             // the view opens, and every frame while it draws (doc 58 §1.2).
-            // A slot's view is somebody's lot or a show home: no 3D, no editor,
-            // no residents (the editor and the residents are the house's).
-            if (!this.lotView()) this.detachHome3d = this.home3d.attachScene({
+            // A slot's view is somebody's lot or a show home: drawn in 3D
+            // too, read-only (doc 58 §1.6), but no editor and no residents
+            // (the editor and the residents are the house's).
+            this.detachHome3d = this.home3d.attachScene({
                 room: () => this.viewRoom(),
                 facts: () => ({
                     style: this.homeStyle().id,
@@ -3088,12 +3174,15 @@ export class PlotScene extends DistrictScene {
                     })),
                 }),
                 frame: () => this.home3dFrame(),
+                lot: () => this.home3dLot(),
             });
+            const lot = this.lotView();
+            if (lot?.sold) void this.loadLotHolder(lot).catch(this.plotCrashReports.reportRejection('PlotScene.loadLotHolder'));
             this.applyRoomEffects();
             this.editor.setInsideHouse(!!saved && !this.visits.readOnly() && !this.lotView());
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            if (saved && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
+            if (saved && (!isOutdoorRoom(room) || this.lotView())) this.home3dWalk.enterRoom();
         } catch (error) {
             if (visit !== this.stagingGeneration) throw error;
             this.teardownInterior();
@@ -3126,9 +3215,9 @@ export class PlotScene extends DistrictScene {
                 this.player.inputLocked = false;
                 if (!this.roomScene) this.resumeOutdoorLighting();
                 else {
-                    this.editor.setInsideHouse(this.houseOpen && !this.visits.readOnly());
+                    this.editor.setInsideHouse(this.houseOpen && !this.visits.readOnly() && !this.lotView());
                     const room = this.viewRoom();
-                    if (room && !isOutdoorRoom(room)) this.home3dWalk.enterRoom();
+                    if (room && (!isOutdoorRoom(room) || this.lotView())) this.home3dWalk.enterRoom();
                 }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
             }
@@ -3136,8 +3225,9 @@ export class PlotScene extends DistrictScene {
         }
     }
 
+    /** The saved rooms a door can lead to; a visited tent is not one (`viewRoom()`). */
     private interiorRooms(): RoomLayout[] {
-        return this.plotRooms().filter(room => room.id !== EXTERIOR_ID);
+        return this.plotRooms().filter(room => room.id !== EXTERIOR_ID && room.id !== TENT_ROOM_ID);
     }
 
     /** Every room on the plot, the yard included: a visitor's copy, or our own save. */
@@ -3393,6 +3483,7 @@ export class PlotScene extends DistrictScene {
             gardenDay: () => this.gardenDay,
             glintArt: () => this.glintArt,
             yardGround: () => this.yardGroundArt(this.viewRoom() ?? room),
+            houseVisuals: this.houseVisuals,
         });
 
         // The cells you are placing ON, drawn only while the editor is open.
@@ -3666,19 +3757,18 @@ export class PlotScene extends DistrictScene {
         const visit = this.stagingGeneration;
         const lot = this.lotView();
         if (lot) return this.loadLotArt(lot.slot);
+        const current = () => this.scene.isActive() && visit === this.stagingGeneration;
         const descriptor = this.viewTerrain().descriptor;
         const house = this.viewStructure();
-        const houseKey = this.sheetLoader.textureKey('objects', house.sheet);
-        const had = this.textures.exists(belowTextureKey(descriptor)) && this.textures.exists(houseKey);
+        const ground = () => this.textures.exists(belowTextureKey(descriptor));
+        const had = { ground: ground(), house: this.yardHouseLevel(house) };
         try {
             await this.ensureDistrictAssets(descriptor);
-            if (this.scene.isActive() && visit === this.stagingGeneration && this.sheetLoader.exists('objects', house.sheet)) {
-                await this.sheetLoader.ensureLoaded(this, 'objects', house.sheet, 1, 0);
-            }
+            await this.loadYardHouse(house, current);
         } catch (error) {
             console.warn('[Plot] the yard pane could not load its camp; it draws generic grass', error);
         }
-        return !had && this.textures.exists(belowTextureKey(descriptor));
+        return (!had.ground && ground()) || this.yardHouseLevel(house) > had.house;
     }
 
     /**
@@ -3717,28 +3807,23 @@ export class PlotScene extends DistrictScene {
         const camp = this.yardOnCamp(room);
         if (!camp) return { ground: null, house: null };
         const cut = this.yardCut(room, camp.descriptor, camp.origin);
-        const house = this.viewStructure();
-        const texture = this.sheetLoader.textureKey('objects', house.sheet);
         return {
             ground: cut ? { texture: belowTextureKey(camp.descriptor), cut } : null,
             supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
-            house: this.textures.exists(texture)
-                ? {
-                    def: house,
-                    texture,
-                    frame: stillFrameName(house.sheet),
-                    door: { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
-                }
-                : null,
+            house: this.yardHouseArt(this.viewStructure(),
+                { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y }),
         };
     }
 
     /**
      * The same yard for the 3D view, as CDN paths: the camp's painting and
      * the cut of it, and the structure's sheet, size and door. Null while
-     * visiting, where the yard pane is never shown, or without a yard.
+     * visiting, where the yard pane is never shown, or without a yard. A
+     * friend-plot slot's view has its own ground, visiting or not.
      */
     private home3dYardFacts(): Home3dYardFacts | null {
+        const lot = this.lotView();
+        if (lot) return this.home3dLotFacts(lot.slot, lot.room);
         const room = this.visits.readOnly() ? undefined : this.yardRoom();
         const camp = room ? this.yardOnCamp(room) : undefined;
         if (!room || !camp) return null;
@@ -3749,6 +3834,24 @@ export class PlotScene extends DistrictScene {
             supports: cut ? yardGroundSupportTiles(this.yardSupports(camp.descriptor), cut) : [],
             house: this.sheetLoader.exists('objects', house.sheet)
                 ? home3dYardHouse(house, { x: camp.door.x - camp.origin.x, y: camp.door.y - camp.origin.y },
+                    this.loadedHouseVisual(house))
+                : null,
+        };
+    }
+
+    /**
+     * A slot's ground for the 3D view, as `lotGroundArt` draws it in 2D:
+     * plain grass, and the show home on its centre cell while for sale.
+     */
+    private home3dLotFacts(slot: number, room: RoomLayout): Home3dYardFacts {
+        if (this.lotView()?.sold) return { ground: null, supports: [], house: null };
+        const house = showHouseFor(slot);
+        const door = yardDoorCell(room);
+        return {
+            ground: null,
+            supports: [],
+            house: this.sheetLoader.exists('objects', house.sheet)
+                ? home3dYardHouse(house, { x: door.x * CELL_PX + CELL_PX / 2, y: door.y * CELL_PX + CELL_PX / 2 },
                     this.loadedHouseVisual(house))
                 : null,
         };
@@ -4203,7 +4306,7 @@ export class PlotScene extends DistrictScene {
     private presenceRoom(): string {
         const lot = this.lotView();
         if (lot) return `lot-${lot.slot}`;
-        return this.roomScene ? (this.viewRoom()?.id ?? 'tent') : '';
+        return this.roomScene ? (this.viewRoom()?.id ?? TENT_ROOM_ID) : '';
     }
 
     /**
@@ -4295,7 +4398,7 @@ export class PlotScene extends DistrictScene {
             this.campWater?.destroy();
             this.campWater = undefined;
             this.structureSprite = undefined;
-            this.structureVisual = undefined;
+            this.houseVisuals?.dispose();
             this.teardownInterior();
             this.sitting = undefined;
             this.yardInteraction = undefined;

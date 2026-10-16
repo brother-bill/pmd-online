@@ -3,7 +3,7 @@ import { PlotScene } from './plot.scene';
 import { FriendPlotSignDialogComponent } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
 import type { FriendPlotsRead } from '../../services/home/friend-plots.service';
 import { CELL_PX } from './interior-set';
-import { FRIEND_PLOT_SIGNS, friendLotRoom } from '../../../shared/config/friend-plots';
+import { FRIEND_PLOT_SIGNS, friendLotRoom, showHouseFor } from '../../../shared/config/friend-plots';
 import { signal } from '@angular/core';
 
 /**
@@ -246,7 +246,7 @@ describe('friend-plot signs on the plot scene', () => {
 
         it('stands the show house on the centre cell while unsold, and nothing once sold', () => {
             const { scene } = subject();
-            Object.assign(scene, { roomScene: true, sheetLoader: { textureKey: (_kind: string, sheet: string) => `objects-${sheet}` } });
+            Object.assign(scene, { roomScene: true, sheetLoader: { textureKey: (_kind: string, sheet: string) => `objects-${sheet}`, get: () => undefined } });
             const room = friendLotRoom(0, null);
             scene.friendPlots.lot.set({ slot: 0, room, sold: false, operation: 3 });
             const art = call(scene, 'yardGroundArt', room) as { ground: unknown; house: { door: { x: number; y: number } } | null };
@@ -254,6 +254,51 @@ describe('friend-plot signs on the plot scene', () => {
             expect(art.house?.door).toEqual({ x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 });
             scene.friendPlots.lot.set({ slot: 0, room, sold: true, operation: 3 });
             expect((call(scene, 'yardGroundArt', room) as { house: unknown }).house).toBeNull();
+        });
+
+        it('hands the 3D view the same ground: the show home on its centre cell while unsold, bare once sold', () => {
+            const { scene } = subject();
+            Object.assign(scene, {
+                roomScene: true,
+                sheetLoader: { exists: () => true },
+                loadedHouseVisual: () => null,
+                // Visiting is read-only, and the own yard's facts are withheld then — a slot's are not.
+                visits: { ...scene.visits, readOnly: () => true },
+            });
+            const room = friendLotRoom(0, null);
+            scene.friendPlots.lot.set({ slot: 0, room, sold: false, operation: 3 });
+            const house = showHouseFor(0);
+            expect(call(scene, 'home3dYardFacts')).toEqual({
+                ground: null,
+                supports: [],
+                house: { sheet: house.sheet, w: house.art.w, h: house.art.h, door: { x: 2 * CELL_PX + CELL_PX / 2, y: 2 * CELL_PX + CELL_PX / 2 } },
+            });
+            scene.friendPlots.lot.set({ slot: 0, room, sold: true, operation: 3 });
+            expect(call(scene, 'home3dYardFacts')).toEqual({ ground: null, supports: [], house: null });
+        });
+
+        it('names a sold slot\'s holder on its 3D sign once read, for that slot view only', async () => {
+            const { scene } = subject({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', owner: card(328) });
+            Object.assign(scene, { roomScene: true, lotHolder: signal(null) });
+            scene.friendPlots.plots.mockResolvedValue(read(5));
+            const lot = { slot: 1, room: friendLotRoom(1, null), sold: true, operation: 3 };
+            scene.friendPlots.lot.set(lot);
+            expect(call(scene, 'home3dLot')).toEqual({ slot: 1, sold: true, holder: null });
+            await call(scene, 'loadLotHolder', lot);
+            expect(scene.friendPlots.plots).toHaveBeenCalledWith(328);
+            expect(call(scene, 'home3dLot')).toEqual({ slot: 1, sold: true, holder: 'Team 5' });
+            // The next slot view this scene shows starts unnamed, and a late
+            // answer for a slot view no longer on screen names nothing.
+            const next = { ...lot, slot: 1 };
+            scene.friendPlots.lot.set(next);
+            expect(call(scene, 'home3dLot')).toEqual({ slot: 1, sold: true, holder: null });
+            await call(scene, 'loadLotHolder', lot);
+            expect(call(scene, 'home3dLot')).toEqual({ slot: 1, sold: true, holder: null });
+            // Unsold names no holder; the road outside shows no slot at all.
+            scene.friendPlots.lot.set({ ...lot, sold: false });
+            expect(call(scene, 'home3dLot')).toEqual({ slot: 1, sold: false, holder: null });
+            scene.roomScene = false;
+            expect(call(scene, 'home3dLot')).toBeNull();
         });
 
         it('coming back out puts the walker at that slot\'s sign and forgets the slot', async () => {

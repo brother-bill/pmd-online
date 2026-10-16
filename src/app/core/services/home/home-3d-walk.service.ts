@@ -25,9 +25,12 @@ export class Home3dWalkService extends FullViewHost {
         super();
         effect(() => {
             // The room the scene is drawing, not the editor's: for a visitor
-            // that is the host's room, never their own (doc 58 §1.6).
+            // that is the host's room, never their own (doc 58 §1.6). The
+            // yard stays 2D; a friend-plot slot's view is yard-shaped, and is
+            // the one outdoor room walk mode draws (read-only, doc 22 §6.4).
             const room = this.overlay.sceneRoom();
-            const show = !!room && !isOutdoorRoom(room) && this.inside() && this.capable() && this.overlay.enabled()
+            const indoorsOrLot = !!room && (!isOutdoorRoom(room) || this.overlay.sceneLot() !== null);
+            const show = indoorsOrLot && this.inside() && this.capable() && this.overlay.enabled()
                 && this.preference.renderer() === '3d' && !this.editor.open()
                 && !this.overlay.isOpen() && !this.lost();
             untracked(() => {
@@ -37,7 +40,7 @@ export class Home3dWalkService extends FullViewHost {
         });
     }
 
-    /** Called after the room has published its frame; never for the yard. */
+    /** Called after the room has published its frame; never for the yard (a slot's view is not the yard). */
     enterRoom(): void {
         this.capable.set(this.device() === null);
         this.recover();

@@ -76,6 +76,20 @@ export interface RoomLayout {
 /** The yard is a room whose pieces must all be `outdoors`. */
 export const EXTERIOR_ID = 'yard';
 
+/** The tier-0 campsite's one room (doc 22 §3.3): drawn, never saved or edited. */
+export const TENT_ROOM_ID = 'tent';
+
+/**
+ * Transient geometry only: tier-zero saves still have no editable rooms.
+ *
+ * The plot scene stands it up when there is no saved interior, and the
+ * snapshot builder sends it as a tier-0 host's one room, which the canonical
+ * contract accepts as exactly this (`HOME_LIMITS.tentSize`, nothing placed).
+ */
+export function tentRoom(): RoomLayout {
+    return { id: TENT_ROOM_ID, ...BALANCE.homeTentSize, placed: [] };
+}
+
 /**
  * The yard grid (doc 33 §3, W5a): the ground within `yardRadiusByTier` cells
  * of the door, so the grid is (2r+1)² with the DOOR AT ITS CENTRE.

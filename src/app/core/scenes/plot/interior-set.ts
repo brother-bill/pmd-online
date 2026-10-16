@@ -35,7 +35,9 @@ import {
     yardPaneRect,
     type YardGroundCut,
 } from '../../../shared/lib/home/yard-ground';
+import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import { registerDistrictArt } from '../district/district-lighting';
+import type { HouseVisualMounts } from './house-visual-controller';
 import { drawPlacedItem, type ShadowArt } from './placed-props';
 import { plotStructureTarget } from './plot-lighting';
 
@@ -224,6 +226,13 @@ export interface InteriorSetOptions {
      * drawn without it is generic grass, never the interior.
      */
     yardGround?: () => YardGroundArt;
+    /**
+     * The scene's house controller (`house-visual-controller.ts`): an
+     * authored facade in the yard pane is attached to it, so its door row and
+     * night flicker are the same clock the outdoor structure runs on.
+     * Without it the facade holds its first cell.
+     */
+    houseVisuals?: HouseVisualMounts;
 }
 
 /**
@@ -242,6 +251,14 @@ export interface YardGroundArt {
         frame: string;
         /** The door point, feet of the sprite, in the yard's own px (cell (0,0)'s top-left is 0,0). */
         door: { x: number; y: number };
+        /**
+         * The authored sheets as the scene confirmed them in the texture
+         * registry (`confirmHouseVisual`), or null for a held painting.
+         * `nightTexture` is the loaded night sheet's key, present only when
+         * `visual.night` is.
+         */
+        visual?: ResolvedHouseVisual | null;
+        nightTexture?: string;
     } | null;
 }
 
@@ -290,8 +307,10 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
     let objects: Phaser.GameObjects.GameObject[] = [];
     let room = options.room;
     const supportLighting: LightingRegistration[] = [];
+    const houseMounts: (() => void)[] = [];
 
     const clear = () => {
+        for (const release of houseMounts.splice(0)) release();
         for (const light of supportLighting.splice(0)) light.destroy();
         for (const object of objects) object.destroy();
         objects = [];
@@ -571,7 +590,11 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
                 .setDisplaySize(house.def.art.w, house.def.art.h)
                 .setDepth(yardPaneHouseDepth(Math.floor(house.door.y / CELL_PX)));
             objects.push(sprite);
-            registerDistrictArt(scene, plotStructureTarget(house.def, sprite));
+            // Attached BEFORE it is lit: the lighting pairs the authored frame on
+            // screen with its night twin at registration.
+            if (house.visual && options.houseVisuals) houseMounts.push(options.houseVisuals.attach(sprite, house.visual));
+            registerDistrictArt(scene, plotStructureTarget(house.def, sprite,
+                house.visual?.night && house.nightTexture ? { visual: house.visual, texture: house.nightTexture } : undefined));
         }
     };
 

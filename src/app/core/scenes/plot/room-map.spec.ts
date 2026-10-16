@@ -6,12 +6,11 @@ import {
     roomMap,
     roomWalkBounds,
     safeRoomCell,
-    tentRoom,
     atRoomDoor,
     roomDescriptor,
 } from './room-map';
 import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../../../shared/lib/home/furniture-draw';
-import { roomBlocked, roomDoor } from '../../../shared/lib/home/placement';
+import { roomBlocked, roomDoor, tentRoom } from '../../../shared/lib/home/placement';
 import type { RoomLayout, PlacedItem } from '../../../shared/lib/home/placement';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../shared/config/balance.config';

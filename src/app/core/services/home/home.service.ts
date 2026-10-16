@@ -11,13 +11,15 @@ import {
     sanitizeHomeSnapshot,
 } from '../../../shared/lib/home/home-snapshot';
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home/home-snapshot';
-import { EXTERIOR_ID, exteriorSize, roomsForTier } from '../../../shared/lib/home/placement';
+import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../../../shared/lib/home/placement';
 import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
-import { houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
+import { houseForTier, sanitizeHouseId, starterTentFor } from '../../../shared/config/house-registry';
+import type { StarterTentId } from '../../../shared/config/house-registry';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
+import { StoryStateService } from '../story/story-state.service';
 import { HomeDirectoryPageSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
 
@@ -95,11 +97,31 @@ export function modelHomeEntries(): HomeDirectoryEntry[] {
     }));
 }
 
+/**
+ * The ORIGINAL hero's starter tent (ticket #1583, part 4) — the quiz
+ * starter's roster entry, followed through evolution — not whoever leads the
+ * party today: the tent is the body the player woke up in, and a leader swap
+ * does not move house. Undefined for a hero on no starter line, and for a
+ * cast that cannot be read yet (pre-quiz, a solo roster) or at all: that is
+ * the plain tent, never a failed read, because the camp still has to stand.
+ *
+ * One reader for the plot (`HomeTerrainService`) and the snapshot builder
+ * below, so the tent a visitor walks up to is the one the host stands in.
+ */
+export async function heroStarterTent(story: Pick<StoryStateService, 'cast'>): Promise<StarterTentId | undefined> {
+    try {
+        return starterTentFor((await story.cast())?.original.hero.species);
+    } catch {
+        return undefined;
+    }
+}
+
 @Injectable({ providedIn: 'root' })
 export class HomeService {
     private readonly auth = inject(PmdAuthService);
     private readonly save = inject(SaveService);
     private readonly residentsService = inject(HomeResidentsService);
+    private readonly story = inject(StoryStateService);
 
     /** Last directory result, so re-opening the sign does not re-fetch. */
     readonly lastDirectory = signal<HomeDirectoryPage | null>(null);
@@ -120,6 +142,11 @@ export class HomeService {
      * the roster and the profile, with no network on the path — which is why
      * a guest can host a live visit (doc 22 §6.1) and why publishing is the
      * only thing sign-in gates.
+     *
+     * Tier 0 is the campsite (doc 22 §3.3): no editable room, so its one
+     * room is the transient `tentRoom()` — the shape the canonical contract
+     * accepts for a tier-0 home, sent as it is rather than dressed up as a
+     * saved `main` — and its structure is the hero's starter tent.
      */
     async buildMine(): Promise<HomeSnapshot | null> {
         const [home, profile, leader, residents] = await Promise.all([
@@ -130,15 +157,17 @@ export class HomeService {
         ]);
         const tier = home.tier ?? 0;
         const shapes = roomsForTier(tier);
-        // Tier 0 is a tent: no grid, nothing to walk through, nothing to send.
-        if (shapes.length === 0) return null;
+        const campsite = shapes.length === 0;
+        // Only a campsite stands a starter tent; from the deed on a tent of
+        // any kind is the plain house (`houseForTier`), so nothing is read.
+        const heroTent = campsite ? await heroStarterTent(this.story) : undefined;
 
         const saved = new Map<string, Record<string, unknown>>();
         for (const raw of growHomeRooms(tier, home.rooms)) {
             if (typeof raw?.['id'] === 'string') saved.set(raw['id'] as string, raw);
         }
         const yard = exteriorSize(tier);
-        const rooms: RoomLayout[] = [
+        const rooms: RoomLayout[] = campsite ? [tentRoom()] : [
             ...shapes.map((shape, index) => {
                 const id = index === 0 ? 'main' : 'ext';
                 return roomFrom(saved.get(id), id, shape.w, shape.h);
@@ -156,10 +185,10 @@ export class HomeService {
             // The structure is the one STANDING, resolved for the tier, not the
             // raw pick — so a tent-family id (ticket #1583, part 4) is what a
             // visitor's `houseForTier` reads back as a themed tent at tier 0.
-            // No hero is passed: tier 0 returned above, and from the deed on
-            // a starter tent is the plain house whoever the hero is.
+            // It is the HOST's hero that picks it; the visitor's client only
+            // ever reads this id back.
             terrain: sanitizeTerrainId(home.terrain),
-            house: houseForTier(sanitizeHouseId(home.house), tier).id,
+            house: houseForTier(sanitizeHouseId(home.house), tier, heroTent).id,
             rooms,
             residents: residents.map(entry => ({
                 species: entry.species,
@@ -221,8 +250,8 @@ export class HomeService {
     }
 
     /**
-     * `PUT /pmd/homes/mine`. Signed out, offline, tier 0, or private → a
-     * quiet false. A private home is simply never uploaded (doc 22 §6.2).
+     * `PUT /pmd/homes/mine`. Signed out, offline, or private → a quiet
+     * false; a tier-0 campsite publishes its tent like any other home. A private home is simply never uploaded (doc 22 §6.2).
      */
     async publishNow(): Promise<boolean> {
         const accountVersion = this.auth.accountVersion;

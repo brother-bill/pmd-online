@@ -3,8 +3,13 @@ import { Injector } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { HomeService } from './home.service';
+import { HomeResidentsService } from './home-residents.service';
 import { HomeVisitStore } from './home-visit.store';
 import { PartySessionService } from '../party/party-session.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { SaveService } from '../save/save.service';
+import { StoryStateService } from '../story/story-state.service';
+import { tentRoom } from '../../../shared/lib/home/placement';
 import type { PeerPresence } from '../party/party-session.service';
 import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 
@@ -183,7 +188,7 @@ function makePeer(id: string, bus: Bus): Peer {
 }
 
 /** Drive the owner's host tick by hand — no timers in a sim. */
-async function hostTick(peer: Peer): Promise<void> {
+async function hostTick(peer: Pick<Peer, 'store'>): Promise<void> {
     await (peer.store as unknown as { serveVisitors(): Promise<void> }).serveVisitors();
 }
 
@@ -363,8 +368,8 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
         expect(state.snapshot!.rooms[0].placed[0].furnitureId).toBe('chest');
     });
 
-    it('a tier-0 owner sends nothing, and the visitor is told so', async () => {
-        owner.homes.snapshot = null; // a tent has nothing to walk through
+    it('an owner whose house cannot be built sends nothing, and the visitor is told so', async () => {
+        owner.homes.snapshot = null; // a local save no peer could draw
         vi.useFakeTimers();
         try {
             const visit = visitor.store.begin({
@@ -452,6 +457,141 @@ describe('two-peer home visiting (doc 22 §6.1, T2c acceptance)', () => {
         await hostTick(owner);
         await again;
         expect(bus.sends).toHaveLength(2);
+    });
+});
+
+/**
+ * A tier-0 host through the REAL producer: `HomeService.buildMine` over a
+ * campsite save, a story cast and nobody signed in, served by the real host
+ * tick. Only the save, the cast, the residents and the party are stand-ins.
+ */
+function makeCampsitePeer(id: string, bus: Bus) {
+    const session = new FakeSession(id, bus);
+    const cast = { hero: 'Pikachu' as string | null };
+    const save = {
+        // Private on purpose: visibility gates the server copy, not a party
+        // visitor on the doorstep (`serveVisitors`).
+        getHome: vi.fn(async () => ({ id: 'main', tier: 0, terrain: 'cavestop', house: 'house', visibility: 'private', updatedAt: '' })),
+        getProfile: vi.fn(async () => ({ teamName: 'Camp Team', rankPoints: 0 })),
+        // Today's leader is on another starter line: the tent must not follow it.
+        getLeader: vi.fn(async () => ({ species: 'Squirtle' })),
+        updateHome: vi.fn(),
+    };
+    const injector = Injector.create({
+        providers: [
+            { provide: PartySessionService, useValue: session },
+            { provide: PmdAuthService, useValue: { accountVersion: 0, isSignedIn: () => false, getValidAccessToken: async () => null } },
+            { provide: SaveService, useValue: save },
+            { provide: HomeResidentsService, useValue: { residents: async () => [{ species: 'Pichu', shiny: true }] } },
+            {
+                provide: StoryStateService,
+                useValue: {
+                    cast: async () => cast.hero
+                        ? { original: { hero: { species: cast.hero }, partner: { species: 'Eevee' } }, current: { hero: { species: 'Eevee' } } }
+                        : null,
+                },
+            },
+            { provide: HomeService, useClass: HomeService, deps: [] },
+            { provide: HomeVisitStore, useClass: HomeVisitStore, deps: [] },
+        ],
+    });
+    return { id, session, save, cast, store: injector.get(HomeVisitStore) };
+}
+
+describe('visiting a tier-0 campsite (doc 22 §3.3, the canonical tent)', () => {
+    let bus: Bus;
+    let host: ReturnType<typeof makeCampsitePeer>;
+    let visitor: Peer;
+    let fetchSpy: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        bus = new Bus();
+        host = makeCampsitePeer('host', bus);
+        visitor = makePeer('visitor', bus);
+        visitor.session.onHomeSnap = (payload, from) =>
+            (visitor.store as unknown as { receiveSnap(p: unknown, f: string): void }).receiveSnap(payload, from);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('a signed-out host sends its starter tent on its own ground, with no request', async () => {
+        const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+        await hostTick(host);
+        const state = await visit;
+
+        expect(bus.sends).toHaveLength(1);
+        expect(bus.sends[0]).toMatchObject({ from: host.id, to: visitor.id });
+        expect(state.status).toBe('ready');
+        expect(state.snapshot).toMatchObject({
+            tier: 0, terrain: 'cavestop', house: 'tent_pikachu', teamName: 'Camp Team', leaderSpecies: 'Squirtle',
+            residents: [{ species: 'Pichu', shiny: true }],
+        });
+        expect(JSON.parse(JSON.stringify(state.snapshot!.rooms))).toEqual([tentRoom()]);
+        expect(fetchSpy).not.toHaveBeenCalled();
+        // The visitor's own house was never built: nothing of theirs is drawn.
+        expect(visitor.homes.buildCount).toBe(0);
+    });
+
+    it('re-sends the tent when the host\'s hero evolves, and stands the plain tent for an absent cast', async () => {
+        const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+        await hostTick(host);
+        await visit;
+        host.cast.hero = 'Charizard';
+        await hostTick(host);
+        expect(visitor.store.snapshot()!.house).toBe('tent_charmander');
+        host.cast.hero = null;
+        await hostTick(host);
+        expect(visitor.store.snapshot()!.house).toBe('tent');
+        expect(bus.sends).toHaveLength(3);
+    });
+
+    it('the visitor only renders: read-only, and nothing reaches the host\'s save', async () => {
+        const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+        await hostTick(host);
+        await visit;
+        expect(visitor.store.readOnly()).toBe(true);
+        visitor.store.snapshot()!.rooms[0].placed.push({
+            instanceId: 'hostile-1', furnitureId: 'chest', x: 1, y: 1, rot: 0, layer: 'object',
+        });
+        expect(host.save.updateHome).not.toHaveBeenCalled();
+        expect((visitor.store as unknown as Record<string, unknown>)['save']).toBeUndefined();
+        await hostTick(host);
+        expect(bus.sends).toHaveLength(1); // the host's tent is unchanged
+    });
+
+    it('an ended visit drops a tent that arrives late', async () => {
+        vi.useFakeTimers();
+        try {
+            const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+            // The host builds and sends for the visitor it saw, and the tent is
+            // still on the wire when the visitor goes home.
+            const receive = visitor.session.onHomeSnap!;
+            visitor.session.onHomeSnap = undefined;
+            await hostTick(host);
+            expect(bus.sends).toHaveLength(1);
+            visitor.store.end();
+            receive(JSON.parse(JSON.stringify(bus.sends[0].body)), host.id);
+            expect(visitor.store.visit()).toBeNull();
+            expect(visitor.store.snapshot()).toBeNull();
+            await vi.advanceTimersByTimeAsync(BALANCE.homeVisitSnapTimeoutMs + 10);
+            await visit;
+            expect(visitor.store.visit()).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('the host leaving ends the tent visit', async () => {
+        const visit = visitor.store.begin({ kind: 'live', peerId: host.id, teamName: 'Camp Team' });
+        await hostTick(host);
+        await visit;
+        host.session.drop();
+        expect(visitor.store.checkHostStillPresent()).toBe(false);
+        expect(visitor.store.visit()!.status).toBe('gone');
     });
 });
 

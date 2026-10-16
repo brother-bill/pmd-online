@@ -85,6 +85,15 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
  */
 export const FRIEND_PLOT_LOT = { w: 9, h: 9 } as const;
 
+/**
+ * The road's sign picture — the visiting signpost and each slot's — as the
+ * plot scene and the 3D lot view both stand it: a 40² frame whose posts
+ * meet their painted shadow on `feetRow` (read off the sheet: the art fills
+ * rows 0–30 and the shadow's middle is 28), so that row, not the frame's
+ * empty bottom, stands on the ground.
+ */
+export const PLOT_SIGN_ART = { image: 'objects/Sign.None.png', w: 40, h: 40, feetRow: 28 } as const;
+
 /** A slot's walk-up key on the plot scene. */
 export type FriendPlotKey = `plot-${number}`;
 

@@ -226,22 +226,42 @@ function groundRect(grid: WorldGrid, rect: YardRect): Home3dGroundRect {
  *  - `ground`: the camp painting's cut, where `cut.at` puts it, or null;
  *  - `bands`: the margin's four bands, which the view dims — the open plot;
  *  - `house`: the structure's facade, its bottom edge on the door point, as
- *    the plot stands its sprite; null without one.
+ *    the plot stands its sprite; null without one;
+ *  - `sign`: a friend-plot slot's sign (doc 22 §6.4), feet on its point,
+ *    the same way; absent everywhere but a slot's view.
  */
 export interface Home3dYardShell {
     readonly pane: Home3dGroundRect;
     readonly ground: Home3dGroundRect | null;
     readonly bands: readonly Home3dGroundRect[];
-    readonly house: { readonly x: number; readonly z: number; readonly w: number; readonly h: number } | null;
+    readonly house: Home3dUpright | null;
+    readonly sign?: Home3dUpright | null;
+}
+
+/** Something standing upright on the ground: its bottom-centre (x, z) and its size, world units. */
+export interface Home3dUpright {
+    readonly x: number;
+    readonly z: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+/** A picture standing on a point of the yard: its display size and its feet, in the yard's own px. */
+export interface Home3dYardStanding {
+    readonly w: number;
+    readonly h: number;
+    readonly at: { readonly x: number; readonly y: number };
 }
 
 export function home3dYardShell(
     room: Pick<RoomLayout, 'w' | 'h'>,
     cut: YardGroundCut | null,
     house: { readonly w: number; readonly h: number; readonly door: { readonly x: number; readonly y: number } } | null,
+    sign: Home3dYardStanding | null = null,
 ): Home3dYardShell {
     const grid = homeGrid(room);
     const door = house ? ground(grid, house.door.x, house.door.y) : null;
+    const signAt = sign ? ground(grid, sign.at.x, sign.at.y) : null;
     return {
         pane: groundRect(grid, yardPaneRect(room)),
         ground: cut ? groundRect(grid, { x: cut.at.x, y: cut.at.y, w: cut.region.w, h: cut.region.h }) : null,
@@ -249,7 +269,20 @@ export function home3dYardShell(
         house: house && door
             ? { x: door.x, z: door.z, w: house.w * HOME_3D_WORLD_PER_PX, h: house.h * HOME_3D_WORLD_PER_PX }
             : null,
+        ...(sign && signAt
+            ? { sign: { x: signAt.x, z: signAt.z, w: sign.w * HOME_3D_WORLD_PER_PX, h: sign.h * HOME_3D_WORLD_PER_PX } }
+            : {}),
     };
+}
+
+/**
+ * Where a friend-plot slot's sign stands in its view, yard px (`HOME_3D.lotSign`):
+ * in the front margin, on a column clamped into the lot.
+ */
+export function home3dLotSignPoint(room: Pick<RoomLayout, 'w' | 'h'>): { x: number; y: number } {
+    const { column, rowsBelow } = HOME_3D.lotSign;
+    const x = Math.min(Math.max(0, column), Math.max(0, room.w - 1));
+    return { x: (x + 0.5) * CELL_PX, y: (room.h + rowsBelow) * CELL_PX };
 }
 
 function base(def: FurnitureDef, item: PlacedItem, box: ReturnType<typeof propDrawBox>): Home3dPieceBase {

@@ -136,6 +136,13 @@ export const HOME_3D = {
         outdoorSampleMs: 1_000,
     },
     yardDecalLift: { ground: 0.0005, veil: 0.001 },
+    /**
+     * A friend-plot slot's sign in its 3D view (doc 22 §6.4): feet in the
+     * lot's front margin, `rowsBelow` cells under its last row — off every
+     * cell a piece or the walker can take — centred on `column`, left of
+     * the door's centre path so it never stands in front of the way out.
+     */
+    lotSign: { column: 1, rowsBelow: 0.5 },
     /** Colours where the art has not arrived (or never will). */
     fallback: { floor: 0xd9b06a, wall: 0x6b5a48, background: 0x0a0c14 },
     maxDevicePixelRatio: 2,
