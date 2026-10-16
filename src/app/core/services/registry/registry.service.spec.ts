@@ -1,14 +1,15 @@
-import { attestationBytes, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
+import { attestationBytes, fromBase64, toBase64, type AttestationPayload, type RegisteredPokemon } from '@singularity/pmd-contracts';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
-import { MarketService } from '../market/market.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { REGISTRY } from '../../../shared/config/balance.config';
 import { FakeCollection } from '../database/database.testing';
+import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
+import { SavePushedEvents } from '../sync/save-pushed';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
@@ -130,7 +131,10 @@ function fakeRegister() {
     };
 }
 
-function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean; attestationKey?: string } = {}) {
+function setup(roster: PmdRosterEntry[], opts: {
+    signedIn?: boolean; attestationKey?: string; deviceKeys?: MemoryDeviceKeyBackend;
+} = {}) {
+    const deviceKeys = opts.deviceKeys ?? new MemoryDeviceKeyBackend();
     const collections = {
         pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
             'id',
@@ -157,6 +161,7 @@ function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean; attestation
     TestBed.configureTestingModule({
         providers: [
             { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: opts.attestationKey ?? '' },
+            { provide: DEVICE_KEY_BACKEND, useValue: deviceKeys },
             {
                 provide: DatabaseService,
                 useValue: database,
@@ -170,22 +175,57 @@ function setup(roster: PmdRosterEntry[], opts: { signedIn?: boolean; attestation
     return {
         registry: TestBed.inject(RegistryService),
         save: TestBed.inject(SaveService),
-        collections, database,
+        collections, database, deviceKeys,
         changeAccount: (id: number | null) => { version.update(n => n + 1); user.set(id === null ? null : { id }); },
     };
 }
 
 
-async function signedProof(user = 42, expiresIn = 60_000) {
+/** A device key already in the store, as a returning player's would be. */
+async function seededDeviceKey(deviceKeys: MemoryDeviceKeyBackend, userId: number) {
+    const pair = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
+    const publicKey = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    return deviceKeys.putIfAbsent({ userId, publicKey, privateKey: pair.privateKey });
+}
+
+/** The register's signer: an ephemeral key, never the shipped one. */
+async function registerSigner() {
     const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
     const key = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    const sign = async (payload: AttestationPayload) => {
+        const bytes = attestationBytes(payload);
+        return { payload: toBase64(bytes),
+            sig: toBase64(new Uint8Array(await crypto.subtle.sign('Ed25519', pair.privateKey, bytes))) };
+    };
+    return { key, sign };
+}
+
+/**
+ * A signed attestation for `user`. By default its `holder` is a device key
+ * seeded into `deviceKeys` — pass that to `setup` and the proof is ours.
+ * `holder: false` is the legacy GET's shape; a string names another key.
+ */
+async function signedProof(user = 42, expiresIn = 60_000, opts: { holder?: false | string } = {}) {
+    const signer = await registerSigner();
+    const deviceKeys = new MemoryDeviceKeyBackend();
+    const device = await seededDeviceKey(deviceKeys, user);
+    const holderKey = opts.holder === undefined ? device.publicKey : opts.holder;
     const payload: AttestationPayload = {
         user, teamName: 'Owned team', rankTier: 1, issuedAt: new Date().toISOString(),
         expiresAt: new Date(Date.now() + expiresIn).toISOString(), pokemon: [],
+        ...(holderKey ? { holder: { alg: 'Ed25519' as const, key: holderKey } } : {}),
     };
-    const bytes = attestationBytes(payload);
-    return { key, payload, response: { payload: toBase64(bytes),
-        sig: toBase64(new Uint8Array(await crypto.subtle.sign('Ed25519', pair.privateKey, bytes))) } };
+    return { key: signer.key, payload, response: await signer.sign(payload), deviceKeys, device, signer };
+}
+
+/** `fetch` answering the holder-key POST with `body`, recording what was sent. */
+function attestationFetch(body: (holderKey: string) => unknown | Promise<unknown>) {
+    return vi.fn(async (url: string, init?: RequestInit) => {
+        expect(String(url)).toMatch(/\/pmd\/registry\/attestation$/);
+        expect(init?.method).toBe('POST');
+        const { holderKey } = JSON.parse(String(init?.body)) as { holderKey: string };
+        return new Response(JSON.stringify(await body(holderKey)));
+    });
 }
 
 function deferred<T>() {
@@ -727,51 +767,52 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
     });
 
     it('caches exact Ed25519 bytes, returns the signed roster, and survives outage without progression writes', async () => {
-        const pair = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
-        const attestationKey = toBase64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
-        const body: AttestationPayload = {
+        const signer = await registerSigner();
+        const body = (holderKey: string): AttestationPayload => ({
             user: 42, teamName: 'Server Team', rankTier: 2,
             issuedAt: new Date().toISOString(),
             expiresAt: new Date(Date.now() + 60_000).toISOString(),
             pokemon: [{ id: 'server-id', species: 'Eevee', dexNo: 133, shiny: true,
                 mirrorHash: 'hash', level: 50, moves: ['Tackle'] }],
-        };
-        const sign = async (value: AttestationPayload) => {
-            const bytes = attestationBytes(value);
-            return { payload: toBase64(bytes), sig: toBase64(new Uint8Array(
-                await crypto.subtle.sign('Ed25519', pair.privateKey, bytes),
-            )) };
-        };
-        const response = await sign(body);
-        const fetchMock = vi.fn(async () => new Response(JSON.stringify(response)));
+            holder: { alg: 'Ed25519', key: holderKey },
+        });
+        let signed: { payload: AttestationPayload; response: { payload: string; sig: string } } | null = null;
+        const fetchMock = attestationFetch(async holderKey => {
+            const payload = body(holderKey);
+            signed = { payload, response: await signer.sign(payload) };
+            return signed.response;
+        });
         vi.stubGlobal('fetch', fetchMock);
-        const { registry, save, collections } = setup([entry({ registered: true })], { attestationKey });
+        const { registry, save, collections, deviceKeys } = setup([entry({ registered: true })], { attestationKey: signer.key });
         const beforeRoster = structuredClone(collections.pmdRoster.rows);
         const beforeProfile = structuredClone(collections.pmdProfile.rows);
         // Old object caches are save-compatible but cannot prove any roster.
         await save.updateTownRecords({ attestation: {
             payload: { playerId: '42', registeredCount: 999 }, sig: 'old',
-        } as unknown as typeof response });
-        expect(await registry.refreshAttestation()).toEqual(response);
-        expect(registry.attestationPayload()).toEqual(body);
+        } as unknown as { payload: string; sig: string } });
+        const first = await registry.refreshAttestation();
+        const { payload, response } = signed!;
+        expect(first).toEqual(response);
+        // The POST carried this device's key, and the key stayed in the store.
+        expect(payload.holder?.key).toBe(deviceKeys.records.get(42)?.publicKey);
+        expect(deviceKeys.records.get(42)?.privateKey.extractable).toBe(false);
+        expect(registry.attestationPayload()).toEqual(payload);
         expect((await save.getTownRecords()).attestation).toEqual(response);
-        expect(await registry.checkPeerAttestation(response.payload, response.sig)).toEqual({ ok: true, payload: body });
-        expect(await registry.verifyPeerAttestation({ ...body, registeredCount: 999 }, response.sig)).toBe(false);
+        expect(await registry.checkPeerAttestation(response.payload, response.sig)).toEqual({ ok: true, payload });
+        expect(await registry.verifyPeerAttestation({ ...payload, registeredCount: 999 }, response.sig)).toBe(false);
         fetchMock.mockRejectedValue(new TypeError('offline'));
-        TestBed.inject(PmdReadService).invalidate();
         expect(await registry.refreshAttestation()).toEqual(response);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         // A forged expired payload must fail signature checking before expiry.
-        const expired = { ...body, expiresAt: new Date(Date.now() - 1).toISOString() };
+        const expired = { ...payload, expiresAt: new Date(Date.now() - 1).toISOString() };
         expect(await registry.checkPeerAttestation(toBase64(attestationBytes(expired)), response.sig))
             .toEqual({ ok: false, reason: 'bad-signature' });
-        await save.updateTownRecords({ attestation: await sign(expired) });
+        await save.updateTownRecords({ attestation: await signer.sign(expired) });
         expect(await registry.refreshAttestation()).toBeNull();
         expect(registry.attestationRejection()).toBe('malformed');
         expect(registry.hasAttestation()).toBe(false);
         expect(registry.attestationPayload()).toBeNull();
         expect(fetchMock).toHaveBeenCalledTimes(2);
-        TestBed.inject(PmdReadService).invalidate();
         await registry.refreshAttestation();
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(collections.pmdRoster.rows).toEqual(beforeRoster);
@@ -781,17 +822,30 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
         expect(collections.pmdMissions.rows).toEqual([]);
     });
 
-    it('shares attestation reads and respects the Post cooldown on hub re-entry', async () => {
+    it('shares one in-flight POST and honours a 429 Retry-After on hub re-entry', async () => {
         const { registry } = setup([]);
-        const fetchMock = vi.fn().mockImplementation(async () => new Response('', { status: 429 }));
+        const fetchMock = vi.fn().mockImplementation(async () =>
+            new Response('', { status: 429, headers: { 'Retry-After': '120' } }));
         vi.stubGlobal('fetch', fetchMock);
         await Promise.all([registry.refreshAttestation(), registry.refreshAttestation()]);
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        const market = TestBed.inject(MarketService);
-        expect((await market.vault()).source).toBe('local');
         await registry.refreshAttestation();
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(registry.hasAttestation()).toBe(false);
+        expect(registry.failure()).toEqual({ key: 'story.register.sync.http_error', status: 429 });
+    });
+
+    it('treats a 404 (holder-key route not deployed) as no attestation, and does not fall back to the GET', async () => {
+        const { registry } = setup([], { attestationKey: (await registerSigner()).key });
+        const fetchMock = vi.fn(async () => new Response('', { status: 404 }));
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+        expect(registry.failure()).toEqual({ key: 'story.register.sync.http_error', status: 404 });
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-attestation' });
+        // Not re-asked on every walk into the square.
+        await registry.refreshAttestation();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it('does not re-ask on every hub entry once an answer failed to verify', async () => {
@@ -1074,7 +1128,7 @@ describe('self attestation ownership', () => {
 
     it.each([null, 99])('rejects a genuine cached proof when the local account is %s', async id => {
         const proof = await signedProof();
-        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         changeAccount(id);
         vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
@@ -1086,7 +1140,7 @@ describe('self attestation ownership', () => {
 
     it('clears an adopted proof on sign-out without another refresh', async () => {
         const proof = await signedProof();
-        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         await registry.refreshAttestation();
         expect(registry.hasAttestation()).toBe(true);
@@ -1101,7 +1155,7 @@ describe('self attestation ownership', () => {
 
     it('expires a published proof without another HTTP request', async () => {
         const proof = await signedProof(42, 1000);
-        const { registry, save } = setup([], { attestationKey: proof.key });
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         vi.useFakeTimers();
         await registry.refreshAttestation();
@@ -1113,13 +1167,14 @@ describe('self attestation ownership', () => {
 
     it('does not adopt old HTTP completion or let its finally clear the new account request', async () => {
         const proof = await signedProof();
-        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         const old = deferred<unknown>();
         const next = deferred<unknown>();
         const started = deferred<void>();
-        const read = vi.spyOn(TestBed.inject(PmdReadService), 'read')
-            .mockImplementationOnce(async (_path, parse) => { started.resolve(); return { source: 'server', data: parse(await old.promise) }; })
-            .mockImplementationOnce(async (_path, parse) => ({ source: 'server', data: parse(await next.promise) }));
+        const read = vi.fn()
+            .mockImplementationOnce(async () => { started.resolve(); return new Response(JSON.stringify(await old.promise)); })
+            .mockImplementationOnce(async () => new Response(JSON.stringify(await next.promise)));
+        vi.stubGlobal('fetch', read);
         const first = registry.refreshAttestation();
         await started.promise;
         changeAccount(99);
@@ -1136,12 +1191,12 @@ describe('self attestation ownership', () => {
 
     it('does not cache verified old work in a replacement save while its mutation is queued', async () => {
         const proof = await signedProof();
-        const { registry, save, collections } = setup([], { attestationKey: proof.key });
+        const { registry, save, collections } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         const db = TestBed.inject(DatabaseService);
         const response = deferred<unknown>(); const reading = deferred<void>();
-        vi.spyOn(TestBed.inject(PmdReadService), 'read').mockImplementation(async (_path, parse) => {
-            reading.resolve(); return { source: 'server', data: parse(await response.promise) };
-        });
+        vi.stubGlobal('fetch', vi.fn(async () => {
+            reading.resolve(); return new Response(JSON.stringify(await response.promise));
+        }));
         const pending = registry.refreshAttestation(); await reading.promise;
         const held = deferred<void>(); const started = deferred<void>();
         const blocker = db.withSaveMutation(db.saveGeneration, () => true, async () => {
@@ -1163,7 +1218,7 @@ describe('self attestation ownership', () => {
 
     it('discards verification that finishes after an account switch', async () => {
         const proof = await signedProof();
-        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         const held = deferred<void>(); const entered = deferred<void>();
         const verify = crypto.subtle.verify.bind(crypto.subtle);
@@ -1179,7 +1234,7 @@ describe('self attestation ownership', () => {
 
     it('rejects a cache lookup held across account change and leaves replacement state alone', async () => {
         const proof = await signedProof();
-        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key });
+        const { registry, save, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         const records = await save.getTownRecords(); const held = deferred<typeof records>();
         vi.spyOn(save, 'getTownRecords').mockReturnValueOnce(held.promise);
@@ -1191,10 +1246,10 @@ describe('self attestation ownership', () => {
 
     it('waits for already-started persistence before replacing the save and never publishes its late proof', async () => {
         const proof = await signedProof();
-        const { registry, save, collections } = setup([], { attestationKey: proof.key });
+        const { registry, save, collections } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         const db = TestBed.inject(DatabaseService);
         await save.getTownRecords();
-        vi.spyOn(TestBed.inject(PmdReadService), 'read').mockImplementation(async (_path, parse) => ({ source: 'server', data: parse(proof.response) }));
+        vi.stubGlobal('fetch', attestationFetch(() => proof.response));
         const held = deferred<void>(); const entered = deferred<void>();
         const upsert = collections.pmdTownRecords.upsert.bind(collections.pmdTownRecords);
         vi.spyOn(collections.pmdTownRecords, 'upsert').mockImplementationOnce(async value => {
@@ -1214,7 +1269,7 @@ describe('self attestation ownership', () => {
 
     it('owns its expiry callback and clears it on service destruction', async () => {
         const proof = await signedProof();
-        const { registry, save } = setup([], { attestationKey: proof.key });
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         vi.useFakeTimers(); await registry.refreshAttestation();
         expect(vi.getTimerCount()).toBeGreaterThan(0);
@@ -1226,7 +1281,7 @@ describe('self attestation ownership', () => {
 
     it('reads no published proof after save replacement even without an auth signal change', async () => {
         const proof = await signedProof();
-        const { registry, save } = setup([], { attestationKey: proof.key });
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         await registry.refreshAttestation();
         const consumer = computed(() => ({ receipt: registry.attestation(),
@@ -1244,7 +1299,7 @@ describe('self attestation ownership', () => {
 
     it('queues a new generation cache lookup after held replacement rather than reading its old save', async () => {
         const proof = await signedProof();
-        const { registry, save, collections } = setup([], { attestationKey: proof.key });
+        const { registry, save, collections } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         const held = deferred<void>(); const entered = deferred<void>();
         const replacement = TestBed.inject(DatabaseService).replaceSave(async () => {
@@ -1254,7 +1309,7 @@ describe('self attestation ownership', () => {
         });
         await entered.promise;
         const lookup = vi.spyOn(save, 'getTownRecords');
-        vi.spyOn(TestBed.inject(PmdReadService), 'read').mockImplementation(async () => ({ source: 'local', data: null }));
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
         const pending = registry.refreshAttestation();
         expect(lookup).not.toHaveBeenCalled();
         expect(registry.hasAttestation()).toBe(false);
@@ -1266,7 +1321,7 @@ describe('self attestation ownership', () => {
 
     it('invalidates an external proof consumer immediately even when replacement later fails', async () => {
         const proof = await signedProof();
-        const { registry, save } = setup([], { attestationKey: proof.key });
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
         await save.updateTownRecords({ attestation: proof.response });
         await registry.refreshAttestation();
         const consumer = computed(() => registry.hasAttestation());
@@ -1280,4 +1335,196 @@ describe('self attestation ownership', () => {
         expect(consumer()).toBe(false);
     });
 
+});
+
+describe('RegistryService — device key and holder-bound attestation (doc 62 §10.6 lane 3)', () => {
+    afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); TestBed.resetTestingModule(); });
+    /** Move the wall clock only — `new Date()` too, which the verifier reads. */
+    const clockAt = (ms: number) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(ms); };
+
+    it('mints one non-extractable key, POSTs it, and hands out a signer that verifies under holder.key', async () => {
+        const signer = await registerSigner();
+        const fetchMock = attestationFetch(holderKey => signer.sign({
+            user: 42, teamName: 'Team', rankTier: 1, issuedAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 60_000).toISOString(), pokemon: [],
+            holder: { alg: 'Ed25519', key: holderKey },
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+        const { registry, deviceKeys } = setup([], { attestationKey: signer.key });
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-key' });
+        await registry.refreshAttestation();
+        const stored = deviceKeys.records.get(42)!;
+        expect(stored.privateKey.extractable).toBe(false);
+        await expect(crypto.subtle.exportKey('pkcs8', stored.privateKey)).rejects.toThrow();
+
+        const material = await registry.sealMaterial();
+        if (!material.ok) throw new Error(material.reason);
+        expect(material.devicePublicKey).toBe(stored.publicKey);
+        expect(material.payload.holder).toEqual({ alg: 'Ed25519', key: stored.publicKey });
+        expect(material.response).toEqual(registry.attestation());
+        expect(Object.values(material as Record<string, unknown>)).not.toContain(stored.privateKey);
+        const bytes = new TextEncoder().encode('pmd-dojo-seat/1');
+        const sig = await material.sign(bytes);
+        const holder = await crypto.subtle.importKey('raw', fromBase64(material.payload.holder!.key),
+            { name: 'Ed25519' }, false, ['verify']);
+        expect(await crypto.subtle.verify({ name: 'Ed25519' }, holder, sig, bytes)).toBe(true);
+    });
+
+    it('drops the key and the attestation on an account swap', async () => {
+        const proof = await signedProof();
+        const { registry, save, deviceKeys, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+        await registry.refreshAttestation();
+        expect(registry.hasAttestation()).toBe(true);
+        const material = await registry.sealMaterial();
+        expect(material.ok).toBe(true);
+
+        changeAccount(99);
+        TestBed.tick();
+        expect(registry.hasAttestation()).toBe(false);
+        await vi.waitFor(() => expect(deviceKeys.records.has(42)).toBe(false));
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-key' });
+        // A signer handed out before the swap no longer signs.
+        if (material.ok) await expect(material.sign(new Uint8Array(4))).rejects.toThrow();
+        // The new account gets its own key; 42's cached proof is not its own.
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(deviceKeys.records.get(99)?.publicKey).not.toBe(proof.device.publicKey);
+        expect(registry.attestationPayload()).toBeNull();
+    });
+
+    it('keeps the key through a signed-out (or still-restoring) session', async () => {
+        const proof = await signedProof();
+        const { registry, deviceKeys, changeAccount } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        TestBed.tick();
+        changeAccount(null);
+        TestBed.tick();
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'signed-out' });
+        changeAccount(42);
+        TestBed.tick();
+        await Promise.resolve();
+        expect(deviceKeys.records.get(42)).toBe(proof.device);
+    });
+
+    it('reuses the offline cache while it is unexpired, and only then', async () => {
+        const proof = await signedProof(42, 1000);
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        const fetchMock = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await registry.refreshAttestation()).toEqual(proof.response);
+        expect(await registry.refreshAttestation()).toEqual(proof.response);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect((await registry.sealMaterial()).ok).toBe(true);
+
+        clockAt(Date.parse(proof.payload.expiresAt) + 1);
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(registry.hasAttestation()).toBe(false);
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'no-attestation' });
+    });
+
+    it('refuses the cached attestation once the key store has been cleared', async () => {
+        const proof = await signedProof();
+        const { registry, save, deviceKeys } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        deviceKeys.records.clear();
+        const fetchMock = vi.fn(async () => { throw new TypeError('Failed to fetch'); });
+        vi.stubGlobal('fetch', fetchMock);
+
+        expect(await registry.refreshAttestation()).toBeNull();
+        // A fresh key was minted and asked for; the old holder is not it.
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(deviceKeys.records.get(42)?.publicKey).not.toBe(proof.device.publicKey);
+        expect(registry.hasAttestation()).toBe(false);
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'holder-mismatch' });
+    });
+
+    it('refuses a legacy payload (no holder) for sealing, from the cache and from the network', async () => {
+        const proof = await signedProof(42, 60_000, { holder: false });
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        // The server answering with the GET's shape is no better.
+        const fetchMock = vi.fn(async () => new Response(JSON.stringify(proof.response)));
+        vi.stubGlobal('fetch', fetchMock);
+
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(registry.attestationRejection()).toBeNull();
+        expect(registry.hasAttestation()).toBe(false);
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'legacy-attestation' });
+        // ...and the peer half still verifies it: the signature is genuine.
+        expect((await registry.checkPeerAttestation(proof.response.payload, proof.response.sig)).ok).toBe(true);
+    });
+
+    it('refuses an attestation whose holder is another device, and re-fetches for ours when online', async () => {
+        const foreign = await signedProof();
+        const proof = await signedProof(42, 60_000, { holder: foreign.device.publicKey });
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        const fetchMock = attestationFetch(holderKey => proof.signer.sign({ ...proof.payload,
+            expiresAt: new Date(Date.now() + 60_000).toISOString(), holder: { alg: 'Ed25519', key: holderKey } }));
+        vi.stubGlobal('fetch', fetchMock.mockImplementationOnce(async () => new Response(JSON.stringify(proof.response))));
+
+        expect(await registry.refreshAttestation()).toBeNull();
+        expect(await registry.sealMaterial()).toEqual({ ok: false, reason: 'holder-mismatch' });
+        expect(registry.hasAttestation()).toBe(false);
+
+        // Online again, past the cooldown: ours arrives and replaces it.
+        clockAt(Date.now() + REGISTRY.attestationRetryMs + 1);
+        const ours = await registry.refreshAttestation();
+        expect(ours).not.toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        const material = await registry.sealMaterial();
+        expect(material.ok && material.payload.holder?.key).toBe(proof.device.publicKey);
+        expect((await save.getTownRecords()).attestation).toEqual(ours);
+    });
+
+    it('refreshes after a save push, and serves the cache if the refresh does not land', async () => {
+        const proof = await signedProof();
+        const { registry, save } = setup([], { attestationKey: proof.key, deviceKeys: proof.deviceKeys });
+        await save.updateTownRecords({ attestation: proof.response });
+        let mirror = 'before';
+        const fetchMock = attestationFetch(holderKey => proof.signer.sign({ ...proof.payload,
+            pokemon: [{ id: 'p', species: 'Eevee', dexNo: 133, shiny: false, mirrorHash: mirror, level: 5, moves: [] }],
+            holder: { alg: 'Ed25519', key: holderKey } }));
+        vi.stubGlobal('fetch', fetchMock);
+        expect(await registry.refreshAttestation()).toEqual(proof.response);
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        mirror = 'after-push';
+        TestBed.inject(SavePushedEvents).emit();
+        await vi.waitFor(() => expect(registry.attestationPayload()?.pokemon[0]?.mirrorHash).toBe('after-push'));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        // Fresh now, so the next hub entry is a cache hit again.
+        await registry.refreshAttestation();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        // A burst of pushes (dialogs push directly) costs one request.
+        const events = TestBed.inject(SavePushedEvents);
+        events.emit(); events.emit(); events.emit();
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        // It was asked after the whole burst, so it is fresh for all three.
+        await registry.refreshAttestation();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+
+        // A push whose refresh cannot reach the server keeps the valid one.
+        fetchMock.mockRejectedValue(new TypeError('offline'));
+        TestBed.inject(SavePushedEvents).emit();
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+        await registry.refreshAttestation();
+        expect(registry.attestationPayload()?.pokemon[0]?.mirrorHash).toBe('after-push');
+    });
+
+    it('stops listening for pushes once destroyed', async () => {
+        const { registry } = setup([]);
+        const refresh = vi.spyOn(registry, 'refreshAttestation');
+        const events = TestBed.inject(SavePushedEvents);
+        TestBed.resetTestingModule();
+        events.emit();
+        await Promise.resolve();
+        expect(refresh).not.toHaveBeenCalled();
+    });
 });

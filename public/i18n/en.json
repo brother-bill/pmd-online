@@ -4276,6 +4276,8 @@
                     "zoom-in": "Zoom in",
                     "zoom-out": "Zoom out"
                 },
+                "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
+                "lot-sold": "Sold",
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
                 "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact and {{view}} to return to 2D.",
                 "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control."

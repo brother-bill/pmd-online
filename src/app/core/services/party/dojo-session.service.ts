@@ -3,6 +3,7 @@ import { SparBettingService } from './spar-betting.service';
 import { PartySessionService } from './party-session.service';
 import { ServerClock } from '../clock/server-clock.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { SparLobbyLinks } from './spar-lobby-link';
 import type { SparLinkStamp, SparLobbyMessage, SparUndelivered } from './spar-lobby-link';
 import type { DojoRuleset } from '../../../shared/lib/multiplayer/dojo-ruleset';
@@ -37,6 +38,15 @@ const SPAR_LOBBY_SWEEP_MS = 500;
 
 /** The widest seat list any mode allows (FFA). The lobby host caps takes here. */
 const SPAR_MAX_SEATS = seatRangeForMode('ffa').max;
+
+/**
+ * How a start that already spent its ticket is called off (`abortStart`):
+ * - `unacked` — sent, and a seat never acknowledged it or left first: tell
+ *   the party to stand down;
+ * - `left` — sent, and then WE left the party: there is nobody left to tell;
+ * - `unsent` — spent, but nothing was sent: only the ticket comes back.
+ */
+type StartAbort = 'unacked' | 'left' | 'unsent';
 
 /** A start the opener sent and the seats have not all acknowledged yet. */
 interface StartInFlight {
@@ -93,6 +103,7 @@ export class DojoSessionService {
     private readonly session = inject(PartySessionService);
     private readonly records = inject(TownRecordsService);
     private readonly clock = inject(ServerClock);
+    private readonly crashReports = inject(CrashReportService);
 
     private readonly _ruleset = signal<DojoRuleset>(DOJO_DEFAULT_RULESET);
     /** Seated peer ids in seat order — the lobby host's list. Seat 0 opens. */
@@ -132,6 +143,11 @@ export class DojoSessionService {
      */
     private disposed = false;
     private inFlight: StartInFlight | null = null;
+    /**
+     * Bumped every time we leave the party, so a start whose spend was still
+     * awaiting when we left can tell, once it resolves, that its lobby is gone.
+     */
+    private partyGeneration = 0;
     /** Seeds of starts we received, so an abort for one we never saw is ignored. */
     private readonly heardStarts = new Set<number>();
     /**
@@ -295,8 +311,10 @@ export class DojoSessionService {
      * spend, so a match can never exist that a ticket did not pay for. The
      * ticket comes off the dojo's one balance — the same tickets the training
      * mazes mint — so sparring and the mazes finally share a pool instead of
-     * sharing a constant. If a seat then never acknowledges the start, the
-     * spend is credited back (`abortStart`).
+     * sharing a constant. Every failure after a successful spend credits it
+     * back through `abortStart`: a betting lock that comes back null, leaving
+     * the party while the spend was still awaiting (nothing is sent then), a
+     * seat that never acknowledges the start, and leaving with it in flight.
      * `seed` comes from the caller (the hub passes the run seed it already
      * rolled) so this stays free of ambient randomness.
      */
@@ -306,10 +324,16 @@ export class DojoSessionService {
         if (this.blockReason() !== null || this.inFlight !== null) return null;
         this.starting = true;
         const pool = this.betting.active() ? this.betting.pool() : null;
+        const generation = this.partyGeneration;
+        /** A ticket came off the ledger and no `dojoStart` has gone out for it yet. */
+        let unsent = false;
         try {
             const { record, spent } = await this.records.spendDojoTickets();
             this._tickets.set(record);
             if (!spent) return null;
+            unsent = true;
+            // We left the party while the spend was awaiting: these seats are gone.
+            if (this.partyGeneration !== generation) return null;
             const bettingPoolId = pool ? this.betting.lock(this._seats(), this._ruleset()) : null;
             if (pool && !bettingPoolId) return null;
             const payload: DojoStartPayload = {
@@ -326,11 +350,13 @@ export class DojoSessionService {
                 if (seq !== null && payload.seats.includes(peer.peerId)) awaiting.set(peer.peerId, seq);
             }
             this.inFlight = awaiting.size > 0 ? { payload, awaiting } : null;
+            unsent = false;
             this._aborted.set(null);
             this._pending.set(payload);
             return payload;
         } finally {
             this.starting = false;
+            if (unsent) this.abortStart('unsent');
         }
     }
 
@@ -516,9 +542,11 @@ export class DojoSessionService {
     }
 
     private leftParty(): void {
+        this.partyGeneration++;
         this.links.reset();
         this.stopSweep();
-        this.inFlight = null;
+        // Before the seats go: the match they were starting cannot happen now.
+        this.abortStart('left');
         this.heardStarts.clear();
         this.freshHost = true;
         this._seats.set([]);
@@ -549,21 +577,38 @@ export class DojoSessionService {
     }
 
     /**
-     * Doc 39 §2.11 part 3: a seat never acknowledged the start, so the match
-     * is called off rather than decided. The ticket spent at `start` is
-     * credited back, a betting pool locked for it is voided, every peer is
-     * told (reliably) to stand down, and NO result is written anywhere.
+     * The one compensation path for a ticket that was spent on a match that
+     * will not happen (doc 39 §2.11 part 3, doc 62 §10.5). The ticket is
+     * credited back exactly once and NO result is written anywhere.
+     *
+     * For a start that went out (`unacked`, `left`) the in-flight record is
+     * what makes it exactly once: it is taken here, so a second call finds
+     * nothing. The betting pool locked for it is voided and our own arena is
+     * told to stand down; on `unacked` every peer is told too (reliably). On
+     * `left` nobody is — the links are already reset, and a send would re-arm
+     * the sweep for a lobby we no longer belong to.
+     *
+     * `unsent` is the spend `start()` could not follow with a send. Nothing
+     * reached a peer and no pool was locked, so only the ticket comes back;
+     * `start()` calls it once, from its `finally`.
      */
-    private abortStart(): void {
-        const flight = this.inFlight;
-        if (!flight) return;
-        this.inFlight = null;
-        const { seed, bettingPoolId } = flight.payload;
-        for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'abort', seed });
-        if (bettingPoolId && this.betting.pool()?.id === bettingPoolId) this.betting.cancel();
-        if (this._pending()?.seed === seed) this._pending.set(null);
-        this._aborted.set({ seed });
-        void this.records.refundDojoTickets().then(record => this._tickets.set(record));
+    private abortStart(how: StartAbort = 'unacked'): void {
+        if (how !== 'unsent') {
+            const flight = this.inFlight;
+            if (!flight) return;
+            this.inFlight = null;
+            const { seed, bettingPoolId } = flight.payload;
+            if (how === 'unacked') {
+                for (const peer of this.session.peers()) this.sendTo(peer.peerId, { k: 'abort', seed });
+            }
+            if (bettingPoolId && this.betting.pool()?.id === bettingPoolId) this.betting.cancel();
+            if (this._pending()?.seed === seed) this._pending.set(null);
+            this._aborted.set({ seed });
+        }
+        void this.records
+            .refundDojoTickets()
+            .then(record => this._tickets.set(record))
+            .catch(this.crashReports.reportRejection('DojoSessionService.abortStart'));
     }
 
     /**

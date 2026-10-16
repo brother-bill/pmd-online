@@ -17,6 +17,7 @@ import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
 import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
+import { SavePushedEvents } from './save-pushed';
 
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
@@ -67,6 +68,7 @@ export class SyncService {
     private readonly auth = inject(PmdAuthService);
     private readonly unlocks = inject(UnlockLedgerService);
     private readonly notices = inject(TransferNoticeService);
+    private readonly pushed = inject(SavePushedEvents);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -305,6 +307,9 @@ export class SyncService {
                 // is about the SAVE, and a slow audit flush must not delay it
                 // or, on failure, make a landed save report as a failed one.
                 void this.unlocks.flush();
+                // The register signs its attestation's mirror from the save
+                // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
+                this.pushed.emit();
             }
             return res.ok;
         } catch {

@@ -51,7 +51,7 @@ export type VisitTarget =
 
 /**
  * `loading` — asked, waiting. `ready` — walk in. `empty` — the owner never
- * answered (they left, or they have no house yet): narrated with a line, not
+ * answered (they left, or their save would not draw): narrated with a line, not
  * an error. `gone` — the party dropped mid-visit.
  */
 export type VisitStatus = 'loading' | 'ready' | 'empty' | 'gone';
@@ -194,10 +194,12 @@ export class HomeVisitStore {
         }
         if (visitors.length === 0) return;
 
+        // A tier-0 host sends its campsite too: the starter tent on the
+        // host's ground, with the transient tent as its one room. Null only
+        // when the local save would not make a home a peer could draw, and
+        // then the visitor's wait times out into the authored "nobody is
+        // home" line rather than into an empty room.
         const built = await this.homes.buildMine();
-        // Tier 0 is a tent: there is nothing to walk through, so we send
-        // nothing and the visitor's wait times out into the authored
-        // "nobody is home" line rather than into an empty room.
         if (!built) return;
         const plots = await this.plotsForVisitors();
         const snapshot = plots ? boundHomeSnapshot({ ...built, plots }) : built;

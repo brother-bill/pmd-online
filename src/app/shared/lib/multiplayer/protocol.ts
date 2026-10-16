@@ -70,6 +70,7 @@ import type { PresenceLocation } from '../../config/scene-registry';
 import type { DojoRuleset } from './dojo-ruleset';
 import type { DungeonMissionPlan } from '../missions/run-missions';
 import type { LogLine } from '../dungeon/turn-system/log-line';
+import { BALANCE } from '../../config/balance.config';
 
 export interface GridPos {
     x: number;
@@ -209,7 +210,40 @@ export interface DojoStartPayload {
     ruleset: DojoRuleset;
     /** Seated fighters, in seat order — teams derive from this (teamsForSeats). */
     seats: string[];
+    /**
+     * The lobby nonce every seat's seal was made over (doc 62 §10.2e). A
+     * legacy opener never sends it and a legacy receiver ignores it; a dsv
+     * receiver requires it to equal its own current nonce.
+     */
+    n?: string;
+    /**
+     * peerId → `declDigest` of the seal each seat fights under, so every
+     * client enters the same frozen fighters. Same legacy rule as `n`.
+     */
+    seals?: Record<string, string>;
 }
+
+/** Longest seat list any mode allows (FFA's eight), with room to spare. */
+export const MAX_WIRE_SEATS = 16;
+
+/**
+ * One attested roster row's canonical JSON, plus the comma that separates it
+ * from the next (doc 62 §10.2). MEASURED, not guessed:
+ * `dojo-seal.spec.ts` builds a row with every field at its maximum — every
+ * label at the wire's `MAX_ID_CHARS`, four moves, a 64-hex `mirrorHash`,
+ * `dexNo` 1025, level 100 — and asserts its canonical JSON fits this.
+ * It measured 547 + 1 on 2026-10-16.
+ */
+export const MAX_ATTESTED_ROW_JSON = 548;
+
+/**
+ * Ceiling on a seal's `att.payload` (base64 of the signed attestation):
+ * 1 KiB of header (user, team name, dates, holder) plus a full roster of
+ * maximal rows, base64-expanded. A real roster is far smaller; the point is
+ * to refuse an unbounded string before anything decodes it.
+ */
+export const MAX_SEAL_ATTESTATION_B64 =
+    4 * Math.ceil((1024 + BALANCE.rosterCap * MAX_ATTESTED_ROW_JSON) / 3);
 
 // ─── intents (non-host → host) ───
 

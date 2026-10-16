@@ -42,9 +42,8 @@ the committed entries and atlases and pins all of this.
   blank house.
 - Plot: `createStructure` loads the night sheet only after the manifest test.
   It confirms both atlases, stands the sprite on the closed/phase-0 cell and
-  registers the pair. `drawHouseFrame` (on `update`, before the lighting's
-  `postupdate`) picks the frame from `this.time.now`. `enterInterior` opens
-  the door during the existing 300ms fade, and a failed handoff shuts it.
+  registers the pair. The frame is picked by the house controller (see
+  "Integration" below), on `update`, before the lighting's `postupdate`.
 - `BALANCE.houseVisual`: `flickerFps: 2`, `doorTransitionMs: 240`.
 - `Home3dYardFacts.house.visual`: the resolved static metadata only (no pose,
   phase or clock), so the view's `surfaceKey` stays stable.
@@ -59,10 +58,74 @@ the committed entries and atlases and pins all of this.
   holds the still frame. A night atlas missing a cell, a failed night load,
   or a malformed night manifest entry all give a day-only house on the
   generated dusk bake.
-- A V2 house never gets the legacy painting's generated window openings or
-  door pool: those seeds address the 112² legacy pixels.
-- The door opens on walking in, during the fade. Reduced motion snaps it and
-  holds flicker phase 0.
+- A V2 house never gets the legacy painting's generated window openings:
+  those seeds address the 112² legacy pixels. The door pool is suppressed
+  only by a loaded night pair (see "Integration").
+- Reduced motion snaps the door and holds flicker phase 0.
+
+## Integration (2026-10-16)
+
+The plot and the yard pane now draw the animated house.
+
+- `core/scenes/plot/house-visual-controller.ts`: one `HouseVisualController`
+  per staging, made in `resetVisitState`. It holds the door pose and drives
+  every attached sprite's frame (door row, flicker column) on the scene's
+  `update`, which it joins from `onDistrictReady` via `listen`. Its two
+  mounts are the camp structure (`createStructure`) and the room scene's
+  yard-pane facade (`interior-set.ts`, `InteriorSetOptions.houseVisuals`).
+  Each mount is attached BEFORE `plotStructureTarget` registers it, so the
+  lighting pairs the night twin of the staged frame.
+- `play(pose)` never rejects. It resolves `played`, `snapped` (reduced
+  motion), `skipped` (no visible authored mount, or a door cell missing from
+  the loaded sheet; the door is then put at its target wherever the sheet
+  has that frame) or `cancelled`. A swing is cancelled when another swing or
+  a `stage` replaces it, on `dispose`, and on the scene's `shutdown` or
+  `destroy`. So no await is left waiting on a scene that has stopped. It
+  never adds or removes a texture.
+- Walking in: `enterInterior` locks input once, awaits `play('open')`, then
+  runs the unchanged `handoffInterior` (fade, suspend once black, transition,
+  recovery). A swing that was cancelled, or that ended after a restart, a
+  replacement or a visit change, walks nowhere. If the scene still stands
+  (a visit changed on the same ground), the walker and the closed door come
+  back. A rejected handoff restores the closed door.
+- Coming out (`{ from: 'room' }`): `onDistrictCreate` stages the door open
+  before `createStructure`, so the reveal shows it open under the current
+  lighting. `shutDoorAfterReveal` plays `closed` once the camera fade-in is
+  complete, guarded by `stageOwns`. Every other arrival stays closed.
+- The yard pane: `loadYardArt` loads the night sheet beside the day sheet,
+  through `loadHouseVisual`. It asks for a redraw when the pane's house art
+  steps up (none, then held/day-only, then night pair). `yardGroundArt`
+  passes the confirmed `visual` and the night texture key. `home3dYardFacts`
+  reads the same `loadedHouseVisual`.
+
+### Behaviour (decided)
+
+- **The no-pool rule is conditional on the night pair.** A confirmed night
+  pair gets no window seeds and no door pool, because its art carries its own
+  lit openings. A V2 house drawn by day only (night entry missing or
+  malformed, night load failed, night atlas missing a cell) gets the
+  ordinary generated dusk grade, no window seeds, and KEEPS the door pool.
+  The pool follows the structure's door anchor, not any painting's pixels,
+  so it is not a legacy coordinate. A missing or off-grid day sheet resolves
+  to the complete legacy definition, with its seeds and pool. (#978 had
+  dropped the pool for every V2 house. The brief's "no-pool policy is
+  conditional" reverses that for the day-only case.)
+- The door swings BEFORE the fade (80ms a pose, `doorTransitionMs: 240`), so
+  walking in costs 240ms more than it did. It is skipped with no authored
+  door, and snaps under reduced motion.
+- The closing swing on return does not hold the walker. Pressing the door
+  mid-swing reopens it from the pose on screen.
+- A restart that keeps `from: 'room'` (a visit begun or ended on another
+  camp right after coming out) stages and closes the door again. That
+  matches where it puts the walker, on the porch.
+- Friend-plot slots (#979, merged under this work): entering a slot's view
+  from its sign is `enterInterior({ door: false })`. The house's own door
+  does not swing, because the player went in by the sign. Coming back out
+  of a slot puts the walker at that sign and leaves the house closed (it is
+  never staged open). A slot's show home in the yard pane goes through the
+  same contract as the base's own house (`drawableOnCdn`, `yardHouseArt`,
+  `loadYardHouse`). So a V2 show home flickers and gets its night pair, and
+  a CDN without the V2 art draws the legacy painting.
 
 ## 3D yard (2026-10-16)
 

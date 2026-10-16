@@ -81,6 +81,22 @@ describe('Home3dWalkService', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
+    it("mounts a friend-plot slot's view, the one yard-shaped room it walks, and closes when the slot goes", () => {
+        const { walk, overlay, detachScene, flush } = setup();
+        detachScene();
+        const lotRoom = signal<RoomLayout | undefined>({ id: 'yard', w: 9, h: 9, placed: [] });
+        const lot = signal<{ slot: number; sold: boolean; holder: string | null } | null>({ slot: 0, sold: false, holder: null });
+        overlay.attachScene({ room: lotRoom, facts: () => ({ style: 'house', residents: [] }), frame: () => null, lot });
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        expect(overlay.sceneLot()).toEqual({ slot: 0, sold: false, holder: null });
+        // The same yard-shaped room with no slot behind it is the yard: closed.
+        lot.set(null);
+        flush();
+        expect(walk.isOpen()).toBe(false);
+    });
+
     it('a visitor walks the HOST\'s indoor room, never the yard, whatever their own editor holds', () => {
         const { walk, overlay, room, sceneRoom, flush } = setup();
         // Our own active room is our yard; the scene draws the host's study.

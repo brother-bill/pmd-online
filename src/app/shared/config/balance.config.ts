@@ -3890,7 +3890,7 @@ export const REGISTRY = {
      * arrive. Hub entry asks on every visit, and with the register's public
      * key still unpublished (`REGISTRY_PUBLIC_KEY_SPKI_B64` is empty) EVERY
      * answer fails verification and nothing is cached — so without a
-     * cooldown the GET fires on every single walk into the square.
+     * cooldown the request fires on every single walk into the square.
      */
     attestationRetryMs: 900_000,
 } as const;

@@ -7,8 +7,16 @@ import { isBase64Url, TRADE_ANSWERS, TRADE_LIMITS, TRADE_VERSION } from './trade
 import type { TradeMessage, TradeRow } from './trade-protocol';
 import { isTradeable } from '../items/item-trade';
 import { stackCapFor } from '../items/item-stacking';
-import { FRIEND_PLOT_CONFIG, MissionSchema, WORLD_PARTY_TAG_RE, WorldPeerIdSchema } from '@singularity/pmd-contracts';
-import type { Mission } from '@singularity/pmd-contracts';
+import {
+    FRIEND_PLOT_CONFIG,
+    fromBase64,
+    MissionSchema,
+    RegisterMirrorSchema,
+    toBase64,
+    WORLD_PARTY_TAG_RE,
+    WorldPeerIdSchema,
+} from '@singularity/pmd-contracts';
+import type { AttestationResponse, Mission, RegisterMirror } from '@singularity/pmd-contracts';
 import type {
     PeerPresence,
     StairsVotePayload,
@@ -26,6 +34,8 @@ import { trapDef } from '../../config/trap-table';
 import { STATUS_META } from '../dungeon/turn-system/status-engine';
 import type { MinigameOutcome } from '../minigames/minigame-def';
 import type { DojoMatchState } from './dojo-match';
+import { SPAR_NONCE_BYTES, SPAR_REFUSE_REASONS } from './dojo-seal';
+import type { SealDeclaration, SparRefuseReason, SparSeal } from './dojo-seal';
 import type { DojoRuleset } from './dojo-ruleset';
 import { normalizeRuleset } from './dojo-ruleset';
 import type {
@@ -69,6 +79,8 @@ import type {
     RunStartPayload,
 } from './protocol';
 import {
+    MAX_SEAL_ATTESTATION_B64,
+    MAX_WIRE_SEATS,
     PARTY_INVITE_REPLIES,
     PEER_CUES,
     PEER_ITEM_ACTIONS,
@@ -2669,4 +2681,108 @@ export function parsePartyVoteMessage(raw: unknown): PartyVoteMessage | null {
         voteId: result['voteId'], option: result['option'],
         tally: Object.fromEntries(entries) as Record<string, number>, reason,
     } };
+}
+
+// ─── Dojo seat seal (doc 62 §10.2; the checks themselves are dojo-seal.ts's) ───
+
+/** Canonical padded base64: whole quads, then at most one padded tail. */
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const HEX_256 = /^[0-9a-f]{64}$/;
+const ED25519_SIG_BYTES = 64;
+/** The highest National Dex number this build knows (the contracts' bound too). */
+const MAX_DEX_NO = 1025;
+
+/**
+ * base64 that decodes to exactly `bytes` bytes, in its one canonical
+ * spelling — a second spelling of the same bytes is a second nonce.
+ */
+function base64Of(value: unknown, bytes: number): string | null {
+    if (typeof value !== 'string' || value.length !== 4 * Math.ceil(bytes / 3) || !BASE64.test(value)) {
+        return null;
+    }
+    try {
+        const decoded = fromBase64(value);
+        return decoded.length === bytes && toBase64(decoded) === value ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+/** A SHA-256 as `canonicalHash` writes it: 64 lowercase hex. */
+const sha256Hex = (value: unknown): string | null =>
+    typeof value === 'string' && HEX_256.test(value) ? value : null;
+
+/** The lobby nonce on `seats`, `seal` and the start payload: 16 bytes, 24 chars. */
+export function parseSparNonce(raw: unknown): string | null {
+    return base64Of(raw, SPAR_NONCE_BYTES);
+}
+
+/**
+ * The attestation a seal carries. Only bounded and shape-checked here: the
+ * payload is not decoded, because `checkSeal` verifies the signature over
+ * the exact bytes and re-parses the statement from them.
+ */
+function sealAttestation(value: unknown): AttestationResponse | null {
+    if (!isRecord(value)) return null;
+    const payload = value['payload'];
+    if (typeof payload !== 'string' || payload.length === 0 ||
+        payload.length > MAX_SEAL_ATTESTATION_B64 || !BASE64.test(payload)) return null;
+    const sig = base64Of(value['sig'], ED25519_SIG_BYTES);
+    return sig === null ? null : { payload, sig };
+}
+
+/**
+ * `RegisterMirrorSchema`, with every label inside it held to `id()`'s
+ * bound as well — the schema leaves a move or item string unbounded, and
+ * `MAX_ATTESTED_ROW_JSON` was measured at that bound.
+ */
+function registerMirror(value: unknown): RegisterMirror | null {
+    const parsed = RegisterMirrorSchema.safeParse(value);
+    if (!parsed.success) return null;
+    const mirror = parsed.data;
+    if (!mirror.moves.every(move => id(move) !== null)) return null;
+    if (mirror.heldItem !== null && id(mirror.heldItem) === null) return null;
+    return mirror;
+}
+
+function sealDeclaration(value: unknown): SealDeclaration | null {
+    if (!isRecord(value)) return null;
+    const pokemonId = id(value['pokemonId']);
+    const species = id(value['species']);
+    const dexNo = int(value['dexNo'], 0, MAX_DEX_NO);
+    const shiny = flag(value['shiny']);
+    const mirror = registerMirror(value['mirror']);
+    if (pokemonId === null || species === null || dexNo === null || shiny === null || mirror === null) {
+        return null;
+    }
+    return { pokemonId, species, dexNo, shiny, mirror };
+}
+
+/**
+ * A `seal` body (the non-null form; `seal: null` is the withdrawal and is
+ * the decoder's to read). Rebuilt from known fields only, so the
+ * declaration that gets digested is exactly what was parsed.
+ */
+export function parseSparSeal(raw: unknown): SparSeal | null {
+    if (!isRecord(raw)) return null;
+    const n = parseSparNonce(raw['n']);
+    const attRef = sha256Hex(raw['attRef']);
+    const att = optional(raw['att'], sealAttestation);
+    const decl = sealDeclaration(raw['decl']);
+    const proof = base64Of(raw['proof'], ED25519_SIG_BYTES);
+    if (n === null || attRef === null || bad(att) || decl === null || proof === null) return null;
+    return { n, attRef, ...(att !== undefined && { att }), decl, proof };
+}
+
+/** A seat's refusal of a start. `seed` matches `abort`'s rule. */
+export function parseSparRefuse(raw: unknown): { seed: number; reason: SparRefuseReason } | null {
+    if (!isRecord(raw)) return null;
+    const seed = num(raw['seed']);
+    const reason = oneOf(raw['reason'], SPAR_REFUSE_REASONS);
+    return seed === null || reason === null ? null : { seed, reason };
+}
+
+/** The start payload's `seals`: at most a full arena, each a `declDigest`. */
+export function parseSparSeals(raw: unknown): Record<string, string> | null {
+    return map(raw, MAX_WIRE_SEATS, sha256Hex);
 }
