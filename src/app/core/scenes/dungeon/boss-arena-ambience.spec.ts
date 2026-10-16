@@ -10,6 +10,7 @@ import { dungeonActorDepth } from '../../../shared/lib/dungeon/dungeon-depth';
 import { prefersReducedMotion, setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
 import { ZoneAmbienceBudget } from '../district/ambience/water';
 import { DungeonScene } from './dungeon.scene';
+import { BossFloor, type BossFloorHost } from './boss-floor';
 
 import { SimpleDungeonRenderer } from '../../../shared/lib/dungeon/dungeon-renderer/simple-dungeon-renderer';
 
@@ -222,7 +223,8 @@ describe('boss floor scene ownership', () => {
             dungeonTurnStore: { floorNumber: () => 1, advanceFloor: vi.fn(), resetForNewFloor: vi.fn() },
             resolveMpSpawn: (x: number, y: number) => ({ x, y }), spawnLeader: vi.fn(), followLeader: vi.fn(), initTurnSystem,
         });
-        await method('enterBossFloor').call(context);
+        // The context plays the whole host, its own Phaser stage included.
+        await new BossFloor(Object.assign(context, { stage: context }) as unknown as BossFloorHost).enterBossFloor();
         expect(initTurnSystem).toHaveBeenCalledOnce();
         const backdrop = (context as unknown as { bossBackdrop: BossArenaBackdrop }).bossBackdrop;
         expect(backdrop.ambienceDiagnostics()?.state).toBe('loading');

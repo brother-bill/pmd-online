@@ -6,6 +6,7 @@ import { bossEncounterScript, GUARDIAN_TEMPLATE } from '../../../shared/config/b
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { DungeonScene } from './dungeon.scene';
+import { BossFloor } from './boss-floor';
 import { StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 
 function harness(cleared: string[] = []) {
@@ -58,25 +59,27 @@ describe('Articuno’s first encounter', () => {
         const h = harness();
         const scene = Object.assign(Object.create(DungeonScene.prototype) as object, {
             scene: { isActive: () => true },
+            run: { dungeon: () => ({ id: 'frosty-forest' }), runInstanceId: () => 'articuno-test-run' },
+            turnEngine: { stop: vi.fn(), setEnemies: vi.fn() },
+            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn() },
+            session: { isActive: () => false, updateLocalStatus: vi.fn() },
+            preloadCutscenePortraits: vi.fn(), refreshLeaderSwitchLock: vi.fn(),
+            resyncPlayerGrid: vi.fn(), grants: { grant: vi.fn() }, saveService: { setStoryFlag: vi.fn() },
+        });
+        // The stand-in's boss floor: a real controller over the stand-in's fields.
+        const boss = Object.assign((scene as unknown as { bossFloor: object }).bossFloor, {
             buildBossCutsceneCtx: vi.fn(async () => h.ctx),
             bossEncounterFor: vi.fn(async () => ({
                 script: bossEncounterScript('frosty-forest', 'first', { storyGuardian: true }), visit: 'first',
             })),
             bossVisit: Promise.resolve('first'), isStoryGuardianRun: () => true,
-            run: { dungeon: () => ({ id: 'frosty-forest' }), runInstanceId: () => 'articuno-test-run' },
-            turnEngine: { stop: vi.fn(), setEnemies: vi.fn() },
-            dungeonTurnStore: { addMessage: vi.fn(), setEndReason: vi.fn(), setCutsceneActive: vi.fn() },
-            session: { isActive: () => false, updateLocalStatus: vi.fn() },
-            preloadCutscenePortraits: vi.fn(), openBossScene: vi.fn(), closeBossScene: vi.fn(),
-            refreshLeaderSwitchLock: vi.fn(), bossFlankCount: () => 0,
-            resyncPlayerGrid: vi.fn(), settleBossFormation: vi.fn(),
-            spawnBosses: vi.fn(), grants: { grant: vi.fn() },
-            recordBossStoryBeat: vi.fn(), saveService: { setStoryFlag: vi.fn() },
+            openBossScene: vi.fn(), closeBossScene: vi.fn(), bossFlankCount: () => 0,
+            settleBossFormation: vi.fn(), spawnBosses: vi.fn(), recordBossStoryBeat: vi.fn(),
         });
-        const proto = DungeonScene.prototype as unknown as Record<string, (...args: unknown[]) => Promise<void>>;
-        h.ctx.passWithoutFight = vi.fn(() => proto['passBossWithoutFight'].call(scene));
-        await proto['runBossIntroCinematic'].call(scene, []);
-        expect(scene.spawnBosses).not.toHaveBeenCalled();
+        const proto = BossFloor.prototype as unknown as Record<string, (...args: unknown[]) => Promise<void>>;
+        h.ctx.passWithoutFight = vi.fn(() => proto['passBossWithoutFight'].call(boss));
+        await proto['runBossIntroCinematic'].call(boss, []);
+        expect(boss.spawnBosses).not.toHaveBeenCalled();
         expect(scene.turnEngine.setEnemies).not.toHaveBeenCalled();
         expect(scene.grants.grant).not.toHaveBeenCalled();
         expect(scene.dungeonTurnStore.setEndReason).toHaveBeenCalledWith('clear');
