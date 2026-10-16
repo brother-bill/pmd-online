@@ -9,6 +9,7 @@ import type { AuthFlowResult, AuthProviderName, PendingLink } from '@singularity
 // Browser redirects use this local adapter; gameplay retains PMD's bearer session.
 import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
 import { environment } from '../../../../environments/environment';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Bearer-token auth for pmd-online (design doc 09 §3). Google Identity
@@ -389,10 +390,6 @@ export class PmdAuthService {
         return !!environment.googleClientId;
     }
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
      * Render the official GIS button into a host element (most reliable
      * cross-browser sign-in surface). Resolves false when GIS can't load
@@ -498,7 +495,7 @@ export class PmdAuthService {
         if (!this.tokens) return null;
         const version = this.tokenVersion;
         try {
-            const res = await fetch(this.apiUrl('/auth/refresh'), {
+            const res = await fetch(pmdApiUrl('/auth/refresh'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 // Body refresh token = 'native' mode: tokens return in the body
@@ -523,8 +520,8 @@ export class PmdAuthService {
         if (!token || token !== this.tokens?.accessToken) return;
         const version = this.tokenVersion;
         try {
-            const res = await fetch(this.apiUrl('/auth/current-user'), {
-                headers: { Authorization: `Bearer ${token}` },
+            const res = await fetch(pmdApiUrl('/auth/current-user'), {
+                headers: bearerHeader(token),
             });
             if (this.tokenVersion !== version) return;
             if (!res.ok) {

@@ -3,9 +3,9 @@ import {
     FRIEND_ERROR_CODES, FriendsResponseSchema, FriendRequestsResponseSchema,
     type Friend, type FriendRequest, type FriendErrorCode,
 } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 interface Owner { version: number; userId: number | null; signedIn: boolean }
 export type FriendsOutcomeCode = FriendErrorCode | 'success' | 'signed-out' | 'offline' | 'invalid-response' | 'unavailable';
@@ -83,7 +83,7 @@ export class FriendsService {
         return notice;
     }
     private url(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends${path}`;
+        return pmdApiUrl(`/pmd/friends${path}`);
     }
     private async refusal(response: Response): Promise<FriendsOutcome> {
         if (response.status === 429) {
@@ -115,7 +115,7 @@ export class FriendsService {
                 this.state.update(state => ({ ...state, failure: this.notice('offline') }));
                 return;
             }
-            const headers = { Authorization: `Bearer ${token}` };
+            const headers = bearerHeader(token);
             const responses = await Promise.all([fetch(this.url(''), { headers }), fetch(this.url('/requests'), { headers })]);
             if (!active()) return;
             const failed = responses.find(response => !response.ok);
@@ -185,7 +185,7 @@ export class FriendsService {
             if (!token) outcome = this.notice('offline');
             else {
                 const response = await fetch(this.url(path), { method,
-                    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+                    headers: { ...bearerHeader(token), ...(body ? { 'Content-Type': 'application/json' } : {}) },
                     ...(body ? { body: JSON.stringify(body) } : {}),
                 });
                 if (!this.current(owner)) return { code: 'stale' };

@@ -26,12 +26,12 @@ import type {
     VaultResponse,
     Withdrawal,
 } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { MARKET } from '../../../shared/config/balance.config';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import type { PmdReadResult } from '../pmd-read/pmd-read.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /** Where an answer came from — carried through exactly like RaidScheduleService. */
 export type MarketSource = 'server' | 'local';
@@ -171,10 +171,6 @@ export class MarketService {
     /** Idempotency keys of writes whose outcome is still unknown, by path + body. */
     private readonly attempts = new Map<string, string>();
 
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
-
     /**
      * One authenticated WRITE. Null on every failure path — signed out,
      * offline, timed out, non-2xx, or a body that doesn't match the contract
@@ -214,11 +210,11 @@ export class MarketService {
                 key = newIdempotencyKey();
                 this.attempts.set(attempt, key);
             }
-            const res = await fetch(this.apiUrl(path), {
+            const res = await fetch(pmdApiUrl(path), {
                 method,
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                     'Idempotency-Key': key,
                 },
                 body: payload,

@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@
 import { environment } from '../../../../environments/environment';
 import { debugQuery } from '../../../shared/lib/debug/debug-query';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * The permission that makes an account an admin, as api-time's catalogue
@@ -108,9 +109,8 @@ export class DebugToolsService {
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token) return;
-            const base = environment.apiBaseUrl.replace(/\/+$/, '');
-            const res = await fetch(`${base}/admin/rbac/me`, {
-                headers: { Authorization: `Bearer ${token}` },
+            const res = await fetch(pmdApiUrl('/admin/rbac/me'), {
+                headers: bearerHeader(token),
             });
             if (!res.ok) return;
             const body = (await res.json()) as RbacMe;
