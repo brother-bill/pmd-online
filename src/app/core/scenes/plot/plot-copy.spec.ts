@@ -16,6 +16,8 @@ import {
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { getTownFeature } from '../../../shared/config/town-features';
 import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
+import { readDistrictMap } from '../district/district-map';
+import { terrainMapJson } from '../../../../testing/home-zone-maps';
 
 /**
  * Playtest 2026-09-12, the owner's own session: "What is the overgrown
@@ -134,18 +136,19 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             }
             expect(lookup('story.home.terrain.pond-elsewhere', locale).length).toBeGreaterThan(10);
         }
-        // Five dry camps and two with water, and three wet homes among the
-        // fourteen: the pond note is not decoration, it is the only place a
-        // player is told the station moved.
+        // Five dry camps and two with water, and a home zone is wet exactly
+        // where its map authors a `pond` point: the pond note is not
+        // decoration, it is the only place a player is told the station moved.
         expect(CAMPS.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
             'canyon',
             'spring',
         ]);
-        expect(HOME_ZONES.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual([
-            'peanut-swamp',
-            'rub-a-dub-river',
-            'turtleshell-pond',
-        ]);
+        expect(HOME_ZONES.filter(terrain => terrain.water).map(terrain => terrain.id)).toEqual(
+            HOME_ZONES.filter(terrain => readDistrictMap(terrainMapJson(terrain.id)).anchors.has('pond'))
+                .map(terrain => terrain.id),
+        );
+        expect(HOME_ZONES.some(terrain => terrain.water)).toBe(true);
+        expect(HOME_ZONES.some(terrain => !terrain.water)).toBe(true);
         expect(lookup('story.home.terrain.pond-elsewhere').toLowerCase()).toContain('landing');
     });
 

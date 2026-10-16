@@ -211,6 +211,53 @@ friend areas; an unsupported own area is never silently replaced by a type
 fallback. Neither the spring nor the forest camp is ever a granted
 default.)_
 
+#### Which friend areas are homes (owner 2026-10-16, #2613)
+
+**The rule.** The FIRST home is the partner's own friend area, or its
+primary type's fallback zone (the grant above, unchanged). Any friend area
+may be a home after that, through Sudowoodo's **Change of Ground** row on the
+square. So "every partner, evolution and type-fallback home is offered" is a
+floor, not the whole set, and `terrain-descriptor.spec.ts` checks it as a
+superset: every offered id must still be a `friend-area` row of the zone
+registry.
+
+**Where a home is registered.** One row (`{ id, water, spawn, width, height }`)
+in its batch's module under `shared/config/home-zones/`. `HOME_ZONE_IDS`, the
+terrain table and `PLOT_LIGHTING`'s home rows are derived from those rows, and
+the per-zone spec tables read maps and fixtures by slug
+(`src/testing/home-zone-maps.ts`). A batch also commits its map, its obstacle
+fixture, its locale rows (already written for every pending slug) and its own
+painted-hazard witnesses; `home-map-acceptance.spec.ts` holds every
+`zone-*.json` with a `house` point to the Magnetic Quarry list
+(`docs/handoffs/home-fallback-magnetic-quarry.md`) from the moment the map is
+committed.
+
+**The ledger.** All 58 `friend-area` rows of the zone registry are in exactly
+one of four places, and `terrain-descriptor.spec.ts` fails if a slug is in
+none or in two. As of 2026-10-16:
+
+| Module | Offered | Pending |
+|---|---|---|
+| `core.ts` | the 20 homes above, in deed order | — |
+| `forests.ts` | — | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest |
+| `ruins.ts` | — | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant |
+| `plains-badlands.ts` | — | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert |
+| `fire-heights.ts` | — | crater, volcanic-pit, mt-moonview, rainbow-peak, stratos-lookout |
+| `caves-islands.ts` | — | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island |
+| `lakes-shores.ts` | — | waterfall-lake, mystic-lake, tadpole-pond, shallow-beach, ice-floe-beach |
+| `sea.ts` | — | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave |
+
+Excluded: `seafloor-cave-glowing` (`sea.ts`), which has the same `placeId` as
+`seafloor-cave`. It is an alternate painting of the same friend area, not a
+second one.
+
+Seven of the twenty core maps fall short of the Magnetic Quarry list in
+places (the porch below the door, and on three of them the prompts or the
+yard with the house standing). Moving a door is a visible change, so those
+gaps are listed per map in `home-map-acceptance.spec.ts`'s `CORE_GAPS`. Each
+one is asserted to still fail, so the list can only shrink, and no batch map
+may be added to it.
+
 Layers, as in the hub: `Below Player`, `World (Collide)`, `Above Player`, an
 `obstacles` object group, `Exits`, `Stations` (points: `door`, `mailbox`,
 `pond`, `table-1`, `table-2`, `spawn-east`).

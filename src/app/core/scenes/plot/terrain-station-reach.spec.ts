@@ -1,34 +1,8 @@
-import SAFARI from '../../../../testing/fixtures/zone-safari-obstacles.json';
-import BEAU_PLAINS from '../../../../testing/fixtures/zone-beau-plains-obstacles.json';
-import DARKNESS_RIDGE from '../../../../testing/fixtures/zone-darkness-ridge-obstacles.json';
-import DRAGON_CAVE from '../../../../testing/fixtures/zone-dragon-cave-obstacles.json';
-import ENERGETIC_FOREST from '../../../../testing/fixtures/zone-energetic-forest-obstacles.json';
-import MT_CLEFT from '../../../../testing/fixtures/zone-mt-cleft-obstacles.json';
-import MT_DEEPGREEN from '../../../../testing/fixtures/zone-mt-deepgreen-obstacles.json';
-import MT_DISCIPLINE from '../../../../testing/fixtures/zone-mt-discipline-obstacles.json';
-import OVERGROWN_FOREST from '../../../../testing/fixtures/zone-overgrown-forest-obstacles.json';
-import PEANUT_SWAMP from '../../../../testing/fixtures/zone-peanut-swamp-obstacles.json';
-import RUB_A_DUB_RIVER from '../../../../testing/fixtures/zone-rub-a-dub-river-obstacles.json';
-import SCORCHED_PLAINS from '../../../../testing/fixtures/zone-scorched-plains-obstacles.json';
-import TRANSFORM_FOREST from '../../../../testing/fixtures/zone-transform-forest-obstacles.json';
-import TURTLESHELL_POND from '../../../../testing/fixtures/zone-turtleshell-pond-obstacles.json';
-import FRIGID_CAVERN from '../../../../testing/fixtures/zone-frigid-cavern-obstacles.json';
-import POISON_SWAMP from '../../../../testing/fixtures/zone-poison-swamp-obstacles.json';
-import FLYAWAY_FOREST from '../../../../testing/fixtures/zone-flyaway-forest-obstacles.json';
-import SKY_BLUE_PLAINS from '../../../../testing/fixtures/zone-sky-blue-plains-obstacles.json';
-import BOULDER_CAVE from '../../../../testing/fixtures/zone-boulder-cave-obstacles.json';
-import MAGNETIC_QUARRY from '../../../../testing/fixtures/zone-magnetic-quarry-obstacles.json';
 import { describe, expect, it } from 'vitest';
-import CANYON from '../../../../testing/fixtures/canyon-obstacles.json';
-import CAVESTOP from '../../../../testing/fixtures/cavestop-obstacles.json';
-import CLIFF from '../../../../testing/fixtures/cliff-obstacles.json';
-import FOREST from '../../../../testing/fixtures/forest-obstacles.json';
-import GARDEN from '../../../../testing/fixtures/garden-obstacles.json';
-import SNOW from '../../../../testing/fixtures/snow-obstacles.json';
-import SPRING from '../../../../testing/fixtures/spring-obstacles.json';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { INTENT_FACING, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
-import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
+import type { PromptTarget } from '../../../../testing/station-reach';
+import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -64,39 +38,9 @@ import { blockedYardCells, yardOrigin } from './base-ground';
  * pieces tier 1 grants.
  */
 
-const FIXTURES: Record<TerrainId, ObstacleFixture> = {
-    safari: SAFARI as ObstacleFixture,
-    'beau-plains': BEAU_PLAINS as ObstacleFixture,
-    'darkness-ridge': DARKNESS_RIDGE as ObstacleFixture,
-    'dragon-cave': DRAGON_CAVE as ObstacleFixture,
-    'energetic-forest': ENERGETIC_FOREST as ObstacleFixture,
-    'mt-cleft': MT_CLEFT as ObstacleFixture,
-    'mt-deepgreen': MT_DEEPGREEN as ObstacleFixture,
-    'mt-discipline': MT_DISCIPLINE as ObstacleFixture,
-    'overgrown-forest': OVERGROWN_FOREST as ObstacleFixture,
-    'peanut-swamp': PEANUT_SWAMP as ObstacleFixture,
-    'rub-a-dub-river': RUB_A_DUB_RIVER as ObstacleFixture,
-    'scorched-plains': SCORCHED_PLAINS as ObstacleFixture,
-    'transform-forest': TRANSFORM_FOREST as ObstacleFixture,
-    'turtleshell-pond': TURTLESHELL_POND as ObstacleFixture,
-    'frigid-cavern': FRIGID_CAVERN as ObstacleFixture,
-    'poison-swamp': POISON_SWAMP as ObstacleFixture,
-    'flyaway-forest': FLYAWAY_FOREST as ObstacleFixture,
-    'sky-blue-plains': SKY_BLUE_PLAINS as ObstacleFixture,
-    'boulder-cave': BOULDER_CAVE as ObstacleFixture,
-    'magnetic-quarry': MAGNETIC_QUARRY as ObstacleFixture,
-    forest: FOREST as ObstacleFixture,
-    canyon: CANYON as ObstacleFixture,
-    cliff: CLIFF as ObstacleFixture,
-    snow: SNOW as ObstacleFixture,
-    garden: GARDEN as ObstacleFixture,
-    spring: SPRING as ObstacleFixture,
-    cavestop: CAVESTOP as ObstacleFixture,
-};
-
 /** A point off a camp's fixture, by name — never typed, so re-picking follows. */
 function marker(id: TerrainId, name: string): { x: number; y: number } {
-    const point = FIXTURES[id].stations?.find(station => station.name === name);
+    const point = terrainObstacles(id).stations?.find(station => station.name === name);
     if (!point) throw new Error(`${id}.json no longer has a '${name}' point`);
     return { x: point.x, y: point.y };
 }
@@ -118,7 +62,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
         '%s: the house and the sign are both walk-up-able from the spawn',
         (id, terrain) => {
-            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'));
             const points = ['house', 'sign', ...(terrain.water ? ['pond'] : [])];
             for (const name of points) {
                 const point = marker(id, name);
@@ -140,7 +84,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             // above it, so the cell you press E on is the doorway and the
             // ground you press it from is below. A door only reachable from
             // the north is a door behind a house.
-            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'));
             const { octants } = reach.approach(marker(id, 'house'));
             expect(octants, `${id} door approach`).toContain('S');
         },
@@ -150,8 +94,8 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         '%s: arrival can walk west into camp and east into the road home',
         id => {
             const spawn = marker(id, 'spawn');
-            const reach = mapReach(FIXTURES[id], spawn);
-            const exit = FIXTURES[id].exits?.find(rect => rect.name === 'hub');
+            const reach = mapReach(terrainObstacles(id), spawn);
+            const exit = terrainObstacles(id).exits?.find(rect => rect.name === 'hub');
             expect(exit, `${id}.json 'hub' exit`).toBeDefined();
             // A 16px body must actually OVERLAP the exit, not just get close
             // enough to show a station prompt. Its centre is (x, y + 8).
@@ -175,7 +119,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             // NEAREST target in reach, so a sign whose whole radius is nearer
             // the tent than the sign is a sign the player walks up to and is
             // offered the tent.
-            const reach = mapReach(FIXTURES[id], marker(id, 'spawn'));
+            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'));
             const targets = promptTargets(id, terrain.water);
             for (const target of targets) {
                 expect(
@@ -196,11 +140,11 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             // key it holds leads there on every camp, not just the one a
             // fresh save stands on.
             const spawn = marker(id, 'spawn');
-            const exit = FIXTURES[id].exits?.find(rect => rect.name === 'hub');
+            const exit = terrainObstacles(id).exits?.find(rect => rect.name === 'hub');
             const intent = terrain.descriptor.exits['hub']?.intent;
             expect(exit, `${id}.json 'hub' exit`).toBeDefined();
             expect(intent, `${id} road home intent`).toBeDefined();
-            const walked = mapReach(FIXTURES[id], spawn).walkInto(
+            const walked = mapReach(terrainObstacles(id), spawn).walkInto(
                 spawn,
                 exit!,
                 INTENT_FACING[intent!],
@@ -229,9 +173,9 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
                 origin,
                 door,
                 house: getHouse('house')!,
-                colliders: FIXTURES[id].colliders,
-                mapWidthPx: FIXTURES[id].mapWidth,
-                mapHeightPx: FIXTURES[id].mapHeight,
+                colliders: terrainObstacles(id).colliders,
+                mapWidthPx: terrainObstacles(id).mapWidth,
+                mapHeightPx: terrainObstacles(id).mapHeight,
             });
             const free = size.w * size.h - blocked.size;
             expect(
@@ -253,7 +197,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
             '%s: the house and the sign are still walk-up-able',
             (id, terrain) => {
-                const reach = mapReach(FIXTURES[id], marker(id, 'spawn'), body.box);
+                const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body.box);
                 for (const name of ['house', 'sign', ...(terrain.water ? ['pond'] : [])]) {
                     const point = marker(id, name);
                     const { octants, closest } = reach.approach(point);

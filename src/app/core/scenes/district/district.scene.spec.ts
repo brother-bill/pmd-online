@@ -3,37 +3,10 @@ import { DistrictScene } from './district.scene';
 import { worldTextRasterOf } from '../../../shared/lib/canvas-text/canvas-text';
 import { vi } from 'vitest';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
-import SAFARI from '../../../../../public/maps/zone-safari.json';
-import BEAU_PLAINS from '../../../../../public/maps/zone-beau-plains.json';
-import DARKNESS_RIDGE from '../../../../../public/maps/zone-darkness-ridge.json';
-import DRAGON_CAVE from '../../../../../public/maps/zone-dragon-cave.json';
-import ENERGETIC_FOREST from '../../../../../public/maps/zone-energetic-forest.json';
-import MT_CLEFT from '../../../../../public/maps/zone-mt-cleft.json';
-import MT_DEEPGREEN from '../../../../../public/maps/zone-mt-deepgreen.json';
-import MT_DISCIPLINE from '../../../../../public/maps/zone-mt-discipline.json';
-import OVERGROWN_FOREST from '../../../../../public/maps/zone-overgrown-forest.json';
-import PEANUT_SWAMP from '../../../../../public/maps/zone-peanut-swamp.json';
-import RUB_A_DUB_RIVER from '../../../../../public/maps/zone-rub-a-dub-river.json';
-import SCORCHED_PLAINS from '../../../../../public/maps/zone-scorched-plains.json';
-import TRANSFORM_FOREST from '../../../../../public/maps/zone-transform-forest.json';
-import TURTLESHELL_POND from '../../../../../public/maps/zone-turtleshell-pond.json';
-import FRIGID_CAVERN from '../../../../../public/maps/zone-frigid-cavern.json';
-import POISON_SWAMP from '../../../../../public/maps/zone-poison-swamp.json';
-import FLYAWAY_FOREST from '../../../../../public/maps/zone-flyaway-forest.json';
-import SKY_BLUE_PLAINS from '../../../../../public/maps/zone-sky-blue-plains.json';
-import BOULDER_CAVE from '../../../../../public/maps/zone-boulder-cave.json';
-import MAGNETIC_QUARRY from '../../../../../public/maps/zone-magnetic-quarry.json';
 import { afterEach, describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
 import SQUARE from '../../../../../public/maps/square.json';
-import CANYON from '../../../../../public/maps/canyon.json';
-import CAVESTOP from '../../../../../public/maps/cavestop.json';
-import CLIFF from '../../../../../public/maps/cliff.json';
-import FOREST from '../../../../../public/maps/forest.json';
-import GARDEN from '../../../../../public/maps/garden.json';
-import SNOW from '../../../../../public/maps/snow.json';
-import SPRING from '../../../../../public/maps/spring.json';
 import {
     animLayerPlacement,
     nearestWithin,
@@ -43,7 +16,8 @@ import {
     type TiledMapJson,
 } from './district-map';
 import { belowTextureKey, mountDistrictMap, type DistrictDescriptor } from './district-descriptor';
-import { CAMPS, HOME_ZONES, TERRAINS, type TerrainId } from '../../../shared/config/terrain-registry';
+import { CAMPS, HOME_ZONES, TERRAINS } from '../../../shared/config/terrain-registry';
+import { terrainMapJson } from '../../../../testing/home-zone-maps';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { PIER_DECK, SOUTH_DESCRIPTOR, SOUTH_STATIONS, pierPlankFrame } from './landing-stations';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../hub-world/square-stations';
@@ -357,37 +331,6 @@ const TILE_DESCRIPTOR: DistrictDescriptor = {
     exits: {},
 };
 
-/** Committed home maps, by terrain id. */
-const CAMP_MAPS: Record<TerrainId, unknown> = {
-    safari: SAFARI,
-    'beau-plains': BEAU_PLAINS,
-    'darkness-ridge': DARKNESS_RIDGE,
-    'dragon-cave': DRAGON_CAVE,
-    'energetic-forest': ENERGETIC_FOREST,
-    'mt-cleft': MT_CLEFT,
-    'mt-deepgreen': MT_DEEPGREEN,
-    'mt-discipline': MT_DISCIPLINE,
-    'overgrown-forest': OVERGROWN_FOREST,
-    'peanut-swamp': PEANUT_SWAMP,
-    'rub-a-dub-river': RUB_A_DUB_RIVER,
-    'scorched-plains': SCORCHED_PLAINS,
-    'transform-forest': TRANSFORM_FOREST,
-    'turtleshell-pond': TURTLESHELL_POND,
-    'frigid-cavern': FRIGID_CAVERN,
-    'poison-swamp': POISON_SWAMP,
-    'flyaway-forest': FLYAWAY_FOREST,
-    'sky-blue-plains': SKY_BLUE_PLAINS,
-    'boulder-cave': BOULDER_CAVE,
-    'magnetic-quarry': MAGNETIC_QUARRY,
-    forest: FOREST,
-    canyon: CANYON,
-    cliff: CLIFF,
-    snow: SNOW,
-    garden: GARDEN,
-    spring: SPRING,
-    cavestop: CAVESTOP,
-};
-
 /**
  * Every outdoor map, as the camera sees it (#1887).
  *
@@ -402,10 +345,10 @@ const TOWN_MAPS: readonly (readonly [string, DistrictDescriptor, unknown])[] = [
     ['square', HUB_DESCRIPTOR, SQUARE],
     ['north', NORTH_DESCRIPTOR, NORTH],
     ['south', SOUTH_DESCRIPTOR, SOUTH],
-    ...CAMPS.map(terrain => [`camp ${terrain.id}`, terrain.descriptor, CAMP_MAPS[terrain.id]] as const),
+    ...CAMPS.map(terrain => [`camp ${terrain.id}`, terrain.descriptor, terrainMapJson(terrain.id)] as const),
 ];
 
-const ZONE_MAPS = HOME_ZONES.map(terrain => [`zone ${terrain.id}`, terrain.descriptor, CAMP_MAPS[terrain.id]] as const);
+const ZONE_MAPS = HOME_ZONES.map(terrain => [`zone ${terrain.id}`, terrain.descriptor, terrainMapJson(terrain.id)] as const);
 const OUTDOOR_MAPS = [...TOWN_MAPS, ...ZONE_MAPS];
 
 describe('outdoor paintings preserve town and zone zooms (#1887)', () => {
