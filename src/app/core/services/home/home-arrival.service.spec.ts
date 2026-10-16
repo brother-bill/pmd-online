@@ -5,16 +5,22 @@ import { StoryStateService } from '../story/story-state.service';
 import { ProgressService } from '../progress/progress.service';
 import { installBuiltInStoryCampaigns } from '../../../shared/lib/story/campaigns';
 import { emptyCampaignsRecord, migrateStoryRecord } from '../../../shared/lib/story/story-record';
+import { storyCampaigns } from '../../../shared/lib/story/campaign-registry';
+import { runStoryMoment } from '../../../shared/lib/story/story-director';
+import { buildGateSnapshot } from '../progression/gate-snapshot';
 
 function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }, storyFlags: Record<string, boolean> = {}) {
     installBuiltInStoryCampaigns();
     const beats = new Set(held);
     const record = emptyCampaignsRecord();
     const campaignsRecord = vi.fn(async () => record);
+    const profile = {
+        rankPoints: 0, storyFlags,
+        story: { v: 3, beats: Object.fromEntries([...held, 'act1.tutorial'].map(id => [`spine.${id}`, true])) as Record<string, boolean> },
+    };
     TestBed.configureTestingModule({ providers: [
-        { provide: SaveService, useValue: { getHome: async () => home, getProfile: async () => ({
-            rankPoints: 0, storyFlags, story: { v: 3, beats: Object.fromEntries([...held, 'act1.tutorial'].map(id => [`spine.${id}`, true])) },
-        }) } },
+        // Reads only: a preview that tried to write would throw on the missing method.
+        { provide: SaveService, useValue: { getHome: async () => home, getProfile: async () => profile } },
         { provide: StoryStateService, useValue: {
             hasBeat: async (id: string) => beats.has(id), campaignsRecord,
         } },
@@ -23,7 +29,7 @@ function setup(held: string[], cleared: string[] = [], home: { tier?: number } =
             arrivedRegionIds: () => new Set(['eastern-isles']),
         } },
     ] });
-    return { service: TestBed.inject(HomeArrivalService), record, campaignsRecord };
+    return { service: TestBed.inject(HomeArrivalService), record, campaignsRecord, profile };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -72,9 +78,45 @@ describe('HomeArrivalService', () => {
     });
 
     it('sends a welcomed player with a pending Alakazam scene to the plaza', async () => {
-        const { service, record } = setup(['act1.awakening', 'home.arrival', 'square.plot'], ['tiny-woods']);
+        const { service, record, profile } = setup(['act1.awakening', 'home.arrival', 'square.plot'], ['tiny-woods']);
+        const before = structuredClone(profile);
         expect(await service.coldStartAtHome()).toBe(false);
         expect(record).toEqual(emptyCampaignsRecord());
+        // The preview overrides the home without completing the beat: the save is
+        // untouched, so the square's own hub-enter still hands it the plaza scene.
+        expect(profile).toEqual(before);
+        expect(profile.story.beats['spine.act1.alakazam-sighting']).toBeUndefined();
+        expect(profile.story.beats['spine.home.arrival']).toBe(true);
+        const snapshot = buildGateSnapshot({
+            profile: { ...profile, story: migrateStoryRecord(profile.story) },
+            clearedIds: new Set(['tiny-woods']), arrivedRegionIds: new Set(['eastern-isles']),
+        });
+        const due = runStoryMoment({ kind: 'hub-enter' }, snapshot, record, storyCampaigns()).due;
+        expect(due?.beat.id).toBe('act1.alakazam-sighting');
+        expect(due?.beat.spawn).toBe('plaza');
+    });
+});
+
+/**
+ * The seeds `e2e/tests/home-arrival.spec.ts` used to boot four times, decided
+ * here instead. The browser keeps only the plot row (the PlotScene, the walk
+ * east and the reload); the menu's routing on this answer is `home-start.spec.ts`.
+ */
+describe('cold Play destination for the e2e seeds', () => {
+    // `HUB_ENTRY_BEATS` (libs/pmd-capture's boot), which every e2e save spends.
+    const ENTRY = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat'];
+    const WELCOME = ['square.plot', 'home.arrival'];
+    it.each([
+        { name: 'a legacy save stays in the square', held: ENTRY, home: {}, cleared: [], atHome: false },
+        { name: 'an imported welcome flag with no home stays in the square', held: [...ENTRY, ...WELCOME], home: {}, cleared: [], atHome: false },
+        { name: 'a welcomed owner of a tier-1 home starts on the plot', held: [...ENTRY, ...WELCOME], home: { tier: 1 }, cleared: [], atHome: true },
+        { name: 'a pending plaza beat overrides the welcomed home', held: [...ENTRY, ...WELCOME], home: { tier: 1 }, cleared: ['tiny-woods'], atHome: false },
+    ])('$name', async ({ held, home, cleared, atHome }) => {
+        const { service, record, profile } = setup(held, cleared, home);
+        const before = structuredClone(profile);
+        expect(await service.coldStartAtHome()).toBe(atHome);
+        expect(record).toEqual(emptyCampaignsRecord());
+        expect(profile).toEqual(before);
     });
 });
 
