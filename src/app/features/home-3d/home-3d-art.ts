@@ -3,6 +3,7 @@ import { CELL_PX, WALL_FACE_PX } from '../../shared/lib/home/furniture-draw';
 import type { SheetEntry } from '../../shared/lib/dungeon/sheets/sheet-manifest';
 import { atlasSwatch, isSheetSwatch, type SwatchRef, type SwatchSection } from '../../shared/config/swatch-registry';
 import { houseDoorRow, type ResolvedHouseVisual } from '../../shared/lib/home/house-visual';
+import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
 
 /**
  * Which picture each part of the 3D room is cut from (ticket #1583) — the
@@ -209,4 +210,13 @@ export function home3dSheetUv(
     const su = region.w / width;
     if (flipY) return [u, 1 - (region.y + region.h) / height, su, region.h / height];
     return [u, (region.y + region.h) / height, su, -region.h / height];
+}
+
+/**
+ * A friend-plot slot's sign (doc 22 §6.4): the road's own picture, cut at
+ * its feet row, so the card's bottom edge is where the posts meet the
+ * ground and the frame's empty bottom is not drawn under it.
+ */
+export function home3dLotSignArt(): Home3dImageArt {
+    return { kind: 'image', image: PLOT_SIGN_ART.image, region: { x: 0, y: 0, w: PLOT_SIGN_ART.w, h: PLOT_SIGN_ART.feetRow } };
 }

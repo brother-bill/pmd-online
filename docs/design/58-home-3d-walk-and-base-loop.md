@@ -30,7 +30,9 @@ building, MP-1).
   room's by construction, and **nothing new goes on the wire**.
 - **Walk mode mounts in place of the canvas**, under the HUD, the touch pad
   and chat, not as a full-view surface. The 3D editor stays the full view it
-  is today. Interior rooms only; the yard and the plot stay 2D.
+  is today. Interior rooms only; the yard and the plot stay 2D. (Since
+  2026-10-16 a friend-plot slot's own view is walked in 3D too, read-only:
+  §1.6.)
 - **Characters are the lake's `PmdBillboard`**: pixel-snapped,
   eight-direction rows picked from the camera. Paper Mario's flip is a
   subset of that.
@@ -201,6 +203,29 @@ Friend plots ([doc 22 §6.4](22-home-building.md#64-friend-plots--ticket-2018-de
 ticket #2018) render read-only in the 3D view, including for a deed holder
 with "May decorate"; own-plot editing during live or async visits uses the
 2D editor.
+
+_As built 2026-10-16:_ the slots are three signs on the road, each opening
+its own yard-shaped view in the room scene (doc 22 §6.4, option A). That
+view is the **one outdoor room walk mode draws** — the yard itself and the
+plot stay 2D. It is read-only for everyone: no editor, no residents, and
+J / L3 and the "2D view" chip work as in a room.
+
+- **Unsold:** the show home — model home `n`'s yard pieces, and its house
+  standing on the centre cell (`PlotScene.home3dLotFacts`, the 3D twin of
+  `lotGroundArt`) — and a "For sale: plot n" sign.
+- **Sold:** the holder's pieces on the 9×9 lot, no house, and a sign with
+  their name. The room scene reads the slots again for it (`loadLotHolder`),
+  so the sign says "Sold" until that read answers, and keeps saying it if
+  the read fails.
+- **The sign** is the road's own picture (`PLOT_SIGN_ART`) as an unlit card
+  in the lot's front margin (`HOME_3D.lotSign`, `home3dLotSignPoint`),
+  facing the view plane and graded by the town's light like the pieces.
+  Its words are an `aria-hidden` chip over it, and the canvas's accessible
+  name says them (`story.home.view3d.lot-description`), with the road
+  sign's own line about the show home while unsold.
+- The scene publishes the slot through `Home3dSceneSource.lot()`
+  (`Home3dOverlayService.sceneLot`), which is also what lets
+  `Home3dWalkService` open on a yard-shaped room.
 
 ### 1.7 Phone budget
 

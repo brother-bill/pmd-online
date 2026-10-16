@@ -352,6 +352,14 @@ export class Home3dScene {
         return this.disposed ? null : this.room.houseLook();
     }
 
+    /**
+     * The top of a friend-plot slot's sign (doc 22 §6.4), world units, where
+     * the view stands its words over it; null without one, or until drawn.
+     */
+    lotSignTop(): { readonly x: number; readonly y: number; readonly z: number } | null {
+        return this.disposed ? null : this.room.lotSignTop();
+    }
+
     /** `width`/`height` in device pixels; the density cap is the quality's. */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
