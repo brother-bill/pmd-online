@@ -88,7 +88,8 @@ describe('HomeArrivalService', () => {
         expect(profile.story.beats['spine.act1.alakazam-sighting']).toBeUndefined();
         expect(profile.story.beats['spine.home.arrival']).toBe(true);
         const snapshot = buildGateSnapshot({
-            profile, clearedIds: new Set(['tiny-woods']), arrivedRegionIds: new Set(['eastern-isles']),
+            profile: { ...profile, story: migrateStoryRecord(profile.story) },
+            clearedIds: new Set(['tiny-woods']), arrivedRegionIds: new Set(['eastern-isles']),
         });
         const due = runStoryMoment({ kind: 'hub-enter' }, snapshot, record, storyCampaigns()).due;
         expect(due?.beat.id).toBe('act1.alakazam-sighting');

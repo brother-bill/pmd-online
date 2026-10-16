@@ -1,5 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
+import { openApp } from '../helpers/boot';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -10,7 +11,7 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  * `home-arrival.service.spec.ts`'s "cold Play destination for the e2e seeds"
  * replays the four seeds this file used to boot (a legacy save, an imported
  * welcome flag with no home, a welcomed tier-1 owner, a pending plaza beat),
- * and `home-start.spec.ts` holds the menu to the answer (Plot, or the square
+ * and `hub-world/home-start.spec.ts` holds the menu to the answer (Plot, or the square
  * at its plaza spawn). What is left for a browser is the seam: the destination
  * has to survive a real reload, the PlotScene has to come up standing, and its
  * road home has to be walkable into the square's west spawn.
@@ -52,9 +53,8 @@ test('welcomed Play starts at the purchased home and its east road reaches the s
         await api.markStoryBeat('home.arrival');
     });
     // Reload without restamping anything: destination and ownership must survive.
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForSelector('app-root');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi, undefined, { timeout: 90_000 });
+    // `openApp` is the fixture's own load (same URL, same waits): this test's one page load.
+    await openApp(page);
     await page.getByRole('option', { name: /^play$/i }).click();
 
     await sceneIs(page, 'PlotScene');
