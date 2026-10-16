@@ -53,7 +53,15 @@ export interface Home3dYardArt {
      * no structure.
      */
     readonly house: Home3dImageArt | Home3dHouseArt | null;
+    /**
+     * A friend-plot slot's sign (doc 22 §6.4, `home3dLotSignArt`), standing
+     * where `shell.sign` puts it. Absent everywhere but a slot's view.
+     */
+    readonly sign?: Home3dImageArt | null;
 }
+
+/** The sign's wood, where its picture has not arrived (or never will). */
+const LOT_SIGN_TINT = 0x8a6a3e;
 
 /** What the room drew, by kind — the e2e probe's furniture count. */
 export interface Home3dRoomCounts {
@@ -236,6 +244,8 @@ export class Home3dRoom {
     private readonly seeThrough = new Set<string>();
     /** The authored house's paired facade, when the yard stands one. */
     private house: Home3dHouseFacade | null = null;
+    /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
+    private sign: { readonly mesh: THREE.Mesh; readonly material: THREE.MeshBasicMaterial; readonly h: number; base: number } | null = null;
     private disposed = false;
     private supportDeadline: ReturnType<typeof setTimeout> | null = null;
     private supportFailed = false;
@@ -378,6 +388,7 @@ export class Home3dRoom {
      */
     faceView(yaw: number): void {
         for (const { mesh } of this.cards) mesh.rotation.y = yaw;
+        if (this.sign) this.sign.mesh.rotation.y = yaw;
     }
 
     setShadowsVisible(on: boolean): void {
@@ -393,6 +404,7 @@ export class Home3dRoom {
         this.lightTint.set(colour);
         this.lightHex = colour;
         for (const visual of this.pieces.values()) this.tintPiece(visual);
+        this.tintSign();
         this.house?.setLight(colour, this.duskMix);
     }
 
@@ -415,6 +427,17 @@ export class Home3dRoom {
         return this.house?.look() ?? null;
     }
 
+    /**
+     * The top of a friend-plot slot's sign, world units, where the view
+     * stands its words; null without one, and until its picture is drawn.
+     */
+    lotSignTop(): { readonly x: number; readonly y: number; readonly z: number } | null {
+        const sign = this.shell.outdoors ? this.sign : null;
+        if (!sign?.mesh.visible) return null;
+        const { x, z } = sign.mesh.position;
+        return { x, y: sign.h, z };
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
@@ -428,6 +451,7 @@ export class Home3dRoom {
         this.pieces.clear();
         this.standing = null;
         this.house = null;
+        this.sign = null;
     }
 
     /**
@@ -516,6 +540,7 @@ export class Home3dRoom {
             });
             this.group.add(this.groundPlane('home-3d-yard-veil', band, HOME_3D.yardDecalLift.veil, material));
         }
+        this.buildLotSign(shell, yard?.sign ?? null);
         const house = yard?.house ?? null;
         if (!shell.house || !house) return;
         if (house.kind === 'house') {
@@ -542,6 +567,45 @@ export class Home3dRoom {
                 () => undefined,
             );
         }
+    }
+
+    /**
+     * A slot's sign: one card, its bottom edge on its point, turned to the
+     * view plane with the pieces and graded by the town's light as they are.
+     * Invisible until its picture is in; the wood's colour if it never comes.
+     */
+    private buildLotSign(shell: Home3dYardShell, art: Home3dImageArt | null): void {
+        if (!shell.sign || !art) return;
+        const { x, z, w, h } = shell.sign;
+        const material = new THREE.MeshBasicMaterial({ color: 0xffffff, alphaTest: PIECE_ALPHA_TEST, side: THREE.DoubleSide });
+        const geometry = new THREE.PlaneGeometry(w, h);
+        geometry.translate(0, h / 2, 0);
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = 'home-3d-lot-sign';
+        mesh.position.set(x, 0, z);
+        mesh.visible = false;
+        this.group.add(mesh);
+        const sign = { mesh, material, h, base: 0xffffff };
+        this.sign = sign;
+        this.tintSign();
+        void this.textures.load(art).then(
+            texture => {
+                if (this.disposed) return;
+                material.map = texture;
+                material.needsUpdate = true;
+                mesh.visible = true;
+            },
+            () => {
+                if (this.disposed) return;
+                sign.base = LOT_SIGN_TINT;
+                this.tintSign();
+                mesh.visible = true;
+            },
+        );
+    }
+
+    private tintSign(): void {
+        if (this.sign) this.sign.material.color.set(this.sign.base).multiply(this.lightTint);
     }
 
     private groundPlane(name: string, rect: Home3dGroundRect, lift: number, material: THREE.Material): THREE.Mesh {

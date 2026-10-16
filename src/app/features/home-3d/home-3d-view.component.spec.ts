@@ -100,7 +100,7 @@ describe('Home3dViewComponent mount notification', () => {
                 },
                 {
                     provide: Home3dOverlayService,
-                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()) },
+                    useValue: { sceneFacts: () => null, roomFrame: () => null, sceneRoom: computed(() => hostRoom() ?? room()), sceneLot: signal(null) },
                 },
                 InputBindingsService,
                 { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
