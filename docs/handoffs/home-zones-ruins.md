@@ -175,6 +175,11 @@ Run from `apps/pmd-online`:
   (`--extendedDiagnostics`). The bare script aborts with exit 134 before it
   reports anything. That is the box, not this change. The full `pnpm run test`
   already carries the same 4 GiB allowance.
-- `pnpm run test`: see the PR body for the final full-suite result.
+- `pnpm run test`, run once at the end: 1001 of 1002 files and 16,492 of
+  16,493 tests pass, on 3 workers (cgroup quota 4 CPUs). The one failure was
+  `tutorial-floor.spec.ts`'s 50-seed plan hitting the 5s test timeout under
+  full-suite load. That spec is in `shared/lib/dungeon/tutorial`, which this
+  batch does not touch, and it passes alone in 1.4s
+  (`pnpm run test:dir src/app/shared/lib/dungeon/tutorial`: 20 of 20).
 - No e2e was added. `native-home-zones.spec.ts` keeps its hard-coded twenty
   zones.
