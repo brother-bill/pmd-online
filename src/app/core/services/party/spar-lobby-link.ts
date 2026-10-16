@@ -9,10 +9,18 @@ import {
 import type { Outbox, OutboxEntry, OutboxTiming } from '../../../shared/lib/multiplayer/intent-outbox';
 import { prune, record, seenOf } from '../../../shared/lib/multiplayer/intent-seen';
 import type { AheadBook, SeenBook } from '../../../shared/lib/multiplayer/intent-seen';
+import type { SparRefuseReason, SparSeal } from '../../../shared/lib/multiplayer/dojo-seal';
+import {
+    parseSparNonce,
+    parseSparRefuse,
+    parseSparSeal,
+    parseSparSeals,
+} from '../../../shared/lib/multiplayer/parse';
 import type { DojoStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import {
     INTENT_RESEND_INTERVAL_MS,
     INTENT_RESEND_MAX_TRIES,
+    MAX_WIRE_SEATS,
 } from '../../../shared/lib/multiplayer/protocol';
 
 /**
@@ -41,6 +49,12 @@ import {
  * as it arrives, never acked, and marks its sender LEGACY: we stop expecting
  * acks from a peer that cannot send them (see `isLegacy`).
  *
+ * `seal` and `refuse` (doc 62 §10.2) are decoded here like every other kind,
+ * but an older build's decoder drops them unacked, so the CALLER sends them
+ * only to peers advertising `dsv`. The one seal rule that is transport is
+ * the link's: a seal carries its attestation bytes to a peer until a seal
+ * that carried them has been ACKED on the current epoch (`send`).
+ *
  * No Angular, no timers, no clock of its own — the caller passes `now` and
  * drives `sweep`, exactly like the outbox it wraps.
  */
@@ -51,12 +65,19 @@ export type SparLobbyMessage =
     | { k: 'rdy'; ready: boolean }
     /** Any peer → the lobby host: seat me / stand me up. Only ever the SENDER. */
     | { k: 'seat'; take: boolean }
-    /** The lobby host → everyone: the authoritative seat list. */
-    | { k: 'seats'; seats: string[] }
+    /**
+     * The lobby host → everyone: the authoritative seat list, and the lobby
+     * nonce minted with it (doc 62 §10.2b). A legacy host sends no `n`.
+     */
+    | { k: 'seats'; seats: string[]; n?: string }
     /** The opener → everyone: build this arena (the `dojoStart` channel). */
     | { k: 'start'; start: DojoStartPayload }
     /** The opener → everyone: that start never reached a seat — it is off. */
-    | { k: 'abort'; seed: number };
+    | { k: 'abort'; seed: number }
+    /** A seat → every dsv peer: its seal over the current nonce; null withdraws it. */
+    | { k: 'seal'; seal: SparSeal | null }
+    /** A seat → a dsv opener: I will not enter that start (doc 62 §10.2d). */
+    | { k: 'refuse'; seed: number; reason: SparRefuseReason };
 
 export interface SparLinkStamp {
     /** The link's epoch; a give-up starts the next one. */
@@ -86,12 +107,32 @@ export const SPAR_LOBBY_TIMING: OutboxTiming = {
 };
 
 /** Only the newest of these matters; an older unacked one is rewritten. */
-const SUPERSEDED: ReadonlySet<SparLobbyMessage['k']> = new Set(['rdy', 'seats']);
+const SUPERSEDED: ReadonlySet<SparLobbyMessage['k']> = new Set(['rdy', 'seats', 'seal']);
 
 interface OutLink {
     ep: number;
     box: Outbox<SparLobbyMessage>;
+    /** `attRef`s whose bytes the peer provably holds on THIS epoch. */
+    attAcked: ReadonlySet<string>;
+    /**
+     * Per unacked seq: the `attRef` whose bytes EVERY version sent under it
+     * carried, or null. `supersede` rewrites an entry in place and the peer
+     * may hold any version of it, so only an attRef they all carried counts
+     * once that seq is acked.
+     */
+    attCarried: ReadonlyMap<number, string | null>;
 }
+
+const newLink = (ep: number): OutLink => ({
+    ep,
+    box: createOutbox<SparLobbyMessage>(),
+    attAcked: new Set(),
+    attCarried: new Map(),
+});
+
+/** The attRef a message delivers bytes for, if any. */
+const carriedAtt = (message: SparLobbyMessage): string | null =>
+    message.k === 'seal' && message.seal?.att ? message.seal.attRef : null;
 
 export class SparLobbyLinks {
     private readonly out = new Map<string, OutLink>();
@@ -130,13 +171,42 @@ export class SparLobbyLinks {
             this.transport.send(to, message, null);
             return null;
         }
-        const link = this.out.get(to) ?? { ep: 1, box: createOutbox<SparLobbyMessage>() };
-        let box = SUPERSEDED.has(message.k) ? supersede(link.box, message.k, message) : link.box;
-        const allocated = allocate(box, message, now, message.k);
+        const link = this.out.get(to) ?? newLink(1);
+        const outgoing = this.withoutAckedAtt(link, message);
+        const carried = carriedAtt(outgoing);
+        const attCarried = new Map(link.attCarried);
+        let box = link.box;
+        if (SUPERSEDED.has(outgoing.k)) {
+            box = supersede(box, outgoing.k, outgoing);
+            for (const entry of box.entries) {
+                if (entry.kind === outgoing.k && attCarried.get(entry.seq) !== carried) {
+                    attCarried.set(entry.seq, null);
+                }
+            }
+        }
+        const allocated = allocate(box, outgoing, now, outgoing.k);
         box = allocated.box;
-        this.out.set(to, { ep: link.ep, box });
-        this.transport.send(to, message, { ep: link.ep, seq: allocated.entry.seq });
+        attCarried.set(allocated.entry.seq, carried);
+        this.out.set(to, { ...link, box, attCarried });
+        this.transport.send(to, outgoing, { ep: link.ep, seq: allocated.entry.seq });
         return allocated.entry.seq;
+    }
+
+    /**
+     * Does the peer provably hold the bytes for `attRef` on our link's
+     * current epoch? While false, every seal to them carries `att`.
+     */
+    attDelivered(to: string, attRef: string): boolean {
+        return this.out.get(to)?.attAcked.has(attRef) ?? false;
+    }
+
+    /** A seal whose bytes the peer already acked rides as `attRef` alone. */
+    private withoutAckedAtt(link: OutLink, message: SparLobbyMessage): SparLobbyMessage {
+        if (message.k !== 'seal' || !message.seal?.att || !link.attAcked.has(message.seal.attRef)) {
+            return message;
+        }
+        const { att: _att, ...seal } = message.seal;
+        return { k: 'seal', seal };
     }
 
     /**
@@ -175,7 +245,14 @@ export class SparLobbyLinks {
     acked(from: string, ack: SparAck): void {
         const link = this.out.get(from);
         if (!link || link.ep !== ack.ep) return;
-        this.out.set(from, { ep: link.ep, box: retireThrough(link.box, ack.seq) });
+        let attAcked = link.attAcked;
+        const attCarried = new Map(link.attCarried);
+        for (const [seq, ref] of link.attCarried) {
+            if (seq > ack.seq) continue;
+            attCarried.delete(seq);
+            if (ref !== null && !attAcked.has(ref)) attAcked = new Set(attAcked).add(ref);
+        }
+        this.out.set(from, { ...link, box: retireThrough(link.box, ack.seq), attAcked, attCarried });
     }
 
     /**
@@ -193,11 +270,12 @@ export class SparLobbyLinks {
             }
             const expired = giveUpAt(retry.box, now, this.timing);
             if (expired.given.length === 0) {
-                this.out.set(to, { ep: link.ep, box: retry.box });
+                this.out.set(to, { ...link, box: retry.box });
                 continue;
             }
             undelivered.push(...this.dropped(to, retry.box.entries));
-            this.out.set(to, { ep: link.ep + 1, box: createOutbox<SparLobbyMessage>() });
+            // The fresh epoch starts clean: nothing is known to be delivered on it.
+            this.out.set(to, newLink(link.ep + 1));
         }
         return undelivered;
     }
@@ -258,9 +336,24 @@ export function encodeSparLobby(
         case 'seat':
             return { action: 'sparLobby', payload: { k: 'seat', take: message.take ? 1 : 0, ...stamped } };
         case 'seats':
-            return { action: 'sparLobby', payload: { k: 'seats', seats: [...message.seats], ...stamped } };
+            return {
+                action: 'sparLobby',
+                payload: {
+                    k: 'seats',
+                    seats: [...message.seats],
+                    ...(message.n !== undefined && { n: message.n }),
+                    ...stamped,
+                },
+            };
         case 'abort':
             return { action: 'sparLobby', payload: { k: 'abort', seed: message.seed, ...stamped } };
+        case 'seal':
+            return { action: 'sparLobby', payload: { k: 'seal', seal: message.seal, ...stamped } };
+        case 'refuse':
+            return {
+                action: 'sparLobby',
+                payload: { k: 'refuse', seed: message.seed, reason: message.reason, ...stamped },
+            };
     }
 }
 
@@ -280,13 +373,12 @@ export function parseSparStamp(payload: unknown): SparLinkStamp | null {
     return ep !== null && seq !== null ? { ep, seq } : null;
 }
 
-/** Longest seat list any mode allows (FFA's eight), with room to spare. */
-const MAX_WIRE_SEATS = 16;
-
 /**
- * UNTRUSTED JSON → a lobby message, or null. The start payload is only
- * shape-checked here: `DojoSessionService` normalizes its ruleset and
- * filters its seats against the peers it can see, as it always has.
+ * UNTRUSTED JSON → a lobby message, or null. The start payload's legacy
+ * fields are only shape-checked here: `DojoSessionService` normalizes its
+ * ruleset and filters its seats against the peers it can see, as it always
+ * has. Its `n` and `seals` are parsed strictly, and either one present but
+ * malformed drops the whole start, as a malformed `n` drops a seat list.
  */
 export function decodeSparLobby(
     action: SparLobbyAction,
@@ -296,8 +388,16 @@ export function decodeSparLobby(
     const stamp = parseSparStamp(payload);
     if (action === 'sparRdy') return { message: { k: 'rdy', ready: payload['ready'] === 1 }, stamp };
     if (action === 'dojoStart') {
-        const { ep: _ep, seq: _seq, ...start } = payload;
-        return { message: { k: 'start', start: start as unknown as DojoStartPayload }, stamp };
+        const { ep: _ep, seq: _seq, n: rawN, seals: rawSeals, ...legacy } = payload;
+        const n = rawN === undefined ? undefined : parseSparNonce(rawN);
+        const seals = rawSeals === undefined ? undefined : parseSparSeals(rawSeals);
+        if (n === null || seals === null) return null;
+        const start = {
+            ...(legacy as unknown as DojoStartPayload),
+            ...(n !== undefined && { n }),
+            ...(seals !== undefined && { seals }),
+        };
+        return { message: { k: 'start', start }, stamp };
     }
     switch (payload['k']) {
         case 'seat':
@@ -306,12 +406,25 @@ export function decodeSparLobby(
             const raw = payload['seats'];
             if (!Array.isArray(raw) || raw.length > MAX_WIRE_SEATS) return null;
             if (!raw.every(id => typeof id === 'string' && id.length > 0)) return null;
-            return { message: { k: 'seats', seats: [...new Set(raw as string[])] }, stamp };
+            const n = payload['n'] === undefined ? undefined : parseSparNonce(payload['n']);
+            if (n === null) return null;
+            const seats = [...new Set(raw as string[])];
+            return { message: { k: 'seats', seats, ...(n !== undefined && { n }) }, stamp };
         }
         case 'abort': {
             const seed = payload['seed'];
             if (typeof seed !== 'number' || !Number.isFinite(seed)) return null;
             return { message: { k: 'abort', seed }, stamp };
+        }
+        case 'seal': {
+            if (!('seal' in payload)) return null;
+            if (payload['seal'] === null) return { message: { k: 'seal', seal: null }, stamp };
+            const seal = parseSparSeal(payload['seal']);
+            return seal ? { message: { k: 'seal', seal }, stamp } : null;
+        }
+        case 'refuse': {
+            const refuse = parseSparRefuse(payload);
+            return refuse ? { message: { k: 'refuse', ...refuse }, stamp } : null;
         }
         default:
             return null;
