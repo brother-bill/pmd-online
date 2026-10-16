@@ -82,7 +82,7 @@ server already witnesses or can be made to witness cheaply:
 | `partner` | The partner pick after the first quiz (`recruitPartner`, `:103`, stamps `partnerRosterId`) | none | same route with `kind: 'partner'`; exactly one per account, species validated against `PARTNER_CANDIDATES` (also to contracts) |
 | `raid` | The weekly raid prize (`dungeon.scene.ts:3272-3308`, `hasClaimedRaid`/`markRaidClaimed` on `storyFlags`) | none — the claim is a client flag | the `PmdRaidClaim { user, weekKey }` row doc 24 §2.3 proposes; `POST /pmd/raid/claim` mints the prize Pokémon as a register row (species/shiny per the shared `raid-gen` table for that week — the server rolls shiny itself, `raidShinyChance` moves to the server side of the table) |
 | `vault` | Market buy / parcel accept | doc 24 | the row changes `holder`, never identity |
-| `recruit` | A dungeon recruit that passes the **field report** (§3.1) | none — recruitment is owner-authoritative on the client | `POST /pmd/registry/run/start` + `/run/end` with the run manifest; the server checks the recruit against that dungeon's spawn set and caps the rate |
+| `recruit` | A wild recruit whose offer the server granted before it was shown (§3.1, protocol v1) | none — recruitment is owner-authoritative on the client | **Not built (architecture 2026-10-16).** Run grant, slot grant and redemption under `/pmd/registry/acquisition/*`; the server authors the coat and gender, pool-checks the species against a generated catalog and caps the rate (§3.1) |
 | `event` | later: festival drops, "Wonder Mail" eggs | — | authored server events |
 
 **What the server can and cannot vouch for, stated plainly.** For all three
@@ -96,84 +96,419 @@ same small set of Pokémon an honest player registers — it cannot mint a
 legendary it did not earn, because the table for that week or nature decides
 the species, not the payload. That is the fairness property that matters.
 
-### 3.1 The field report: verifying dungeon recruits (owner's idea, 2026-09-09)
+### 3.1 Wild recruits: the acquisition protocol, v1 (rewritten 2026-10-16)
+
+_Status: **architecture only** (fleet job 3471, #2278). Nothing in this
+section is built, and **every number in it is a design value until ticket 4
+enforces it** — the ticket split, the declared file paths and the decisions
+taken here are in
+[`docs/handoffs/wild-recruit-acquisition-protocol.md`](../handoffs/wild-recruit-acquisition-protocol.md).
+This replaces the 2026-09-09 "field report" (`run/start` + `run/end`,
+`PmdRunReport`), which was never built. That design asked the server to
+believe a recruit list posted after the run, anchored on a client
+`startedAt` and a client seed, and nothing in it stopped a client from
+claiming a shiny on every report. The owner's rule it served still stands:_
 
 > "when in a dungeon and leaving it, if a pokemon recruited in that players
 > party for that run, is not part of the dungeon they are in, then its not
 > possible for them to have obtained that pokemon. In that case, they stay
 > unverified."
 
-Chansey's *field report* turns that into a launch-scope mint path. A run is
-reported twice:
+#### 3.1.1 What exists today
 
-1. **Run start** — `POST /pmd/registry/run/start { runId (client uuid),
-   dungeonId, seed, floorCount, partyIds[] }` when the player enters a
-   dungeon signed in. The server stores `PmdRunReport { user, runId,
-   dungeonId, seed, startedAt, partyIds, status: open }`. Offline or guest:
-   no report, no verification, the run plays exactly as today.
-2. **Run end** — `POST /pmd/registry/run/end { runId, outcome, floorReached,
-   recruits: [{ rosterId, species, dexNo, level, floor, shiny }] }` on clear,
-   collapse or escape. The server validates each recruit and mints a register
-   row with `origin: 'recruit'` for each one that passes; the rest stay
-   unregistered (nothing is deleted — the owner's rule is "they stay
-   unverified", not "they are confiscated").
+Read on pmd-online `1b9dc2c1e`, api-time `434be53` and `libs/pmd-contracts`
+at superproject `da19f7261` (each is its `origin/main`).
 
-**The checks, in order, all against tables the server holds:**
-
-| Check | Source | Fails when |
+| Piece | Where | State |
 |---|---|---|
-| Species can appear in that dungeon | a generated `dungeon-spawn-sets.generated.ts` in `libs/pmd-contracts` (**not built as of 2026-09-21** — the package has no spawn-set file; the client's `dungeon-spawn-tables.generated.ts` is still the only copy) — one `Set<dexNo>` per dungeon id derived from `DUNGEON_SPAWN_TABLES` (the 30k-line client table stays client-side; the set is ~104 lines) plus each dungeon's boss species for recruit-on-revisit (doc 03) | the species is not in the set — "not part of the dungeon" |
-| Floor is inside the run | `floorReached ≤ floorCount` from the registry (`floors` per doc 21) and `recruit.floor ≤ floorReached` | a recruit from floor 12 of a 5-floor dungeon |
-| Level is in the dungeon's band | `dungeonLevel(def) ± recruitLevelBand` (`recruitment.ts:44-50` moved to contracts as pure math) | a level-70 recruit from Tiny Woods |
-| Shiny is possible | `shinySpawnChance > 0` for the dungeon (always true today) and ≤ `maxShinyRecruitsPerDay` (1) | a third shiny this week |
-| Rate | ≤ `maxRecruitsPerRun` (3), ≤ `maxRecruitsPerDay` (8), one report per `runId`, `runId` unique per user | a report claiming eight recruits |
-| Timing | `endedAt − startedAt ≥ floorReached × minSecondsPerFloor` (15 s) and ≤ 12 h | a "cleared 20 floors in 40 seconds" report |
-| Duplicates | `rosterId` not already registered; the Pokémon is in the *end* party or storage list | the same recruit reported twice |
+| Recruit roll | `turn-engine.ts:6463` `tryWildRecruit` | runs on the KILLER's client only, on its own `gameplayRng` stream, after a leader KO of a non-boss enemy (`recruitment.ts:1-17`, the NETCODE note) |
+| Species and coat of the wild | `enemy-spawner.ts:282` | rolled at spawn from the floor pool (`dungeon-run.service.ts:860` `buildEnemyPool`), in the seeded section, so every party member sees the same coats; a shiny floor logs `dungeon.log.floor.shiny-nearby` (`dungeon.scene.ts:3242`) |
+| Offer | `dungeon.scene.ts:3378` `onWildRecruit` | cap check, then a `DialogService.confirm` whose title and body are **inline English** (`:3397-3398`) |
+| Roster write | `dungeon.scene.ts:3410` → `save.service.ts:839` `addToRoster` | `origin: 'wild'`, id `${slug}-${Date.now()}`, gender from `rollGender` on `Math.random` (`:901`) |
+| Register call | `registry.service.ts:528` `isMintable` | quiz, partner and raid only. A wild recruit is never posted; old generic requests for one are retired unposted by the drain (`:712`), and legacy `pendingRunReports` are pruned, never posted (`:758`) |
+| Server routes | `pmd.controller.ts:340-393` | starter, partner, raid claim, release, list, attestation. **No run, recruit, slot or pond route** |
+| Register row | `pmd-registered-pokemon.entity.ts` | unique `(user, origin, originKey)`; `RegisterOriginSchema` (`register.ts:299`) already lists `'recruit'`; `mint()` (`pmd.service.ts:1380`) always writes `gender: null` |
+| Save check | `pmd.service.ts:385` `reconcileRegister`, `registry-mirror.ts:92` `immutableMismatch` | refuses a save that changes species, dexNo or shiny of a held row (evolution excepted); **gender is not compared** |
+| Write throttle | `app/throttlers.ts:62` | `registry-write`: 30 per hour, shared by every mint route |
 
-A recruit that fails any check is left unregistered **and the report is
-kept** with the failing check named. Impossible claims (species not in the
-set, floor beyond the dungeon) increment `PmdMarketStanding.impossibleReports`;
-the admin audit lists them; nothing automatic happens below a threshold, and
-above it the account's *register* is frozen — solo play is untouched (doc 19
-§1, the game is never blocked). That is the owner's "they likely changed their
-client save" read, kept as evidence rather than as punishment.
+#### 3.1.2 The protocol in one paragraph
 
-**What this can and cannot vouch for.** The server never sees the fight, so a
-recruit is still a client claim — but it is a claim constrained to *exactly
-what an honest player could have done in that dungeon at that rate*. A cheater
-who edits their save gains a Pokémon an honest grinder could have recruited
-anyway, at most three per run and eight per day, and the ledger shows the
-report. The multiplayer wrinkle is stated: in a party run the recruiter is
-whichever client rolled the KO (`recruitment.ts:5-13`), so each client files
-its own report; the host's `RunStartPayload.runSeed` is the shared seed and
-appears in every report, which is how two members' reports for one run are
-tied together in the audit.
+The server authors the recruit's **identity** — species, dex number, coat
+and gender — and hands it to the client **before the offer is shown**. The
+offer shows exactly that identity. If the player accepts, the client writes
+the roster entry under the id the server reserved and *redeems* the grant,
+which creates the register row with that same identity. So redemption only
+seals what is already on the roster. Nothing is re-skinned when the seal
+lands, and nothing is re-skinned when it never does.
 
-**Client side.** `RegistryService.reportRunStart/End` are fire-and-queue like
-every other registry call (§9): offline, the report is queued and replayed;
-a replay after the day key has moved still counts against the day it was
-*played* (the server trusts `startedAt` within a 48 h window, else rejects
-the report and the recruits stay unregistered — the honest cost of playing
-offline for two days).
+#### 3.1.3 What the server can vouch for, and what it cannot
 
-**Registration of existing client Pokémon (later, owner-flagged).** The
-owner wants a path for unregistered Pokémon to earn the seal "based on
-certain criteria". The criteria are a design decision for that ticket; the
-shape proposed here so the register is built to receive it:
+The server never sees a floor, a fight or a recruit roll. A grant is
+therefore **bounded plausibility** about the event, and **server authority**
+about the identity and the rates:
 
-- the Pokémon's roster entry has appeared in **N consecutive synced
-  snapshots spanning ≥ D days** with a monotonic level history and a species
-  consistent with a cleared dungeon's spawn table (`DUNGEON_SPAWN_TABLES`) or
-  a fishing pool (doc 27) — the server reads the snapshots it already stores
-  (`PmdSave.blob`/`previousBlob`);
-- a registration **fee** paid in vault Poké (a sink, and a rate limit);
-- a per-day-key cap on registrations;
-- Chansey files it: `POST /pmd/registry/file { rosterId }` → the row is
-  created with `origin: 'filed'` and the *audited* provenance attached.
+| Fact | Kind | Bounded by / decided by |
+|---|---|---|
+| The player was in that dungeon | plausibility | a run grant for a dungeon the catalog supports, within 12 h of its server receipt |
+| The recruit came from that floor | plausibility | `floor` within the dungeon's catalog depth, never lower than the run's last slot, and reached no faster than 15 s a floor from the run's server receipt |
+| The species could have been there | plausibility | exact membership in the catalog pool for `(dungeonId, floor)` |
+| A KO happened, the roll succeeded, the player said yes | plausibility | nothing but the caps; the server cannot see any of it |
+| Level, moves, IQ, held item | client state | mirrored on sync like every register row (§4); not part of identity |
+| Dex number | **server** | from the catalog, never from the request |
+| Coat (rare or plain) | **server** | a server CSPRNG roll at the catalog's `rareCoatChance`, and at most one rare grant per game day |
+| Gender | **server** | a server CSPRNG roll on the catalog's ratio for the species |
+| How many, how often | **server** | 3 slots a run, 8 slots a game day, from server receipt times only |
+| Which row exists, and once | **server** | one register row per slot, created only by redemption |
 
-This is "Form 4-B" literally, and it is the only place a client-born Pokémon
-crosses into the register. It is **not in the launch scope** and the launch
-build must not need it.
+What this buys, plainly. A modified client that never entered the dungeon
+can still be granted what an honest player of that dungeon could be granted:
+at most 3 slots a run and 8 a day, species from the real floor pools, and a
+rare coat at the real rate, at most once a day. It cannot choose a species
+from outside the pool, cannot choose its coat or gender, cannot replay a
+grant twice, and cannot backdate anything. That is the same fairness
+property the three launch origins have (§3), and it is not anticheat:
+multi-account farming for the market is not stopped by this protocol.
+
+#### 3.1.4 Keys
+
+Every key is minted by the **server** when the run or slot is granted, and
+persisted by the client before it is relied on. The client mints only the
+`Idempotency-Key` it sends with each write (a UUID, the market's existing
+`IdempotencyKey` decorator), so a retry through a dropped response returns
+the same grant instead of disclosing a second attempt.
+
+| Key | Minted | Persisted by the client in | Meaning, uniqueness |
+|---|---|---|---|
+| `runKey` (uuid) | at the run grant | the live `DungeonRunService` and `PmdRunState` (so a parked expedition resumes with it) | one run of one account. Unique per user. Party members never share one |
+| `slotKey` (uuid) | at the slot grant | the redemption queue entry | one authorized recruit offer. Becomes the register row's `originKey`, so `(user, 'recruit', slotKey)` admits exactly one row |
+| `acquisitionKey` (uuid) | at the slot grant | the roster entry's `id` and the queue entry | the id the register row WILL have. The roster entry is created under it, so redemption adopts the seal in place (`adoptRegisteredId` with equal ids, `save.service.ts:1022`) and no id is ever rewritten |
+
+#### 3.1.5 The three calls
+
+Every request carries `protocolVersion` (`ACQUISITION_PROTOCOL_VERSION`,
+`1`). Run and slot requests also carry `catalogVersion`. No request carries
+a timestamp, a seed or a coat, and the server would not read one.
+
+**1. Run grant** — `POST /pmd/registry/acquisition/runs`
+`{ protocolVersion, catalogVersion, dungeonId, partyRunId? }` →
+`{ runKey, dungeonId, floors, grantedAt, slotsUntil }`.
+Asked once per run instance, in the background, when a signed-in player's
+run in a supported dungeon begins: on floor 1, on joining a party run that
+is already under way, or on resuming a parked run that has no `runKey`.
+Refused when the protocol or catalog version is not the server's, the
+dungeon is not in the catalog, or the account has spent its run grants for
+the game day (60, a design value whose only job is to bound rows). `partyRunId` is `RunStartPayload.runId` (`protocol.ts:86`). It is
+stored for the audit trail and is never evidence of anything.
+
+**2. Slot grant** — `POST /pmd/registry/acquisition/runs/:runKey/slots`
+`{ protocolVersion, catalogVersion, floor, species }` →
+`{ runKey, slotKey, acquisitionKey, species, dexNo, shiny, gender, floor,
+grantedAt, redeemBy }`.
+Asked when the recruit roll has succeeded and the roster cap check has
+passed, before the offer is drawn. The checks run in this order, inside one
+transaction (§3.1.6). The first one that fails refuses with a keyed code
+and writes nothing:
+
+| # | Check | Code on failure |
+|---|---|---|
+| 1 | `protocolVersion` supported, `catalogVersion` equals the server's | `acquisition.protocol-unsupported` / `acquisition.catalog-mismatch` |
+| 2 | the run is this account's | `acquisition.run-unknown` |
+| 3 | received before `slotsUntil` (run grant + 12 h) | `acquisition.run-expired` |
+| 4 | `1 ≤ floor ≤` the dungeon's catalog depth | `acquisition.floor-out-of-range` |
+| 5 | `floor ≥` the run's last granted slot floor | `acquisition.floor-regressed` |
+| 6 | received `≥ grantedAt + (floor − 1) × 15 s` | `acquisition.pace` |
+| 7 | `species` is in the catalog pool for `(dungeonId, floor)` | `acquisition.species-not-in-pool` |
+| 8 | the run holds fewer than 3 slots | `acquisition.run-cap` |
+| 9 | the account holds fewer than 8 slots this game day | `acquisition.day-cap` |
+| 10 | coat: rare only if no rare was granted this game day AND the CSPRNG roll lands under `rareCoatChance`; plain otherwise. Never refused | — |
+| 11 | gender from the catalog ratio (null when genderless). Never refused | — |
+| 12 | write the grant: server receipt time, `redeemBy = receipt + 48 h`, a fresh `slotKey` and `acquisitionKey` | — |
+
+Exhausted rare allowance is not a refusal and is not disclosed: the slot is
+simply plain. Nothing tells the client that a coat was withheld.
+
+**3. Redemption** — `POST /pmd/registry/acquisition/redeem`
+`{ protocolVersion, slotKey, acquisitionKey }` → the existing
+`MintResponse` (`register.ts`), whose `pokemon.id` is `acquisitionKey` and
+whose `origin` is `'recruit'`.
+The body names keys only. Species, coat, gender, level, name and dates come
+from the grant row, never from the request. In order:
+
+1. The grant is this account's, and its `acquisitionKey` matches →
+   otherwise `acquisition.grant-unknown`.
+2. A register row for `(user, 'recruit', slotKey)` already exists → return
+   it with `alreadyMinted: true`. **Idempotent replay returns the same row**,
+   even after `redeemBy`.
+3. Received before `redeemBy` → otherwise `acquisition.grant-expired`.
+4. Fewer than 1,000 active register rows → otherwise
+   `acquisition.roster-cap`. The grant stays redeemable until `redeemBy`.
+5. Insert the row and stamp the grant `redeemedAt`, in one transaction. A
+   lost unique-index race re-reads the winner, as `mint()` does today.
+
+The catalog is not rechecked at redemption: the grant already passed it, and
+a deploy between the two must not void an honest recruit.
+
+#### 3.1.6 Caps, atomically
+
+| Rule | Value (design) | Counted from |
+|---|---|---|
+| Slots per run | 3 | granted slots on the run row, whether or not redeemed |
+| Slots per game day ("disclosed attempts") | 8 | granted slots on the account's day row, keyed `gameDayKey(server receipt)` (`game-clock.ts` `pmdToday`) |
+| Rare coats per game day | 1 | granted rare slots on the same day row |
+| Pace | 15 s a floor | `slot receipt − run grant receipt ≥ (floor − 1) × 15 s` |
+| Run window | 12 h | slots are granted only within 12 h of the run grant's receipt |
+| Redemption window | 48 h | from the slot grant's receipt |
+| Run grants per game day | 60 | the day row; bounds storage, not gameplay |
+| `rareCoatChance` | 1/256 | `BALANCE.shinySpawnChance`, mirrored into contracts with a spec holding the two equal, as `rosterCap` is |
+
+A slot counts the moment it is granted. A declined offer, a timed-out
+request or a reload keeps its count, because a cap that refunded unredeemed
+grants would let a client ask, look at the coat, decline and ask again.
+
+One transaction holds checks 2–12. The run and day counters move by
+conditional updates (`… SET slots = slots + 1 WHERE slots < 3`, and the
+same for the day's slots and rares), so two tabs racing for the 8th slot
+cannot both win. A counter that did not move is the cap refusal. Two
+requests with one `Idempotency-Key` resolve to one grant through a unique
+`(user, idempotencyKey)` index. The same mechanism stops a retried run
+grant from opening a second run.
+
+#### 3.1.7 Clocks, windows, retention
+
+- **Only server receipt times anchor anything.** Run `grantedAt`, slot
+  `grantedAt`, `redeemBy`, the day key and the row's `createdAt` are the
+  server's. The client's `recruitedAt` stays on the roster entry as
+  presentation. A request sent late (a slow network, a phone woken from
+  sleep) is judged on when it arrived, which can only make it stricter.
+- **The 12 h window** is the run's. A parked expedition resumed after it
+  plays on normally, and its recruits are local and unsealed.
+- **The 48 h window** is the offline window, and it is the only one. A slot
+  can only be granted online. If the connection drops after the grant,
+  the queued redemption has 48 h from the grant's receipt. A run that
+  started offline never gets slots retroactively, because a run grant asked
+  for later starts its pace clock later, and that clock never runs
+  backwards.
+- **Retention.** Run rows, grant rows and day rows are purged 14 days (a
+  design value) after their window closes, by a sweep in the API worker
+  like the market's. A redeemed grant's facts are copied into the register
+  row's `provenance` first, and that is the permanent record. A replay after
+  the purge finds no grant and is refused; the unique index means it could
+  never mint twice anyway.
+- **Client side**, a queued redemption is retired on a receipt, on a
+  `grant-expired`/`grant-unknown` refusal, or once `redeemBy` is a day past
+  by `ServerClock` (`core/services/clock/server-clock.service.ts`).
+
+#### 3.1.8 The catalog
+
+`libs/pmd-contracts/src/acquisition-catalog.generated.ts`, written by a
+pmd-online generator exactly as `EVOLUTION_EDGES` is (`pnpm run
+generate:acquisition-catalog`, with a `--check` in `validate:content`):
+
+- one entry per dungeon a wild recruit can happen in: a `DUNGEON_REGISTRY`
+  dungeon with a non-empty `DUNGEON_SPAWN_TABLES` pool. The client never
+  asks for a tutorial, Pit, dojo or raid run, free-roam or the secret room.
+  Those are run modes, not dungeons of their own: the first three are flags
+  on `DungeonRunService` (`dungeon-run.service.ts:339-342`), and a raid
+  wears its source dungeon's id (`raid-config.ts`). So the server cannot
+  tell them from an ordinary run of the same dungeon. A modified client
+  that asks anyway is checked against that dungeon's ordinary pools and
+  depth, which bounds it the same way;
+- its regular floor depth (`DungeonDef.floors`), so a boss arena past it
+  fails closed;
+- its pool as `{ species, floors: [min, max] | null }`, the same
+  band filter `buildEnemyPool` applies. Secondary terrain only narrows a
+  pool, so membership in the whole floor pool is the exact check;
+- a species table of `dexNo` and gender (`'N'`, fixed `'M'`/`'F'`, or a
+  male ratio), from the same `@pkmn` data `rollGender` reads;
+- `ACQUISITION_CATALOG_VERSION`, a hash of the canonical JSON of all of the
+  above, so any content change changes the version without anyone
+  remembering to bump it.
+
+A client spec (`shared/config/acquisition-catalog.spec.ts`, modelled on
+`evolution.spec.ts`) compares the catalog with the registry and the spawn
+tables in both directions. The server supports exactly the catalog
+it was built with. A client on an older bundle gets `catalog-mismatch` and
+plays on with unsealed recruits until it reloads. That fails closed, and it
+is the honest cost of a deploy.
+
+#### 3.1.9 The online slot, end to end (solo)
+
+1. **Run start.** Signed in, a supported dungeon, not a raid, Pit, dojo or
+   tutorial run: ask for the run grant in the background, and keep `runKey`
+   on the run and in `PmdRunState`. No answer, no `runKey`: every recruit of
+   this run is local, exactly as today.
+2. **KO and roll.** Unchanged, on the killer's own `gameplayRng`. Nothing in
+   the protocol draws from that stream, so solo seeded runs and
+   `combat-replay.golden.spec.ts` are untouched.
+3. **Cap check**, unchanged, before anything is asked, so a full roster
+   never spends a slot.
+4. **Slot request**, when there is a `runKey` and the wild was **not** shown
+   shiny (decision C1 in the handoff). The client waits at most
+   `BALANCE.acquisitionSlotWaitMs` (1,500 ms, a design value) and checks that
+   the grant names the species it asked about, with the dex number the
+   client has for it. A grant that fails that check, or arrives late, is
+   dropped and the offer is the local one. The server still counts it, as
+   an abandoned slot.
+5. **The offer** shows the granted identity: species, the granted coat (a
+   rare grant on a plain wild gets a keyed line of its own) and a keyed
+   line saying the guild will file it. Without a grant, the offer is the
+   local one, with no filing line. The offer's title and body become i18n
+   keys in the same ticket, since they are inline English today.
+6. **Accept.** In this order: the queue entry in
+   `pmdTownRecords.pendingAcquisitions`, then
+   `addToRoster(species, level, { id: acquisitionKey, shiny, gender,
+   origin: 'wild', moves })` with the granted values (a `null` gender is a
+   genderless species, for which `rollGender` also returns nothing), then
+   redemption. A crash between any two
+   steps fails closed. A queue entry with no roster entry is retired
+   unposted, and a roster entry with no queue entry is never redeemed.
+7. **Redeem.** A receipt goes through the checks `postRegistration`
+   already makes (`registry.service.ts:496-504`: the id, `active`, the
+   holder, the origin, species, dexNo and shiny), with `'recruit'` as the
+   expected origin and the granted gender added. Then comes
+   `adoptRegisteredId` in place, and the unlock ledger's `register-mint`
+   row as for every mint. Refused or expired: the recruit stays caught and
+   unsealed, and its **species, coat and gender never change**, because
+   they were the granted ones all along.
+8. **Decline**, a closed dialog, or the run ending under the offer: no
+   roster write and no queue entry. The slot expires unredeemed.
+
+The redemption queue is drained beside the mint queue, under the drain's
+existing pacing and budget, and **only** for an entry whose roster row still
+exists under `acquisitionKey` with the granted species, dexNo, coat and
+gender — or with
+a forward evolution of that species along `EVOLUTION_EDGES`, with the same
+coat and gender. Anything else is retired without a request. The generic
+`isMintable` list does not grow. A `'wild'` origin in `pendingRegistrations`
+is still retired unposted, as the audit requires.
+
+#### 3.1.10 Party runs
+
+**Decided: the species is pool-checked, and the coat and gender are
+authored by the server.** A server-authored species cannot work in a
+party. Every member's floor comes from the shared run seed (doc 10 §2), the
+floor host resolves the fights (doc 55), and the KO'd body on screen is
+whatever that seed spawned. A species the server picked would disagree with
+the body that just fainted. A per-floor species list shared by the party
+would need a server in the party loop, and there is none.
+
+- **Per account, always.** Each member asks for their own run grant, holds
+  their own `runKey`, and spends their own caps. No grant, key or identity
+  ever crosses the P2P wire, so no channel, message or `parse*` validator
+  changes. Teammates learn of a seal the way they do today: presence `vf`.
+- **Private RNG.** The recruit roll stays on the killer's private
+  post-generation stream. The coat and gender come from the server's
+  CSPRNG, never from `gameplayRng`, the run seed or `Math.random`, so a
+  grant can neither desync the party nor be predicted from the seed.
+- **The shared seed is not evidence.** It is not sent. The server cannot
+  regenerate a floor, and a seed in a request would look like proof it is
+  not. `partyRunId` links members' runs in the audit and does nothing else.
+- **Host and members behave the same.** The floor host grants nothing,
+  vouches for nobody and holds no one's keys, so a host migration changes
+  nothing. A recruit on a party floor still joins the roster with no body
+  (doc 51 §3 E). Its slot and seal are the recruiter's alone.
+- **Late joiners and rejoiners** ask for a run grant on entry. Their pace
+  clock starts at that receipt, so a slot on a deep floor soon after
+  joining can be refused for pace. That recruit is local, and nothing else
+  changes.
+- **Abandoned slots** (declined, timed out, a dialog closed by a run end, a
+  disconnect or a reload) stay counted and expire unredeemed. **Missed
+  slots** (offline, no `runKey`, a cap reached, an unsupported floor, a
+  version mismatch, a wild shown shiny) are today's local recruit,
+  unsealed, with nothing queued.
+
+#### 3.1.11 The register row
+
+- **Origin: reuse `'recruit'`.** It is already in `RegisterOriginSchema`
+  and the entity's comment, and it means a server-granted wild recruit. The
+  client's roster `origin` stays `'wild'`, its side of the same question
+  (`save-schema.ts:136`). No enum changes on either side.
+- `originKey = slotKey` (36 characters, inside the column's 64), and
+  `id = acquisitionKey`. `provenance` is
+  `{ route, protocolVersion, catalogVersion, runKey, slotKey, dungeonId,
+  floor, grantedAt, redeemedAt, gameDayKey, rareCoatChance, partyRunId? }`,
+  written once and never edited.
+- `gender` is the granted one, the first register origin to carry a
+  non-null gender. Ticket 4 adds gender to `immutableMismatch` **only for a
+  row whose gender is non-null**, so existing rows (all null) and their
+  saves are untouched.
+- **`putSave` treats it like every row.** The mirror is copied on sync, a
+  re-skin is a keyed 400, and evolution moves `species`/`dexNo` forward
+  along `EVOLUTION_EDGES` while the coat and gender stay. A recruit that
+  evolved while its redemption was queued is minted with the granted
+  identity, and the next save moves the row forward. Before redemption,
+  the roster entry's uuid id names no row. The save reconciliation looks it
+  up, finds nothing and keeps the entry as an ordinary unverified Pokémon,
+  so it is not taken for a foreign row.
+- Once active, a redeemed recruit is a full register row. It is in the
+  attestation (§5), it can be listed and parcelled (doc 24), and a vault
+  withdrawal makes it terminal like any other.
+
+#### 3.1.12 Offline, local and historical Pokémon
+
+Every Pokémon recruited offline, as a guest, before this protocol, in a run
+with no `runKey`, or in a slot the server refused, stays **unsealed and
+fully playable** — party, storage, dungeons, home, evolution, everything
+but trading and sparring, as today (§2).
+
+**No route seals an existing local Pokémon by assertion.** Redemption names
+a server grant by its keys, and the grant was written before the offer
+existed. There is no request that says "this Pokémon of mine". None of the
+following counts as evidence of anything: a posted species or name, a
+shiny flag, a level, a timestamp, a local or shared seed, a run id, a
+synced snapshot (`PmdSave.blob`/`previousBlob`, client-authored), an unlock
+ledger entry, a local `registered` flag or `origin`, or presence `vf`.
+
+**The filing proposal is withdrawn.** The earlier draft of this section
+proposed filing an existing Pokémon (`POST /pmd/registry/file`,
+`origin: 'filed'`, "Form 4-B literally") after N synced snapshots over D
+days, for a fee. It rested on exactly that snapshot evidence, so it is not
+in this protocol and is not a button to build. `'filed'` stays in
+`RegisterOriginSchema` for admin and support grants only. A future filing
+path needs its own server-side evidence and its own review. Form 4-B as the
+fiction of §1 is unchanged.
+
+#### 3.1.13 Pond catches: not in v1
+
+Rod and Keeper eligibility exist only on the client. `bestRod` and
+`rodUnlocked` (`fishing.config.ts:104-129`) read local rank, catch count and
+story beats, and `rollBite`'s `isKeeperFreed` is `progress.isCleared`
+(`fishing.service.ts:432-436`), a local clear record. The server has no
+witnessed clear, rod or cast to check a pond grant against. So the pond
+**stays out of protocol v1 and fails closed**. A catch is written as today
+(`origin: 'pond'`, `resolvePokemon`, `:553`), unsealed and playable, and no
+grant, queue entry or request is made for it.
+
+Ticket 8 owns a pond protocol, and it must start from server-owned
+eligibility. Two rules bind it now. It never accepts a client boolean or
+flag (`isKeeperFreed`, a rod id, `hasLinesBeat`, a catch count) as
+eligibility. And it never treats a raid clear as freeing a Keeper: a raid
+run wears its SOURCE dungeon's id (`raid-config.ts`), which is why the
+client already skips `recordClear` for raids (`dungeon.scene.ts:5475`).
+
+#### 3.1.14 Out of scope
+
+- an admin approval queue, or any per-Pokémon human review;
+- a blanket anticheat claim. The protocol bounds rates and identity and
+  cannot see play (§3.1.3);
+- a generalized ledger mint, a generic run report, or a new client origin
+  in the `isMintable` list;
+- paid fees for registration;
+- automatic sanctions. Refusals are logged with their code; nothing freezes
+  an account or a register, and the old `impossibleReports` threshold is
+  dropped;
+- boss revisit recruits and Pit trial prizes, which stay unsealed. The
+  weekly raid stays the one boss rule (§3).
+
+#### 3.1.15 Versioning
+
+`ACQUISITION_PROTOCOL_VERSION` (contracts) is `1`. It is bumped by any
+change to a request or response shape, a check's meaning, a key's meaning,
+a cap's counting rule or the catalog's shape. It is not bumped by a pool
+change, which moves `ACQUISITION_CATALOG_VERSION` by itself. A server
+refuses versions it does not speak with `protocol-unsupported`, which the
+client treats as a missed slot. A server keeps redeeming grants of every
+version it issued until their `redeemBy`.
 
 ---
 
@@ -410,7 +745,7 @@ the same header text as the local roster.
 | Quiz starter / partner registration | the local roster entry is created as today; the register call is queued (`pendingRegistrations`) and replayed on the next successful sync; until then the Pokémon shows no seal and Chansey's line says the form is in the post |
 | Raid claim registration | same queue; the weekly prize is not lost — the server mints it on replay against the same week key |
 | Attestation for sparring | cached ≤ 24 h; otherwise solo only |
-| Run field reports | queued; replayed within 48 h of `startedAt`, else the recruits stay unregistered |
+| Wild recruit slots (§3.1, not built) | a slot is only ever granted online; a redemption queued after the grant has 48 h from the grant's server receipt, else the recruit stays caught and unsealed. A run that started offline gets no slots |
 | Set free | local delete now, server release queued |
 | Cap | enforced locally from the roster count; the server re-checks on sync |
 | Paging | local roster pages need no network; server lists show the cached last page + the feature's authored line |
@@ -443,7 +778,7 @@ and *who spars*, both of which are online by nature.
 
 ## Definition of done
 
-- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`, `PmdRunReport`) entity, mint routes for starter/partner/raid/recruit (field report), `dungeon-spawn-sets.generated.ts` in contracts, mirror-on-sync, release, keyset-paged list
+- [ ] `PmdRegisteredPokemon` (+ `PmdRaidClaim`) entity, mint routes for starter/partner/raid, mirror-on-sync, release, keyset-paged list. The `recruit` origin is the §3.1 acquisition protocol, split into its own tickets (`docs/handoffs/wild-recruit-acquisition-protocol.md`); the field report, `PmdRunReport` and `dungeon-spawn-sets.generated.ts` are withdrawn
 - [ ] Ed25519 attestation route + client verification + 24 h cache; sparring lobby refuses unattested seats
 - [x] `BALANCE.rosterCap = 1000` + contracts `max`, refusal lines at every acquisition point, Set free with cast-anchor protection — shipped
 - [x] `RosterQueryStore` + paged, filterable, sortable roster lists in storage, team desk and selector; server `keysetPage` helper + `PageQuerySchema` — client half shipped (`RosterQueryStore`, `roster-query.spec.ts`); `libs/pmd-contracts/src/paging.ts` carries the shared half. #203 reworked the register rows into one row per Pokémon with an anchored five-action menu
@@ -453,8 +788,12 @@ and *who spars*, both of which are online by nature.
 
 ## Ticket decomposition
 
-**T7a — Guild Register, server** (app `api-time` + `libs/pmd-contracts`; migration operator-run). Entities (incl. `PmdRunReport`), mint routes with shared species tables moved to contracts, the field-report run start/end routes with every §3.1 check, mirror-on-sync in `putSave`, release, attestation signing (key from env), `keysetPage` + `PageQuerySchema`, composite indexes. Touches `apps/api-time/src/app-modules/pmd/**`, `apps/api-time/src/entities/pmd/**`, `apps/api-time/src/mikro-orm.config.ts`, `libs/pmd-contracts/**`. Depends on nothing hard; T6a should build on it (the vault Pokémon table is this one), so **T7a lands before T6a**.
+**T7a — Guild Register, server** (app `api-time` + `libs/pmd-contracts`; migration operator-run). Entities, mint routes with shared species tables moved to contracts, mirror-on-sync in `putSave`, release, attestation signing (key from env), `keysetPage` + `PageQuerySchema`, composite indexes. Touches `apps/api-time/src/app-modules/pmd/**`, `apps/api-time/src/entities/pmd/**`, `apps/api-time/src/mikro-orm.config.ts`, `libs/pmd-contracts/**`. Depends on nothing hard; T6a should build on it (the vault Pokémon table is this one), so **T7a lands before T6a**.
 
-**T7b — Guild Register, client** (app `pmd-online`). Registration calls at quiz/partner/raid with offline queues, run start/end field reports from `dungeon.scene` (enter, clear, collapse, escape), seal UI + presence `vf`, cap + refusals + Set free, `RosterQueryStore` + paged dialogs, attestation fetch/verify/cache, lobby check hook for T5b. Touches `core/services/registry/**`, `core/services/save/save.service.ts`, `core/services/database/**`, `core/services/party/party-session.service.ts`, `shared/components/dialog/storage-dialog/**`, `shared/components/dialog/team-management-dialog/**`, `shared/components/dialog/pokemon-selector-dialog/**`, `shared/lib/roster/**`, `shared/config/balance.config.ts`, `core/scenes/dungeon/dungeon.scene.ts` (raid claim), `core/scenes/personality-quiz/**`, `public/i18n/**`. Depends on T7a.
+**T7b — Guild Register, client** (app `pmd-online`). Registration calls at quiz/partner/raid with offline queues, seal UI + presence `vf`, cap + refusals + Set free, `RosterQueryStore` + paged dialogs, attestation fetch/verify/cache, lobby check hook for T5b. Touches `core/services/registry/**`, `core/services/save/save.service.ts`, `core/services/database/**`, `core/services/party/party-session.service.ts`, `shared/components/dialog/storage-dialog/**`, `shared/components/dialog/team-management-dialog/**`, `shared/components/dialog/pokemon-selector-dialog/**`, `shared/lib/roster/**`, `shared/config/balance.config.ts`, `core/scenes/dungeon/dungeon.scene.ts` (raid claim), `core/scenes/personality-quiz/**`, `public/i18n/**`. Depends on T7a.
+
+The wild-recruit acquisition protocol (§3.1) is not part of T7a/T7b: its
+tickets, declared paths and decisions are in
+[`docs/handoffs/wild-recruit-acquisition-protocol.md`](../handoffs/wild-recruit-acquisition-protocol.md).
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).
