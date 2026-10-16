@@ -17,6 +17,8 @@ import { PartySessionService } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
 import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 /** Reach the private landing-resolution seam directly — the lake machine
  *  phases are specced in fishing-machine-3d.spec.ts; this file pins SAVE
@@ -53,9 +55,11 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
     const earnMoney = vi.fn(async () => undefined);
     const grant = vi.fn(async () => 'bag' as const);
     let fishingRecord: PmdFishingRecord;
+    let crashReports: ReturnType<typeof fakeCrashReports>;
 
     beforeEach(() => {
         savedRecord = null;
+        crashReports = fakeCrashReports();
         rosterEntries = [];
         fishingRecord = emptyFishingRecord();
         addToRoster.mockClear();
@@ -64,6 +68,7 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         grant.mockClear();
         TestBed.configureTestingModule({
             providers: [
+                { provide: CrashReportService, useValue: crashReports },
                 {
                     provide: SaveService,
                     useValue: {
@@ -392,11 +397,12 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
 
     it('returns control if preparing the cast fails', async () => {
         vi.spyOn(TestBed.inject(ProgressService), 'whenLoaded').mockRejectedValue(new Error('load failed'));
-        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
             await service.start();
             expect(service.active()).toBe(false);
-            expect(log).toHaveBeenCalled();
+            expect(crashReports.reported).toEqual([
+                { where: 'fishing/cast', error: expect.objectContaining({ message: 'load failed' }) },
+            ]);
         } finally {
             vi.restoreAllMocks();
         }

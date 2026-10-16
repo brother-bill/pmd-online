@@ -1,5 +1,6 @@
 import type { Scene } from 'phaser';
 import { DungeonConfig } from '../../config/dungeon.config';
+import type { LoggerService } from '../../../core/services/logger/logger.service';
 
 export class DungeonDebugger {
     private debugGraphics: Phaser.GameObjects.Graphics;
@@ -7,7 +8,10 @@ export class DungeonDebugger {
     private hoverGraphics: Phaser.GameObjects.Graphics;
     private coordsText: Phaser.GameObjects.Text;
 
-    constructor(private scene: Scene) {
+    constructor(
+        private scene: Scene,
+        private readonly logger: Pick<LoggerService, 'debug'>,
+    ) {
         // Create graphics
         this.debugGraphics = scene.add.graphics();
         this.hoverGraphics = scene.add.graphics();
@@ -40,7 +44,7 @@ export class DungeonDebugger {
                 this.hoverGraphics.clear();
                 this.coordsText.setVisible(false);
             }
-            console.log('Debug mode:', this.debugEnabled ? 'ON' : 'OFF');
+            this.logger.debug('Debug mode:', this.debugEnabled ? 'ON' : 'OFF');
         });
     }
 

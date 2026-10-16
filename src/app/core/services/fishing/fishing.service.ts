@@ -50,6 +50,7 @@ import { StoryStateService } from '../story/story-state.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { ServerClock } from '../clock/server-clock.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /**
  * Session phase: the lake machine's phases plus idle and cancellable
@@ -145,6 +146,7 @@ export class FishingService {
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly serverClock = inject(ServerClock);
+    private readonly crashReports = inject(CrashReportService);
 
     private castId = 0;
     private machine3d: FishingMachine3d | null = null;
@@ -265,7 +267,7 @@ export class FishingService {
             await this.prepareCast(castId);
         } catch (error) {
             if (castId === this.castId) this.end();
-            console.error('[Fishing] cast failed', error);
+            this.crashReports.reportRejection('fishing/cast')(error);
         }
     }
 
@@ -343,7 +345,7 @@ export class FishingService {
         try {
             await this.grants.drain({ interactive: true });
         } catch (error) {
-            console.error('[Fishing] offering room for a held catch failed', error);
+            this.crashReports.reportRejection('fishing/held-catch-room')(error);
         }
     }
 
@@ -472,7 +474,7 @@ export class FishingService {
                     this._lastCatch.set({ ...view, landedIn });
                 }
             } catch (error) {
-                console.error('[Fishing] landing resolution failed', error);
+                this.crashReports.reportRejection('fishing/landing')(error);
             }
         };
         const next = this.settled().then(run);

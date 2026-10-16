@@ -6,6 +6,7 @@ import { BaseScene } from '../app/core/scenes/base/base.scene';
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { InjectableService } from '../app/core/services/injectable/injectable.service';
 import { LoggerService } from '../app/core/services/logger/logger.service';
+import { CrashReportService } from '../app/core/services/crash-report/crash-report.service';
 import { AssetService } from '../app/core/services/asset.service';
 import { DungeonLoaderService } from '../app/shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from './phaser-scene.fake';
@@ -17,6 +18,7 @@ describe('cancelled PlotScene creation before reset', () => {
             { provide: SceneService, useValue: { setCurrentScene: () => {} } },
             { provide: InjectableService, useValue: {} },
             { provide: LoggerService, useValue: { info: () => {} } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             DungeonLoaderService,
         ] });
