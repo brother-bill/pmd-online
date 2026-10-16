@@ -2095,7 +2095,7 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
                 { provide: PmdAuthService, useValue: {
                     user: signal({ id: 5 }), isSignedIn: signal(true), accountVersion: 1, getValidAccessToken: async () => 'bearer',
                 } },
-                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
             ],
         });
         const root: HTMLElement = ui.fixture.nativeElement;

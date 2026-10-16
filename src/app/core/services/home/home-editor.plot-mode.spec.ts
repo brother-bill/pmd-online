@@ -110,7 +110,7 @@ function setup(stock: Record<string, number> = { crate: 3 }) {
             { provide: PmdAuthService, useValue: {
                 user: signal({ id: ME }), isSignedIn: signal(true), accountVersion: 1, getValidAccessToken: async () => 'bearer',
             } },
-            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
         ],
     });
     const store = TestBed.inject(HomeEditorStore);
