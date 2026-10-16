@@ -92,6 +92,7 @@ import { PartySessionService } from '../party/party-session.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
+import { RegistryService } from '../registry/registry.service';
 import { TradeLedgerService } from '../trade/trade-ledger.service';
 import { TradePromptService } from '../trade/trade-prompt.service';
 import { TradeSessionService } from '../trade/trade-session.service';
@@ -333,6 +334,7 @@ export class TestApiService {
     private readonly audioSettings = inject(AudioSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
+    private readonly registry = inject(RegistryService);
     /**
      * Resolves the trade services at the first trade hook, never at install:
      * `PhaserGameComponent` builds `TradePromptService`, and its constructor
@@ -3237,6 +3239,19 @@ export class TestApiService {
              *   __pmdTestApi.useWorldRelay('ws://localhost:44647')
              */
             useWorldRelay: (url: string) => this.worldConfig.useTestRelay(url),
+
+            /**
+             * Verify the Guild Register's attestations under an ephemeral
+             * public key (base64, raw 32 bytes) the two-peer dojo e2e
+             * generated at runtime; its `page.route` stub of
+             * `POST /api/pmd/registry/attestation` signs with the private
+             * half (doc 62 §9 lane 7, `RegistryService.useTestAttestationKey`).
+             * Refused unless dev or `environment.debugHooks`. Call it before
+             * Play, so the hub's first attestation fetch verifies under it.
+             *
+             *   __pmdTestApi.useRegistryKey(publicKeyBase64)
+             */
+            useRegistryKey: (publicKey: string) => this.registry.useTestAttestationKey(publicKey),
 
             /**
              * The world side of the session (doc 50 §7.1): where it stands,

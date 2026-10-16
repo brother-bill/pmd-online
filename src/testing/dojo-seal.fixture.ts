@@ -15,7 +15,7 @@ import type { SealDeclaration, SparSeal } from '../app/shared/lib/multiplayer/do
  * fakes a verdict, so a spec proves the seal the lobby actually checks.
  *
  * Production keys never appear: the server key is generated per spec file
- * and handed to the service through `REGISTRY_ATTESTATION_PUBLIC_KEY`.
+ * and handed to the service as `RegistryService.attestationPublicKey()`.
  */
 
 export interface SealServer {
