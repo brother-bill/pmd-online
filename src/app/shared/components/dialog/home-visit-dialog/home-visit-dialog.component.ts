@@ -566,15 +566,9 @@ interface VisitRow {
                 cursor: default;
             }
 
-            /* At most three deeds (FRIEND_PLOT_CONFIG), but a phone's
-               pane is short: the section scrolls rather than pushing the
-               footer off the dialog, and every stop in it is a button, so
-               focus scrolls it for keyboard and pad players. */
-            .deeds {
-                max-height: calc(120px * var(--ui-font-scale, 1));
-                overflow-y: auto;
-            }
-
+            /* At most three deeds (FRIEND_PLOT_CONFIG), so the section is
+               bounded by data and never scrolls: a windowed-list dialog
+               owns no scroller (doc 29 §7b). */
             .deed-list {
                 list-style: none;
                 margin: 0;
