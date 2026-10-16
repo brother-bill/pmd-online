@@ -75,16 +75,17 @@ pipeline/bin/upload.sh --live meta              # provenance stamp
 
 Actual import artifacts and the converter live in
 [reference/explorers-backgrounds](reference/explorers-backgrounds/README.md).
-The host's ~/pokemon-assets/pipeline is not mounted in this worker. The converter
-is committed in the owned artifact area so the host pipeline can run the same
-conversion without an undocumented local patch. It reads only JSON and image data
-from /workspace/tmp/projectpokemon-map-backgrounds; catalogue.images is empty,
-so the three known album directories are the inventory.
+The converter is committed here, beside its artifacts, so the asset pipeline
+can run the same conversion without an undocumented local patch. It reads only
+JSON and image data from a local download of the Project Pokémon map-background
+albums (`<inbox>` below: any folder holding that download's `catalogue.json`
+and album directories); catalogue.images is empty, so the three known album
+directories are the inventory.
 
 ```bash
-# Use the host pipeline Pillow 11.3.0 environment, or a local venv with that version.
+# Use the asset pipeline's Pillow 11.3.0 environment, or a local venv with that version.
 python docs/reference/explorers-backgrounds/pipeline/import_eos.py \
-  --inbox /workspace/tmp/projectpokemon-map-backgrounds \
+  --inbox <inbox> \
   --output docs/reference/explorers-backgrounds \
   --rescue-manifest docs/reference/zone-paintings/staging/feature/zone/manifest.json
 pnpm run generate:zone-registry docs/reference/explorers-backgrounds/staging/feature/zone/manifest.json

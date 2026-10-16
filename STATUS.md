@@ -18,12 +18,12 @@ previous passthrough is
 
 The original 12-document design plan (`docs/design/`, M0–M9) is **fully
 implemented**, plus the post-plan backlog and the roadmap-audit fix campaign
-(below). `docs/design/` is now **57 numbered documents** (01–35, 38–59;
-recounted 2026-10-12), not 12: docs 12–17 grew out of the plan, 19–28 are the
+(below). `docs/design/` is now **62 numbered documents** (01–35, 38–62, where
+three documents share the number 61; recounted 2026-10-16), not 12: docs 12–17 grew out of the plan, 19–28 are the
 town-feature set, 29–35 and 38 are later passes, 39 began as a proposal and
 is now built for the floor, dojo-lobby and Play Yard channels (its own Status
-line), 40–49 were added after 2026-09-21, and 50–59 after 2026-09-28 —
-most of 50–58 are built; the [docs index](docs/design/README.md) carries
+line), 40–49 were added after 2026-09-21, 50–59 after 2026-09-28, and
+60–62 after 2026-10-13 — most of 50–58 are built; the [docs index](docs/design/README.md) carries
 each one's status. Read each document's **provenance
 line** (added 2026-09-21) before building from it — "written by a fleet job
 as a proposal" is not a decision, and doc 18 is the cautionary tale.
@@ -404,10 +404,12 @@ no trace — not in git (ignored), trash, docker volumes, or shell history).
 https://assets.tahatime.com` in both environment files) so dev always exercises
 prod image serving. The CDN is a Cloudflare R2 bucket behind a custom domain;
 `pnpm validate:content` verifies it daily in CI (all 104 tilesets, boss
-sprites, item textures present). Raw asset pipeline sources remain at
-`~/pokemon-assets` (8.4 GB: SpriteCollab, PMDODump, generator scripts) if
-regeneration is ever needed. The dev-nginx `/local-assets` location and bind
-mount are vestigial and can be removed from `infra/tahatime/` at leisure.
+sprites, item textures present). The raw asset pipeline sources
+(8.4 GB: SpriteCollab, PMDODump, generator scripts) stay in the operator's
+asset pipeline checkout, outside this repository, if regeneration is ever
+needed ([`docs/asset-pipeline.md`](docs/asset-pipeline.md)). The dev web
+server's `/local-assets` location and bind mount are vestigial and can be
+removed from the hosting configuration at leisure.
 
 ## ⚠ Needs the user
 
