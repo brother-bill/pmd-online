@@ -11,7 +11,7 @@
  * roster either way — just without its seal until the reply lands.
  */
 
-import type { PrizeSource } from '@singularity/pmd-contracts';
+import type { AttestationPayload, AttestationResponse, PrizeSource } from '@singularity/pmd-contracts';
 import type { RosterOrigin } from '../../../core/services/database/database.service';
 
 /** Local mint queue data, adapted to the origin-specific shared API contracts. */
@@ -142,3 +142,40 @@ export type {
     AttestationPayload,
     AttestationResponse as SignedAttestation,
 } from '@singularity/pmd-contracts';
+
+/**
+ * Why this device cannot seal a seat right now (doc 62 §10.6 lane 3).
+ *
+ * - `signed-out` — no account, so no attestation can be ours.
+ * - `no-key` — no DEVICE key: the key store is unavailable, or WebCrypto has
+ *   no Ed25519. (An unpublished REGISTER key surfaces as `no-attestation`,
+ *   with `RegistryService.attestationRejection()` saying `no-key`.)
+ * - `no-attestation` — nothing verified for this account: offline with no
+ *   cache, the backend not deployed (404), or the register's key unpublished.
+ * - `legacy-attestation` — the only one we hold carries no `holder`.
+ * - `holder-mismatch` — the one we hold names another device's key.
+ */
+export type SealRefusal =
+    | 'signed-out'
+    | 'no-key'
+    | 'no-attestation'
+    | 'legacy-attestation'
+    | 'holder-mismatch';
+
+/**
+ * Everything a seat seal is built from, or why there is none. `sign` is the
+ * device key's private half, used in place — the key itself never leaves the
+ * store — and it rejects once the account or the stored key has moved on.
+ */
+export type SealMaterial =
+    | {
+          ok: true;
+          /** The exact signed envelope; `payload` is its base64 bytes. */
+          response: AttestationResponse;
+          /** The verified, parsed statement, `holder.key === devicePublicKey`. */
+          payload: AttestationPayload;
+          /** base64 of the raw 32-byte Ed25519 public key. */
+          devicePublicKey: string;
+          sign(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>>;
+      }
+    | { ok: false; reason: SealRefusal };
