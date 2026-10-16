@@ -451,7 +451,7 @@ describe('actual manager with installed Phaser transport and atlas ownership', (
         first.destroy(); second.destroy();
     });
 
-    it.each(['shutdown', 'manager-destroy-then-shutdown'])(
+    it.each(['shutdown', 'destroy', 'manager-destroy-then-shutdown'])(
         'cleans owned failure listeners on %s and ignores late transport/decode completion', async event => {
             const h = harness();
             h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
@@ -476,6 +476,48 @@ describe('actual manager with installed Phaser transport and atlas ownership', (
             expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
             manager.destroy();
         });
+
+    it('settles a variant pass on scene destroy without shutdown, before any request settles', async () => {
+        const h = harness();
+        h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+        const manager = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const changed = vi.fn();
+        const settled = vi.fn();
+        manager.onVariantChange(changed);
+        const pending = manager.initialize().then(() => settled('resolved'), (error: Error) => {
+            settled('rejected'); throw error;
+        });
+        // The pass's own interruption, not a request's: Phaser destroys a removed
+        // scene without SHUTDOWN, and its loader drops completion listeners there.
+        const rejected = expect(pending).rejects.toThrow(`Sprite load interrupted for 0285`);
+        const image = finishCompanions();
+        h.events.emit('destroy');
+        await rejected;
+        image.succeed('bytes');
+        for (const decoded of DeferredImage.images) decoded.decodeSuccess();
+        h.load.emit('complete');
+        expect(settled).toHaveBeenCalledExactlyOnceWith('rejected');
+        expect(changed).not.toHaveBeenCalled();
+        expect(manager.isReady()).toBe(false);
+        expect(manager.debugLoadSnapshot().outstanding).toEqual([]);
+        manager.destroy();
+    });
+
+    it('removes both scene teardown listeners when a pass completes', async () => {
+        const h = harness();
+        h.scene.cache.json.add('pokemon_0285_manifest', manifest0285);
+        const manager = new PokemonSpriteManager(h.scene, '0285', { animations: ['Idle'] });
+        const shutdown = h.events.listenerCount('shutdown');
+        const destroy = h.events.listenerCount('destroy');
+        const ready = manager.initialize();
+        expect(h.events.listenerCount('destroy')).toBeGreaterThan(destroy);
+        finishManagerFiles();
+        await ready;
+        expect(manager.isReady()).toBe(true);
+        expect(h.events.listenerCount('shutdown')).toBe(shutdown);
+        expect(h.events.listenerCount('destroy')).toBe(destroy);
+        manager.destroy();
+    });
 
     it('rejects owned HTTP failure before scene-wide completion can publish readiness without an atlas', async () => {
         const h = harness();
