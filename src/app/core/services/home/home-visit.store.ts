@@ -38,7 +38,13 @@ export type VisitKind = 'live' | 'async' | 'model';
 /** What the road sign hands back when the player picks a house. */
 export type VisitTarget =
     | { kind: 'live'; peerId: string; teamName: string }
-    | { kind: 'async'; userId: string; teamName: string }
+    | {
+          kind: 'async';
+          userId: string;
+          teamName: string;
+          /** A deed holder's own friend-plot slot: arrive at its sign (doc 22 §6.4). */
+          plotSlot?: number;
+      }
     | { kind: 'model'; id: string; teamName: string };
 
 /**
@@ -62,6 +68,8 @@ export interface VisitState {
     snapshot: HomeSnapshot | null;
     /** Only asynchronous account visits carry canonical account identity. */
     owner?: Readonly<PlayerCard>;
+    /** The friend-plot slot whose sign this visit arrives at, if any. */
+    plotSlot?: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -219,6 +227,7 @@ export class HomeVisitStore {
             status: 'loading',
             source: target.kind === 'model' ? 'local' : 'server',
             snapshot: null,
+            ...(target.kind === 'async' && target.plotSlot !== undefined ? { plotSlot: target.plotSlot } : {}),
         };
         this._visit.set(pending);
         // Tell the party where we are BEFORE we wait: on a live visit this

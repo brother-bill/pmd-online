@@ -16,6 +16,7 @@ import { HomeResidentsService } from '../../../../core/services/home/home-reside
 import { SaveService } from '../../../../core/services/save/save.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { MODEL_HOMES } from '../../../config/model-homes';
+import { SyncService } from '../../../../core/services/sync/sync.service';
 
 /**
  * UI audit 2026-09-11 #2: the road sign was the one dialog left writing
@@ -102,6 +103,7 @@ describe('home-visit dialog Friends tab', () => {
     let peers: ReturnType<typeof signal<unknown[]>>;
     let visit: ReturnType<typeof signal<unknown>>;
     let closed: unknown[];
+    let deeds: unknown[];
 
     async function settle(): Promise<void> {
         for (let i = 0; i < 8; i++) {
@@ -142,8 +144,10 @@ describe('home-visit dialog Friends tab', () => {
         directory = [];
         peers = signal([]);
         visit = signal(null);
+        deeds = [];
         fetchMock = vi.fn<typeof fetch>(async (url, init) => {
             if (init?.method) return new Response(null, { status: 204 });
+            if (String(url).endsWith('/pmd/plots/mine')) return Response.json({ deeds, refunds: [] });
             return String(url).endsWith('/requests')
                 ? Response.json({ incoming: lists.incoming, outgoing: lists.outgoing })
                 : Response.json({ friends: lists.friends });
@@ -169,8 +173,10 @@ describe('home-visit dialog Friends tab', () => {
                 } },
                 { provide: TranslationService, useValue: {
                     instant: (key: string, params?: Record<string, string>) =>
-                        params?.['team'] ? `${key}|${params['team']}` : key,
+                        params?.['team'] ? `${key}|${params['team']}${params['slot'] ? `|${params['slot']}` : ''}` : key,
                 } },
+                { provide: SaveService, useValue: { getProfile: async () => ({ money: 0 }) } },
+                { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 {
                     provide: LibGamepadService,
                     useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad },
@@ -188,7 +194,7 @@ describe('home-visit dialog Friends tab', () => {
         TestBed.resetTestingModule();
     });
 
-    it('is a real tab with requests to me, friends, then requests from me — and a reserved, empty deeds slot', async () => {
+    it('is a real tab with requests to me, friends, then requests from me — and My deeds under it', async () => {
         open();
         await settle();
         expect(tab('friends')).toBeTruthy();
@@ -204,8 +210,108 @@ describe('home-visit dialog Friends tab', () => {
         // Waiting on someone else: focusable in the list, but not an action.
         expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
         const slot = q('[data-slot="my-deeds"]')!;
-        expect(slot.children).toHaveLength(0);
-        expect(slot.textContent).toBe('');
+        expect(slot.getAttribute('aria-labelledby')).toBe('pmd-visit-deeds-title');
+        expect(q('#pmd-visit-deeds-title')!.textContent!.trim()).toBe('story.home.plots.deeds.title');
+        // A verified empty list says how to get a deed, not nothing.
+        expect(slot.querySelector('.deed-list')!.textContent!.trim()).toBe('story.home.plots.deeds.none');
+    });
+
+    describe('My deeds', () => {
+        const plotsBase = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd`;
+        let answer: { resolve: (value: boolean) => void };
+        let confirm: ReturnType<typeof vi.spyOn>;
+        const deedButtons = (index: number) => [...qa('.deed')[index].querySelectorAll<HTMLElement>('button')];
+
+        beforeEach(() => {
+            deeds = [
+                { host: card(328), slot: 1, mayDecorate: true, placed: [], version: 0 },
+                { host: card(7), slot: 0, mayDecorate: false, placed: [{ instanceId: 'a', furnitureId: 'crate', x: 1, y: 1, rot: 0, layer: 'object' }], version: 4 },
+            ];
+            confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockImplementation(
+                () => new Promise<boolean>(resolve => { answer = { resolve }; }),
+            );
+        });
+
+        it('lists each deed by host, slot and permission, with three named actions', async () => {
+            open();
+            await settle();
+            await friendsTab();
+            const rows = qa('.deed');
+            expect(rows.map(row => row.querySelector('.deed-name')!.textContent!.trim())).toEqual([
+                'story.home.plots.deeds.row|Team 328|2',
+                'story.home.plots.deeds.row|Team 7|1',
+            ]);
+            expect(rows.map(row => row.querySelector('.deed-detail')!.textContent!.trim())).toEqual([
+                'story.home.plots.deeds.decorate-on',
+                'story.home.plots.deeds.decorate-off',
+            ]);
+            expect(rows[0].querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('story.home.plots.deeds.row|Team 328|2');
+            expect(deedButtons(0).map(button => button.getAttribute('aria-label'))).toEqual([
+                'story.home.plots.visit.name|Team 328|2',
+                'story.home.plots.pack-up.name|Team 328|2',
+                'story.home.plots.give-up.name|Team 328|2',
+            ]);
+        });
+
+        it('Visit walks into the host\'s home, arriving at my own sign', async () => {
+            open();
+            await settle();
+            await friendsTab();
+            deedButtons(0)[0].click();
+            await settle();
+            expect(closed).toEqual([{ kind: 'async', userId: '328', teamName: 'Team 328', plotSlot: 1 }]);
+        });
+
+        it('Pack up asks first, then writes an empty layout at the deed\'s version', async () => {
+            open();
+            await settle();
+            await friendsTab();
+            deedButtons(1)[1].click();
+            await settle();
+            expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+                title: 'story.home.plots.pack-up.title', defaultTo: 'cancel',
+            }));
+            answer.resolve(true);
+            await settle();
+            expect(fetchMock).toHaveBeenCalledWith(`${plotsBase}/homes/7/plots/0/layout`, expect.objectContaining({
+                method: 'PUT', body: JSON.stringify({ placed: [], baseVersion: 4 }),
+            }));
+            expect(notice()).toBe('story.home.plots.done.packed');
+        });
+
+        it('Pack up on an empty plot says so and sends nothing', async () => {
+            open();
+            await settle();
+            await friendsTab();
+            deedButtons(0)[1].click();
+            await settle();
+            expect(confirm).not.toHaveBeenCalled();
+            expect(notice()).toBe('story.home.plots.pack-up.empty|Team 328|2');
+        });
+
+        it('Give up warns there is no refund; Cancel sends nothing, confirm DELETEs the deed', async () => {
+            open();
+            await settle();
+            await friendsTab();
+            deedButtons(0)[2].click();
+            await settle();
+            expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+                title: 'story.home.plots.give-up.title',
+                body: 'story.home.plots.give-up.body|Team 328|2',
+                defaultTo: 'cancel',
+            }));
+            answer.resolve(false);
+            await settle();
+            expect(deletes()).toEqual([]);
+            deeds = [deeds[1]];
+            deedButtons(0)[2].click();
+            await settle();
+            answer.resolve(true);
+            await settle();
+            expect(deletes().map(([url]) => url)).toEqual([`${plotsBase}/homes/328/plots/1/deed`]);
+            expect(notice()).toBe('story.home.plots.done.given-up');
+            expect(qa('.deed')).toHaveLength(1);
+        });
     });
 
     it('walks into a friend\'s home by account id, through the async visit target', async () => {
@@ -407,15 +513,19 @@ describe('home-visit dialog Friends tab', () => {
         signedIn.set(true);
         user.set({ id: 1 });
         version.update(value => value + 1);
-        let release!: () => void;
-        fetchMock.mockImplementation(() => new Promise<Response>((_, fail) => { release = () => fail(new Error('offline')); }));
+        // Every pending read fails together: the friend lists AND the deeds.
+        const releases: (() => void)[] = [];
+        fetchMock.mockImplementation(() => new Promise<Response>((_, fail) => { releases.push(() => fail(new Error('offline'))); }));
         open();
         await settle();
         await friendsTab();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.loading');
-        release();
+        expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.deeds.loading');
+        releases.forEach(release => release());
         await settle();
         expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
+        expect(q('.deeds .quiet')!.textContent!.trim()).toBe('story.home.plots.outcome.offline');
+        expect(q('.deeds-retry')).toBeTruthy();
 
         lists = { friends: [], incoming: [], outgoing: [] };
         fetchMock.mockImplementation(async url => String(url).endsWith('/requests')

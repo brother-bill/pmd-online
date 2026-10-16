@@ -115,6 +115,8 @@ function visitorScene(store: HomeVisitStore, opts: { roomScene: boolean; live?: 
         stagingOwner: store.operation(),
         visitedRoomId: signal('main'),
         visits: store,
+        // No friend-plot lot is open: this is the host's own campsite.
+        friendPlots: { lot: () => null },
         editor,
         terrains,
         scene: { isActive: () => true },
