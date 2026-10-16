@@ -61,10 +61,8 @@ import {
     floorRingStep,
     floorTileColour,
     floorTiles,
-    hueRing,
     sortClubActor,
     spotlightAngleDeg,
-    spotlightCone,
     starEntry,
     starLobbyLine,
     stoolSpots,
@@ -72,6 +70,7 @@ import {
     wardrobePresence,
     type FloorTile,
 } from './club-stage';
+import { coneTriangle, hueRing } from '../../../shared/lib/lights/rgb-rig';
 
 /** Scene data: where to go back to when the player leaves the club. */
 export interface ClubSceneData {
@@ -253,7 +252,7 @@ interface Reflection {
  * ## No new art
  *
  * Every pixel here is either an existing sprite sheet or a primitive. The
- * lights are additive triangles redrawn per frame (`spotlightCone` +
+ * lights are additive triangles redrawn per frame (`coneTriangle` +
  * `spotlightAngleDeg`); the room is rectangles, circles and one generated
  * 8×8 dot for the particles; the dancers are the ordinary manifest sprites
  * playing the `dance` emote's animation chain (`Dance -> Twirl -> Rotate ->
@@ -986,7 +985,7 @@ export class ClubScene extends BaseScene {
             const def = graphics.getData('def') as (typeof CLUB_SPOTLIGHTS)[number];
             const apexX = graphics.getData('apexX') as number;
             const angle = spotlightAngleDeg(def, time, this.reducedMotion);
-            const cone = spotlightCone(apexX, RIG_Y, angle, CONE_LENGTH, CONE_SPREAD_DEG);
+            const cone = coneTriangle(apexX, RIG_Y, angle, CONE_LENGTH, CONE_SPREAD_DEG);
             graphics.clear();
             graphics.fillStyle(def.colour, 1);
             graphics.fillTriangle(cone.x1, cone.y1, cone.x2, cone.y2, cone.x3, cone.y3);

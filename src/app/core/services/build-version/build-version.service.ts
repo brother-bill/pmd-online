@@ -1,4 +1,5 @@
 import { computed, Injectable, signal } from '@angular/core';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * The commits a deployed build was cut from, as `version.json` records them.
@@ -123,10 +124,6 @@ function parseRevision(raw: unknown): BuildRevision | null {
     const singularity = nonEmptyString(raw['singularity']);
     const app = nonEmptyString(raw['pmd-online']);
     return singularity || app ? { singularity, app } : null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function nonEmptyString(value: unknown): string | null {

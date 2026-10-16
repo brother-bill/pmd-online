@@ -1,6 +1,7 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 
 import { padButtonPressed, padStick } from '../input/gamepad-poll';
+import { clamp } from '../util/clamp';
 
 /** Orbit pose: radians, radians from straight down, world units. */
 export interface OrbitPose {
@@ -381,10 +382,6 @@ export class PmdOrbitCamera {
         const [a, b] = [...this.pointers.values()];
         return Math.hypot(a.x - b.x, a.y - b.y);
     }
-}
-
-function clamp(value: number, min: number, max: number): number {
-    return Math.min(max, Math.max(min, value));
 }
 
 /**

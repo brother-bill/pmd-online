@@ -4,7 +4,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    HostListener,
     Injector,
     computed,
     effect,
@@ -13,7 +12,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -183,6 +182,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     selector: 'app-hub-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown)': 'onGlobalKeydown($event)',
+    },
     imports: [
         PmdCursorListDirective,
         PmdCursorRowDirective,
@@ -533,7 +535,7 @@ export class HubMenuComponent {
     private readonly list = viewChild(PmdCursorListDirective);
 
     /** The scene we are standing in, as a signal — the gate's first part. */
-    private readonly scene = toSignal(this.sceneService.getSceneChanges());
+    private readonly scene = this.sceneService.currentScene;
     protected readonly sceneKey = computed(() => this.scene()?.scene?.key);
     /**
      * The scene the close-on-handoff effect last saw. Seeded from the service
@@ -655,7 +657,6 @@ export class HubMenuComponent {
         });
     }
 
-    @HostListener('document:keydown', ['$event'])
     onGlobalKeydown(event: KeyboardEvent): void {
         if (this.dialogService.hasOpenDialogs()) return;
         // A focused text field (chat input) owns the keyboard — Tab must

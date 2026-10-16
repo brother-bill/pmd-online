@@ -5,7 +5,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    HostListener,
     afterRenderEffect,
     computed,
     inject,
@@ -200,10 +199,12 @@ const EMOTION_ALIASES: Record<string, string[]> = {
     imports: [PmdDialogFrameComponent, RankBadgeComponent],
     host: {
         '[style.--story-portrait-gap.px]': 'portraitGap',
+        '(document:keydown.enter)': 'onKey($event)',
+        '(document:keydown.space)': 'onKey($event)',
     },
     template: `
         <!--
-            Keyboard advance lives ONLY on the document HostListener below.
+            Keyboard advance lives ONLY on the document keydown host listeners.
             Template keydown bindings here would double-fire with it (the
             box is focused), force-completing every line the moment it
             starts typing — keyboard users never saw the crawl.
@@ -824,8 +825,6 @@ export class StoryTextDialogComponent {
         return this.batchPromise;
     }
 
-    @HostListener('document:keydown.enter', ['$event'])
-    @HostListener('document:keydown.space', ['$event'])
     onKey(event: Event): void {
         // Native skip buttons and the owned confirmation keep their own Enter/Space.
         if (this.tutorialSkip?.busy() ||

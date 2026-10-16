@@ -3,6 +3,7 @@ import { InjectionToken, Injector, inject } from '@angular/core';
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { ChatService } from '../chat/chat.service';
 import { PartySessionService } from '../party/party-session.service';
+import { mintId } from '../../../shared/lib/util/mint-id';
 
 /**
  * The Stadium's transport seam (doc 26 §10.6).
@@ -58,10 +59,7 @@ export const RHYTHM_CLOCK = new InjectionToken<RhythmClock>('RHYTHM_CLOCK', {
         now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
         setTimeout: (fn, ms) => setTimeout(fn, ms),
         clearTimeout: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
-        id: () =>
-            typeof crypto !== 'undefined' && 'randomUUID' in crypto
-                ? crypto.randomUUID()
-                : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`,
+        id: () => mintId(),
     }),
 });
 

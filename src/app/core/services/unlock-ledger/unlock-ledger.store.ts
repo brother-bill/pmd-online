@@ -12,6 +12,7 @@ import {
     type PmdUnlockLedgerRow,
 } from '../database/database.service';
 import { backfillUnlockedIds } from '../progress/progress.service';
+import { mintId } from '../../../shared/lib/util/mint-id';
 
 /**
  * The unlock audit ledger's local outbox (owner, 2026-09-21: "It should be
@@ -150,7 +151,7 @@ export class UnlockLedgerStore {
     ): Promise<void> {
         if (options.isActive?.() === false) return;
         const row: PmdUnlockLedgerRow = {
-            id: newEventId(),
+            id: mintId('ev-'),
             kind,
             unlockId: unlockId.slice(0, 96),
             // Now, unless the caller says when the unlock LANDED. The server
@@ -281,11 +282,4 @@ function cap(ids: readonly string[]): string[] {
     return ids.length > UNLOCK_LEDGER_CONFIG.maxSnapshotIds
         ? [...ids].slice(0, UNLOCK_LEDGER_CONFIG.maxSnapshotIds)
         : [...ids];
-}
-
-/** A fresh event id. `randomUUID` where it exists; a bounded fallback else. */
-function newEventId(): string {
-    const uuid = globalThis.crypto?.randomUUID;
-    if (typeof uuid === 'function') return globalThis.crypto.randomUUID();
-    return `ev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }

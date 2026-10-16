@@ -1,5 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import type { LightingFrame, Point } from './lighting.types';
+import { clamp01 } from '../util/clamp';
 
 const tuning = BALANCE.lighting.shadows;
 
@@ -26,8 +27,7 @@ export function castShadowVector(shadow: Point, height: number, maxLength: numbe
  */
 export function sunShadowStrength(frame: Pick<LightingFrame, 'duskMix' | 'nightStrength' | 'shadow'>): number {
     if (!frame.shadow.x && !frame.shadow.y) return 0;
-    const clamp = (value: number): number => Math.max(0, Math.min(1, value));
-    return Math.sqrt(clamp(1 - frame.duskMix)) * clamp(1 - frame.nightStrength);
+    return Math.sqrt(clamp01(1 - frame.duskMix)) * clamp01(1 - frame.nightStrength);
 }
 
 /** How far any bake for this footprint can reach: the canvas is sized for it once. */
