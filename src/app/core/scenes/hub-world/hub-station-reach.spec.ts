@@ -197,7 +197,8 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // move or a re-cut collider used to show up.
         //
         // The CI runs that went red on 2026-10-14 ran the route before
-        // 3c9a46730. It walked a diagonal from the leg's western corner to
+        // 3c9a46730 (the superproject's pointer only took it on 2026-10-15,
+        // 02:50 UTC). That route walked a diagonal from the leg's western corner to
         // (773,288), which met the west side of the counter before it reached
         // the frontage. Sudowoodo (`wareshop`, 2026-10-13) is the newest
         // station near this route, so his prompt is held to it below as well.
@@ -239,14 +240,16 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         });
 
         it('stops a north lean on the counter edge, inside the register prompt', () => {
-            // Every column the last leg can end on (x 757…789 on the road):
-            // the ground runs up to y 288 and no further, so the lean ends
-            // there, x strictly inside the e2e's frontage band, and the prompt
-            // there is Chansey's — not the gate's nor Sudowoodo's.
+            // Every point the last leg can end on is inside its 16px arrival
+            // disc round (773,300), so every column of it (x 757…789) is open
+            // from where the leg can stop up to y 288 and no further: the lean
+            // ends there, x strictly inside the e2e's frontage band, and the
+            // prompt there is Chansey's — not the gate's nor Sudowoodo's.
             for (let x = REGISTER_ROAD.x - ARRIVAL; x <= REGISTER_ROAD.x + ARRIVAL; x++) {
                 expect(x, 'inside the frontage').toBeGreaterThan(COUNTER.left + 8);
                 expect(x, 'inside the frontage').toBeLessThan(COUNTER.right - 8);
-                for (let y = COUNTER.bottom; y <= ROAD_Y; y++) {
+                const below = Math.floor(Math.sqrt(ARRIVAL ** 2 - (x - REGISTER_ROAD.x) ** 2));
+                for (let y = COUNTER.bottom; y <= ROAD_Y + below; y++) {
                     expect(REACH.standable({ x, y }), `(${x},${y})`).toBe(true);
                 }
                 expect(REACH.standable({ x, y: COUNTER.bottom - 1 }), `(${x},287)`).toBe(false);
