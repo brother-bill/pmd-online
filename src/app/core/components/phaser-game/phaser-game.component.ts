@@ -46,6 +46,7 @@ import { Home3dOverlayComponent } from '../../../shared/components/overlays/home
 import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
+import { keepTweensOffClockSteps } from '../../../shared/lib/time/tween-clock';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { setCanvasTextScale } from '../../../shared/lib/canvas-text/screen-text-size';
 import { MENU_BORDER_PATH } from '../../../shared/config/menu-border.config';
@@ -267,12 +268,14 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private resizeDebounce = 0;
     private releaseKeyboardScope?: () => void;
     private restoreGameClock?: () => void;
+    private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
         this.releaseKeyboardScope?.();
         this.restoreGameClock?.();
+        this.restoreTweenClock?.();
         this.releaseDevicePixels?.();
         clearTimeout(this.resizeDebounce);
     }
@@ -317,6 +320,10 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // is unfocused and for its first 120 frames, which below 60fps is a
         // slow-motion switch on the whole simulation (see game-clock.ts)
         this.restoreGameClock = keepGameClockRealTime(this.game);
+        // …and its tweens, the one clock Phaser reads off Date.now(), carry on
+        // through a backward wall-clock step instead of standing still for
+        // its whole length (the boss transition's stripes; see tween-clock.ts)
+        this.restoreTweenClock = keepTweensOffClockSteps(this.game, Phaser.Tweens.TweenManager.prototype);
         // …and the canvas's backing store is one pixel per DEVICE pixel, not
         // a 1920x1080 image the browser stretches nearest-neighbour by 1.33
         // or 0.67 — the grain on every world label and bubble (R22). The game
