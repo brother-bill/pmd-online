@@ -28,12 +28,14 @@ const ROOT = nodeProcess?.cwd() ?? '';
 const read = (relative: string) => readFileSync(join(ROOT, relative), 'utf-8');
 
 const DUNGEON_SCENE = 'src/app/core/scenes/dungeon/dungeon.scene.ts';
+/** The boss floor's half of the scene: the boss recruit, raid and Pit prizes. */
+const BOSS_FLOOR = 'src/app/core/scenes/dungeon/boss-floor.ts';
 const QUIZ_SCENE = 'src/app/core/scenes/personality-quiz/personality-quiz.scene.ts';
 const SAVE_SERVICE = 'src/app/core/services/save/save.service.ts';
 const PARTY_SESSION = 'src/app/core/services/party/party-session.service.ts';
 
 describe('roster cap coverage (doc 28 §4)', () => {
-    const dungeon = read(DUNGEON_SCENE);
+    const dungeon = read(DUNGEON_SCENE) + read(BOSS_FLOOR);
 
     it('mirrors the contracts cap and page size in one place', () => {
         expect(BALANCE.rosterCap).toBe(1000);
@@ -77,8 +79,8 @@ describe('roster cap coverage (doc 28 §4)', () => {
         // …and the week must NOT be marked claimed on that path, or the
         // prize would be unreachable forever.
         const raidClaim = dungeon.slice(
-            dungeon.indexOf('private async maybeClaimRaidReward'),
-            dungeon.indexOf('private async maybeRecruitBoss'),
+            dungeon.indexOf('async maybeClaimRaidReward('),
+            dungeon.indexOf('async maybeRecruitBoss('),
         );
         const holdIndex = raidClaim.indexOf('holdPrize');
         const markIndex = raidClaim.indexOf('markRaidClaimed');

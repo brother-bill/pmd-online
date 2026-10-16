@@ -1,0 +1,1654 @@
+import Phaser from 'phaser';
+import type { UnlockRunRef } from '@singularity/pmd-contracts';
+import type { TranslationService } from '@singularity/ngx-utils';
+import { firstValueFrom } from 'rxjs';
+import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
+import { bossEncounterScript, bossFirstMetFlag, bossVisitFor, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
+import { DungeonConfig, tileToWorld } from '../../../shared/config/dungeon.config';
+import type { BossScript, DungeonDef } from '../../../shared/config/dungeon-registry';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
+import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
+import type { PokemonConfig } from '../../../shared/config/pokemon.config';
+import { pickRaidRecruit } from '../../../shared/config/raid-config';
+import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
+import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
+import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import {
+    bossCutsceneCenter,
+    bossCutsceneFlanks,
+    bossCutsceneTile,
+} from '../../../shared/lib/dungeon/boss/boss-cutscene-staging';
+import { BossSceneCamera } from '../../../shared/lib/dungeon/cutscene/boss-scene-camera';
+import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
+import type { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CanvasBox, Cover, Rect } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
+import { cssToViewRect, rectAround, spriteBounds } from '../../../shared/lib/dungeon/cutscene/cutscene-framing';
+import type { CssRect } from '../../../shared/lib/dungeon/cutscene/scene-covers';
+import {
+    estimateStoryBoxCovers,
+    liveUiMagnification,
+    measureHudCovers,
+    measureStoryBoxCovers,
+    topmost,
+} from '../../../shared/lib/dungeon/cutscene/scene-covers';
+import { dungeonPropDepth } from '../../../shared/lib/dungeon/dungeon-depth';
+import type { DungeonPlayer } from '../../../shared/lib/dungeon/dungeon-player/dungeon-player';
+import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { peerSpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
+import type { DungeonItemManager } from '../../../shared/lib/dungeon/dungeon-item-manager/dungeon-item-manager';
+import type { DungeonObjectManager } from '../../../shared/lib/dungeon/dungeon-object-manager/dungeon-object-manager';
+import type { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
+import { SimpleDungeonRenderer } from '../../../shared/lib/dungeon/dungeon-renderer/simple-dungeon-renderer';
+import type { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-state';
+import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../../../shared/lib/dungeon/progression';
+import { floorSeedFrom } from '../../../shared/lib/dungeon/rng';
+import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import {
+    EnemyEntity,
+    EnemySpawner,
+    createEntityStats,
+    getBossMoveset,
+    getDefaultMoveset,
+} from '../../../shared/lib/dungeon/turn-system';
+import type {
+    DungeonTurnStore,
+    EntityGrid,
+    GridPosition,
+    PlayerEntityAdapter,
+    SpawnOptions,
+    TurnEngine,
+} from '../../../shared/lib/dungeon/turn-system';
+import { iqMoneyMultiplier } from '../../../shared/lib/dungeon/turn-system/iq-skills';
+import type { SecretRoom } from '../../../shared/lib/dungeon/secret-room/secret-room-builder';
+import { assignArenaSlots } from '../../../shared/lib/multiplayer/mp-spawn';
+import { bossHpMultiplier, entrantPeers, runEntrants } from '../../../shared/lib/multiplayer/run-entrants';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import type { StoryMomentKind } from '../../../shared/lib/story/campaign';
+import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
+import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
+import type { AssetService } from '../../services/asset.service';
+import type { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
+import type { DialogService } from '../../services/dialog/dialog.service';
+import type { StorySayService } from '../../services/dialog/story-say.service';
+import type { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
+import type { CrashReportService } from '../../services/crash-report/crash-report.service';
+import type { PmdRosterEntry } from '../../services/database/database.service';
+import type { ItemGrantService } from '../../services/grant/item-grant.service';
+import type { LoggerService } from '../../services/logger/logger.service';
+import type { MusicService } from '../../services/music/music.service';
+import type { FloorSyncService } from '../../services/party/floor-sync.service';
+import type { PartySessionService } from '../../services/party/party-session.service';
+import { PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
+import type { PartyVoteService } from '../../services/party/party-vote.service';
+import type { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
+import type { ProgressService } from '../../services/progress/progress.service';
+import type { RegistryService } from '../../services/registry/registry.service';
+import type { SaveService } from '../../services/save/save.service';
+import type { StoryDirectorService } from '../../services/story/story-director.service';
+import type { StoryStateService } from '../../services/story/story-state.service';
+import type { TestApiService } from '../../services/test-api/test-api.service';
+import type { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
+import type {
+    BossCutsceneContext,
+    BossEncounterContext,
+    BossEncounterState,
+    BossPartyChoice,
+    BossPassOptions,
+    CutsceneActor,
+} from './boss-cutscene';
+import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
+
+/**
+ * What the boss floor borrows from `DungeonScene` (doc 03 §1). The scene
+ * builds it as live getters over its own fields (`DungeonScene.bossFloorHost`),
+ * so every read here is the scene's value NOW — an engine, grid or player
+ * swapped by a rebuild is the one the visit guards compare against.
+ *
+ * Everything that belongs to the boss floor alone lives on `BossFloor`
+ * instead: the cutscene's camera hold, its stand-ins, the party vote, the
+ * visit and the story beat. What stays here is shared with the rest of the
+ * floor — the arena the whole scene builds on, the turn system, the
+ * cutscene flags the round auto-pass and the ghosts read.
+ */
+export interface BossFloorHost {
+    /** The Phaser scene itself: what a renderer, sprite or director is built on. */
+    readonly stage: Phaser.Scene;
+
+    // ─── Services ───
+    readonly run: DungeonRunService;
+    readonly session: PartySessionService;
+    readonly floorSync: FloorSyncService;
+    readonly partyVote: PartyVoteService;
+    readonly saveService: SaveService;
+    readonly progress: ProgressService;
+    readonly grants: ItemGrantService;
+    readonly guildRegistry: RegistryService;
+    readonly dialogService: DialogService;
+    readonly storySay: StorySayService;
+    readonly storyState: StoryStateService;
+    readonly storyDirector: StoryDirectorService;
+    readonly trans: TranslationService;
+    readonly dungeonTurnStore: DungeonTurnStore;
+    readonly musicService: MusicService;
+    readonly battleSfx: BattleSfxService;
+    readonly uiSettings: UiSettingsService;
+    readonly phoneLayout: PhoneLayoutService;
+    readonly assetService: AssetService;
+    readonly pokemonLoader: PokemonLoaderService;
+    readonly dungeonLoader: DungeonLoaderService;
+    readonly sheetLoader: SheetLoaderService;
+    readonly testApi: TestApiService;
+    readonly crashReports: CrashReportService;
+    readonly logger: LoggerService;
+
+    // ─── The floor, as the scene holds it now ───
+    readonly turnEngine: TurnEngine | undefined;
+    readonly entityGrid: EntityGrid | undefined;
+    readonly player: DungeonPlayer | undefined;
+    readonly playerAdapter: PlayerEntityAdapter | undefined;
+    readonly leaderEntry: PmdRosterEntry | undefined;
+    readonly currentPokemonId: string;
+    readonly currentMapName: string;
+    readonly dungeonState: DungeonStateManager;
+    readonly itemManager: DungeonItemManager | undefined;
+    readonly objectManager: DungeonObjectManager | undefined;
+    /** Same-floor party ghosts; the boss scene frames the visible ones. */
+    readonly ghostSprites: ReadonlyMap<string, { sprite: Phaser.GameObjects.Sprite }>;
+    /** The scene's one shared cutscene stage (the tutorial uses it too). */
+    readonly cutsceneStage: CutsceneStage | undefined;
+    enemies: EnemyEntity[];
+    dungeonRenderer: SimpleDungeonRenderer;
+    bossArena: BossArena | undefined;
+    bossBackdrop: BossArenaBackdrop | undefined;
+    /** Intro already shown this boss-floor visit (`DungeonScene.bossIntroDone`). */
+    bossIntroDone: boolean;
+    /** Live boss HP/positions carried across a mid-fight rebuild. */
+    bossCarry: { id: string; position: GridPosition; hp: number }[] | null;
+    enemyCarry: EnemyCarry[] | null;
+    /** OUR boss intro is playing — live ghosts hide behind stand-ins. */
+    bossIntroActive: boolean;
+    /** Any scripted cutscene owns our input (mirrored into the store). */
+    cutsceneActive: boolean;
+    builtFloorNumber: number;
+    openingFloor: boolean;
+    secretRoom: SecretRoom | undefined;
+    mpSeededSpawn: { x: number; y: number } | null;
+    lastReportedPos: { x: number; y: number };
+
+    // ─── The scene's own machinery ───
+    fadeToBlack(ms: number): Promise<void>;
+    beginFloorEntry(floor: number): void;
+    captureCarryOver(): void;
+    cleanupTurnSystem(preserveMissionItemClaims?: boolean, preserveBossBackdrop?: boolean): void;
+    clearBazaarStalls(): void;
+    bossArenaAmbienceObservation(): BossArenaBackdropObservation | null;
+    resolveMpSpawn(x: number, y: number): { x: number; y: number };
+    mpSpawnAssignments(x: number, y: number): Map<string, { x: number; y: number }>;
+    spawnLeader(x: number, y: number): DungeonPlayer;
+    followLeader(): void;
+    initTurnSystem(playerSpawnX: number, playerSpawnY: number, freshEntry?: boolean): Promise<void>;
+    advanceFloor(): Promise<void>;
+    seedFloorSyncEnemies(): void;
+    refreshLeaderSwitchLock(): void;
+    resyncPlayerGrid(from: GridPosition): void;
+    preloadCutscenePortraits(dexNos: number[]): Promise<void>;
+    spawnCutsceneActor(species: string, pos: GridPosition, variant?: SpriteVariant): Promise<CutsceneActor | null>;
+    buildDungeonStoryScript(): Promise<StoryScript>;
+    raiseDungeonMoment(kind: StoryMomentKind): Promise<DueStoryBeat | null>;
+    setGraypatch(on: boolean): void;
+    healGraypatch(ms: number): Promise<void>;
+}
+
+/** A boss scene's hold on the camera — `BossFloor.bossScene`. */
+export interface BossSceneState {
+    camera: BossSceneCamera;
+    step: (time: number, delta: number) => void;
+    /** `BossSceneCamera.pin`, on POST_UPDATE — after the warp has moved the camera. */
+    pin: () => void;
+    bossDexNo: number;
+    heroDexNo: number;
+    bossTile: GridPosition;
+    planned: GridPosition[] | null;
+    lone: CutsceneActor | null;
+    /** The lone boss's last bounds — the frame holds them after the white destroys it. */
+    lastBossBounds: Rect | null;
+    /** The hero's body on its combat slot, once `settleBossFormation` has placed it. */
+    heroSlot: Rect | null;
+}
+
+/**
+ * The boss floor (doc 03 §1), carved out of `DungeonScene`: the arena build,
+ * the guardian's spawn and gimmick script, the intro and outro cutscenes
+ * with their camera and party vote, and what a beaten guardian hands over —
+ * a recruit, a raid prize, a Pit trial prize.
+ *
+ * A pure move: every await, RNG draw and save write is in the order it had
+ * in the scene, and the scene still decides WHEN each of these runs
+ * (`initTurnSystem`, `returnToHub`, the stairs). The scene owns this through
+ * a lazy `bossFloor` getter, so a stand-in built over
+ * `Object.create(DungeonScene.prototype)` gets a real controller over its
+ * own fields — which is how the specs drive it.
+ */
+export class BossFloor {
+    /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
+    bossStandIns: CutsceneActor[] = [];
+    /**
+     * The boss scene's camera (boss-scene-camera.ts) while a boss intro or
+     * outro holds it, with what it frames: the boss's species and tile, the
+     * hero's dex number (the speaker pan), the lone cutscene boss once it is
+     * on screen, and — during the walk-in only — the tiles the party is
+     * walking to, which stand in for the party until it gets there.
+     */
+    bossScene: BossSceneState | null = null;
+    /**
+     * The story box measured on this floor, CSS px — what the boss scene
+     * frames around once it has seen one (the estimate before that). The
+     * first box measured replaces the estimate; after that only a taller one
+     * does, so the camera never breathes between two lines.
+     */
+    private bossSceneBoxCovers: CssRect[] | null = null;
+    /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
+    private bossScriptThresholds: number[] = [];
+    /**
+     * The story beat this boss-floor visit is (doc 35 §2.1 `boss-floor`),
+     * asked of the director when the intro starts and played when the
+     * guardian falls. Lives as long as the scene's `bossIntroDone`, so a
+     * mid-fight rebuild keeps the answer rather than asking again.
+     */
+    bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
+    /**
+     * First visit or revisit (boss-encounters.config.ts), decided once at
+     * run start from the party flag — never from `bossIntroDone`, which is per
+     * boss-floor visit. Never rejects.
+     */
+    private bossVisit: Promise<BossVisit> = Promise.resolve('revisit');
+    private bossChoiceAbort?: AbortController;
+    /** The first encounter was passed without a fight: no boss drop, no recruit. */
+    bossPassedWithoutFight = false;
+    private bossEncounterState: BossEncounterState | null = null;
+
+    constructor(private readonly host: BossFloorHost) {}
+
+    /**
+     * Run start (`onPreload`): decide the visit — not awaited, only the boss
+     * floor needs the answer — and forget the last run's encounter.
+     */
+    beginRun(): void {
+        this.bossVisit = this.decideBossVisit();
+        this.bossPassedWithoutFight = false;
+        this.bossEncounterState = null;
+    }
+
+    /** Read-only debug snapshot; callers cannot mutate the live encounter. */
+    encounterSnapshot(): BossEncounterState | null {
+        return this.bossEncounterState ? { ...this.bossEncounterState } : null;
+    }
+
+    /** Ask the director, once per visit, for the beat the guardian's fall plays. */
+    askStoryBeat(): void {
+        this.bossStoryBeat = this.raiseBossFloorMoment();
+    }
+
+    /** Scene shutdown, first half: reject an open party choice. */
+    abortChoice(): void {
+        this.bossChoiceAbort?.abort();
+        this.bossChoiceAbort = undefined;
+    }
+
+    /** Scene shutdown, second half: drop the camera hold and the floor's measurements. */
+    shutdown(): void {
+        if (this.bossScene) {
+            this.bossScene.camera.destroy();
+            this.host.stage.events.off('update', this.bossScene.step);
+            this.bossScene = null;
+        }
+        this.bossSceneBoxCovers = null;
+        this.bossStoryBeat = null;
+    }
+
+    /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */
+    async enterBossFloor(): Promise<void> {
+        // Pit: the arena floor belongs to its segment — re-skin BEFORE the
+        // boss latch (pitAdvanceTo clears it)
+        if (this.host.run.isPit()) {
+            this.host.run.pitAdvanceTo(this.host.dungeonTurnStore.floorNumber() + 1);
+        }
+        const def = this.host.run.dungeon();
+        if (!def) return;
+
+        await this.host.fadeToBlack(prefersReducedMotion()
+            ? BALANCE.floorEntryReducedFadeMs
+            : BALANCE.floorEntryFadeOutMs);
+        this.host.builtFloorNumber = this.host.dungeonTurnStore.floorNumber() + 1;
+        this.host.beginFloorEntry(this.host.builtFloorNumber);
+        this.host.openingFloor = false;
+
+        // Warm every cutscene stinger now — the arena build + walk-in give
+        // the downloads a head start, so the guardian's "snap" cue lands on
+        // the beat for first-time (cache-cold) players.
+        this.host.musicService.preload([
+            BOSS_CUTSCENE_BGM.depths,
+            BOSS_CUTSCENE_BGM.fight,
+            BOSS_CUTSCENE_BGM.heartwarming,
+            BOSS_BATTLE_BGM,
+        ]);
+
+        this.host.floorSync.hostCarryEscorts();
+        this.host.captureCarryOver();
+        this.host.run.enterBossFloor();
+        this.host.bossIntroDone = false;
+        this.bossStoryBeat = null;
+        this.host.bossCarry = null;
+        this.host.enemyCarry = null; // a new floor never restores the old one's mobs
+        this.host.cleanupTurnSystem(true);
+
+        this.host.player?.destroy();
+
+        // Fixed arena replaces PIGO generation for this floor
+        this.host.secretRoom = undefined;
+        this.host.clearBazaarStalls();
+        this.host.bossArena = buildBossArena(def.boss.count ?? 1);
+        const previousRoots = new Set(this.host.stage.children.list);
+        if (this.host.dungeonRenderer) this.host.dungeonRenderer.destroy();
+        this.host.dungeonRenderer = new SimpleDungeonRenderer(
+            this.host.stage,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+            DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+            this.host.currentMapName,
+            this.host.dungeonLoader.atlasKey(this.host.currentMapName),
+        );
+        this.host.dungeonRenderer.renderTiles(this.host.bossArena.tiles);
+        const backdrop = this.host.bossBackdrop = new BossArenaBackdrop(this.host.stage, { sheets: this.host.sheetLoader });
+        this.host.testApi.registerBossArenaAmbienceReader(() => this.host.bossArenaAmbienceObservation());
+        await backdrop.show(
+            def.id,
+            this.host.bossArena,
+            this.host.stage.children.list.filter(root => !previousRoots.has(root)),
+            key => this.host.assetService.getAssetUrl(key),
+            prefersReducedMotion,
+        );
+        if (this.host.bossBackdrop !== backdrop) return; // the floor ended during the art load
+        this.host.dungeonState.setMoneyLevel(this.host.run.isActive() ? this.host.run.dl() : 1);
+        this.host.dungeonState.processGenerationResult(this.host.bossArena.tiles);
+        this.host.itemManager?.clear();
+        this.host.objectManager?.clear();
+
+        this.host.dungeonTurnStore.advanceFloor();
+        this.host.dungeonTurnStore.resetForNewFloor();
+
+        const arenaSpawn = this.host.bossArena.playerSpawn;
+        this.host.mpSeededSpawn = { ...arenaSpawn };
+        const spawn = this.host.resolveMpSpawn(arenaSpawn.x, arenaSpawn.y);
+        this.host.spawnLeader(spawn.x, spawn.y);
+        this.host.followLeader();
+
+        await this.host.initTurnSystem(spawn.x, spawn.y, false);
+    }
+
+    /**
+     * Spawn the boss (or swarm) at the arena's north positions. A `carry`
+     * from a mid-fight rebuild restores surviving bosses (HP + position)
+     * and skips the already-defeated ones.
+     */
+    async spawnBosses(
+        carry?: { id: string; position: GridPosition; hp: number }[],
+    ): Promise<EnemyEntity[]> {
+        const def = this.host.run.dungeon();
+        const arena = this.host.bossArena;
+        const grid = this.host.entityGrid;
+        const engine = this.host.turnEngine;
+        const player = this.host.player;
+        const runId = this.host.run.runInstanceId();
+        const active = () => this.host.stage.scene.isActive() && this.host.entityGrid === grid &&
+            this.host.turnEngine === engine && this.host.bossArena === arena && this.host.player === player && this.host.run.runInstanceId() === runId;
+        if (!def || !arena || !grid || !active()) return [];
+
+        const level = this.host.run.bossLevel();
+        const isSwarm = (def.boss.count ?? 1) > 1;
+        // The wall scales with the crowd it faces: allies fielded plus the
+        // run's other entrants (doc 50 §7a.5) — never a member who stayed in
+        // town, and deliberately not peersOnFloor, which is racy at staggered
+        // arrivals and would give each client a different boss max-HP (a
+        // desync in a kill-mirrored fight). `run-entrants.ts` says why the
+        // dungeon-presence set is the one every client agrees on.
+        const extraMembers =
+            grid.getAllAllies().length +
+            (this.host.session.isActive() ? entrantPeers(this.host.session.peers()).length : 0);
+        const isRaid = this.host.run.isRaid();
+        const hpMultiplier = bossHpMultiplier({ extraMembers, isSwarm, isRaid });
+        const sprite = getPMDSpriteInfo(def.boss.species);
+        // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
+        // would end a fresh starter; lone guardians fight with their real
+        // moves, capped at the same tier the AI is allowed to select.
+        const bossBpCap = isRaid
+            ? BALANCE.raidBossMoveBpCap
+            : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
+        const moves = isSwarm
+            ? await getDefaultMoveset(def.boss.species, level)
+            : await getBossMoveset(def.boss.species, level, 9, bossBpCap);
+
+        if (!active()) return [];
+        const bosses: EnemyEntity[] = [];
+        const discard = () => {
+            for (const boss of bosses) { grid.remove(boss); boss.destroy(); }
+            return [];
+        };
+        for (let i = 0; i < arena.bossSpawns.length; i++) {
+            // Rebuild path: a boss missing from the carry was already defeated
+            const carried = carry?.find(c => c.id === `boss-${i}`);
+            if (carry && !carried) continue;
+
+            // Pit trials guard SHINY legendaries (guaranteed prize); story
+            // bosses roll BALANCE.shinyBossChance from the run seed — a pure
+            // hash, not the shared rng stream, so every party member sees
+            // the same coat no matter when their boss floor builds.
+            const bossShiny =
+                this.host.run.isPit() ||
+                // The weekly raid legendary IS the shiny — never a roll.
+                isRaid ||
+                (this.host.run.isActive() &&
+                    (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
+                        0x1000000 <
+                        BALANCE.shinyBossChance);
+            // A boss fights with its real kit (getBossMoveset above), and
+            // that kit is what its sprite has to be able to play — a
+            // guardian rendering a frozen frame mid-fight is the failure
+            // this whole narrowing has to not cause.
+            const manager = await this.host.pokemonLoader.loadPokemon(
+                this.host.stage,
+                sprite.spriteId,
+                def.boss.species,
+                { shiny: bossShiny, animations: animationsForMoves(moves) },
+            );
+            if (!active()) return discard();
+            if (!manager) continue;
+
+            const stats = createEntityStats(def.boss.species, level);
+            stats.maxHp = Math.round(stats.maxHp * hpMultiplier);
+            stats.hp = carried ? Math.min(stats.maxHp, Math.max(1, carried.hp)) : stats.maxHp;
+
+            const driver = new PMDAnimationDriver(this.host.stage, manager);
+            const boss = new EnemyEntity(
+                `boss-${i}`,
+                def.boss.species,
+                sprite.spriteId,
+                carried ? { ...carried.position } : { ...arena.bossSpawns[i] },
+                this.host.stage,
+                driver,
+                stats,
+                [...moves],
+            );
+            boss.isBoss = true;
+            boss.isRaidBoss = isRaid;
+            boss.isShiny = bossShiny;
+            boss.direction = 'down';
+            if (!active()) { boss.destroy(); return discard(); }
+            grid.add(boss);
+            bosses.push(boss);
+        }
+        return bosses;
+    }
+
+    /**
+     * Gimmick bossScript (doc 03 §1): arm HP-threshold triggers, checked at
+     * the end of every world phase. Stat-weak mythicals fight with tricks —
+     * flee-and-chase warps away, add-waves calls dungeon mobs for backup.
+     */
+    armBossScript(enemyPool: PokemonConfig[], spawnOptions?: SpawnOptions): void {
+        const script = this.host.run.dungeon()?.boss.script;
+        if (!script || !this.host.turnEngine) return;
+        this.bossScriptThresholds = [0.66, 0.33];
+        this.host.turnEngine.onWorldPhaseEnd = () =>
+            this.runBossScript(script, enemyPool, spawnOptions);
+    }
+
+    private async runBossScript(
+        script: BossScript,
+        enemyPool: PokemonConfig[],
+        spawnOptions?: SpawnOptions,
+    ): Promise<void> {
+        const engine = this.host.turnEngine;
+        const boss = engine?.getAllEnemies().find(e => (e as EnemyEntity).isBoss);
+        if (!engine || !boss) return;
+
+        const hpPct = boss.stats.hp / boss.stats.maxHp;
+        while (this.bossScriptThresholds.length > 0 && hpPct <= this.bossScriptThresholds[0]) {
+            this.bossScriptThresholds.shift();
+            if (script === 'flee-and-chase') {
+                if (engine.warpEntity(boss)) {
+                    engine.addMessage('dungeon.log.boss.teleported', {
+                        name: boss.speciesName,
+                    });
+                }
+            } else if (this.host.bossArena && this.host.entityGrid && this.host.playerAdapter) {
+                // MP: waves are host-authoritative — puppets receive them via
+                // the enemyReinforced replication path (per-client RNG spawns
+                // here produced different species/tiles on each screen)
+                if (this.host.session.isActive() && !this.host.floorSync.isHosting()) continue;
+                let called = 0;
+                for (let i = 0; i < 2; i++) {
+                    const wave = await EnemySpawner.spawnSingleEnemy(
+                        this.host.stage,
+                        this.host.bossArena.tiles,
+                        this.host.entityGrid,
+                        this.host.pokemonLoader,
+                        enemyPool,
+                        this.host.playerAdapter.position,
+                        this.host.enemies.length,
+                        spawnOptions,
+                    );
+                    // Announced only once it is really on OUR board: a wave
+                    // `addEnemy` refused would otherwise stand on every
+                    // screen but the host's (doc 51 §3 C).
+                    if (wave && engine.addEnemy(wave)) {
+                        called++;
+                        this.host.floorSync.hostAnnounceReinforcement(
+                            wave.id,
+                            wave.speciesName,
+                            wave.stats.level,
+                            { ...wave.position },
+                            wave.isShiny === true,
+                        );
+                    }
+                }
+                if (called > 0) {
+                    engine.addMessage('dungeon.log.boss.called-help', {
+                        name: boss.speciesName,
+                    });
+                    // Resync the scene's list (the engine owns the live array)
+                    this.host.enemies = engine.getAllEnemies() as EnemyEntity[];
+                }
+            }
+        }
+    }
+
+    /** 2–4 scripted dialogue boxes before the fight (doc 03 §1). */
+    async showBossIntro(): Promise<void> {
+        const def = this.host.run.dungeon();
+        if (!def) return;
+
+        const count = def.boss.count ?? 1;
+        const lines =
+            count > 1
+                ? [
+                      `You've reached the heart of ${def.displayName}...`,
+                      `${def.boss.species}: "This is OUR territory!"`,
+                      `${count} ${def.boss.species} block your way!`,
+                  ]
+                : [
+                      `A mighty presence fills ${def.displayName}...`,
+                      `${def.boss.species} looms before you!`,
+                      `${def.boss.species}'s eyes lock onto your team. Battle!`,
+                  ];
+
+        const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            { data: { lines }, disableClose: true, ...STORY_DIALOG_BACKDROP },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
+    /** Parties share the negotiated flag; solo retains its save-based first visit. */
+    private async decideBossVisit(): Promise<BossVisit> {
+        const def = this.host.run.dungeon();
+        if (!def || !this.isStoryGuardianRun()) return 'revisit';
+        if (this.host.session.isActive()) return this.host.run.hostFirstClear() ? 'first' : 'revisit';
+        let cleared = false;
+        try {
+            await this.host.progress.whenLoaded();
+            cleared = this.host.progress.isCleared(def.id);
+            const flag = bossFirstMetFlag(def.id);
+            const firstMet = await this.host.saveService.getStoryFlag(flag);
+            if (cleared && !firstMet) await this.host.saveService.setStoryFlag(flag);
+            return bossVisitFor({ cleared, firstMet });
+        } catch (error) {
+            this.host.crashReports.reportRejection('dungeon/boss-visit')(error);
+            return bossVisitFor({ cleared, firstMet: false });
+        }
+    }
+
+    /**
+     * A raid wears a real dungeon's id to borrow its tileset and spawn
+     * table, but it is not that dungeon's story guardian; the pit's guardian
+     * descends rather than clears. Neither plays a story scene.
+     */
+    private isStoryGuardianRun(): boolean {
+        return !this.host.run.isRaid() && !this.host.run.isPit();
+    }
+
+    /** Solo always can; a party only while every client speaks party votes. */
+    private supportsBossPartyChoices(): boolean {
+        return !this.host.session.isActive() ||
+            (this.host.run.partyVotesEnabled() && this.host.session.supportsPartyVotes());
+    }
+
+    /** The encounter this boss floor plays (boss-encounters.config.ts). */
+    private async bossEncounterFor(
+        ctx: BossEncounterContext,
+    ): Promise<{ script: BossEncounterScript; visit: BossVisit }> {
+        const visit = await this.bossVisit;
+        const storyGuardian = this.isStoryGuardianRun() && this.supportsBossPartyChoices();
+        return {
+            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian, storyState: this.host.storyState }),
+            visit,
+        };
+    }
+
+    // ─── Cinematic boss interaction (doc 03 §1, full variant) ───
+
+    /** Shared context handed to the boss cutscene script. */
+    private async buildBossCutsceneCtx(): Promise<BossEncounterContext | null> {
+        const def = this.host.run.dungeon();
+        const arena = this.host.bossArena;
+        const player = this.host.player;
+        const runId = this.host.run.runInstanceId();
+        const isActive = () => this.host.stage.scene.isActive() && this.host.player === player && this.host.run.runInstanceId() === runId;
+        if (!def || !arena || !player || arena.bossSpawns.length === 0) return null;
+
+        const director = new CutsceneDirector(this.host.stage, {
+            onFlash: () => void this.host.battleSfx.play('EVT_Battle_Flash'),
+            onExclaim: () => void this.host.battleSfx.play('EVT_Emote_Exclaim_Surprised'),
+        });
+        const bossTile = bossCutsceneTile(arena);
+        // Presentation is local: frame the guardian above our hero. The
+        // distinct combat slots are applied only under the final whiteout.
+        const walkInTarget = bossCutsceneCenter(arena);
+        return {
+            director,
+            music: this.host.musicService,
+            sfx: this.host.battleSfx,
+            player,
+            playerDexNo: this.host.leaderEntry?.dexNo ?? (parseInt(this.host.currentPokemonId, 10) || 1),
+            boss: { species: def.boss.species, dexNo: def.boss.dexNo },
+            dungeonId: def.id,
+            runSeed: this.host.run.runSeed(),
+            runId,
+            progress: this.host.progress,
+            isActive,
+            setEncounterStep: step => {
+                if (isActive() && this.bossEncounterState?.dungeonId === def.id) this.bossEncounterState.step = step;
+            },
+            firstVisit: (await this.bossVisit) === 'first',
+            partyChoice: choice => {
+                if (!isActive()) return Promise.reject(new PartyVoteCancelledError());
+                return this.bossPartyChoice(choice);
+            },
+            spawn: async (species, pos) => {
+                if (!isActive()) return null;
+                const actor = await this.host.spawnCutsceneActor(species, pos);
+                if (!isActive()) { actor?.destroy(); return null; }
+                return actor;
+            },
+            passWithoutFight: options => this.passBossWithoutFight(options, isActive),
+            script: await this.host.buildDungeonStoryScript(),
+            // StorySayService, not a dialog per batch: consecutive beats
+            // reuse the box that is already open, so the panel and the
+            // speaker's portrait never blink out between two sentences.
+            say: async lines => {
+                if (!isActive()) throw new PartyVoteCancelledError();
+                // The boss scene frames around the box: measure it once it
+                // has settled, in case it is taller than assumed.
+                this.measureBossSceneBoxSoon();
+                const result = await this.host.storySay.say(lines, { disableClose: true, ...STORY_DIALOG_BACKDROP });
+                if (!isActive()) throw new PartyVoteCancelledError();
+                return result;
+            },
+            spawnLoneBoss: async pos => {
+                if (!isActive()) return null;
+                const lone = await this.host.spawnCutsceneActor(def.boss.species, pos);
+                if (!isActive()) { lone?.destroy(); return null; }
+                this.bossSceneStaged(lone);
+                return lone;
+            },
+            placeGoldenChest: pos => this.placeGoldenChest(pos),
+            // Chest money is run-locked (doc 03): profile-credited only on
+            // a successful exit — parking mid-run can't bank it early
+            awardMoney: amount =>
+                this.host.dungeonTurnStore.earnRunMoney(
+                    Math.round(
+                        amount * (this.host.playerAdapter ? iqMoneyMultiplier(this.host.playerAdapter) : 1),
+                    ),
+                ),
+            walkAlliesTo: center => this.walkAlliesToFlank(center),
+            walkInTarget,
+            bossTile,
+            // The stage a bespoke encounter may reach for (Lugia's gray sea).
+            scene: this.host.stage,
+            setGraypatch: on => this.host.setGraypatch(on),
+            healGraypatch: ms => this.host.healGraypatch(ms),
+        };
+    }
+
+    /**
+     * Where every party member stands when the boss cutscene hands over to
+     * the fight: the arena's `partySpawns` formation re-anchored on the
+     * walk-in center, handed out by party order (sorted peer id — the one
+     * ordering every client already agrees on, and unlike join order it is
+     * the same list everywhere).
+     *
+     * Derived, never negotiated: each client places its OWN player from this
+     * map and mirrors the rest, so nobody sends a "spawn me here" intent and
+     * nobody has to be displaced off a tile a teammate already holds.
+     */
+    private bossFormation(): Map<string, GridPosition> {
+        const arena = this.host.bossArena;
+        if (!arena || arena.bossSpawns.length === 0) return new Map();
+        // The run's entrants (doc 50 §7a.5), deliberately not peersOnFloor:
+        // arrivals are staggered, so a floor-filtered list would give two
+        // clients two different formations for the same fight — and not the
+        // whole party either, which held a slot open for a member in town.
+        const ids = this.host.session.isActive()
+            ? runEntrants(this.host.session.selfId, this.host.session.peers())
+            : [this.host.session.selfId];
+        const data = this.host.dungeonRenderer?.getDataManager();
+        return assignArenaSlots(
+            ids,
+            arenaSlotsAround(arena, bossCutsceneCenter(arena)),
+            (tx, ty) => {
+                const tile = data?.getTileAt(tx, ty);
+                return !!tile && tile.type !== 0;
+            },
+        );
+    }
+
+    /**
+     * Cutscene: the WHOLE party falls in behind the walk-in target — the
+     * local player's allies as live entities, and each party peer as a
+     * display-only stand-in (their leader species) that walks in from the
+     * spawn tile. Presentation flanks stay behind this client's hero; combat
+     * slots are independent and take over only under the final whiteout.
+     * Allies (solo only, party runs are leader-only) use the same flanks.
+     */
+    private async walkAlliesToFlank(center: GridPosition): Promise<void> {
+        const allies = (this.host.entityGrid?.getAllAllies() ?? []) as EnemyEntity[];
+        const peers = this.bossFlankPeers();
+        const flanks = bossCutsceneFlanks(center, allies.length + peers.length);
+
+        const allyWalks = allies.slice(0, flanks.length).map(async (ally, i) => {
+            if (typeof ally.cinematicWalkTo !== 'function') return;
+            const from = { ...ally.position };
+            await ally.cinematicWalkTo(flanks[i], 72);
+            this.host.entityGrid?.moveEntity(ally, from, { ...ally.position });
+        });
+
+        const entrance = this.host.bossArena?.playerSpawn;
+        // Each stand-in walks in from the tile its peer actually arrived on,
+        // so the cutscene mirrors what that client is really doing.
+        const arrivals =
+            entrance && peers.length > 0
+                ? this.host.mpSpawnAssignments(entrance.x, entrance.y)
+                : new Map<string, GridPosition>();
+        const standInWalks = peers.map(async (peer, index) => {
+            const slot = flanks[allies.length + index];
+            const from = arrivals.get(peer.peerId) ?? entrance;
+            if (!slot || !from) return;
+            const actor = await this.host.spawnCutsceneActor(
+                peer.species,
+                from,
+                peerSpriteVariant(peer, 'dungeon'),
+            );
+            if (!actor) return;
+            this.bossStandIns.push(actor);
+            const targetX = tileToWorld(slot.x);
+            const targetY = tileToWorld(slot.y);
+            const dist = Math.hypot(targetX - actor.sprite.x, targetY - actor.sprite.y);
+            actor.driver?.playWalk('up');
+            await new Promise<void>(resolve => {
+                this.host.stage.tweens.add({
+                    targets: [actor.sprite, actor.shadow],
+                    x: targetX,
+                    y: targetY,
+                    duration: Math.max(1, (dist / 72) * 1000),
+                    ease: 'Linear',
+                    onComplete: () => {
+                        actor.driver?.setIdle('up');
+                        resolve();
+                    },
+                });
+            });
+        });
+
+        await Promise.all([...allyWalks, ...standInWalks]);
+    }
+
+    /** The party peers a boss cutscene stages as stand-ins (this floor's). */
+    private bossFlankPeers() {
+        return this.host.session.isActive()
+            ? this.host.session.peersOnFloor(this.host.dungeonTurnStore.floorNumber())
+            : [];
+    }
+
+    /** How many flank slots the walk-in fills: our allies, then the peers. */
+    private bossFlankCount(): number {
+        return (this.host.entityGrid?.getAllAllies().length ?? 0) + this.bossFlankPeers().length;
+    }
+
+    // ─── The boss scene's camera (boss-scene-camera.ts) ───
+
+    /**
+     * Take the camera for a boss scene and ease it onto the cast. `planned`
+     * is the walk-in's destination tiles, which stand in for the party until
+     * the lone boss appears (by then the party is standing on them).
+     */
+    private openBossScene(ctx: BossCutsceneContext, planned: GridPosition[] | null): void {
+        void this.closeBossScene(true);
+        const camera = new BossSceneCamera({
+            camera: this.host.stage.cameras.main,
+            reducedMotion: () => this.host.uiSettings.reduceMotion(),
+            cast: () => this.bossSceneCast(),
+            covers: () => this.bossSceneCovers(),
+            cssPerViewPx: () => (this.bossSceneCanvasBox()?.height ?? 0) / (this.host.stage.cameras.main.height || 1),
+            speaker: () => this.bossSceneSpeaker(),
+            leader: () => (this.host.player?.sprite ? { x: this.host.player.sprite.x, y: this.host.player.sprite.y } : null),
+            refollow: () => this.host.followLeader(),
+        });
+        const step = (_time: number, delta: number) => camera.step(delta);
+        const pin = () => camera.pin();
+        this.bossScene = {
+            camera,
+            step,
+            pin,
+            bossDexNo: ctx.boss.dexNo,
+            heroDexNo: ctx.playerDexNo,
+            bossTile: ctx.bossTile,
+            planned,
+            lone: null,
+            lastBossBounds: null,
+            heroSlot: null,
+        };
+        this.host.stage.events.on('update', step);
+        this.host.stage.events.on(Phaser.Scenes.Events.POST_UPDATE, pin);
+        camera.frame();
+    }
+
+    /**
+     * Hand the camera back: eased onto the leader and the dungeon's zoom
+     * (cut under Reduce motion, or `immediate` on a failed scene), the
+     * follow re-armed. Resolves when it is — input opens after.
+     */
+    private async closeBossScene(immediate = false): Promise<void> {
+        const scene = this.bossScene;
+        if (!scene) return;
+        await scene.camera.release(immediate);
+        this.host.stage.events.off('update', scene.step);
+        this.host.stage.events.off(Phaser.Scenes.Events.POST_UPDATE, scene.pin);
+        if (this.bossScene === scene) this.bossScene = null;
+    }
+
+    /** The lone boss is on screen (or failed to load): frame the real cast. */
+    private bossSceneStaged(lone: CutsceneActor | null): void {
+        const scene = this.bossScene;
+        if (!scene) return;
+        scene.lone = lone;
+        scene.planned = null;
+        scene.camera.refresh();
+    }
+
+    /** Everyone in the boss scene, as sprite bounds (WORLD px). */
+    private bossSceneCast(): Rect[] {
+        const scene = this.bossScene;
+        if (!scene) return [];
+        const hero = this.host.player?.sprite ? spriteBounds(this.host.player.sprite) : null;
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        // An unseen body is drawn the hero's size: a party member's frame is
+        // within a tile of it, and the margin covers the rest.
+        const slot = (at: GridPosition): Rect =>
+            rectAround(tileToWorld(at.x), tileToWorld(at.y), hero?.width ?? tile, hero?.height ?? tile);
+        const cast: Rect[] = [this.bossSceneBossRect(scene)];
+        if (scene.planned) {
+            cast.push(...scene.planned.map(slot));
+            return cast;
+        }
+        const heroAt = scene.heroSlot ?? hero;
+        if (heroAt) cast.push(heroAt);
+        for (const ally of this.host.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
+        for (const actor of this.bossStandIns) {
+            if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
+        }
+        for (const ghost of this.host.ghostSprites.values()) {
+            if (ghost.sprite.visible) cast.push(spriteBounds(ghost.sprite));
+        }
+        return cast;
+    }
+
+    /**
+     * The boss: its sprite once it is on screen, otherwise two tiles square
+     * on its tile — before it appears, and after the outro turns it into a
+     * chest, so the frame does not jump when it comes and goes. After the
+     * intro's white destroys the lone boss, its last bounds: the real boss
+     * the white clears on stands on the same tile with the same frame.
+     */
+    private bossSceneBossRect(scene: BossSceneState): Rect {
+        const lone = scene.lone?.sprite;
+        if (lone?.scene) {
+            scene.lastBossBounds = spriteBounds(lone);
+            return scene.lastBossBounds;
+        }
+        if (scene.lastBossBounds) return scene.lastBossBounds;
+        const size = DungeonConfig.TILE.TILE_SIZE * 2;
+        return rectAround(tileToWorld(scene.bossTile.x), tileToWorld(scene.bossTile.y), size, size);
+    }
+
+    /** The speaker of the line on screen, when it is the boss or our hero. */
+    private bossSceneSpeaker(): Rect | null {
+        const scene = this.bossScene;
+        const who = this.host.storySay.currentSpeaker();
+        if (!scene || !who) return null;
+        if (who.dexNo === scene.bossDexNo) return this.bossSceneBossRect(scene);
+        if (who.dexNo === scene.heroDexNo && this.host.player?.sprite) return spriteBounds(this.host.player.sprite);
+        return null;
+    }
+
+    /**
+     * What is drawn over the canvas, in the camera's view px: the HUD's top
+     * bar and the story box with its face — measured, or estimated until a
+     * box has been seen on this floor.
+     */
+    private bossSceneCovers(): Cover[] {
+        const canvas = this.bossSceneCanvasBox();
+        if (!canvas) return [];
+        const cam = this.host.stage.cameras.main;
+        const view = (rects: CssRect[], edge: Cover['edge']): Cover[] =>
+            rects.flatMap(rect => {
+                const at = cssToViewRect(rect, canvas, cam.width, cam.height);
+                return at ? [{ ...at, edge }] : [];
+            });
+        // A phone folds the HUD's corners for the scene (PhoneLayoutService);
+        // read the same signal rather than measure a fade still running.
+        const hud = this.host.phoneLayout.hudFolded() ? [] : measureHudCovers();
+        return [
+            ...view(hud, 'top'),
+            ...view(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas), 'bottom'),
+        ];
+    }
+
+    private bossSceneCanvasBox(): CanvasBox | null {
+        const canvas = this.host.stage.game.canvas;
+        if (!canvas || typeof document === 'undefined') return null;
+        const box = canvas.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 ? box : null;
+    }
+
+    /** The story box as it will open on this screen (scene-covers.ts). */
+    private estimateBossSceneBox(canvas: CanvasBox): CssRect[] {
+        const magnification =
+            liveUiMagnification() ??
+            Number(computeUiScaleVars(canvas.width, canvas.height, this.host.uiSettings.scale())['--ui-magnification']);
+        return estimateStoryBoxCovers(window.innerWidth, window.innerHeight, magnification, {
+            compact: this.host.phoneLayout.phone(),
+        });
+    }
+
+    /**
+     * Measure the story box once its entry animation has settled. The first
+     * box seen replaces the estimate; after that only a TALLER one does, so
+     * the framing can widen once for a long line and never breathes back.
+     */
+    private measureBossSceneBoxSoon(): void {
+        if (!this.bossScene) return;
+        this.host.stage.time.delayedCall(BALANCE.bossSceneCamera.dialogSettleMs, () => {
+            const scene = this.bossScene;
+            if (!scene || typeof document === 'undefined') return;
+            const measured = measureStoryBoxCovers();
+            if (measured.length === 0) return;
+            const known = this.bossSceneBoxCovers;
+            if (known && topmost(measured) >= topmost(known) - 1) return;
+            this.bossSceneBoxCovers = measured;
+            scene.camera.refresh();
+        });
+    }
+
+    /**
+     * Cinematic intro: resolves once the boss swarm is spawned and the
+     * screen has faded back in — the engine's run() starts right after.
+     */
+    async runBossIntroCinematic(
+        enemyPool: PokemonConfig[],
+        spawnOptions?: SpawnOptions,
+    ): Promise<void> {
+        const engine = this.host.turnEngine;
+        const grid = this.host.entityGrid;
+        const player = this.host.player;
+        const runId = this.host.run.runInstanceId();
+        const visitActive = () => this.host.stage.scene.isActive() && this.host.turnEngine === engine &&
+            this.host.entityGrid === grid && this.host.player === player && this.host.run.runInstanceId() === runId;
+        const ctx = await this.buildBossCutsceneCtx();
+        const active = () => visitActive() && ctx?.isActive?.() !== false;
+        if (!active()) return;
+        const discard = (bosses: EnemyEntity[]) => {
+            for (const boss of bosses) { grid?.remove(boss); boss.destroy(); }
+        };
+        if (!ctx || !engine) {
+            // Missing pieces (shouldn't happen) — fall back to the classic intro
+            const bosses = await this.spawnBosses();
+            if (!active()) { discard(bosses); return; }
+            this.host.enemies = bosses;
+            engine?.setEnemies(bosses);
+            this.host.seedFloorSyncEnemies();
+            await this.showBossIntro();
+            if (!active()) return;
+            return;
+        }
+
+        const gridFrom = { ...ctx.player.currentGridPosition };
+        this.bossEncounterState ??= {
+            dungeonId: ctx.dungeonId, firstVisit: ctx.firstVisit,
+            step: null, promptKey: null, openChoice: false, outcome: null,
+        };
+        this.host.session.updateLocalStatus({ inCutscene: 1 });
+        this.host.cutsceneActive = true;
+        this.host.bossIntroActive = true;
+        ctx.player.turnLocked = true;
+        this.host.refreshLeaderSwitchLock();
+        try {
+            await this.host.preloadCutscenePortraits([
+                ctx.playerDexNo,
+                ctx.boss.dexNo,
+                ctx.script.cast.partner.dexNo,
+            ]);
+            if (!active()) return;
+            // Frame the room the party is about to walk up into: the tiles it
+            // is walking TO, and the boss's.
+            this.openBossScene(ctx, [
+                ctx.walkInTarget,
+                ...bossCutsceneFlanks(ctx.walkInTarget, this.bossFlankCount()),
+            ]);
+            try {
+                const { script } = await this.bossEncounterFor(ctx);
+                if (!active()) return;
+                try {
+                    await script.intro(ctx);
+                    if (script !== GUARDIAN_TEMPLATE && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+                } catch (error) {
+                    if (!(error instanceof PartyVoteUnsupportedError) || !active()) throw error;
+                    // A newly connected legacy peer plays the original combat encounter.
+                    // Discard presentation and partial votes; no ballot outcome is invented.
+                    this.host.storySay.close();
+                    this.host.cutsceneStage?.destroyAll();
+                    this.bossStandIns = [];
+                    this.bossPassedWithoutFight = false;
+                    this.host.run.setPartyVotesEnabled(false);
+                    await GUARDIAN_TEMPLATE.intro(ctx);
+                }
+            } finally {
+                // Own the whole presentation cast, including a stand-in whose
+                // asset load finished late and an actor left by a failed beat.
+                if (active()) {
+                    this.host.cutsceneStage?.destroyAll();
+                    this.bossStandIns = [];
+                    this.host.resyncPlayerGrid(gridFrom);
+                    this.settleBossFormation();
+                }
+            }
+
+            if (!active()) return;
+            if (this.bossPassedWithoutFight) {
+                await ctx.director.fadeFromWhite(700);
+                if (!active()) return;
+                await this.closeBossScene();
+                if (!active()) return;
+                await this.commitBossPass(() => active());
+                return;
+            }
+            if (this.bossEncounterState) this.bossEncounterState.outcome = 'fight';
+            // Screen is white: only the registry's combatants survive.
+            const bosses = await this.spawnBosses();
+            if (!active()) { discard(bosses); return; }
+            this.host.enemies = bosses;
+            engine.setEnemies(bosses);
+            this.host.seedFloorSyncEnemies();
+            this.armBossScript(enemyPool, spawnOptions);
+            await ctx.director.fadeFromWhite(700);
+            if (!active()) return;
+            this.host.session.updateLocalStatus({ inCutscene: 0 });
+            // The white clears on the framed arena, real bosses in place;
+            // then the camera eases home to the leader before input opens.
+            // A teammate still reading holds the fight either way.
+            await Promise.all([this.closeBossScene(), this.waitForBossReaders()]);
+            if (!active()) return;
+        } finally {
+            if (active()) {
+                void this.closeBossScene(true);
+                this.host.session.updateLocalStatus({ inCutscene: 0 });
+                this.host.cutsceneActive = false;
+                this.host.bossIntroActive = false;
+                this.host.refreshLeaderSwitchLock();
+            }
+        }
+    }
+
+    private bossVoteVoters(): readonly string[] {
+        if (!this.host.session.isActive()) return [this.host.session.selfId];
+        return this.host.floorSync.floorHostCandidates(this.host.dungeonTurnStore.floorNumber());
+    }
+
+    private async bossPartyChoice(choice: BossPartyChoice): Promise<string> {
+        if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+        this.bossVoteVoters();
+        const dungeonId = this.host.run.dungeon()!.id;
+        const runId = this.host.run.runInstanceId();
+        const player = this.host.player;
+        const script = await this.host.buildDungeonStoryScript();
+        if (!this.host.stage.scene.isActive() || this.host.run.runInstanceId() !== runId || this.host.player !== player) {
+            throw new PartyVoteCancelledError();
+        }
+        const baseId = `boss:${runId}:${dungeonId}:${choice.step}`;
+        let localRetry = false;
+        for (;;) {
+            const voteId = localRetry ? `${baseId}:solo` : baseId;
+            const line = script.choice(voteId, choice.promptKey, choice.optionKeys, choice.speaker);
+            if (line.choice) line.choice.options = line.choice.options.map(option => ({
+                ...option,
+                label: option.key.startsWith('story.') ? script.t(option.key) : option.label,
+            }));
+            const controller = new AbortController();
+            this.bossChoiceAbort = controller;
+            let choose!: (option: string | null) => void;
+            const ballot = new Promise<string | null>(resolve => { choose = resolve; });
+            const result = this.host.partyVote.run({
+                voteId, options: choice.optionKeys, tieBreak: choice.tieBreak,
+                seed: this.host.run.runSeed(), voters: () => this.bossVoteVoters(),
+                hostId: () => this.host.session.isActive()
+                    ? this.host.floorSync.currentHostId() ?? this.host.session.selfId : this.host.session.selfId,
+                choose: ballot, signal: controller.signal,
+            }).then(verdict => verdict.option);
+            if (this.bossEncounterState) {
+                this.bossEncounterState.step = choice.step;
+                this.bossEncounterState.promptKey = choice.promptKey;
+                this.bossEncounterState.openChoice = true;
+            }
+            if (line.choice) line.choice.party = {
+                progress: () => this.host.partyVote.progress(), result, choose,
+            };
+            try {
+                const [, option] = await Promise.all([
+                    this.host.storySay.say([line], { disableClose: true, ...STORY_DIALOG_BACKDROP }),
+                    result,
+                ]);
+                if (controller.signal.aborted || !this.host.stage.scene.isActive()) throw new PartyVoteCancelledError();
+                return option;
+            } catch (error) {
+                if (!(error instanceof PartyVoteCancelledError) || controller.signal.aborted ||
+                    !this.host.stage.scene.isActive() || this.host.session.isActive() || localRetry) throw error;
+                // A departed player decides locally; cancellation never invents a verdict.
+                localRetry = true;
+            } finally {
+                choose(null);
+                if (this.bossChoiceAbort === controller) this.bossChoiceAbort = undefined;
+                if (this.bossEncounterState) this.bossEncounterState.openChoice = false;
+            }
+        }
+    }
+
+    /** Script selects the outcome; only the scene commits it after staging closes. */
+    private async passBossWithoutFight(options: BossPassOptions = {}, isActive = () => true): Promise<void> {
+        if (!isActive()) throw new PartyVoteCancelledError();
+        if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+        if (!this.isStoryGuardianRun() || (await this.bossVisit) !== 'first') {
+            throw new Error('Only a first story encounter may pass without fighting');
+        }
+        if (!isActive()) throw new PartyVoteCancelledError();
+        if (options.gift) await this.host.grants.grant({
+            id: `encounter:${this.host.run.dungeon()!.id}:${this.host.run.runSeed()}`,
+            ...options.gift, source: 'boss',
+        });
+        if (!isActive()) throw new PartyVoteCancelledError();
+        this.bossPassedWithoutFight = true;
+        if (this.bossEncounterState) this.bossEncounterState.outcome = 'pass';
+    }
+
+    private async commitBossPass(isActive = () => true): Promise<void> {
+        if (!isActive()) return;
+        const dungeonId = this.host.run.dungeon()!.id;
+        await this.recordBossStoryBeat();
+        if (!isActive()) return;
+        await this.host.saveService.setStoryFlag(bossFirstMetFlag(dungeonId));
+        if (!isActive()) return;
+        this.host.turnEngine?.stop();
+        this.host.dungeonTurnStore.addMessage('dungeon.log.floor.passed');
+        this.host.dungeonTurnStore.setEndReason('clear');
+    }
+
+    bossReadersActive(): boolean {
+        return !!this.host.bossArena && this.host.session.isActive() && this.host.session
+            .peersOnFloor(this.host.dungeonTurnStore.floorNumber())
+            .some(peer => peer.inCutscene === 1);
+    }
+
+    /**
+     * Dialogue has no network checkpoints. Early finishers hold their engine
+     * before run(): no input, automatic pass or enemy phase until the readers
+     * on this floor finish. Disconnects disappear from presence naturally.
+     */
+    waitForBossReaders(): Promise<void> {
+        if (!this.bossReadersActive()) return Promise.resolve();
+        return new Promise(resolve => {
+            const finish = () => {
+                this.host.stage.events.off('update', check);
+                this.host.stage.events.off(Phaser.Scenes.Events.SHUTDOWN, finish);
+                resolve();
+            };
+            const check = () => {
+                if (!this.bossReadersActive()) finish();
+            };
+            this.host.stage.events.on('update', check);
+            this.host.stage.events.once(Phaser.Scenes.Events.SHUTDOWN, finish);
+            check();
+        });
+    }
+
+    /** Post-victory cutscene, run inside the engine's annihilation hook. */
+    async runBossOutroCinematic(): Promise<void> {
+        const ctx = await this.buildBossCutsceneCtx();
+        if (!ctx) return;
+        const gridFrom = { ...ctx.player.currentGridPosition };
+        this.host.session.updateLocalStatus({ inCutscene: 1 });
+        this.host.cutsceneActive = true;
+        this.host.refreshLeaderSwitchLock();
+        try {
+            await this.host.preloadCutscenePortraits([
+                ctx.playerDexNo,
+                ctx.boss.dexNo,
+                ctx.script.cast.partner.dexNo,
+            ]);
+            // The party stands where the fight left it.
+            this.openBossScene(ctx, null);
+
+            // The same encounter the intro played: raids and the pit get the
+            // template (bossEncounterFor), for the same reason they skip the
+            // story beats — a weekly raid is not meeting that legendary in
+            // the story.
+            const { script, visit } = await this.bossEncounterFor(ctx);
+            const picks = await script.outro(ctx);
+            for (const [choiceId, option] of Object.entries(picks ?? {})) {
+                await this.host.storyState.setChoice(choiceId, option);
+            }
+            await this.recordBossStoryBeat();
+            // The first encounter is on record: a save whose clear never
+            // lands (or predates the table) still never replays it.
+            if (visit === 'first') {
+                await this.host.saveService.setStoryFlag(bossFirstMetFlag(ctx.dungeonId));
+            }
+        } catch (error) {
+            this.host.logger.error('Boss outro cutscene failed', error);
+        } finally {
+            this.host.cutsceneStage?.destroyAll();
+            await this.closeBossScene();
+            this.host.session.updateLocalStatus({ inCutscene: 0 });
+            this.host.cutsceneActive = false;
+            this.host.refreshLeaderSwitchLock();
+            this.host.resyncPlayerGrid(gridFrom);
+        }
+    }
+
+    /** The `boss-floor` moment, for a guardian whose fall is a story beat. */
+    private raiseBossFloorMoment(): Promise<DueStoryBeat | null> {
+        // A raid wears a real dungeon's id so it can borrow the tileset and
+        // spawn table — but it is NOT that dungeon's story guardian. Without
+        // this gate, clearing the Mewtwo or Lugia raid would mark Act 1 beats
+        // (and 'act1.complete') for a player who never met them in the story.
+        // The pit's guardian descends rather than clears, and never had one.
+        if (this.host.run.isRaid() || this.host.run.isPit()) return Promise.resolve(null);
+        return this.host.raiseDungeonMoment('boss-floor');
+    }
+
+    /** Spine writes on guardian victories (doc 15 Act 1 scene index). */
+    private async recordBossStoryBeat(): Promise<void> {
+        const due = await this.bossStoryBeat;
+        this.bossStoryBeat = null;
+        switch (due?.beat.id) {
+            case 'act1.bidoof':
+            case 'act1.mewtwo':
+                // Uxie reads act1.mewtwo at 23–25: "So the proud one told you that much."
+                await this.host.storyDirector.played(due);
+                return;
+            case 'act1.lugia':
+                await this.host.storyDirector.played(due);
+                await this.host.storyState.markBeat('act1.complete');
+                return;
+        }
+    }
+
+    /** Place only this client's hero in its combat slot under the whiteout.
+     * Peers remain where their own presence says they are; a local cinematic
+     * must never reposition somebody who is still reading on another screen.
+     */
+    private settleBossFormation(): void {
+        const formation = this.bossFormation();
+        if (formation.size === 0 || !this.host.entityGrid) return;
+        const mine = formation.get(this.host.session.selfId);
+        if (mine) this.frameHeroSlot(mine);
+        if (mine && this.host.playerAdapter) {
+            const from = { ...this.host.playerAdapter.position };
+            if (from.x !== mine.x || from.y !== mine.y) {
+                // warpTo before the grid commit — the rollbackPlayerTo
+                // pattern (grid + sprite + camera together). claimStep, not
+                // moveEntity: a mirror still a tile stale on our slot yields.
+                this.host.playerAdapter.warpTo({ ...mine });
+                this.host.entityGrid.claimStep(this.host.playerAdapter, from, { ...mine });
+                this.host.lastReportedPos = { ...mine };
+            }
+        }
+    }
+
+    /**
+     * The boss scene's camera takes the hero's combat slot into the shot
+     * before the warp (`BossSceneCamera.settle`): in co-op the slot can be
+     * two tiles from where the scene framed the hero, and on a phone the
+     * last line's pan may not hold either.
+     */
+    private frameHeroSlot(slot: GridPosition): void {
+        const scene = this.bossScene;
+        const sprite = this.host.player?.sprite;
+        const from = this.host.playerAdapter?.position;
+        if (!scene || !sprite || !from) return;
+        // The body as drawn now, moved by the tiles between here and the slot.
+        const body = spriteBounds(sprite);
+        scene.heroSlot = {
+            ...body,
+            x: body.x + tileToWorld(slot.x) - tileToWorld(from.x),
+            y: body.y + tileToWorld(slot.y) - tileToWorld(from.y),
+        };
+        scene.camera.settle(scene.heroSlot, this.bossSceneBossRect(scene));
+    }
+
+    /**
+     * The golden treasure chest prop (texture lives on the CDN item set).
+     * Sorted with the Pokémon by its tile row, so the hero walking up to it
+     * from below draws over it (owner 2026-10-05).
+     */
+    private async placeGoldenChest(pos: GridPosition): Promise<{ destroy(): void } | null> {
+        const key = 'Chest_Gold.None';
+        if (!this.host.stage.textures.exists(key)) {
+            await new Promise<void>(resolve => {
+                this.host.stage.load.image(key, this.host.assetService.getAssetUrl(`item/${key}.png`));
+                this.host.stage.load.once('complete', () => resolve());
+                this.host.stage.load.once('loaderror', () => resolve());
+                this.host.stage.load.start();
+            });
+        }
+        if (!this.host.stage.textures.exists(key)) return null;
+
+        const tile = DungeonConfig.TILE.TILE_SIZE;
+        const chest = this.host.stage.add
+            .image(tileToWorld(pos.x), tileToWorld(pos.y), key)
+            .setDisplaySize(tile, tile)
+            .setDepth(dungeonPropDepth(pos.y));
+        return { destroy: () => chest.destroy() };
+    }
+
+    // ─── What a beaten guardian hands over ───
+
+    /**
+     * Weekly raid reward (raid-config): the shiny legendary offers itself to
+     * exactly ONE member of the team.
+     *
+     * Priority goes to whoever has not yet claimed this week — that is what
+     * lets a veteran re-run the raid purely to carry a newer player to their
+     * own copy. Every client runs the same pure `pickRaidRecruit` over the
+     * same replicated candidate list and the shared run seed, so all screens
+     * agree on the winner without a server: there is no arbitration message,
+     * and there is nothing to desync. Only the winning client writes a
+     * roster, and it writes only its own.
+     *
+     * Claiming is unconditional once you win — no recruit-rate roll. Twenty
+     * floors and a raid boss IS the roll.
+     */
+    async maybeClaimRaidReward(def: DungeonDef): Promise<void> {
+        const weekKey = this.host.run.raidWeekKey();
+        if (!weekKey) return;
+
+        const selfId = this.host.session.selfId;
+        const alreadyClaimed = await this.host.saveService.hasClaimedRaid(weekKey);
+        const candidates = [
+            { id: selfId, claimed: alreadyClaimed },
+            // The run's entrants, not just peersOnFloor — the same set the
+            // boss HP scaling uses: floor membership is racy at staggered
+            // arrivals, and a candidate list that differs per client would
+            // pick different winners on different screens. A member who
+            // stayed in town did not clear the raid (doc 50 §7a.5).
+            ...(this.host.session.isActive()
+                ? entrantPeers(this.host.session.peers()).map(p => ({ id: p.peerId, claimed: p.rc === 1 }))
+                : []),
+        ];
+
+        const winner = pickRaidRecruit(candidates, this.host.run.runSeed());
+        if (winner === null) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-all-claimed', {
+                name: def.boss.species,
+            });
+            return;
+        }
+        if (winner !== selfId) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-peer-won', {
+                name: def.boss.species,
+            });
+            return;
+        }
+
+        const level = this.host.run.bossLevel();
+        const moves = await getDefaultMoveset(def.boss.species, level);
+
+        // Roster cap (doc 28 §4). A raid prize is the one acquisition that
+        // must NOT be refused outright — twenty floors and a raid boss earned
+        // it. With no room it is held on the register and the week stays
+        // UNCLAIMED, so the Register page can hand it over the moment space
+        // exists. Nothing is dropped and nothing is claimed twice.
+        if (!(await this.host.saveService.canAddToRoster())) {
+            await this.host.guildRegistry.holdPrize({
+                species: def.boss.species,
+                level,
+                moves,
+                shiny: true,
+                isBossRecruit: true,
+                weekKey,
+                origin: 'raid',
+                prizeSource: 'weekly-raid',
+                run: this.prizeRun(def.id),
+            });
+            const held = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+                StoryTextDialogComponent,
+                {
+                    data: {
+                        lines: [
+                            this.registerText('story.register.cap.raid_held', {
+                                species: def.boss.species,
+                                cap: String(BALANCE.rosterCap),
+                            }),
+                        ],
+                    },
+                    ...STORY_DIALOG_BACKDROP,
+                },
+            );
+            await firstValueFrom(held.closed);
+            return;
+        }
+
+        const entry = await this.host.saveService.addToRoster(def.boss.species, level, {
+            moves,
+            isBossRecruit: true,
+            shiny: true,
+            // Straight to storage: a raid party is already full, and a
+            // silently-dropped legendary would be the worst possible bug here.
+            toStorage: true,
+            origin: 'raid',
+            prizeSource: 'weekly-raid',
+            run: this.prizeRun(def.id),
+        });
+        await this.host.saveService.markRaidClaimed(weekKey);
+        void this.host.guildRegistry.register(entry, 'raid', { weekKey });
+        // Tell the party immediately — peers key their own priority off this.
+        this.host.session.updateLocalStatus({ rc: 1 });
+
+        const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: {
+                    lines: [
+                        `The shiny ${def.boss.species} steps forward and offers itself to you!`,
+                        `✨ ${def.boss.species} was sent to Kangaskhan Storage.`,
+                    ],
+                },
+                ...STORY_DIALOG_BACKDROP,
+            },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
+    /** Boss revisit recruitment (doc 03 §2): 20% base, unique per species. */
+    async maybeRecruitBoss(def: DungeonDef): Promise<void> {
+        if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
+        if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;
+        const profile = await this.host.saveService.getProfile();
+        const leader = await this.host.saveService.getLeader();
+        const mods = {
+            rankBonus: rankForRp(profile.rankPoints).recruitBonus,
+            friendBowBonus: getItemDef(leader?.heldItem ?? '')?.held?.recruitBonus ?? 0,
+        };
+        // The shared run seed, not Math.random: every party member draws the
+        // same roll, so the boss cannot join on one screen and not another.
+        if (bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
+
+        // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
+        // not consumed: declining writes nothing, so a boss that couldn't fit
+        // today can still ask on a later revisit once there's room.
+        if (!(await this.host.saveService.canAddToRoster())) {
+            this.host.dungeonTurnStore.addMessage(
+                'story.register.cap.boss',
+                { species: def.boss.species, cap: BALANCE.rosterCap },
+            );
+            return;
+        }
+
+        // The player decides, same as a wild recruit (doc 03 §3): a legendary
+        // joining is an offer, not a conscription. Declining writes nothing,
+        // so the offer can come round again on a later revisit.
+        const accepted = await this.host.dialogService.confirm(
+            {
+                title: `${def.boss.species} wants to join your team!`,
+                body: `${def.boss.species} was moved by your strength and is asking to join. Welcome them into the guild?`,
+                confirmLabel: 'Welcome aboard',
+                cancelLabel: 'Not this time',
+            },
+            STORY_DIALOG_BACKDROP,
+        );
+        if (!accepted) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-declined', {
+                name: def.boss.species,
+            });
+            return;
+        }
+
+        const level = this.host.run.bossLevel();
+        const moves = await getDefaultMoveset(def.boss.species, level);
+        // No `prizeSource`: a story boss moved to join is a recruit, not a
+        // prize, and it has no run to name — so it writes no ledger row.
+        await this.host.saveService.addToRoster(def.boss.species, level, {
+            moves,
+            isBossRecruit: true,
+            origin: 'boss',
+        });
+        const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
+            StoryTextDialogComponent,
+            {
+                data: { lines: [`${def.boss.species} was added to the roster!`] },
+                ...STORY_DIALOG_BACKDROP,
+            },
+        );
+        await firstValueFrom(ref.closed);
+    }
+
+    /**
+     * Pit arena beaten (pit-config): mint the shiny prize into storage and
+     * DESCEND — returning 'continue' suppresses the engine's clear. The
+     * engine already stop()ped (dungeonActive false), so revive the store
+     * before rebuilding the next floor.
+     */
+    async handlePitBossVictory(): Promise<'continue'> {
+        const def = this.host.run.dungeon();
+        const trial = Math.floor(this.host.dungeonTurnStore.floorNumber() / PIT_BOSS_INTERVAL);
+        if (def) {
+            const species = def.boss.species;
+            const level = this.host.run.bossLevel();
+            const moves = await getDefaultMoveset(species, level);
+            // Roster cap (doc 28 §4). A trial prize is earned the same way a
+            // raid prize is, so it gets the same deal: with no room it waits
+            // on the register instead of evaporating into a full roster.
+            if (await this.host.saveService.canAddToRoster()) {
+                await this.host.saveService.addToRoster(species, level, {
+                    moves,
+                    isBossRecruit: true,
+                    shiny: true,
+                    toStorage: true,
+                    origin: 'boss',
+                    prizeSource: 'pit-trial',
+                    run: this.prizeRun(PIT_ID),
+                });
+                this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.trial-prize', {
+                    trial,
+                    name: species,
+                });
+            } else {
+                await this.host.guildRegistry.holdPrize({
+                    species,
+                    level,
+                    moves,
+                    shiny: true,
+                    isBossRecruit: true,
+                    origin: 'boss',
+                    prizeSource: 'pit-trial',
+                    run: this.prizeRun(PIT_ID),
+                });
+                this.host.dungeonTurnStore.addMessage(
+                    'story.register.cap.prize_held',
+                    { species, cap: BALANCE.rosterCap },
+                );
+            }
+        }
+        const director = new CutsceneDirector(this.host.stage);
+        await director.flashWhite(2);
+        this.host.dungeonTurnStore.resumeDungeon();
+        this.host.bossArena = undefined;
+        await this.host.advanceFloor();
+        return 'continue';
+    }
+
+    /**
+     * Where a prize was won, for the unlock audit ledger (owner 2026-09-21).
+     *
+     * The floor is what the server's one hard rule about a recruit reads: a
+     * shiny boss prize has to come off a floor that can hold a boss arena — a
+     * multiple of `PIT_BOSS_INTERVAL` in the Pit, past `RAID_FLOORS` in a
+     * raid. The seed is the PARTY's shared run seed, so four players reporting
+     * the same raid legendary name the same run rather than four of them.
+     */
+    private prizeRun(dungeonId: string): UnlockRunRef {
+        return {
+            dungeonId,
+            floor: this.host.dungeonTurnStore.floorNumber(),
+            seed: String(this.host.run.runSeed()),
+        };
+    }
+
+    /**
+     * One keyed line for the Guild Register's in-dungeon messages (doc 28).
+     * The combat log is otherwise inline English — a known gap — but these
+     * are new REGISTER content, and register content is keyed. A missing key
+     * renders as the key, same convention as StoryScript.t.
+     */
+    private registerText(key: string, params?: Record<string, string>): string {
+        const value = this.host.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}
