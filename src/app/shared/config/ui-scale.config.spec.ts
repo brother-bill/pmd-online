@@ -1173,6 +1173,89 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         expect(dock.optionTargetPx).toBeGreaterThanOrEqual(24);
         expect(dock.optionTargetPx).toBeLessThan(25);
     });
+
+    it('scrolls the main menu inside .menu-region on a portrait touch phone, never under the description', () => {
+        // CI run 38493627717 (2026-10-14), ui-scale-probe "portrait phone,
+        // 390x844": menu 9.36 -> 154.44 overlapped description 128.66 ->
+        // 166.88 CSS px. The probe read .menu-overlay-menu, the LIST, which
+        // keeps its full height inside the region's scroll; after the font
+        // change (bbebe05bf) that list no longer fits the phone's column, so
+        // .menu-region yields and scrolls exactly as designed, and the box
+        // that is painted ends a gap above the description. fe846b568 moved
+        // the probe onto the painted box. This is the column's arithmetic
+        // for that phone, read out of what ships, so a stylesheet or font
+        // change that leaves no room for a full option row goes red here
+        // first instead of as a browser rect on CI.
+        //
+        // The container is the touch-portrait strip, not 16:9:
+        // phaser-game.component.ts deviceGameWidth() rounds 1080 x the
+        // device aspect to an even width (2338 at 390x844) and the container
+        // mirrors that aspect.
+        const gameWidth = Math.round((1080 * (844 / 390)) / 2) * 2;
+        const vars = computeUiScaleVars(390, (390 * 1080) / gameWidth);
+        const scale = num(vars, '--ui-scale');
+        const box = { width: num(vars, '--ui-box-w'), height: num(vars, '--ui-box-h') };
+
+        // .menu-overlay: 24px top inset, the main menu's own 34px bottom
+        // inset for the build-version plate (_font-layout.scss), the gap
+        // between the two flex items.
+        const padTop = dock.overlayPadBottom;
+        const padBottom = number1(
+            fontLayout,
+            /app-main-menu-overlay \.menu-overlay\.menu-overlay\s*\{[^}]*padding-bottom:\s*(\d+)px/,
+            'main menu bottom inset',
+        );
+        const gap = number1(MENU_SCSS, /\n\.menu-overlay\s*\{[^}]*gap:\s*(\d+)px/, 'menu overlay gap');
+        const descriptionWidthFraction =
+            number1(MENU_SCSS, /\n\.menu-overlay-description\s*\{[^}]*width:\s*(\d+)%/, 'description width') / 100;
+        const descriptionFontPx =
+            number1(
+                MENU_SCSS,
+                /\n\.menu-overlay-description\s*\{[^}]*font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/,
+                'description font size',
+            ) * UI_DESIGN_FONT_SCALE;
+
+        // The four options and the caption each one puts in the description
+        // panel, from the scene that opens the menu.
+        const scene = read('src/app/core/scenes/main-menu/main-menu.scene.ts');
+        const descriptions = [...scene.matchAll(/description:\s*'([^']+)'/g)].map(match => match[1]);
+        expect(descriptions.length, 'main menu option descriptions').toBe(4);
+
+        const row = Math.max(
+            lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY,
+            dock.optionTargetPx / scale,
+        );
+        const list = 2 * dock.panelBorder + descriptions.length * row;
+        const column = box.height - padTop - padBottom;
+        const textWidth =
+            descriptionWidthFraction * (box.width - 2 * dock.overlayPadX) -
+            2 * dock.descriptionBorder -
+            2 * dock.descriptionPadX;
+
+        for (const caption of descriptions) {
+            const description =
+                2 * dock.descriptionBorder +
+                2 * dock.descriptionPadY +
+                wrappedLines(caption, descriptionFontPx, textWidth) * lineBox(descriptionFontPx, caption);
+            const region = column - description - gap;
+            const why =
+                `"${caption.slice(0, 24)}": region ${region.toFixed(1)} design px for a ` +
+                `${row.toFixed(1)}px row (list ${list.toFixed(1)}, column ${column.toFixed(1)})`;
+            // Every option can be scrolled WHOLLY into the painted region —
+            // what the probe's focus walk asserts per row in the browser.
+            expect(region, why).toBeGreaterThanOrEqual(row);
+            // The list does not fit, so the region is what is painted and is
+            // the box the probe must measure; the list's own rect runs under
+            // the description by design. Goes red the day the list fits —
+            // then the probe could read either box.
+            expect(padTop + list, why).toBeGreaterThan(padTop + region + gap);
+        }
+
+        // The probe measures the painted box, not the scrolled list.
+        const probe = read('e2e/tests/ui-scale-probe.spec.ts');
+        expect(probe).toContain("menu: rect('.menu-region')");
+        expect(probe).not.toContain("rect('.menu-overlay-menu')");
+    });
 });
 
 /**
