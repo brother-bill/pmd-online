@@ -5,7 +5,6 @@ import {
     SaveResponseSchema,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -18,6 +17,7 @@ import type { LastSyncedStamp } from './last-synced';
 import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
@@ -130,10 +130,6 @@ export class SyncService {
         // what the answer is about.
         while (this.reconciling) await this.reconciling.catch(() => undefined);
         return !this._conflict();
-    }
-
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
     }
 
     /**
@@ -270,11 +266,11 @@ export class SyncService {
         if (!token) return false;
         try {
             const blob = await this.buildSaveBlob();
-            const res = await fetch(this.apiUrl(`/pmd/save${options.fork ? '?fork=true' : ''}`), {
+            const res = await fetch(pmdApiUrl(`/pmd/save${options.fork ? '?fork=true' : ''}`), {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                 },
                 body: JSON.stringify(blob),
             });
@@ -373,8 +369,8 @@ export class SyncService {
         const token = await this.auth.getValidAccessToken();
         if (!token) return null;
         try {
-            const res = await fetch(this.apiUrl('/pmd/save'), {
-                headers: { Authorization: `Bearer ${token}` },
+            const res = await fetch(pmdApiUrl('/pmd/save'), {
+                headers: bearerHeader(token),
             });
             if (!res.ok) return null;
             const body = (await res.json()) as { blob: unknown };
@@ -616,11 +612,11 @@ export class SyncService {
         const token = await this.auth.getValidAccessToken();
         if (!token || !boardDate) return;
         try {
-            await fetch(this.apiUrl('/pmd/board/complete'), {
+            await fetch(pmdApiUrl('/pmd/board/complete'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                 },
                 body: JSON.stringify({ boardDate, missionId }),
             });

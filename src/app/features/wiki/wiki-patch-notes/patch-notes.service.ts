@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { PATCH_NOTE_LIMITS, PatchNotePageSchema } from '@singularity/pmd-contracts';
 import type { PatchNote, PatchNotePage } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
+import { pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * The patch notes transport (`GET /pmd/patch-notes`, api-time #90).
@@ -59,8 +59,7 @@ export class PatchNotesService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
         try {
-            const base = environment.apiBaseUrl.replace(/\/+$/, '');
-            const res = await fetch(`${base}/pmd/patch-notes?${params}`, {
+            const res = await fetch(pmdApiUrl(`/pmd/patch-notes?${params}`), {
                 method: 'GET',
                 signal: controller.signal,
             });

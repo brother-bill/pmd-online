@@ -1,6 +1,5 @@
 import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { Injectable, inject, signal } from '@angular/core';
-import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -22,6 +21,7 @@ import { SaveService } from '../save/save.service';
 import { StoryStateService } from '../story/story-state.service';
 import { HomeDirectoryPageSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
+import { bearerHeader, optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -130,10 +130,6 @@ export class HomeService {
     private publishTimer: ReturnType<typeof setTimeout> | null = null;
 
     readonly friendsAvailable = HOME_FRIENDS_AVAILABLE;
-
-    private apiUrl(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
-    }
 
     // ─── the local house, as a snapshot ───
 
@@ -262,11 +258,11 @@ export class HomeService {
         const snapshot = await this.buildMine();
         if (!snapshot || snapshot.visibility === 'private' || !ownsSession()) return false;
         try {
-            const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
+            const res = await fetch(pmdApiUrl('/pmd/homes/mine'), {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
+                    ...bearerHeader(token),
                 },
                 body: JSON.stringify(snapshot),
             });
@@ -287,9 +283,9 @@ export class HomeService {
         const token = await this.auth.getValidAccessToken();
         if (!token || !ownsSession()) return false;
         try {
-            const res = await fetch(this.apiUrl('/pmd/homes/mine'), {
+            const res = await fetch(pmdApiUrl('/pmd/homes/mine'), {
                 method: 'DELETE',
-                headers: { Authorization: `Bearer ${token}` },
+                headers: bearerHeader(token),
             });
             return ownsSession() && res.ok;
         } catch {
@@ -320,7 +316,7 @@ export class HomeService {
                 limit: String(BALANCE.homeDirectoryPageSize),
             });
             if (cursor) params.set('cursor', cursor);
-            const res = await fetch(this.apiUrl(`/pmd/homes?${params}`), {
+            const res = await fetch(pmdApiUrl(`/pmd/homes?${params}`), {
                 headers: {},
             });
             if (!res.ok) {
@@ -361,8 +357,8 @@ export class HomeService {
             const token = await this.auth.getValidAccessToken().catch(() => null);
             if (!ownsSession()) return null;
             const res = await fetch(
-                this.apiUrl(`/pmd/homes/${encodeURIComponent(userId)}`),
-                { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+                pmdApiUrl(`/pmd/homes/${encodeURIComponent(userId)}`),
+                { headers: optionalBearerHeader(token) },
             );
             if (!res.ok || !ownsSession()) return null;
             const body = await res.json() as { owner?: unknown; layout?: unknown };
