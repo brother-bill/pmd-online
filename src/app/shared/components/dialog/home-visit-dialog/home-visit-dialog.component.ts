@@ -13,6 +13,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
 import type { Friend, FriendRequest, PlayerCard } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -37,6 +38,8 @@ import { FriendsService } from '../../../../core/services/friends/friends.servic
 import type { FriendsOutcome } from '../../../../core/services/friends/friends.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { FriendActionComponent, friendCardName } from '../friend-action/friend-action.component';
+import { FriendPlotsService } from '../../../../core/services/home/friend-plots.service';
+import type { MyDeed } from '../../../../core/services/home/friend-plots.service';
 
 /**
  * The road sign (design doc 22 §6, T2c): "Visit — <team name>".
@@ -50,8 +53,10 @@ import { FriendActionComponent, friendCardName } from '../friend-action/friend-a
  *    friends-only doors included), then requests waiting on them. Data-driven
  *    off `HomeService.friendsAvailable`. Signed out, loading, unreachable and
  *    empty are four different lines, never one; a failed load keeps a Retry.
- *    The "My deeds" section (friend plots) has a reserved slot and nothing
- *    in it yet — that is its own ticket.
+ *    Under the list, **My deeds** (doc 22 §6.4, ticket #2018): each friend
+ *    plot this account holds, by host, slot and decoration permission,
+ *    with Visit (arrive at its sign), Pack up and Give up deed. Neither
+ *    exit needs a visit, so a private host cannot trap a deed.
  *  - **Model homes** — the three authored neighbours (doc 22 §3.1). Always
  *    available, no network, no account, no failure mode.
  *
@@ -253,9 +258,60 @@ interface VisitRow {
                     {{ t('story.home.visit.friends.retry') }}
                 </button>
                 }
-                <!-- Reserved for "My deeds" (friend plots, doc 19 §4). Its
-                     own ticket fills it; nothing here buys or edits a plot. -->
-                <div class="deeds-slot" data-slot="my-deeds"></div>
+                @if (signedIn()) {
+                <!-- My deeds (doc 22 §6.4): the exits work without visiting,
+                     so a host going private never traps a deed. -->
+                <section class="deeds" data-slot="my-deeds" aria-labelledby="pmd-visit-deeds-title">
+                    <h3 class="section-title" id="pmd-visit-deeds-title">{{ t('story.home.plots.deeds.title') }}</h3>
+                    @if (plots.deeds(); as deeds) {
+                    @if (plots.deedsFailure()) {
+                    <p class="quiet" role="note">{{ t('story.home.plots.deeds.stale') }}</p>
+                    }
+                    <ul class="deed-list">
+                        @for (deed of deeds; track deedKey(deed)) {
+                        <li class="deed">
+                            <span class="deed-name">{{ deedName(deed) }}</span>
+                            <span class="deed-detail">{{ t(deed.mayDecorate ? 'story.home.plots.deeds.decorate-on' : 'story.home.plots.deeds.decorate-off') }}</span>
+                            <div class="deed-actions" role="group" [attr.aria-label]="deedName(deed)">
+                                <button
+                                    type="button"
+                                    class="pmd-button action"
+                                    [attr.aria-label]="t('story.home.plots.visit.name', deedParams(deed))"
+                                    (click)="visitDeed(deed)">
+                                    {{ t('story.home.plots.visit.label') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="pmd-button action"
+                                    [attr.aria-label]="t('story.home.plots.pack-up.name', deedParams(deed))"
+                                    [attr.aria-disabled]="deedBusy(deed) ? 'true' : null"
+                                    (click)="packUpDeed(deed)">
+                                    {{ t('story.home.plots.pack-up.label') }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="pmd-button action"
+                                    [attr.aria-label]="t('story.home.plots.give-up.name', deedParams(deed))"
+                                    [attr.aria-disabled]="deedBusy(deed) ? 'true' : null"
+                                    (click)="giveUpDeed(deed)">
+                                    {{ t('story.home.plots.give-up.label') }}
+                                </button>
+                            </div>
+                        </li>
+                        } @empty {
+                        <li class="quiet">{{ t('story.home.plots.deeds.none') }}</li>
+                        }
+                    </ul>
+                    } @else {
+                    <p class="quiet">{{ t(plots.deedsLoading() ? 'story.home.plots.deeds.loading' : plots.deedsFailure()?.key ?? 'story.home.plots.deeds.unknown') }}</p>
+                    @if (!plots.deedsLoading()) {
+                    <button type="button" class="pmd-button action deeds-retry" (click)="retryDeeds()">
+                        {{ t('story.home.visit.friends.retry') }}
+                    </button>
+                    }
+                    }
+                </section>
+                }
                 }
 
                 @if (tab() === 'directory' && !signedIn()) {
@@ -498,7 +554,8 @@ interface VisitRow {
                 color: rgba(255, 255, 255, 0.78);
             }
 
-            .retry {
+            .retry,
+            .deeds-retry {
                 align-self: flex-start;
                 margin-top: 4px;
             }
@@ -509,8 +566,44 @@ interface VisitRow {
                 cursor: default;
             }
 
-            .deeds-slot:empty {
-                display: none;
+            /* At most three deeds (FRIEND_PLOT_CONFIG), but a phone's
+               pane is short: the section scrolls rather than pushing the
+               footer off the dialog, and every stop in it is a button, so
+               focus scrolls it for keyboard and pad players. */
+            .deeds {
+                max-height: calc(120px * var(--ui-font-scale, 1));
+                overflow-y: auto;
+            }
+
+            .deed-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .deed {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 2px 6px;
+                margin-bottom: 4px;
+            }
+
+            .deed-name {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .deed-detail {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                color: rgba(255, 255, 255, 0.72);
+            }
+
+            .deed-actions {
+                display: flex;
+                gap: 4px;
+                width: 100%;
             }
 
             .action {
@@ -531,6 +624,7 @@ export class HomeVisitDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     protected readonly friends = inject(FriendsService);
+    protected readonly plots = inject(FriendPlotsService);
 
     protected readonly tab = signal<VisitTab>('directory');
     protected readonly notice = signal('');
@@ -773,6 +867,7 @@ export class HomeVisitDialogComponent {
             if (!this.homes.friendsAvailable) return;
             this.captureOwner();
             untracked(() => void this.loadFriends(false));
+            if (this.signedIn()) untracked(() => void this.plots.refreshDeeds());
         });
     }
 
@@ -799,6 +894,82 @@ export class HomeVisitDialogComponent {
         if (!announce || !this.owns(owner)) return;
         const failure = this.friends.failure();
         this.notice.set(this.t(failure ? failure.key : 'story.home.visit.friends.loaded'));
+    }
+
+    protected retryDeeds(): void {
+        if (this.plots.deedsLoading()) return;
+        void this.plots.refreshDeeds();
+    }
+
+    protected deedKey(deed: MyDeed): string {
+        return `${deed.host.userId}:${deed.slot}`;
+    }
+
+    protected deedName(deed: MyDeed): string {
+        return this.t('story.home.plots.deeds.row', this.deedParams(deed));
+    }
+
+    protected deedParams(deed: MyDeed): Record<string, string> {
+        return { team: friendCardName(deed.host), slot: String(deed.slot + 1) };
+    }
+
+    protected deedBusy(deed: MyDeed): boolean {
+        return this.plots.busy().includes(FriendPlotsService.target(deed.host.userId, deed.slot));
+    }
+
+    /** Walk into the host's home, arriving at my own sign. */
+    protected visitDeed(deed: MyDeed): void {
+        this.pick({
+            kind: 'async',
+            userId: String(deed.host.userId),
+            teamName: friendCardName(deed.host),
+            plotSlot: deed.slot,
+        });
+    }
+
+    /**
+     * Pack up: every piece comes back, the deed stays. Nothing on the plot
+     * is said rather than sent — an empty write is a version bump for
+     * nothing.
+     */
+    protected async packUpDeed(deed: MyDeed): Promise<void> {
+        if (this.deedBusy(deed)) return;
+        const params = this.deedParams(deed);
+        if (deed.placed.length === 0) {
+            this.notice.set(this.t('story.home.plots.pack-up.empty', params));
+            return;
+        }
+        const owner = this.captureOwner(++this.actionEpoch);
+        const confirmed = await this.dialogs.confirm({
+            title: this.t('story.home.plots.pack-up.title'),
+            body: this.t('story.home.plots.pack-up.body', params),
+            confirmLabel: this.t('story.home.plots.pack-up.confirm'),
+            cancelLabel: this.t('story.home.plots.pack-up.cancel'),
+            defaultTo: 'cancel',
+        });
+        if (!confirmed || !this.owns(owner)) return;
+        const result = await this.plots.packUp(deed.host.userId, deed.slot, deed.version);
+        if (result.code === 'stale' || !this.owns(owner)) return;
+        this.notice.set(this.t(result.code === 'success' ? 'story.home.plots.done.packed' : result.key));
+    }
+
+    /** Give up the deed — never refunded, and the confirm says so. */
+    protected async giveUpDeed(deed: MyDeed): Promise<void> {
+        if (this.deedBusy(deed)) return;
+        const params = this.deedParams(deed);
+        const owner = this.captureOwner(++this.actionEpoch);
+        const confirmed = await this.dialogs.confirm({
+            title: this.t('story.home.plots.give-up.title'),
+            body: this.t('story.home.plots.give-up.body', { ...params, price: String(FRIEND_PLOT_CONFIG.deedPrice) }),
+            confirmLabel: this.t('story.home.plots.give-up.confirm'),
+            cancelLabel: this.t('story.home.plots.give-up.cancel'),
+            defaultTo: 'cancel',
+        });
+        if (!confirmed || !this.owns(owner)) return;
+        const result = await this.plots.giveUp(deed.host.userId, deed.slot);
+        if (result.code === 'stale' || !this.owns(owner)) return;
+        this.notice.set(this.t(result.code === 'success' ? 'story.home.plots.done.given-up' : result.key));
+        if (result.code === 'success') this.refocusList(owner);
     }
 
     protected retryFriends(): void {

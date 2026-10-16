@@ -3799,6 +3799,107 @@
                     "2": "I told the neighbours about you. At length. They were very patient."
                 }
             },
+            "plots": {
+                "sign": {
+                    "for-sale": "For sale: plot {{slot}}",
+                    "owned": "{{team}}'s plot",
+                    "yours": "Your plot",
+                    "show-home": "A show home stands here until somebody buys the plot.",
+                    "price": "Deed: {{price}} Poké",
+                    "host-unsold": "Your friends can buy a deed to this plot for {{price}} Poké.",
+                    "host-signed-out": "Sign in from the main menu so your friends can buy this plot.",
+                    "host-unshared": "Let friends visit your home (the road sign, Who may visit) and they can buy this plot.",
+                    "unread": "The plot office could not be reached. Try again later.",
+                    "buyable": "This plot beside {{team}}'s home is yours if you buy the deed.",
+                    "not-friend": "Only {{team}}'s friends can buy this plot.",
+                    "already-owns": "You already hold a deed on this road.",
+                    "deed-limit": "You already hold {{max}} deeds, the most one team can.",
+                    "may-decorate": "May decorate",
+                    "on": "On",
+                    "off": "Off",
+                    "decorate-on": "{{team}} may decorate their plot.",
+                    "decorate-off": "{{team}} may not decorate their plot yet.",
+                    "owner-decorate-on": "{{team}} has said you may decorate.",
+                    "owner-decorate-off": "{{team}} has not said you may decorate yet.",
+                    "neighbour": "{{team}} holds the deed to this plot.",
+                    "prompt": "Read the sign",
+                    "close": "Close"
+                },
+                "buy": {
+                    "label": "Buy deed",
+                    "name": "Buy the deed to plot {{slot}}",
+                    "title": "Buy this plot?",
+                    "body": "A deed to plot {{slot}} beside {{team}}'s home costs {{price}} Poké. You have {{money}} Poké.",
+                    "confirm": "Buy",
+                    "cancel": "Not now",
+                    "short": "The deed costs {{price}} Poké. You have {{money}}."
+                },
+                "evict": {
+                    "label": "Evict",
+                    "name": "Evict {{team}}",
+                    "title": "Evict {{team}}?",
+                    "body": "{{team}} loses this plot. They get their {{price}} Poké back, and their furniture goes home with them.",
+                    "confirm": "Evict",
+                    "cancel": "Keep them"
+                },
+                "give-up": {
+                    "label": "Give up deed",
+                    "name": "Give up your deed at {{team}}'s home",
+                    "title": "Give up this deed?",
+                    "body": "You will not get your {{price}} Poké back. Your furniture comes home with you, and the plot beside {{team}}'s home goes back on sale.",
+                    "confirm": "Give up",
+                    "cancel": "Keep it"
+                },
+                "pack-up": {
+                    "label": "Pack up",
+                    "name": "Pack up your plot at {{team}}'s home",
+                    "title": "Pack up this plot?",
+                    "body": "Every piece on your plot beside {{team}}'s home comes back to you. You keep the deed.",
+                    "confirm": "Pack up",
+                    "cancel": "Leave it",
+                    "empty": "Your plot at {{team}}'s home has nothing on it to pack up."
+                },
+                "visit": {
+                    "label": "Visit",
+                    "name": "Visit your plot at {{team}}'s home"
+                },
+                "deeds": {
+                    "title": "My deeds",
+                    "none": "You hold no deeds. A friend's For sale sign is where to buy one.",
+                    "loading": "Checking your deeds…",
+                    "unknown": "Your deeds have not loaded yet.",
+                    "stale": "Could not refresh your deeds. Showing the last list we had.",
+                    "row": "Plot {{slot}} at {{team}}'s home",
+                    "decorate-on": "May decorate",
+                    "decorate-off": "May not decorate yet"
+                },
+                "done": {
+                    "bought": "The deed is yours. Your friends will see your name on the sign.",
+                    "evicted": "The plot is for sale again, and its price went back to your friend.",
+                    "given-up": "You gave up the deed. The plot is for sale again.",
+                    "packed": "Packed up. Everything on the plot came back to you."
+                },
+                "outcome": {
+                    "not-friends": "Only friends can do that.",
+                    "own-home": "You cannot buy a plot beside your own home.",
+                    "home-gone": "That home is no longer shared.",
+                    "plot-gone": "That plot has changed hands. Read the sign again.",
+                    "slot-taken": "Somebody bought this plot first.",
+                    "deed-limit": "You already hold as many deeds as one team can.",
+                    "already-owns-plot": "You already hold a deed on this road.",
+                    "not-plot-owner": "That deed is not yours.",
+                    "not-home-owner": "Only the owner of this home can do that.",
+                    "decoration-forbidden": "The host has not said you may decorate.",
+                    "version-conflict": "The plot changed while you were away. Try again.",
+                    "rate-limited": "Please wait before trying again.",
+                    "success": "Done.",
+                    "signed-out": "Sign in from the main menu to hold a deed.",
+                    "offline": "Could not reach the plot office. Please try again.",
+                    "invalid-response": "The plot office sent an unexpected answer. Please try again.",
+                    "unavailable": "Plots are unavailable right now. Please try again.",
+                    "not-enough-poke": "You do not have enough Poké for the deed."
+                }
+            },
             "visit": {
                 "title": "The Road Sign",
                 "sign": {

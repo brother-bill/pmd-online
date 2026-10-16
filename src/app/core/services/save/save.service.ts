@@ -2853,6 +2853,37 @@ export class SaveService {
         );
     }
 
+    /**
+     * Credit a friend-plot refund (doc 22 §6.4: the host evicted us, or
+     * unfriended us) into carried Poké, once per server refund id.
+     *
+     * The claim and the credit run under one save-ownership barrier, claim
+     * first, exactly like a Vault hand-off: a crash between the two loses
+     * one refund rather than paying it twice. `'already'` means this save
+     * was credited on an earlier pass, so the caller may ack it; null means
+     * the save or account changed and nothing was written, so it may not.
+     */
+    async creditPlotRefund(
+        refundId: number,
+        amount: number,
+        isActive: () => boolean,
+    ): Promise<'credited' | 'already' | null> {
+        const owner = this.captureReturnOwnership(isActive);
+        const ledgerId = `plot-refund:${refundId}`;
+        return this.db.withSaveMutation(owner.generation, owner.active, async owned => {
+            const claimed = await this.mutateTownRecords(records => {
+                const collected = records.collectedIds ?? [];
+                if (!owned()) return { patch: {}, result: null };
+                if (collected.includes(ledgerId)) return { patch: {}, result: false };
+                return { patch: { collectedIds: [...collected, ledgerId] }, result: true };
+            });
+            if (claimed === null) return null;
+            if (!claimed) return 'already';
+            await this.mutateProfile(current => ({ patch: { money: current.money + Math.max(0, amount) }, result: null }));
+            return 'credited';
+        });
+    }
+
     // ─── Trade Post withdrawal (doc 24 §5) ───
 
     /**

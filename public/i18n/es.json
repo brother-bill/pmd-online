@@ -2914,6 +2914,107 @@
                     "2": "Les he hablado de ti a los vecinos. Largo y tendido. Han tenido mucha paciencia."
                 }
             },
+            "plots": {
+                "sign": {
+                    "for-sale": "Se vende: parcela {{slot}}",
+                    "owned": "Parcela de {{team}}",
+                    "yours": "Tu parcela",
+                    "show-home": "Aquí hay una casa de muestra hasta que alguien compre la parcela.",
+                    "price": "Escritura: {{price}} Poké",
+                    "host-unsold": "Tus amigos pueden comprar la escritura de esta parcela por {{price}} Poké.",
+                    "host-signed-out": "Inicia sesión desde el menú principal para que tus amigos puedan comprar esta parcela.",
+                    "host-unshared": "Deja que tus amigos visiten tu casa (el letrero del camino, Quién puede visitar) y podrán comprar esta parcela.",
+                    "unread": "No se pudo contactar con la oficina de parcelas. Inténtalo más tarde.",
+                    "buyable": "Esta parcela junto a la casa de {{team}} será tuya si compras la escritura.",
+                    "not-friend": "Solo los amigos de {{team}} pueden comprar esta parcela.",
+                    "already-owns": "Ya tienes una escritura en este camino.",
+                    "deed-limit": "Ya tienes {{max}} escrituras, el máximo para un equipo.",
+                    "may-decorate": "Puede decorar",
+                    "on": "Sí",
+                    "off": "No",
+                    "decorate-on": "{{team}} puede decorar su parcela.",
+                    "decorate-off": "{{team}} todavía no puede decorar su parcela.",
+                    "owner-decorate-on": "{{team}} te ha dado permiso para decorar.",
+                    "owner-decorate-off": "{{team}} todavía no te ha dado permiso para decorar.",
+                    "neighbour": "{{team}} tiene la escritura de esta parcela.",
+                    "prompt": "Leer el letrero",
+                    "close": "Cerrar"
+                },
+                "buy": {
+                    "label": "Comprar escritura",
+                    "name": "Comprar la escritura de la parcela {{slot}}",
+                    "title": "¿Comprar esta parcela?",
+                    "body": "La escritura de la parcela {{slot}} junto a la casa de {{team}} cuesta {{price}} Poké. Tienes {{money}} Poké.",
+                    "confirm": "Comprar",
+                    "cancel": "Ahora no",
+                    "short": "La escritura cuesta {{price}} Poké. Tienes {{money}}."
+                },
+                "evict": {
+                    "label": "Desalojar",
+                    "name": "Desalojar a {{team}}",
+                    "title": "¿Desalojar a {{team}}?",
+                    "body": "{{team}} pierde esta parcela. Recupera sus {{price}} Poké y sus muebles vuelven a casa.",
+                    "confirm": "Desalojar",
+                    "cancel": "Dejarlo"
+                },
+                "give-up": {
+                    "label": "Renunciar a la escritura",
+                    "name": "Renunciar a tu escritura en la casa de {{team}}",
+                    "title": "¿Renunciar a esta escritura?",
+                    "body": "No recuperarás tus {{price}} Poké. Tus muebles vuelven contigo y la parcela junto a la casa de {{team}} vuelve a estar en venta.",
+                    "confirm": "Renunciar",
+                    "cancel": "Conservarla"
+                },
+                "pack-up": {
+                    "label": "Recoger",
+                    "name": "Recoger tu parcela en la casa de {{team}}",
+                    "title": "¿Recoger esta parcela?",
+                    "body": "Todo lo que hay en tu parcela junto a la casa de {{team}} vuelve contigo. Conservas la escritura.",
+                    "confirm": "Recoger",
+                    "cancel": "Dejarlo",
+                    "empty": "Tu parcela en la casa de {{team}} no tiene nada que recoger."
+                },
+                "visit": {
+                    "label": "Visitar",
+                    "name": "Visitar tu parcela en la casa de {{team}}"
+                },
+                "deeds": {
+                    "title": "Mis escrituras",
+                    "none": "No tienes escrituras. Se compran en el letrero Se vende de un amigo.",
+                    "loading": "Consultando tus escrituras…",
+                    "unknown": "Tus escrituras aún no se han cargado.",
+                    "stale": "No se pudieron actualizar tus escrituras. Mostramos la última lista.",
+                    "row": "Parcela {{slot}} en la casa de {{team}}",
+                    "decorate-on": "Puede decorar",
+                    "decorate-off": "Aún no puede decorar"
+                },
+                "done": {
+                    "bought": "La escritura es tuya. Tus amigos verán tu nombre en el letrero.",
+                    "evicted": "La parcela vuelve a estar en venta y su precio se devolvió a tu amigo.",
+                    "given-up": "Renunciaste a la escritura. La parcela vuelve a estar en venta.",
+                    "packed": "Recogido. Todo lo que había en la parcela volvió contigo."
+                },
+                "outcome": {
+                    "not-friends": "Solo los amigos pueden hacer eso.",
+                    "own-home": "No puedes comprar una parcela junto a tu propia casa.",
+                    "home-gone": "Esa casa ya no se comparte.",
+                    "plot-gone": "Esa parcela ha cambiado de manos. Vuelve a leer el letrero.",
+                    "slot-taken": "Alguien compró esta parcela antes.",
+                    "deed-limit": "Ya tienes tantas escrituras como puede tener un equipo.",
+                    "already-owns-plot": "Ya tienes una escritura en este camino.",
+                    "not-plot-owner": "Esa escritura no es tuya.",
+                    "not-home-owner": "Solo el dueño de esta casa puede hacer eso.",
+                    "decoration-forbidden": "El anfitrión no te ha dado permiso para decorar.",
+                    "version-conflict": "La parcela cambió mientras no estabas. Inténtalo de nuevo.",
+                    "rate-limited": "Espera un momento antes de volver a intentarlo.",
+                    "success": "Hecho.",
+                    "signed-out": "Inicia sesión desde el menú principal para tener una escritura.",
+                    "offline": "No se pudo contactar con la oficina de parcelas. Inténtalo de nuevo.",
+                    "invalid-response": "La oficina de parcelas envió una respuesta inesperada. Inténtalo de nuevo.",
+                    "unavailable": "Las parcelas no están disponibles ahora. Inténtalo de nuevo.",
+                    "not-enough-poke": "No tienes suficientes Poké para la escritura."
+                }
+            },
             "visit": {
                 "title": "El poste del camino",
                 "sign": {
