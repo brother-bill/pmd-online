@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 5,
+    version: 6,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -43,6 +43,18 @@ export const pmdProfileSchema = {
          * mean "no purchase in flight", which is what every pre-v5 save has.
          */
         deedPurchase: {
+            type: 'object',
+        },
+        /**
+         * v6 (2026-10-16): the rescue thank-you journal (`RescueThanksJournal`
+         * in pmd-contracts) — one entry per gift sent or received, kept for
+         * good once complete. On the profile for `deedPurchase`'s reason: a
+         * Poké gift's debit or credit and the journal step that records it
+         * have to be ONE document write. Free-form here and validated by the
+         * contracts schema on every read (`shared/lib/rescue/rescue-thanks-journal.ts`),
+         * which is also the shape the cloud save carries.
+         */
+        rescueThanksJournal: {
             type: 'object',
         },
         rankPoints: {

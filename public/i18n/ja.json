@@ -304,7 +304,37 @@
             "keep-waiting": "待ち続ける",
             "unavailable": "救助を確認できませんでした。もう一度お試しください。",
             "rescue-withdrawn": "このSOSは取り消されました。救助報酬は受け取れません。",
-            "claim-expired": "救助の受付期限が切れました。救助報酬は受け取れません。"
+            "claim-expired": "救助の受付期限が切れました。救助報酬は受け取れません。",
+            "thanks": {
+                "title": "救助のお礼",
+                "subtitle": "チームが救助されました！助けてくれた人にお礼を贈りますか？",
+                "subtitle-named": "{{name}}がチームを救助してくれました！お礼を贈りますか？",
+                "choices": "お礼の品",
+                "empty": "バッグにもサイフにも贈れるものがありません。",
+                "poke-cell": "ポケ",
+                "poke-label": "ポケ（サイフに{{money}}）",
+                "poke-info": "ポケを贈ります（{{max}}まで）。",
+                "item-label": "{{item}}（バッグに{{count}}個）",
+                "amount-label": "いくら贈りますか？（1〜{{max}}ポケ）",
+                "amount-invalid": "1〜{{max}}の金額を入力してください。",
+                "prompt": "贈り物を選んでください",
+                "send-item": "{{item}}を贈る",
+                "send-poke": "{{amount}}ポケを贈る",
+                "sending": "送信中…",
+                "skip": "スキップ",
+                "done": "OK",
+                "sent": "贈りました！{{gift}}が助けてくれた人に届きます。",
+                "poke": "{{amount}}ポケ",
+                "unavailable": "今は贈り物を送れませんでした。品物は手元に残っています。次に町へ戻ったときに送ります。",
+                "not-owned": "その贈り物はもうバッグやサイフにありません。ほかのものを選んでください。",
+                "refused": {
+                    "already-thanked": "この救助にはすでにお礼が贈られています。何も減っていません。",
+                    "bad-gift": "その贈り物は送れません。手元に残っています。ほかのものを選んでください。",
+                    "not-rescued": "この救助はまだ確定していません。何も減っていません。",
+                    "not-your-job": "この救助のお礼を贈れるのは救助されたチームだけです。何も減っていません。"
+                },
+                "received": "{{teamName}}の{{fromName}}から、お礼に{{gift}}が届きました！"
+            }
         },
         "campaign": {
             "act1": {

@@ -1,0 +1,507 @@
+import { Injectable, inject } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import {
+    PendingRescueThanksResponseSchema,
+    RESCUE_THANKS_POKE_CAP,
+    RescueThanksReceiptResponseSchema,
+    RescueThanksReceiptSchema,
+    isRescueGiftItemId,
+} from '@singularity/pmd-contracts';
+import type {
+    RescueThanks,
+    RescueThanksGift,
+    RescueThanksJournal,
+    RescueThanksReceipt,
+} from '@singularity/pmd-contracts';
+import { TranslationService } from '@singularity/ngx-utils';
+import { environment } from '../../../../environments/environment';
+import { getItemDef } from '../../../shared/config/item-registry';
+import {
+    checkedEntry,
+    queuedReceipt,
+    readThanksJournal,
+    receiveKey,
+    sendEntryFor,
+    sendIntent,
+    sendKey,
+    thanksGrantId,
+    uncollectedReceipts,
+    unfinishedSends,
+    withEntry,
+    withoutSend,
+} from '../../../shared/lib/rescue-thanks/rescue-thanks-journal';
+import type { ReceiveEntry, SendEntry } from '../../../shared/lib/rescue-thanks/rescue-thanks-journal';
+import {
+    RescueRewardDialogComponent,
+    type RescueRewardData,
+    type RescueRewardResult,
+} from '../../../shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { DatabaseService } from '../database/database.service';
+import type { PmdProfile } from '../database/database.service';
+import { DialogService } from '../dialog/dialog.service';
+import { ItemGrantService } from '../grant/item-grant.service';
+import { SaveService } from '../save/save.service';
+import { RewardSceneService } from '../story/reward-scene.service';
+import { SyncService } from '../sync/sync.service';
+
+/** The refusals the thank-you endpoint can answer with. */
+export type RescueThanksRefusal = 'already-thanked' | 'bad-gift' | 'not-rescued' | 'not-your-job';
+
+/**
+ * - `sent`        — the server holds the gift and it has left the bag/purse.
+ * - `refused`     — the server said no; nothing was taken.
+ * - `unavailable` — no answer (offline, signed out, a 5xx). Nothing was
+ *                   taken; the intent is kept and the next town visit asks
+ *                   the server whether it landed (`recoverSends`).
+ * - `not-owned`   — the gift is no longer in the bag or purse to give.
+ */
+export type RescueThanksSendOutcome =
+    | { kind: 'sent'; gift: RescueThanksGift }
+    | { kind: 'refused'; code: RescueThanksRefusal }
+    | { kind: 'unavailable' }
+    | { kind: 'not-owned' };
+
+const REFUSALS: readonly RescueThanksRefusal[] = ['already-thanked', 'bad-gift', 'not-rescued', 'not-your-job'];
+
+interface ApiAnswer {
+    ok: boolean;
+    body: unknown;
+}
+
+/** A journal change, plus a purse change that has to land in the same write. */
+interface JournalWrite<T> {
+    journal?: RescueThanksJournal;
+    money?: number;
+    result: T;
+}
+
+/** The code a refusal names, from `{ code }` (or an older `{ message }`). */
+function refusalOf(body: unknown): RescueThanksRefusal | null {
+    if (!body || typeof body !== 'object') return null;
+    const error = body as { code?: unknown; message?: unknown };
+    for (const value of [error.code, error.message]) {
+        const code = REFUSALS.find(refusal => refusal === value);
+        if (code) return code;
+    }
+    return null;
+}
+
+/**
+ * Rescue thank-yous (#2027; owner decision 2026-10-13: the gift is picked
+ * AFTER the rescue, not attached when posting).
+ *
+ * The rescued player (the SOS poster) picks one bag item or an amount of
+ * Poké up to `RESCUE_THANKS_POKE_CAP` and sends it with
+ * `POST /pmd/rescues/:id/thanks`; the rescuer's client picks it up from
+ * `GET /pmd/rescues/thanks/pending` on its next town visit, adds it, and
+ * collects it with `POST /pmd/rescues/thanks/:id/collect`.
+ *
+ * The server keeps only the ledger. The goods are local, so both halves
+ * are journalled on the profile (`rescue-thanks-journal.ts`): a gift is
+ * taken from the sender only after the server accepted it, and added to
+ * the rescuer once per thanks id however many collects fail.
+ *
+ * Everything degrades to "nothing happened" when signed out or offline.
+ */
+@Injectable({ providedIn: 'root' })
+export class RescueThanksService {
+    private readonly auth = inject(PmdAuthService);
+    private readonly db = inject(DatabaseService);
+    private readonly save = inject(SaveService);
+    private readonly grants = inject(ItemGrantService);
+    private readonly sync = inject(SyncService);
+    private readonly dialogs = inject(DialogService);
+    private readonly rewardScene = inject(RewardSceneService);
+    private readonly trans = inject(TranslationService);
+
+    // ─── the rescued player's side ───
+
+    /**
+     * Offer the thank-you picker for a rescue that just came good, and send
+     * what is picked. Opens nothing for a job this save already thanked;
+     * an unanswered earlier send is settled instead, so a job never carries
+     * two gifts from here.
+     */
+    async offer(jobId: number, rescuerName: string | null): Promise<RescueRewardResult> {
+        if (!this.auth.isSignedIn()) return 'skipped';
+        const active = this.owner();
+        const journal = readThanksJournal((await this.save.getProfile()).rescueThanksJournal);
+        if (!journal || !active()) return 'skipped';
+        const earlier = sendEntryFor(journal, jobId);
+        if (earlier) {
+            if (earlier.phase !== 'debited') await this.resumeSend(earlier, active);
+            return 'skipped';
+        }
+        const [bag, profile] = await Promise.all([this.save.getBag(), this.save.getProfile()]);
+        if (!active()) return 'skipped';
+        const options = bag
+            .filter(row => row.qty - row.stickyQty > 0 && isRescueGiftItemId(row.itemId))
+            .flatMap(row => {
+                const def = getItemDef(row.itemId);
+                return def ? [{ itemId: row.itemId, name: def.name, count: row.qty - row.stickyQty }] : [];
+            });
+        const ref = this.dialogs.open<RescueRewardDialogComponent, RescueRewardData, RescueRewardResult>(
+            RescueRewardDialogComponent,
+            {
+                data: {
+                    rescuerName,
+                    options,
+                    money: profile.money,
+                    pokeCap: RESCUE_THANKS_POKE_CAP,
+                    send: gift => this.send(jobId, gift),
+                },
+                disableClose: true,
+            },
+        );
+        return (await firstValueFrom(ref.closed)) ?? 'skipped';
+    }
+
+    /** Send one thank-you for a rescued job. See `RescueThanksSendOutcome`. */
+    async send(jobId: number, gift: RescueThanksGift): Promise<RescueThanksSendOutcome> {
+        const active = this.owner();
+        if (!(await this.owns(gift))) return { kind: 'not-owned' };
+        const journal = readThanksJournal((await this.save.getProfile()).rescueThanksJournal);
+        if (!journal || !active()) return { kind: 'unavailable' };
+        // One gift per job from this save. An earlier send still waiting on
+        // its answer may be held by the server, so a second is not started
+        // over it; `recoverSends` settles that one.
+        const earlier = sendEntryFor(journal, jobId);
+        if (earlier) {
+            return earlier.phase === 'intent' ? { kind: 'unavailable' } : { kind: 'refused', code: 'already-thanked' };
+        }
+        const now = new Date().toISOString();
+        const entry = checkedEntry(sendIntent(jobId, globalThis.crypto.randomUUID(), gift, now));
+        // Written BEFORE the request: the requestId is what recovers a lost answer
+        const started = await this.writeJournal(active, current =>
+            sendEntryFor(current, jobId)
+                ? { result: false }
+                : { journal: withEntry(current, entry), result: true },
+        false);
+        if (!started) return { kind: 'unavailable' };
+        return this.post(entry, active);
+    }
+
+    /**
+     * Finish every send an earlier visit left open: ask the server about an
+     * unanswered intent (re-sending it, same requestId, if it never
+     * arrived), and take an accepted gift that was never taken. Hub entry.
+     */
+    async recoverSends(): Promise<void> {
+        if (!this.auth.isSignedIn()) return;
+        const active = this.owner();
+        const journal = readThanksJournal((await this.save.getProfile()).rescueThanksJournal);
+        if (!journal) return;
+        for (const entry of unfinishedSends(journal)) {
+            if (!active()) return;
+            await this.resumeSend(entry, active);
+        }
+    }
+
+    private async resumeSend(entry: SendEntry, active: () => boolean): Promise<RescueThanksSendOutcome> {
+        if (entry.phase !== 'intent') {
+            await this.debit(entry, active);
+            return { kind: 'sent', gift: entry.gift };
+        }
+        const receipt = await this.receipt(entry.jobId);
+        if (receipt === undefined || !active()) return { kind: 'unavailable' };
+        if (receipt?.requestId === entry.requestId) return this.accept(entry, receipt.thanksId, active);
+        if (receipt) {
+            // Another send holds this job (another device): ours never landed
+            await this.dropSend(entry, active);
+            return { kind: 'refused', code: 'already-thanked' };
+        }
+        // The server never saw it. Send the same gift again under the same
+        // requestId — the player's choice still stands — if it is still theirs.
+        if (!(await this.owns(entry.gift))) {
+            await this.dropSend(entry, active);
+            return { kind: 'not-owned' };
+        }
+        return this.post(entry, active);
+    }
+
+    private async post(entry: SendEntry, active: () => boolean): Promise<RescueThanksSendOutcome> {
+        const answer = await this.call(`/pmd/rescues/${entry.jobId}/thanks`, 'POST', {
+            gift: entry.gift,
+            requestId: entry.requestId,
+        });
+        if (!answer || !active()) return { kind: 'unavailable' };
+        if (answer.ok) {
+            const receipt = RescueThanksReceiptSchema.safeParse(answer.body).data;
+            // An answer that is not our receipt proves nothing either way:
+            // keep the intent and let the receipt read settle it next visit.
+            if (receipt?.requestId !== entry.requestId) return { kind: 'unavailable' };
+            return this.accept(entry, receipt.thanksId, active);
+        }
+        const code = refusalOf(answer.body);
+        if (!code) return { kind: 'unavailable' };
+        if (code === 'already-thanked') {
+            // Ours, if the first answer was lost and this is the retry
+            const receipt = await this.receipt(entry.jobId);
+            if (receipt === undefined || !active()) return { kind: 'unavailable' };
+            if (receipt?.requestId === entry.requestId) return this.accept(entry, receipt.thanksId, active);
+        }
+        await this.dropSend(entry, active);
+        return { kind: 'refused', code };
+    }
+
+    /** The sender receipt: null when the job has none, undefined when unknown. */
+    private async receipt(jobId: number): Promise<RescueThanksReceipt | null | undefined> {
+        const answer = await this.call(`/pmd/rescues/${jobId}/thanks`, 'GET');
+        if (!answer?.ok) return undefined;
+        const parsed = RescueThanksReceiptResponseSchema.safeParse(answer.body);
+        return parsed.success ? parsed.data.receipt : undefined;
+    }
+
+    private async accept(entry: SendEntry, thanksId: number, active: () => boolean): Promise<RescueThanksSendOutcome> {
+        const key = sendKey(entry.jobId, entry.requestId);
+        const accepted = await this.writeJournal<SendEntry | null>(active, journal => {
+            const current = journal[key];
+            if (current?.direction !== 'send') return { result: null };
+            if (current.phase !== 'intent') return { result: current };
+            const next = checkedEntry({ ...current, phase: 'accepted' as const, thanksId, updatedAt: new Date().toISOString() });
+            return { journal: withEntry(journal, next), result: next };
+        }, null);
+        if (accepted) await this.debit(accepted, active);
+        return { kind: 'sent', gift: entry.gift };
+    }
+
+    /**
+     * Take an accepted gift. Poké is one profile write, debit and journal
+     * together. An item is two collections, so the exact stack is recorded
+     * first (`debiting` + `itemDebit`) and a later pass reads the stack
+     * against it: at `afterQty` the removal landed, at `beforeQty` it did
+     * not, and anything else is left alone rather than guessed.
+     */
+    private async debit(entry: SendEntry, active: () => boolean): Promise<void> {
+        const key = sendKey(entry.jobId, entry.requestId);
+        const { gift } = entry;
+        if (entry.phase === 'debited') return;
+        if (gift.kind === 'poke') {
+            const debited = await this.writeJournal(active, (journal, profile) => {
+                const current = journal[key];
+                if (current?.direction !== 'send' || current.phase !== 'accepted') return { result: false };
+                const next = checkedEntry({ ...current, phase: 'debited' as const, updatedAt: new Date().toISOString() });
+                return { journal: withEntry(journal, next), money: Math.max(0, profile.money - gift.amount), result: true };
+            }, false);
+            if (debited) this.sync.markDirty();
+            return;
+        }
+        let current = entry;
+        if (current.phase === 'accepted') {
+            const row = (await this.save.getBag()).find(bagRow => bagRow.itemId === gift.itemId);
+            // Gone since it was picked: the entry stays accepted, owed
+            if (!row || row.qty - row.stickyQty < 1 || !active()) return;
+            const itemDebit = { bagRowId: gift.itemId, beforeQty: row.qty, afterQty: row.qty - 1 };
+            const debiting = await this.writeJournal<SendEntry | null>(active, journal => {
+                const stored = journal[key];
+                if (stored?.direction !== 'send' || stored.phase !== 'accepted') return { result: null };
+                const next = checkedEntry({ ...stored, phase: 'debiting' as const, itemDebit, updatedAt: new Date().toISOString() });
+                return { journal: withEntry(journal, next), result: next };
+            }, null);
+            if (!debiting || !active()) return;
+            current = debiting;
+            if (!(await this.save.removeFromBag(gift.itemId, 1))) return;
+        } else if (current.phase === 'debiting' && current.itemDebit) {
+            const qty = (await this.save.getBag()).find(bagRow => bagRow.itemId === gift.itemId)?.qty ?? 0;
+            if (!active()) return;
+            if (qty === current.itemDebit.beforeQty) {
+                if (!(await this.save.removeFromBag(gift.itemId, 1))) return;
+            } else if (qty !== current.itemDebit.afterQty) {
+                return;
+            }
+        } else {
+            return;
+        }
+        const debited = await this.writeJournal(active, journal => {
+            const stored = journal[key];
+            if (stored?.direction !== 'send' || stored.phase !== 'debiting') return { result: false };
+            const next = checkedEntry({ ...stored, phase: 'debited' as const, updatedAt: new Date().toISOString() });
+            return { journal: withEntry(journal, next), result: true };
+        }, false);
+        if (debited) this.sync.markDirty();
+    }
+
+    private dropSend(entry: SendEntry, active: () => boolean): Promise<void> {
+        return this.writeJournal(active, journal => {
+            const current = journal[sendKey(entry.jobId, entry.requestId)];
+            if (current?.direction !== 'send' || current.phase !== 'intent') return { result: undefined };
+            return { journal: withoutSend(journal, current), result: undefined };
+        }, undefined);
+    }
+
+    /** Is this gift still in the bag (unstuck) or the purse, and allowed? */
+    private async owns(gift: RescueThanksGift): Promise<boolean> {
+        if (gift.kind === 'poke') {
+            if (gift.amount < 1 || gift.amount > RESCUE_THANKS_POKE_CAP) return false;
+            return (await this.save.getProfile()).money >= gift.amount;
+        }
+        if (!isRescueGiftItemId(gift.itemId)) return false;
+        const row = (await this.save.getBag()).find(bagRow => bagRow.itemId === gift.itemId);
+        return !!row && row.qty - row.stickyQty >= 1;
+    }
+
+    // ─── the rescuer's side ───
+
+    /**
+     * Add every pending thank-you to the bag or purse and collect it. Each
+     * is added once per thanks id: an entry already `applied` is only
+     * collected again, never credited again. Resolves to the thank-yous
+     * collected on this pass, which are the ones to announce.
+     */
+    async receivePending(): Promise<ReceiveEntry[]> {
+        if (!this.auth.isSignedIn()) return [];
+        const active = this.owner();
+        const answer = await this.call('/pmd/rescues/thanks/pending', 'GET');
+        const pending = answer?.ok ? PendingRescueThanksResponseSchema.safeParse(answer.body).data?.thanks ?? [] : [];
+        for (const thanks of pending) {
+            if (!active()) return [];
+            await this.apply(thanks, active);
+        }
+        if (!active()) return [];
+        const journal = readThanksJournal((await this.save.getProfile()).rescueThanksJournal);
+        if (!journal) return [];
+        const collected: ReceiveEntry[] = [];
+        for (const entry of uncollectedReceipts(journal)) {
+            if (!active()) break;
+            const done = await this.collect(entry, active);
+            if (done) collected.push(done);
+        }
+        return collected;
+    }
+
+    /** "<fromName> of <teamName> sent you <gift> as thanks", one scene each. */
+    async announce(received: readonly ReceiveEntry[]): Promise<void> {
+        for (const entry of received) {
+            const text = this.text('story.rescue.thanks.received', {
+                fromName: entry.fromName,
+                teamName: entry.teamName,
+                gift: this.giftLabel(entry.gift),
+            });
+            await this.rewardScene.play({ thankers: [], narration: [text], rewards: [] });
+        }
+    }
+
+    /** One gift into the bag or purse, and its entry to `applied`. */
+    private async apply(thanks: RescueThanks, active: () => boolean): Promise<void> {
+        const key = receiveKey(thanks.id);
+        const { gift } = thanks;
+        // A gift this build cannot place stays pending on the server for a
+        // build that can, the Post Vault's rule for an unknown good.
+        if (gift.kind === 'poke' ? gift.amount > RESCUE_THANKS_POKE_CAP : !getItemDef(gift.itemId)) return;
+        if (gift.kind === 'poke') {
+            const credited = await this.writeJournal(active, (journal, profile) => {
+                const current = journal[key];
+                if (current && (current.direction !== 'receive' || current.phase !== 'queued')) return { result: false };
+                const base = current ?? queuedReceipt(thanks, new Date().toISOString());
+                const next = checkedEntry({ ...base, phase: 'applied' as const, updatedAt: new Date().toISOString() });
+                return { journal: withEntry(journal, next), money: profile.money + gift.amount, result: true };
+            }, false);
+            if (credited) this.sync.markDirty();
+            return;
+        }
+        const queued = await this.writeJournal(active, journal => {
+            const current = journal[key];
+            if (current) return { result: current.direction === 'receive' && current.phase === 'queued' };
+            return { journal: withEntry(journal, checkedEntry(queuedReceipt(thanks, new Date().toISOString()))), result: true };
+        }, false);
+        if (!queued || !active()) return;
+        // The grant ledger is the item's once-bound; `applied` below is the
+        // journal's, so a collect retried after this never reaches here again.
+        const grantId = thanksGrantId(thanks.id);
+        const placed = await this.grants.grant({ id: grantId, itemId: gift.itemId, source: 'bonus' });
+        const destination = placed === 'already-granted' ? await this.grants.outcomeOf(grantId) : placed;
+        if (!active()) return;
+        if (destination === 'declined') {
+            // Left behind at a make-room panel: handed over all the same
+            await this.call(`/pmd/rescues/thanks/${thanks.id}/collect`, 'POST');
+            return;
+        }
+        // No room yet: still owed by the grant ledger, and collected once it lands
+        if (destination !== 'bag' && destination !== 'storage') return;
+        const rows = destination === 'bag' ? await this.save.getBag() : await this.save.getStorage();
+        const afterQty = Math.max(1, rows.find(row => row.itemId === gift.itemId)?.qty ?? 0);
+        const itemDelivery = { grantId, destination, rowId: gift.itemId, beforeQty: afterQty - 1, afterQty };
+        const applied = await this.writeJournal(active, journal => {
+            const current = journal[key];
+            if (current?.direction !== 'receive' || current.phase !== 'queued') return { result: false };
+            const next = checkedEntry({ ...current, phase: 'applied' as const, itemDelivery, updatedAt: new Date().toISOString() });
+            return { journal: withEntry(journal, next), result: true };
+        }, false);
+        if (applied) this.sync.markDirty();
+    }
+
+    private async collect(entry: ReceiveEntry, active: () => boolean): Promise<ReceiveEntry | null> {
+        const answer = await this.call(`/pmd/rescues/thanks/${entry.thanksId}/collect`, 'POST');
+        if (!answer?.ok || !active()) return null;
+        const key = receiveKey(entry.thanksId);
+        return this.writeJournal<ReceiveEntry | null>(active, journal => {
+            const current = journal[key];
+            if (current?.direction !== 'receive' || current.phase !== 'applied') return { result: null };
+            const next = checkedEntry({ ...current, phase: 'collected' as const, updatedAt: new Date().toISOString() });
+            return { journal: withEntry(journal, next), result: next };
+        }, null);
+    }
+
+    // ─── plumbing ───
+
+    /** Still the save and account this pass started on? */
+    private owner(): () => boolean {
+        const account = this.auth.accountVersion;
+        const generation = this.db.saveGeneration;
+        return () => this.auth.accountVersion === account && this.db.saveGeneration === generation;
+    }
+
+    /**
+     * One profile write: the journal and, for Poké, the purse with it. A
+     * journal that does not parse is never written over (`readThanksJournal`).
+     */
+    private writeJournal<T>(
+        active: () => boolean,
+        mutate: (journal: RescueThanksJournal, profile: PmdProfile) => JournalWrite<T>,
+        refused: T,
+    ): Promise<T> {
+        return this.save.mutateProfile(current => {
+            if (!active()) return { patch: {}, result: refused };
+            const journal = readThanksJournal(current.rescueThanksJournal);
+            if (!journal) return { patch: {}, result: refused };
+            const write = mutate(journal, current);
+            const patch: Partial<PmdProfile> = {};
+            if (write.journal) patch.rescueThanksJournal = write.journal;
+            if (write.money !== undefined) patch.money = write.money;
+            return { patch, result: write.result };
+        });
+    }
+
+    private async call(path: string, method: 'GET' | 'POST', body?: unknown): Promise<ApiAnswer | null> {
+        try {
+            const token = await this.auth.getValidAccessToken();
+            if (!token) return null;
+            const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`, {
+                method,
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: body === undefined ? undefined : JSON.stringify(body),
+            });
+            let parsed: unknown = null;
+            try {
+                parsed = await res.json();
+            } catch {
+                /* an empty or non-JSON body */
+            }
+            return { ok: res.ok, body: parsed };
+        } catch {
+            return null;
+        }
+    }
+
+    private giftLabel(gift: RescueThanksGift): string {
+        return gift.kind === 'poke'
+            ? this.text('story.rescue.thanks.poke', { amount: String(gift.amount) })
+            : (getItemDef(gift.itemId)?.name ?? gift.itemId);
+    }
+
+    private text(key: string, params: Record<string, string>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+}
