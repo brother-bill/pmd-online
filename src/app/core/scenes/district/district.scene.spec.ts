@@ -1436,6 +1436,8 @@ function stagingHarness(hooks: {
     ready?: (mounted: MountedDistrictMap) => boolean;
     unavailable?: (isCurrent: () => boolean) => Promise<void>;
     missingMap?: boolean;
+    /** Stage this descriptor over this map instead of the Guild Grounds. */
+    district?: { descriptor: DistrictDescriptor; json: unknown };
 } = {}) {
     const steps: string[] = [];
     const fixture = fakeScene();
@@ -1444,8 +1446,13 @@ function stagingHarness(hooks: {
         mount: () => steps.push('lighting'),
         destroy: vi.fn(),
     } as unknown as DistrictLighting);
-    const camera = { setAlpha: vi.fn(), setZoom: vi.fn(), fadeIn: vi.fn() };
-    const descriptor = { ...NORTH_DESCRIPTOR, ambience: {} } as DistrictDescriptor;
+    const camera = {
+        width: 1920, zoom: 1,
+        setAlpha: vi.fn(), fadeIn: vi.fn(), setZoom: vi.fn((zoom: number) => { camera.zoom = zoom; }),
+    };
+    const resizeListeners = new Set<() => void>();
+    const descriptor = { ...(hooks.district?.descriptor ?? NORTH_DESCRIPTOR), ambience: {} } as DistrictDescriptor;
+    const json = hooks.district?.json ?? north;
     const scene: DistrictScene = Object.assign(Object.create(DistrictScene.prototype), fixture, {
         descriptor,
         lightingVisit: new DistrictLightingVisit(),
@@ -1454,15 +1461,20 @@ function stagingHarness(hooks: {
         events: new TestEventEmitter(),
         scene: { isActive: () => true },
         cameras: { main: camera },
-        cache: { tilemap: { get: () => (hooks.missingMap ? undefined : { data: north }) } },
+        scale: {
+            on: (_event: string, fn: () => void) => resizeListeners.add(fn),
+            off: (_event: string, fn: () => void) => resizeListeners.delete(fn),
+        },
+        cache: { tilemap: { get: () => (hooks.missingMap ? undefined : { data: json }) } },
         stationPoints: new Map(), stationNpcs: new Map(), stationSitters: new Map(), swappableKeepers: new Set(),
+        districtLabels: new Set(),
         clearInteractables: vi.fn(),
         hubMenu: { setSceneGate: () => () => {} },
         musicService: { play: vi.fn() },
         ensureGroundSurfaceAssets: vi.fn(async () => {}),
         adoptMap: (mounted: MountedDistrictMap) => {
             steps.push('adopt');
-            Object.assign(scene, { spawnPoint: mounted.spawn });
+            Object.assign(scene, { map: mounted.data, spawnPoint: mounted.spawn });
         },
         mountDistrictAmbience: () => steps.push('ambience'),
         save: { getLeader: async () => { steps.push('leader'); return undefined; } },
@@ -1490,7 +1502,11 @@ function stagingHarness(hooks: {
             if (!(error instanceof Error) || error.message !== 'walker-created') throw error;
         }
     };
-    return { scene, fixture, steps, camera, create };
+    const resize = (width: number) => {
+        camera.width = width;
+        for (const fn of resizeListeners) fn();
+    };
+    return { scene, fixture, steps, camera, create, resizeListeners, resize };
 }
 
 describe('DistrictScene admits a mounted map before staging it', () => {
@@ -1534,5 +1550,39 @@ describe('DistrictScene admits a mounted map before staging it', () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         await expect(missing.create()).resolves.toBeUndefined();
         expect(missing.steps).toEqual([]);
+    });
+});
+
+describe('a South resize refits the camera and leaves the walker where it stood', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /**
+     * Took over from `landing-round-trip.spec.ts`, which resized the browser
+     * three times and compared `playerPos` before and after. The scene's only
+     * resize handler is the one `onCreate` installs for a width-fitted map,
+     * so this drives THAT closure, over the real South mount, with a walker
+     * standing at the top of the beach path.
+     */
+    it('every viewport the browser probe used, and back', async () => {
+        const h = stagingHarness({ district: { descriptor: SOUTH_DESCRIPTOR, json: SOUTH } });
+        await h.create();
+        expect(h.steps).toEqual(['adopt', 'lighting', 'ambience', 'leader', 'walker']);
+        expect(h.resizeListeners.size).toBe(1);
+        expect(h.camera.zoom).toBe(4); // a 1920-wide camera over the 504px painting
+
+        const sprite = { x: 252, y: 12, setPosition: vi.fn() };
+        const body = { reset: vi.fn(), setVelocity: vi.fn() };
+        Object.assign(h.scene, { player: { sprite, body } });
+        // Desktop FIT keeps the camera at 1920; a touch device's game width
+        // follows the viewport (2338 for either phone orientation).
+        for (const [width, zoom] of [[1920, 4], [2338, 5], [2338, 5], [1920, 4]] as const) {
+            h.resize(width);
+            expect(h.camera.zoom).toBe(zoom);
+            expect(Reflect.get(h.scene, 'baseWorldZoom')).toBe(zoom);
+            expect({ x: sprite.x, y: sprite.y }).toEqual({ x: 252, y: 12 });
+        }
+        expect(sprite.setPosition).not.toHaveBeenCalled();
+        expect(body.reset).not.toHaveBeenCalled();
+        expect(body.setVelocity).not.toHaveBeenCalled();
     });
 });

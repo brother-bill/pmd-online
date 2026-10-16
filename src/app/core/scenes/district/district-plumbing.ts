@@ -325,6 +325,17 @@ export function keepLabelOnMap(
 export { fadeCameraOut as fadeCameraToBlack } from '../base/camera-fade';
 
 /**
+ * The base zoom a width-fitted district takes for a camera `viewWidth` game
+ * px wide: the smallest whole zoom at which the map covers the view, never
+ * below the authored one. Whole, so a texel stays a whole number of screen
+ * px (see `followWithFixedZoom`); `ceil`, so the map's width times the zoom
+ * is never short of the view and no void shows past either edge.
+ */
+export function districtFitZoom(authoredZoom: number, viewWidth: number, mapWidth: number): number {
+    return Math.max(authoredZoom, Math.ceil(viewWidth / mapWidth));
+}
+
+/**
  * Fit a narrow native painting without scaling its sprites, bodies or HUD.
  * Runs only on scene entry and ScaleManager resize; a story camera keeps its
  * multiplier over the base zoom. The visit owns and retires this listener.
@@ -340,7 +351,7 @@ export function installDistrictViewportFit(
     let retired = false;
     const resize = (): void => {
         if (retired || mapWidth <= 0) return;
-        const next = Math.max(authoredZoom, Math.ceil(camera.width / mapWidth));
+        const next = districtFitZoom(authoredZoom, camera.width, mapWidth);
         if (next === baseZoom) return;
         const multiplier = camera.zoom / baseZoom;
         baseZoom = next;
