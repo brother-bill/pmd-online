@@ -61,6 +61,7 @@ interface EncounterProbe {
     step: string | null;
     openChoice: boolean;
     promptKey: string | null;
+    outcome: 'fight' | 'pass' | null;
 }
 
 async function encounter(page: Page): Promise<EncounterProbe | null> {
@@ -69,128 +70,151 @@ async function encounter(page: Page): Promise<EncounterProbe | null> {
     }).__pmdTestApi.bossEncounter());
 }
 
-/** Real input advances text; choice buttons decide ballots. No clock sleeps. */
-async function reachChoice(page: Page, step: string): Promise<EncounterProbe> {
-    await expect(async () => {
-        const state = await encounter(page);
-        if (state?.step !== step || !state.openChoice) {
-            const dialog = page.locator('app-story-text-dialog');
-            if (await dialog.isVisible()) await page.keyboard.press('Enter');
-        }
-        expect((await encounter(page))?.step).toBe(step);
-        await expect(page.locator('app-story-text-dialog .choice-option').first()).toBeVisible();
-    }).toPass();
-    return (await encounter(page))!;
+async function dungeonState(page: Page): Promise<{ phase: string; bossCount: number; endReason: string | null }> {
+    return page.evaluate(() => (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi.dungeonState());
 }
 
-async function finishDialogue(page: Page, outcome: 'clear' | 'fight'): Promise<void> {
-    await expect(async () => {
-        const state = await page.evaluate(() => (window as unknown as {
-            __pmdTestApi: { dungeonState(): { bossCount: number; endReason: string | null } };
-        }).__pmdTestApi.dungeonState());
-        if (outcome === 'clear' ? state.endReason !== 'clear' : state.bossCount === 0) {
-            if (await page.locator('app-story-text-dialog').isVisible()) await page.keyboard.press('Enter');
-        }
-        const next = await page.evaluate(() => (window as unknown as {
-            __pmdTestApi: { dungeonState(): { bossCount: number; endReason: string | null } };
-        }).__pmdTestApi.dungeonState());
-        if (outcome === 'clear') {
-            expect(next.endReason).toBe('clear');
-            expect(next.bossCount).toBe(0);
-        } else expect(next.bossCount).toBeGreaterThan(0);
-    }).toPass();
-}
-
-test.describe('Mew first visit', () => {
-    for (const wrong of [false, true]) {
-        test(wrong ? 'a wrong quiz answer spawns Mew' : 'three correct answers clear without spawning Mew', async ({ game }) => {
-            await game.skipWithoutAssets();
-            const page = game.page;
-            await enterBossFloor(page, 'buried-relic', 15142);
-            await reachChoice(page, 'offer');
-            await page.getByRole('button', { name: 'Take the quiz', exact: true }).click();
-            for (let i = 1; i <= (wrong ? 1 : 3); i++) {
-                const state = await reachChoice(page, `q${i}`);
-                const id = state.promptKey?.match(/^story\.act1\.mew\.questions\.([a-z]+)\.prompt$/)?.[1];
-                expect(id, 'active question exposed by bossEncounter()').toBeDefined();
-                const correct = CORRECT_OPTIONS[id!];
-                expect(correct).toBeDefined();
-                const answer = wrong ? (correct + 1) % 3 : correct;
-                await page.locator('app-story-text-dialog .choice-option').nth(answer).click();
+/**
+ * Read an encounter through each line's own Continue button, until the party
+ * ballot `step` is open or, for `'outcome'`, until the scene has taken the
+ * box away and settled on a fight or a pass.
+ *
+ * Each step is ONE read of the box, its line, its controls and the scene's
+ * encounter state, and the press goes to the captured button. Separate reads
+ * (a reply's visibility, then the hint's `ready` class, then the line, then a
+ * re-resolved locator) each saw a different moment of a box that bobs, types
+ * and is replaced between batches; an empty gap between two batches is not
+ * the end of the dialogue, only the scene's outcome is. A choice is never
+ * pressed here. `maxLines` counts real presses only.
+ */
+async function readEncounter(page: Page, until: { step: string } | 'outcome', maxLines: number): Promise<void> {
+    const want = until === 'outcome' ? null : until.step;
+    for (let lines = 0; ;) {
+        const capture = () => page.evaluateHandle(step => {
+            const state = (window as unknown as {
+                __pmdTestApi: { bossEncounter(): EncounterProbe | null };
+            }).__pmdTestApi.bossEncounter();
+            const box = document.querySelector('app-story-text-dialog');
+            const line = box?.querySelector('.story-line-sizer') ?? null;
+            const text = line?.getAttribute('data-text') ?? null;
+            const button = box?.querySelector<HTMLButtonElement>('button.advance-hint') ?? null;
+            // An answered ballot keeps its replies, disabled, until the box closes.
+            const reply = box?.querySelector('.choice-option:not(:disabled)') ?? null;
+            const status = !box
+                ? (state?.outcome ? 'ended' : 'wait')
+                : reply
+                    ? (state?.openChoice && state.step === step ? 'reached' : 'ballot')
+                    : line && text !== null && button?.classList.contains('ready') &&
+                        !box.querySelector('.choice-option') ? 'press' : 'wait';
+            return { status, step: state?.step ?? null, box, line, text, button };
+        }, want);
+        let captured: Awaited<ReturnType<typeof capture>> | undefined;
+        let status = 'wait';
+        await expect.poll(async () => {
+            const candidate = await capture();
+            status = await candidate.evaluate(owner => owner.status);
+            if (status === 'wait') { await candidate.dispose(); return false; }
+            captured = candidate;
+            return true;
+        }, `the encounter shows a ready line, ${want ?? 'its outcome'} or the ballot`).toBe(true);
+        const owner = captured!;
+        try {
+            if (status === 'reached') return;
+            if (status === 'ended') {
+                expect(want, 'the encounter settled its outcome before the ballot opened').toBeNull();
+                return;
             }
-            await finishDialogue(page, wrong ? 'fight' : 'clear');
-        });
-    }
-});
-
-/** Continue bobs while ready. Native input uses the captured line's button,
- * never a global key or a locator that could retarget an emerging choice. */
-async function advanceReadyEncounterLine(page: Page): Promise<void> {
-    const box = page.locator('app-story-text-dialog');
-    const line = await box.locator('.story-line-sizer').getAttribute('data-text');
-    if (line === null) return;
-    const button = await box.getByRole('button', { name: 'Continue', exact: true }).elementHandle();
-    if (!button) return;
-    try {
-        const ownsLine = await button.evaluate((node, text) => {
-            const dialog = node.closest('app-story-text-dialog');
-            return node.isConnected && !!dialog && dialog === document.querySelector('app-story-text-dialog') &&
-                dialog.querySelector('.story-line-sizer')?.getAttribute('data-text') === text &&
-                node.classList.contains('ready') && !dialog.querySelector('.choice-option');
-        }, line);
-        if (!ownsLine) return;
-        await button.press('Enter');
-        await expect.poll(() => button.evaluate((node, text) =>
-            !node.isConnected || !node.classList.contains('ready') ||
-            node.closest('app-story-text-dialog')?.querySelector('.story-line-sizer')?.getAttribute('data-text') !== text,
-        line)).toBe(true);
-    } finally {
-        await button.dispose();
+            if (status === 'ballot') {
+                const step = await owner.evaluate(o => o.step);
+                throw new Error(`ballot ${step} opened while reading toward ${want ?? 'the outcome'}`);
+            }
+            expect(lines, `the encounter reached ${want ?? 'its outcome'} within ${maxLines} lines`).toBeLessThan(maxLines);
+            // Watch the captured button BEFORE pressing: the next line may be
+            // identical, and reuse this button and this data-text.
+            const watch = await owner.evaluateHandle(({ box, line, text, button }) => {
+                let progressed = false;
+                const inspect = (records: MutationRecord[]) => {
+                    if (records.some(record => !record.oldValue?.split(/\s+/).includes('ready') ||
+                        !button?.classList.contains('ready'))) progressed = true;
+                };
+                const observer = new MutationObserver(inspect);
+                observer.observe(button!, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+                const owned = () => !!box?.isConnected && document.querySelector('app-story-text-dialog') === box &&
+                    !!line?.isConnected && box.querySelector('.story-line-sizer') === line &&
+                    line.getAttribute('data-text') === text && !!button?.isConnected &&
+                    box.querySelector('button.advance-hint') === button;
+                return {
+                    owned: () => owned() && !!button?.classList.contains('ready'),
+                    progressed: () => {
+                        inspect(observer.takeRecords());
+                        return progressed || !owned() || !button?.classList.contains('ready');
+                    },
+                    disconnect: () => observer.disconnect(),
+                };
+            });
+            const input = await owner.getProperty('button');
+            try {
+                // Nothing advances a ready line but input, so the capture still owns it.
+                expect(await watch.evaluate(w => w.owned())).toBe(true);
+                await input.asElement()!.press('Enter');
+                lines++;
+                await expect.poll(() => watch.evaluate(w => w.progressed()), 'the pressed line advanced').toBe(true);
+            } finally {
+                await watch.evaluate(w => w.disconnect());
+                await watch.dispose();
+                await input.dispose();
+            }
+        } finally {
+            await owner.dispose();
+        }
     }
 }
 
-for (const side of ['Moltres', 'Zapdos'] as const) {
-    test(`Mt. Blaze: siding with ${side} records the choice and spawns the boss`, async ({ game }) => {
+// Both quiz branches, and every question position, are mew-encounter.spec.ts.
+// The browser keeps the branch nothing else walks end to end: three real
+// replies, a pass and a gift, then the run's real clear.
+test.describe('Mew first visit', () => {
+    test('three correct answers clear without spawning Mew', async ({ game }) => {
         await game.skipWithoutAssets();
         const page = game.page;
-        await enterBossFloor(page, 'mt-blaze', 2962);
-        const box = page.locator('app-story-text-dialog');
-        const option = box.getByRole('button', { name: new RegExp(`${side}$`) });
-        // Wait for the current line to finish, then use its own Continue
-        // button's native input. Capture its owner so the next key cannot
-        // retarget an emerging reply; the ready button intentionally bobs.
-        const advance = box.getByRole('button', { name: 'Continue', exact: true });
-        for (let lines = 0; lines < 24; lines++) {
-            await expect.poll(async () =>
-                await option.isVisible() || await advance.evaluateAll(buttons =>
-                    buttons.some(button => button.classList.contains('ready')),
-                ),
-            ).toBeTruthy();
-            if (await option.isVisible()) break;
-            await advanceReadyEncounterLine(page);
+        await enterBossFloor(page, 'buried-relic', 15142);
+        await readEncounter(page, { step: 'offer' }, 24);
+        await page.getByRole('button', { name: 'Take the quiz', exact: true }).click();
+        for (let i = 1; i <= 3; i++) {
+            await readEncounter(page, { step: `q${i}` }, 24);
+            const state = await encounter(page);
+            const id = state?.promptKey?.match(/^story\.act1\.mew\.questions\.([a-z]+)\.prompt$/)?.[1];
+            expect(id, 'active question exposed by bossEncounter()').toBeDefined();
+            const correct = CORRECT_OPTIONS[id!];
+            expect(correct).toBeDefined();
+            await page.locator('app-story-text-dialog .choice-option').nth(correct).click();
         }
-        await expect(option).toBeVisible();
-        await option.click();
-        await expect.poll(async () => page.evaluate(async () =>
-            (window as any).__pmdTestApi.getStoryRecord(),
-        )).toMatchObject({ choices: { 'spine.mt-blaze-quarrel': side.toLowerCase() } });
-        for (let lines = 0; lines < 16 && await box.isVisible(); lines++) {
-            await expect.poll(async () =>
-                !(await box.isVisible()) || await advance.evaluateAll(buttons =>
-                    buttons.some(button => button.classList.contains('ready')),
-                ),
-            ).toBeTruthy();
-            if (!(await box.isVisible())) break;
-            await advanceReadyEncounterLine(page);
-        }
-        await expect(async () => {
-            let state = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState());
-            if (state.phase !== 'player' || state.bossCount !== 1) {
-                if (await box.isVisible()) await advanceReadyEncounterLine(page);
-                state = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState());
-            }
-            expect(state).toMatchObject({ phase: 'player', bossCount: 1 });
-            await expect(box).toBeHidden();
-        }).toPass({ timeout: 60_000 });
+        await readEncounter(page, 'outcome', 16);
+        expect((await encounter(page))?.outcome).toBe('pass');
+        await expect.poll(async () => {
+            const { endReason, bossCount } = await dungeonState(page);
+            return { endReason, bossCount };
+        }, { timeout: 60_000 }).toEqual({ endReason: 'clear', bossCount: 0 });
     });
-}
+});
+
+// Both sides' records, challenges and outros are moltres-encounter.spec.ts;
+// the browser proves one real reply reaches the save and the real fight.
+test('Mt. Blaze: siding with Moltres records the choice and spawns the boss', async ({ game }) => {
+    await game.skipWithoutAssets();
+    const page = game.page;
+    await enterBossFloor(page, 'mt-blaze', 2962);
+    const box = page.locator('app-story-text-dialog');
+    await readEncounter(page, { step: 'side' }, 24);
+    await box.getByRole('button', { name: /Moltres$/ }).click();
+    await expect.poll(async () => page.evaluate(async () =>
+        (window as any).__pmdTestApi.getStoryRecord(),
+    )).toMatchObject({ choices: { 'spine.mt-blaze-quarrel': 'moltres' } });
+    await readEncounter(page, 'outcome', 16);
+    expect((await encounter(page))?.outcome).toBe('fight');
+    await expect.poll(async () => {
+        const { phase, bossCount } = await dungeonState(page);
+        return { phase, bossCount };
+    }, { timeout: 60_000 }).toEqual({ phase: 'player', bossCount: 1 });
+    await expect(box).toBeHidden();
+});
