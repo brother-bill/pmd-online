@@ -496,8 +496,8 @@ describe('HomeService (doc 22 §6.2)', () => {
         });
     });
 
-    it('hides the Friends tab until doc 19 §4\'s routes exist', () => {
-        expect(service.friendsAvailable).toBe(false);
+    it('shows the Friends tab now that doc 19 §4\'s routes exist', () => {
+        expect(service.friendsAvailable).toBe(true);
     });
 });
 
