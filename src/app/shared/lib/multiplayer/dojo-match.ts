@@ -187,21 +187,6 @@ export function seriesComplete(match: DojoMatchState): boolean {
 }
 
 /**
- * Roll the match into the next game of a series (rematch). Seats, ruleset
- * and the win tally survive; everything about the finished game is cleared.
- */
-export function nextGame(match: DojoMatchState, startRound: number): DojoMatchState {
-    return {
-        ...match,
-        startRound,
-        game: match.game + 1,
-        fainted: [],
-        forfeited: [],
-        result: undefined,
-    };
-}
-
-/**
  * Order simultaneous player-vs-player hits (doc 25 §6). Everything landed in
  * the same round resolves fastest-first; equal speed falls back to peer id,
  * which is a stable string every client already agrees on. Packet arrival

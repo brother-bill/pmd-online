@@ -15,7 +15,8 @@ import { calcPMDTypeEffectiveness } from './pmd-type-effectiveness';
  *   not very effective                                → +2
  *   immune / doubly resisted                          → +1  (best of the two for dual types)
  *
- * Plus flat sources: Wonder Gummi +15, Nectar +10.
+ * Plus flat sources: Wonder Gummi +15, Nectar +10 (their `iq-gain` `flat` in
+ * `item-registry.ts`).
  *
  * IQ is a static per-mon progression value (0–999); feeding is a deliberate
  * hub/roster action on an owned member, so there is no netcode/RNG concern —
@@ -28,10 +29,6 @@ export const GUMMI_TYPES: readonly TypeName[] = [
     'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark',
     'Steel', 'Fairy',
 ];
-
-/** Flat IQ from the special gummis (type-independent). */
-export const WONDER_GUMMI_IQ = 15;
-export const NECTAR_IQ = 10;
 
 /** Max IQ a single mon can hold (EoS caps around here). */
 export const MAX_IQ = 999;

@@ -4,7 +4,6 @@ import {
     buildRosterSelector,
     clampPage,
     defaultRosterFilters,
-    isUnfiltered,
     originOf,
     pageCountFor,
     rosterComparator,
@@ -194,11 +193,6 @@ describe('roster query (doc 28 §7)', () => {
             const parts = rosterMangoSort(sort);
             expect(parts[parts.length - 1]).toEqual({ id: 'asc' });
         }
-    });
-
-    it('knows when nothing is narrowed', () => {
-        expect(isUnfiltered(defaultRosterFilters())).toBe(true);
-        expect(isUnfiltered({ ...defaultRosterFilters(), shiny: true })).toBe(false);
     });
 });
 

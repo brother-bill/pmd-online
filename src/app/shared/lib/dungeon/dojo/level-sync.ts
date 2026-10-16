@@ -66,10 +66,6 @@ export function previewLevelSync(
     return party.map(entry => levelSyncRow(entry, levelCap));
 }
 
-/** Does any member of this preview get capped at all? */
-export function anySynced(rows: readonly LevelSyncRow[]): boolean {
-    return rows.some(row => row.levelSynced);
-}
 
 /**
  * The entrant itself: a plain COPY of the roster entry (never the frozen

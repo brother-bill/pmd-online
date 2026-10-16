@@ -1,11 +1,8 @@
 import {
     MEGA_FORMES,
     megaStoneId,
-    megaFormeForStone,
-    isMegaStone,
     resolveMega,
     megaEligibility,
-    speciesDisplayName,
 } from './pmd-mega';
 import { createEntityStats } from '../dungeon/turn-system/entity-stats-factory';
 
@@ -42,26 +39,13 @@ describe('pmd-mega', () => {
         expect(resolveMega('Charizard', 'oran_berry')).toBeUndefined();
     });
 
-    it('recognises stone item ids', () => {
-        expect(isMegaStone('charizardite_x')).toBe(true);
-        expect(isMegaStone('oran_berry')).toBe(false);
-        expect(isMegaStone(null)).toBe(false);
-        expect(megaFormeForStone('venusaurite')?.baseSpecies).toBe('Venusaur');
-    });
-
-    it('prettifies mega species names, passing normal names through', () => {
-        expect(speciesDisplayName('Charizard-Mega-X')).toBe('Mega Charizard X');
-        expect(speciesDisplayName('Charizard')).toBe('Charizard');
-        expect(speciesDisplayName('Pikachu')).toBe('Pikachu');
-    });
-
     it('Rayquaza is a special case: mega via Dragon Ascent, no stone', () => {
         const ray = MEGA_FORMES.find(m => m.megaSpecies === 'Rayquaza-Mega');
         expect(ray).toBeDefined();
         expect(ray!.stoneId).toBe(''); // no stone
         expect(ray!.viaMove).toBe('Dragon Ascent');
         // No stone item id maps to it
-        expect(isMegaStone('rayquazite')).toBe(false);
+        expect(resolveMega('Rayquaza', 'rayquazite')).toBeUndefined();
         // Eligible only when it KNOWS Dragon Ascent
         expect(megaEligibility('Rayquaza', null, ['Dragon Ascent', 'Outrage'])?.megaSpecies).toBe(
             'Rayquaza-Mega',

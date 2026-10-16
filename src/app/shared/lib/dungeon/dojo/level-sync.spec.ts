@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { anySynced, applyLevelSync, levelSyncRow, previewLevelSync } from './level-sync';
+import { applyLevelSync, levelSyncRow, previewLevelSync } from './level-sync';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 
 /**
@@ -107,7 +107,7 @@ describe('level sync', () => {
 
         it('reports no member as synced', () => {
             const rows = previewLevelSync([entry({ level: 80 }), entry({ id: 'b' })], null);
-            expect(anySynced(rows)).toBe(false);
+            expect(rows.some(row => row.levelSynced)).toBe(false);
         });
     });
 
@@ -123,11 +123,11 @@ describe('level sync', () => {
             expect(rows.map(r => r.rosterId)).toEqual(['a', 'b']);
             expect(rows[0].levelSynced).toBe(true);
             expect(rows[1].levelSynced).toBe(false);
-            expect(anySynced(rows)).toBe(true);
+            expect(rows.some(row => row.levelSynced)).toBe(true);
         });
 
         it('reports a party that is entirely under the cap as unchanged', () => {
-            expect(anySynced(previewLevelSync([entry({ level: 9 })], 15))).toBe(false);
+            expect(previewLevelSync([entry({ level: 9 })], 15).some(row => row.levelSynced)).toBe(false);
         });
 
         it('builds the entrant from exactly the row the player was shown', () => {

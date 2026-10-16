@@ -2276,17 +2276,6 @@ export function starsFor(s: KitchenState): number {
     return thresholds.filter(t => measure >= Math.round(t * team * lift)).length;
 }
 
-/**
- * One chef's pay for a finished service (D2): the takings ÷ chefs × the party
- * bonus, halved past the day's full-pay services. Assists never reduce it.
- */
-export function chefPay(takings: number, chefs: number, paidServicesToday: number): number {
-    const n = Math.max(1, Math.min(R.maxChefs, chefs));
-    const bonus = R.partyBonus[n - 1];
-    const cap = paidServicesToday >= R.fullPayServicesPerDay ? R.softCapPayMult : 1;
-    return Math.round((takings / n) * bonus * cap);
-}
-
 /** Patience stage for the view (§1.3 step 6, §6.3): 0 content, 1 impatient, 2 cross. */
 export function patienceStage(group: Pick<CustomerState, 'patience' | 'patienceMax'>): 0 | 1 | 2 {
     const [content, impatient] = R.patienceStages;

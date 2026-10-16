@@ -48,9 +48,6 @@
  * `__pmdTestApi.spriteLoadStats()` (in a real scene entry, behind ?debug).
  */
 
-/** A list of manifest animation names to load, or undefined for all of them. */
-export type SpriteAnimationSet = readonly string[] | undefined;
-
 /**
  * What to load INSTEAD when a variant's manifest does not list a name the
  * set asked for — read by `PokemonSpriteManager.loadVariant`, first entry
@@ -213,9 +210,8 @@ export function animationsForMoves(
 /**
  * Cutscene actors that only stand and walk between waypoints — the common
  * case for staged casts (`CutsceneStage` declarations). A scene that also
- * plays flourishes declares them on top of this. Typed narrower than
- * `SpriteAnimationSet` (no `undefined`) because a cutscene declaration is
- * always a concrete list.
+ * plays flourishes declares them on top of this. Never `undefined` (a full
+ * load) because a cutscene declaration is always a concrete list.
  *
  * Every hub cutscene currently declares exactly this: checked script by
  * script, all of them only `walkTo`/`face`/`faceToward`, and the flash,
@@ -260,12 +256,3 @@ export const FISHING_ANIMATION_FALLBACKS: Readonly<Record<string, readonly strin
     Throw: ['Attack'],
     Hop: ['Jump', 'Idle'],
 };
-
-/**
- * Everything in the manifest.
- *
- * One caller left, on purpose: the Pokémon selector dialog, which IS the
- * animation browser — it lists `getAnimationNames()` and previews them, so
- * a narrowed load would be a list with holes in it.
- */
-export const FULL_ANIMATIONS: SpriteAnimationSet = undefined;

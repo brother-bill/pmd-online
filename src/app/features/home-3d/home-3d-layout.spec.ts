@@ -21,7 +21,6 @@ import {
     home3dPickCell,
     home3dPiece,
     home3dPieces,
-    home3dResidentSpots,
     home3dShell,
     home3dYardShell,
     type Home3dBox,
@@ -173,13 +172,6 @@ describe('home 3D pieces', () => {
             { instanceId: 'ghost-1', furnitureId: 'not-a-piece', x: 3, y: 3, rot: 0, layer: 'object' },
         ]);
         expect(home3dPieces(r).map(piece => piece.furnitureId)).toEqual(['chair_wood']);
-    });
-
-    it('stands residents on their cell centres', () => {
-        const r = room([], 8, 6);
-        expect(home3dResidentSpots(r, [{ species: 'Pikachu', shiny: true, x: 2, y: 3 }])).toEqual([
-            { species: 'Pikachu', shiny: true, x: (2.5 - 4) * CELL, z: (3.5 - 3) * CELL },
-        ]);
     });
 });
 
