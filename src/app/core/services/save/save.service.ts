@@ -80,6 +80,7 @@ function withTownRecordsDefaults(doc: PmdTownRecords): PmdTownRecords {
     return {
         ...doc,
         pendingRegistrations: doc.pendingRegistrations ?? [],
+        pendingAcquisitions: doc.pendingAcquisitions ?? [],
         pendingReleases: doc.pendingReleases ?? [],
         pendingRunReports: doc.pendingRunReports ?? [],
         pendingPrizes: doc.pendingPrizes ?? [],
@@ -855,7 +856,18 @@ export class SaveService {
             origin?: RosterOrigin;
             /** The Vault uuid this member was withdrawn under. */
             vaultId?: string;
-            gender?: 'M' | 'F';
+            /**
+             * The register uuid a slot grant reserved (doc 28 §3.1.4). Only
+             * `RegistryService.acceptGrant` passes it, together with `id`
+             * equal to it and the granted coat and gender.
+             */
+            acquisitionKey?: string;
+            /**
+             * Omitted = rolled for the species. `null` = genderless by
+             * decree, never rolled: a server-granted identity says so for a
+             * genderless species, and a local roll must not overrule it.
+             */
+            gender?: 'M' | 'F' | null;
             iq?: number;
             /** Total XP to start from; omitted is 0 (the floor of level 1). */
             xp?: number;
@@ -898,7 +910,7 @@ export class SaveService {
             if (existing) return existing;
         }
         const slot = opts.toStorage ? -1 : nextPartySlot(roster.map(r => r.partySlot));
-        const gender = opts.gender ?? rollGender(species);
+        const gender = opts.gender === undefined ? rollGender(species) : opts.gender;
         const entry: PmdRosterEntry = {
             id:
                 opts.id ??
@@ -916,6 +928,7 @@ export class SaveService {
             ...(opts.iq ? { iq: opts.iq } : {}),
             ...(opts.origin ? { origin: opts.origin } : {}),
             ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
+            ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),
             ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
             recruitedAt: new Date().toISOString(),
         };
@@ -1018,16 +1031,23 @@ export class SaveService {
      *
      * Returns the entry under its new id, or null when it had already gone
      * (freed while the mint was in flight — the release call settles it).
+     *
+     * `expect`, when given, is asked about the entry as it is read here and
+     * a false answer seals nothing (null again): a wild recruit's grant seals
+     * only the Pokémon it was accepted as (doc 28 §3.1.9), and asking at the
+     * read rather than before the call leaves no gap for it to change in.
      */
     async adoptRegisteredId(
         localId: string,
         serverId: string,
         registeredAt: string,
+        expect?: (current: PmdRosterEntry) => boolean,
     ): Promise<PmdRosterEntry | null> {
         const collections = await this.db.collections();
         const doc = await collections.pmdRoster.findOne(localId).exec();
         if (!doc) return null;
         const current = doc.toJSON() as PmdRosterEntry;
+        if (expect && !expect(current)) return null;
         const next: PmdRosterEntry = {
             ...current,
             id: serverId,
@@ -1168,6 +1188,7 @@ export class SaveService {
         const fresh: PmdTownRecords = {
             id: TOWN_RECORDS_ID,
             pendingRegistrations: [],
+            pendingAcquisitions: [],
             pendingReleases: [],
             pendingRunReports: [],
             pendingPrizes: [],
@@ -2741,7 +2762,10 @@ export class SaveService {
         // name local ids that no longer exist — replaying them would seal
         // Pokémon this save never had. Queued RELEASES survive: a surrendered
         // seal is a fact about the register, not about the local roster, and
-        // it still has to reach the server.
+        // it still has to reach the server. Queued wild-recruit REDEMPTIONS
+        // survive too: each names a server grant by its keys, and the drain
+        // posts one only while the restored roster still holds that grant's
+        // own entry (doc 28 §3.1.9), so a restore cannot aim one elsewhere.
         // Read through the same optional handle the extras use, so a build
         // without the town-records collection simply has no queue to clear.
         const townCollection = await this.db.optionalCollection('pmdTownRecords');

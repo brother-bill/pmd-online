@@ -8,6 +8,7 @@ import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
+    QueuedAcquisition,
     QueuedRegistration,
     QueuedRelease,
     QueuedRunReport,
@@ -158,6 +159,15 @@ export interface PmdRosterEntry {
     registered?: boolean;
     /** When the register sealed it (absent while unregistered). */
     registeredAt?: string;
+    /**
+     * The register uuid a server-granted wild recruit was reserved under
+     * (doc 28 §3.1.4, schema v9). Set only by accepting a slot grant, and
+     * then equal to `id`; absent on everything else, which is what every
+     * Pokémon recruited before the protocol, offline or unsealed means. A
+     * marker, never a seal (`registered` is that) and never evidence: the
+     * register only redeems the grant named by its own keys.
+     */
+    acquisitionKey?: string;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
@@ -533,6 +543,11 @@ export interface PmdTownRecords {
      */
     shopSales?: ShopSalesRecord;
     pendingRegistrations: QueuedRegistration[];
+    /**
+     * Wild-recruit redemptions not yet confirmed (doc 28 §3.1.9, schema v8).
+     * Optional because the town-records defaults fill it on read.
+     */
+    pendingAcquisitions?: QueuedAcquisition[];
     pendingReleases: QueuedRelease[];
     pendingRunReports: QueuedRunReport[];
     /** Raid legendaries won while the roster was at cap — still claimable. */
@@ -692,7 +707,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         },
         pmdRoster: {
             schema: pmdRosterSchema,
-            // v1 pp … v8 moveLinks — every step optional and every
+            // v1 pp … v9 acquisitionKey — every step optional and every
             // strategy the identity; see `pmdRosterMigrations` for
             // which version added what and why none of them reshape
             // a stored Pokémon.
@@ -720,6 +735,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // 2026-09-27). Absent = nothing sold today — identity.
             // v7 added optional `crafting` (doc 53 §5, the known
             // recipes). Absent = no recipe known — identity.
+            // v8 added optional `pendingAcquisitions` (doc 28 §3.1.9,
+            // the wild-recruit redemption queue). Absent = nothing
+            // waiting — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -728,6 +746,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 5: (d: unknown) => d,
                 6: (d: unknown) => d,
                 7: (d: unknown) => d,
+                8: (d: unknown) => d,
             },
         },
         pmdBag: {

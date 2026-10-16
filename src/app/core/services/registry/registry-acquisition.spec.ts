@@ -1,0 +1,625 @@
+import {
+    ACQUISITION_CATALOG_VERSION,
+    acquisitionSpecies,
+    isAcquisitionPoolMember,
+    type AcquisitionRunGrant,
+    type AcquisitionSlotGrant,
+    type RegisteredPokemon,
+} from '@singularity/pmd-contracts';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
+import { SaveService } from '../save/save.service';
+import { DatabaseService } from '../database/database.service';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { ServerClock } from '../clock/server-clock.service';
+import { FakeCollection } from '../database/database.testing';
+import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
+import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/database.service';
+import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
+
+/**
+ * The wild-recruit acquisition client (doc 28 §3.1, ticket 6). The server is
+ * a fake with the real protocol's two load-bearing properties: grants and
+ * runs are deduplicated by the Idempotency-Key they were asked under, and a
+ * redemption is idempotent by slot — a replay answers with the row it
+ * already minted. No route of the real api-time is reached.
+ */
+
+const DUNGEON = 'tiny-woods';
+const SPECIES = 'Whismur';
+const HOUR = 60 * 60 * 1000;
+
+interface Call {
+    path: string;
+    idempotencyKey: string | null;
+    body: Record<string, unknown>;
+}
+
+const reply = (status: number, value: unknown) =>
+    ({
+        ok: status < 400,
+        status,
+        json: async () => value,
+        headers: { get: () => null },
+    }) as unknown as Response;
+
+function fakeServer() {
+    const calls: Call[] = [];
+    const runsByKey = new Map<string, AcquisitionRunGrant>();
+    const grants = new Map<string, AcquisitionSlotGrant>();
+    const rows = new Map<string, RegisteredPokemon>();
+    const state = {
+        online: true,
+        /** Process the next redemption, then lose its response on the way back. */
+        loseNextRedeemResponse: false,
+        /** Answer every redemption with this refusal code instead. */
+        redeemRefusal: null as string | null,
+        /** Answer runs with this refusal code instead. */
+        runRefusal: null as string | null,
+        /** Rewrite each slot grant before it is sent. */
+        rewriteGrant: (g: AcquisitionSlotGrant): AcquisitionSlotGrant => g,
+        /** Rewrite each redemption receipt before it is sent. */
+        rewriteRow: (r: RegisteredPokemon): RegisteredPokemon => r,
+        /** Hold slot answers this long. */
+        slotDelayMs: 0,
+        shiny: false,
+        gender: 'F' as 'M' | 'F' | null,
+    };
+    const now = () => new Date().toISOString();
+
+    const fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
+        if (!state.online) throw new TypeError('Failed to fetch');
+        const path = String(url).replace(/^.*?\/pmd\//, '/pmd/');
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        const idempotencyKey = headers['Idempotency-Key'] ?? null;
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        calls.push({ path, idempotencyKey, body });
+
+        if (path === '/pmd/registry/acquisition/runs') {
+            if (state.runRefusal) return reply(400, { statusCode: 400, message: state.runRefusal });
+            const existing = idempotencyKey ? runsByKey.get(idempotencyKey) : undefined;
+            const run: AcquisitionRunGrant = existing ?? {
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                runKey: crypto.randomUUID(),
+                dungeonId: String(body['dungeonId']),
+                floors: 5,
+                grantedAt: now(),
+                slotsUntil: new Date(Date.now() + 12 * HOUR).toISOString(),
+            };
+            if (idempotencyKey) runsByKey.set(idempotencyKey, run);
+            return reply(201, run);
+        }
+        const slot = /^\/pmd\/registry\/acquisition\/runs\/([^/]+)\/slots$/.exec(path);
+        if (slot) {
+            if (state.slotDelayMs > 0) await new Promise(r => setTimeout(r, state.slotDelayMs));
+            const grant = state.rewriteGrant({
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                runKey: decodeURIComponent(slot[1]),
+                slotKey: crypto.randomUUID(),
+                acquisitionKey: crypto.randomUUID(),
+                species: String(body['species']),
+                dexNo: acquisitionSpecies(String(body['species']))!.dexNo,
+                shiny: state.shiny,
+                gender: state.gender,
+                floor: Number(body['floor']),
+                grantedAt: now(),
+                redeemBy: new Date(Date.now() + 48 * HOUR).toISOString(),
+            });
+            grants.set(grant.slotKey, grant);
+            return reply(201, grant);
+        }
+        if (path === '/pmd/registry/acquisition/redeem') {
+            if (state.redeemRefusal) return reply(400, { statusCode: 400, message: state.redeemRefusal });
+            const grant = grants.get(String(body['slotKey']));
+            if (!grant || grant.acquisitionKey !== body['acquisitionKey']) {
+                return reply(404, { statusCode: 404, message: 'acquisition.grant-unknown' });
+            }
+            const existing = rows.get(grant.slotKey);
+            const row: RegisteredPokemon = existing ?? {
+                id: grant.acquisitionKey,
+                holder: 'roster',
+                species: grant.species,
+                dexNo: grant.dexNo,
+                shiny: grant.shiny,
+                gender: grant.gender,
+                origin: 'recruit',
+                status: 'active',
+                mirror: null,
+                mirrorHash: null,
+                releasedAt: null,
+                createdAt: now(),
+            };
+            rows.set(grant.slotKey, row);
+            if (state.loseNextRedeemResponse) {
+                state.loseNextRedeemResponse = false;
+                throw new TypeError('Failed to fetch');
+            }
+            return reply(201, { pokemon: state.rewriteRow(row), alreadyMinted: !!existing });
+        }
+        return reply(404, {});
+    };
+    vi.stubGlobal('fetch', vi.fn(fetchImpl));
+    return {
+        calls,
+        rows,
+        state,
+        acquisitionCalls: () => calls.filter(c => c.path.startsWith('/pmd/registry/acquisition')),
+        redeemCalls: () => calls.filter(c => c.path === '/pmd/registry/acquisition/redeem'),
+    };
+}
+
+function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {}) {
+    const collections = {
+        pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
+            'id',
+            roster as (PmdRosterEntry & Record<string, unknown>)[],
+        ),
+        pmdProfile: new FakeCollection<PmdProfile & Record<string, unknown>>('id', [
+            {
+                id: 'main',
+                teamName: 'Rescue Team',
+                money: 0,
+                rankPoints: 0,
+                storyFlags: {},
+                updatedAt: '2026-10-01T00:00:00.000Z',
+            } as PmdProfile & Record<string, unknown>,
+        ]),
+        pmdBag: new FakeCollection('itemId', []),
+        pmdStorage: new FakeCollection('itemId', []),
+        pmdMissions: new FakeCollection('id', []),
+        pmdTownRecords: new FakeCollection('id', []),
+    };
+    const user = signal<{ id: number } | null>(opts.signedIn === false ? null : { id: 42 });
+    const database = Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
+        collections: async () => collections,
+        listRunStates: async () => [],
+        saveEpoch: signal(0),
+        saveOperations: Promise.resolve(),
+    });
+    const auth = {
+        user,
+        accountVersion: 0,
+        getValidAccessToken: async () => (user() ? 'access-token' : null),
+    };
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: REGISTRY_ATTESTATION_PUBLIC_KEY, useValue: '' },
+            { provide: DEVICE_KEY_BACKEND, useValue: new MemoryDeviceKeyBackend() },
+            { provide: DatabaseService, useValue: database },
+            { provide: PmdAuthService, useValue: auth },
+        ],
+    });
+    const save = TestBed.inject(SaveService);
+    return {
+        registry: TestBed.inject(RegistryService),
+        save,
+        clock: TestBed.inject(ServerClock),
+        signOut: () => user.set(null),
+        queue: async (): Promise<QueuedAcquisition[]> =>
+            ((await save.getTownRecords()) as PmdTownRecords).pendingAcquisitions ?? [],
+        entry: async (id: string) => (await save.getRoster()).find(r => r.id === id),
+    };
+}
+
+/** A granted slot through the real client: run, then slot. */
+async function grantedSlot(registry: RegistryService, floor = 1): Promise<AcquisitionSlotGrant> {
+    const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: crypto.randomUUID() });
+    if (!run.ok) throw new Error(`no run: ${run.reason}`);
+    const slot = await registry.requestSlot({
+        run: run.grant,
+        floor,
+        species: SPECIES,
+        requestKey: crypto.randomUUID(),
+    });
+    if (!slot.ok) throw new Error(`no slot: ${slot.reason}`);
+    return slot.grant;
+}
+
+describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
+    beforeAll(() => {
+        // The fixtures stand on the generated catalog; fail loudly if it moves.
+        expect(isAcquisitionPoolMember(DUNGEON, 1, SPECIES)).toBe(true);
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        TestBed.resetTestingModule();
+    });
+
+    describe('run grants', () => {
+        it('sends the versions and the dungeon only, and a retry under the same key reopens the same run', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const requestKey = crypto.randomUUID();
+
+            const first = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey });
+            const retry = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey });
+
+            expect(first.ok && retry.ok && first.grant.runKey === retry.grant.runKey).toBe(true);
+            expect(server.calls.map(c => c.idempotencyKey)).toEqual([requestKey, requestKey]);
+            expect(server.calls[0].body).toEqual({
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                dungeonId: DUNGEON,
+            });
+        });
+
+        it('asks nothing for a dungeon outside the catalog, or when signed out', async () => {
+            const server = fakeServer();
+            const { registry, signOut } = setup();
+
+            expect(await registry.requestRunGrant({ dungeonId: 'secret-room', requestKey: 'k' })).toEqual({
+                ok: false,
+                reason: 'ineligible',
+                code: 'acquisition.dungeon-unknown',
+            });
+            signOut();
+            expect(await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' })).toEqual({
+                ok: false,
+                reason: 'signed-out',
+                code: null,
+            });
+            expect(server.calls).toEqual([]);
+        });
+
+        it('a refused run is an answer to the caller, not a Register sync failure', async () => {
+            const server = fakeServer();
+            server.state.runRefusal = 'acquisition.run-day-cap';
+            const { registry } = setup();
+
+            expect(await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' })).toEqual({
+                ok: false,
+                reason: 'refused',
+                code: 'acquisition.run-day-cap',
+            });
+            expect(registry.failure()).toBeNull();
+        });
+
+        it('offline is a missed run, never a throw', async () => {
+            const server = fakeServer();
+            server.state.online = false;
+            const { registry } = setup();
+
+            expect(await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' })).toEqual({
+                ok: false,
+                reason: 'offline',
+                code: null,
+            });
+        });
+    });
+
+    describe('slot grants', () => {
+        it('sends only the versions, the floor and the species', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+
+            const grant = await grantedSlot(registry, 2);
+
+            const slotCall = server.calls.find(c => c.path.endsWith('/slots'))!;
+            expect(slotCall.body).toEqual({
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                floor: 2,
+                species: SPECIES,
+            });
+            expect(grant).toMatchObject({ species: SPECIES, floor: 2 });
+        });
+
+        it('never asks about a species the floor pool cannot hold', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' });
+            if (!run.ok) throw new Error('no run');
+
+            const slot = await registry.requestSlot({
+                run: run.grant,
+                floor: 1,
+                species: 'Mewtwo',
+                requestKey: 's',
+            });
+
+            expect(slot).toEqual({ ok: false, reason: 'ineligible', code: 'acquisition.species-not-in-pool' });
+            expect(server.calls.filter(c => c.path.endsWith('/slots'))).toEqual([]);
+        });
+
+        it('drops a grant that does not answer the question asked', async () => {
+            const server = fakeServer();
+            server.state.rewriteGrant = g => ({ ...g, species: 'Loudred' });
+            const { registry } = setup();
+            const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' });
+            if (!run.ok) throw new Error('no run');
+
+            const slot = await registry.requestSlot({ run: run.grant, floor: 1, species: SPECIES, requestKey: 's' });
+
+            expect(slot).toEqual({ ok: false, reason: 'invalid', code: null });
+        });
+
+        it('stops waiting at the offer deadline and drops a grant that lands after it', async () => {
+            const server = fakeServer();
+            server.state.slotDelayMs = 200;
+            const { registry } = setup();
+            const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' });
+            if (!run.ok) throw new Error('no run');
+
+            const slot = await registry.requestSlot(
+                { run: run.grant, floor: 1, species: SPECIES, requestKey: 's' },
+                20,
+            );
+
+            expect(slot).toEqual({ ok: false, reason: 'timeout', code: null });
+        });
+    });
+
+    describe('accepting a grant', () => {
+        it('writes the roster entry FROM the grant, under its key, and seals it in place', async () => {
+            const server = fakeServer();
+            server.state.shiny = true;
+            server.state.gender = 'M';
+            const { registry, queue, entry } = setup();
+            const grant = await grantedSlot(registry);
+
+            const accepted = await registry.acceptGrant(grant, { level: 4, moves: ['pound'] });
+
+            expect(accepted.seal).toBe('sealed');
+            expect(await entry(grant.acquisitionKey)).toMatchObject({
+                id: grant.acquisitionKey,
+                acquisitionKey: grant.acquisitionKey,
+                species: SPECIES,
+                shiny: true,
+                gender: 'M',
+                origin: 'wild',
+                moves: ['pound'],
+                registered: true,
+            });
+            expect(await queue()).toEqual([]);
+            // Keys only: the redemption never describes a Pokémon.
+            expect(server.redeemCalls().map(c => c.body)).toEqual([
+                { protocolVersion: 1, slotKey: grant.slotKey, acquisitionKey: grant.acquisitionKey },
+            ]);
+            expect(registry.syncStatus().pending).toBe(0);
+        });
+
+        it('writes a granted genderless recruit with no gender, never a local roll', async () => {
+            fakeServer();
+            const { registry, entry } = setup();
+            const grant = { ...(await grantedSlot(registry)), gender: null };
+
+            await registry.acceptGrant(grant, { level: 4 });
+
+            expect((await entry(grant.acquisitionKey))?.gender).toBeUndefined();
+        });
+
+        it('accepting the same grant twice writes and queues it once', async () => {
+            const server = fakeServer();
+            const { registry, queue, save } = setup();
+            const grant = await grantedSlot(registry);
+            server.state.online = false;
+
+            await registry.acceptGrant(grant, { level: 4 });
+            await registry.acceptGrant(grant, { level: 4 });
+
+            expect(await queue()).toHaveLength(1);
+            expect((await save.getRoster()).filter(r => r.id === grant.acquisitionKey)).toHaveLength(1);
+        });
+    });
+
+    describe('the outbox', () => {
+        it('replays a half-delivered redemption with the same keys and Idempotency-Key, and seals once', async () => {
+            const server = fakeServer();
+            const { registry, queue, entry } = setup();
+            const grant = await grantedSlot(registry);
+            server.state.loseNextRedeemResponse = true;
+
+            const accepted = await registry.acceptGrant(grant, { level: 4 });
+
+            // The server minted the row, but this client never heard it.
+            expect(server.rows.size).toBe(1);
+            expect(accepted.seal).toBe('pending');
+            expect((await entry(grant.acquisitionKey))?.registered).toBeUndefined();
+            const [queued] = await queue();
+            expect(queued.body).toEqual(grant);
+
+            await registry.syncPending();
+
+            const redeems = server.redeemCalls();
+            expect(redeems).toHaveLength(2);
+            expect(redeems[1].idempotencyKey).toBe(redeems[0].idempotencyKey);
+            expect(redeems[1].idempotencyKey).toBe(queued.idempotencyKey);
+            expect(redeems[1].body).toEqual(redeems[0].body);
+            expect(server.rows.size).toBe(1);
+            expect((await entry(grant.acquisitionKey))?.registered).toBe(true);
+            expect(await queue()).toEqual([]);
+        });
+
+        it('a receipt that disagrees with the grant never flips the entry, and seals nothing', async () => {
+            const server = fakeServer();
+            server.state.rewriteRow = r => ({ ...r, species: 'Loudred', dexNo: 294, shiny: true });
+            const { registry, queue, entry } = setup();
+            const grant = await grantedSlot(registry);
+
+            const accepted = await registry.acceptGrant(grant, { level: 4 });
+
+            expect(accepted.seal).toBe('pending');
+            const kept = await entry(grant.acquisitionKey);
+            expect(kept).toMatchObject({ species: SPECIES, gender: grant.gender });
+            expect(kept?.shiny).toBeUndefined();
+            expect(kept?.registered).toBeUndefined();
+            expect(await queue()).toHaveLength(1);
+            expect(registry.failure()?.key).toBe('story.register.sync.invalid_response');
+        });
+
+        it('an entry that no longer matches its grant is retired unposted and stays exactly as it is', async () => {
+            const server = fakeServer();
+            const { registry, queue, entry, save } = setup();
+            const grant = await grantedSlot(registry);
+            server.state.online = false;
+            await registry.acceptGrant(grant, { level: 4 });
+            // It evolved while the redemption waited for the network.
+            await save.applyEvolution(grant.acquisitionKey, 'Loudred', 294);
+            server.state.online = true;
+
+            await registry.syncPending();
+
+            expect(server.redeemCalls()).toHaveLength(0);
+            expect(await queue()).toEqual([]);
+            expect(await entry(grant.acquisitionKey)).toMatchObject({ species: 'Loudred', dexNo: 294 });
+            expect((await entry(grant.acquisitionKey))?.registered).toBeUndefined();
+            expect(server.rows.size).toBe(0);
+        });
+
+        it('a final refusal retires the redemption with its keyed line; the recruit stays, unsealed', async () => {
+            const server = fakeServer();
+            server.state.redeemRefusal = 'acquisition.grant-expired';
+            const { registry, queue, entry } = setup();
+            const grant = await grantedSlot(registry);
+
+            const accepted = await registry.acceptGrant(grant, { level: 4 });
+
+            expect(accepted.seal).toBe('unsealed');
+            expect(await queue()).toEqual([]);
+            expect(await entry(grant.acquisitionKey)).toMatchObject({ species: SPECIES, gender: grant.gender });
+            expect((await entry(grant.acquisitionKey))?.registered).toBeUndefined();
+            expect(registry.failure()).toEqual({ key: 'story.register.acquisition.grant-expired', status: 400 });
+        });
+
+        it('a full register keeps the redemption queued until a set-free makes room', async () => {
+            const server = fakeServer();
+            server.state.redeemRefusal = 'acquisition.roster-cap';
+            const { registry, queue } = setup();
+            const grant = await grantedSlot(registry);
+
+            const accepted = await registry.acceptGrant(grant, { level: 4 });
+
+            expect(accepted.seal).toBe('pending');
+            expect(await queue()).toHaveLength(1);
+            expect(registry.failure()?.key).toBe('story.register.acquisition.roster-cap');
+
+            server.state.redeemRefusal = null;
+            await registry.syncPending();
+            expect(await queue()).toEqual([]);
+        });
+
+        it('retires a redemption a day past redeemBy on the server clock, without asking', async () => {
+            const server = fakeServer();
+            const { registry, queue, clock, entry } = setup();
+            const grant = await grantedSlot(registry);
+            server.state.online = false;
+            await registry.acceptGrant(grant, { level: 4 });
+            server.state.online = true;
+            const before = server.calls.length;
+
+            clock.pin({ offsetMs: 48 * HOUR + 25 * HOUR });
+            await registry.syncPending();
+
+            expect(server.calls.length).toBe(before);
+            expect(await queue()).toEqual([]);
+            expect(await entry(grant.acquisitionKey)).toBeDefined();
+        });
+    });
+
+    describe('offline play', () => {
+        it('an accepted recruit joins the team offline and its redemption waits', async () => {
+            const server = fakeServer();
+            const { registry, queue, save } = setup();
+            const grant = await grantedSlot(registry);
+            server.state.online = false;
+
+            const accepted = await registry.acceptGrant(grant, { level: 4 });
+
+            expect(accepted.seal).toBe('pending');
+            expect(accepted.entry).toMatchObject({ id: grant.acquisitionKey, species: SPECIES, partySlot: 0 });
+            expect(await save.getLeader()).toMatchObject({ id: grant.acquisitionKey });
+            expect(await queue()).toHaveLength(1);
+            expect(registry.syncStatus().pending).toBe(1);
+        });
+
+        it('signed out, the drain sends nothing and keeps the queue', async () => {
+            const server = fakeServer();
+            const { registry, queue, signOut } = setup();
+            const grant = await grantedSlot(registry);
+            server.state.online = false;
+            await registry.acceptGrant(grant, { level: 4 });
+            server.state.online = true;
+            signOut();
+            const before = server.calls.length;
+
+            await registry.syncPending();
+
+            expect(server.calls.length).toBe(before);
+            expect(await queue()).toHaveLength(1);
+        });
+    });
+
+    describe('no route seals an existing local Pokémon (§3.1.12)', () => {
+        const local = (overrides: Partial<PmdRosterEntry>): PmdRosterEntry => ({
+            id: 'whismur-1760000000000',
+            species: SPECIES,
+            dexNo: 293,
+            level: 9,
+            xp: 0,
+            moves: [],
+            heldItem: null,
+            partySlot: -1,
+            isBossRecruit: false,
+            origin: 'wild',
+            recruitedAt: '2026-10-01T00:00:00.000Z',
+            ...overrides,
+        });
+
+        it('the drain posts nothing for roster entries, keyed or not, that no grant queued', async () => {
+            const server = fakeServer();
+            const uuid = crypto.randomUUID();
+            const { registry } = setup([
+                local({}),
+                // A key on the entry is not a request: only a queued grant is.
+                local({ id: uuid, acquisitionKey: uuid }),
+            ]);
+
+            await registry.syncPending();
+
+            expect(server.acquisitionCalls()).toEqual([]);
+        });
+
+        it('a queue entry aimed at a local Pokémon is retired without a request', async () => {
+            const server = fakeServer();
+            const uuid = crypto.randomUUID();
+            const forged = (body: Record<string, unknown>): QueuedAcquisition =>
+                ({ idempotencyKey: crypto.randomUUID(), queuedAt: new Date().toISOString(), body }) as unknown as QueuedAcquisition;
+            const grantShape = {
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                runKey: crypto.randomUUID(),
+                slotKey: crypto.randomUUID(),
+                species: SPECIES,
+                dexNo: 293,
+                shiny: false,
+                gender: null,
+                floor: 1,
+                grantedAt: new Date().toISOString(),
+                redeemBy: new Date(Date.now() + 48 * HOUR).toISOString(),
+            };
+            const { registry, save, entry } = setup([local({}), local({ id: uuid })]);
+            await save.mutateTownRecords(() => ({
+                patch: {
+                    pendingAcquisitions: [
+                        // Names a local id that is no register uuid at all.
+                        forged({ ...grantShape, acquisitionKey: 'whismur-1760000000000' }),
+                        // Names a uuid entry that no grant ever wrote.
+                        forged({ ...grantShape, acquisitionKey: uuid }),
+                    ],
+                },
+                result: null,
+            }));
+
+            await registry.syncPending();
+
+            expect(server.acquisitionCalls()).toEqual([]);
+            expect((await save.getTownRecords()).pendingAcquisitions).toEqual([]);
+            expect((await entry(uuid))?.registered).toBeUndefined();
+            expect((await entry('whismur-1760000000000'))?.registered).toBeUndefined();
+        });
+    });
+});

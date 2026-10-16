@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 8,
+    version: 9,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -228,6 +228,16 @@ export const pmdRosterSchema = {
         registeredAt: {
             type: 'string',
         },
+        /**
+         * v9 (doc 28 §3.1.4): the register uuid a server-granted wild recruit
+         * was reserved under, equal to `id`. Absent = no grant, which is every
+         * Pokémon that predates the acquisition protocol. Declared so a cloud
+         * restore (PmdRosterEntrySchema carries it) can insert it.
+         */
+        acquisitionKey: {
+            type: 'string',
+            maxLength: 36,
+        },
     },
     required: [
         'id',
@@ -249,7 +259,8 @@ export const pmdRosterSchema = {
  *
  * Every step so far is the IDENTITY: v1 pp, v2 shiny, v3 iq, v4 gender,
  * v5 statBoosts, v6 origin/vaultId/registered/registeredAt, v7
- * `heldItemSticky` (doc 30 §1.4), v8 `moveLinks` (doc 30 §1.6). All
+ * `heldItemSticky` (doc 30 §1.4), v8 `moveLinks` (doc 30 §1.6), v9
+ * `acquisitionKey` (doc 28 §3.1.4). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -263,6 +274,7 @@ export const pmdRosterMigrations = {
     6: (doc: unknown) => doc,
     7: (doc: unknown) => doc,
     8: (doc: unknown) => doc,
+    9: (doc: unknown) => doc,
 };
 
 /**
@@ -904,7 +916,7 @@ export const pmdRunStateSchema = {
  * but not carried across a cloud restore.
  */
 export const pmdTownRecordsSchema = {
-    version: 7,
+    version: 8,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1015,6 +1027,15 @@ export const pmdTownRecordsSchema = {
         },
         /** Mints that have not reached the server yet. */
         pendingRegistrations: {
+            type: 'array',
+            items: { type: 'object' },
+        },
+        /**
+         * Wild-recruit redemptions not yet confirmed (doc 28 §3.1.9): one slot
+         * grant each, with the Idempotency-Key it was queued under. Added in
+         * v8.
+         */
+        pendingAcquisitions: {
             type: 'array',
             items: { type: 'object' },
         },

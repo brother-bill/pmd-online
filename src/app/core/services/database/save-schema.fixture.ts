@@ -155,13 +155,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRoster": {
-        "version": 8,
-        "fingerprint": "9d129f1d",
+        "version": 9,
+        "fingerprint": "96130f86",
         "previous": {
-            "version": 7,
-            "commit": "820f660a",
+            "version": 8,
+            "commit": "d32b00cc",
             "schema": {
-                "version": 7,
+                "version": 8,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -191,6 +191,12 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "array",
                         "items": {
                             "type": "number"
+                        }
+                    },
+                    "moveLinks": {
+                        "type": "array",
+                        "items": {
+                            "type": "boolean"
                         }
                     },
                     "heldItem": {
@@ -271,13 +277,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdTownRecords": {
-        "version": 7,
-        "fingerprint": "738dd2dd",
+        "version": 8,
+        "fingerprint": "c6f5b4f1",
         "previous": {
-            "version": 6,
-            "commit": "786bc008",
+            "version": 7,
+            "commit": "7e6d60e9",
             "schema": {
-                "version": 6,
+                "version": 7,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -331,6 +337,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "object"
                     },
                     "wardrobe": {
+                        "type": "object"
+                    },
+                    "crafting": {
                         "type": "object"
                     },
                     "pendingRegistrations": {
