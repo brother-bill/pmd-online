@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal } from '@angular/core';
 import {
     ACQUISITION_CATALOG_VERSION,
     ACQUISITION_ERRORS,
@@ -61,6 +61,7 @@ import {
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { environment } from '../../../../environments/environment';
 
 interface AttestationOwner {
     userId: number | null;
@@ -256,7 +257,38 @@ export class RegistryService {
         });
     }
 
-    private readonly attestationPublicKey = inject(REGISTRY_ATTESTATION_PUBLIC_KEY);
+    private readonly publishedAttestationKey = inject(REGISTRY_ATTESTATION_PUBLIC_KEY);
+    /** The e2e suite's ephemeral key, when it has handed one over (`useTestAttestationKey`). */
+    private readonly testAttestationKey = signal<string | null>(null);
+
+    /**
+     * The key every attestation is verified under, ours and a peer's alike:
+     * `REGISTRY_ATTESTATION_PUBLIC_KEY`, unless the e2e suite has replaced it.
+     * Read at each verification, never snapshotted, so a key handed over
+     * after boot reaches the dojo's seal book too.
+     */
+    attestationPublicKey(): string {
+        return this.testAttestationKey() ?? this.publishedAttestationKey;
+    }
+
+    /**
+     * Verify attestations under the public half of a key pair the two-peer
+     * dojo e2e generated at runtime (`__pmdTestApi.useRegistryKey`); its
+     * `page.route` stub of the attestation POST signs with the private half.
+     * Refused outside a dev build or the e2e build's
+     * `environment.debugHooks`: `?debug` installs the test hooks on a
+     * production build too, and a player must never choose whose signature
+     * the register's seal is.
+     */
+    useTestAttestationKey(publicKey: string): void {
+        if (!isDevMode() && !environment.debugHooks) {
+            throw new Error('RegistryService.useTestAttestationKey: debug hooks only');
+        }
+        this.testAttestationKey.set(publicKey);
+        // A refusal reached under the old key says nothing about this one, so
+        // its retry back-off must not hold the next refresh.
+        this.nextAttestationFetchAt = 0;
+    }
     private readonly _attestationPayload = signal<AttestationPayload | null>(null);
     /** Only the payload returned by canonical signature verification. */
     readonly attestationPayload = computed(() => {
@@ -1360,7 +1392,7 @@ export class RegistryService {
      * refused, so the next load asks the server for ours.
      */
     private async checkAttestation(response: unknown, owner: AttestationOwner, key: DeviceKey) {
-        const result = await verifyAttestation(response, this.attestationPublicKey);
+        const result = await verifyAttestation(response, this.attestationPublicKey());
         if (!this.ownsAttestation(owner)) return null;
         this._attestationRejection.set(result.ok ? null : result.reason);
         // A valid peer signature is not evidence of this local account.
@@ -1417,7 +1449,7 @@ export class RegistryService {
      * MP-1: this check never writes a roster entry, item or unlock.
      */
     checkPeerAttestation(payload: unknown, sig: string): Promise<AttestationCheck> {
-        return verifyAttestation({ payload, sig }, this.attestationPublicKey);
+        return verifyAttestation({ payload, sig }, this.attestationPublicKey());
     }
 
     /** Compatibility predicate for match callers; use checkPeerAttestation for the roster. */

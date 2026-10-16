@@ -1,10 +1,12 @@
 # 62 — The Dojo seat seal: verified per-Pokémon eligibility for sparring
 
-_Status: **architecture only** (fleet job 3411, 2026-10-15, child of #2259 /
-#2277). Nothing here is built. It replaces the always-true
-`DojoSessionService.seatAttested()` with a protocol, and splits the work into
-serialized child lanes (§9). No code, entity, migration, key or deployment is
-part of this document._
+_Status: **built** (lanes 0 and 3–7 in pmd-online; lane 7, the two-peer
+e2e `e2e/tests/dojo-seal.spec.ts`, fleet job 3534, 2026-10-16). Drafted as
+architecture only (fleet job 3411, 2026-10-15, child of #2259 / #2277): it
+replaces the always-true `DojoSessionService.seatAttested()` with a protocol,
+and splits the work into serialized child lanes (§9, re-cut in §10.6). No
+key or deployment is part of this document; the operator prerequisite (§3)
+still stands, so production seats refuse until the key pair is filled in._
 
 _Amended by fleet job 3442 (2026-10-16): §10 pins the exact wire contract and
 re-serializes the lanes more narrowly. **Where §10 and §5.2 / §6 / §9
