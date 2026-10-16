@@ -61,12 +61,8 @@ export class MenuOverlayComponent {
     protected readonly dialogService = inject(DialogService);
     private readonly assetLoader = inject(UiOverlayAssetLoaderService);
 
-    private readonly menuOptions = toSignal(this.menuController.currentMenu$, {
-        initialValue: [] as MenuOption[],
-    });
-    private readonly controllerIndex = toSignal(this.menuController.selectedIndex$, {
-        initialValue: 0,
-    });
+    private readonly menuOptions = this.menuController.currentMenu;
+    private readonly controllerIndex = this.menuController.selectedIndex;
 
     /**
      * Two-way bound to <lib-game-menu>. The controller is the source of truth

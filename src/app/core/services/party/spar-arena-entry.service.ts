@@ -1,5 +1,4 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { BaseScene } from '../../scenes/base/base.scene';
 import { DungeonScene } from '../../scenes/dungeon/dungeon.scene';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -17,7 +16,7 @@ export class SparArenaEntryService {
     private readonly session = inject(PartySessionService);
     private readonly run = inject(DungeonRunService);
     private readonly dialogs = inject(DialogService);
-    private readonly scene = toSignal(inject(SceneService).getSceneChanges());
+    private readonly scene = inject(SceneService).currentScene;
 
     constructor() {
         this.dojo.listen();

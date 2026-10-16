@@ -1,7 +1,7 @@
 import { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { afterRenderEffect, ChangeDetectionStrategy, Component, DestroyRef, HostListener, inject, untracked, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, DestroyRef, inject, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
@@ -16,6 +16,9 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
     selector: 'app-tutorial-skip',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown)': 'onKey($event)',
+    },
     template: `
         @if (controls.eligible() && !dialogs.hasOpenDialogs()) {
             @if (controls.menuOpen()) {
@@ -67,7 +70,7 @@ export class TutorialSkipComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly trans = inject(TranslationService);
     private readonly pad = inject(LibGamepadService);
-    private readonly scene = toSignal(inject(SceneService).getSceneChanges());
+    private readonly scene = inject(SceneService).currentScene;
     private readonly skip = viewChild<ElementRef<HTMLButtonElement>>('skip');
     private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
 
@@ -103,7 +106,6 @@ export class TutorialSkipComponent {
             !this.controls.busy() && !this.dialogs.hasOpenDialogs();
     }
 
-    @HostListener('document:keydown', ['$event'])
     onKey(event: KeyboardEvent): void {
         if (!this.ownsBeachInput() || event.defaultPrevented || event.repeat) return;
         if (event.key === 'Tab' && !this.controls.menuOpen()) {

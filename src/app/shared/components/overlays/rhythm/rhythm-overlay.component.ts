@@ -2,7 +2,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    HostListener,
     computed,
     effect,
     inject,
@@ -395,6 +394,9 @@ function rowGone(status: RhythmRowStatus): boolean {
     selector: 'app-rhythm-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown)': 'onKeyDown($event)',
+    },
     imports: [
         AutoScrollOverflowDirective,
         RhythmLobbyPanelComponent,
@@ -2455,7 +2457,6 @@ export class RhythmOverlayComponent {
         void this.rhythm.quit();
     }
 
-    @HostListener('document:keydown', ['$event'])
     protected onKeyDown(event: KeyboardEvent): void {
         if (!this.rhythm.active()) return;
         if (event.key === 'Escape') {

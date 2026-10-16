@@ -5,7 +5,7 @@ import {
     Component,
     ChangeDetectorRef,
     inject,
-    ViewChild,
+    viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -842,7 +842,7 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
     isAnimating = false;
     mapQuery = '';
     filteredMaps: string[] = [];
-    @ViewChild(CdkDrag) drag?: CdkDrag;
+    readonly drag = viewChild(CdkDrag);
     savedPos = JSON.parse(localStorage.getItem('pokeDialogPos') ?? '{"x":0,"y":0}');
     /** null = never resized → full-screen default (maximized). */
     savedSize: { w: number; h: number } | null = JSON.parse(
@@ -1063,7 +1063,7 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
         } else {
             el.style.width = '';
             el.style.height = '';
-            this.drag?.setFreeDragPosition({ x: 0, y: 0 });
+            this.drag()?.setFreeDragPosition({ x: 0, y: 0 });
             localStorage.setItem('pokeDialogPos', '{"x":0,"y":0}');
         }
         // the ResizeObserver updates `maximized` + persistence from the result

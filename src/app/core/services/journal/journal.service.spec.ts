@@ -1,5 +1,6 @@
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../dialog/dialog.service';
 import { SceneService } from '../scene/scene.service';
@@ -17,18 +18,29 @@ describe('Journal visit ownership', () => {
             emit: (name: string) => { for (const callback of [...(handlers.get(name) ?? [])]) callback(); },
         };
         const owner = { scene: { key: 'HubWorld' }, events };
-        const scenes = new BehaviorSubject(owner);
+        const scenes = signal(owner);
+        // Counts every re-read: a live scene observer re-reads on a change,
+        // a released one never does, so `observed()` is the subscription check.
+        let reads = 0;
+        const currentScene = computed(() => { reads++; return scenes(); });
+        const observed = (): boolean => {
+            const before = reads, was = scenes();
+            scenes.set({ ...owner, scene: { key: 'Probe' } }); TestBed.tick();
+            const seen = reads > before;
+            scenes.set(was); TestBed.tick();
+            return seen;
+        };
         const closed = new Subject<void>();
         const close = vi.fn(() => closed.next());
         const config = { restoreFocus: true };
         const open = vi.fn((_component: unknown, _config: unknown) => ({ closed, close, config }));
         TestBed.configureTestingModule({ providers: [
             ...(loader ? [{ provide: JOURNAL_DIALOG_LOADER, useValue: loader }] : []),
-            { provide: SceneService, useValue: { getCurrentScene: () => scenes.value, getSceneChanges: () => scenes } },
+            { provide: SceneService, useValue: { getCurrentScene: () => scenes(), currentScene } },
             { provide: DialogService, useValue: { open } },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
         ] });
-        return { journal: TestBed.inject(JournalService), scenes, owner, close, closed, open, config, handlers };
+        return { journal: TestBed.inject(JournalService), scenes, observed, owner, close, closed, open, config, handlers };
     }
 
     it('keeps one modal/promise and passes the requested chapter without changing scene', async () => {
@@ -37,7 +49,7 @@ describe('Journal visit ownership', () => {
         expect(h.journal.openJournal('battle')).toBe(opening);
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
         expect(h.open.mock.calls[0][1]).toMatchObject({ data: { section: 'multiplayer' }, autoFocus: '[data-journal-close]' });
-        expect(h.scenes.value).toBe(h.owner);
+        expect(h.scenes()).toBe(h.owner);
         h.closed.next(); await opening;
         const second = h.journal.openJournal('recruitment');
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(2));
@@ -48,20 +60,20 @@ describe('Journal visit ownership', () => {
     it('retires an import pending during handoff rather than opening on the next scene', async () => {
         const h = harness();
         const pending = h.journal.openJournal('battle');
-        h.scenes.next({ ...h.owner, scene: { key: 'HomeRoom' } });
+        h.scenes.set({ ...h.owner, scene: { key: 'HomeRoom' } });
         await pending;
         expect(h.open).not.toHaveBeenCalled();
-        expect(h.scenes.observed).toBe(false);
+        expect(h.observed()).toBe(false);
     });
 
     it('closes an owned modal once on handoff, settling and releasing its subscription', async () => {
         const h = harness(); const pending = h.journal.openJournal();
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
-        h.scenes.next({ ...h.owner, scene: { key: 'HomeRoom' } });
-        h.scenes.next({ ...h.owner, scene: { key: 'Plot' } });
+        h.scenes.set({ ...h.owner, scene: { key: 'HomeRoom' } }); TestBed.tick();
+        h.scenes.set({ ...h.owner, scene: { key: 'Plot' } }); TestBed.tick();
         await pending;
         expect(h.close).toHaveBeenCalledTimes(1);
-        expect(h.scenes.observed).toBe(false);
+        expect(h.observed()).toBe(false);
     });
 
 
@@ -73,7 +85,7 @@ describe('Journal visit ownership', () => {
         const h = harness(loader);
         const retired = h.journal.openJournal('battle');
         h.owner.events.emit('shutdown');
-        h.scenes.next(h.owner);
+        h.scenes.set(h.owner);
         const fresh = h.journal.openJournal('multiplayer');
         expect(fresh).not.toBe(retired);
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
@@ -81,7 +93,7 @@ describe('Journal visit ownership', () => {
         expect(h.open).toHaveBeenCalledTimes(1);
         expect(h.open.mock.calls[0][1]).toMatchObject({ data: { section: 'multiplayer' } });
         h.closed.next(); await fresh;
-        expect(h.scenes.observed).toBe(false);
+        expect(h.observed()).toBe(false);
         expect([...h.handlers.values()].every(set => set.size === 0)).toBe(true);
     });
 
@@ -91,7 +103,7 @@ describe('Journal visit ownership', () => {
         h.owner.events.emit(event); await pending;
         expect(h.close).toHaveBeenCalledTimes(1);
         expect(h.config.restoreFocus).toBe(false);
-        expect(h.scenes.observed).toBe(false);
+        expect(h.observed()).toBe(false);
     });
 
     it('preserves a primary chunk rejection, releases ownership and admits a later valid request', async () => {
@@ -100,7 +112,7 @@ describe('Journal visit ownership', () => {
         const h = harness(vi.fn().mockRejectedValueOnce(original).mockResolvedValue(module));
         await expect(h.journal.openJournal()).rejects.toBe(original);
         expect(h.open).not.toHaveBeenCalled();
-        expect(h.scenes.observed).toBe(false);
+        expect(h.observed()).toBe(false);
         const retry = h.journal.openJournal('battle');
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
         h.closed.next(); await retry;
@@ -110,7 +122,7 @@ describe('Journal visit ownership', () => {
         const h = harness(); const pending = h.journal.openJournal();
         await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
         h.close(); await pending;
-        expect(h.scenes.observed).toBe(false);
+        expect(h.observed()).toBe(false);
         expect(h.open).toHaveBeenCalledTimes(1);
     });
 });

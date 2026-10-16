@@ -11,8 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { map } from 'rxjs/operators';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import {
     LibGameMenuComponent,
@@ -1233,10 +1232,7 @@ export class ChatWidgetComponent {
     private dragOffset: ChatPanelPosition = { x: 0, y: 0 };
 
     /** Current Phaser scene key — the pill is world-scenes-only (WORLD_SCENES). */
-    private readonly sceneKey = toSignal(
-        this.scenes.getSceneChanges().pipe(map(scene => scene?.scene.key ?? null)),
-        { initialValue: null },
-    );
+    private readonly sceneKey = computed(() => this.scenes.currentScene()?.scene.key ?? null);
 
     /**
      * The widget is up in any world scene, party or not (doc 23 §1). Chat

@@ -3,7 +3,6 @@ import {
     Component,
     DestroyRef,
     ElementRef,
-    HostListener,
     afterRenderEffect,
     computed,
     effect,
@@ -12,7 +11,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -203,6 +202,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
     imports: [PmdCursorListDirective, PmdCursorRowDirective, AutoScrollOverflowDirective],
     host: {
         '[class.open]': 'map.isOpen()',
+        '(document:keydown)': 'onKeydown($event)',
     },
     template: `
         @if (map.isOpen()) {
@@ -1039,7 +1039,7 @@ export class WorldMapOverlayComponent {
 
     // ─── the scene we are standing in ───
 
-    private readonly scene = toSignal(this.sceneService.getSceneChanges());
+    private readonly scene = this.sceneService.currentScene;
     private lastSceneKey = this.sceneService.getCurrentScene()?.scene?.key;
 
     // ─── nodes ───
@@ -1564,7 +1564,6 @@ export class WorldMapOverlayComponent {
      * and skipping a prevented event) from hearing Enter as "open the gate",
      * the moment the map is gone.
      */
-    @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.ownsInput()) return;
         const target = event.target as HTMLElement | null;

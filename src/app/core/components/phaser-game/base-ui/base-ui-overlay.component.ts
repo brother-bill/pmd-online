@@ -1,9 +1,8 @@
 import { TutorialSkipComponent } from '../../../../shared/components/overlays/tutorial-skip/tutorial-skip.component';
 import type { AfterViewInit, OnDestroy } from '@angular/core';
 import { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
-import { Subject, map } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { Subject } from 'rxjs';
 import { SceneService } from '../../../services/scene/scene.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { CommonModule } from '@angular/common';
@@ -48,13 +47,10 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
     // Expose Scenes to the template
     protected readonly Scenes = Scenes;
 
-    currentScene$ = inject(SceneService).getSceneChanges();
+    protected readonly currentScene = inject(SceneService).currentScene;
 
     /** The café scene is up — the trigger that first fetches its HUD and planning dock. */
-    protected readonly inCafe = toSignal(
-        this.currentScene$.pipe(map(scene => scene?.scene?.key === Scenes.Restaurant)),
-        { initialValue: false },
-    );
+    protected readonly inCafe = computed(() => this.currentScene()?.scene?.key === Scenes.Restaurant);
 
     private destroy$ = new Subject<void>();
     private resizeObserver!: ResizeObserver;

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
@@ -29,6 +29,9 @@ const PAD_OPEN = 'pmdPlanningOpen';
     selector: 'app-restaurant-planning-dock',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown)': 'onKeydown($event)',
+    },
     template: `
         @if (planning.active() && !open()) {
             <button type="button" class="pmd-button dock" (click)="openPanel()">
@@ -122,7 +125,6 @@ export class RestaurantPlanningDockComponent {
         return typeof value === 'string' ? value : key;
     }
 
-    @HostListener('document:keydown', ['$event'])
     onKeydown(event: KeyboardEvent): void {
         if (!this.planning.active() || this.ref || event.repeat) return;
         if (this.somethingElseUp() || acceptsTypedText(event.target)) return;
