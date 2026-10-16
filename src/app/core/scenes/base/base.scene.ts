@@ -6,6 +6,7 @@ import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
+import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
 import {
@@ -19,6 +20,8 @@ export class BaseScene extends Scene {
     protected readonly sceneService = inject(SceneService);
     protected readonly injectableService = inject(InjectableService);
     protected readonly logger = inject(LoggerService);
+    /** Where a caught failure goes: `.catch(this.crashReports.reportRejection('<where>'))`. */
+    protected readonly crashReports = inject(CrashReportService);
 
     /** EventBus subscriptions this scene made via onBus (auto-cleaned). */
     private busSubscriptions: {

@@ -805,7 +805,7 @@ export class HubWorldScene extends DistrictScene {
                 master(standingLines[this.guildLineCursor++ % standingLines.length]),
             ]);
         } catch (error) {
-            console.error('[Story] guild induction failed', error);
+            this.crashReports.reportRejection('hub/guild-induction')(error);
         }
     }
 
@@ -1977,7 +1977,7 @@ export class HubWorldScene extends DistrictScene {
         try {
             await this.homeDeeds.healGrantedPlot();
         } catch (error) {
-            console.error('[Hub] plot-grant backfill failed', error);
+            this.crashReports.reportRejection('hub/plot-grant-backfill')(error);
         }
         if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
@@ -1990,7 +1990,7 @@ export class HubWorldScene extends DistrictScene {
                 console.warn('[Hub] refunded a home deed that was never delivered');
             }
         } catch (error) {
-            console.error('[Hub] deed purchase recovery failed', error);
+            this.crashReports.reportRejection('hub/deed-purchase-recovery')(error);
         }
         if (!alive()) return;
         // `resolveFrozenRun` first waits out a reload's rejoin, which may take
@@ -1998,7 +1998,7 @@ export class HubWorldScene extends DistrictScene {
         try {
             await this.resolveFrozenRun();
         } catch (error) {
-            console.error('[Hub] frozen-run resolution failed', error);
+            this.crashReports.reportRejection('hub/frozen-run')(error);
         }
         // Resuming an expedition (or following a party run) leaves the hub —
         // story beats wait for the next visit
@@ -2014,7 +2014,7 @@ export class HubWorldScene extends DistrictScene {
             const received = await this.rescueThanks.receivePending();
             if (received.length > 0 && alive()) await this.rescueThanks.announce(received);
         } catch (error) {
-            console.error('[Hub] rescue thank-you delivery failed', error);
+            this.crashReports.reportRejection('hub/rescue-thanks-delivery')(error);
         }
         if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
@@ -2027,7 +2027,7 @@ export class HubWorldScene extends DistrictScene {
         try {
             await this.grants.drain({ interactive: true });
         } catch (error) {
-            console.error('[Hub] owed-grant delivery failed', error);
+            this.crashReports.reportRejection('hub/owed-grants')(error);
         }
         if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
@@ -2058,7 +2058,7 @@ export class HubWorldScene extends DistrictScene {
                 () => (this.dialogBusy = false),
             );
         } catch (error) {
-            console.error('[Hub] team-name prompt failed', error);
+            this.crashReports.reportRejection('hub/team-name-prompt')(error);
         }
     }
 
@@ -2212,7 +2212,7 @@ export class HubWorldScene extends DistrictScene {
                 // director never hands it to the square.
             }
         } catch (error) {
-            console.error('[Story] cutscene failed', error);
+            this.crashReports.reportRejection('hub/story-cutscene')(error);
         }
         return null;
     }
@@ -2535,7 +2535,7 @@ export class HubWorldScene extends DistrictScene {
                     try {
                         await this.rescueThanks.offer(result.state.rescueJobId, answered.rescueJob?.claimedByName ?? null);
                     } catch (error) {
-                        console.error('[Hub] rescue thank-you failed', error);
+                        this.crashReports.reportRejection('hub/rescue-thanks-offer')(error);
                     }
                     if (!alive()) return;
                 }
@@ -2578,7 +2578,7 @@ export class HubWorldScene extends DistrictScene {
         try {
             await follow;
         } catch (error) {
-            console.error('[Hub] rejoin follow failed', error);
+            this.crashReports.reportRejection('hub/rejoin-follow')(error);
         } finally {
             if (this.rejoinFollow === follow) this.rejoinFollow = null;
         }

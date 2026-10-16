@@ -1723,7 +1723,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.leaderRefreshQueued = true;
         if (this.leaderRefresh) return this.leaderRefresh;
         const refresh = this.drainLeaderRefreshes()
-            .catch(error => console.error('[District] leader sprite refresh failed', error))
+            .catch(this.crashReports.reportRejection('district/leader-sprite-refresh'))
             .finally(() => {
                 if (this.leaderRefresh === refresh) this.leaderRefresh = undefined;
                 if (this.leaderRefreshQueued && this.scene.isActive()) {

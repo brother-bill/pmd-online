@@ -15,6 +15,7 @@ import { BaseScene } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { LoggerService } from '../../services/logger/logger.service';
+import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { AppEvents, EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
 
@@ -59,6 +60,7 @@ function createScene(): TestScene {
             { provide: SceneService, useValue: { setCurrentScene: () => {} } },
             { provide: InjectableService, useValue: {} },
             { provide: LoggerService, useValue: { info: () => {} } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
         ],
     });
     const scene = runInInjectionContext(injector, () => new TestScene());

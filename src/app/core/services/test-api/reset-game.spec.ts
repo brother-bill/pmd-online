@@ -15,6 +15,7 @@ import { HubWorldScene } from '../../scenes/hub-world/hub-world.scene';
 import { DistrictLightingVisit } from '../../scenes/district/district-lighting';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 function deferred() {
     let resolve!: () => void;
@@ -42,6 +43,7 @@ function setup() {
     const order: string[] = [];
     const render = vi.fn();
     const loop = { callback: render, sleep: vi.fn(() => order.push('sleep')), wake: vi.fn(() => order.push('wake')) };
+    const crashReports = fakeCrashReports();
     const hub = Object.create(HubWorldScene.prototype) as HubWorldScene;
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
@@ -63,6 +65,7 @@ function setup() {
         resolveFrozenRun: vi.fn(async () => {}),
         grants: { drain: vi.fn(async () => {}) },
         maybePlayStoryCutscenes: vi.fn(async () => null), maybeAskTeamName: vi.fn(async () => {}),
+        crashReports,
     });
     let current: unknown = hub;
     let closeBatch: (() => void) | undefined;

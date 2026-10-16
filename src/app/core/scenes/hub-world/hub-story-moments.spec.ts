@@ -18,6 +18,7 @@ import { playTutorialPlea, type TutorialPleaContext } from './tutorial-plea-cuts
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../testing/fake-story-director';
+import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 /**
  * The square's two story moments (doc 35 §2.1): `hub-enter`, raised where the
@@ -72,8 +73,10 @@ function makeScene(
         grantPlot: vi.fn(async () => undefined),
         openPlotRoad: vi.fn(),
     };
+    const crashReports = fakeCrashReports();
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         hubVisitId: 0,
+        crashReports,
         db: database.service,
         auth: { get accountVersion() { return ownership.account; }, isSignedIn: () => false },
         player: { sprite: { x: 200, y: 100 } },
@@ -118,6 +121,7 @@ function makeScene(
         sayStory: vi.fn(async (lines: string[]) => void said.push(...lines)),
         openSimpleDialog: stubs.openSimpleDialog,
         homeDeeds: { grantPlot: stubs.grantPlot, grantTutorialPlot: vi.fn(async () => undefined) },
+        featureGates: { refresh: vi.fn(async () => undefined) },
         openPlotRoad: stubs.openPlotRoad,
         guildLineCursor: 0,
         transitionTo: vi.fn(async () => undefined),
@@ -125,7 +129,7 @@ function makeScene(
             BODIES.map(name => [name, vi.fn(async () => void bodies.push(name))]),
         ),
     }) as HubWorldScene;
-    return { scene, director, flags, marked, bodies, said, stubs, ownership };
+    return { scene, director, flags, marked, bodies, said, stubs, ownership, crashReports };
 }
 
 const call = (scene: HubWorldScene, method: string, ...args: unknown[]) =>
@@ -256,11 +260,13 @@ describe('HubWorldScene station moment — the Guildmaster desk', () => {
     });
 
     it('plays the induction through the director once A1-3 has played', async () => {
-        const { scene, director, marked, bodies } = makeScene({
+        const { scene, director, marked, bodies, crashReports } = makeScene({
             held: ['act1.awakening', 'act1.tutorial', 'act1.alakazam-sighting'],
         });
 
         await openGuild(scene);
+
+        expect(crashReports.reported).toEqual([]);
 
         expect(bodies).toEqual(['playGuildInduction']);
         expect(director.playedIds()).toEqual(['act1.guild-induction']);
@@ -383,7 +389,7 @@ describe('tutorial rescue hub flow', () => {
 
     it('records only after the final handout closes and retries aborted or failed playback', async () => {
         for (const interrupted of ['departed', 'failure', 'aborted'] as const) {
-            const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
+            const { scene, director, crashReports } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
             let release!: () => void;
             const pending = new Promise<void>(resolve => { release = resolve; });
             const entered = vi.fn();
@@ -393,20 +399,18 @@ describe('tutorial rescue hub flow', () => {
                 if (interrupted === 'failure') throw new Error('presentation interrupted');
                 return interrupted !== 'aborted';
             });
-            const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-            try {
-                const playing = enterSquare(scene);
-                await vi.waitFor(() => expect(entered).toHaveBeenCalledOnce());
-                expect(director.played).not.toHaveBeenCalled();
-                if (interrupted === 'departed') scene['hubVisitId']++;
-                release();
-                expect(await playing).toBeNull();
-                expect(director.played).not.toHaveBeenCalled();
-                expect(await enterSquare(scene)).toBe('act1.tutorial');
-                expect(director.playedIds()).toEqual(['act1.tutorial']);
-                expect(await enterSquare(scene)).toBeNull();
-                expect(scene['save'].claimStoryReward).toHaveBeenCalledTimes(2);
-            } finally { error.mockRestore(); }
+            const playing = enterSquare(scene);
+            await vi.waitFor(() => expect(entered).toHaveBeenCalledOnce());
+            expect(director.played).not.toHaveBeenCalled();
+            if (interrupted === 'departed') scene['hubVisitId']++;
+            release();
+            expect(await playing).toBeNull();
+            expect(director.played).not.toHaveBeenCalled();
+            expect(await enterSquare(scene)).toBe('act1.tutorial');
+            expect(director.playedIds()).toEqual(['act1.tutorial']);
+            expect(await enterSquare(scene)).toBeNull();
+            expect(scene['save'].claimStoryReward).toHaveBeenCalledTimes(2);
+            expect(crashReports.wheres()).toEqual(interrupted === 'failure' ? ['hub/story-cutscene'] : []);
         }
     });
 
@@ -452,15 +456,15 @@ describe('tutorial rescue hub flow', () => {
     });
 
     it('retries an interrupted payment instead of marking an unpaid rescue complete', async () => {
-        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
+        const { scene, director, crashReports } = makeScene({ held: ['act1.awakening', 'home.arrival'], flags: ['tutorial-child-found'] });
         vi.mocked(scene['save'].claimStoryReward).mockRejectedValueOnce(new Error('storage interrupted'));
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        try {
-            expect(await enterSquare(scene)).toBeNull();
-            expect(director.played).not.toHaveBeenCalled();
-            await enterSquare(scene);
-            expect(scene['save'].claimStoryReward).toHaveBeenCalledTimes(2);
-        } finally { error.mockRestore(); }
+        expect(await enterSquare(scene)).toBeNull();
+        expect(director.played).not.toHaveBeenCalled();
+        await enterSquare(scene);
+        expect(scene['save'].claimStoryReward).toHaveBeenCalledTimes(2);
+        expect(crashReports.reported).toEqual([
+            { where: 'hub/story-cutscene', error: expect.objectContaining({ message: 'storage interrupted' }) },
+        ]);
     });
     it('real storage and paid presentation failures recover every reward exactly once', async () => {
         const fake = fakeDatabaseService({ profile: [{ id: 'main', teamName: 'Team', money: 7, rankPoints: 0, storyFlags: { 'tutorial-child-found': true }, updatedAt: '' }] });
@@ -469,29 +473,30 @@ describe('tutorial rescue hub flow', () => {
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: DialogService, useValue: { open: () => ({ closed: of(undefined) }) } },
         ] });
-        const { scene, director } = makeScene({ held: ['act1.awakening', 'home.arrival'] });
+        const { scene, director, crashReports } = makeScene({ held: ['act1.awakening', 'home.arrival'] });
         Object.assign(scene, { save: TestBed.inject(SaveService), grants: TestBed.inject(ItemGrantService) });
         const claim = vi.spyOn(scene['save'], 'claimStoryReward');
         vi.spyOn(fake.collections.pmdPendingGrants, 'insert').mockRejectedValueOnce(new Error('disk unavailable'));
-        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        try {
-            expect(await enterSquare(scene)).toBeNull();
-            expect(director.played).not.toHaveBeenCalled();
-            expect(claim).not.toHaveBeenCalled();
-            expect(await scene['save'].getProfile()).toMatchObject({ money: 7, rankPoints: 0 });
-            vi.mocked(scene['playTutorialThanks']).mockRejectedValueOnce(new Error('handout interrupted'));
-            expect(await enterSquare(scene)).toBeNull();
-            expect(director.played).not.toHaveBeenCalled();
-            expect(await enterSquare(scene)).toBe('act1.tutorial');
-            expect(await scene['save'].getProfile()).toMatchObject({ money: 7 + TUTORIAL_REWARD.money, rankPoints: TUTORIAL_REWARD.rp });
-            const held = [...await scene['save'].getBag(), ...await scene['save'].getStorage()];
-            for (const reward of TUTORIAL_REWARD.materials) {
-                expect(held.filter(row => row.itemId === reward.itemId).reduce((sum, row) => sum + row.qty, 0)).toBe(reward.qty);
-            }
-            await enterSquare(scene);
-            expect(claim).toHaveBeenCalledTimes(2);
-            expect(director.playedIds()).toEqual(['act1.tutorial']);
-        } finally { error.mockRestore(); }
+        expect(await enterSquare(scene)).toBeNull();
+        expect(director.played).not.toHaveBeenCalled();
+        expect(claim).not.toHaveBeenCalled();
+        expect(await scene['save'].getProfile()).toMatchObject({ money: 7, rankPoints: 0 });
+        vi.mocked(scene['playTutorialThanks']).mockRejectedValueOnce(new Error('handout interrupted'));
+        expect(await enterSquare(scene)).toBeNull();
+        expect(director.played).not.toHaveBeenCalled();
+        expect(await enterSquare(scene)).toBe('act1.tutorial');
+        expect(await scene['save'].getProfile()).toMatchObject({ money: 7 + TUTORIAL_REWARD.money, rankPoints: TUTORIAL_REWARD.rp });
+        const held = [...await scene['save'].getBag(), ...await scene['save'].getStorage()];
+        for (const reward of TUTORIAL_REWARD.materials) {
+            expect(held.filter(row => row.itemId === reward.itemId).reduce((sum, row) => sum + row.qty, 0)).toBe(reward.qty);
+        }
+        await enterSquare(scene);
+        expect(claim).toHaveBeenCalledTimes(2);
+        expect(director.playedIds()).toEqual(['act1.tutorial']);
+        expect(crashReports.reported.map(report => [report.where, (report.error as Error).message])).toEqual([
+            ['hub/story-cutscene', 'disk unavailable'],
+            ['hub/story-cutscene', 'handout interrupted'],
+        ]);
     });
     it('does not launch or record from an outgoing visit after deferred plea or grant work', async () => {
         for (const returning of [false, true]) {
@@ -613,21 +618,21 @@ describe('tutorial first-visit seam ownership', () => {
         expect(scene.transitionTo).not.toHaveBeenCalled();
     });
     it('leaves a failed plot handoff retryable with the original paid reward receipt', async () => {
-        const { scene, director } = makeScene({ held: ['act1.awakening'], flags: ['tutorial-child-found'] });
+        const { scene, director, crashReports } = makeScene({ held: ['act1.awakening'], flags: ['tutorial-child-found'] });
         const claimed: boolean[] = [];
         const actualClaim = vi.mocked(scene['save'].claimStoryReward).getMockImplementation()!;
         vi.spyOn(scene['save'], 'claimStoryReward').mockImplementation(async (...args) => { const result = await actualClaim(...args); claimed.push(result.claimed); return result; });
         vi.mocked(scene['homeDeeds'].grantTutorialPlot).mockRejectedValueOnce(new Error('plot unavailable'));
-        const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        try {
-            expect(await enterSquare(scene)).toBeNull();
-            expect(director.played).not.toHaveBeenCalled();
-            expect(scene.transitionTo).not.toHaveBeenCalled();
-            expect(await enterSquare(scene)).toBe('act1.tutorial');
-            expect(claimed).toEqual([true, false]);
-            expect(director.playedIds()).toEqual(['act1.tutorial']);
-            expect(scene.transitionTo).toHaveBeenCalledOnce();
-        } finally { log.mockRestore(); }
+        expect(await enterSquare(scene)).toBeNull();
+        expect(director.played).not.toHaveBeenCalled();
+        expect(scene.transitionTo).not.toHaveBeenCalled();
+        expect(await enterSquare(scene)).toBe('act1.tutorial');
+        expect(claimed).toEqual([true, false]);
+        expect(director.playedIds()).toEqual(['act1.tutorial']);
+        expect(scene.transitionTo).toHaveBeenCalledOnce();
+        expect(crashReports.reported).toEqual([
+            { where: 'hub/story-cutscene', error: expect.objectContaining({ message: 'plot unavailable' }) },
+        ]);
     });
 });
 

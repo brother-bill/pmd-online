@@ -23,6 +23,7 @@ import type {
     ChatterState,
     HubCastId,
 } from '../../../shared/config/hub-chatter';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /** One resolved line of an exchange, ready to float over its speaker. */
 export interface ChatterLine {
@@ -67,6 +68,7 @@ export class HubChatterService {
     private readonly storyState = inject(StoryStateService);
     private readonly trans = inject(TranslationService);
     private readonly serverClock = inject(ServerClock);
+    private readonly crashReports = inject(CrashReportService);
 
     /** Snapshot minus presence, rebuilt per hub entry; null = say nothing. */
     private snapshot: ChatterConditions | null = null;
@@ -105,7 +107,8 @@ export class HubChatterService {
             this.snapshot = read.conditions;
             return true;
         } catch (error) {
-            console.error('[HubChatter] snapshot failed — the square stays quiet', error);
+            // The square stays quiet.
+            this.crashReports.reportRejection('hub-chatter/snapshot')(error);
             this.snapshot = null;
             return false;
         }
@@ -124,7 +127,8 @@ export class HubChatterService {
         try {
             return (await this.read(dayKey)).conditions;
         } catch (error) {
-            console.error('[HubChatter] conditions unreadable — only ungated lines', error);
+            // Only ungated lines.
+            this.crashReports.reportRejection('hub-chatter/conditions')(error);
             return null;
         }
     }

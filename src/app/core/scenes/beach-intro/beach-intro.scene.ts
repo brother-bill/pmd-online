@@ -227,14 +227,14 @@ export class BeachIntroScene extends BaseScene {
                 try {
                     await this.stageIntro(new StoryScript(this.trans, cast.original), alive, terminal, narrative);
                 } catch (error) {
-                    if (alive()) console.error('[Story] beach intro failed', error);
+                    if (alive()) this.crashReports.reportRejection('beach-intro/stage')(error);
                 }
                 await terminal.wait();
                 if (!alive() || !terminal.claimNormal()) return;
                 await this.db.withSaveMutation(generation, alive, owned => this.storyDirector.played(owed, owned));
             }
         } catch (error) {
-            if (alive()) console.error('[Story] beach intro could not start', error);
+            if (alive()) this.crashReports.reportRejection('beach-intro/start')(error);
         } finally {
             narrative.retire();
             if (this.narrative === narrative) this.narrative = undefined;
