@@ -178,7 +178,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `__pmdTestApi.dungeonState()` or a bag/run-state store, or measured a CSS
   number `ui-scale.config.spec.ts` already derives, became a unit spec, and
   the PR body maps each deleted assertion to where it lives now. It had
-  grown back to 103 tests in 56 files by 2026-10-16, counting each loop's
+  grown back to 102 tests in 56 files by 2026-10-16, counting each loop's
   iterations. Before adding one, ask whether the thing
   asserted is the engine's (unit spec, the same seed) or the seam's (real
   input through Phaser's window listeners, a real reload, real layout, a
@@ -202,7 +202,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     the suite still running. The budget is a third of that limit, and the
     same job also builds the app and installs the browser. hub-eu-1 grants 2 CPUs and
     `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
-    two, so one worker is what CI runs.
+    two, so one worker is what CI runs. The measured total after the
+    #2601 trims (through pmd-online #1015) is pending the next release
+    build-sites run; its step-summary table is the number to quote here.
   - **How to measure it.** In CI, `e2e/reporters/suite-budget.ts` does it.
     It prints one live `::warning title=pmd-online e2e budget::` the moment
     the run passes 20 minutes (live because a killed job never reaches
