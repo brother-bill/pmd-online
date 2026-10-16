@@ -6,6 +6,12 @@ _Status: **architecture only** (fleet job 3411, 2026-10-15, child of #2259 /
 serialized child lanes (§9). No code, entity, migration, key or deployment is
 part of this document._
 
+_Amended by fleet job 3442 (2026-10-16): §10 pins the exact wire contract and
+re-serializes the lanes more narrowly. **Where §10 and §5.2 / §6 / §9
+disagree, §10 wins.** It was re-read against pmd-online `61f3e23a1`,
+api-time `feca4bc` and `libs/pmd-contracts` at the same superproject commit,
+and §1 still holds line for line._
+
 Read with doc 28 §5 (the attestation), doc 25 §4.3–§4.5 (the lobby, and the
 honesty about cheating) and doc 39 §2.11 (reliable lobby delivery).
 
@@ -158,6 +164,9 @@ not hold `K`).
 
 ### 5.2 New `SparLobbyMessage` variants
 
+> Superseded in part by §10.2. The `nonce` and `sealReq` kinds are dropped,
+> and `seal` gains a withdrawal form.
+
 These ride the existing reliable `sparLobby` link, gated by §5.1:
 
 | `k` | Sender → receiver | Body | Purpose |
@@ -274,6 +283,9 @@ attestation, so the signed mirror follows the synced one.
 
 ## §9 Serialized child lanes
 
+> Re-serialized by §10.6. The list below is the original split, kept for the
+> record.
+
 Each lane ships, goes green and merges before the next starts. Paths are the
 narrowest known today.
 
@@ -322,3 +334,317 @@ narrowest known today.
    match the declarations.
 
 The operator prerequisite (§3, public/private key) is outside every lane.
+
+---
+
+## §10 Wire contract and narrower lanes (fleet job 3442, 2026-10-16)
+
+This is still architecture. It pins every byte the lanes will put on the wire,
+so lane 4 is a transcription and not a design. It also removes two message
+kinds §5.2 did not need.
+
+### 10.1 What was re-read, and what it changed
+
+- `seatAttested()` still returns `true` (`dojo-session.service.ts:202`).
+  `blockReason()` still maps a false to `'unattested'` (:285).
+- `start()` still spends and then returns on a failed `betting.lock` without
+  refunding (:310–314). `leftParty()` still nulls `inFlight` without refunding.
+- api-time `feca4bc` has only `GET registry/attestation`
+  (`pmd.controller.ts:323`). There is no holder key anywhere, and
+  `mirrorOf()` lives only in `registry-mirror.ts`.
+- `AttestationPayloadSchema` has no `holder`. `PMD_REGISTRY_PUBLIC_KEY` is
+  still `''`.
+- `RegistryService.checkPeerAttestation` (#912) verifies the server's
+  signature over a peer's bytes. It deliberately does not check the account
+  (`checkAttestation` does that for our own account only), and it still has no
+  caller.
+- **The fighter a seat fields is the save leader.** `startSparring` builds the
+  run from the party that is present, and `DungeonScene` builds the local
+  fighter from `getLeader()` (`dungeon.scene.ts:1014`). So "the selected Pokémon" in this doc means
+  **the save leader when the seal is made**. A leader swap is a selection
+  change.
+- The lobby decoders live in `spar-lobby-link.ts`, not in
+  `party-session.service.ts`. Their field validators go in `parse.ts`. Party
+  session's only part is therefore the presence field (§10.2a).
+- `PartySessionService.connectionEpoch()` already exists. It bumps whenever
+  we leave the room, and on teardown. It is the `roomEpoch` in §6's token, and
+  no new API is needed. A peer's departure does not bump it, which is why
+  `onPeerLeft` drops that peer's record itself.
+
+### 10.2 The messages
+
+**(a) Presence: `dsv: 1`.** This is one optional entry in `PRESENCE_OPTIONAL`
+(`int 1..1`), set on `localStatus` by every build that implements this
+section.
+
+- It is a **capability** ("I speak §10"), not eligibility. It is advertised
+  whether or not we hold a seal.
+- A peer whose last parsed presence lacks `dsv` is *legacy*. This is separate
+  from `SparLobbyLinks.isLegacy`, which is about stamps.
+
+**(b) `seats` gains `n`.** The host's existing seat-list message carries the
+lobby nonce:
+
+```
+{ k: 'seats', seats: string[], n?: string /* base64, 16 random bytes */, ep, seq }
+```
+
+- **Replaces §5.2's `nonce` kind.** A nonce is minted inside every
+  `publishSeats()` call, and only there. That covers a seat change, a stand-up,
+  host migration (the new host republishes) and the fresh-host handover.
+  `decideSeat`'s refusal branch, which re-sends the unchanged list to one
+  requester, re-sends the **current** `n`, not a new one.
+- **§6's `seatsRev` collapses into `n`.** One seat list means one nonce, so the
+  token loses a field.
+- `seats` is already in `SUPERSEDED`, so a resend never carries a stale nonce.
+- A legacy decoder reads only `seats`, so it ignores `n`. A legacy *host*
+  never sends `n`, so no seat in its lobby can seal, and every dsv client shows
+  `blocked-unattested`. That fails closed and breaks nobody's lobby.
+- `decodeSparLobby` parses `n` with `parseSparNonce` (base64, exactly 24
+  chars, decodes to 16 bytes). A malformed `n` drops the **whole** message,
+  exactly like a malformed seat list.
+
+**(c) `seal`.** A seated peer sends this to every **dsv** peer. It is the only
+new kind on `sparLobby` besides `refuse`.
+
+```
+{ k: 'seal', seal: null | {
+    n:      string,              // the nonce this proof is over
+    attRef: string,              // sha256 hex of the attestation payload BYTES (64 chars)
+    att?:   { payload: string, sig: string },   // see "carrying att" below
+    decl:   { pokemonId, species, dexNo, shiny, mirror: RegisterMirror },
+    proof:  string               // base64 Ed25519 signature by holder.key (88 chars)
+  }, ep, seq }
+```
+
+- `seal: null` is a **withdrawal**: "I no longer stand behind my last seal".
+  It is sent on self-refusal (§10.5), on standing up, and when our attestation
+  expires. It replaces §5.2's implicit "stop sending". Without it, a receiver
+  keeps a seal for a leader we have since swapped out, and lane 6 would build
+  the old fighter.
+- Both forms go in `SUPERSEDED` under the one supersede kind `'seal'`, so
+  only our newest statement is ever in flight.
+- **Carrying `att`.** A seal includes `att` to a receiver **until a seal that
+  carried that `attRef` has been ACKED on the current link epoch**. It is not
+  enough that one was *sent*. `supersede` rewrites an unacked entry in place,
+  so "sent once, then `attRef` only" can lose the bytes when the first seal is
+  superseded before its ack. A link give-up (new epoch) resets this.
+- **§5.2's `sealReq` is dropped.** A receiver keeps the bytes for
+  (`from`, `attRef`) for as long as that peer is in the room. A reload is a
+  new Trystero id, so the sender's link to it is new and `att` rides again.
+  Nothing is left to request.
+
+**(d) `refuse`.** A seat sends this to the opener, and only to a **dsv**
+opener:
+
+```
+{ k: 'refuse', seed: number, reason: 'unattested' | 'stale' }
+```
+
+- `'stale'` means the start's `n` or `seals` (below) do not match the
+  receiver's book. `'unattested'` means some seat has no verified seal at
+  receipt.
+- The `reason` is a diagnostic. It is never shown verbatim, and the opener
+  shows its own keyed line.
+- The link still **acks** the frame. Acks are transport, and a refusal is an
+  answer.
+
+**(e) The start payload gains `n` and `seals`.** `DojoStartPayload` in
+`protocol.ts`:
+
+```
+{ bettingPoolId?, seed, ruleset, seats, n?: string, seals?: Record<peerId, declDigest> }
+```
+
+- A legacy receiver's `receiveStart` rebuilds the payload from the four
+  fields it knows, so it ignores both new ones.
+- A dsv receiver requires both, and requires `n` to equal its current nonce
+  and every seat's `declDigest` to equal its own book's entry for that seat.
+  If not, it does not enter the arena and sends `refuse` with `'stale'`.
+
+**Parser bounds** (`parse.ts`, one function each: `parseSparNonce`,
+`parseSparSeal`, `parseSparRefuse`; `decodeSparLobby` calls them):
+
+| Field | Bound |
+|---|---|
+| `attRef` | `/^[0-9a-f]{64}$/` |
+| `proof` | base64 that decodes to exactly 64 bytes |
+| `att.sig` | base64 that decodes to exactly 64 bytes |
+| `att.payload` | ≤ `MAX_SEAL_ATTESTATION_B64` = `4 * ceil((1024 + BALANCE.rosterCap * MAX_ATTESTED_ROW_JSON) / 3)` |
+| `MAX_ATTESTED_ROW_JSON` | measured, not guessed: a spec builds a row with every field at its schema maximum and asserts its canonical JSON fits |
+| `decl.mirror` | `RegisterMirrorSchema` (contracts) |
+| `decl.pokemonId` / `.species` | `parse.ts`'s existing `id()` |
+| `decl.dexNo` | int 0..1025 |
+| `decl.shiny` | boolean |
+| `seals` | at most `MAX_WIRE_SEATS` entries; each value 64-hex |
+
+An unknown `k` still decodes to null. That is why (c) and (d) go only to dsv
+peers: §1's 20-second stall stays unreachable.
+
+### 10.3 Canonical bytes
+
+All three use contracts' `canonicalJson` / `canonicalHash` (SHA-256, lowercase
+hex).
+
+```
+attRef     = hex(sha256(base64decode(att.payload)))          // the signed bytes, not a re-serialisation
+declDigest = canonicalHash(decl)                              // decl exactly as sent
+proofBytes = utf8(canonicalJson({ ctx: 'pmd-dojo-seat/1', peer, n, att: attRef, decl: declDigest }))
+proof      = Ed25519.sign(devicePrivateKey, proofBytes)
+```
+
+- `peer` is the **sender's** own `session.selfId`.
+- **Where it lives.** The seat proof moves out of lane 1 into pmd-online
+  (`shared/lib/multiplayer/dojo-seal.ts`). The server never sees a seat proof,
+  so contracts needs only `holder` and `mirrorOf`. That shrinks the
+  cross-repo lane.
+- **`declDigest`** is what `seals` in the start payload names. One digest
+  stands for the exact Pokémon, its identity and its whole mirror.
+
+### 10.4 Account → device → peer, stated exactly
+
+| Link | Who vouches | With what |
+|---|---|---|
+| account U ↔ device key K | api-time | `holder.key` inside the server-signed payload; U was JWT-authenticated at `issuedAt` |
+| K ↔ peer label P, lobby nonce N, Pokémon D | the holder of K | `proof` over `{ peer: P, n: N, att, decl: digest(D) }` |
+| P ↔ the connection a frame arrived on | Trystero | `context.peerId`; the receiver requires `proof.peer === from` |
+| D ↔ the signed row | api-time | row `id/species/dexNo/shiny` equal; `mirrorHash === canonicalHash(D.mirror)`, non-null |
+
+Read together, a verified seal says exactly this: "the device that account U
+registered in the last 24 h is, in this lobby, the peer labelled P, and fields
+the row the server last synced as D."
+
+What a seal does **not** cover:
+
+- **P is a self-chosen label.** A Trystero peer id is generated by the joining
+  client and carried through signaling. It is not an identity. The binding
+  holds because only the holder of K can sign for the label P under the
+  current nonce. A relay ("sign this for my label") needs K's holder to
+  cooperate. That is account lending, and §3 already excludes it.
+- **One account, one seat.** This is §4 check 4: a second verified seal naming
+  the same `user` under another label is refused, which covers two tabs.
+- **The match itself.** A seal is not proof of fighting or winning, and damage
+  stays attacker-computed (§8).
+- **Revocation.** There is none inside the 24 h window.
+
+`checkPeerAttestation` stays the signature half. The holder, proof and row
+checks are new, in `dojo-seal.ts`. `checkAttestation`'s
+`payload.user === owner.userId` stays our **own** account check, and it never
+applies to a peer.
+
+### 10.5 Lifecycle, mapped onto today's hooks
+
+The token is `{ peerId, epoch: session.connectionEpoch(), n, declDigest }`.
+Each event maps to a hook that already exists:
+
+| Event | Hook in `DojoSessionService` | Effect |
+|---|---|---|
+| a peer leaves | `onPeerLeft` | drop its record and its cached `att` bytes |
+| a peer joins | `onPeerJoined` | nothing yet; presence (with `dsv`) has not arrived |
+| a peer's `dsv` first seen | new: a `computed` over `session.peers()` | if we are seated and sealed, send our seal (with `att`) to that peer |
+| a `seats` is adopted or published | `adoptSeats` / `publishSeats` | new `n`, so every record is void; if we are still seated, re-seal over the new `n` |
+| we stand up | `leaveSeat` | send `seal: null` |
+| a peer's `seal` arrives | `apply` | capture the token, verify asynchronously, write only if the token is still current |
+| a peer's `seal: null` arrives | `apply` | drop its record |
+| leave party, or `connectionEpoch` moves | `leftParty` | clear the book |
+| dispose | `dispose` | clear the book; resolved verifications see `disposed` and write nothing |
+| attestation expiry | one timer at the book's earliest `expiresAt` | drop that record; `seatAttested` also re-checks `expiresAt` on every read |
+
+**Our own seal.** The lane builds it from three sources:
+
+- `RegistryService`'s cached attestation, which must carry
+  `holder.key === ourDeviceKey`;
+- the device key;
+- the leader, **read from the save at that moment**.
+
+The self-check (§4) recomputes `mirrorOf(leader)` from the save. It does not
+reuse any cached `decl`, so a level, move, evolution, held item or leader swap
+made in a maze since the last seal is caught.
+
+We re-run the self-check:
+
+- on every re-seal;
+- in `start()`, before the spend (§10.5 start).
+
+A failed self-check:
+
+- sends `seal: null`;
+- drops our ready;
+- surfaces `blocked-unsynced` (fighter changed) or `blocked-seal-unavailable`
+  (no key, no attestation, signed out).
+
+**Ready is gated on the book (new, decided).**
+
+- A dsv client **will not set ready**, and drops ready it already holds, while
+  any seat lacks a verified seal.
+- Why: a legacy opener's `blockReason` still has always-true `seatAttested`,
+  but it does require every seat ready. So a legacy opener can no longer spend
+  a ticket on a match with a dsv seat in it.
+- The only window left is a seat change racing a Start press. The new `n`
+  voids every seal, dsv seats send `rdy: false`, and a start that slips in
+  first lands on a dsv seat that does not enter (below).
+
+**Start (the opener, dsv).**
+
+1. Run `blockReason()`, then the self-check, and confirm that every seat's
+   record matches the current token. Capture `{ epoch, n }` and the
+   `seals` map.
+2. `spendDojoTickets()`.
+3. **Re-check across the `await`.** The epoch, `n`, the seat list and every
+   seat's `declDigest` must be unchanged and unexpired. If not, refund through
+   the one compensation path.
+4. `betting.lock`. A null after a spend refunds through the same path.
+5. Send `start` with `n` and `seals`, and record `inFlight`.
+
+**The compensation path.** `abortStart` is widened. It also takes a "spent
+but nothing was sent" case, and in that case it refunds without broadcasting
+`abort`. `leftParty()` with `inFlight` set, or with a spend still awaiting,
+refunds.
+
+**Receiving a start (dsv seat).** The book is checked synchronously at
+receipt. No verification may still be pending: a pending record counts as not
+eligible.
+
+- **Eligible:** enter the arena.
+- **Not eligible, dsv opener:** send `refuse`. The opener runs `abortStart`
+  (void the pool, refund, write no result), exactly like an unacked seat.
+- **Not eligible, legacy opener:** do not enter, write no result, and send
+  nothing a legacy build cannot decode. The legacy opener's ticket is lost on
+  its own build. This is the one residual, it is reachable only through the
+  race above, and it ends when that peer updates.
+
+**What stays open, unchanged.** Solo mazes, the solo dojo, the roster,
+cooperative dungeons, menus and the offline save. None of them read the book.
+
+### 10.6 Serialized child lanes (replaces §9's split)
+
+| # | Lane | Repo | Needs | Paths |
+|---|---|---|---|---|
+| 0 | **Refund gaps** | pmd-online | nothing | `dojo-session.service.ts` (+spec): refund on a null `betting.lock` after a spend, and on `leftParty` with a start in flight. Seal-independent, so it can go first. |
+| 1 | **Contract** | `libs/pmd-contracts` *(outside pmd-online)* | — | optional `holder: { alg: 'Ed25519', key }` on `AttestationPayloadSchema`; `mirrorOf()` moved here with a golden vector; rebuild `dist`. No seat proof (§10.3). |
+| 2 | **Backend** | api-time *(outside pmd-online)* | 1 | `POST registry/attestation { holderKey }`, JWT plus the GET's throttle, keyed 400 on a key that will not import; GET unchanged; `mirrorOf` from contracts; no entity, no migration. Deploying it is an operator action. |
+| 3 | **Device key** | pmd-online `core/services/registry/` | 1 (2 for live) | IndexedDB store keyed by `userId`, non-extractable Ed25519, dropped on account change; fetch through POST; refuse a cached attestation whose `holder.key` is not ours. Specs: real WebCrypto, account swap, offline cache, cleared key store. |
+| 4a | **Seal, pure** | pmd-online | 1 | `dojo-seal.ts` (§10.3 bytes, the four checks, the token book); `parse.ts` (§10.2 parsers); `spar-lobby-link.ts` (`seats.n`, `seal`, `refuse`, the `att`-until-acked rule); `protocol.ts` (`n`, `seals`). Specs: copied attestation from a foreign peer, another owned row, a null `mirrorHash`, a wrong mirror, an expired one, a missing `holder`, two seats from one user, a stale token, every parser bound, and a legacy decoder that ignores `n`. |
+| 4b | **Seal, wired** | pmd-online | 3, 4a | presence `dsv`; `DojoSessionService` (book, `seatAttested`, §10.5 hooks, ready gating, two new `SparBlockReason`s); `spar-lobby.component.ts` (reason slot only); en/es/ja for §7's two new keys. Specs: departure, reseat, leader swap, evolution, mirror change, `connectionEpoch` bump, expiry, a late verification under a stale token, and a legacy peer failing closed. |
+| 5 | **Start freshness** | pmd-online | 0, 4b | §10.5 start steps 1–5; `refuse` handling; the dsv seat's checks on receipt. Specs per path, including a generation that moves across the spend `await`. |
+| 6 | **Frozen arena** | pmd-online | 5 | as §9 lane 6, keyed by `seals[peerId]`; `combat-replay.golden.spec.ts` identical. |
+| 7 | **Two-peer e2e** | pmd-online | 6 | as §9 lane 7, batched. |
+
+What changed from §9:
+
+- Lane 0 is new. It ships today's two refund bugs without waiting on keys.
+- The seat proof moved from lane 1 into 4a.
+- Lane 4 is split, so that the pure protocol and its parsers can merge and be
+  reviewed before any service touches them.
+
+### 10.7 Report: what pmd-online cannot do itself
+
+Lanes 1 and 2, plus the operator prerequisite in §3, are outside pmd-online
+and outside this job.
+
+- The current protocol **cannot** bind an account to a peer. `GET
+  registry/attestation` signs no holder, and a client cannot add one after
+  the fact. So lanes 3–7 have nothing to stand on until lanes 1 and 2 land.
+- Until the key pair is filled in, a shipped lane 4b refuses every PvP seat
+  with `blocked-seal-unavailable`. That is the intended state, not a
+  regression. Nothing in this section creates, reads or commits a key.
