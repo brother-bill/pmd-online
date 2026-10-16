@@ -1764,6 +1764,8 @@
                 "blocked-not-ready": "Esperando a que todos digan que están listos.",
                 "blocked-tickets": "No te quedan tiques. Gana un combate en los laberintos de entrenamiento para conseguir más.",
                 "blocked-unattested": "Chansey revisa su registro y niega con la cabeza. “Lo siento, solo los Pokémon registrados pueden combatir aquí. ¡Que los examinen primero!”",
+                "blocked-unsynced": "Chansey vuelve una página de su registro. “¡Vaya! Tu luchador ha cambiado desde la última vez que lo vio el Gremio. Deja que el Gremio lo vea de nuevo y vuelve a combatir.”",
+                "blocked-seal-unavailable": "Chansey cierra su registro con cuidado. “Para combatir con otros jugadores hace falta un equipo inscrito en el Gremio. ¡Los laberintos de entrenamiento siguen abiertos para ti!”",
                 "offline": "No hay señal, así que no se puede formar un grupo; todo lo demás sigue funcionando."
             },
             "rules": {

@@ -363,6 +363,25 @@ describe('dojo seal — the eligibility book (§6, §10.5)', () => {
         expect(s.book.sealOf('alice', LATER)).toBeNull();
     });
 
+    it('expire drops only the lapsed records, so the timer moves on to the next one', async () => {
+        const s = await scene();
+        const sooner = await s.registry.sign(payload(s.device.publicKey, s.rows, {
+            user: 7,
+            expiresAt: '2026-10-16T18:00:00Z',
+        }));
+        await s.admit('alice', await s.seal());
+        await s.admit('bob', await s.seal({ peer: 'bob', att: sooner }));
+        const soon = Date.parse('2026-10-16T18:00:00Z');
+        expect(s.book.earliestExpiry()).toBe(soon);
+        expect(s.book.expire(soon - 1)).toEqual([]);
+        const generation = s.book.generation;
+        expect(s.book.expire(soon)).toEqual(['bob']);
+        expect(s.book.generation).toBeGreaterThan(generation);
+        expect(s.book.statusOf('bob', soon)).toBe('none');
+        expect(s.book.isEligible('alice', soon)).toBe(true);
+        expect(s.book.earliestExpiry()).toBe(LATER);
+    });
+
     it('keeps a peer\'s bytes for a later attRef-only seal, until that peer leaves', async () => {
         const s = await scene();
         await s.admit('alice', await s.seal());

@@ -432,6 +432,20 @@ export class SealBook {
         return record?.state === 'verified' && this.isEligible(peerId, now) ? record.seat : null;
     }
 
+    /**
+     * The expiry timer fired: drop every verified record whose `expiresAt`
+     * has passed at `now`, so the next `earliestExpiry` is a later one.
+     * Returns whose went.
+     */
+    expire(now: number): string[] {
+        const lapsed: string[] = [];
+        for (const [peerId, record] of this.records) {
+            if (record.state === 'verified' && record.seat.expiresAt <= now) lapsed.push(peerId);
+        }
+        for (const peerId of lapsed) this.withdraw(peerId);
+        return lapsed;
+    }
+
     /** The earliest `expiresAt` on file — where lane 4b's one timer goes. */
     earliestExpiry(): number | null {
         let earliest: number | null = null;

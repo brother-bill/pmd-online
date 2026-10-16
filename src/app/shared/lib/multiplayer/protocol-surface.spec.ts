@@ -16,8 +16,8 @@ import { join } from 'node:path';
  *    name with floor kinds and carry different payloads, so the two lists
  *    are pinned separately, never merged.
  * 3. The presence payload carries its flat numeric flags — the `fs` pose
- *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) — with a
- *    0 default, and the public PeerPresence mirrors each as optional so an
+ *    (0/1/2), the `rc` raid claim and the `vf` register seal (0/1) with a
+ *    0 default, and the `dsv` seal capability at 1 — and the public PeerPresence mirrors each as optional so an
  *    older peer reads as "no". Presence is a fixed-shape record older peers
  *    must keep parsing; a rename here is a silent wire break.
  * 4. Party presence carries `wid`, the sender's world peer id (doc 50 §7.2),
@@ -148,10 +148,14 @@ const TRADE_KINDS = [
 ].sort();
 
 /**
- * Flat numeric presence fields pinned on the wire. `fs` is 0/1/2, the other
- * two 0/1 (see `PeerPresence`). Add a new flag HERE when it is added there.
+ * Flat numeric presence fields pinned on the wire, with the default the
+ * local status template carries. `fs` is 0/1/2, `rc` and `vf` 0/1, and `dsv`
+ * (doc 62 §10.2a) is the seal capability, always 1 on a build that has it
+ * (see `PeerPresence`). Add a new flag HERE when it is added there.
  */
-const PRESENCE_FLAGS = ['fs', 'rc', 'vf'] as const;
+const PRESENCE_FLAGS = [['fs', 0], ['rc', 0], ['vf', 0], ['dsv', 1]] as const;
+/** Flags the build sets once, which no scene patches through `updateLocalStatus`. */
+const BUILD_FLAGS: ReadonlySet<string> = new Set(['dsv']);
 
 /** The `kind: '…'` literals between two markers of a source file. */
 function kindsBetween(source: string, from: string, to: string): string[] {
@@ -193,7 +197,7 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         expect(source).toMatch(/TRADE_ACTIONS = \{ message: 'trade' \} as const/);
     });
 
-    it.each(PRESENCE_FLAGS)('the presence payload carries %s with a 0 default', flag => {
+    it.each(PRESENCE_FLAGS)('the presence payload carries %s with a %i default', (flag, fallback) => {
         const source = readFileSync(
             join(SRC, 'core/services/party/party-session.service.ts'),
             'utf8',
@@ -209,15 +213,15 @@ describe('multiplayer surface (pinned protocol growth)', () => {
             source.indexOf('private localStatus: PresencePayload'),
             source.indexOf('private readonly _shareCode'),
         );
-        expect(defaults).toMatch(new RegExp(`\\b${flag}: 0,`));
+        expect(defaults).toMatch(new RegExp(`\\b${flag}: ${fallback},`));
         // …and optional on the public PeerPresence (older peers = absent).
         const peer = source.slice(
             source.indexOf('export interface PeerPresence'),
             source.indexOf('interface PresencePayload'),
         );
         expect(peer).toMatch(new RegExp(`\\b${flag}\\?: number;`));
-        // The scene can actually send it.
-        expect(source).toMatch(new RegExp(`\\| '${flag}'`));
+        // The scene can actually send it (a build flag is never patched).
+        if (!BUILD_FLAGS.has(flag)) expect(source).toMatch(new RegExp(`\\| '${flag}'`));
     });
 
     it('the party presence carries wid, the world peer id, with a \'\' default (doc 50 §7.2)', () => {
