@@ -4684,6 +4684,16 @@
                 "give": "Dar {{item}}",
                 "keep": "Ahora no"
             },
+            "recruit": {
+                "title": "¡{{name}} quiere unirse!",
+                "title-shiny": "¡Un {{name}} variocolor quiere unirse!",
+                "body": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. ¿Aceptas?",
+                "body-shiny": "¡Un {{name}} VARIOCOLOR ✨ (Nv {{level}}) quiere unirse a tu equipo! ¿Aceptas?",
+                "body-filed": "{{name}} (Nv {{level}}) quiere unirse a tu equipo. Chansey tiene listo un Formulario 4-B para inscribirlo en el Registro del Gremio. ¿Aceptas?",
+                "body-filed-sparkle": "✨ Su pelaje brilla con la luz: ¡un {{name}} VARIOCOLOR (Nv {{level}}) quiere unirse a tu equipo! Chansey tiene listo un Formulario 4-B para inscribirlo en el Registro del Gremio. ¿Aceptas?",
+                "accept": "Bienvenido",
+                "decline": "Rechazarlo"
+            },
             "leaveMission": {
                 "title": "Tu misión aquí no ha terminado",
                 "body": "Aún en este piso: {{jobs}}. ¿Irte de todos modos?",
