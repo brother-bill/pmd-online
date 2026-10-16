@@ -72,8 +72,8 @@ describe('FriendPlotSignDialogComponent (doc 22 §6.4)', () => {
             'story.home.plots.sign.not-friend|Team 328',
             'story.home.plots.sign.show-home',
         ]);
-        // The only control is Close: a non-friend has nothing to press.
-        expect(text(host, 'button')).toEqual(['story.home.plots.sign.close']);
+        // A non-friend can tour the show home and close the sign; nothing else.
+        expect(text(host, 'button')).toEqual(['story.home.plots.sign.tour', 'story.home.plots.sign.close']);
     });
 
     it('a friend who can buy sees the price and a named Buy; it checks Poké, asks, then buys', async () => {
@@ -115,7 +115,7 @@ describe('FriendPlotSignDialogComponent (doc 22 §6.4)', () => {
     ])('a friend who cannot buy is told why', async (viewer, line) => {
         const host = await mount({ host: visiting, slot: 2, read: read(null, viewer) });
         expect(text(host, '.line')[0]).toBe(line);
-        expect(text(host, 'button')).toEqual(['story.home.plots.sign.close']);
+        expect(text(host, 'button')).toEqual(['story.home.plots.sign.tour', 'story.home.plots.sign.close']);
     });
 
     it('the host sees who holds a sold plot, a May decorate switch, and Evict with the refund said', async () => {
@@ -169,7 +169,13 @@ describe('FriendPlotSignDialogComponent (doc 22 §6.4)', () => {
     it('a neighbour\'s sold plot names its holder and offers nothing', async () => {
         const host = await mount({ host: visiting, slot: 1, read: read(5, { isFriend: true, ownedSlot: 0 }) });
         expect(text(host, '.line')).toEqual(['story.home.plots.sign.neighbour|Team 5']);
-        expect(text(host, 'button')).toEqual(['story.home.plots.sign.close']);
+        expect(text(host, 'button')).toEqual(['story.home.plots.sign.look', 'story.home.plots.sign.close']);
+    });
+
+    it('Tour / Look around closes the sign into the slot\'s view', async () => {
+        const host = await mount({ host: visiting, slot: 1, read: read(5, { isFriend: true, ownedSlot: 0 }) });
+        buttons(host).find(button => button.textContent!.includes('story.home.plots.sign.look'))!.click();
+        expect(close).toHaveBeenCalledWith({ changed: false, enter: true });
     });
 
     it.each([
