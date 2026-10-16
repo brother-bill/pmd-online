@@ -1361,11 +1361,6 @@ export class FloorSyncService {
         return this.state ? participantsFor(this.state, enemyId) : [];
     }
 
-    /** Are WE owed a cut of this enemy's EXP? */
-    isXpParticipant(enemyId: string): boolean {
-        return this.defeatParticipants(enemyId).includes(this.session.selfId);
-    }
-
     /** Our own position in the SHARED state — the self-drift check reads it. */
     selfSharedPos(): GridPos | null {
         const pos = this.state?.peers[this.session.selfId]?.pos;

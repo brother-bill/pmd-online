@@ -4,19 +4,6 @@ import { DungeonConfig } from '../../../config/dungeon.config';
 import type { ObjectConfig } from '../../../types/dungeon-object-types';
 import { OBJECT_CONFIGS, ObjectFrameType } from '../../../types/dungeon-object-types';
 
-export interface DungeonObjectConfig {
-    name: string;
-    texture: string;
-    frame?: string;
-    blockItem?: boolean;
-    isPassage?: boolean;
-    animation?: {
-        frames: string[];
-        frameRate: number;
-        repeat: number;
-    };
-}
-
 export class DungeonObjectManager {
     private objects = new Map<string, Phaser.GameObjects.Sprite>();
 
@@ -146,42 +133,5 @@ export class DungeonObjectManager {
 
     destroy() {
         this.clear();
-    }
-
-    createObject(x: number, y: number, config: DungeonObjectConfig): Phaser.GameObjects.Sprite {
-        // Convert grid coordinates to world coordinates
-        const worldX = (x + 0.5) * this.tileSize;
-        const worldY = (y + 0.5) * this.tileSize;
-
-        // Create the sprite
-        const sprite = this.scene.add.sprite(worldX, worldY, config.texture, config.frame);
-
-        // Set standard properties
-        sprite.setDepth(0); // Above floor tiles
-        sprite.setOrigin(0.5);
-
-        // Handle animations if specified
-        if (config.animation) {
-            const animKey = `${config.name}_${x}_${y}`;
-
-            if (!this.scene.anims.exists(animKey)) {
-                this.scene.anims.create({
-                    key: animKey,
-                    frames: config.animation.frames.map(frame => ({
-                        key: config.texture,
-                        frame,
-                    })),
-                    frameRate: config.animation.frameRate,
-                    repeat: config.animation.repeat,
-                });
-            }
-
-            sprite.play(animKey);
-        }
-
-        // Store reference
-        this.objects.set(`${x},${y}`, sprite);
-
-        return sprite;
     }
 }

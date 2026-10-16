@@ -839,7 +839,6 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
         | 'left'
         | 'down-left' = 'down';
     currentAnimation = 'Walk';
-    isAnimating = false;
     mapQuery = '';
     filteredMaps: string[] = [];
     readonly drag = viewChild(CdkDrag);

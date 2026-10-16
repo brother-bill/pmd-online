@@ -151,8 +151,4 @@ export class DungeonItemManager {
     destroy() {
         this.clear();
     }
-
-    getItemAt(x: number, y: number): PlacedItem | undefined {
-        return this.items.get(`${x},${y}`);
-    }
 }

@@ -312,14 +312,6 @@ export class ItemUseHandler {
         },
     ) {}
 
-    setPPTracker(tracker: PPTracker): void {
-        this.ppTracker = tracker;
-    }
-
-    setStatusEngine(engine: StatusEngine): void {
-        this.statusEngine = engine;
-    }
-
     /**
      * Use a bag item. `targetId` is the party member the bag menu picked
      * (owner, 2026-09-21) — absent means the user, which is every flow that

@@ -213,13 +213,6 @@ export class EntityGrid {
         return result;
     }
 
-    getPlayer(): DungeonEntity | undefined {
-        for (const entity of this.entities.values()) {
-            if (entity.isPlayer) return entity;
-        }
-        return undefined;
-    }
-
     clear(): void {
         this.grid.clear();
         this.entities.clear();
