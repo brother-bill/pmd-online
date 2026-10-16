@@ -9,6 +9,7 @@ import {
 } from '../../config/restaurant-quests.config';
 import type { KitchenState } from '../kitchen/kitchen-machine';
 import type { PmdRestaurantRecord } from './restaurant-records';
+import { isRecord } from '../util/is-record';
 
 /**
  * Spinda's Café's once-forever rewards and its Poké sink (doc 45 §16.4) —
@@ -182,8 +183,6 @@ export function wearCafeCosmetic(
 
 // ─── reading a stored record's reward fields ───
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
 const stringList = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 
@@ -195,9 +194,9 @@ const stringList = (value: unknown): string[] =>
 export function sanitizeRewardFields(raw: Record<string, unknown>): Partial<PmdRestaurantRecord> {
     const out: Partial<PmdRestaurantRecord> = {};
     const quests = raw['quests'];
-    if (isObject(quests) && typeof quests['dayKey'] === 'string') {
+    if (isRecord(quests) && typeof quests['dayKey'] === 'string') {
         const progress: Record<string, number> = {};
-        if (isObject(quests['progress'])) {
+        if (isRecord(quests['progress'])) {
             for (const [id, n] of Object.entries(quests['progress'])) {
                 if (typeof n === 'number' && Number.isFinite(n) && n >= 0) progress[id] = Math.floor(n);
             }
@@ -207,7 +206,7 @@ export function sanitizeRewardFields(raw: Record<string, unknown>): Partial<PmdR
     if (raw['milestones'] !== undefined) out.milestones = stringList(raw['milestones']);
     if (raw['records'] !== undefined) out.records = stringList(raw['records']);
     const cosmetics = raw['cosmetics'];
-    if (isObject(cosmetics)) {
+    if (isRecord(cosmetics)) {
         const clean: NonNullable<PmdRestaurantRecord['cosmetics']> = { owned: stringList(cosmetics['owned']) };
         for (const slot of CAFE_COSMETIC_SLOTS) {
             if (typeof cosmetics[slot] === 'string') clean[slot] = cosmetics[slot];

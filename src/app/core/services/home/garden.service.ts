@@ -26,6 +26,7 @@ import {
 import type { GardenEvent, PmdGardenRecord } from '../../../shared/lib/home/garden';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { freshSeed } from '../../../shared/lib/dungeon/rng';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * The garden's day roll and its watering can (design doc 31 §2.1, ticket D4)
@@ -189,8 +190,8 @@ export class GardenService {
 
             const dayKey = report.dayKey;
             const allowed = await this.save.mutateTownRecords(current => {
-                const home = isObject(current.home) ? current.home : {};
-                const stamp = isObject(home['harvest']) ? home['harvest'] : {};
+                const home = isRecord(current.home) ? current.home : {};
+                const stamp = isRecord(home['harvest']) ? home['harvest'] : {};
                 // Never let a clock moving backwards reopen the cap either.
                 const day = typeof stamp['day'] === 'string'
                     ? laterDayKey(stamp['day'], dayKey) : dayKey;
@@ -438,7 +439,3 @@ export function isFlowerPlacement(furnitureId: string): boolean {
 
 /** A fresh record, re-exported so callers need one import, not two. */
 export { emptyGardenRecord };
-
-function isObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}

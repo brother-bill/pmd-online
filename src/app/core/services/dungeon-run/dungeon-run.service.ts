@@ -43,6 +43,7 @@ import {
 import { tutorialDungeonDef } from '../../../shared/config/tutorial.config';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * State of the active main-quest dungeon run (design doc 02).
@@ -216,10 +217,6 @@ export function readLastRunLog(storage: LastRunLogStorage | null): LastRunLog | 
     } catch {
         return null;
     }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isWholeNumber(value: unknown): value is number {

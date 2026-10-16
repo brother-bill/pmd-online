@@ -2,6 +2,7 @@ import type { BlueprintDef, CellKind } from '../../../../shared/config/restauran
 import { blueprintKinds } from '../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenLayout, LayoutVerdict } from '../../../../shared/lib/kitchen/kitchen-layout';
 import { owned, validateLayout } from '../../../../shared/lib/kitchen/kitchen-layout';
+import { clamp } from '../../../../shared/lib/util/clamp';
 
 /**
  * The planning phase's layout editor (doc 45 §15.2, R11) as a pure reducer.
@@ -423,10 +424,6 @@ function refuse(draft: LayoutDraft, key: string, params?: Record<string, string>
 
 function widthOf(blueprint: BlueprintDef): number {
     return blueprint.rows[0].length;
-}
-
-function clamp(n: number, lo: number, hi: number): number {
-    return Math.max(lo, Math.min(hi, n));
 }
 
 function vesselKey(w: number, c: number): string {
