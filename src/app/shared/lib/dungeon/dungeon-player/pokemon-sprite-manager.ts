@@ -512,7 +512,12 @@ export class PokemonSpriteManager {
         await Promise.all(waits);
     }
 
-    /** A scene shutdown aborts a pass; it never emits loader complete afterwards. */
+    /**
+     * A scene shutdown or destroy aborts a pass; neither emits loader complete
+     * afterwards. Destroy can arrive without a shutdown (`SceneManager.remove`,
+     * game teardown), and the loader drops its completion listeners on it, so
+     * the pass settles on either event rather than waiting on its requests.
+     */
     private runLoad(phase: string, variant: string, complete: () => void): Promise<void> {
         const requests = this.queuedRequests.splice(0);
         const pass = ++this.diagnosticPass;
@@ -534,6 +539,7 @@ export class PokemonSpriteManager {
                 this.reportDiagnostic();
                 this.cancellation.signal.removeEventListener('abort', cancel);
                 this.scene.events?.off('shutdown', shutdown);
+                this.scene.events?.off('destroy', shutdown);
                 try {
                     if (this.destroyed) resolve();
                     else if (error) reject(error);
@@ -544,6 +550,7 @@ export class PokemonSpriteManager {
             const shutdown = () => finish(new Error(`Sprite load interrupted for ${this.pokemonId}`));
             this.cancellation.signal.addEventListener('abort', cancel, { once: true });
             this.scene.events?.once('shutdown', shutdown);
+            this.scene.events?.once('destroy', shutdown);
             void Promise.all(requests.filter(item => item.required).map(item => item.request.result))
                 .then(() => finish(), error => finish(error));
             if (this.destroyed) { finish(); return; }

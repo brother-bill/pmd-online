@@ -2938,7 +2938,27 @@
                 "quiet": "Hoy el camino está tranquilo.",
                 "sign-in": "Inicia sesión desde el menú principal para dejar aquí tu propia dirección y ver las puertas de tus amigos.",
                 "friends": {
-                    "none": "Ningún amigo ha dejado la puerta abierta todavía."
+                    "none": "Aún no tienes amigos. Elige una casa en el Directorio y pulsa Añadir amigo.",
+                    "signed-out": "Inicia sesión desde el menú principal para ver a tus amigos y sus puertas.",
+                    "loading": "Consultando tu lista de amigos…",
+                    "unknown": "Tu lista de amigos aún no se ha cargado.",
+                    "loaded": "Tu lista de amigos está al día.",
+                    "stale": "No se pudo actualizar tu lista de amigos. Se muestra la última que teníamos.",
+                    "retry": "Reintentar",
+                    "friend": "Amigo",
+                    "incoming": "Quiere ser tu amigo",
+                    "outgoing": "Solicitud enviada",
+                    "no-leader": "Sin líder indicado",
+                    "actions": "Acciones para {{team}}",
+                    "visiting": "De visita en casa de {{team}}",
+                    "remove": {
+                        "label": "Quitar amigo",
+                        "name": "Quitar amigo: {{team}}",
+                        "title": "¿Quitar amigo?",
+                        "body": "{{team}} dejará de estar en tu lista de amigos, y su puerta solo para amigos se cerrará para ti.",
+                        "confirm": "Quitar",
+                        "cancel": "Mantener"
+                    }
                 },
                 "model": {
                     "intro": "Tres vecinos. Siempre han estado aquí, y sus puertas nunca han tenido el cerrojo echado.",
@@ -6743,6 +6763,20 @@
                 "offline": "No se pudo conectar con el servicio de amigos. Inténtalo de nuevo.",
                 "invalid-response": "El servicio de amigos devolvió una respuesta inesperada. Inténtalo de nuevo.",
                 "unavailable": "Los amigos no están disponibles ahora. Inténtalo de nuevo."
+            },
+            "action": {
+                "add": "Añadir amigo",
+                "add-name": "Añadir amigo: {{team}}",
+                "accept": "Aceptar",
+                "accept-name": "Aceptar la solicitud de amistad de {{team}}",
+                "decline": "Rechazar",
+                "decline-name": "Rechazar la solicitud de amistad de {{team}}",
+                "friends": "Amigos",
+                "sent": "Solicitud enviada",
+                "reason": {
+                    "signed-out": "Inicia sesión desde el menú principal para añadir amigos.",
+                    "busy": "Un momento…"
+                }
             }
         },
         "journal": {

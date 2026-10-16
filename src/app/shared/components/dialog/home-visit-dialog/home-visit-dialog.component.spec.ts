@@ -9,6 +9,12 @@ import { HomeVisitStore } from '../../../../core/services/home/home-visit.store'
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { HomeVisitDialogComponent } from './home-visit-dialog.component';
+import type { PlayerCard } from '@singularity/pmd-contracts';
+import { environment } from '../../../../../environments/environment';
+import { FriendsService } from '../../../../core/services/friends/friends.service';
+import { HomeResidentsService } from '../../../../core/services/home/home-residents.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { MODEL_HOMES } from '../../../config/model-homes';
 
 /**
  * UI audit 2026-09-11 #2: the road sign was the one dialog left writing
@@ -40,7 +46,7 @@ describe('home-visit dialog accessible name', () => {
                 },
                 { provide: HomeVisitStore, useValue: { visit: signal(null) } },
                 { provide: PartySessionService, useValue: { peers: signal([]), selfId: 'me' } },
-                { provide: PmdAuthService, useValue: { isSignedIn: signal(false) } },
+                { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0 } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 {
                     provide: LibGamepadService,
@@ -71,5 +77,472 @@ describe('home-visit dialog accessible name', () => {
         const frame = document.querySelector('app-pmd-dialog-frame')!;
         expect(frame.hasAttribute('role')).toBe(false);
         expect(frame.hasAttribute('aria-label')).toBe(false);
+    });
+});
+
+/**
+ * The Friends tab (doc 19 §4) against the REAL FriendsService over a stubbed
+ * fetch: the canonical lists, the canonical routes, real 204s.
+ */
+describe('home-visit dialog Friends tab', () => {
+    const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/friends`;
+    const card = (userId: number, extra: Partial<PlayerCard> = {}): PlayerCard => ({
+        userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee',
+        leaderSpecies: 'Eevee', rankTier: 3, ...extra,
+    });
+
+    let pad: Subject<{ type: string; action: string }>;
+    let version: ReturnType<typeof signal<number>>;
+    let user: ReturnType<typeof signal<{ id: number } | null>>;
+    let signedIn: ReturnType<typeof signal<boolean>>;
+    let lists: { friends: unknown[]; incoming: unknown[]; outgoing: unknown[] };
+    let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+    let directory: unknown[];
+    let peers: ReturnType<typeof signal<unknown[]>>;
+    let visit: ReturnType<typeof signal<unknown>>;
+    let closed: unknown[];
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 8; i++) {
+            await new Promise(done => setTimeout(done, 0));
+            TestBed.inject(ApplicationRef).tick();
+        }
+    }
+
+    function open(): void {
+        const ref = TestBed.inject(DialogService).open(HomeVisitDialogComponent);
+        ref.closed.subscribe(value => closed.push(value));
+    }
+
+    const q = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T & HTMLElement>(selector);
+    const qa = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+    const tab = (key: string) => qa('[role="tab"]').find(node => node.textContent!.trim() === `story.home.visit.tab.${key}`)!;
+    const cards = () => qa('.rows .card');
+    const actionButtons = () => qa('.row-actions button');
+    const notice = () => q('.notice[role="status"]')!.textContent!.trim();
+    const deletes = () => fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE');
+
+    async function friendsTab(): Promise<void> {
+        tab('friends').click();
+        await settle();
+    }
+
+    beforeEach(() => {
+        pad = new Subject();
+        version = signal(1);
+        user = signal({ id: 1 });
+        signedIn = signal(true);
+        closed = [];
+        lists = {
+            friends: [{ ...card(328, { leaderSpecies: null }), since: '2026-10-14' }],
+            incoming: [{ id: 41, from: card(2), to: card(1), createdAt: '2026-10-14' }],
+            outgoing: [{ id: 42, from: card(1), to: card(3), createdAt: '2026-10-14' }],
+        };
+        directory = [];
+        peers = signal([]);
+        visit = signal(null);
+        fetchMock = vi.fn<typeof fetch>(async (url, init) => {
+            if (init?.method) return new Response(null, { status: 204 });
+            return String(url).endsWith('/requests')
+                ? Response.json({ incoming: lists.incoming, outgoing: lists.outgoing })
+                : Response.json({ friends: lists.friends });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: HomeService,
+                    useValue: {
+                        lastDirectory: signal(null),
+                        friendsAvailable: true,
+                        directory: async () => ({ source: 'server', entries: directory }),
+                        visibility: async () => 'friends',
+                        setVisibility: async () => undefined,
+                    },
+                },
+                { provide: HomeVisitStore, useValue: { visit } },
+                { provide: PartySessionService, useValue: { peers, selfId: 'me' } },
+                { provide: PmdAuthService, useValue: {
+                    user, isSignedIn: signedIn, get accountVersion() { return version(); },
+                    getValidAccessToken: async () => 'bearer',
+                } },
+                { provide: TranslationService, useValue: {
+                    instant: (key: string, params?: Record<string, string>) =>
+                        params?.['team'] ? `${key}|${params['team']}` : key,
+                } },
+                {
+                    provide: LibGamepadService,
+                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad },
+                },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        TestBed.inject(DialogService).closeAll();
+        pad.complete();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+    });
+
+    it('is a real tab with requests to me, friends, then requests from me — and a reserved, empty deeds slot', async () => {
+        open();
+        await settle();
+        expect(tab('friends')).toBeTruthy();
+        await friendsTab();
+        expect(q('.rows')!.getAttribute('aria-label')).toBe('story.home.visit.tab.friends');
+        expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 2', 'Team 328', 'Team 3']);
+        expect(cards().map(node => node.querySelector('.card-detail')!.textContent!.trim())).toEqual([
+            'Eevee · story.home.visit.friends.incoming',
+            // A save with no leader still names something neutral.
+            'story.home.visit.friends.no-leader · story.home.visit.friends.friend',
+            'Eevee · story.home.visit.friends.outgoing',
+        ]);
+        // Waiting on someone else: focusable in the list, but not an action.
+        expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
+        const slot = q('[data-slot="my-deeds"]')!;
+        expect(slot.children).toHaveLength(0);
+        expect(slot.textContent).toBe('');
+    });
+
+    it('walks into a friend\'s home by account id, through the async visit target', async () => {
+        open();
+        await settle();
+        await friendsTab();
+        cards()[1].click();
+        await settle();
+        expect(closed).toEqual([{ kind: 'async', userId: '328', teamName: 'Team 328' }]);
+    });
+
+    it('an incoming card hands focus to Accept; accepting is a real 204 and a refresh', async () => {
+        open();
+        await settle();
+        await friendsTab();
+        cards()[0].focus();
+        await settle();
+        const group = q('.row-actions')!;
+        expect(group.getAttribute('role')).toBe('group');
+        expect(group.getAttribute('aria-label')).toBe('story.home.visit.friends.actions|Team 2');
+        // The actions are NOT inside the list: a card stays one button.
+        expect(q('.rows')!.contains(group)).toBe(false);
+
+        cards()[0].click();
+        await settle();
+        const [accept, decline] = actionButtons();
+        expect(document.activeElement).toBe(accept);
+        expect(accept.getAttribute('aria-label')).toBe('story.friends.action.accept-name|Team 2');
+        expect(decline.getAttribute('aria-label')).toBe('story.friends.action.decline-name|Team 2');
+
+        lists = { ...lists, incoming: [], friends: [...lists.friends, { ...card(2), since: '2026-10-15' }] };
+        accept.click();
+        await settle();
+        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests/41/accept`, expect.objectContaining({ method: 'POST' }));
+        expect(notice()).toBe('story.friends.outcome.success');
+        expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 328', 'Team 2', 'Team 3']);
+    });
+
+    it('declines by request id', async () => {
+        open();
+        await settle();
+        await friendsTab();
+        cards()[0].focus();
+        await settle();
+        lists = { ...lists, incoming: [] };
+        actionButtons()[1].click();
+        await settle();
+        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests/41/decline`, expect.objectContaining({ method: 'POST' }));
+        expect(cards()).toHaveLength(2);
+    });
+
+    describe('Remove friend', () => {
+        let answer: { resolve: (value: boolean) => void };
+        let confirm: ReturnType<typeof vi.spyOn>;
+
+        beforeEach(() => {
+            confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockImplementation(
+                () => new Promise<boolean>(resolve => { answer = { resolve }; }),
+            );
+        });
+
+        async function removeButton(): Promise<HTMLElement> {
+            open();
+            await settle();
+            await friendsTab();
+            cards()[1].focus();
+            await settle();
+            const [remove] = actionButtons();
+            expect(remove.textContent!.trim()).toBe('story.home.visit.friends.remove.label');
+            expect(remove.getAttribute('aria-label')).toBe('story.home.visit.friends.remove.name|Team 328');
+            return remove;
+        }
+
+        it('asks first with Cancel focused; Cancel sends no DELETE', async () => {
+            (await removeButton()).click();
+            await settle();
+            expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+                title: 'story.home.visit.friends.remove.title',
+                body: 'story.home.visit.friends.remove.body|Team 328',
+                defaultTo: 'cancel',
+            }));
+            answer.resolve(false);
+            await settle();
+            expect(deletes()).toEqual([]);
+            expect(actionButtons()[0].hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        it('confirmed: DELETE, refresh, a polite announcement, and focus back on the list', async () => {
+            const remove = await removeButton();
+            remove.focus();
+            remove.click();
+            await settle();
+            // A second press while the prompt is up opens no second prompt.
+            expect(actionButtons()[0].getAttribute('aria-disabled')).toBe('true');
+            actionButtons()[0].click();
+            expect(confirm).toHaveBeenCalledTimes(1);
+
+            lists = { ...lists, friends: [] };
+            answer.resolve(true);
+            await settle();
+            expect(deletes().map(([url]) => url)).toEqual([`${base}/328`]);
+            expect(notice()).toBe('story.friends.outcome.success');
+            expect(cards().map(node => node.querySelector('.card-name')!.textContent!.trim())).toEqual(['Team 2', 'Team 3']);
+            expect(q('.rows')!.contains(document.activeElement)).toBe(true);
+        });
+
+        it('an account switch while the prompt is up sends no DELETE, and the new account\'s controls work', async () => {
+            (await removeButton()).click();
+            await settle();
+            version.update(value => value + 1);
+            user.set({ id: 7 });
+            await settle();
+            answer.resolve(true);
+            await settle();
+            expect(deletes()).toEqual([]);
+            expect(notice()).toBe('');
+
+            // The new account's lists, and a Remove that is not held by the old prompt.
+            await settle();
+            tab('directory').click();
+            await settle();
+            await friendsTab();
+            const friendCard = cards().find(node => node.textContent!.includes('Team 328'));
+            friendCard!.focus();
+            await settle();
+            expect(actionButtons()[0].hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        it('an account switch while the DELETE is in flight announces nothing and moves no focus', async () => {
+            let release!: (response: Response) => void;
+            (await removeButton()).click();
+            await settle();
+            fetchMock.mockImplementationOnce(() => new Promise<Response>(done => { release = done; }));
+            answer.resolve(true);
+            await settle();
+            expect(deletes()).toHaveLength(1);
+            version.update(value => value + 1);
+            user.set({ id: 7 });
+            const elsewhere = document.createElement('button');
+            document.body.append(elsewhere);
+            elsewhere.focus();
+            release(Response.json({ code: 'not-friends' }, { status: 409 }));
+            await settle();
+            expect(notice()).toBe('');
+            expect(document.activeElement).toBe(elsewhere);
+            elsewhere.remove();
+        });
+
+        it('a newer dialog that took focus keeps it when the scheduled focus move runs', async () => {
+            (await removeButton()).click();
+            await settle();
+            lists = { ...lists, friends: [] };
+            answer.resolve(true);
+            // Before the render that would move focus: another dialog opens.
+            const other = document.createElement('div');
+            other.className = 'cdk-dialog-container';
+            const inside = document.createElement('button');
+            other.append(inside);
+            document.body.append(other);
+            inside.focus();
+            await settle();
+            expect(notice()).toBe('story.friends.outcome.success');
+            expect(document.activeElement).toBe(inside);
+            other.remove();
+        });
+
+        it('a failed DELETE keeps the friend and a usable Remove, and says why', async () => {
+            (await removeButton()).click();
+            await settle();
+            fetchMock.mockResolvedValueOnce(Response.json({ code: 'not-friends' }, { status: 409 }));
+            answer.resolve(true);
+            await settle();
+            expect(notice()).toBe('story.friends.outcome.not-friends');
+            expect(cards().some(node => node.textContent!.includes('Team 328'))).toBe(true);
+            expect(actionButtons()[0].hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        it('a late answer after the sign closed announces nothing and sends nothing', async () => {
+            (await removeButton()).click();
+            await settle();
+            TestBed.inject(DialogService).closeAll();
+            await settle();
+            answer.resolve(true);
+            await settle();
+            expect(deletes()).toEqual([]);
+        });
+    });
+
+    it('signed out, loading, unreachable and empty are four different lines', async () => {
+        signedIn.set(false);
+        user.set(null);
+        open();
+        await settle();
+        await friendsTab();
+        expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.signed-out');
+        TestBed.inject(DialogService).closeAll();
+        await settle();
+
+        signedIn.set(true);
+        user.set({ id: 1 });
+        version.update(value => value + 1);
+        let release!: () => void;
+        fetchMock.mockImplementation(() => new Promise<Response>((_, fail) => { release = () => fail(new Error('offline')); }));
+        open();
+        await settle();
+        await friendsTab();
+        expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.loading');
+        release();
+        await settle();
+        expect(q('.row.empty')!.textContent!.trim()).toBe('story.friends.outcome.offline');
+
+        lists = { friends: [], incoming: [], outgoing: [] };
+        fetchMock.mockImplementation(async url => String(url).endsWith('/requests')
+            ? Response.json({ incoming: [], outgoing: [] })
+            : Response.json({ friends: [] }));
+        q('.retry')!.click();
+        await settle();
+        expect(q('.row.empty')!.textContent!.trim()).toBe('story.home.visit.friends.none');
+        expect(notice()).toBe('story.home.visit.friends.loaded');
+        expect(q('.retry')).toBeNull();
+    });
+
+    it('a refresh that fails after a good load keeps the lists, says so, and offers Retry', async () => {
+        open();
+        await settle();
+        await friendsTab();
+        fetchMock.mockRejectedValue(new Error('offline'));
+        await TestBed.inject(FriendsService).refresh();
+        await settle();
+        expect(cards()).toHaveLength(3);
+        expect(qa('.quiet').map(node => node.textContent!.trim())).toContain('story.home.visit.friends.stale');
+        q('.retry')!.click();
+        await settle();
+        expect(notice()).toBe('story.friends.outcome.offline');
+        expect(q('.retry')).not.toBeNull();
+    });
+
+    it('offers Add friend on another account\'s directory card — never on mine, a live peer\'s or a model home', async () => {
+        lists = { friends: [], incoming: [], outgoing: [] };
+        const entry = (userId: number) => ({
+            key: `async:${userId}`, kind: 'account', owner: card(userId), teamName: `Team ${userId}`,
+            leaderSpecies: 'Eevee', badge: '', rankTier: 3, tier: 1, updatedAt: '2026-10-14',
+        });
+        directory = [entry(1), entry(9), {
+            key: 'model:bidoof', kind: 'model', teamName: 'Bidoof', leaderSpecies: 'Bidoof',
+            badge: '', rankTier: 1, tier: 1, updatedAt: '',
+        }];
+        peers.set([{ peerId: 'p1', location: 'plot', name: 'Live Team', species: 'Mew', rankTier: 1, badge: '' }]);
+        open();
+        await settle();
+        const names = cards().map(node => node.querySelector('.card-name')!.textContent!.trim());
+        expect(names).toEqual(['Live Team', 'Team 1', 'Team 9']);
+        const actionsFor = async (index: number) => {
+            cards()[index].focus();
+            await settle();
+            return actionButtons().map(node => node.getAttribute('aria-label'));
+        };
+        expect(await actionsFor(0)).toEqual([]);
+        expect(await actionsFor(1)).toEqual([]);
+        expect(await actionsFor(2)).toEqual(['story.friends.action.add-name|Team 9']);
+        actionButtons()[0].click();
+        await settle();
+        expect(fetchMock).toHaveBeenCalledWith(`${base}/requests`, expect.objectContaining({
+            method: 'POST', body: JSON.stringify({ toUserId: 9 }),
+        }));
+        expect(notice()).toBe('story.friends.outcome.success');
+
+        tab('model').click();
+        await settle();
+        cards()[0].focus();
+        await settle();
+        expect(q('.row-actions')).toBeNull();
+    });
+
+    it('keyboard: Tab goes from the selected card to its actions, outside the list', async () => {
+        open();
+        await settle();
+        await friendsTab();
+        cards()[0].focus();
+        await settle();
+        // Tab order: every enabled button the sequential walk can land on.
+        const focusables = qa('cdk-dialog-container button:not([tabindex="-1"]):not([disabled])');
+        const card0 = focusables.indexOf(cards()[0]);
+        expect(focusables[card0 + 1]).toBe(actionButtons()[0]);
+        expect(cards().filter(node => node.getAttribute('tabindex') === '0')).toEqual([cards()[0]]);
+    });
+
+    it('names the owner of an async visit and offers them Add friend', async () => {
+        lists = { friends: [], incoming: [], outgoing: [] };
+        visit.set({ kind: 'async', plotKey: 'async:328', teamName: 'Team 328', status: 'ready', source: 'server',
+            snapshot: null, owner: card(328) });
+        open();
+        await settle();
+        expect(q('.visited-name')!.textContent!.trim()).toBe('story.home.visit.friends.visiting|Team 328');
+        expect(q('.visited button')!.getAttribute('aria-label')).toBe('story.friends.action.add-name|Team 328');
+    });
+});
+
+/**
+ * The visit a friend card asks for, through the real HomeService and the
+ * canonical `GET /pmd/homes/:userId` wire shape: a friends-only home comes
+ * back with its owner card, and a 404 (closed, private, not a friend — the
+ * server does not say which) is a generic "nobody home".
+ */
+describe('friend home visit wire', () => {
+    const owner = { userId: 328, teamName: 'Team 328', alias: 'Calm Eevee #328', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 3 };
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PmdAuthService, useValue: {
+                    accountVersion: 1, isSignedIn: () => true, getValidAccessToken: async () => 'friend-bearer',
+                } },
+                { provide: SaveService, useValue: {} },
+                { provide: HomeResidentsService, useValue: {} },
+            ],
+        });
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        TestBed.resetTestingModule();
+    });
+
+    it('fetches the friend\'s home by id with the bearer and keeps the canonical owner', async () => {
+        const fetchMock = vi.fn<typeof fetch>(async () => Response.json({
+            owner, layout: MODEL_HOMES[0].snapshot, updatedAt: '2026-10-15T00:00:00.000Z',
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+        const result = await TestBed.inject(HomeService).fetchVisitHome('328');
+        expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/pmd\/homes\/328$/);
+        expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { Authorization: 'Bearer friend-bearer' } });
+        expect(result?.owner).toEqual(owner);
+        expect(result?.snapshot).not.toBeNull();
+    });
+
+    it('a 404 stays a generic refusal', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+        expect(await TestBed.inject(HomeService).fetchVisitHome('328')).toBeNull();
     });
 });
