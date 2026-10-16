@@ -5000,8 +5000,12 @@ export class TurnEngine implements TurnEngineContext {
      * drained in a single batch (a speed sub-round, or a burst after a
      * stall), and both tweens target the same sprite — started together they
      * fight, and the loser drags the sprite back across the tile.
+     *
+     * Fire-and-forget by design: the caller has already committed the grid,
+     * and the queued tween is reached through `replicatedMoveAnims`, never a
+     * returned promise. The chain swallows its own rejection.
      */
-    private queueReplicatedMoveAnim(enemyId: string, run: () => Promise<void>): Promise<void> {
+    private queueReplicatedMoveAnim(enemyId: string, run: () => Promise<void>): void {
         const prev = this.replicatedMoveAnims.get(enemyId);
         let started: Promise<void>;
         if (prev) {
@@ -5025,7 +5029,6 @@ export class TurnEngine implements TurnEngineContext {
                 this.replicatedMoveAnims.delete(enemyId);
             }
         });
-        return chained;
     }
 
     /** Network delivery may bunch several strikes together; animate in wire order. */
@@ -6340,12 +6343,9 @@ export class TurnEngine implements TurnEngineContext {
             const entity = target;
             flashPromises.push(
                 delayMs > 0
-                    ? new Promise<void>(resolve => {
-                          setTimeout(async () => {
-                              await entity.playDamageFlash!();
-                              resolve();
-                          }, delayMs);
-                      })
+                    ? new Promise<void>(resolve => setTimeout(resolve, delayMs)).then(() =>
+                          entity.playDamageFlash!(),
+                      )
                     : entity.playDamageFlash!(),
             );
         }
