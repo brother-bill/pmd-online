@@ -143,12 +143,12 @@ export class PersonalityQuizScene extends BaseScene {
             ['', 0],
         );
 
-        console.info(`Dominant nature: ${dominantNature} with score ${highestScore}`);
+        this.logger.debug(`Dominant nature: ${dominantNature} with score ${highestScore}`);
 
         // Get matched Pokémon for the nature
         // @ts-expect-error - nature_to_pokemon is dynamically accessed
         const matchedPokemon = QUIZ_CONFIG.nature_to_pokemon[dominantNature];
-        console.info(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
+        this.logger.debug(`Matched Pokémon: ${matchedPokemon.join(', ')}`);
 
         await this.databaseService.saveQuizAnswer(
             'result',

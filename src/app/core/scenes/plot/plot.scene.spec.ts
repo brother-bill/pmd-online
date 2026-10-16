@@ -319,7 +319,7 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
         Object.assign(f.scene, {
             stagingOwner: 1,
             cameras: { main: { once: cameraOnce } },
-            plotCrashReports: { reportRejection },
+            crashReports: { reportRejection },
             loadShadowArt: vi.fn(async () => undefined),
             loadGlintArt: vi.fn(async () => undefined),
             rollGardenDay: vi.fn(async () => undefined),

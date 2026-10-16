@@ -391,7 +391,6 @@ import type { MoveReplaceData } from '../../../shared/components/dialog/move-rep
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
-import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { PAGE_RELOAD } from '../../../shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
@@ -564,7 +563,6 @@ export class DungeonScene extends BaseScene {
     private readonly floorSync = inject(FloorSyncService);
     private readonly partyVote = inject(PartyVoteService);
     private readonly db = inject(DatabaseService);
-    private readonly crashReports = inject(CrashReportService);
     private readonly reloadPage = inject(PAGE_RELOAD);
     private readonly unstuck = inject(UnstuckService);
     private readonly eventLog = inject(MpEventLogService);
@@ -1122,7 +1120,7 @@ export class DungeonScene extends BaseScene {
         // sit on 'D', which is now WASD movement — pressing right toggled a
         // red grid over the floor)
         if (this.debugTools.canUseDebugTools()) {
-            this.dungeonDebugger = new DungeonDebugger(this);
+            this.dungeonDebugger = new DungeonDebugger(this, this.logger);
         }
         this.objectManager = new DungeonObjectManager(this);
         this.dungeonState = new DungeonStateManager();
@@ -2597,7 +2595,7 @@ export class DungeonScene extends BaseScene {
             );
         } catch (error) {
             // A failed write must not hold the result sheet shut.
-            console.error('[Dojo] failed to record the spar', error);
+            this.crashReports.reportRejection('dungeon/dojo-spar-record')(error);
             return undefined;
         }
     }
@@ -9666,6 +9664,7 @@ export class DungeonScene extends BaseScene {
             x,
             y,
             this.dungeonRenderer.getDataManager(),
+            this.logger,
             this.leaderDriver(),
             this.debugTools.canUseDebugTools(),
         );
@@ -12108,7 +12107,7 @@ export class DungeonScene extends BaseScene {
             } catch (error) {
                 // A records write that fails must not strand the player in
                 // an ended bout — the fight happened, the door still opens.
-                console.error('[Dojo] failed to record the bout', error);
+                this.crashReports.reportRejection('dungeon/dojo-bout-record')(error);
             }
         } else if (!won && !unrestricted && !walkedOut) {
             try {
@@ -12116,7 +12115,7 @@ export class DungeonScene extends BaseScene {
                 results.ticketsEarned = credit.ticketsEarned;
                 results.ticketsCapped = credit.ticketsCapped;
             } catch (error) {
-                console.error('[Dojo] failed to record the bout', error);
+                this.crashReports.reportRejection('dungeon/dojo-bout-record')(error);
             }
         }
 

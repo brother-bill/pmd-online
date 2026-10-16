@@ -2826,6 +2826,24 @@
                 "refused_mint": "The Guild Register refused a pending registration (HTTP {{status}}), so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
                 "refused_release": "The Guild Register refused a pending release (HTTP {{status}}), so it has been taken off the queue. Your local Pokémon are unchanged."
             },
+            "acquisition": {
+                "protocol-unsupported": "The Guild Register no longer files recruits from this version of the game. Reload to update; until then, recruits join your team without a seal.",
+                "catalog-mismatch": "The Guild Register's dungeon records have changed since the game loaded. Reload to update; until then, recruits join your team without a seal.",
+                "dungeon-unknown": "The Guild Register doesn't file recruits from this dungeon. Recruits here join your team without a seal.",
+                "run-day-cap": "The Guild Register has opened all the expedition files it can for you today. Recruits join your team without a seal until tomorrow.",
+                "run-unknown": "The Guild Register has no file for this expedition. This recruit joins your team without a seal.",
+                "run-expired": "This expedition's file at the Guild Register has closed. Recruits from here on join your team without a seal.",
+                "floor-out-of-range": "The Guild Register can't file a recruit from this floor. It joins your team without a seal.",
+                "floor-regressed": "The Guild Register's file for this expedition is already past this floor. This recruit joins your team without a seal.",
+                "pace": "The Guild Register can't file a recruit from this deep so soon after setting out. It joins your team without a seal.",
+                "species-not-in-pool": "The Guild Register has no record of that Pokémon living on this floor. It joins your team without a seal.",
+                "run-cap": "This expedition has filed every recruit the Guild Register allows. Further recruits join your team without a seal.",
+                "day-cap": "You've filed every recruit the Guild Register allows today. Further recruits join your team without a seal until tomorrow.",
+                "grant-unknown": "The Guild Register couldn't find a recruit's filing, so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
+                "grant-expired": "A recruit's filing ran out of time before it reached the Guild Register, so it has been taken off the queue. That Pokémon stays on your team, playable without a seal.",
+                "roster-cap": "Your Guild Register is full, so a recruit's seal is waiting. Set some Pokémon free and it is filed at the next sync.",
+                "unknown": "The Guild Register refused a recruit's filing, so it has been taken off the queue. That Pokémon stays on your team, playable without a seal."
+            },
             "title": "Team & Guild Register",
             "tabs_label": "Registration filter",
             "tab": {

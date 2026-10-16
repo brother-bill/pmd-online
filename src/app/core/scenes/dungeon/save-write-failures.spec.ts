@@ -98,21 +98,24 @@ describe('a dungeon save write that rejects', () => {
 
     it('fails the same way next time without a second report', async () => {
         const capture = vi.spyOn(reports, 'captureException');
+        // Every failure that reached the reporter, through the real one.
+        const handled: string[] = [];
+        const route = reports.reportRejection.bind(reports);
+        vi.spyOn(reports, 'reportRejection').mockImplementation(where => {
+            const report = route(where);
+            return error => {
+                handled.push(where);
+                report(error);
+            };
+        });
 
         await restWithFailingRosterWrite();
         run.startRun(dungeon, 1234);
         store.startDungeon();
         await restWithFailingRosterWrite();
 
-        // The repeat is still logged for devtools — that line is how we know
-        // the second failure has been handled at all.
-        await vi.waitFor(() =>
-            expect(consoleError).toHaveBeenCalledWith(
-                '[crash-report] (not re-sent)',
-                { where: 'dungeon/persist-leader' },
-                expect.any(Error),
-            ),
-        );
+        // Both failures were handed to the reporter; it sent only the first.
+        await vi.waitFor(() => expect(handled).toEqual(['dungeon/persist-leader', 'dungeon/persist-leader']));
         expect(capture).toHaveBeenCalledOnce();
     });
 

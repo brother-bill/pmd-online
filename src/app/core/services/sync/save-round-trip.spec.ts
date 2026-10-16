@@ -225,6 +225,35 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         expect(after.teamName).toBe(before.teamName);
     });
 
+    it("keeps a granted recruit's acquisitionKey through build → wire → import, sealed or not (doc 28 §3.1.4)", async () => {
+        await seedStoriedProfile();
+        const waiting = '3f0b6a52-6c1e-4f43-9a51-0d6f1d0a2b7c';
+        const sealed = '9a7c1e0d-2b4f-4c55-8e3a-6b1d2f4e5a60';
+        await save.addToRoster('Oddish', 6, {
+            id: waiting, acquisitionKey: waiting, origin: 'wild', gender: 'F', toStorage: true,
+        });
+        await save.addToRoster('Zubat', 7, {
+            id: sealed, acquisitionKey: sealed, origin: 'wild', shiny: true, gender: 'M', toStorage: true,
+        });
+        await save.adoptRegisteredId(sealed, sealed, '2026-10-16T09:00:00.000Z');
+        // A local recruit with no grant has no key, and gains none on the way.
+        await save.addToRoster('Pidgey', 5, { origin: 'wild', toStorage: true });
+
+        const pushed = await sync.buildSaveBlob();
+        await save.importBlob(PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(pushed))));
+
+        const roster = await save.getRoster();
+        expect(roster.find(r => r.id === waiting)).toMatchObject({
+            acquisitionKey: waiting, species: 'Oddish', gender: 'F',
+        });
+        expect(roster.find(r => r.id === waiting)?.registered).toBeUndefined();
+        expect(roster.find(r => r.id === sealed)).toMatchObject({
+            acquisitionKey: sealed, species: 'Zubat', shiny: true, gender: 'M',
+            registered: true, registeredAt: '2026-10-16T09:00:00.000Z',
+        });
+        expect(roster.find(r => r.species === 'Pidgey')?.acquisitionKey).toBeUndefined();
+    });
+
     it('restores a v1 snapshot without inventing a story record', async () => {
         await seedStoriedProfile();
         const pushed = await sync.buildSaveBlob();
