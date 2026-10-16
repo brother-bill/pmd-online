@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { WorldMapOverlayComponent } from './world-map-overlay.component';
@@ -90,7 +90,7 @@ function harness(save: Save, art = fakeArt()) {
         closed.subscribe(() => openDialogs.update(n => n - 1));
         return { closed };
     });
-    const scene = new BehaviorSubject<unknown>({ scene: { key: 'HubWorldScene' } });
+    const scene = signal<unknown>({ scene: { key: 'HubWorldScene' } });
     const week = {
         weekKey: '2026-W38',
         raid: { boss: 'Kyogre', dexNo: 382, sourceDungeonId: DUNGEON_REGISTRY[0].id },
@@ -129,7 +129,7 @@ function harness(save: Save, art = fakeArt()) {
             { provide: SaveService, useValue: { hasClaimedRaid: async () => false } },
             {
                 provide: SceneService,
-                useValue: { getCurrentScene: () => scene.value, getSceneChanges: () => scene },
+                useValue: { getCurrentScene: () => scene(), currentScene: scene },
             },
             {
                 provide: LibGamepadService,
@@ -513,7 +513,7 @@ describe('WorldMapOverlayComponent', () => {
         const { fixture, map, scene } = setup({ arrived: [HOME], cleared: [] });
         const answer = map.open();
         await settle(fixture);
-        scene.next({ scene: { key: 'DungeonScene' } });
+        scene.set({ scene: { key: 'DungeonScene' } });
         await settle(fixture);
         expect(await answer).toBeUndefined();
         expect(map.isOpen()).toBe(false);

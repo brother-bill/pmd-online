@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
@@ -37,6 +37,10 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
     selector: 'app-restaurant-day-card',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown)': 'onKey($event)',
+        '(document:pointerdown)': 'onPointer()',
+    },
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame class="card" [label]="heading">
@@ -150,7 +154,6 @@ export class RestaurantDayCardComponent {
     });
 
     /** Any key — but not the auto-repeat of the one that opened the doors. */
-    @HostListener('document:keydown', ['$event'])
     protected onKey(event: KeyboardEvent): void {
         if (event.repeat || Date.now() - this.openedAt < DISMISS_GRACE_MS) return;
         // Tab walks focus (2.1.1); everything else is "let's go".
@@ -160,7 +163,6 @@ export class RestaurantDayCardComponent {
     }
 
     /** A tap anywhere — on the card or the backdrop around it. */
-    @HostListener('document:pointerdown')
     protected onPointer(): void {
         if (Date.now() - this.openedAt < DISMISS_GRACE_MS) return;
         this.dismiss();

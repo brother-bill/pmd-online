@@ -973,7 +973,6 @@ export class BulletinBoardDialogComponent {
         let response: DialogRef<StoryTextResult, StoryTextDialogComponent> | undefined;
         let responseOpen = false;
         let epochObserver: EffectRef | undefined;
-        let sceneChanges: Subscription | undefined;
         let responseClose: Subscription | undefined;
         let releaseDestroy: (() => void) | undefined;
         const owns = () => !retired && visit.owns() &&
@@ -985,18 +984,16 @@ export class BulletinBoardDialogComponent {
             if (firstRetirement && responseOpen) response?.close();
             visit.events.off('shutdown', retire);
             visit.events.off('destroy', retire);
-            sceneChanges?.unsubscribe(); sceneChanges = undefined;
             responseClose?.unsubscribe(); responseClose = undefined;
             epochObserver?.destroy(); epochObserver = undefined;
             releaseDestroy?.(); releaseDestroy = undefined;
         };
         visit.events.once('shutdown', retire);
         visit.events.once('destroy', retire);
-        sceneChanges = this.sceneService.getSceneChanges().subscribe(() => { if (!owns()) retire(); });
         releaseDestroy = this.destroyRef.onDestroy(() => { if (!handedOff) retire(); });
         // The root-owned observer survives ONLY the deliberate board-to-story handoff.
-        // Real save/account epochs invalidate it; finally always disposes it.
-        epochObserver = effect(() => { if (!owns()) retire(); }, {
+        // A scene change and real save/account epochs invalidate it; finally always disposes it.
+        epochObserver = effect(() => { this.sceneService.currentScene(); if (!owns()) retire(); }, {
             injector: this.environmentInjector, manualCleanup: true,
         });
         try {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { Subject } from 'rxjs';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from '../../../../core/services/chat/chat.service';
@@ -156,7 +156,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
     const session = new FakeSession();
     const save = new FakeSave();
     const gates = fakeFeatureGates(chatRemembered ? ['chat'] : []);
-    const scene$ = new BehaviorSubject<unknown>({ scene: { key: scene } });
+    const sceneNow = signal<unknown>({ scene: { key: scene } });
     const canvas = document.createElement('canvas');
     const opened: unknown[] = [];
     /** Resolves when the widget opens its first dialog: an event to await, not a count of event-loop turns. */
@@ -175,7 +175,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
             {
                 provide: SceneService,
                 useValue: {
-                    getSceneChanges: () => scene$,
+                    currentScene: sceneNow,
                     getCurrentScene: () => ({ game: { canvas } }),
                 },
             },
@@ -215,7 +215,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
         gates,
         opened,
         dialogOpened,
-        scene$,
+        sceneNow,
         pill: () => root.querySelector<HTMLButtonElement>('.chat-pill'),
         panel: () => root.querySelector<HTMLElement>('.chat-panel'),
         input: () => root.querySelector<HTMLInputElement>('.talk-input'),
@@ -763,7 +763,7 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         ui.detect();
         expect(ui.chat.selectToggleLive()).toBe(false);
         ui.modalOpen.set(false);
-        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.sceneNow.set({ scene: { key: Scenes.MainMenu } });
         ui.detect();
         expect(ui.chat.selectToggleLive()).toBe(false);
     });
@@ -783,7 +783,7 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
     it('releases capture and cancels pending focus when the widget disappears', async () => {
         const ui = await setup();
         ui.press('t');
-        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.sceneNow.set({ scene: { key: Scenes.MainMenu } });
         ui.detect();
         await new Promise(resolve => setTimeout(resolve));
         expect(ui.panel()).toBeNull();
@@ -913,7 +913,7 @@ describe('ChatWidgetComponent — on-screen text entry', () => {
         await ui.chat.setTeamTalkOn(true);
         await ui.tap(LibGamepadButton.B);
         await ui.tap(LibGamepadButton.SELECT);
-        ui.scene$.next({ scene: { key: Scenes.MainMenu } });
+        ui.sceneNow.set({ scene: { key: Scenes.MainMenu } });
         ui.detect();
         await ui.fixture.whenStable();
         expect(ui.chat.panelOpen()).toBe(false);

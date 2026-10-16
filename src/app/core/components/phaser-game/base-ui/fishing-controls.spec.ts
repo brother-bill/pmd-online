@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -16,7 +15,7 @@ describe('base scene overlay fishing entry point', () => {
         });
         TestBed.configureTestingModule({
             providers: [
-                { provide: SceneService, useValue: { getSceneChanges: () => new BehaviorSubject({ scene: { key: Scenes.DistrictSouth } }) } },
+                { provide: SceneService, useValue: { currentScene: signal({ scene: { key: Scenes.DistrictSouth } }) } },
             ],
         });
         TestBed.overrideComponent(BaseUiOverlayComponent, {

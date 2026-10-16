@@ -6,7 +6,6 @@ import {
     computed,
     DestroyRef,
     effect,
-    HostListener,
     inject,
     signal,
     untracked,
@@ -118,7 +117,7 @@ type MenuState =
  * Gamepad actions for the ground menu, registered on LibGamepadService.
  * Names are dungeon-specific so they never collide with the
  * `libGameMenu*` actions the main-menu overlay registers. Keyboard stays
- * on the HostListener below (Tab/arrows/Enter/Backspace), so these map
+ * on the document keydown host listener (Tab/arrows/Enter/Backspace), so these map
  * gamepad buttons only.
  */
 const PAD_ACTIONS = {
@@ -144,6 +143,9 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
     selector: 'app-dungeon-ground-menu',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '(document:keydown)': 'onGlobalKeydown($event)',
+    },
     imports: [Listbox, Option, PmdCursorListDirective, PmdCursorRailComponent, PmdCursorRowDirective],
     template: `
         @if (menuState() !== 'closed') {
@@ -1145,7 +1147,6 @@ export class DungeonGroundMenuComponent {
         this.playSound('menuConfirm');
     }
 
-    @HostListener('document:keydown', ['$event'])
     onGlobalKeydown(event: KeyboardEvent): void {
         // An open dialog owns input — Tab must not toggle the ground menu
         // underneath it (and the menu's own keys are irrelevant while
