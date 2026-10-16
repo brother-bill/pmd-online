@@ -3244,9 +3244,29 @@
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
                 "groups": {
-                    "camps": "Campamentos",
-                    "zones": "Zonas de hogar"
+                    "camps": "Campamentos"
                 },
+                "habitats": {
+                    "plains": "Llanuras",
+                    "badlands": "Tierras áridas",
+                    "pond": "Estanques",
+                    "forest": "Bosques",
+                    "volcano": "Volcanes",
+                    "ruins": "Ruinas",
+                    "desert": "Desiertos",
+                    "lake": "Lagos",
+                    "river": "Ríos",
+                    "mountain": "Montañas",
+                    "swamp": "Pantanos",
+                    "cave": "Cuevas",
+                    "beach": "Playas",
+                    "ice": "Campos de hielo",
+                    "island": "Islas",
+                    "sea": "Mar",
+                    "sky": "Cielo"
+                },
+                "habitat-list": "Hábitats",
+                "habitat-count": "{{habitat}}, terrenos: {{count}}",
                 "safari": {
                     "name": "Safari",
                     "blurb": "Hierba abierta bajo grandes acacias, con rocas claras y un cielo amplio."
