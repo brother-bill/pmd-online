@@ -5,7 +5,7 @@ import { PartySessionService } from './party-session.service';
 import { ServerClock } from '../clock/server-clock.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import { REGISTRY_ATTESTATION_PUBLIC_KEY, RegistryService } from '../registry/registry.service';
+import { RegistryService } from '../registry/registry.service';
 import { SaveService } from '../save/save.service';
 import { SparLobbyLinks } from './spar-lobby-link';
 import type { SparAbortCause, SparLinkStamp, SparLobbyMessage, SparUndelivered } from './spar-lobby-link';
@@ -224,7 +224,6 @@ export class DojoSessionService {
     private readonly crashReports = inject(CrashReportService);
     private readonly registry = inject(RegistryService);
     private readonly save = inject(SaveService);
-    private readonly publicKey = inject(REGISTRY_ATTESTATION_PUBLIC_KEY);
 
     private readonly _ruleset = signal<DojoRuleset>(DOJO_DEFAULT_RULESET);
     /** Seated peer ids in seat order — the lobby host's list. Seat 0 opens. */
@@ -1064,7 +1063,7 @@ export class DojoSessionService {
             this.onBookMoved();
             return;
         }
-        const admitted = admitSeal(this.book, from, seal, { publicKey: this.publicKey });
+        const admitted = admitSeal(this.book, from, seal, { publicKey: this.registry.attestationPublicKey() });
         // `admitSeal` voids the old record synchronously, before any hashing.
         this.onBookMoved();
         admitted
@@ -1143,7 +1142,7 @@ export class DojoSessionService {
         if (!current()) return false;
         const seal: SparSeal = { n, attRef: ref, att: material.response, decl, proof };
         // The self-check: the same checks every peer will run, under our own id.
-        const admitted = admitSeal(this.book, self, seal, { publicKey: this.publicKey });
+        const admitted = admitSeal(this.book, self, seal, { publicKey: this.registry.attestationPublicKey() });
         this.onBookMoved();
         await admitted;
         if (!current()) return false;
