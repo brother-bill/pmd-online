@@ -10,6 +10,10 @@ import EN from '../../public/i18n/en.json';
  * keyboard, the choice in the saved IndexedDB, arrival on the plot, the
  * painting by day and by night on the real canvas, and the east road home.
  * Rub-a-Dub River, because it also carries the `district-ground:` sprite.
+ * The picker is two lists (#2613): Left to the habitats, down to Rivers,
+ * Right into its grounds, down to the zone, Enter. Each move is read back
+ * from the focused row, so a habitat or ground added ahead of the river
+ * changes how many presses it takes, never whether the walk arrives.
  *
  * The other nineteen are a SWEEP on the same page: `pickTerrain` (the
  * picker's own write, skipping the deed and the counter), arrive, and read
@@ -17,8 +21,10 @@ import EN from '../../public/i18n/en.json';
  * browser can say per zone — the CDN painting standing in a live PlotScene.
  * What the journey also proved per zone, and why it is no longer repeated:
  *
- *   - picker order and names: `terrain-picker-dialog.component.spec.ts`
- *     (all twenty rows, in order, translated in en/es/ja, and selectable);
+ *   - picker habitats, names and keys: `terrain-picker-dialog.component.spec.ts`
+ *     (every ground exactly once under its first zone tag, translated in
+ *     en/es/ja and selectable; open on the current ground, Left/Right,
+ *     Home/End and Enter);
  *   - the choice persists: `home-terrain.service.spec.ts`, per zone;
  *   - zoom 4: `terrain-descriptor.spec.ts`, per zone;
  *   - a hub exit reachable from the spawn, by holding the road-home key:
@@ -46,7 +52,6 @@ const HALF = Math.ceil(SWEEP.length / 2);
 test.describe.configure({ mode: 'serial' });
 test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east road reaches town`, async ({ game }) => {
     const zone = JOURNEY;
-    const index = zones.indexOf(zone);
     const { page } = game;
     await game.skipWithoutAssets([`feature/zone/${zone}.png`, 'objects/House_Normal.None.png']);
     await page.evaluate(async () => {
@@ -63,12 +68,29 @@ test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east
     await wares.locator('.panel-actions button').click();
     const picker = page.locator('app-terrain-picker-dialog');
     await expect(picker).toBeVisible();
-    await picker.locator('ul.rows').press('Home');
-    for (let step = 0; step < 7 + index; step++) await picker.locator('ul.rows').press('ArrowDown');
-    const selected = picker.locator('button.card[tabindex="0"]');
+    // Opens with the current ground (the default camp) focused.
+    await expect(picker.locator('ul.rows button.card:focus')).toHaveAttribute('aria-current', 'true');
     const terrain = EN.story.home.terrain[zone];
-    await expect(selected.locator('.card-name')).toContainText(terrain.name);
-    await selected.press('Enter');
+    // Down a list until the focused row reads `name`. Each press waits for
+    // the focus to arrive one row on, so a press never races the render.
+    const walkTo = async (list: string, row: string, name: string) => {
+        const focused = picker.locator(`${list} li:has(${row}:focus)`);
+        await expect(focused).toHaveCount(1);
+        const total = Number(await focused.getAttribute('aria-setsize'));
+        let at = Number(await focused.getAttribute('aria-posinset'));
+        while (!(await focused.innerText()).includes(name)) {
+            expect(at, `${name} in ${list}`).toBeLessThan(total);
+            await page.keyboard.press('ArrowDown');
+            await expect(focused).toHaveAttribute('aria-posinset', String(++at));
+        }
+    };
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Home');
+    await expect(picker.locator('ul.habitats li:has(button.habitat:focus)')).toHaveAttribute('aria-posinset', '1');
+    await walkTo('ul.habitats', 'button.habitat', EN.story.home.terrain.habitats.river);
+    await page.keyboard.press('ArrowRight');
+    await walkTo('ul.rows', 'button.card', terrain.name);
+    await page.keyboard.press('Enter');
     await expect(picker).toBeHidden();
     await wares.getByRole('button', { name: 'Leave', exact: true }).click();
     expect(hasSavedTerrain(await page.context().storageState({ indexedDB: true }), zone)).toBe(true);
