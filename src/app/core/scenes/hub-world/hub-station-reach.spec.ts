@@ -188,6 +188,75 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(out.arrived, `stopped at (${out.end.x},${out.end.y})`).toBe(true);
     });
 
+    describe("walks the Team Register's e2e route (kecleon-brothers.spec.ts)", () => {
+        // `e2e/tests/kecleon-brothers.spec.ts` walks to Chansey from the spawn:
+        // east along the south road (y 300) to x 740, then to (773,300) within
+        // 16px, then it leans north until the counter stops it and reads the
+        // prompt. Its numbers are copied here because the e2e is the only place
+        // that route was held, and a browser run is the first place a station
+        // move or a re-cut collider used to show up.
+        //
+        // The CI runs that went red on 2026-10-14 ran the route before
+        // 3c9a46730. It walked a diagonal from the leg's western corner to
+        // (773,288), which met the west side of the counter before it reached
+        // the frontage. Sudowoodo (`wareshop`, 2026-10-13) is the newest
+        // station near this route, so his prompt is held to it below as well.
+        const ROAD_Y = 300;
+        const REGISTER_ROAD = { x: 773, y: ROAD_Y };
+        /** The last leg's arrival band in the e2e (`tolerance: 16`). */
+        const ARRIVAL = 16;
+        /** The counter Chansey stands behind: world x 744–800, bottom edge y 288. */
+        const COUNTER = { left: 744, right: 800, bottom: 288 };
+        const team = ALL_STATIONS.find(station => station.key === 'team')!;
+        const targets: PromptTarget[] = ALL_STATIONS.map(({ key, x, y }) => ({ key, x, y }));
+
+        it('reaches every leg from the spawn along the road', () => {
+            let at = HUB_DESCRIPTOR.spawnDefault;
+            for (const point of [
+                { x: 300, y: ROAD_Y },
+                { x: 520, y: ROAD_Y },
+                { x: 740, y: ROAD_Y },
+                REGISTER_ROAD,
+            ]) {
+                const leg = REACH.walk(at, point);
+                expect(leg.arrived, `to (${point.x},${point.y}): stopped at (${leg.end.x},${leg.end.y})`).toBe(true);
+                at = leg.end;
+            }
+            // The e2e asserts the start is a real distance away and not
+            // already offered the register.
+            const spawn = HUB_DESCRIPTOR.spawnDefault;
+            expect(Math.hypot(spawn.x - team.x, spawn.y - team.y)).toBeGreaterThan(400);
+            expect(REACH.promptAt(spawn, targets)).not.toBe('team');
+        });
+
+        it('keeps the road clear from the crossroads to the counter', () => {
+            // A key press lands within ~32px of where it is aimed
+            // (`INPUT_STEP_PX`), so every pixel of the road the legs cover is
+            // ground, not just the waypoints.
+            for (let x = 300; x <= REGISTER_ROAD.x + ARRIVAL; x++) {
+                expect(REACH.standable({ x, y: ROAD_Y }), `(${x},${ROAD_Y})`).toBe(true);
+            }
+        });
+
+        it('stops a north lean on the counter edge, inside the register prompt', () => {
+            // Every column the last leg can end on (x 757…789 on the road):
+            // the ground runs up to y 288 and no further, so the lean ends
+            // there, x strictly inside the e2e's frontage band, and the prompt
+            // there is Chansey's — not the gate's nor Sudowoodo's.
+            for (let x = REGISTER_ROAD.x - ARRIVAL; x <= REGISTER_ROAD.x + ARRIVAL; x++) {
+                expect(x, 'inside the frontage').toBeGreaterThan(COUNTER.left + 8);
+                expect(x, 'inside the frontage').toBeLessThan(COUNTER.right - 8);
+                for (let y = COUNTER.bottom; y <= ROAD_Y; y++) {
+                    expect(REACH.standable({ x, y }), `(${x},${y})`).toBe(true);
+                }
+                expect(REACH.standable({ x, y: COUNTER.bottom - 1 }), `(${x},287)`).toBe(false);
+                const front = { x, y: COUNTER.bottom };
+                expect(Math.hypot(front.x - team.x, front.y - team.y)).toBeLessThan(STATION_RADIUS);
+                expect(REACH.promptAt(front, targets), `prompt at (${x},288)`).toBe('team');
+            }
+        });
+    });
+
     it('keeps the remaining stations from stacking their prompts', () => {
         // Doc 32 §3's closing line: "none closer than 64px". At the 56px
         // walk-up radius that is what stops two prompts fighting — which is
