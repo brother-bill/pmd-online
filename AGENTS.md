@@ -208,10 +208,18 @@ check passes. Run them from the app or lib you changed:
    pnpm exec tsc --noEmit -p apps/api-time/tsconfig.spec.json
    ```
    If a check is red on code you did not touch, fix it or say so; do not shim
-   around it. No lib build is needed first (api-time and fleet-runner
-   typecheck `@singularity/contracts`, api-time also `pmd-contracts`, from
-   `src/` via `paths`), but emitting and test runners load `dist/`: after
-   changing a lib, run `pnpm --filter <lib> run build` before trusting tests.
+   around it.
+   **One rule for in-repo libraries: typechecking and application
+   compilation resolve them from source** (`paths` to `libs/*/src`, never a
+   `dist/`), so neither needs a lib build first. **Generated source must
+   match its inputs** (`check-library-freshness.mjs --generated-only` checks
+   contracts' provenance; regenerate, never hand-edit). **Anything that loads
+   compiled output** (a Node runtime, a Nest or `tsc` emit config, ng-packagr
+   packaging) **is an exception and needs all three**: the workspace
+   dependency declared (so Turbo's `^build` orders it), the dependency built,
+   and the freshness guard run before consuming it; a failing guard prints
+   the Turbo command that recovers. Audit with
+   `scripts/clean-checkout-resolution.mjs` in a scratch clone.
    ([why](../../guidelines/history/project-incidents.md#2026-09-27-libs-typechecked-from-dist))
 3. **Unit tests**: the app's full suite (`pnpm run test`).
    **Exception, pmd-online (owner, 2026-09-28):** a PR inside ONE feature
