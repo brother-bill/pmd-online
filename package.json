@@ -10,7 +10,7 @@
         "typecheck": "pnpm run check:libraries && pnpm run check:libraries:e2e && pnpm run check:libraries:scripts && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-app.tsbuildinfo -p tsconfig.app.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-spec.tsbuildinfo -p tsconfig.spec.json && tsc --noEmit -p tsconfig.editor.json && tsc --noEmit -p e2e/tsconfig.json && tsc --noEmit -p scripts/tsconfig.json",
         "test": "pnpm run check:libraries && pnpm run test:library-resolution && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng test --watch=false",
         "test:goldens:update": "pnpm run check:libraries && UPDATE_GOLDENS=1 NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng test --watch=false",
-        "test:dir": "pnpm run check:libraries:scripts && sh -c 'if [ \"$1\" = scripts ]; then shift; node --experimental-strip-types --import ./scripts/ts-extension-resolver.mjs --test \"$@\" scripts/*.spec.ts scripts/assets/*.spec.ts; else vitest run --config vitest.dir.config.ts \"$@\"; fi' --",
+        "test:dir": "pnpm run check:libraries:scripts && sh -c 'if [ \"$1\" = scripts ]; then shift; node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs --test \"$@\" scripts/*.spec.ts scripts/assets/*.spec.ts; else vitest run --config vitest.dir.config.ts \"$@\"; fi' --",
         "test:watch": "pnpm run check:libraries && ng test --watch",
         "e2e:build": "pnpm run check:libraries:e2e && ng build --configuration e2e",
         "e2e:serve": "npm run e2e:build && http-server ../../dist/apps/pmd-online-e2e/browser -p 4201 --silent --proxy 'http://localhost:4201?'",

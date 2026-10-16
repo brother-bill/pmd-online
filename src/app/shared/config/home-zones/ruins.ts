@@ -13,7 +13,7 @@ import type { HomeZoneBatch } from './home-zone-row';
  */
 export const RUINS = {
     offered: [
-        { id: 'ancient-ruins', water: false, spawn: { x: 400, y: 184 }, width: 480, height: 312 },
+        { id: 'ancient-ruins', water: false, spawn: { x: 408, y: 184 }, width: 480, height: 312 },
         { id: 'aged-chamber-an', water: false, spawn: { x: 424, y: 200 }, width: 480, height: 312 },
         { id: 'aged-chamber-o', water: false, spawn: { x: 424, y: 200 }, width: 480, height: 312 },
         { id: 'decrepit-lab', water: false, spawn: { x: 424, y: 200 }, width: 480, height: 312 },

@@ -75,6 +75,11 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'sky-blue-plains': [{ x: 216, y: 256 }, { x: 232, y: 200 }, { x: 252, y: 300 }],
     'boulder-cave': [{ x: 252, y: 200 }, { x: 252, y: 144 }, { x: 276, y: 92 }],
     'magnetic-quarry': [{ x: 328, y: 152 }, { x: 272, y: 204 }, { x: 364, y: 108 }],
+    'ancient-ruins': [{ x: 376, y: 232 }, { x: 316, y: 216 }, { x: 392, y: 156 }],
+    'aged-chamber-an': [{ x: 248, y: 272 }, { x: 360, y: 272 }, { x: 360, y: 216 }],
+    'aged-chamber-o': [{ x: 248, y: 272 }, { x: 360, y: 272 }, { x: 360, y: 216 }],
+    'decrepit-lab': [{ x: 368, y: 184 }, { x: 324, y: 276 }, { x: 424, y: 168 }],
+    'power-plant': [{ x: 160, y: 136 }, { x: 160, y: 248 }, { x: 316, y: 196 }],
 };
 
 /**

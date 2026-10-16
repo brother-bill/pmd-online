@@ -43,7 +43,7 @@
           "type": "",
           "x": 0,
           "y": 64,
-          "width": 56,
+          "width": 48,
           "height": 192,
           "rotation": 0,
           "visible": true
@@ -85,9 +85,9 @@
           "id": 6,
           "name": "",
           "type": "",
-          "x": 424,
+          "x": 432,
           "y": 64,
-          "width": 56,
+          "width": 48,
           "height": 192,
           "rotation": 0,
           "visible": true
@@ -278,7 +278,7 @@
         {
           "id": 200,
           "name": "spawn",
-          "x": 400,
+          "x": 408,
           "y": 184,
           "point": true
         },
@@ -306,7 +306,7 @@
         {
           "id": 203,
           "name": "hub",
-          "x": 416,
+          "x": 424,
           "y": 176,
           "width": 8,
           "height": 32
@@ -314,7 +314,7 @@
         {
           "id": 204,
           "name": "square",
-          "x": 416,
+          "x": 424,
           "y": 176,
           "width": 8,
           "height": 32

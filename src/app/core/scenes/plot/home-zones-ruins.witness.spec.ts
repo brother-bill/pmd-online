@@ -53,8 +53,6 @@ const WITNESSES: Readonly<Record<(typeof RUINS.offered)[number]['id'], Witnesses
             'the east side stair': { x: 376, y: 144 },
             'the dais wall west of the stair': { x: 176, y: 208 },
             'the dais wall east of the stair': { x: 304, y: 208 },
-            'the west pit': { x: 80, y: 216 },
-            'the east pit': { x: 400, y: 216 },
             'the rubble on the west wall': { x: 24, y: 120 },
             'the rubble on the east wall': { x: 456, y: 120 },
         },
@@ -62,6 +60,8 @@ const WITNESSES: Readonly<Record<(typeof RUINS.offered)[number]['id'], Witnesses
             'the glyph on the dais': { x: 240, y: 152 },
             'the central stair': { x: 240, y: 224 },
             'the west side floor': { x: 64, y: 160 },
+            // A chipped tile, not a hole: ten pixels of floor damage stays walkable.
+            'the chipped tile by the road home': { x: 400, y: 216 },
         },
     },
     'aged-chamber-o': {
@@ -71,8 +71,6 @@ const WITNESSES: Readonly<Record<(typeof RUINS.offered)[number]['id'], Witnesses
             'the east side stair': { x: 376, y: 144 },
             'the dais wall west of the stair': { x: 176, y: 208 },
             'the dais wall east of the stair': { x: 304, y: 208 },
-            'the west pit': { x: 80, y: 216 },
-            'the east pit': { x: 400, y: 216 },
             'the rubble on the west wall': { x: 24, y: 120 },
             'the rubble on the east wall': { x: 456, y: 120 },
         },
@@ -80,6 +78,8 @@ const WITNESSES: Readonly<Record<(typeof RUINS.offered)[number]['id'], Witnesses
             'the glyph on the dais': { x: 240, y: 152 },
             'the central stair': { x: 240, y: 224 },
             'the west side floor': { x: 64, y: 160 },
+            // A chipped tile, not a hole: ten pixels of floor damage stays walkable.
+            'the chipped tile by the road home': { x: 400, y: 216 },
         },
     },
     'decrepit-lab': {

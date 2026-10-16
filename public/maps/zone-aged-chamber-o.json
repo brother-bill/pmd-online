@@ -151,28 +151,6 @@
           "id": 12,
           "name": "",
           "type": "",
-          "x": 72,
-          "y": 216,
-          "width": 16,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 13,
-          "name": "",
-          "type": "",
-          "x": 392,
-          "y": 216,
-          "width": 16,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 14,
-          "name": "",
-          "type": "",
           "x": 0,
           "y": 240,
           "width": 48,
@@ -181,7 +159,7 @@
           "visible": true
         },
         {
-          "id": 15,
+          "id": 13,
           "name": "",
           "type": "",
           "x": 208,
@@ -192,7 +170,7 @@
           "visible": true
         },
         {
-          "id": 16,
+          "id": 14,
           "name": "",
           "type": "",
           "x": 256,
@@ -203,7 +181,7 @@
           "visible": true
         },
         {
-          "id": 17,
+          "id": 15,
           "name": "",
           "type": "",
           "x": 432,
@@ -214,51 +192,7 @@
           "visible": true
         },
         {
-          "id": 18,
-          "name": "",
-          "type": "",
-          "x": 96,
-          "y": 248,
-          "width": 16,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 19,
-          "name": "",
-          "type": "",
-          "x": 368,
-          "y": 248,
-          "width": 16,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 20,
-          "name": "",
-          "type": "",
-          "x": 144,
-          "y": 288,
-          "width": 16,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 21,
-          "name": "",
-          "type": "",
-          "x": 320,
-          "y": 288,
-          "width": 16,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 22,
+          "id": 16,
           "name": "",
           "type": "",
           "x": 0,
@@ -269,7 +203,7 @@
           "visible": true
         },
         {
-          "id": 23,
+          "id": 17,
           "name": "",
           "type": "",
           "x": 416,
