@@ -73,7 +73,7 @@ it('retires Play on actual PmdAuth background current-user401 without a version 
         tokens: { accessToken: 'test-access', refreshToken: 'test-refresh' },
         _session: session, _user: user, _twitchLink: signal(null), _identities: signal(null),
         isSignedIn: computed(() => session() || user() !== null),
-        getValidAccessToken: async () => 'test-access', apiUrl: (path: string) => path,
+        getValidAccessToken: async () => 'test-access',
     });
     f.scene.recoveryAuth = auth;
     const work = f.play(); await Promise.resolve();

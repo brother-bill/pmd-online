@@ -8,13 +8,13 @@ import {
     type FriendPlotsResponse,
     type MyDeedsResponse,
 } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Friend plots (design doc 22 §6.4, ticket #2018): the three slots beside a
@@ -133,7 +133,7 @@ export class FriendPlotsService {
         try {
             const token = owner.signedIn ? await this.auth.getValidAccessToken() : null;
             if (host === 'mine' && !token) return { ok: false, outcome: this.notice('offline') };
-            const response = await fetch(this.url(`/homes/${host}/plots`), token ? { headers: this.headers(token) } : {});
+            const response = await fetch(this.url(`/homes/${host}/plots`), token ? { headers: bearerHeader(token) } : {});
             if (!response.ok) return { ok: false, outcome: await this.refusal(response) };
             const parsed = FriendPlotsResponseSchema.safeParse(await response.json().catch(() => undefined));
             if (!parsed.success) return { ok: false, outcome: this.notice('invalid-response') };
@@ -161,7 +161,7 @@ export class FriendPlotsService {
                 this.state.update(state => ({ ...state, failure: this.notice('offline') }));
                 return;
             }
-            const response = await fetch(this.url('/plots/mine'), { headers: this.headers(token) });
+            const response = await fetch(this.url('/plots/mine'), { headers: bearerHeader(token) });
             if (!active()) return;
             if (!response.ok) {
                 const failure = await this.refusal(response);
@@ -200,7 +200,7 @@ export class FriendPlotsService {
                 if (!token || !this.current(owner)) return;
                 // A failed ack is retried by the next refresh, and the
                 // ledger makes that retry a no-op for the balance.
-                await fetch(this.url(`/plots/refunds/${refund.id}/ack`), { method: 'POST', headers: this.headers(token) })
+                await fetch(this.url(`/plots/refunds/${refund.id}/ack`), { method: 'POST', headers: bearerHeader(token) })
                     .catch(() => undefined);
             }
         }).catch(this.crashReports.reportRejection('FriendPlotsService.settleRefunds'));
@@ -297,7 +297,7 @@ export class FriendPlotsService {
                 const response = await fetch(this.url(path), {
                     method,
                     headers: {
-                        ...this.headers(token),
+                        ...bearerHeader(token),
                         ...options.headers,
                         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
                     },
@@ -323,11 +323,7 @@ export class FriendPlotsService {
     // ─── plumbing ───
 
     private url(path: string): string {
-        return `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd${path}`;
-    }
-
-    private headers(token: string): Record<string, string> {
-        return { Authorization: `Bearer ${token}` };
+        return pmdApiUrl(`/pmd${path}`);
     }
 
     private notice(code: FriendPlotsOutcomeCode, retryAt?: number): FriendPlotsOutcome {

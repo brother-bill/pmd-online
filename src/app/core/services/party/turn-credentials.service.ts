@@ -1,9 +1,9 @@
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } from '@singularity/pmd-contracts';
-import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { MpEventLogService, type MpTurnFetchOutcome } from './mp-event-log.service';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /** One set, and the local clock it is judged by (never the server's `expiresAt`). */
 interface CachedSet {
@@ -149,8 +149,8 @@ export class TurnCredentialsService {
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token) return fail('signed-out');
-            const res = await fetch(`${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd/turn-credentials`, {
-                headers: { Authorization: `Bearer ${token}` },
+            const res = await fetch(pmdApiUrl('/pmd/turn-credentials'), {
+                headers: bearerHeader(token),
                 signal: controller.signal,
             });
             if (!res.ok) return fail(res.status === 503 && (await isUnconfigured(res)) ? 'unconfigured' : 'error');
