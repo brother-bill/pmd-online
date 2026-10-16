@@ -1766,6 +1766,7 @@
                 "blocked-unattested": "Chansey revisa su registro y niega con la cabeza. “Lo siento, solo los Pokémon registrados pueden combatir aquí. ¡Que los examinen primero!”",
                 "blocked-unsynced": "Chansey vuelve una página de su registro. “¡Vaya! Tu luchador ha cambiado desde la última vez que lo vio el Gremio. Deja que el Gremio lo vea de nuevo y vuelve a combatir.”",
                 "blocked-seal-unavailable": "Chansey cierra su registro con cuidado. “Para combatir con otros jugadores hace falta un equipo inscrito en el Gremio. ¡Los laberintos de entrenamiento siguen abiertos para ti!”",
+                "aborted-refused": "El combate se canceló antes de empezar: un asiento no pudo confirmar a su luchador en el registro de Chansey. Se devolvió el ticket y no se registró nada.",
                 "offline": "No hay señal, así que no se puede formar un grupo; todo lo demás sigue funcionando."
             },
             "rules": {

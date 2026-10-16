@@ -210,9 +210,11 @@ import { freshSeed } from '../../../lib/dungeon/rng';
             <!-- The refusal is announced, not merely shown: a greyed-out
                  button that will not explain itself is the failure mode -->
             <p class="notice" role="status">{{ blockedMessage() }}</p>
-            <!-- A start some seat never received is called off, not decided -->
-            @if (dojo.abortedStart()) {
-            <p class="notice" role="status">{{ t('story.dojo.match.aborted') }}</p>
+            <!-- A start some seat never received, or refused, is called off, not decided -->
+            @if (dojo.abortedStart(); as aborted) {
+            <p class="notice" role="status">
+                {{ t(aborted.why === 'refused' ? 'story.dojo.lobby.aborted-refused' : 'story.dojo.match.aborted') }}
+            </p>
             }
         </div>
     `,

@@ -73,12 +73,19 @@ export type SparLobbyMessage =
     | { k: 'seats'; seats: string[]; n?: string }
     /** The opener → everyone: build this arena (the `dojoStart` channel). */
     | { k: 'start'; start: DojoStartPayload }
-    /** The opener → everyone: that start never reached a seat — it is off. */
-    | { k: 'abort'; seed: number }
+    /**
+     * The opener → everyone: that start is off. `why` is absent when a seat
+     * never got it, `'refused'` when a seat would not enter it (doc 62
+     * §10.5); an older decoder reads only `seed`.
+     */
+    | { k: 'abort'; seed: number; why?: 'refused' }
     /** A seat → every dsv peer: its seal over the current nonce; null withdraws it. */
     | { k: 'seal'; seal: SparSeal | null }
     /** A seat → a dsv opener: I will not enter that start (doc 62 §10.2d). */
     | { k: 'refuse'; seed: number; reason: SparRefuseReason };
+
+/** Why a start was called off, as the lobby says it (doc 62 §7). */
+export type SparAbortCause = 'unacked' | 'refused';
 
 export interface SparLinkStamp {
     /** The link's epoch; a give-up starts the next one. */
@@ -347,7 +354,10 @@ export function encodeSparLobby(
                 },
             };
         case 'abort':
-            return { action: 'sparLobby', payload: { k: 'abort', seed: message.seed, ...stamped } };
+            return {
+                action: 'sparLobby',
+                payload: { k: 'abort', seed: message.seed, ...(message.why && { why: message.why }), ...stamped },
+            };
         case 'seal':
             return { action: 'sparLobby', payload: { k: 'seal', seal: message.seal, ...stamped } };
         case 'refuse':
@@ -411,7 +421,8 @@ export function decodeSparLobby(
         case 'abort': {
             const seed = payload['seed'];
             if (typeof seed !== 'number' || !Number.isFinite(seed)) return null;
-            return { message: { k: 'abort', seed }, stamp };
+            const why = payload['why'] === 'refused' ? { why: 'refused' as const } : {};
+            return { message: { k: 'abort', seed, ...why }, stamp };
         }
         case 'seal': {
             if (!('seal' in payload)) return null;
