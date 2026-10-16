@@ -19,13 +19,18 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
+import { PAGE_RELOAD } from '../save-database-failure-dialog/save-database-failure-dialog.component';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
-    story: { settings: { interface: Record<string, string> } };
+    story: { settings: { interface: Record<string, string>; language: Record<string, string> } };
 };
 const strings = en.story.settings.interface;
+const languageStrings = en.story.settings.language;
+
+/** The pack the stubbed TranslationService reports as running. */
+let activeLanguage = 'en';
 
 /** The dialog's collaborators, stubbed; `registerAction` and `events` are the pad. */
 function configureSettings(
@@ -36,8 +41,9 @@ function configureSettings(
         providers: [
             { provide: TranslationService, useValue: { instant: (key: string, params?: { provider?: string }) => {
                 if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
+                if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
-            } } },
+            }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             { provide: LibGamepadService, useValue: {
                 registerAction, unregisterAction: vi.fn(), buttonEvents: () => events,
@@ -140,6 +146,131 @@ describe('Settings Always daytime', () => {
         expect(box.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
         const css = readFileSync('src/styles.scss', 'utf8');
         expect(css).toMatch(/\.pmd-dialog-pane :focus[^{}]+\{\s*outline: 2px solid var\(--pmd-gold\);\s*outline-offset: -3px;/);
+    });
+});
+
+describe('Settings Language', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+    let settings: UiSettingsService;
+    let reload: ReturnType<typeof vi.fn>;
+
+    async function open(running = 'en'): Promise<void> {
+        activeLanguage = running;
+        events = new Subject();
+        registerAction = vi.fn();
+        reload = vi.fn();
+        configureSettings(registerAction, events);
+        TestBed.overrideProvider(PAGE_RELOAD, { useValue: reload });
+        settings = TestBed.inject(UiSettingsService);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    }
+
+    const radios = (): HTMLInputElement[] =>
+        [...document.querySelectorAll<HTMLInputElement>('.language-options input[type="radio"]')];
+    const restartButton = (): HTMLButtonElement | null =>
+        document.querySelector<HTMLButtonElement>('button.language-restart');
+    const pending = (): string => document.querySelector('.language-pending')?.textContent?.trim() ?? '';
+
+    afterEach(() => {
+        activeLanguage = 'en';
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('names each language in its own language, marked with its lang (SC 3.1.2)', async () => {
+        await open();
+        const options = radios().map(radio => ({
+            name: radio.labels?.[0].textContent?.trim(),
+            lang: radio.labels?.[0].getAttribute('lang'),
+            value: radio.value,
+        }));
+        expect(options).toEqual([
+            { name: 'English', lang: 'en', value: 'en' },
+            { name: 'Español', lang: 'es', value: 'es' },
+            { name: '日本語', lang: 'ja', value: 'ja' },
+        ]);
+    });
+
+    it('is one labelled, described native radio group beneath Always daytime', async () => {
+        await open();
+        const group = document.querySelector<HTMLElement>('[role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim())
+            .toBe(languageStrings['label']);
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(languageStrings['hint']);
+        expect(new Set(radios().map(radio => radio.name)).size).toBe(1);
+        expect(group.closest('.row')?.previousElementSibling?.id).toBe('always-daytime-hint');
+    });
+
+    it('checks the running language until the player picks one, with no restart on offer', async () => {
+        await open('es');
+        expect(radios().find(radio => radio.checked)?.value).toBe('es');
+        expect(restartButton()).toBeNull();
+        expect(pending()).toBe('');
+        expect(settings.language()).toBeUndefined();
+    });
+
+    it('persists a pick at once, and offers the restart that applies it', async () => {
+        await open();
+        radios()[2].click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.language()).toBe('ja');
+        expect(JSON.parse(localStorage.getItem('pmd:ui-settings')!)).toMatchObject({ language: 'ja' });
+        // The running pack is not switched under the player: a boot applies it.
+        expect(activeLanguage).toBe('en');
+        expect(pending()).toBe(languageStrings['pending']);
+        expect(document.querySelector('.language-pending')?.getAttribute('role')).toBe('status');
+        expect(restartButton()?.textContent?.trim()).toBe(languageStrings['restart']);
+        restartButton()!.click();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('withdraws the restart when the pick goes back to the running language', async () => {
+        await open();
+        radios()[1].click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(restartButton()).not.toBeNull();
+        radios()[0].click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.language()).toBe('en');
+        expect(restartButton()).toBeNull();
+        expect(pending()).toBe('');
+    });
+
+    it('shows a saved pick that the running game is not in yet', async () => {
+        localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: 1, language: 'es' }));
+        await open('en');
+        expect(radios().find(radio => radio.checked)?.value).toBe('es');
+        expect(restartButton()).not.toBeNull();
+    });
+
+    it('is in the d-pad walk: each language, then the restart, and A picks', async () => {
+        await open();
+        const pad = (button: number): void => {
+            const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(button));
+            expect(registration).toBeDefined();
+            events.next({ type: 'down', action: registration![0] });
+        };
+        document.querySelector<HTMLInputElement>('#always-daytime-toggle')!.focus();
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(radios()[0]);
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(radios()[1]);
+        pad(LibGamepadButton.A);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.language()).toBe('es');
+        pad(LibGamepadButton.DPAD_DOWN);
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(restartButton());
+        pad(LibGamepadButton.A);
+        expect(reload).toHaveBeenCalledTimes(1);
     });
 });
 

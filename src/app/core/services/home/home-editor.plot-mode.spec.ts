@@ -1,0 +1,347 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { FRIEND_PLOT_CONFIG } from '@singularity/pmd-contracts';
+import { environment } from '../../../../environments/environment';
+import { FakeHomeSave } from '../../../../testing/home-editor-fakes';
+import { FRIEND_PLOT_LOT } from '../../../shared/config/friend-plots';
+import { EXTERIOR_ID } from '../../../shared/lib/home/placement';
+import type { PlotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import { DailyCycleService } from '../daily/daily-cycle.service';
+import { SaveService } from '../save/save.service';
+import { SyncService } from '../sync/sync.service';
+import { FriendPlotsService } from './friend-plots.service';
+import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
+import { HomeEditorStore } from './home-editor.store';
+import { HomeService } from './home.service';
+import { HomeVisitStore } from './home-visit.store';
+import { PlotLoansService } from './plot-loans.service';
+
+/**
+ * The decorate flow (doc 22 §6.4): the home editor, opened on the viewer's
+ * OWN friend-plot deed, end to end — the real store and the real
+ * `FriendPlotsService`, against a small in-memory api-time.
+ *
+ * What it pins: the gate (only my deed, only with "May decorate", clamped
+ * to the lot), that every commit is a layout PUT and never a save write,
+ * the loan arithmetic in the palette, the 409 re-read-and-reapply, the
+ * freeze on a revoke (with Pack up still working), and the live hint.
+ */
+
+const base = `${environment.apiBaseUrl.replace(/\/+$/, '')}/pmd`;
+const ME = 5, HOST = 328, SLOT = 1;
+const card = (userId: number) => ({
+    userId, teamName: `Team ${userId}`, alias: `Calm Eevee #${userId}`, aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2,
+});
+const piece = (furnitureId: string, x: number, y: number, n = x) =>
+    ({ instanceId: `${furnitureId}-${n}`, furnitureId, x, y, rot: 0, layer: 'object' });
+
+/** api-time's row for my deed, and its rules for a layout PUT. */
+class FakePlotServer {
+    placed: ReturnType<typeof piece>[] = [];
+    version = 3;
+    mayDecorate = true;
+    owner: number | null = ME;
+    readonly puts: { placed: unknown[]; baseVersion: number }[] = [];
+
+    readonly fetch = vi.fn(async (url: string, init?: RequestInit): Promise<Response> => {
+        const path = String(url).replace(base, '');
+        if (init?.method === 'PUT' && path === `/homes/${HOST}/plots/${SLOT}/layout`) {
+            const body = JSON.parse(String(init.body)) as { placed: ReturnType<typeof piece>[]; baseVersion: number };
+            this.puts.push(body);
+            if (this.owner !== ME) return Response.json({ message: 'not-plot-owner' }, { status: 403 });
+            if (!this.mayDecorate && body.placed.length > 0) return Response.json({ message: 'decoration-forbidden' }, { status: 403 });
+            if (body.baseVersion !== this.version) return Response.json({ message: 'version-conflict' }, { status: 409 });
+            this.placed = body.placed;
+            this.version++;
+            return new Response(null, { status: 204 });
+        }
+        if (path === `/homes/${HOST}/plots`) {
+            return Response.json({
+                plots: [0, 1, 2].map(slot => slot === SLOT ? this.row() : {
+                    slot, owner: null, mayDecorate: false, placed: [], version: 0, updatedAt: '2026-10-16T00:00:00Z',
+                }),
+                viewer: { isFriend: true, canBuy: false, ownedSlot: this.owner === ME ? SLOT : null },
+            });
+        }
+        if (path === '/plots/mine') {
+            return Response.json({
+                deeds: this.owner === ME
+                    ? [{ host: card(HOST), slot: SLOT, mayDecorate: this.mayDecorate, placed: this.placed, version: this.version }]
+                    : [],
+                refunds: [],
+            });
+        }
+        throw new Error(`unexpected ${init?.method ?? 'GET'} ${path}`);
+    });
+
+    private row() {
+        return {
+            slot: SLOT, owner: this.owner === null ? null : card(this.owner), mayDecorate: this.mayDecorate,
+            placed: this.placed, version: this.version, updatedAt: '2026-10-16T00:00:00Z',
+        };
+    }
+}
+
+const target = (mayDecorate = true): PlotEditTarget => ({ host: HOST, hostName: 'Team 328', slot: SLOT, mayDecorate });
+
+function setup(stock: Record<string, number> = { crate: 3 }) {
+    const server = new FakePlotServer();
+    vi.stubGlobal('fetch', server.fetch);
+    const save = new FakeHomeSave();
+    save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 12, h: 8, placed: [] }] };
+    for (const [itemId, qty] of Object.entries(stock)) save.storage.push({ itemId, qty, lockedQty: 0 });
+    const updateHome = vi.spyOn(save, 'updateHome');
+    const placeHomeItem = vi.spyOn(save, 'placeHomeItem');
+    const notifyPlotSaved = vi.fn();
+    TestBed.configureTestingModule({
+        providers: [
+            HomeEditorStore,
+            { provide: SaveService, useValue: save },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
+            { provide: FurnitureTransferRecovery, useValue: { recover: async () => 0 } },
+            { provide: DailyCycleService, useValue: {
+                current: () => null, localDay: () => ({ dayKey: '2026-10-16' }), resolve: async () => undefined,
+            } },
+            { provide: HomeService, useValue: { markDirty: vi.fn() } },
+            // On a visit: MP-1 says read-only, and the hint has somewhere to go.
+            { provide: HomeVisitStore, useValue: { readOnly: () => true, notifyHomeChanged: vi.fn(), notifyPlotSaved } },
+            { provide: PmdAuthService, useValue: {
+                user: signal({ id: ME }), isSignedIn: signal(true), accountVersion: 1, getValidAccessToken: async () => 'bearer',
+            } },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined, captureException: vi.fn() } },
+        ],
+    });
+    const store = TestBed.inject(HomeEditorStore);
+    return { server, save, store, updateHome, placeHomeItem, notifyPlotSaved, plots: TestBed.inject(FriendPlotsService) };
+}
+
+/** Load the home (as the plot scene does), then stand in my deed's lot. */
+async function standInMyLot(store: HomeEditorStore, edit = target()): Promise<void> {
+    await store.loadForView();
+    store.setPlotTarget(edit);
+}
+
+const lastLine = (store: HomeEditorStore) => store.announcement()?.key;
+const owned = (store: HomeEditorStore, id: string) => store.catalogue().find(row => row.furnitureId === id)?.owned ?? 0;
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+});
+
+describe('the decorate gate (doc 22 §6.4)', () => {
+    it('a visit with no deed of mine on screen stays read-only (MP-1)', async () => {
+        const { store, server } = setup();
+        await store.loadForView();
+        expect(await store.openEditor()).toBe(false);
+        expect(lastLine(store)).toBe('story.home.visit.read-only');
+        expect(server.fetch).not.toHaveBeenCalled();
+    });
+
+    it('opens on my deed, as the lot: clamped to its footprint, at the plot\'s cap, the home set aside', async () => {
+        const { store } = setup();
+        await standInMyLot(store);
+        const home = store.rooms();
+        expect(await store.openEditor()).toBe(true);
+        expect(store.plotMode()).toBe(true);
+        expect(lastLine(store)).toBe('story.home.plots.editor.opened');
+        expect(store.rooms()).toEqual([{ id: EXTERIOR_ID, ...FRIEND_PLOT_LOT, placed: [] }]);
+        expect(store.slotsTotal()).toBe(FRIEND_PLOT_CONFIG.maxPlacedPerPlot);
+        store.moveCursor(50, 50);
+        expect(store.cursor()).toEqual({ x: FRIEND_PLOT_LOT.w - 1, y: FRIEND_PLOT_LOT.h - 1 });
+        store.select('crate');
+        expect(await store.placeAt({ x: FRIEND_PLOT_LOT.w, y: 0 })).toBe(false);
+        expect(lastLine(store)).toBe('story.home.editor.blocked.out-of-bounds');
+        // Done gives the home its own rooms back, untouched.
+        store.close();
+        expect(store.plotMode()).toBe(false);
+        expect(store.rooms()).toEqual(home);
+    });
+
+    it('re-asks the server: a slot that is not mine there does not open', async () => {
+        const { store, server } = setup();
+        server.owner = 9;
+        await standInMyLot(store);
+        expect(await store.openEditor()).toBe(false);
+        expect(lastLine(store)).toBe('story.home.plots.editor.not-yours');
+        expect(store.open()).toBe(false);
+    });
+
+    it('a frozen deed does not open, and says why', async () => {
+        const { store, server } = setup();
+        server.mayDecorate = false;
+        await standInMyLot(store, target(false));
+        expect(await store.openEditor()).toBe(false);
+        expect(lastLine(store)).toBe('story.home.plots.editor.frozen');
+        expect(server.fetch).not.toHaveBeenCalled();
+        // Granted on the sign since the view was drawn: the server's answer wins both ways.
+        server.mayDecorate = false;
+        store.setPlotTarget(target(true));
+        expect(await store.openEditor()).toBe(false);
+        expect(store.plotTarget()?.mayDecorate).toBe(false);
+    });
+
+    it('loading the home again drops the target, so my own house never opens as a plot', async () => {
+        const { store } = setup();
+        await standInMyLot(store);
+        await store.loadForView();
+        expect(store.plotTarget()).toBeNull();
+    });
+});
+
+describe('decorating my deed (doc 22 §6.4)', () => {
+    it('placing is one layout PUT: no save write, no item moved, and the live host is told', async () => {
+        const { store, server, save, updateHome, placeHomeItem, notifyPlotSaved } = setup();
+        await standInMyLot(store);
+        const homeBefore = structuredClone(save.home);
+        updateHome.mockClear();
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(server.puts).toEqual([{ placed: [expect.objectContaining({ furnitureId: 'crate', x: 2, y: 2 })], baseVersion: 3 }]);
+        expect(store.rooms()[0].placed).toMatchObject([{ furnitureId: 'crate', x: 2, y: 2 }]);
+        expect(updateHome).not.toHaveBeenCalled();
+        expect(placeHomeItem).not.toHaveBeenCalled();
+        expect(save.home).toEqual(homeBefore);
+        expect(save.storage).toEqual([{ itemId: 'crate', qty: 3, lockedQty: 0 }]);
+        expect(notifyPlotSaved).toHaveBeenCalledExactlyOnceWith(SLOT, 4);
+        expect(lastLine(store)).toBe('story.home.editor.placed');
+
+        // Move it, put it away, undo the put-away — each one PUT, each a new version.
+        expect(store.lift()).toBe(true);
+        store.setCursor({ x: 4, y: 4 });
+        expect(await store.place()).toBe(true);
+        expect(server.placed).toMatchObject([{ x: 4, y: 4 }]);
+        expect(await store.putAway()).toBe(true);
+        expect(server.placed).toEqual([]);
+        expect(await store.undo()).toBe(true);
+        expect(server.placed).toMatchObject([{ furnitureId: 'crate', x: 4, y: 4 }]);
+        expect(server.version).toBe(7);
+        expect(updateHome).not.toHaveBeenCalled();
+        expect(store.plotView()?.room.placed).toMatchObject([{ x: 4, y: 4 }]);
+    });
+
+    it('the palette is owned − placed at home − pieces on deeds', async () => {
+        const { store } = setup({ crate: 3, sign: 1 });
+        // Another deed, on another road, already has a crate and the sign.
+        TestBed.inject(PlotLoansService).record(ME, [
+            { host: card(9), slot: 0, mayDecorate: true, placed: [piece('crate', 0, 0), piece('sign', 1, 0)], version: 1 },
+        ]);
+        await standInMyLot(store);
+        await store.openEditor();
+        expect(owned(store, 'crate')).toBe(2);
+        expect(owned(store, 'sign')).toBe(0);
+        store.select('crate');
+        store.setCursor({ x: 1, y: 1 });
+        await store.place();
+        store.select('crate');
+        store.setCursor({ x: 3, y: 1 });
+        await store.place();
+        // Both of mine are out; the third is on the other road.
+        expect(owned(store, 'crate')).toBe(0);
+        store.select('crate');
+        expect(lastLine(store)).toBe('story.home.editor.none-left');
+    });
+
+    it('the home editor does not offer a piece standing on a deed twice', async () => {
+        const { store } = setup({ crate: 2 });
+        TestBed.inject(PlotLoansService).record(ME, [
+            { host: card(HOST), slot: SLOT, mayDecorate: true, placed: [piece('crate', 0, 0)], version: 3 },
+        ]);
+        await store.loadForView();
+        expect(owned(store, 'crate')).toBe(1);
+        // Packed up: the count comes back by itself.
+        TestBed.inject(PlotLoansService).record(ME, [
+            { host: card(HOST), slot: SLOT, mayDecorate: true, placed: [], version: 4 },
+        ]);
+        await store.refreshCatalogue();
+        expect(owned(store, 'crate')).toBe(2);
+    });
+
+    it('a 409 is re-read and the same change reapplied on the newer copy', async () => {
+        const { store, server } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        // Another tab saved a sign meanwhile.
+        server.placed = [piece('sign', 6, 6)];
+        server.version = 9;
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(true);
+        expect(server.puts.map(put => put.baseVersion)).toEqual([3, 9]);
+        expect(store.rooms()[0].placed.map(item => item.furnitureId).sort()).toEqual(['crate', 'sign']);
+        expect(lastLine(store)).toBe('story.home.plots.editor.reapplied');
+    });
+
+    it('a change that no longer fits the newer copy is refused, and the newer copy shown', async () => {
+        const { store, server } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        server.placed = [piece('sign', 2, 2)];
+        server.version = 9;
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(false);
+        expect(server.puts).toHaveLength(1);
+        expect(lastLine(store)).toBe('story.home.plots.editor.conflict');
+        expect(store.rooms()[0].placed).toMatchObject([{ furnitureId: 'sign', x: 2, y: 2 }]);
+        // …and the next change goes against the version it now shows.
+        store.select('crate');
+        store.setCursor({ x: 4, y: 4 });
+        expect(await store.place()).toBe(true);
+        expect(server.puts.at(-1)!.baseVersion).toBe(9);
+    });
+});
+
+describe('revoked (doc 22 §6.4)', () => {
+    it('a refused save closes the editor and freezes the pieces; Pack up still works', async () => {
+        const { store, server, plots } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        await store.place();
+        server.mayDecorate = false;
+        store.select('crate');
+        store.setCursor({ x: 3, y: 3 });
+        expect(await store.place()).toBe(false);
+        expect(store.open()).toBe(false);
+        expect(store.plotMode()).toBe(false);
+        expect(store.insideHouse()).toBe(false);
+        expect(store.plotTarget()?.mayDecorate).toBe(false);
+        expect(lastLine(store)).toBe('story.home.plots.editor.frozen');
+        // Frozen, not gone: the lot still shows what stands on it.
+        expect(store.plotView()?.room.placed).toMatchObject([{ x: 2, y: 2 }]);
+        expect(await store.openEditor()).toBe(false);
+        expect((await plots.packUp(HOST, SLOT, server.version)).code).toBe('success');
+        expect(server.placed).toEqual([]);
+    });
+
+    it('a live host\'s re-sent "May decorate: off" closes an open editor at once', async () => {
+        const { store } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        store.setPlotTarget(target(false));
+        expect(store.open()).toBe(false);
+        expect(lastLine(store)).toBe('story.home.plots.editor.frozen');
+        // Said once: the same frozen copy again is not news.
+        const seq = store.announcement()!.seq;
+        store.setPlotTarget(target(false));
+        expect(store.announcement()!.seq).toBe(seq);
+    });
+
+    it('an eviction seen on save puts the editor away: nothing here is mine any more', async () => {
+        const { store, server } = setup();
+        await standInMyLot(store);
+        await store.openEditor();
+        server.owner = 9;
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        expect(await store.place()).toBe(false);
+        expect(store.open()).toBe(false);
+        expect(lastLine(store)).toBe('story.home.plots.outcome.not-plot-owner');
+    });
+});

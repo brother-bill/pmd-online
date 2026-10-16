@@ -5,6 +5,7 @@ import {
     clampUiScalePref,
 } from '../../../shared/config/ui-scale.config';
 import { setReducedMotionOverride, systemPrefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { type GameLanguage, isGameLanguage } from '../../../shared/config/language.config';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -15,6 +16,8 @@ interface StoredSettings {
     /** Absent until the player touches the toggle — see `reduceMotion`. */
     reduceMotion?: boolean;
     alwaysDaytime?: boolean;
+    /** Absent until the player picks one — see `language`. */
+    language?: GameLanguage;
 }
 
 /**
@@ -26,6 +29,7 @@ interface StoredSettings {
  *
  * `alwaysDaytime` keeps outdoor maps in neutral daylight. `reduceMotion`
  * suppresses flashes and lighting modulation, defaulted from the OS.
+ * `language` is the pack the NEXT boot starts in (`provideGameLanguage`).
  *
  * The other is `scale` — the player's magnification
  * preference (WCAG 2.2 SC 1.4.4). It is NOT a second scaling model:
@@ -40,6 +44,7 @@ export class UiSettingsService {
     private readonly _scale = signal(UI_SCALE_PREF_DEFAULT);
     private readonly _reduceMotion = signal(systemPrefersReducedMotion());
     private readonly _alwaysDaytime = signal(false);
+    private readonly _language = signal<GameLanguage | undefined>(undefined);
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
 
@@ -60,6 +65,19 @@ export class UiSettingsService {
     /** Outdoor lighting only; does not change the gameplay clock. */
     readonly alwaysDaytime = this._alwaysDaytime.asReadonly();
 
+    /**
+     * The language the player picked in Settings, or undefined while they
+     * never have — in which case a boot follows the browser
+     * (`resolveStartLanguage`). Like `reduceMotion`, it is only written once
+     * chosen, so an untouched install keeps following the browser.
+     *
+     * Setting it does NOT switch the running game: a boot applies it
+     * (Settings offers a restart). The ~180 component `t()` wrappers read
+     * `instant()`, which does not repaint under OnPush, and Phaser text is
+     * drawn once — a live switch would leave half the screen in the old pack.
+     */
+    readonly language = this._language.asReadonly();
+
     /** The selectable values, low to high — the control renders these. */
     readonly scaleSteps = UI_SCALE_PREF_STEPS;
 
@@ -77,6 +95,9 @@ export class UiSettingsService {
                 }
                 if (typeof stored.alwaysDaytime === 'boolean') {
                     this._alwaysDaytime.set(stored.alwaysDaytime);
+                }
+                if (isGameLanguage(stored.language)) {
+                    this._language.set(stored.language);
                 }
             }
         } catch {
@@ -102,6 +123,12 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setLanguage(value: GameLanguage): void {
+        if (!isGameLanguage(value)) return;
+        this._language.set(value);
+        this.persist();
+    }
+
     /** Back to the marked default — the setting's escape hatch. */
     resetScale(): void {
         this.setScale(UI_SCALE_PREF_DEFAULT);
@@ -119,6 +146,7 @@ export class UiSettingsService {
                     // tracking the OS preference across sessions instead of
                     // freezing today's answer into storage.
                     ...(this.motionChosen ? { reduceMotion: this._reduceMotion() } : {}),
+                    ...(this._language() ? { language: this._language() } : {}),
                 } satisfies StoredSettings),
             );
         } catch {
