@@ -57,6 +57,7 @@
     },
     "include": [
         "*.ts",
-        "assets/*.ts"
+        "assets/*.ts",
+        "../e2e/reporters/*.ts"
     ]
 }

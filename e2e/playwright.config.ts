@@ -67,8 +67,13 @@ export default defineConfig({
     expect: { timeout: 10_000 },
 
     // `list` so a CI log says which test is running when a shard is killed;
-    // the HTML report is what the failure artifact carries.
-    reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'html',
+    // the HTML report is what the failure artifact carries. The budget
+    // reporter warns live once the run passes its budget (20 min) and writes
+    // e2e-timings.json into the HTML report, so it goes AFTER `html`, whose
+    // onEnd empties that folder first (see reporters/suite-budget.ts).
+    reporter: CI
+        ? [['list'], ['html', { open: 'never' }], ['./reporters/suite-budget.ts']]
+        : [['html'], ['./reporters/suite-budget.ts']],
 
     use: {
         // Base URL for the frontend app
