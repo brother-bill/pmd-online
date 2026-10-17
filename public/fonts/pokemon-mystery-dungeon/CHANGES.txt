@@ -1,0 +1,10 @@
+Changes to "Pokemon Mystery Dungeon" by cheezonpeaz41
+(https://fontstruct.com/fontstructions/show/524357), made for PMD Online.
+
+2026-10-17: added U+0022 QUOTATION MARK (glyph "quotedbl"): the font's own
+apostrophe (quotesingle) drawn twice, one pixel (125 units) apart, advance 750.
+Nothing else was changed.
+
+As the original, this modified font is licensed under the Creative Commons
+Attribution-ShareAlike 3.0 license (http://creativecommons.org/licenses/by-sa/3.0/).
+license.txt and readme.txt in this folder are the original archive's, unmodified.

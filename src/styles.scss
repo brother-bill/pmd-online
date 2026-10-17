@@ -9,11 +9,20 @@
 @use 'styles/font-layout';
 @use '@singularity/ngx-ui/styles/themes/retro' as theme;
 
-// Pixel Operator (CC0); retain the family alias used by Angular and Phaser.
+// "Pokemon Mystery Dungeon" by cheezonpeaz41 (CC BY-SA 3.0; public/fonts/pokemon-mystery-dungeon/).
 @font-face {
     font-family: 'Pokemon-MD';
+    src: url('/fonts/pokemon-mystery-dungeon/pokemon-mystery-dungeon.otf') format('opentype');
+    font-weight: normal;
+    font-style: normal;
+    font-display: block;
+}
+
+// Pixel Operator (CC0) fills the glyphs the game face lacks (quotes, %, /, accents), sized to
+// the same 8-pixel cap height (Pixel Operator's caps are 9 of its pixels).
+@font-face {
+    font-family: 'Pixel Operator';
     src: url('/fonts/PixelOperator.ttf') format('truetype');
-    // Preserve the retired face's cap height: 8 pixels vs Pixel Operator's 9.
     size-adjust: 88.8888888889%;
     font-weight: normal;
     font-style: normal;
@@ -25,9 +34,9 @@
 
 // Override retro theme with Pokemon aesthetics
 :root {
-    --font-family-base: 'Pokemon-MD', 'Press Start 2P', monospace;
-    --button-font-family: 'Pokemon-MD', monospace;
-    --input-font-family: 'Pokemon-MD', monospace;
+    --font-family-base: 'Pokemon-MD', 'Pixel Operator', 'Press Start 2P', monospace;
+    --button-font-family: 'Pokemon-MD', 'Pixel Operator', monospace;
+    --input-font-family: 'Pokemon-MD', 'Pixel Operator', monospace;
 
     // Custom Pokemon-themed colors (override retro defaults)
     --color-primary: #ff0066;
@@ -160,16 +169,21 @@
 // are constant and `transform: scale()` multiplies finished layout, so the
 // rounding happens once and lands identically at every viewport.
 //
-// Pixel Operator's own line box: (1300 + 300 + 72) / 1600 = 1.045 em, scaled by 8/9.
-// Keep this explicit so pane zoom does not re-round normal line metrics.
-// See UI_FONT_LINE_HEIGHT in shared/config/ui-scale.config.ts.
+// 0.625 is not a restyle and not a taste value — it is
+// pokemon-mystery-dungeon.otf's OWN line box ((1125 + 125) / 2000 em), so this
+// renders what `normal` was already rendering, minus the per-zoom rounding
+// (+0.75 device px on the 1080p title). Definition, derivation and the guard
+// that keeps it equal to the shipped font's metrics:
+// shared/config/ui-scale.config.ts.
+//
+// NOT applied pane-wide on purpose — see that file's note on the lines whose
+// box is currently sized by FALLBACK font metrics.
 .pmd-dialog-pane h2.title {
-    line-height: 0.9288888889;
+    line-height: 0.625;
 }
 
-// Fallback headings retain their 1.2 box. Spanish accents are now covered,
-// but translated titles can still carry emoji; keep this conservative rule
-// for es/ja (<html lang> follows the active pack), and the
+// ...except where the title is set in a FALLBACK face, which 0.625 halves:
+// every pack but English (<html lang> follows the active pack), and the
 // English titles that carry a glyph the game font lacks, which say so with
 // class="title fallback-face". This is the ONE place that box is declared —
 // a dialog does not re-declare it. Value, reasoning and the guard:

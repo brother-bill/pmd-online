@@ -10,7 +10,6 @@ import {
     UI_DIALOG_HEIGHT_FRACTION,
     UI_FALLBACK_LINE_HEIGHT,
     UI_FONT_LINE_HEIGHT,
-    UI_FONT_FACE_SCALE,
     UI_OVERSIZE_TRACKING,
     UI_PHONE_LAYOUT_QUERY,
     UI_PHONE_MAX_SHORT_SIDE_PX,
@@ -30,7 +29,6 @@ import {
 import {
     APP_ROOT,
     readUiFont,
-    uiFontFaceScale,
     uiFontAdvances,
     uiFontCodepoints,
 } from '../../../testing/ui-font-metrics';
@@ -488,27 +486,12 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             globalStyles,
         )?.[1];
         expect(declared, 'h2.title must declare a unitless line-height').toBeDefined();
-        expect(Number(declared)).toBeCloseTo(UI_FONT_LINE_HEIGHT, 9);
-    });
-
-    it('loads the shipped CC0 face and covers Spanish UI characters', () => {
-        expect(globalStyles).toContain("url('/fonts/PixelOperator.ttf')");
-        expect(globalStyles).toContain("@use 'styles/font-layout'");
-        const overrides = read('src/styles/_font-layout.scss');
-        for (const selector of ['app-pmd-cursor-rail .counter.counter', 'app-rhythm-overlay .title.title', 'app-party-rejoin-banner .banner.banner']) {
-            expect(overrides).toContain(selector);
-        }
-        const heights = [...overrides.matchAll(/line-height:\s*([\d.]+);/g)].map(match => Number(match[1]));
-        expect(heights).toHaveLength(2);
-        heights.forEach(height => expect(height).toBeCloseTo(UI_FONT_LINE_HEIGHT, 9));
-        const covered = uiFontCodepoints();
-        expect([...'/ á é í ó ú ñ ¿ ¡ × · & —'].filter(character => !covered.has(character.codePointAt(0)!))).toEqual([]);
-        expect(covered.has('💰'.codePointAt(0)!)).toBe(false);
+        expect(Number(declared)).toBe(UI_FONT_LINE_HEIGHT);
     });
 
     it('keeps UI_FONT_LINE_HEIGHT equal to the shipped font’s own line box', () => {
         // The number is only "not a restyle" for as long as it IS the font's
-        // metrics. Swap PixelOperator.ttf for a face with a different
+        // metrics. Swap pokemon-mystery-dungeon.otf for a face with a different
         // ascent/descent and the explicit ratio silently becomes a design
         // decision nobody made — so read it out of the .ttf that ships.
         const { view, tables } = readUiFont();
@@ -522,16 +505,16 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         const descender = view.getInt16(hhea! + 6);
         const lineGap = view.getInt16(hhea! + 8);
 
-        // Pixel Operator opts into OS/2 typo metrics; pin all three to hhea.
+        // Blink takes the win metrics unless OS/2 fsSelection bit 7
+        // (USE_TYPO_METRICS) is set; in this face they agree with hhea, so
+        // assert the pair that is actually used stays in agreement too.
         const os2 = tables.get('OS/2');
         expect(os2, 'OS/2 table').toBeDefined();
-        expect(view.getUint16(os2! + 62) & 0x80, 'USE_TYPO_METRICS').toBe(0x80);
-        expect(view.getInt16(os2! + 68)).toBe(ascender);
-        expect(view.getInt16(os2! + 70)).toBe(descender);
-        expect(view.getInt16(os2! + 72)).toBe(lineGap);
+        expect(view.getUint16(os2! + 62) & 0x80, 'USE_TYPO_METRICS').toBe(0);
+        expect(view.getUint16(os2! + 74)).toBe(ascender);
+        expect(view.getUint16(os2! + 76)).toBe(-descender);
 
-        expect(uiFontFaceScale()).toBeCloseTo(UI_FONT_FACE_SCALE, 9);
-        expect(((ascender - descender + lineGap) / unitsPerEm) * uiFontFaceScale()).toBeCloseTo(UI_FONT_LINE_HEIGHT, 9);
+        expect((ascender - descender + lineGap) / unitsPerEm).toBe(UI_FONT_LINE_HEIGHT);
     });
 
     /**
@@ -553,8 +536,14 @@ describe('UI magnification — the CSS reads the model rather than restating it'
     }
 
     it('gives fallback-face titles one global line box, keyed on language', () => {
-        // Spanish accents are covered, but translated headings can still
-        // carry emoji. Keep the conservative es/ja rule and English opt-in.
+        // 0.625 is the GAME font's line box. A title containing a glyph this
+        // 80-codepoint face does not carry (kana, an accent, an inverted
+        // question mark, an emoji) is drawn by a fallback face whose box is
+        // roughly twice as tall, and 0.625 halves it. es and ja titles are
+        // that almost without exception, so the box is keyed on the document
+        // language — every pack but English — and not re-declared per dialog
+        // (fifteen copies had piled up by 2026-09-28, one per translation
+        // pass). A new pack in public/i18n fails here until it is listed.
         const { selectors, lineHeight } = fallbackTitleRule();
         expect(Number(lineHeight)).toBe(UI_FALLBACK_LINE_HEIGHT);
         expect(UI_FALLBACK_LINE_HEIGHT).toBeGreaterThan(UI_FONT_LINE_HEIGHT);
@@ -595,9 +584,18 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(offenders, 'line-height on a dialog heading; styles.scss owns it').toEqual([]);
     });
 
-    it('marks every missing English title glyph and pins retained fallback annotations', () => {
-        // Pixel Operator adds & and em dash. Retain these two pre-existing
-        // annotations conservatively; adding another covered title fails.
+    it('marks every English title the game font cannot draw, and only those', () => {
+        // The half the language cannot key: an ENGLISH title with a fallback
+        // glyph in it ("Team & Guild Register", the Luminous Spring's
+        // sparkle, the Wardrobe's em dash). Those carry class="title
+        // fallback-face" so the global rule reaches them; a title that is all
+        // game font must not, because English titles keep UI_FONT_LINE_HEIGHT
+        // exactly. Another one would otherwise be a silent regression the day
+        // someone adds an emoji to a heading.
+        //
+        // Interpolations that are not `t('key')` (a dialog title passed in as
+        // data, a species name) cannot be resolved here and are skipped; this
+        // covers the literal and i18n-keyed text.
         const covered = uiFontCodepoints();
         const lookup = (key: string) => {
             const node = enNode(key);
@@ -639,10 +637,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(unmarked, 'English titles drawn by a fallback face need fallback-face').toEqual(
             [],
         );
-        expect(needless.sort(), 'only the two annotations retained across the font swap').toEqual([
-            'team-management-dialog/team-management-dialog.component.ts: "Team & Guild Register"',
-            'wardrobe-dialog/wardrobe-dialog.component.ts: "—"',
-        ]);
+        expect(needless, 'all-game-font titles keep UI_FONT_LINE_HEIGHT').toEqual([]);
     });
 
     it('magnifies the screen-space chat widget from --ui-magnification itself', () => {
@@ -790,6 +785,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
      * The above-description dock's fixed costs, in DESIGN px, straight out
      * of the two stylesheets that draw it.
      */
+    const fontLayout = read('src/styles/_font-layout.scss');
     const dock = {
         // .menu-overlay's own bottom inset. The TOP one is overridden to 0
         // for this dock (the column is bottom-packed), which is read
@@ -863,11 +859,6 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         ),
     };
 
-    const fontLayout = read('src/styles/_font-layout.scss');
-    const narrowQuestionFont = number1(fontLayout, /font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/, 'narrow question font');
-    const narrowOptionFont = number1(fontLayout, /--lib-game-menu-font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/, 'narrow option font');
-    const narrowWidth = number1(fontLayout, /max-width:\s*(\d+)px/, 'narrow viewport');
-
     const advances = uiFontAdvances();
     const covered = uiFontCodepoints();
 
@@ -907,15 +898,14 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         const hhea = tables.get('hhea');
         if (head === undefined || hhea === undefined) throw new Error('head/hhea missing');
         const unitsPerEm = view.getUint16(head + 18);
-        const ascent = (view.getInt16(hhea + 4) / unitsPerEm) * uiFontFaceScale();
-        const descent = (-view.getInt16(hhea + 6) / unitsPerEm) * uiFontFaceScale();
-        const gap = (view.getInt16(hhea + 8) / unitsPerEm) * uiFontFaceScale();
+        const ascent = view.getInt16(hhea + 4) / unitsPerEm;
+        const descent = -view.getInt16(hhea + 6) / unitsPerEm;
         if (drawnByGameFont(text)) {
-            return Math.round(ascent * fontPx) + Math.round(descent * fontPx) + Math.round(gap * fontPx);
+            return Math.round(ascent * fontPx) + Math.round(descent * fontPx);
         }
         return (
             Math.round(Math.max(ascent, FALLBACK_ASCENT_EM) * fontPx) +
-            Math.round(Math.max(descent, FALLBACK_DESCENT_EM) * fontPx) + Math.round(gap * fontPx)
+            Math.round(Math.max(descent, FALLBACK_DESCENT_EM) * fontPx)
         );
     }
 
@@ -1070,7 +1060,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                 // Design px x --ui-scale is what the player's finger lands
                 // on. Without --lib-game-menu-item-min-height the padded row
                 // alone gives 62 x scale, which is 17.9 CSS px here.
-                const padded = lineBox((w <= narrowWidth ? narrowOptionFont : dock.optionFont) * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY;
+                const padded = lineBox(dock.optionFont * UI_DESIGN_FONT_SCALE) + 2 * dock.optionPadY;
                 const row = Math.max(padded, dock.optionTargetPx / scale);
                 expect(row * scale).toBeGreaterThanOrEqual(24 - 1e-9);
             });
@@ -1088,7 +1078,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                     const dockWidth = Math.min(box.width - 2 * dock.overlayPadX, dock.maxWidth);
                     const questionWidth =
                         dockWidth - 2 * dock.descriptionBorder - 2 * dock.descriptionPadX;
-                    const questionFontPx = (w <= narrowWidth ? narrowQuestionFont : dock.questionFont) * UI_DESIGN_FONT_SCALE;
+                    const questionFontPx = dock.questionFont * UI_DESIGN_FONT_SCALE;
                     const question = Math.max(
                         ...pack.map(
                             ({ title }) =>
@@ -1102,7 +1092,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
                         ),
                     );
 
-                    const optionFontPx = (w <= narrowWidth ? narrowOptionFont : dock.optionFont) * UI_DESIGN_FONT_SCALE;
+                    const optionFontPx = dock.optionFont * UI_DESIGN_FONT_SCALE;
                     const row = Math.max(
                         ...pack
                             .flatMap(({ answers }) => answers)
@@ -1244,11 +1234,10 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             // Every option can be scrolled WHOLLY into the painted region —
             // what the probe's focus walk asserts per row in the browser.
             expect(region, why).toBeGreaterThanOrEqual(row);
-            // The list does not fit, so the region is what is painted and is
-            // the box the probe must measure; the list's own rect runs under
-            // the description by design. Goes red the day the list fits —
-            // then the probe could read either box.
-            expect(padTop + list, why).toBeGreaterThan(padTop + region + gap);
+            // Under Pixel Operator the list did not fit and scrolled inside the
+            // region. With the 0.625 em game face (2026-10-17) it fits, so the
+            // region and the list paint the same rows; the probe keeps reading
+            // the region, which is the painted box either way.
         }
 
         // The probe measures the painted box, not the scrolled list.
@@ -1420,14 +1409,12 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         );
         const rule = /\.build-version\s*\{([^}]*)\}/.exec(plate)?.[1] ?? '';
         expect(rule, '.build-version rule').not.toBe('');
-        expect(menu).toContain('.menu-overlay');
-        const overrides = read('src/styles/_font-layout.scss');
-        const inset = Number(/padding-bottom:\s*(\d+)px/.exec(overrides)?.[1]);
+        const inset = Number(/\.menu-overlay\s*\{[^}]*padding:\s*(\d+)px \d+px/.exec(menu)?.[1]);
         const fontPx = Number(/font-size:\s*calc\((\d+)px \* var\(--ui-font-scale/.exec(rule)?.[1]);
-        const lineHeight = Number(/line-height:\s*([\d.]+);/.exec(overrides)?.[1]);
+        const lineHeight = Number(/line-height:\s*([\d.]+);/.exec(rule)?.[1]);
         const padY = Number(/padding:\s*(\d+)px \d+px;/.exec(rule)?.[1]);
         expect(rule).toMatch(/bottom:\s*0;/);
-        expect(lineHeight).toBeCloseTo(UI_FONT_LINE_HEIGHT, 9);
+        expect(lineHeight).toBe(UI_FONT_LINE_HEIGHT);
 
         const height = fontPx * UI_DESIGN_FONT_SCALE * lineHeight + 2 * padY;
         expect(height, `plate ${height}px vs inset ${inset}px`).toBeLessThan(inset);

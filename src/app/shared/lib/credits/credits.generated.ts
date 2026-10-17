@@ -1059,7 +1059,41 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Pixel Operator font (public/fonts/PixelOperator.ttf)"
+                                    "text": "“Pokemon Mystery Dungeon” font (public/fonts/pokemon-mystery-dungeon/pokemon-mystery-dungeon.otf), the game's main face"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "cheezonpeaz41, 2011, made with FontStruct. Modified: a \" glyph added (CHANGES.txt)"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Licence or terms",
+                                    "value": [
+                                        {
+                                            "text": "CC BY-SA 3.0; the archive's license.txt and readme.txt ship beside it"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "https://fontstruct.com/fontstructions/show/524357",
+                                            "href": "https://fontstruct.com/fontstructions/show/524357"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Pixel Operator font (public/fonts/PixelOperator.ttf), the fallback for glyphs the main face lacks"
                                 }
                             ],
                             "fields": [

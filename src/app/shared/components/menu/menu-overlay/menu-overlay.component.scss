@@ -94,7 +94,7 @@
 
     // Pmd-specific overrides — these slot into the library's CSS custom
     // properties so we keep the Pokemon font/borders without touching the lib.
-    --lib-game-menu-font-family: 'Pokemon-MD', sans-serif;
+    --lib-game-menu-font-family: 'Pokemon-MD', 'Pixel Operator', sans-serif;
     --lib-game-menu-font-size: calc(24px * var(--ui-font-scale, 1));
     --lib-game-menu-bg: rgb(36 36 36);
     --lib-game-menu-color: #ffffff;

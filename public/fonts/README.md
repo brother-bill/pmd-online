@@ -1,3 +1,17 @@
+# Pokemon Mystery Dungeon (the game face)
+
+`pokemon-mystery-dungeon/pokemon-mystery-dungeon.otf`: “Pokemon Mystery Dungeon” by
+cheezonpeaz41 (2011), built with FontStruct. One change: a `"` glyph added from its own apostrophe (`CHANGES.txt`). Licensed under Creative Commons
+Attribution-ShareAlike 3.0 (http://creativecommons.org/licenses/by-sa/3.0/). Homepage:
+https://fontstruct.com/fontstructions/show/524357. The archive's own `license.txt` and
+`readme.txt` ship beside it, as its readme requires.
+
+Units/em 2000; hhea ascent 1125, descent -125, line gap 0, so its line box is 0.625 em
+(the value `UI_FONT_LINE_HEIGHT` pins). 81 glyphs: ASCII letters and digits with most
+punctuation, but no `%`, `/`, `;`, `&` and no accented letters. Those fall back to
+Pixel Operator through the CSS font stack (`styles.scss`). The CSS family alias stays
+`Pokemon-MD` for Angular and Phaser.
+
 # Pixel Operator
 
 Regular face by Jayvee Enaguas (HarvettFox96), version 2018.10.04-1,
