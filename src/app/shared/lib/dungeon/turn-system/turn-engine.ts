@@ -529,6 +529,17 @@ export class TurnEngine implements TurnEngineContext {
     onEscortMoved?: (escort: DungeonEntity, to: GridPosition, direction: Direction8) => void;
     /** Fires at the end of every full round — the MP host diffs enemy HP here. */
     onRoundCompleted?: () => void;
+    /**
+     * Fires as each player phase begins (a speed sub-round's too), right
+     * after `phase` turns 'player' and BEFORE the prompt opens. Whatever is
+     * going to take input away for this phase (the tutorial coach's tip,
+     * the memory room) claims it here. Claimed from the next frame's update
+     * instead, there was one frame where the prompt was open and input was
+     * free, and the frame after took it: a key pressed in between was
+     * swallowed by a dialog that had not opened yet, and a probe that read
+     * `playerPromptReady()` in that frame was told a lie.
+     */
+    onPlayerPhase?: () => void;
     /** MP: the local session peer id — maps replicated hits to "my player". */
     localPeerId?: () => string;
     /**
@@ -1231,7 +1242,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!this.running) break;
 
             // Player phase (normal round)
-            this.store.setPhase('player');
+            this.beginPlayerPhase();
 
             let playerAction: EntityAction;
             /** Set by the down/stairs-wait branch: this "action" is us idling
@@ -2523,7 +2534,7 @@ export class TurnEngine implements TurnEngineContext {
             // Skip if nobody qualifies for this sub-round
             if (playerSpeed < threshold && fastEnemies.length === 0) continue;
 
-            this.store.setPhase('player');
+            this.beginPlayerPhase();
             const movementPromises: Promise<void>[] = [];
 
             // Player speed sub-round (movement only; skipped while downed)
@@ -3424,6 +3435,12 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         return snapshots;
+    }
+
+    /** `phase` turns 'player', and `onPlayerPhase` claims it before any prompt opens. */
+    private beginPlayerPhase(): void {
+        this.store.setPhase('player');
+        this.onPlayerPhase?.();
     }
 
     private yieldFrame(): Promise<void> {

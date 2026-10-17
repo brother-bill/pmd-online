@@ -1389,10 +1389,12 @@ export class DungeonScene extends BaseScene {
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
-            void this.pollTutorialMemoryRoom().catch(this.crashReports.reportRejection('dungeon/tutorial-memory'));
             // No-op unless an ambush is live, and O(enemies) when it is
             this.pollMonsterHouseCleared();
-            void this.pollTutorialCoach().catch(this.crashReports.reportRejection('dungeon/tutorial-coach'));
+            // The engine asks these first, as each player phase begins
+            // (`onPlayerPhase`); this frame poll is for a phase already open
+            // when a tip queues or the last dialog closes.
+            this.pollTutorialMoments();
         });
 
         // Weather overlay (doc 17). Built once per scene visit — floor
@@ -4141,6 +4143,9 @@ export class DungeonScene extends BaseScene {
         // input stayed locked and nothing said why (owner playtest
         // 2026-10-06, where the ad-blocked Sentry loader saw nothing either).
         this.registerTutorialSkip();
+        // A tutorial tip or the memory room takes input as the player phase
+        // begins, before the prompt opens (`TurnEngine.onPlayerPhase`).
+        this.turnEngine.onPlayerPhase = () => this.pollTutorialMoments();
         const engine = this.turnEngine;
         engine.run().catch(error => {
             this.crashReports.reportRejection('dungeon/turn-loop')(error);
@@ -6143,6 +6148,17 @@ export class DungeonScene extends BaseScene {
             },
         }, layout);
         await this.tutorialMemoryRoom.start();
+    }
+
+    /**
+     * The tutorial's two ways of taking the prompt away: the memory room's
+     * approach and the coach's tip. Each claims input synchronously
+     * (`tutorialSpeaking`) before its first await, so asked as a player
+     * phase begins, a due one holds input before the prompt ever opens.
+     */
+    private pollTutorialMoments(): void {
+        void this.pollTutorialMemoryRoom().catch(this.crashReports.reportRejection('dungeon/tutorial-memory'));
+        void this.pollTutorialCoach().catch(this.crashReports.reportRejection('dungeon/tutorial-coach'));
     }
 
     private async pollTutorialMemoryRoom(): Promise<void> {
