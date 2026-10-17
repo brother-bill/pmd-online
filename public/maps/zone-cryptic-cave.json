@@ -1,0 +1,261 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 45,
+  "height": 39,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/cryptic-cave.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 105,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 360,
+          "height": 96,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 106,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 96,
+          "width": 144,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 107,
+          "name": "",
+          "type": "",
+          "x": 160,
+          "y": 96,
+          "width": 40,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 108,
+          "name": "",
+          "type": "",
+          "x": 224,
+          "y": 96,
+          "width": 136,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 109,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 104,
+          "width": 152,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 110,
+          "name": "",
+          "type": "",
+          "x": 216,
+          "y": 104,
+          "width": 144,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 111,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 112,
+          "width": 160,
+          "height": 64,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 112,
+          "name": "",
+          "type": "",
+          "x": 208,
+          "y": 112,
+          "width": 152,
+          "height": 72,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 113,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 176,
+          "width": 168,
+          "height": 72,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 114,
+          "name": "",
+          "type": "",
+          "x": 200,
+          "y": 184,
+          "width": 16,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 115,
+          "name": "",
+          "type": "",
+          "x": 224,
+          "y": 184,
+          "width": 136,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 116,
+          "name": "",
+          "type": "",
+          "x": 200,
+          "y": 192,
+          "width": 160,
+          "height": 80,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 117,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 248,
+          "width": 160,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 118,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 264,
+          "width": 168,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 119,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 272,
+          "width": 152,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 120,
+          "name": "",
+          "type": "",
+          "x": 232,
+          "y": 272,
+          "width": 128,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 100,
+          "name": "spawn",
+          "x": 200,
+          "y": 288,
+          "point": true
+        },
+        {
+          "id": 101,
+          "name": "house",
+          "x": 188,
+          "y": 112,
+          "point": true
+        },
+        {
+          "id": 102,
+          "name": "sign",
+          "x": 224,
+          "y": 264,
+          "point": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 103,
+          "name": "hub",
+          "x": 228,
+          "y": 280,
+          "width": 8,
+          "height": 32
+        },
+        {
+          "id": 104,
+          "name": "square",
+          "x": 228,
+          "y": 280,
+          "width": 8,
+          "height": 32
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 121,
+  "nextlayerid": 5
+}
