@@ -59,9 +59,7 @@ describe('environments', () => {
         }
     });
 
-    it('the e2e build skips the password gate and keeps the real CDN', () => {
-        // `password-gate.ts` returns early when production is false; a gate
-        // in front of the suite would fail every spec at the first goto.
+    it('the e2e build is a non-production build on the real CDN', () => {
         expect(e2e.production).toBe(false);
         expect(e2e.assetBaseUrl).toBe(prod.assetBaseUrl);
     });

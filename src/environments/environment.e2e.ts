@@ -5,9 +5,8 @@
  * It is the DEV environment plus `debugHooks`, and that combination is the
  * whole point:
  *
- * - `production: false` keeps the pre-bootstrap password gate out of the way
- *   (`password-gate.ts` returns early) and leaves the logger at DEBUG, so the
- *   console a spec reads is the console it read under `ng serve`.
+ * - `production: false` leaves the logger at DEBUG, so the console a spec
+ *   reads is the console it read under `ng serve`.
  * - `debugHooks: true` re-opens the two gates an optimised build closes —
  *   `__pmdTestApi` and the F3 debug menu — which are `isDevMode()`-gated and
  *   would otherwise need `?debug` on every URL. See `environment.ts` for why
