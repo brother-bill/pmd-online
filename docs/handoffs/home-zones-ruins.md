@@ -153,33 +153,32 @@ real emitters that a later lighting pass could seed:
 
 ## Verification
 
-Re-run after rebasing onto `main` at ea1ba3563 (with the plains/badlands
-#1025 and sea #1031 batches), from `apps/pmd-online`:
+Re-run after merging `main` at c65177f8e (forests #1034, typecheck cache
+#1035, after plains/badlands #1025 and sea #1031), from `apps/pmd-online`:
 
 - `pnpm run test:dir`, all green:
-  - `src/app/core/scenes/plot`: 36 files, 2752 tests, including
+  - `src/app/core/scenes/plot`: 37 files, 3123 tests, including
     `home-map-acceptance`, the witnesses, `terrain-station-reach`,
     `terrain-descriptor`, `friend-plot-reach` and `plot-lighting`;
   - `src/app/shared/config`: 1108 tests;
-  - `src/app/core/scenes/district`: 749 tests;
+  - `src/app/core/scenes/district`: 754 tests;
   - `src/app/core/scenes/zone`: 67 tests;
-  - `src/app/core/services/home`: 447 tests;
-  - the terrain picker: 261 tests;
+  - `src/app/core/services/home`: 457 tests;
+  - the terrain picker: 286 tests;
   - `debug-menu`: 14 tests;
   - `i18n-keys`: 21 tests;
   - `scripts`: 30 tests.
-- `pnpm exec eslint . --no-cache`: clean.
+- `pnpm run typecheck`: clean. Since #1035 the script carries its own 4 GiB
+  heap.
+- `pnpm exec eslint . --no-cache`: clean with
+  `NODE_OPTIONS=--max-old-space-size=4096`. It runs out of the fleet box's
+  2 GiB default heap without it. `pnpm run lint` is clean.
 - `pnpm run validate:story-keys`: clean.
-- `pnpm run typecheck`: clean, but run with
-  `NODE_OPTIONS=--max-old-space-size=4096`. On the fleet box Node's default
-  heap is 2 GiB, and `tsconfig.spec.json` needs about 2.9 GB
-  (`--extendedDiagnostics`). The bare script aborts with exit 134 before it
-  reports anything. That is the box, not this change; `pnpm run test`
-  already carries the same 4 GiB allowance.
-- `pnpm run test`, run once before the rebase: 1001 of 1002 files and 16,492
-  of 16,493 tests passed. The one failure was `tutorial-floor.spec.ts`'s
-  50-seed plan hitting the 5s timeout under full-suite load. That spec is in
-  `shared/lib/dungeon/tutorial`, which this batch does not touch, and it
-  passes alone in 1.4s.
+- The full unit suite (`check:libraries`, then `ng test --watch=false` with
+  4 GiB): 1004 files and 17,782 tests, all passing. `pnpm run test` itself
+  stops earlier in this worktree, at `test:library-resolution`: that guard
+  needs the superproject's `scripts/library-build-receipt.mjs`, which this
+  worktree's superproject checkout does not have yet. That is the checkout,
+  not this branch, which touches neither the guard nor the superproject.
 - No e2e was added. `native-home-zones.spec.ts` keeps its hard-coded twenty
   zones.
