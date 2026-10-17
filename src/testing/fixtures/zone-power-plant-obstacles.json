@@ -1,0 +1,98 @@
+{
+    "source": "public/maps/zone-power-plant.json",
+    "mapWidth": 480,
+    "mapHeight": 312,
+    "tileWidth": 8,
+    "colliders": [
+        {
+            "kind": "rect",
+            "x": 0,
+            "y": 0,
+            "w": 480,
+            "h": 104
+        },
+        {
+            "kind": "rect",
+            "x": 0,
+            "y": 104,
+            "w": 120,
+            "h": 144
+        },
+        {
+            "kind": "rect",
+            "x": 176,
+            "y": 104,
+            "w": 304,
+            "h": 16
+        },
+        {
+            "kind": "rect",
+            "x": 176,
+            "y": 120,
+            "w": 128,
+            "h": 32
+        },
+        {
+            "kind": "rect",
+            "x": 360,
+            "y": 120,
+            "w": 120,
+            "h": 128
+        },
+        {
+            "kind": "rect",
+            "x": 0,
+            "y": 248,
+            "w": 144,
+            "h": 40
+        },
+        {
+            "kind": "rect",
+            "x": 336,
+            "y": 248,
+            "w": 144,
+            "h": 64
+        },
+        {
+            "kind": "rect",
+            "x": 0,
+            "y": 288,
+            "w": 120,
+            "h": 24
+        }
+    ],
+    "stations": [
+        {
+            "name": "spawn",
+            "x": 336,
+            "y": 168
+        },
+        {
+            "name": "house",
+            "x": 240,
+            "y": 272
+        },
+        {
+            "name": "sign",
+            "x": 160,
+            "y": 192
+        }
+    ],
+    "exits": [
+        {
+            "name": "hub",
+            "x": 352,
+            "y": 160,
+            "w": 8,
+            "h": 32
+        },
+        {
+            "name": "square",
+            "x": 352,
+            "y": 160,
+            "w": 8,
+            "h": 32
+        }
+    ],
+    "entrances": []
+}
