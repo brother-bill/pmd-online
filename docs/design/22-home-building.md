@@ -204,10 +204,11 @@ a Pikachu partner pitches the Charmander tent in Energetic Forest. A ground
 already chosen is never rewritten. Ice, Poison, Flying, Psychic/Fairy, Rock and
 Steel fallbacks now have native homes at Frigid Cavern, Poison Swamp, Flyaway
 Forest, Sky Blue Plains, Boulder Cave and Magnetic Quarry respectively.
-A partner-less save, or an exact Rescue Team area outside the authored set
-(such as Articuno's Legendary Island), gets no granted ground and keeps
-Persian's free deed pick. This is a finite set of playable homes, not all 69
-friend areas; an unsupported own area is never silently replaced by a type
+A partner-less save, or an exact Rescue Team area outside the authored set,
+gets no granted ground and keeps Persian's free deed pick. (Articuno's
+Legendary Island was the example here until the caves-and-islands batch
+offered it, 2026-10-17; an Articuno partner now gets Legendary Island.)
+This is a finite set of playable homes, not all 69 friend areas; an unsupported own area is never silently replaced by a type
 fallback. Neither the spring nor the forest camp is ever a granted
 default.)_
 
@@ -239,11 +240,11 @@ none or in two. As of 2026-10-16:
 | Module | Offered | Pending |
 |---|---|---|
 | `core.ts` | the 20 homes above, in deed order | — |
-| `forests.ts` | — | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest |
+| `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — |
 | `ruins.ts` | — | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant |
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — |
 | `fire-heights.ts` | crater, mt-moonview | volcanic-pit, rainbow-peak, stratos-lookout |
-| `caves-islands.ts` | — | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island |
+| `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — |
 | `lakes-shores.ts` | — | waterfall-lake, mystic-lake, tadpole-pond, shallow-beach, ice-floe-beach |
 | `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — |
 

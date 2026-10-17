@@ -150,14 +150,15 @@ describe('starterTerrainFor — the ground follows the partner (owner 2026-10-13
         }
     });
 
-    it('does not replace an unsupported own RT row with the newly available type fallback', () => {
-        // Articuno is not a quiz partner: Legendary Island remains an
-        // unauthored home. Its own row wins over the Ice type fallback.
+    it('puts Articuno on its own RT row, Legendary Island, not the Ice type fallback', () => {
+        // Articuno is not a quiz partner, so no shipped team moves. Its own
+        // row wins over the Ice fallback, and since the caves-and-islands
+        // batch (#2613) that row is an authored home.
         expect(PARTNER_CANDIDATES as readonly string[]).not.toContain('Articuno');
         expect(RT_FRIEND_AREA_BY_SPECIES['Articuno']).toBe('legendary-island');
         expect(TYPE_FALLBACK_ZONE.Ice).toBe('frigid-cavern');
-        expect(HOME_ZONE_IDS as readonly string[]).not.toContain('legendary-island');
-        expect(starterTerrainFor('Articuno')).toBeUndefined();
+        expect(HOME_ZONE_IDS as readonly string[]).toContain('legendary-island');
+        expect(starterTerrainFor('Articuno')).toBe('legendary-island');
     });
 
     it('gives nothing for no partner or a name the dex does not know', () => {
