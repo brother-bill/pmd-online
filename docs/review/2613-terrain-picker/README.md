@@ -12,3 +12,5 @@ every friend area offered it is ~65 grounds in 18.
 | `b-desktop-current.png`, `b-phone-current.png` | **(b) one list sorted by habitat**, habitat as each card's group line, scrolled to Mt. Cleft: page 10 of 14 today, ~33 pages at 65 grounds |
 
 (a) is what this branch builds. (b) was a throwaway build for the capture.
+
+**Owner's call (2026-10-16): (a).**
