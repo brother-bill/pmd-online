@@ -1,5 +1,6 @@
-import { expect, type Page } from '@playwright/test';
-import { nextFrame } from './walk';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { enterRoad } from './boot';
+import { nextFrame, waitForPlayerControl, walkIntoExit } from './walk';
 
 /**
  * Use the current Continue to finish its typewriter, then acknowledge that
@@ -132,3 +133,25 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
     await expect(box).toBeHidden();
 }
 
+
+/**
+ * A save that woke on the beach but never answered the lost child's plea —
+ * the old order's mid-intro save, which met the plea in the square — walked
+ * into the square from the south road. The square sends it straight on to
+ * the beach (`beachOwed`), where the plea plays alone, with no cold open.
+ * Reads up to the plea's reply and no further: resolves with "Let's go."
+ * showing (Enter on a visible choice would pick its default).
+ */
+export async function walkIntoBeachPlea(page: Page): Promise<Locator> {
+    await enterRoad(page, 'south', 'DistrictSouthScene');
+    // The scene key precedes the async walker and its keyboard controls.
+    // A key pressed before those controls exist is never held by Phaser.
+    await page.waitForFunction(() => !!(window as any).__pmdTestApi.playerPos());
+    await waitForPlayerControl(page);
+    await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
+    const go = page.getByRole('button', { name: "Let's go.", exact: true });
+    for (let line = 0; line < 6 && !(await go.isVisible()); line++) await advanceReadyLine(page);
+    await expect(go).toBeVisible();
+    return go;
+}

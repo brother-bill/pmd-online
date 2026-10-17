@@ -1,15 +1,16 @@
 import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
 import { advanceReadyLine } from '../helpers/tutorial-story';
-import type { Locator, Page } from '@playwright/test';
 
 /**
  * Act 1 story systems (doc 15): the beach cold open (A1-1, `BeachIntroScene`)
  * is where Play lands once the quiz and the partner pick exist; reading it to
- * the end records `act1.awakening` and hands the player to the square, where
- * a virgin save goes straight into the lost-child plea, and the next Play
- * never goes back to the beach. The F3 debug menu resets story/progression/
- * levels on demand.
+ * its seam records `act1.awakening` and runs straight into the lost-child
+ * plea on the same beach, with no square in between (owner, 2026-10-17:
+ * beach → plea → run-off → tutorial B1F → … → rescue found → square). A
+ * player who closes the game on the plea comes back to the plea alone: the
+ * next Play never replays the cold open, and never shows the square. The F3
+ * debug menu resets story/progression/levels on demand.
  *
  * Both tests run on the shared page (`helpers/fixtures.ts`). The cold open
  * is the FIRST thing Play does on a save that owes it, which is the thing
@@ -22,33 +23,10 @@ import type { Locator, Page } from '@playwright/test';
  * the fixture's `resetGame` puts back the story and progression it wipes.
  */
 
-/**
- * Advance a story box by a line, and wait for the LINE rather than the clock.
- *
- * Each press either finishes the typing or moves on, so the state that says
- * the press landed is the box's own text — or the box going away. This
- * replaced `waitForTimeout(250)` between presses, which on a loaded box was
- * short enough to press into a line that had not started yet (the press is
- * then swallowed and the loop spends another round) and on an idle one was
- * pure waiting.
- */
-async function advanceLine(page: Page, box: Locator, press: () => Promise<void>): Promise<void> {
-    const line = await box.textContent().catch(() => null);
-    await press();
-    await expect
-        .poll(
-            async () =>
-                !(await box.isVisible().catch(() => false)) ||
-                (await box.textContent().catch(() => null)) !== line,
-            { timeout: 5_000 },
-        )
-        .toBeTruthy();
-}
-
 test.describe.configure({ mode: 'serial' });
 
 test.describe('act 1 beach cold open', () => {
-    test('Play lands on the beach, reading it through records the beat, and the next Play is the square', async ({
+    test('Play lands on the beach, the cold open runs into the plea there, and the next Play is the plea alone', async ({
         game,
     }) => {
         // Reads the whole scene through the real story box — five subtitles
@@ -76,24 +54,16 @@ test.describe('act 1 beach cold open', () => {
             await expect(dialog).toBeVisible({ timeout: 60_000 });
             await expect(dialog).toContainText(/waves/i, { timeout: 30_000 });
 
-            // Read it to the end: the scene hands over to the square by itself
-            await expect(async () => {
-                if (await dialog.isVisible()) {
-                    await advanceLine(page, dialog, () => page.keyboard.press('Enter'));
-                }
-                expect(
-                    await page.evaluate(() => (window as any).__pmdTestApi.currentScene()),
-                ).toBe('HubWorldScene');
-            }).toPass({ timeout: 180_000 });
-
-            // …and on a virgin save the square goes straight into the
-            // lost-child plea, before any home welcome (was the first test of
-            // tutorial-rescue.spec.ts). Read up to its reply and no further:
-            // advanceReadyLine returns on a choice, where Enter would pick one.
+            // Read it through: the cold open runs straight into the
+            // lost-child plea, on the beach, before any home welcome (was the
+            // first test of tutorial-rescue.spec.ts). Read up to its reply
+            // and no further: advanceReadyLine returns on a choice, where
+            // Enter would pick one.
             const go = page.getByRole('button', { name: "Let's go.", exact: true });
             while (!(await go.isVisible())) await advanceReadyLine(page);
             await expect(go).toBeVisible();
-            expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
+            await expect(dialog).toContainText(/Tiny Woods/i);
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('BeachIntroScene');
             const record = await page.evaluate(async () => (window as any).__pmdTestApi.getStoryRecord());
             expect(record.beats['spine.act1.awakening']).toBe(true);
             for (const beat of ['act1.tutorial', 'home.arrival', 'square.plot']) expect(record.beats[`spine.${beat}`]).not.toBe(true);
@@ -114,9 +84,11 @@ test.describe('act 1 beach cold open', () => {
                 { timeout: 30_000 },
             );
 
-            // A returning player: Play is the square, and the beach never starts.
-            // Every scene the page stands in is noted a frame at a time, so a
-            // beach that flashed past on the way would still be caught.
+            // Closed on the plea: Play goes back to the beach for the plea
+            // alone. The cold open's waves never play again, and the square
+            // never comes up on the way. Every scene the page stands in is
+            // noted a frame at a time, so a square that flashed past on the
+            // way would still be caught.
             await openApp(page);
             await page.evaluate(() => {
                 const seen = new Set<string>();
@@ -129,11 +101,15 @@ test.describe('act 1 beach cold open', () => {
             });
             await page.getByRole('option', { name: /^play$/i }).click();
             await page.waitForFunction(
-                () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
+                () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
                 { timeout: 60_000 },
             );
+            // The plea's first line is the first thing said: no subtitles.
+            await expect(dialog).toBeVisible({ timeout: 60_000 });
+            await expect(dialog).toContainText(/somebody help/i, { timeout: 30_000 });
+            await expect(dialog).not.toContainText(/waves/i);
             expect(await page.evaluate(() => [...(window as any).__scenesSeen])).not.toContain(
-                'BeachIntroScene',
+                'HubWorldScene',
             );
         });
     });

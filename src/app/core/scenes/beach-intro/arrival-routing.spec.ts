@@ -3,17 +3,29 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { MainMenuScene } from '../main-menu/main-menu.scene';
 import { PersonalityQuizScene } from '../personality-quiz/personality-quiz.scene';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
-import { INTRO_BEAT } from './intro-owed';
+import { INTRO_BEAT, TUTORIAL_BEAT } from './intro-owed';
 
 /**
- * The two doors into the story send a save that owes the cold open to the
- * beach before considering a home cold start (doc 15 A1-1). The square,
- * the third door, is `hub-story-moments.spec.ts`'s. Private methods driven
- * on a prototype stand-in, as that spec does: a real scene needs a game.
+ * The two doors into the story send a save that owes the beach — the cold
+ * open, or the lost child's plea after it — there before considering a home
+ * cold start (doc 15 A1-1): beach → plea → tutorial B1F → … → rescue found
+ * → square. The square, the third door, is `hub-story-moments.spec.ts`'s.
+ * Private methods driven on a prototype stand-in, as that spec does: a real
+ * scene needs a game.
+ *
+ * `played` is the cold open; `rescued` is the tutorial rescue recorded
+ * (paid, skipped, or stamped on a record that predates it), which every
+ * returning save has.
  */
-function storyState(opts: { played?: boolean; partner?: boolean }) {
+interface SaveOpts { played?: boolean; rescued?: boolean; found?: boolean; partner?: boolean }
+
+function storyState(opts: SaveOpts) {
+    const beats = new Set([
+        ...(opts.played === true ? [INTRO_BEAT] : []),
+        ...(opts.rescued === true ? [TUTORIAL_BEAT] : []),
+    ]);
     return {
-        hasBeat: async (beat: string) => opts.played === true && beat === INTRO_BEAT,
+        hasBeat: async (beat: string) => beats.has(beat),
         cast: async () => (opts.partner === false ? null : { original: {}, current: {} }),
     };
 }
@@ -21,12 +33,15 @@ function storyState(opts: { played?: boolean; partner?: boolean }) {
 const call = (scene: object, proto: object, method: string): Promise<unknown> =>
     (proto as Record<string, (...args: unknown[]) => Promise<unknown>>)[method].apply(scene);
 
-function menu(opts: { quizDone: boolean; played?: boolean; partner?: boolean; atHome?: boolean }) {
+function menu(opts: SaveOpts & { quizDone: boolean; atHome?: boolean }) {
     const scene = Object.assign(Object.create(MainMenuScene.prototype), {
         events: new TestEventEmitter(), scene: { isActive: () => true },
         recoveryDb: { saveGeneration: 0 }, recoveryAuth: { accountVersion: 0, isSignedIn: () => false },
         skipRecovery: { recoverPending: async () => true },
-        saveService: { isQuizCompleted: async () => opts.quizDone },
+        saveService: {
+            isQuizCompleted: async () => opts.quizDone,
+            getStoryFlag: async (flag: string) => opts.found === true && flag === 'tutorial-child-found',
+        },
         userService: { hasPokemon: () => false },
         storyState: storyState(opts),
         homeArrival: { coldStartAtHome: vi.fn(async () => opts.atHome ?? false) },
@@ -39,12 +54,13 @@ function menu(opts: { quizDone: boolean; played?: boolean; partner?: boolean; at
     };
 }
 
-function quiz(opts: { played?: boolean; partner?: boolean }) {
+function quiz(opts: SaveOpts) {
     const scene = Object.assign(Object.create(PersonalityQuizScene.prototype), {
         sound: { stopAll: vi.fn() },
         menuController: { clear: vi.fn() },
         returnTo: undefined,
         storyState: storyState(opts),
+        saveService: { getStoryFlag: async () => false },
         transitionTo: vi.fn(async () => undefined),
         transitionToKey: vi.fn(),
     });
@@ -66,8 +82,23 @@ describe('Play on the main menu', () => {
         expect(scene.homeArrival.coldStartAtHome).not.toHaveBeenCalled();
     });
 
+    it('takes a save that woke up but never answered the plea back to the beach, before any home', async () => {
+        // The old order's mid-intro save (arrived in the square, plea not
+        // answered) and a tutorial that came home without the child.
+        const scene = menu({ quizDone: true, played: true, atHome: true });
+        await call(scene, MainMenuScene.prototype, 'changeScene');
+        expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.BeachIntro, {});
+        expect(scene.homeArrival.coldStartAtHome).not.toHaveBeenCalled();
+    });
+
+    it('lets the square settle a rescue whose child is found but not yet paid', async () => {
+        const scene = menu({ quizDone: true, played: true, found: true });
+        await call(scene, MainMenuScene.prototype, 'changeScene');
+        expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'plaza' });
+    });
+
     it('takes returning saves without a home start — the old cold open included — to the square', async () => {
-        const scene = menu({ quizDone: true, played: true });
+        const scene = menu({ quizDone: true, played: true, rescued: true });
         await call(scene, MainMenuScene.prototype, 'changeScene');
         expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'plaza' });
 

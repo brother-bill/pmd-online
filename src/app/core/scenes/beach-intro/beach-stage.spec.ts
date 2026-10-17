@@ -90,7 +90,7 @@ describe('the placeholder beach', () => {
     });
 
     it('lays the hero and the Partner on dry sand, and their ways in and out off the stage', () => {
-        for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop]) {
+        for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop, BEACH_STAGE.parentStop]) {
             expect(point.x).toBeGreaterThan(0);
             expect(point.x).toBeLessThan(width);
             expect(point.y).toBeGreaterThan(PLACEHOLDER_BANDS.dry);
@@ -101,10 +101,12 @@ describe('the placeholder beach', () => {
         // the scene; a sprite's feet there would be a body under the dialog
         // (the first runtime pass, 2026-10-13, staged both under it).
         const boxTop = height * 0.75;
-        for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop, BEACH_STAGE.partnerEntry]) {
+        for (const point of [BEACH_STAGE.hero, BEACH_STAGE.partnerStop, BEACH_STAGE.partnerEntry, BEACH_STAGE.parentStop]) {
             expect(point.y).toBeLessThan(boxTop - 24);
         }
         expect(BEACH_STAGE.exit.x).toBeLessThan(0);
+        // Smeargle comes from town and stops on the town side of the pair.
+        expect(BEACH_STAGE.parentStop.x).toBeLessThan(BEACH_STAGE.hero.x);
         // The Partner walks in along the wet sand, never through the sea.
         expect(BEACH_STAGE.partnerEntry.y).toBeGreaterThan(PLACEHOLDER_BANDS.foam + 6);
         expect(BEACH_STAGE.partnerEntry.y).toBeLessThan(PLACEHOLDER_BANDS.dry - 4);
