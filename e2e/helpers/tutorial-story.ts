@@ -1,5 +1,7 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { nextFrame } from './walk';
+import { takeTurn } from './dungeon-turn';
+import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
 
 /**
  * Use the current Continue to finish its typewriter, then acknowledge that
@@ -28,6 +30,7 @@ export async function advanceReadyLine(page: Page, settled?: () => Promise<boole
         if (state === 'scene' || state === 'choice') return;
         if (state === 'input') break;
         if (settled && await settled()) return;
+        await throwIfOutOfTime(page, 'waiting for the next story line');
         await nextFrame(page);
     }
     const owner = await page.evaluateHandle(() => {
@@ -116,6 +119,7 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
         // passed there let the next turn's tip open under the caller's
         // following press (2026-10-17: the stairs step went into the Journal
         // tip and the spec waited on a floor that never came).
+        await throwIfOutOfTime(page, 'reading the floor\'s story');
         await nextFrame(page);
         await expect.poll(async () => {
             if (await box.isVisible()) return true;
@@ -160,47 +164,308 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
 }
 
 /**
+ * Everything the page can say about where a tutorial walk is, in ONE
+ * evaluate, each read guarded so one bad field cannot lose the rest: the
+ * scene, the store, the open story box and overlays, and the game's own
+ * account of its turn loop (`__pmdTestApi.turnDiagnostics()`).
+ */
+export async function floorReport(page: Page): Promise<unknown> {
+    return page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const read = (field: () => unknown) => {
+            try {
+                return field();
+            } catch (error) {
+                return { unreadable: String(error) };
+            }
+        };
+        const box = document.querySelector('app-story-text-dialog');
+        return {
+            scene: read(() => api.currentScene()),
+            store: read(() => {
+                const state = api.dungeonState();
+                return { active: state.dungeonActive, floor: state.floorNumber, turn: state.turnNumber,
+                    phase: state.phase, position: state.player?.position ?? null };
+            }),
+            tutorialFloor: read(() => api.tutorialState()?.floor ?? null),
+            promptOpen: read(() => api.playerPromptOpen?.() ?? null),
+            storyBox: box ? {
+                line: box.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? null,
+                choices: Array.from(box.querySelectorAll('.choice-option'), option => option.textContent?.trim()),
+                advance: !!box.querySelector('button.advance-hint'),
+            } : null,
+            overlays: Array.from(document.querySelectorAll('.cdk-overlay-pane'), pane =>
+                pane.querySelector('[aria-label]')?.getAttribute('aria-label') ?? 'pane'),
+            game: read(() => api.turnDiagnostics?.() ?? null),
+        };
+    });
+}
+
+/**
+ * Stop and report while the page can still answer, once the running test's
+ * own budget is nearly spent (`test-clock.ts`). `progress` adds what the
+ * caller knows about its own loop.
+ */
+export async function throwIfOutOfTime(page: Page, what: string,
+    progress?: () => Record<string, unknown>): Promise<void> {
+    if (!testBudgetSpent()) return;
+    const left = Math.round(testTimeLeft());
+    throw new Error(`${what}: the test's own budget is nearly spent (${left}ms left). ` +
+        JSON.stringify({ ...progress?.(), floor: await floorReport(page) }, null, 1));
+}
+
+/**
+ * `page.waitForFunction` bounded by what the test has left: at the bound it
+ * throws `what` with the floor's account instead of running the test out.
+ * Every wait in the tutorial journeys goes through here or through a bounded
+ * helper (`waitForFloor`, `waitForPlayerControl`, `expect`), so a load
+ * timeout and a stall fail differently, and both say where they were.
+ */
+export async function waitInPage(page: Page, what: string, predicate: () => unknown): Promise<void> {
+    const met = await page.waitForFunction(predicate, undefined, { timeout: waitBudget() }).then(() => true, () => false);
+    if (met) return;
+    await throwIfOutOfTime(page, what);
+    throw new Error(`${what}: ` + JSON.stringify(await floorReport(page), null, 1));
+}
+
+/** `locator.click()` with the same bound and report (a dialog over the control would hold it forever). */
+export async function clickInPage(page: Page, what: string, control: Locator): Promise<void> {
+    const clicked = await control.click({ timeout: waitBudget() }).then(() => true, () => false);
+    if (clicked) return;
+    await throwIfOutOfTime(page, what);
+    throw new Error(`${what}: ` + JSON.stringify(await floorReport(page), null, 1));
+}
+
+/**
+ * A walk's own record of the turns it spent, so that a walk which runs the
+ * test's budget out says whether it was SLOW (turns kept landing, each one
+ * long: a loaded box) or STALLED (the last turn never came back).
+ */
+export class WalkClock {
+    private readonly started = Date.now();
+    private last = this.started;
+    private readonly turnMs: number[] = [];
+
+    constructor(private readonly page: Page, private readonly walk: string) {}
+
+    /** A turn landed. */
+    turn(): void {
+        const now = Date.now();
+        this.turnMs.push(now - this.last);
+        this.last = now;
+    }
+
+    progress(): Record<string, unknown> {
+        const now = Date.now();
+        const sorted = [...this.turnMs].sort((a, b) => a - b);
+        const median = sorted.length > 0 ? sorted[Math.floor(sorted.length / 2)] : 0;
+        const sinceLastTurnMs = now - this.last;
+        return {
+            walk: this.walk,
+            verdict: sinceLastTurnMs > Math.max(10_000, 3 * median) ? 'stalled' : 'slow',
+            turns: this.turnMs.length,
+            elapsedMs: now - this.started,
+            medianTurnMs: median,
+            slowestTurnMs: sorted.at(-1) ?? 0,
+            sinceLastTurnMs,
+        };
+    }
+
+    /** Between turns: report and stop if the test's budget is nearly spent. */
+    check(): Promise<void> {
+        return throwIfOutOfTime(this.page, this.walk, () => this.progress());
+    }
+}
+
+/**
+ * Has the leader left floor one by its stairs? Floor two is built, or the
+ * leader stands on the visible staircase, which is where the store leaves
+ * them from the step until the rebuild (the stairs halt the turn loop and
+ * sync entities first). The second half is what a walk must recognise: a
+ * route from ON the stairs to the stairs is the empty step '', and
+ * `tutorial-rescue:86` read exactly that (2026-10-17, load ~26) when the
+ * step's own report had come back too early to see the advance.
+ */
+export function stairsTaken(page: Page): Promise<boolean> {
+    return page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        if (api.tutorialState()?.floor === 2) return true;
+        const at = api.dungeonState().player?.position;
+        return !!at && api.stairs().some((tile: { x: number; y: number; hidden: boolean }) =>
+            !tile.hidden && tile.x === at.x && tile.y === at.y);
+    });
+}
+
+/** The stairs were taken: wait for floor two, reporting if the test's budget runs out first. */
+export async function awaitFloorTwo(page: Page): Promise<void> {
+    const built = await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2,
+        undefined, { timeout: waitBudget() }).then(() => true, () => false);
+    if (!built) await throwIfOutOfTime(page, 'waiting for floor two after the stairs');
+    if (!built) throw new Error('floor two was not built: ' + JSON.stringify(await floorReport(page), null, 1));
+}
+
+/**
  * Press the step from the tile beside the stairs onto them, and say what the
  * floor did with it.
  *
  * Not `takeTurn`: the stairs halt this floor's turn loop before its round
- * ends, and the rebuilt floor restarts the count, so no turn counter ever
- * says the step landed. The floor number does. The press can also spend
- * some other turn (a confused stumble) or never be taken, and both used to
- * leave the spec waiting on floor two with no bound while the coach's next
- * tip (the Journal's reply group) sat open over a floor that would never
- * advance (2026-10-17). So this answers rather than waits:
- *  - 'floor': the stairs took the leader and floor two is being built;
+ * ends, so no turn counter says the step landed. The floor does, through
+ * `stairsTaken`, which is asked FIRST at every point here: whatever else the
+ * press appears to have done, a leader on the stairs is a floor being left.
+ * The press can also spend some other turn (a confused stumble) or never be
+ * taken (a refused step, or a press that has not registered within the
+ * retry bound on a loaded box). So this answers rather than waits:
+ *  - 'floor': the stairs took the leader and floor two is built;
  *  - 'turn': this floor spent a turn or opened a story box, which the walk
  *    reads (`readStory`) before it routes again;
- *  - 'dropped': the prompt never took the press, or took it back.
+ *  - 'dropped': the prompt has not taken the press (yet). The walk goes
+ *    round again, and its own `stairsTaken` check catches one that lands late.
  * `readStory` has the leader at an open, uncaptured prompt before this runs.
  */
 export async function stepOntoStairs(page: Page, key: string): Promise<'floor' | 'turn' | 'dropped'> {
     const before: number = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState().turnNumber);
     await page.keyboard.press(key);
     // The open prompt takes a press within a frame or two, so one still open
-    // after this retry bound (takeTurn's landed bound) never took it.
-    const taken = await page.waitForFunction(turn => {
+    // after this retry bound (takeTurn's landed bound) has not been taken.
+    const moved = await page.waitForFunction(turn => {
         const api = (window as any).__pmdTestApi;
         return api.tutorialState()?.floor === 2 || !!document.querySelector('app-story-text-dialog') ||
             api.dungeonState().turnNumber !== turn || !api.playerPromptOpen();
     }, before, { timeout: 3_000 }).then(() => true, () => false);
-    if (!taken) return 'dropped';
-    // The action resolves into one of: floor two built, this floor's round
+    if (await stairsTaken(page)) {
+        await awaitFloorTwo(page);
+        return 'floor';
+    }
+    if (!moved) return 'dropped';
+    // The action resolves into one of: the stairs taken, this floor's round
     // ended (or a box opened), the same prompt back (a refused step), or the
-    // run over (the walk's next read fails on it).
-    await page.waitForFunction(turn => {
+    // run over.
+    const resolved = await page.waitForFunction(turn => {
         const api = (window as any).__pmdTestApi;
         const state = api.dungeonState();
-        return api.tutorialState()?.floor === 2 || !!document.querySelector('app-story-text-dialog') ||
+        const at = state.player?.position;
+        const onStairs = !!at && api.stairs().some((tile: { x: number; y: number; hidden: boolean }) =>
+            !tile.hidden && tile.x === at.x && tile.y === at.y);
+        return api.tutorialState()?.floor === 2 || onStairs || !!document.querySelector('app-story-text-dialog') ||
             state.turnNumber !== turn || !state.dungeonActive || api.playerPromptOpen();
+    }, before, { timeout: waitBudget() }).then(() => true, () => false);
+    if (!resolved) await throwIfOutOfTime(page, 'the stairs step never resolved');
+    if (await stairsTaken(page)) {
+        await awaitFloorTwo(page);
+        return 'floor';
+    }
+    const outcome = await page.evaluate(turn => {
+        const state = (window as any).__pmdTestApi.dungeonState();
+        if (!state.dungeonActive) return 'ended' as const;
+        return document.querySelector('app-story-text-dialog') || state.turnNumber !== turn ? 'turn' as const : 'dropped' as const;
     }, before);
-    return page.evaluate(turn => {
+    if (outcome === 'ended') {
+        throw new Error('the run ended under the stairs step: ' + JSON.stringify(await floorReport(page), null, 1));
+    }
+    return outcome;
+}
+
+/**
+ * The next keypress toward `goal` (the visible stairs when null): a route
+ * around living wildlife where there is one, and THROUGH it when there is not
+ * (an enemy holding the only corridor), with `attack` set when the next tile
+ * is an enemy's. A press INTO an occupied tile only turns the leader to face
+ * it and spends no turn (`DungeonPlayer.canMoveToWithDiagonalChecks`), so the
+ * walker swings (Space) at that step instead, and fights through.
+ * `avoidStairs` keeps a walk that is not meant to leave the floor off the
+ * staircase. Null when there is no route at all; the key is '' only when the
+ * leader already stands on `goal` — for the stairs, `stairsTaken` is true
+ * then, and every stairs walk asks that before it routes.
+ */
+export async function routeStep(page: Page, goal: { x: number; y: number } | null, avoidStairs: boolean):
+    Promise<{ key: string; attack: boolean } | null> {
+    return page.evaluate(({ goal, avoidStairs }) => {
         const api = (window as any).__pmdTestApi;
-        if (api.tutorialState()?.floor === 2) return 'floor' as const;
         const state = api.dungeonState();
-        return document.querySelector('app-story-text-dialog') || state.turnNumber !== turn || !state.dungeonActive
-            ? 'turn' as const : 'dropped' as const;
-    }, before);
+        const start = state.player.position;
+        const stairs: { x: number; y: number; hidden: boolean }[] = api.stairs();
+        const target = goal ?? stairs.find(tile => !tile.hidden);
+        if (!target) throw new Error('the tutorial floor has no stairs');
+        const enemies = new Set(state.enemies.filter((enemy: { hp: number }) => enemy.hp > 0)
+            .map((enemy: { x: number; y: number }) => `${enemy.x},${enemy.y}`));
+        const steps = [
+            { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
+            { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
+        ];
+        const route = (avoidEnemies: boolean) => {
+            const seen = new Set([`${start.x},${start.y}`]);
+            const queue = [{ ...start, first: '' }];
+            for (let i = 0; i < queue.length; i++) {
+                const at = queue[i];
+                if (at.x === target.x && at.y === target.y) return at.first;
+                for (const step of steps) {
+                    const pos = { x: at.x + step.x, y: at.y + step.y };
+                    const id = `${pos.x},${pos.y}`;
+                    if (seen.has(id) || (avoidEnemies && enemies.has(id))) continue;
+                    if (avoidStairs && stairs.some(tile => tile.x === pos.x && tile.y === pos.y)) continue;
+                    seen.add(id);
+                    if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
+                        queue.push({ ...pos, first: at.first || step.key });
+                    }
+                }
+            }
+            return null;
+        };
+        const key = route(true) ?? route(false);
+        if (key === null) return null;
+        const next = steps.find(step => step.key === key);
+        return { key, attack: !!next && enemies.has(`${start.x + next.x},${start.y + next.y}`) };
+    }, { goal, avoidStairs });
+}
+
+/**
+ * One routed turn of a walk: face and swing at an occupied next step, step
+ * otherwise. Throws with the floor's account when the floor does not take
+ * the turn, so a refused step can never be pressed for the rest of the test.
+ */
+export async function takeRoutedTurn(page: Page, step: { key: string; attack: boolean }, walk: string): Promise<void> {
+    if (step.attack) {
+        await page.keyboard.press(step.key);
+        await nextFrame(page);
+    }
+    if (!(await takeTurn(page, () => page.keyboard.press(step.attack ? 'Space' : step.key)))) {
+        throw new Error(`${walk}: a ${step.attack ? 'swing' : 'step'} (${step.key}) was not accepted: ` +
+            JSON.stringify(await floorReport(page), null, 1));
+    }
+}
+
+/**
+ * Walk onto the authored pickup at `goal` until the floor no longer holds it,
+ * one real keyboard turn at a time, and never onto the stairs.
+ *
+ * This loop used to route as if the floor were empty and ignore what
+ * `takeTurn` answered. When wildlife stood on its next tile (on or beside the
+ * apple: the fight comes to the leader), the arrow only turned the leader to
+ * face it, no turn passed, so the enemy never moved either, and the walk
+ * pressed the same refused step for the rest of the test's 90s. The page at
+ * the timeout read B1F, in combat, no dialog (2026-10-17). Now it routes
+ * around living wildlife, fights through when it must, fails on a turn the
+ * floor does not take, and reports before the test's budget runs out.
+ *
+ * A leader standing ON the pickup with the item still there is a pickup that
+ * did not happen (the owner's apple report, #2696, fixed separately): that
+ * fails here by name rather than walking in place.
+ */
+export async function walkOntoPickup(page: Page, journal: { value: boolean }, goal: { x: number; y: number }): Promise<void> {
+    const clock = new WalkClock(page, 'the walk to the authored tutorial pickup');
+    for (let turn = 0; turn < 120; turn++) {
+        await clock.check();
+        await readStory(page, journal);
+        const remains = await page.evaluate(at => (window as any).__pmdTestApi.floorItems().items
+            .some((item: { x: number; y: number }) => item.x === at.x && item.y === at.y), goal);
+        if (!remains) return;
+        const step = await routeStep(page, goal, true);
+        expect(step, 'the authored tutorial pickup has a walkable route').toBeTruthy();
+        expect(step!.key, 'the leader stands on the authored pickup, and it is still on the floor (#2696)').not.toBe('');
+        await takeRoutedTurn(page, step!, 'the walk to the authored tutorial pickup');
+        clock.turn();
+        await nextFrame(page);
+    }
+    throw new Error('the pickup walk spent 120 turns without reaching the authored pickup: ' +
+        JSON.stringify(clock.progress()));
 }

@@ -1,9 +1,10 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page } from '@playwright/test';
 import { HUB_ENTRY_BEATS, openApp, enterRoad, waitForFloor } from '../helpers/boot';
-import { advanceReadyLine, readStory, readUntilBeat, stepOntoStairs } from '../helpers/tutorial-story';
+import {
+    advanceReadyLine, awaitFloorTwo, clickInPage, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
+    takeRoutedTurn, waitInPage, walkOntoPickup, WalkClock,
+} from '../helpers/tutorial-story';
 import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
-import { takeTurn } from '../helpers/dungeon-turn';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
 import { bankedLevel } from '../../src/app/shared/lib/dungeon/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
@@ -32,7 +33,7 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
             return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
         });
         await page.getByRole('option', { name: /^play$/i }).press('Enter');
-        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
+        await waitInPage(page, 'waiting for BeachIntroScene', () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
         const story = page.locator('app-story-text-dialog');
         await expect(story).toBeVisible();
         const line = story.locator('.story-line-sizer');
@@ -55,8 +56,8 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
         await expect(skip).toBeInViewport();
         await skip.click();
         await expect(warning).toBeVisible();
-        await warning.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
-        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
+        await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
         await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase())).toMatchObject({
             terrain: 'energetic-forest', house: 'tent_charmander',
@@ -82,7 +83,7 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
         await page.setViewportSize({ width: 844, height: 390 });
         await openApp(page);
         await page.getByRole('option', { name: /^play$/i }).press('Enter');
-        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
         await waitForPlayerControl(page);
         await expect(story).toBeHidden();
         await expect(page.locator('app-tutorial-skip button')).toHaveCount(0);
@@ -108,7 +109,7 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
         return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
     });
     await enterRoad(page, 'south', 'DistrictSouthScene');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi.playerPos());
+    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
     await waitForPlayerControl(page);
     await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const story = page.locator('app-story-text-dialog');
@@ -157,11 +158,11 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
     // Capture actual ordinary money (normally0); do not fabricate a positive
     // earning claim. Nonzero money/replay has real RxDB core coverage.
     await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
-    await page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }).click();
+    await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
     const warning = page.getByRole('alertdialog');
     await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
-    await warning.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
+    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
     await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page); await expect(story).toBeHidden();
@@ -192,102 +193,6 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
 
 
 /**
- * The next keypress toward `goal` (the visible stairs when null): a route
- * around living wildlife where there is one, through it otherwise, with
- * `attack` set when the next tile is an enemy's. A press INTO an occupied
- * tile only turns the leader to face it and spends no turn, so that step is
- * a swing (Space) instead. `avoidStairs` keeps a walk that is not meant to
- * leave the floor off the staircase. Null when there is no route, '' as the
- * key when the leader already stands on `goal`.
- */
-async function routeStep(page: Page, goal: { x: number; y: number } | null, avoidStairs: boolean):
-    Promise<{ key: string; attack: boolean } | null> {
-    return page.evaluate(({ goal, avoidStairs }) => {
-        const api = (window as any).__pmdTestApi;
-        const state = api.dungeonState();
-        const start = state.player.position;
-        const stairs: { x: number; y: number; hidden: boolean }[] = api.stairs();
-        const target = goal ?? stairs.find(tile => !tile.hidden);
-        if (!target) throw new Error('the tutorial floor has no stairs');
-        const enemies = new Set(state.enemies.filter((enemy: { hp: number }) => enemy.hp > 0)
-            .map((enemy: { x: number; y: number }) => `${enemy.x},${enemy.y}`));
-        const steps = [
-            { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
-            { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
-        ];
-        const route = (avoidEnemies: boolean) => {
-            const seen = new Set([`${start.x},${start.y}`]);
-            const queue = [{ ...start, first: '' }];
-            for (let i = 0; i < queue.length; i++) {
-                const at = queue[i];
-                if (at.x === target.x && at.y === target.y) return at.first;
-                for (const step of steps) {
-                    const pos = { x: at.x + step.x, y: at.y + step.y };
-                    const id = `${pos.x},${pos.y}`;
-                    if (seen.has(id) || (avoidEnemies && enemies.has(id))) continue;
-                    if (avoidStairs && stairs.some(tile => tile.x === pos.x && tile.y === pos.y)) continue;
-                    seen.add(id);
-                    if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
-                        queue.push({ ...pos, first: at.first || step.key });
-                    }
-                }
-            }
-            return null;
-        };
-        const key = route(true) ?? route(false);
-        if (key === null) return null;
-        const next = steps.find(step => step.key === key);
-        return { key, attack: !!next && enemies.has(`${start.x + next.x},${start.y + next.y}`) };
-    }, { goal, avoidStairs });
-}
-
-/** Prefer a route around living wildlife; attack only an occupied next step. */
-function towardStairs(page: Page): Promise<{ key: string; attack: boolean } | null> {
-    return routeStep(page, null, false);
-}
-
-/**
- * Walk onto the authored pickup at `goal` until the floor no longer holds it,
- * one real keyboard turn at a time, and never onto the stairs.
- *
- * This loop used to route as if the floor were empty and ignore what
- * `takeTurn` answered. When wildlife stood on its next tile (on or beside the
- * apple: the fight comes to the leader), the arrow only turned the leader to
- * face it, no turn passed, so the enemy never moved either, and the walk
- * pressed the same refused step for the rest of the test's 90s. The page at
- * the timeout read B1F, in combat, no dialog (2026-10-17, operator's 1-worker
- * runs, at quiet load as much as busy). Now it routes around living wildlife
- * and swings at an occupied next step, as the stairs walk always did, and a
- * turn the floor does not take fails here, with the floor's own account.
- *
- * A leader standing ON the pickup with the item still there is a pickup that
- * did not happen (the owner's apple report, #2696, fixed separately): that
- * fails here by name rather than walking in place.
- */
-async function walkOntoPickup(page: Page, journal: { value: boolean }, goal: { x: number; y: number }): Promise<void> {
-    for (let turn = 0; turn < 120; turn++) {
-        await readStory(page, journal);
-        const remains = await page.evaluate(at => (window as any).__pmdTestApi.floorItems().items
-            .some((item: { x: number; y: number }) => item.x === at.x && item.y === at.y), goal);
-        if (!remains) return;
-        const step = await routeStep(page, goal, true);
-        expect(step, 'the authored tutorial pickup has a walkable route').toBeTruthy();
-        expect(step!.key, 'the leader stands on the authored pickup, and it is still on the floor (#2696)').not.toBe('');
-        if (step!.attack) {
-            await page.keyboard.press(step!.key);
-            await nextFrame(page);
-        }
-        if (!(await takeTurn(page, () => page.keyboard.press(step!.attack ? 'Space' : step!.key)))) {
-            const report = await page.evaluate(() => (window as any).__pmdTestApi.turnDiagnostics());
-            throw new Error(`a pickup-walk ${step!.attack ? 'attack' : 'step'} (${step!.key}) was not accepted: ` +
-                JSON.stringify(report, null, 1));
-        }
-        await nextFrame(page);
-    }
-    throw new Error('the pickup walk spent 120 turns without reaching the authored pickup');
-}
-
-/**
  * Stage-only arrangement matches floor one. The floor transition, pickup and
  * any combat are earned by keyboard input. Skip BEFORE the memory approach.
  * This case retains the authored 90s budget.
@@ -303,7 +208,7 @@ test('second-floor tutorial skip retains the real haul and progression before fi
         return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
     });
     await enterRoad(page, 'south', 'DistrictSouthScene');
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi.playerPos());
+    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
     await waitForPlayerControl(page);
     await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const story = page.locator('app-story-text-dialog');
@@ -341,11 +246,16 @@ test('second-floor tutorial skip retains the real haul and progression before fi
     // Keep real wildlife. Avoid its current tiles where possible; at a
     // chokepoint, a blocked direction only faces the enemy, so Space must
     // spend the actual attack turn. Recompute after each genuine round.
+    // `stairsTaken` before and after the story read: a step that reached the
+    // stairs is a floor being left, and routing from ON them is no route.
     let droppedStairSteps = 0;
+    const stairsWalk = new WalkClock(page, 'the walk to the floor-one stairs');
     for (let turn = 0; turn < 200; turn++) {
-        if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
+        await stairsWalk.check();
+        if (await stairsTaken(page)) break;
         await readStory(page, declineJournal);
-        const step = await towardStairs(page);
+        if (await stairsTaken(page)) break;
+        const step = await routeStep(page, null, false);
         expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
         const lastStep = await page.evaluate(() => {
             const api = (window as any).__pmdTestApi;
@@ -358,19 +268,15 @@ test('second-floor tutorial skip retains the real haul and progression before fi
             if (outcome === 'floor') break;
             if (outcome === 'dropped') {
                 expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
-            }
+            } else stairsWalk.turn();
             // Another turn was spent here, or a tip opened: read it, re-route.
             continue;
         }
-        if (step!.attack) {
-            await page.keyboard.press(step!.key);
-            await nextFrame(page);
-        }
-        expect(await takeTurn(page, () => page.keyboard.press(step!.attack ? 'Space' : step!.key)),
-            'a real tutorial movement or attack turn was accepted').toBe(true);
+        await takeRoutedTurn(page, step!, 'the walk to the floor-one stairs');
+        stairsWalk.turn();
         await nextFrame(page);
     }
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor)).toBe(2);
+    await awaitFloorTwo(page);
     await waitForFloor(page);
     await readStory(page, declineJournal);
     // Do NOT take the two rightward approach steps from normal rescue: floor
@@ -396,11 +302,11 @@ test('second-floor tutorial skip retains the real haul and progression before fi
     // Capture actual ordinary money (normally0); do not fabricate a positive
     // earning claim. Nonzero money/replay has real RxDB core coverage.
     await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
-    await page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }).click();
+    await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
     const warning = page.getByRole('alertdialog');
     await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
-    await warning.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
+    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
     await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page); await expect(story).toBeHidden();

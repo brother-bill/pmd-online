@@ -4,40 +4,11 @@ import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
-import type { Page } from '@playwright/test';
-import { advanceReadyLine, readStory, readUntilBeat, stepOntoStairs } from '../helpers/tutorial-story';
+import {
+    advanceReadyLine, awaitFloorTwo, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
+    takeRoutedTurn, waitInPage, WalkClock,
+} from '../helpers/tutorial-story';
 
-
-/** Recompute from live terrain; walking into a stationary Partner swaps places. */
-async function towardStairs(page: Page): Promise<string | null> {
-    return page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const state = api.dungeonState();
-        const start = state.player.position;
-        const goal = api.stairs().find((stairs: { hidden: boolean }) => !stairs.hidden);
-        if (!goal) throw new Error('the tutorial floor has no stairs');
-        const seen = new Set([`${start.x},${start.y}`]);
-        const queue = [{ ...start, first: '' }];
-        const steps = [
-            { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
-            { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
-        ];
-        for (let i = 0; i < queue.length; i++) {
-            const at = queue[i];
-            if (at.x === goal.x && at.y === goal.y) return at.first;
-            for (const step of steps) {
-                const pos = { x: at.x + step.x, y: at.y + step.y };
-                const id = `${pos.x},${pos.y}`;
-                if (seen.has(id)) continue;
-                seen.add(id);
-                if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
-                    queue.push({ ...pos, first: at.first || step.key });
-                }
-            }
-        }
-        return null;
-    });
-}
 
 /*
  * Shared page, no cold boot. Its first test was one until 2026-10-17 — the
@@ -59,7 +30,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await enterRoad(page, 'south', 'DistrictSouthScene');
     // The scene key precedes the async walker and its keyboard controls.
     // A key pressed before those controls exist is never held by Phaser.
-    await page.waitForFunction(() => !!(window as any).__pmdTestApi.playerPos());
+    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
     await waitForPlayerControl(page);
     await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const dialog = page.locator('app-story-text-dialog');
@@ -79,11 +50,17 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
     let journalPromptTurns = 0;
     let droppedStairSteps = 0;
+    // The shared route (walking into a stationary Partner swaps places), and
+    // `stairsTaken` before and after the story read: routing from ON the
+    // stairs is the empty step this loop once failed on (2026-10-17).
+    const stairsWalk = new WalkClock(page, 'the walk to the floor-one stairs');
     for (let turn = 0; turn < 200; turn++) {
-        if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
+        await stairsWalk.check();
+        if (await stairsTaken(page)) break;
         await readStory(page, journalRead);
-        const key = await towardStairs(page);
-        expect(key).toBeTruthy();
+        if (await stairsTaken(page)) break;
+        const step = await routeStep(page, null, false);
+        expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
         const lastStep = await page.evaluate(() => {
             const api = (window as any).__pmdTestApi;
             const pos = api.dungeonState().player.position;
@@ -97,24 +74,23 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             expect(journalPromptTurns).toBeLessThan(8);
             await takeTurn(page, () => page.keyboard.press('Space'));
             journalPromptTurns++;
+            stairsWalk.turn();
             continue;
         }
-        if (lastStep) {
-            const outcome = await stepOntoStairs(page, key!);
+        if (lastStep && !step!.attack) {
+            const outcome = await stepOntoStairs(page, step!.key);
             if (outcome === 'floor') break;
             if (outcome === 'dropped') {
                 expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
-            }
+            } else stairsWalk.turn();
             continue;
         }
-        await takeTurn(page, async () => {
-            await readStory(page, journalRead);
-            await page.keyboard.press(key!);
-        });
+        await takeRoutedTurn(page, step!, 'the walk to the floor-one stairs');
+        stairsWalk.turn();
         await nextFrame(page);
     }
     expect(journalRead.value, 'the actual tutorial hint opened its recruitment chapter').toBe(true);
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor)).toBe(2);
+    await awaitFloorTwo(page);
     await waitForFloor(page);
     // The authored room puts the approach two tiles right of the spawn.
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
@@ -127,7 +103,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     // The scene key publishes before its async arrival/entry work. Start
     // the unchanged dialogue deadline only once this Hub owns its staging:
     // a retained old lifecycle label alone does not establish ownership.
-    await page.waitForFunction(() => {
+    await waitInPage(page, 'waiting for the hub to stage the thanks', () => {
         const api = (window as any).__pmdTestApi;
         return api.currentScene() === 'HubWorldScene' && api.walkerInput()?.cutsceneActive === true &&
             api.resetLifecycleState().some((scene: { key: string; active: boolean; pending: string[] }) =>
@@ -161,7 +137,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             .reduce((total: number, row: { qty: number }) => total + row.qty, 0);
         expect(qty).toBe(material.qty);
     }
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
     // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
     // the Charmander hero's tent, pitched in the Pikachu partner's forest.
@@ -175,7 +151,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     // Reload takes the same owned home without repeating intro or tutorial.
     await openApp(page);
     await page.getByRole('option', { name: /^play$/i }).press('Enter');
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await waitForPlayerControl(page);
     await expect(dialog).toBeHidden();
 });

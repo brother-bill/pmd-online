@@ -10,6 +10,7 @@ import {
     openApp,
     waitForHub,
 } from './boot';
+import { startTestClock, stopTestClock } from './test-clock';
 
 /**
  * ONE boot per worker, reused by every test that worker runs.
@@ -165,6 +166,8 @@ interface WorkerGame extends GameFixture {
     testInfo?: TestInfo;
     /** The worker's first boot, until the first test it served annotates it. */
     startBoot?: { reason: string; ms: number };
+    /** When the served test's warm reset began: its clock was running from here. */
+    warmStartedAt?: number;
 }
 
 /**
@@ -388,6 +391,7 @@ export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { w
 
     warmGame: async ({ workerGame }, use, testInfo) => {
         workerGame.testInfo = testInfo;
+        workerGame.warmStartedAt = Date.now();
         try {
             // The viewport is per-test state like any other: a spec that measured
             // something at 1920×1080 must not hand the next one a page that is
@@ -414,7 +418,15 @@ export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { w
             const boot = replaced ? { reason: replaced, ms: performance.now() - started } : warmGame.startBoot;
             warmGame.startBoot = undefined;
             if (boot) testInfo.annotations.push(bootAnnotation(boot.reason, boot.ms));
-            await use(warmGame);
+            // The test's own clock, for loops that report before it runs out
+            // (`test-clock.ts`): the warm reset is on it, this boot is not.
+            const bootMs = replaced ? performance.now() - started : 0;
+            startTestClock(testInfo, Date.now() - (warmGame.warmStartedAt ?? Date.now()) - bootMs);
+            try {
+                await use(warmGame);
+            } finally {
+                stopTestClock();
+            }
         },
         { timeout: BOOT_TIMEOUT_MS },
     ],
