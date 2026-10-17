@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { DUNGEON_ASSETS, assetsReachable, openApp, openGateMap, waitForFloor } from '../helpers/boot';
+import { DUNGEON_ASSETS, openApp, openGateMap, waitForFloor } from '../helpers/boot';
 import { leaderTile, takeTurn } from '../helpers/dungeon-turn';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
@@ -17,12 +17,13 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * for. The pad's half of the same contract is in
  * world-map-overlay.component.spec.ts.
  *
- * COLD BOOT, deliberately — this is one of the few specs that opts out of
- * the shared page in `helpers/fixtures.ts`. Its subject is the four screens
- * between a cold start and a floor, so it has to start at the first of them:
- * a page the fixture already walked to the square has nothing left for
- * "main menu → hub" to prove. Everybody else asks for the floor
- * (`enterDungeon`), and this file is what keeps the route they skip honest.
+ * ONE RELOAD of the shared page, deliberately. Its subject is the four
+ * screens between a start and a floor, so it has to start at the first of
+ * them: a page the fixture already walked to the square has nothing left for
+ * "main menu → hub" to prove. A reload lands on the main menu with the save
+ * `resetSave` just emptied, which is the cold start it used to buy a whole
+ * browser context for. Everybody else asks for the floor (`enterDungeon`),
+ * and this file is what keeps the route they skip honest.
  *
  * What it is NOT: the place for engine behaviour. Everything that only reads
  * deterministic engine state lives in the unit suite now — the floor advance
@@ -74,9 +75,14 @@ async function openStep(page: Page): Promise<string | null> {
 }
 
 test.describe('dungeon run through the real scenes', () => {
-    test('main menu → hub → Tiny Woods, then three turns on floor 1', async ({ page }) => {
+    test('main menu → hub → Tiny Woods, then three turns on floor 1', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(DUNGEON_ASSETS);
+
+        // Back to the front door with a fresh install's save. Wiped BEFORE
+        // the reload, so the menu boots on it as a first visit would.
+        await page.evaluate(() => (window as any).__pmdTestApi.resetSave());
         await openApp(page);
-        test.skip(!(await assetsReachable(page, DUNGEON_ASSETS)), 'game asset CDN unreachable here');
 
         // Arrange: skip the quiz so Play routes straight to the hub
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));

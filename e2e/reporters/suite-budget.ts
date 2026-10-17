@@ -11,7 +11,7 @@
  *     and not at the end on purpose: a job killed at the limit never reaches
  *     `onEnd`, and the annotation still shows on the run.
  *   - `onEnd` writes `e2e-timings.json` (every test's duration, file and
- *     status, plus per-file totals) into the HTML report's folder, so it rides
+ *     status, the page boots it was served as `bootMs`, plus per-file totals) into the HTML report's folder, so it rides
  *     in the playwright-report artifact the workflow already uploads.
  *   - `onEnd` appends the total against the budget, the slowest tests and the
  *     slowest files to `$GITHUB_STEP_SUMMARY` when that is set.
@@ -30,6 +30,7 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } fr
 import {
     budgetMinutes,
     budgetWarning,
+    bootMsOf,
     htmlReportFolder,
     isOverBudget,
     rankFiles,
@@ -78,6 +79,8 @@ export default class SuiteBudgetReporter implements Reporter {
         };
         entry.status = result.status;
         entry.durationMs += result.duration;
+        const bootMs = bootMsOf(result.annotations ?? []);
+        if (bootMs) entry.bootMs = (entry.bootMs ?? 0) + bootMs;
         this.timings.set(test.id, entry);
     }
 

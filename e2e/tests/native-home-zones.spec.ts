@@ -33,8 +33,15 @@ import EN from '../../public/i18n/en.json';
  *     ("a native home-zone plot after dark"), per zone. The grade does not
  *     vary by terrain, so one canvas-luminance proof (the journey) is enough.
  *
- * The sweep is split in two halves so neither runs near the 90s budget on a
- * slow runner: each zone is a reset, a CDN painting and a plot build.
+ * The sweep enters the plot ONCE per test and then switches ground in place:
+ * `pickTerrain` while standing on the plot moves `terrains.def()`, the yard
+ * watcher (`PlotScene.watchYard`) sees the wrong ground on screen, and
+ * `restageForTerrain` restarts the scene on the new one. So a zone costs a
+ * CDN painting and a plot restage, not a reset, the square, the friend-plot
+ * signs and show homes, and a plot build — which is what put sweep 1 of 2
+ * (ten zones a reset each) over the 90s budget. Each part is still at most
+ * `SWEEP_PART` zones, so a slow runner has room: one reset and one entry
+ * from the square per test, then a restage per zone.
  */
 const zones = ['safari', 'beau-plains', 'darkness-ridge', 'dragon-cave', 'energetic-forest', 'mt-cleft', 'mt-deepgreen', 'mt-discipline', 'overgrown-forest', 'peanut-swamp', 'rub-a-dub-river', 'scorched-plains', 'transform-forest', 'turtleshell-pond', 'frigid-cavern', 'poison-swamp', 'flyaway-forest', 'sky-blue-plains', 'boulder-cave', 'magnetic-quarry'] as const;
 // Read only the saved IndexedDB snapshot; entering the plot must consume this choice.
@@ -47,7 +54,9 @@ function hasSavedTerrain(value: unknown, terrain: string): boolean {
 
 const JOURNEY = 'rub-a-dub-river';
 const SWEEP = zones.filter(zone => zone !== JOURNEY);
-const HALF = Math.ceil(SWEEP.length / 2);
+const SWEEP_PART = 5;
+const PARTS = Array.from({ length: Math.ceil(SWEEP.length / SWEEP_PART) }, (_, part) =>
+    SWEEP.slice(part * SWEEP_PART, (part + 1) * SWEEP_PART));
 
 test.describe.configure({ mode: 'serial' });
 test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east road reaches town`, async ({ game }) => {
@@ -142,25 +151,27 @@ test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east
     await waitForPlayerControl(page);
 });
 
-for (const [part, sweep] of [SWEEP.slice(0, HALF), SWEEP.slice(HALF)].entries()) {
-    test(`native home zones, sweep ${part + 1} of 2: ${sweep[0]} to ${sweep[sweep.length - 1]} stand their painting under the house`, async ({ game }) => {
+for (const [part, sweep] of PARTS.entries()) {
+    test(`native home zones, sweep ${part + 1} of ${PARTS.length}: ${sweep[0]} to ${sweep[sweep.length - 1]} stand their painting under the house`, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets([...sweep.map(zone => `feature/zone/${zone}.png`), 'objects/House_Normal.None.png']);
+        await page.evaluate(async first => {
+            const api = (window as any).__pmdTestApi;
+            await api.setHomeTier(1);
+            await api.markStoryBeat('square.plot');
+            await api.markStoryBeat('home.arrival');
+            await api.pickTerrain(first);
+            await api.openPlot();
+        }, sweep[0]);
+        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
         for (const [step, zone] of sweep.entries()) {
-            // The plot is entered from the square only; the reset walks home.
-            if (step > 0) await game.reset();
-            await page.evaluate(async id => {
-                const api = (window as any).__pmdTestApi;
-                await api.setHomeTier(1);
-                await api.markStoryBeat('square.plot');
-                await api.markStoryBeat('home.arrival');
-                await api.pickTerrain(id);
-                await api.openPlot();
-            }, zone);
-            await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-            await waitForPlayerControl(page);
+            // Already on the plot: the pick restages it on the new ground.
+            if (step > 0) await page.evaluate(id => (window as any).__pmdTestApi.pickTerrain(id), zone);
+            // The restart clears the structure before it resolves the camp, so
+            // this zone's terrain with a house drawn is the NEW staging.
             await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()), zone)
                 .toMatchObject({ terrain: zone, house: 'house', houseDrawn: true });
+            await waitForPlayerControl(page);
             await expect.poll(() => page.evaluate(key => (window as any).__pmdTestApi.sceneSprites(key), `plot-${zone}-below`), zone)
                 .toContainEqual(expect.objectContaining({ texture: `plot-${zone}-below`, scaleX: 1, scaleY: 1, visible: true, alpha: 1 }));
         }

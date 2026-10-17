@@ -81,6 +81,17 @@ describe('home-visit dialog accessible name', () => {
         expect(frame.hasAttribute('role')).toBe(false);
         expect(frame.hasAttribute('aria-label')).toBe(false);
     });
+
+    // The rail used to bring a second status region of its own, which made
+    // two for AT to arbitrate (and a strict-mode failure for the e2e's
+    // getByRole('status')). It speaks through the CDK LiveAnnouncer now.
+    it('renders exactly one status region, with its cursor rail mounted', () => {
+        const container = document.querySelector('cdk-dialog-container')!;
+        expect(container.querySelector('app-pmd-cursor-rail')).not.toBeNull();
+        const status = container.querySelectorAll('[role="status"]');
+        expect(status).toHaveLength(1);
+        expect(status[0].classList).toContain('notice');
+    });
 });
 
 /**
