@@ -73,9 +73,8 @@ export function starterHomeTheme(species: string | undefined): StarterHomeTheme 
  * this is, not the one its line started from.
  *
  * Undefined for no partner, a name the dex does not know, or a zone with no
- * authored home map (an Ice partner's Frigid Cavern, today). Never a stand-in
- * ground: the caller then writes no terrain at all, and Persian's free deed
- * pick still asks, as it did before.
+ * authored home map. Never a stand-in ground: the caller then writes no
+ * terrain at all, and Persian's free deed pick still asks, as it did before.
  */
 export function starterTerrainFor(partnerSpecies: string | undefined): HomeZoneId | undefined {
     if (!partnerSpecies) return undefined;

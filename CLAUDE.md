@@ -29,7 +29,7 @@ From `apps/pmd-online/`:
 
 ```bash
 pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
-pnpm run typecheck                        # tsc --noEmit, app AND spec projects (incremental)
+pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
 pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
@@ -39,12 +39,22 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
 - **Lint and typecheck are cached** (2026-09-28), both under
   `node_modules/.cache/` (gitignored; a fresh install starts cold). On this
-  box: lint 71s cold → 2.5s warm, typecheck 49s → 10s.
+  box: lint 71s cold → 2.5s warm. Typecheck, all five projects incremental
+  since 2026-10-17 (app, spec, editor, e2e, scripts), measured on the fleet
+  box under load: 202s cold → 33s warm, from 272s → 115s when only app and
+  spec were cached (editor 35s → 8s, scripts 16s → 3s, e2e 7s → 3s warm).
   - `lint` is `eslint --cache --cache-strategy content`. CONTENT, not mtime,
     because fleet worktrees and CI checkouts reset every mtime.
   - `typecheck` is `tsc --incremental`, one `.tsbuildinfo` per project. tsc
     tracks its dependency graph, so a changed `.d.ts` (a rebuilt
-    `libs/pmd-contracts/dist`, say) re-checks every importer. No caveat there.
+    `libs/pmd-contracts/dist`, say) re-checks every importer. No caveat there:
+    an error planted in each project, and a changed signature in `src/`
+    breaking an importer in `e2e/`, all failed on a warm cache (2026-10-17).
+    A repeat warm run over the same error exits 1 rather than 2, which is
+    still a failure.
+  - The script exports a 4 GiB heap for its tsc runs. A COLD spec project
+    peaks at ~2.8 GiB, and Node's default heap on the fleet box is 2 GiB, so
+    without it a fresh worktree's first typecheck died with exit 134.
   - **The eslint cache can hide a real failure.** It keys each file on that
     file's own content and the config, so two things go stale in silence:
     a typed rule's verdict on an IMPORTER when only the imported types
