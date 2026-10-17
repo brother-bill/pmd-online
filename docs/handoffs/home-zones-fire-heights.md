@@ -7,12 +7,12 @@ fixture (`src/testing/fixtures/zone-<slug>-obstacles.json`), its painted-hazard
 witnesses in `src/app/core/scenes/plot/home-zones-fire-heights.witness.spec.ts`,
 and three friend-plot signs in `FRIEND_PLOT_SIGNS`.
 
-Volcanic Pit, Rainbow Peak and Stratos Lookout stay `pending`. On their painted
-ground none of them holds the house, its tier-one yard and the signs (see
-"The three that do not fit"). Moving a friend area to `excluded` is the owner's
-call, because the owner rule wants every friend area, so it waits on the owner.
-None of their maps is committed: a `zone-*.json` with a `house` point is held to
-the acceptance list the moment it lands.
+Volcanic Pit, Rainbow Peak and Stratos Lookout are `excluded`, by the owner's
+call on 2026-10-17 (#1037). On their painted ground none of them holds the
+house, its tier-one yard and the signs (see "The three that do not fit"), and
+the batch file records that reason against each slug. None of their maps is
+committed: a `zone-*.json` with a `house` point is held to the acceptance list
+the moment it lands.
 
 Base: `09f31dd22` (`origin/main`, after the plains and badlands batch).
 

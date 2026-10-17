@@ -257,6 +257,13 @@ Why each is excluded is recorded beside it in its module's `excluded`:
   owner chose to exclude them on 2026-10-17 (#1037). The lake reasoning is in
   `docs/handoffs/home-zones-lakes-shores.md`.
 
+Also excluded, by the owner's call on 2026-10-17: `volcanic-pit`,
+`rainbow-peak` and `stratos-lookout` (`fire-heights.ts`,
+`docs/handoffs/home-zones-fire-heights.md`), and `waterfall-lake`,
+`mystic-lake` and `tadpole-pond` (`lakes-shores.ts`,
+`docs/handoffs/home-zones-lakes-shores.md`). None of their paintings holds the
+house, its tier-one yard and the plot signs on walkable ground.
+
 Seven of the twenty core maps fall short of the Magnetic Quarry list in
 places (the porch below the door, and on three of them the prompts or the
 yard with the house standing). Moving a door is a visible change, so those
