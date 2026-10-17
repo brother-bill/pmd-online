@@ -217,10 +217,16 @@ check passes. Run them from the app or lib you changed:
    compiled output** (a Node runtime, a Nest or `tsc` emit config, ng-packagr
    packaging) **is an exception and needs all three**: the workspace
    dependency declared (so Turbo's `^build` orders it), the dependency built,
-   and the freshness guard run before consuming it; a failing guard prints
-   the Turbo command that recovers. Audit with
+   and the freshness guard run before consuming it. **The guard trusts
+   content, never timestamps**: each library's `build` script seals its
+   output with a build receipt (`scripts/library-build-receipt.mjs`: hashes
+   of its compiler inputs, output files, upstream receipts and toolchain
+   pins), and output that no longer matches its receipt, or has none, fails.
+   A fresh clone or a Turbo cache replay passes. A failing guard prints the
+   recovery: a plain `turbo run build`, never `--force`. Audit with
    `scripts/clean-checkout-resolution.mjs` in a scratch clone.
-   ([why](../../guidelines/history/project-incidents.md#2026-09-27-libs-typechecked-from-dist))
+   ([why](../../guidelines/history/project-incidents.md#2026-09-27-libs-typechecked-from-dist),
+   [receipts](../../guidelines/history/project-incidents.md#2026-10-16-restored-dist-rejected-by-mtime))
 3. **Unit tests**: the app's full suite (`pnpm run test`).
    **Exception, pmd-online (owner, 2026-09-28):** a PR inside ONE feature
    folder may run that folder's specs
@@ -460,7 +466,7 @@ From `apps/pmd-online/`:
 
 ```bash
 pnpm run lint                             # eslint (cached) + eslint-rules tests — catches refactor orphans tsc misses
-pnpm run typecheck                        # tsc --noEmit, app AND spec projects (incremental)
+pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
 pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
@@ -470,12 +476,22 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
 
 - **Lint and typecheck are cached** (2026-09-28), both under
   `node_modules/.cache/` (gitignored; a fresh install starts cold). On this
-  box: lint 71s cold → 2.5s warm, typecheck 49s → 10s.
+  box: lint 71s cold → 2.5s warm. Typecheck, all five projects incremental
+  since 2026-10-17 (app, spec, editor, e2e, scripts), measured on the fleet
+  box under load: 202s cold → 33s warm, from 272s → 115s when only app and
+  spec were cached (editor 35s → 8s, scripts 16s → 3s, e2e 7s → 3s warm).
   - `lint` is `eslint --cache --cache-strategy content`. CONTENT, not mtime,
     because fleet worktrees and CI checkouts reset every mtime.
   - `typecheck` is `tsc --incremental`, one `.tsbuildinfo` per project. tsc
     tracks its dependency graph, so a changed `.d.ts` (a rebuilt
-    `libs/pmd-contracts/dist`, say) re-checks every importer. No caveat there.
+    `libs/pmd-contracts/dist`, say) re-checks every importer. No caveat there:
+    an error planted in each project, and a changed signature in `src/`
+    breaking an importer in `e2e/`, all failed on a warm cache (2026-10-17).
+    A repeat warm run over the same error exits 1 rather than 2, which is
+    still a failure.
+  - The script exports a 4 GiB heap for its tsc runs. A COLD spec project
+    peaks at ~2.8 GiB, and Node's default heap on the fleet box is 2 GiB, so
+    without it a fresh worktree's first typecheck died with exit 134.
   - **The eslint cache can hide a real failure.** It keys each file on that
     file's own content and the config, so two things go stale in silence:
     a typed rule's verdict on an IMPORTER when only the imported types
@@ -572,13 +588,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 15 files do, counted 2026-10-16: `persistence` (the
+    `COLD BOOT` — 16 files do, counted 2026-10-16: `persistence` (the
     reload), `move-wheel`'s viewports, `ui-scale-probe`'s phone and its two
     fractional DPRs, `dungeon-run`, `quiz` and `quiz-fit`'s two viewports
     (a save that never took the quiz), the first-entry story in
     `story-act1`, `hub-cutscene`, `tutorial-rescue` and `tutorial-skip`,
     `rescue-thanks` and `home-friends` (an account session is read at boot),
-    `zosma-party`'s two players, `slow-leader-sheet`'s empty HTTP cache,
+    `zosma-party`'s two players, `dojo-seal`'s two signed-in players (each
+    its own save, account, device key and party), `slow-leader-sheet`'s
+    empty HTTP cache,
     and `wiki-navigation`, the public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
@@ -591,6 +609,17 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     with no session, answered by a `page.route` stub the relay's own mint
     script signs. It closes every other WebSocket, so the P2P party link
     never forms there — the world is what it tests.
+  - **A real P2P party has one e2e, `dojo-seal.spec.ts`** (doc 62 §9
+    lane 7). Its signalling is `e2e/helpers/nostr-relay.ts`, which answers
+    the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own
+    Node process through `context.routeWebSocket` (no port, no second
+    config), so two contexts of one Chromium pair over real WebRTC without
+    touching the public relays. The register is `e2e/helpers/
+    registry-signer.ts`: an Ed25519 pair generated per run, the public half
+    handed over through `__pmdTestApi.useRegistryKey`
+    (`RegistryService.useTestAttestationKey`, dev or `debugHooks` only),
+    and a `page.route` stub of the attestation POST signing with the
+    private half. Never a committed key, never `?debug`.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
@@ -674,11 +703,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
-  escape hatch is `test.slow()` (×3) with a comment naming why, and eight
-  tests have it (counted 2026-10-16): `garden-breeding` (both),
+  escape hatch is `test.slow()` (×3) with a comment naming why, and nine
+  tests have it (counted 2026-10-16): `dojo-seal`, `garden-breeding` (both),
   `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
   `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
-  Each boots more than once, waits on a day roll, reads a whole story scene
+  Each boots more than once (`dojo-seal` boots two players, pairs them and
+  enters the arena on both), waits on a day roll, reads a whole story scene
   through the real box (the cold open), or (the restaurant) runs a
   one-minute shift on the real clock.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
