@@ -9,6 +9,7 @@ import { HomeVisitStore } from './core/services/home/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
+import { GiftService } from './core/services/grant/gift.service';
 import { LibApiAvailabilityBannerComponent } from '@singularity/ngx-ui';
 import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
@@ -56,6 +57,10 @@ export class AppComponent {
         // closed mid-withdrawal) are finished at boot as well as at the Post,
         // once the save reconciliation above has settled (doc 24 §3.5).
         inject(VaultWithdrawalService).recoverOnBoot();
+        // Player gifts (#2662): an accept a closed tab left unplaced is
+        // finished, and a gift waiting in the mailbox is announced, once the
+        // same reconciliation has settled. The offer itself waits for the square.
+        inject(GiftService).checkOnBoot();
     }
 
     /**

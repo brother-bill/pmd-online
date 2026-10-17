@@ -870,6 +870,10 @@ export class SaveService {
             iq?: number;
             /** Total XP to start from; omitted is 0 (the floor of level 1). */
             xp?: number;
+            /** What it arrives holding; omitted is nothing. A player gift's spec may name one. */
+            heldItem?: string | null;
+            /** Vitamin boosts it arrives with (a player gift's spec); omitted is none. */
+            statBoosts?: PmdRosterEntry['statBoosts'];
             /**
              * The register's own seal date, for a Pokémon the SERVER minted
              * before it reached this save — a brobot arrival (brobot migration
@@ -919,12 +923,13 @@ export class SaveService {
             level,
             xp: opts.xp ?? 0,
             moves: opts.moves ?? [],
-            heldItem: null,
+            heldItem: opts.heldItem ?? null,
             partySlot: slot,
             isBossRecruit: opts.isBossRecruit ?? false,
             ...(opts.shiny ? { shiny: true } : {}),
             ...(gender ? { gender } : {}),
             ...(opts.iq ? { iq: opts.iq } : {}),
+            ...(opts.statBoosts && Object.keys(opts.statBoosts).length > 0 ? { statBoosts: { ...opts.statBoosts } } : {}),
             ...(opts.origin ? { origin: opts.origin } : {}),
             ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
             ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),

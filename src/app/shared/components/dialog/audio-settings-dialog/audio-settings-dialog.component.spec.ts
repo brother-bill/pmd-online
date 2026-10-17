@@ -19,7 +19,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
-import { PAGE_RELOAD } from '../save-database-failure-dialog/save-database-failure-dialog.component';
+import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {

@@ -1,7 +1,6 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    InjectionToken,
     Injector,
     afterNextRender,
     computed,
@@ -18,19 +17,11 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 import {
     OTHER_TAB_CODES,
     type SaveDatabaseOpenError,
 } from '../../../../core/services/database/open-save-database';
-
-/**
- * Reloads the page. A token rather than a bare `location.reload()`, because a
- * spec cannot reload jsdom and must be able to see THAT the dialog reloaded.
- */
-export const PAGE_RELOAD = new InjectionToken<() => void>('PAGE_RELOAD', {
-    providedIn: 'root',
-    factory: () => () => window.location.reload(),
-});
 
 /**
  * Where the "Restore from your cloud save" branch is.

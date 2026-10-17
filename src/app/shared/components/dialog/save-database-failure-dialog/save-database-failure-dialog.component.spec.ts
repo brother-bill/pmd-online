@@ -6,7 +6,8 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { SaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
-import { PAGE_RELOAD, SaveDatabaseFailureDialogComponent } from './save-database-failure-dialog.component';
+import { SaveDatabaseFailureDialogComponent } from './save-database-failure-dialog.component';
+import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 
 /**
  * The screen that replaced a dead Play button (2026-09-28). What it owes a

@@ -365,7 +365,7 @@ import type { MoveReplaceData } from '../../../shared/components/dialog/move-rep
 import { ItemSwapDialogComponent } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import type { ItemSwapData } from '../../../shared/components/dialog/item-swap-dialog/item-swap-dialog.component';
 import { DatabaseService } from '../../services/database/database.service';
-import { PAGE_RELOAD } from '../../../shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RegistryService } from '../../services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../services/registry/registry.service';

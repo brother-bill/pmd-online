@@ -5517,6 +5517,55 @@
                 "leave": "Leave the {{item}} behind"
             }
         },
+        "gift": {
+            "title": {
+                "arrival": "A gift has arrived!",
+                "arrivalMany": "Gifts have arrived!",
+                "mailbox": "Mailbox"
+            },
+            "intro": {
+                "arrival": "The Guild has sent something for your team.",
+                "mailbox": "Gifts the Guild sends your team wait here until you accept them."
+            },
+            "signedOut": "A little mailbox on a post. Gifts from the Guild arrive here for teams who sign in.",
+            "loading": "Checking the mailbox…",
+            "offline": "The mailbox can't be checked without a connection.",
+            "unavailable": "The mailbox can't be checked right now. Try again in a little while.",
+            "retry": "Try again",
+            "empty": "The mailbox is empty. Gifts from the Guild will wait here when they arrive.",
+            "level": "Lv. {{level}}",
+            "shinyAria": "shiny",
+            "maleAria": "male",
+            "femaleAria": "female",
+            "moves": "Moves: {{moves}}",
+            "holding": "Holding: {{item}}",
+            "note": "A note came with it: “{{message}}”",
+            "declinedChip": "Declined",
+            "accept": "Accept",
+            "decline": "Decline",
+            "acceptAria": "Accept {{name}}",
+            "declineAria": "Decline {{name}}",
+            "working": "One moment…",
+            "accepted": "{{name}} joined your team! It's waiting at Kangaskhan Storage.",
+            "declined": "Declined for now. It will wait in the mailbox in the square, and you can accept it there any time.",
+            "finalNote": "Accepting is final. A declined gift stays in the mailbox until you accept it.",
+            "close": "Close",
+            "notice": {
+                "arrived": "A gift has arrived for your team! It's waiting in the mailbox in the square.",
+                "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square."
+            },
+            "refusal": {
+                "signedOut": "Sign in to accept gifts from the Guild.",
+                "offline": "That needs a connection. The gift will keep in the mailbox.",
+                "unavailable": "The mailbox can't be reached right now. The gift will keep; try again in a little while.",
+                "saveUnsettled": "Your save is waiting on a choice about your cloud save. Answer that first, then accept the gift.",
+                "rosterFull": "Your team is at its limit. Set a Pokémon free to make room, then accept the gift.",
+                "withdrawn": "The Guild took this gift back. It's no longer in the mailbox.",
+                "unknown": "This gift isn't in your mailbox any more.",
+                "alreadyAccepted": "This gift was already accepted. It will reach your team with your cloud save.",
+                "failed": "Something went wrong with the mailbox. The gift will keep; try again later."
+            }
+        },
         "storage": {
             "back": "Back",
             "slots": "{{count}} slots",
@@ -8866,7 +8915,9 @@
         },
         "sync": {
             "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
-            "droppedMany": "{{count}} Pokémon went back to brobot from another device, so they have left this roster."
+            "droppedMany": "{{count}} Pokémon went back to brobot from another device, so they have left this roster.",
+            "adopted": "The Guild's support team updated your save, so this device now uses the cloud copy.",
+            "startedOver": "The Guild's support team reset your save, so this device has started over."
         }
     },
     "capacity": {

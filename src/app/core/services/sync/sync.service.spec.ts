@@ -8,6 +8,9 @@ import { SyncService } from './sync.service';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { writeLastSynced } from './last-synced';
+import { SAVE_REVISION_KEY, readAdoptedRevision, writeAdoptedRevision } from './save-revision';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { TransferNoticeService } from '../transfer/transfer-notice.service';
 
 /**
  * The reconciliation guard, on the path it is actually reached by (#458
@@ -150,6 +153,8 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     let recreated: boolean;
     /** Whether that fresh database then opened. */
     let recreateOpens: boolean;
+    /** The page reload an adopted reset ends in. */
+    let reload: ReturnType<typeof vi.fn>;
 
     function json(status: number, body: unknown): Response {
         return new Response(JSON.stringify(body), {
@@ -175,6 +180,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     function makeService(): SyncService {
         TestBed.configureTestingModule({
             providers: [
+                { provide: PAGE_RELOAD, useValue: reload },
                 { provide: SaveService, useValue: save },
                 {
                     provide: DatabaseService,
@@ -240,6 +246,7 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         signedIn = true;
         recreated = false;
         recreateOpens = true;
+        reload = vi.fn();
         routes = new Map();
         sessionReady = new Promise<void>(resolve => (releaseSession = resolve));
 
@@ -648,5 +655,160 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(0);
         expect(await sync.pushSnapshot()).toBe(false);
         expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(0);
+    });
+
+    // ─── the save revision handshake (#2669) ───
+
+    describe('save revisions — an admin-replaced save is adopted, never overwritten', () => {
+        function puts(): Call[] {
+            return saveCalls().filter(call => call.method === 'PUT');
+        }
+
+        /** The body of the n-th PUT, with the request metadata the blob type leaves out. */
+        function putBody(n: number): { basedOnRevision?: number } {
+            return puts()[n].body as unknown as { basedOnRevision?: number };
+        }
+
+        it('sends the adopted revision with every PUT, and adopts the one each PUT answers with', async () => {
+            routes.set('PUT /api/pmd/save', () => json(200, { savedAt: LOCAL_UPDATED_AT, revision: 4 }));
+            const sync = makeService();
+            releaseSession();
+            await settle();
+
+            // Nothing recorded and nothing on the server: absent is 0.
+            expect(putBody(0).basedOnRevision).toBe(0);
+            expect(readAdoptedRevision(1)).toBe(4);
+
+            expect(await sync.pushSnapshot()).toBe(true);
+            expect(putBody(1).basedOnRevision).toBe(4);
+        });
+
+        it('adopts the server copy at boot when its revision is ahead — no prompt, no push', async () => {
+            writeAdoptedRevision(1, 1);
+            routes.set('GET /api/pmd/save', () => json(200, { blob: serverBlob(), revision: 2 }));
+            const sync = makeService();
+            releaseSession();
+            await settle();
+
+            // Without the handshake this is an either/or prompt (the server
+            // save is newer); an admin restore is not the player's to refuse.
+            expect(sync.conflict()).toBeNull();
+            expect(save.imported.map(blob => blob.profile.teamName)).toEqual(['Team Cloud']);
+            expect(puts()).toHaveLength(0);
+            expect(readAdoptedRevision(1)).toBe(2);
+            expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe('transfer.sync.adopted');
+            expect(await sync.settled()).toBe(true);
+        });
+
+        it('weighs a save at the adopted revision as it always has', async () => {
+            writeAdoptedRevision(2, 1);
+            routes.set('GET /api/pmd/save', () => json(200, { blob: serverBlob(), revision: 2 }));
+            const sync = makeService();
+            releaseSession();
+            await settle();
+
+            expect(save.imported).toHaveLength(0);
+            expect(sync.conflict()?.server.profile.teamName).toBe('Team Cloud');
+        });
+
+        it('reads another account’s revision as unrecorded', async () => {
+            writeAdoptedRevision(9, 2);
+            expect(readAdoptedRevision(1)).toBeNull();
+            expect(readAdoptedRevision(2)).toBe(9);
+        });
+
+        it('on a device that never recorded one, takes the revision of the snapshot it last synced as its base', async () => {
+            // The first boot on this build: the server is past 0 (its own
+            // pushes, or an old admin write), but it still holds exactly the
+            // snapshot this device synced — nobody replaced it since.
+            writeLastSynced({ savedAt: SERVER_SAVED_AT, contentHash: null, userId: 1 });
+            routes.set('GET /api/pmd/save', () => json(200, { blob: serverBlob(), revision: 5 }));
+            routes.set('PUT /api/pmd/save', () => json(200, { savedAt: LOCAL_UPDATED_AT, revision: 6 }));
+            makeService();
+            releaseSession();
+            await settle();
+
+            // Weighed as before (played since, so pushed), on top of revision 5.
+            expect(save.imported).toHaveLength(0);
+            expect(putBody(0).basedOnRevision).toBe(5);
+            expect(readAdoptedRevision(1)).toBe(6);
+        });
+
+        it('on a device that never recorded one, adopts a server copy it never synced (absent is 0)', async () => {
+            writeLastSynced({ savedAt: '2026-09-01T00:00:00.000Z', contentHash: null, userId: 1 });
+            routes.set('GET /api/pmd/save', () => json(200, { blob: serverBlob(), revision: 1 }));
+            const sync = makeService();
+            releaseSession();
+            await settle();
+
+            expect(sync.conflict()).toBeNull();
+            expect(save.imported).toHaveLength(1);
+            expect(puts()).toHaveLength(0);
+        });
+
+        it('adopts the server copy when a checkpoint PUT is refused as superseded, and does not retry the push', async () => {
+            const sync = makeService();
+            releaseSession();
+            await settle();
+            expect(puts()).toHaveLength(1);
+
+            // An admin restores the save mid-session.
+            routes.set('GET /api/pmd/save', () => json(200, { blob: serverBlob(), revision: 3 }));
+            routes.set('PUT /api/pmd/save', () => json(409, { statusCode: 409, code: 'save.superseded', message: 'save.superseded' }));
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(2);
+            expect(save.imported.map(blob => blob.profile.teamName)).toEqual(['Team Cloud']);
+            expect(sync.conflict()).toBeNull();
+            expect(readAdoptedRevision(1)).toBe(3);
+
+            // The next checkpoint is based on the adopted revision.
+            routes.set('PUT /api/pmd/save', () => json(200, { savedAt: SERVER_SAVED_AT, revision: 4 }));
+            expect(await sync.pushSnapshot()).toBe(true);
+            expect(putBody(2).basedOnRevision).toBe(3);
+        });
+
+        it('starts over on an admin reset: the local save is thrown away and the page reloads', async () => {
+            writeAdoptedRevision(1, 1);
+            routes.set('GET /api/pmd/save', () => json(200, { blob: null, revision: 2 }));
+            makeService();
+            releaseSession();
+            await settle();
+
+            expect(recreated).toBe(true);
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(puts()).toHaveLength(0);
+            expect(readAdoptedRevision(1)).toBe(2);
+
+            // The line survives the reload, said once.
+            const after = reboot();
+            expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe('transfer.sync.startedOver');
+            expect(after).toBeTruthy();
+            reboot();
+            expect(TestBed.inject(TransferNoticeService).notice()).toBeNull();
+        });
+
+        it('a fresh install just records a reset — there is nothing to throw away', async () => {
+            save.fresh = true;
+            writeAdoptedRevision(1, 1);
+            routes.set('GET /api/pmd/save', () => json(200, { blob: null, revision: 2 }));
+            makeService();
+            releaseSession();
+            await settle();
+
+            expect(recreated).toBe(false);
+            expect(reload).not.toHaveBeenCalled();
+            expect(readAdoptedRevision(1)).toBe(2);
+        });
+
+        it('keeps working unchanged against an api-time that sends no revision', async () => {
+            serveCloud(null);
+            makeService();
+            releaseSession();
+            await settle();
+
+            expect(puts()).toHaveLength(1);
+            expect(localStorage.getItem(SAVE_REVISION_KEY)).toContain('"revision":0');
+        });
     });
 });

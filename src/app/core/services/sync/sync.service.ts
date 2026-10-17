@@ -18,7 +18,17 @@ import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import {
+    isSuperseded,
+    parkRevisionNotice,
+    readAdoptedRevision,
+    responseRevision,
+    takeRevisionNotice,
+    writeAdoptedRevision,
+    type ServerSave,
+} from './save-revision';
 
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
@@ -38,6 +48,9 @@ export interface SaveConflict {
     /** This device's snapshot, as it stood when the conflict was raised. */
     readonly local: PmdSaveBlob;
 }
+
+/** How one PUT ended: stored, not stored, or refused as superseded and the server copy adopted. */
+type PutOutcome = 'pushed' | 'failed' | 'adopted';
 
 export type SyncOutcome =
     | { action: 'push' | 'restore-silent' | 'in-sync'; done: true }
@@ -71,6 +84,7 @@ export class SyncService {
     private readonly notices = inject(TransferNoticeService);
     private readonly pushed = inject(SavePushedEvents);
     private readonly crashReports = inject(CrashReportService);
+    private readonly reloadPage = inject(PAGE_RELOAD);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -101,6 +115,10 @@ export class SyncService {
         if (this.auth.isSignedIn()) {
             void this.hold(this.reconcileRestoredSession());
         }
+        // A reset adopted from the server reloads the page (`adoptServerSave`),
+        // and the line saying so was parked to survive that reload.
+        const parked = takeRevisionNotice();
+        if (parked) this.notices.show(parked);
     }
 
     /**
@@ -260,12 +278,23 @@ export class SyncService {
      * offer instead of being swallowed as a failed push.
      */
     private async putSnapshot(options: { fork?: boolean } = {}): Promise<boolean> {
+        return (await this.put(options)) === 'pushed';
+    }
+
+    /**
+     * `putSnapshot`, saying how it ended. Every PUT carries the revision this
+     * device last adopted (`basedOnRevision`, #2669) as a sibling of the
+     * blob's keys; an api-time from before the handshake strips it unread.
+     * A 409 `save.superseded` means an admin replaced the save since: the
+     * push is NOT retried, the server copy is adopted (`adoptSuperseded`).
+     */
+    private async put(options: { fork?: boolean } = {}): Promise<PutOutcome> {
         // A session that threw its local save away (the recovery screen) holds
         // an empty database until the restore lands, and reloads straight
         // after it. Nothing it could send is a save anybody played.
-        if (this.db.recreated()) return false;
+        if (this.db.recreated()) return 'failed';
         const token = await this.auth.getValidAccessToken();
-        if (!token) return false;
+        if (!token) return 'failed';
         try {
             const blob = await this.buildSaveBlob();
             const res = await fetch(pmdApiUrl(`/pmd/save${options.fork ? '?fork=true' : ''}`), {
@@ -274,11 +303,13 @@ export class SyncService {
                     'Content-Type': 'application/json',
                     ...bearerHeader(token),
                 },
-                body: JSON.stringify(blob),
+                body: JSON.stringify({ ...blob, basedOnRevision: this.adoptedRevision() ?? 0 }),
             });
             if (res.status === 409) {
-                await this.raiseConflictFrom(res, blob);
-                return false;
+                const refusal = await responseBody(res);
+                if (isSuperseded(refusal)) return (await this.adoptSuperseded()) ? 'adopted' : 'failed';
+                await this.raiseConflictFrom(refusal, blob);
+                return 'failed';
             }
             if (res.ok) {
                 this.lastPushAt = Date.now();
@@ -296,6 +327,8 @@ export class SyncService {
                 // a later GET will report — and from the blob we sent
                 // otherwise, which is what api-time stores verbatim.
                 this.rememberSynced(echoedSavedAt(body) ?? blob.savedAt, stored);
+                // The revision the stored save is at now — the base of the next PUT.
+                writeAdoptedRevision(responseRevision(body), this.userId());
                 // The unlock audit ledger rides the checkpoint (owner
                 // 2026-09-21). Here rather than on its own timer because a
                 // successful PUT is proof of the two things a flush needs — a
@@ -309,9 +342,9 @@ export class SyncService {
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
             }
-            return res.ok;
+            return res.ok ? 'pushed' : 'failed';
         } catch {
-            return false;
+            return 'failed';
         }
     }
 
@@ -353,21 +386,22 @@ export class SyncService {
      * THAT fails too the push simply stays failed, because an offer with no
      * server save in it has nothing to offer.
      */
-    private async raiseConflictFrom(res: Response, local: PmdSaveBlob): Promise<void> {
-        let server: PmdSaveBlob | null = null;
-        try {
-            const body = (await res.json()) as { blob?: unknown };
-            const parsed = PmdSaveBlobSchema.safeParse(body.blob);
-            server = parsed.success ? parsed.data : null;
-        } catch {
-            server = null;
-        }
-        server ??= await this.pullSnapshot();
+    private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
+        const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
+        const server = parsed.success ? parsed.data : await this.pullSnapshot();
         if (server) this._conflict.set({ server, local });
     }
 
     /** Login-time pull; null when signed out, unreachable, or no server save. */
     async pullSnapshot(): Promise<PmdSaveBlob | null> {
+        return (await this.pullServerSave())?.blob ?? null;
+    }
+
+    /**
+     * The server's save and the revision it is at; `blob` null when there is
+     * no save (or an admin reset it). Null when signed out or unreachable.
+     */
+    private async pullServerSave(): Promise<ServerSave | null> {
         const token = await this.auth.getValidAccessToken();
         if (!token) return null;
         try {
@@ -375,12 +409,85 @@ export class SyncService {
                 headers: bearerHeader(token),
             });
             if (!res.ok) return null;
-            const body = (await res.json()) as { blob: unknown };
-            if (!body.blob) return null;
-            return PmdSaveBlobSchema.parse(body.blob);
+            const body = (await res.json()) as { blob?: unknown } | null;
+            const blob = body?.blob ? PmdSaveBlobSchema.parse(body.blob) : null;
+            return { blob, revision: responseRevision(body) };
         } catch {
             return null;
         }
+    }
+
+    // ─── the revision handshake (#2669) ───
+
+    /** The revision this device last adopted for the signed-in account; null if never recorded. */
+    private adoptedRevision(): number | null {
+        return readAdoptedRevision(this.userId());
+    }
+
+    private userId(): number | null {
+        return this.auth.user?.()?.id ?? null;
+    }
+
+    /**
+     * Is the server's save at a revision this device has not adopted — has
+     * somebody replaced it since? Absent means 0 (the contract's rule), with
+     * one exception for a device that has never recorded a revision at all:
+     * if the server still holds the very snapshot this device last synced
+     * (the `last-synced` stamp names it), nobody can have replaced it since,
+     * so its revision is this device's base rather than news. Without that, a
+     * returning player's first boot on this build would trade whatever they
+     * played since their last push for a copy they already had.
+     */
+    private replacedSince(server: ServerSave, stamp: LastSyncedStamp | null): boolean {
+        const adopted = this.adoptedRevision();
+        if (adopted !== null) return server.revision > adopted;
+        if (stamp && server.blob && stamp.savedAt === server.blob.savedAt) return false;
+        return server.revision > 0;
+    }
+
+    /**
+     * A PUT came back `save.superseded`: read the server copy and adopt it,
+     * holding the push gate while it lands. False when the copy cannot be
+     * read (offline mid-refusal) — the next push is refused again and retries.
+     */
+    private async adoptSuperseded(): Promise<boolean> {
+        return this.hold(
+            (async () => {
+                const server = await this.pullServerSave();
+                if (!server) return false;
+                await this.adoptServerSave(server);
+                return true;
+            })(),
+        );
+    }
+
+    /**
+     * Replace this device's save with the server's, because an admin replaced
+     * the server's (a restore, a fix). Silent but not unannounced: the notice
+     * banner says what happened.
+     *
+     * A null blob is a reset — "start over". The local save is thrown away
+     * (`DatabaseService.recreate`) rather than pushed back, and the page
+     * reloads so every service starts from the empty save; the line is parked
+     * to be said after the reload. A device with nothing local to throw away
+     * just records the revision.
+     */
+    private async adoptServerSave(server: ServerSave, localIsFresh = false): Promise<void> {
+        if (server.blob) {
+            await this.restoreFromServer(server.blob);
+            writeAdoptedRevision(server.revision, this.userId());
+            this.notices.show('transfer.sync.adopted');
+            return;
+        }
+        if (localIsFresh) {
+            writeAdoptedRevision(server.revision, this.userId());
+            return;
+        }
+        if (await this.db.recreate()) {
+            writeAdoptedRevision(server.revision, this.userId());
+            parkRevisionNotice('transfer.sync.startedOver');
+        }
+        this.reloadPage();
     }
 
     /**
@@ -420,7 +527,8 @@ export class SyncService {
     }
 
     private async resolveNow(): Promise<SyncOutcome> {
-        const serverBlob = await this.pullSnapshot();
+        const pulled = await this.pullServerSave();
+        const serverBlob = pulled?.blob ?? null;
         const [profile, localIsFresh] = await Promise.all([
             this.save.getProfile(),
             this.save.isFreshInstall(),
@@ -433,6 +541,21 @@ export class SyncService {
         // overwrite the cloud save being restored.
         if (this.db.recreated()) return { action: 'offline', done: true };
         const stamp = this.acceptedStamp();
+
+        if (pulled) {
+            // Replaced behind this device's back (an admin restore, a fix, a
+            // reset): the server's copy wins outright, before any clock or
+            // content comparison — pushing ours would be the overwrite the
+            // handshake exists to stop, and the server would refuse it anyway.
+            if (this.replacedSince(pulled, stamp)) {
+                await this.adoptServerSave(pulled, localIsFresh);
+                return { action: 'restore-silent', done: true };
+            }
+            // Every branch below ends agreeing with THIS revision — in sync,
+            // pushed over it, restored from it, or put to the player with it
+            // on screen — so it is the base of the next PUT.
+            writeAdoptedRevision(pulled.revision, this.userId());
+        }
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
@@ -488,10 +611,11 @@ export class SyncService {
      * rather than report a flat failure.
      */
     private async pushDuringResolve(): Promise<SyncOutcome> {
-        const pushed = await this.putSnapshot();
+        const outcome = await this.put();
         const raised = this._conflict();
         if (raised) return { action: 'offer-restore', done: false, serverBlob: raised.server };
-        return pushed ? { action: 'push', done: true } : { action: 'offline', done: true };
+        if (outcome === 'adopted') return { action: 'restore-silent', done: true };
+        return outcome === 'pushed' ? { action: 'push', done: true } : { action: 'offline', done: true };
     }
 
     /** The prompt's "use the cloud save" branch. */

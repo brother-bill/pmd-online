@@ -411,7 +411,9 @@ export const SQUARE_POIS: readonly SquarePoi[] = [
         nameKey: 'story.square.poi.moat.name',
         lines: ['story.square.poi.moat.1', 'story.square.poi.moat.2'],
     },
-    // The green-capped post west of the bank's leaf house.
+    // The green-capped post west of the bank's leaf house. For a signed-in
+    // player it is also the door to the Gifts list (`SQUARE_MAILBOX_KEY`);
+    // these lines are what everyone else hears.
     {
         id: 'mailbox',
         x: 603,
@@ -529,6 +531,14 @@ export function townsfolkInteractable(
 }
 
 /** A landmark as an interactable: narration, no face, no body to turn. */
+/**
+ * The mailbox's interactable key. Player gifts (#2662) wait in it: for a
+ * signed-in player `[E]` here opens the Gifts list instead of the landmark's
+ * line (`HubWorldScene.interactWith`), so the row stays a plain talk and a
+ * player with no account hears what it always said.
+ */
+export const SQUARE_MAILBOX_KEY = interactableKey('poi', HUB_DESCRIPTOR.key, 'mailbox');
+
 export function poiInteractable(row: SquarePoi): DistrictInteractable {
     return {
         key: interactableKey('poi', HUB_DESCRIPTOR.key, row.id),

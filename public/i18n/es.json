@@ -4632,6 +4632,55 @@
                 "leave": "Dejar atrás {{item}}"
             }
         },
+        "gift": {
+            "title": {
+                "arrival": "¡Ha llegado un regalo!",
+                "arrivalMany": "¡Han llegado regalos!",
+                "mailbox": "Buzón"
+            },
+            "intro": {
+                "arrival": "El Gremio ha enviado algo para tu equipo.",
+                "mailbox": "Los regalos que el Gremio envía a tu equipo esperan aquí hasta que los aceptes."
+            },
+            "signedOut": "Un pequeño buzón sobre un poste. Los regalos del Gremio llegan aquí para los equipos que inician sesión.",
+            "loading": "Revisando el buzón…",
+            "offline": "No se puede revisar el buzón sin conexión.",
+            "unavailable": "Ahora mismo no se puede revisar el buzón. Inténtalo de nuevo dentro de un rato.",
+            "retry": "Reintentar",
+            "empty": "El buzón está vacío. Los regalos del Gremio esperarán aquí cuando lleguen.",
+            "level": "Nv. {{level}}",
+            "shinyAria": "variocolor",
+            "maleAria": "macho",
+            "femaleAria": "hembra",
+            "moves": "Movimientos: {{moves}}",
+            "holding": "Lleva: {{item}}",
+            "note": "Venía con una nota: «{{message}}»",
+            "declinedChip": "Rechazado",
+            "accept": "Aceptar",
+            "decline": "Rechazar",
+            "acceptAria": "Aceptar a {{name}}",
+            "declineAria": "Rechazar a {{name}}",
+            "working": "Un momento…",
+            "accepted": "¡{{name}} se ha unido a tu equipo! Te espera en el Almacén de Kangaskhan.",
+            "declined": "Rechazado por ahora. Esperará en el buzón de la plaza, y puedes aceptarlo allí cuando quieras.",
+            "finalNote": "Aceptar es definitivo. Un regalo rechazado se queda en el buzón hasta que lo aceptes.",
+            "close": "Cerrar",
+            "notice": {
+                "arrived": "¡Ha llegado un regalo para tu equipo! Te espera en el buzón de la plaza.",
+                "arrivedMany": "¡Han llegado {{count}} regalos para tu equipo! Te esperan en el buzón de la plaza."
+            },
+            "refusal": {
+                "signedOut": "Inicia sesión para aceptar regalos del Gremio.",
+                "offline": "Eso necesita conexión. El regalo seguirá en el buzón.",
+                "unavailable": "Ahora mismo no se puede llegar al buzón. El regalo seguirá ahí; inténtalo de nuevo dentro de un rato.",
+                "saveUnsettled": "Tu partida espera una decisión sobre tu guardado en la nube. Respóndela primero y luego acepta el regalo.",
+                "rosterFull": "Tu equipo está al límite. Libera a un Pokémon para hacer sitio y luego acepta el regalo.",
+                "withdrawn": "El Gremio ha retirado este regalo. Ya no está en el buzón.",
+                "unknown": "Este regalo ya no está en tu buzón.",
+                "alreadyAccepted": "Este regalo ya se aceptó. Llegará a tu equipo con tu guardado en la nube.",
+                "failed": "Algo ha fallado con el buzón. El regalo seguirá ahí; inténtalo más tarde."
+            }
+        },
         "storage": {
             "back": "Atrás",
             "slots": "{{count}} huecos",
@@ -8864,7 +8913,9 @@
         },
         "sync": {
             "droppedOne": "{{species}} volvió a brobot desde otro dispositivo, así que ha dejado esta lista.",
-            "droppedMany": "{{count}} Pokémon volvieron a brobot desde otro dispositivo, así que han dejado esta lista."
+            "droppedMany": "{{count}} Pokémon volvieron a brobot desde otro dispositivo, así que han dejado esta lista.",
+            "adopted": "El equipo de soporte del Gremio ha actualizado tu partida, así que este dispositivo usa ahora la copia en la nube.",
+            "startedOver": "El equipo de soporte del Gremio ha reiniciado tu partida, así que este dispositivo ha empezado de nuevo."
         }
     },
     "capacity": {
