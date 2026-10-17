@@ -19,9 +19,10 @@ export const FIRE_HEIGHTS = {
         { id: 'crater', water: false, spawn: { x: 424, y: 168 }, width: 456, height: 312 },
         { id: 'mt-moonview', water: false, spawn: { x: 352, y: 256 }, width: 480, height: 336 },
     ],
-    pending: [
-        'volcanic-pit',
-        'rainbow-peak',
-        'stratos-lookout',
-    ],
+    pending: [],
+    excluded: {
+        'volcanic-pit': 'its painting does not hold the house, its tier-one yard and the plot signs on walkable ground (owner, 2026-10-17: exclude)',
+        'rainbow-peak': 'its painting does not hold the house, its tier-one yard and the plot signs on walkable ground (owner, 2026-10-17: exclude)',
+        'stratos-lookout': 'its painting does not hold the house, its tier-one yard and the plot signs on walkable ground (owner, 2026-10-17: exclude)',
+    },
 } as const satisfies HomeZoneBatch;
