@@ -1,0 +1,217 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 45,
+  "height": 42,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/seafloor-cave.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 1,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 360,
+          "height": 72,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 2,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 72,
+          "width": 120,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 3,
+          "name": "",
+          "type": "",
+          "x": 240,
+          "y": 72,
+          "width": 120,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 4,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 80,
+          "width": 104,
+          "height": 112,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 5,
+          "name": "",
+          "type": "",
+          "x": 256,
+          "y": 80,
+          "width": 104,
+          "height": 112,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 6,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 192,
+          "width": 120,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 7,
+          "name": "",
+          "type": "",
+          "x": 248,
+          "y": 192,
+          "width": 112,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 8,
+          "name": "",
+          "type": "",
+          "x": 240,
+          "y": 200,
+          "width": 120,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 9,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 216,
+          "width": 112,
+          "height": 88,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 10,
+          "name": "",
+          "type": "",
+          "x": 248,
+          "y": 216,
+          "width": 112,
+          "height": 88,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 11,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 304,
+          "width": 104,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 12,
+          "name": "",
+          "type": "",
+          "x": 256,
+          "y": 304,
+          "width": 104,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 13,
+          "name": "spawn",
+          "x": 216,
+          "y": 312,
+          "point": true
+        },
+        {
+          "id": 14,
+          "name": "house",
+          "x": 180,
+          "y": 184,
+          "point": true
+        },
+        {
+          "id": 15,
+          "name": "sign",
+          "x": 228,
+          "y": 276,
+          "point": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 16,
+          "name": "hub",
+          "x": 248,
+          "y": 304,
+          "width": 8,
+          "height": 32
+        },
+        {
+          "id": 17,
+          "name": "square",
+          "x": 248,
+          "y": 304,
+          "width": 8,
+          "height": 32
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 18,
+  "nextlayerid": 5
+}
