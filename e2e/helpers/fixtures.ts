@@ -182,7 +182,7 @@ async function resetTo(
     );
     // `resetGame` walks home from a floor, a plot or a district, but it
     // cannot walk in from the FRONT DOOR: a spec that reloaded the page (the
-    // pit's abandon-by-reload, the persistence pair) leaves the shared page
+    // pit's abandon-by-reload, `persistence`'s read-back) leaves the shared page
     // on the main menu, where the way to the square is Play — and only after
     // a starter exists, which the reset above has just re-stamped.
     // A reload can leave no current scene until MainMenu finishes starting.
