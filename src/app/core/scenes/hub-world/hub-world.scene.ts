@@ -23,6 +23,7 @@ import {
     VISITOR_POINT,
 } from './square-stations';
 import {
+    SQUARE_MAILBOX_KEY,
     SQUARE_POIS,
     SQUARE_TOWNSFOLK,
     poiInteractable,
@@ -160,6 +161,11 @@ import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/r
 import { PmdAuthService } from '../../services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { RescueThanksService } from '../../services/rescue/rescue-thanks.service';
+import { GiftService } from '../../services/grant/gift.service';
+import {
+    GiftsDialogComponent,
+    type GiftsDialogData,
+} from '../../../shared/components/dialog/gifts-dialog/gifts-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
@@ -239,6 +245,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
     private readonly rescueThanks = inject(RescueThanksService);
+    private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
@@ -861,6 +868,28 @@ export class HubWorldScene extends DistrictScene {
                 }),
             guildInductionAnimations(script),
         );
+    }
+
+    /**
+     * The mailbox: a signed-in player's `[E]` opens the Gifts list (#2662),
+     * gated exactly as every interactable is; anyone else hears its line.
+     */
+    protected override interactWith(key: string): Promise<boolean> {
+        if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
+        if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
+        void this.openGifts({ mode: 'mailbox' });
+        return Promise.resolve(true);
+    }
+
+    /** The gifts dialog, holding the square's input until it closes. */
+    private async openGifts(data: GiftsDialogData): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open<GiftsDialogComponent, GiftsDialogData, void>(GiftsDialogComponent, { data });
+            await firstValueFrom(ref.closed);
+        } finally {
+            this.dialogBusy = false;
+        }
     }
 
     private openSimpleDialog(
@@ -2015,6 +2044,19 @@ export class HubWorldScene extends DistrictScene {
             if (received.length > 0 && alive()) await this.rescueThanks.announce(received);
         } catch (error) {
             this.crashReports.reportRejection('hub/rescue-thanks-delivery')(error);
+        }
+        if (!alive()) return;
+        // Player gifts (#2662): a Pokémon an admin sent this team is offered
+        // here, once a session, at the same quiet moment. Declined ones wait
+        // in the mailbox's Gifts list. Before the owed-grant drain and the
+        // story beats, like the thank-yous: the last point before a cutscene
+        // owns the screen.
+        try {
+            const arrivals = await this.gifts.takeArrivals();
+            if (arrivals.length > 0 && alive()) await this.openGifts({ mode: 'arrival', gifts: arrivals });
+            this.gifts.dismissArrivalNotice();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/gift-arrivals')(error);
         }
         if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,

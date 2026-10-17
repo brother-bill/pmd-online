@@ -3863,6 +3863,16 @@ export const TRANSFER = {
 } as const;
 
 /**
+ * Player gifts (#2662): the mailbox an admin's gift waits in. One timeout for
+ * the list, accept and decline — each is one api-time hop with no third party
+ * behind it, so the Post's 6s is enough to tell "needs a connection" from a
+ * slow answer.
+ */
+export const GIFTS = {
+    requestTimeoutMs: 6_000,
+} as const;
+
+/**
  * Guild Register client pacing (doc 28 §5; prod 429 loop, 2026-09-22).
  *
  * The register's WRITE bucket is 30 per hour per account (`REGISTRY_WRITE`,

@@ -12,7 +12,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { openCredits } from '../credits-dialog/credits-dialog.component';
-import { PAGE_RELOAD } from '../save-database-failure-dialog/save-database-failure-dialog.component';
+import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 import {
     BrobotTransferService,
     linkStartKey,
