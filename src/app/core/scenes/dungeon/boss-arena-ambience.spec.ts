@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../services/asset.service';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import BG_MANIFEST from '../../../../testing/fixtures/bg-manifest.json';
-import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
+import { BossArenaBackdrop, type BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import { buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { dungeonActorDepth } from '../../../shared/lib/dungeon/dungeon-depth';
 import { prefersReducedMotion, setReducedMotionOverride } from '../../../shared/lib/motion/reduced-motion';
@@ -247,5 +247,55 @@ describe('boss floor scene ownership', () => {
         method('cleanupTurnSystem').call(context);
         expect(h.keys.size).toBe(0); expect(h.events.eventNames()).toEqual([]);
         expect(h.floor.visible).toBe(true); expect(h.hidden.setVisible).not.toHaveBeenCalled();
+    });
+
+    // The claim the e2e used to make by leaving, resuming and jumping back to
+    // the boss floor: a second entry is a NEW owner, never the old one reused,
+    // and the test API reads the new one.
+    it('gives a re-entered boss floor a fresh owner with the same presentation, and retires the old one', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => { /* controlled pending sidecar */ })));
+        const h = harness();
+        vi.spyOn(SimpleDungeonRenderer.prototype, 'renderTiles').mockImplementation(() => { /* tile rendering is covered separately */ });
+        vi.spyOn(SimpleDungeonRenderer.prototype, 'destroy').mockImplementation(() => { /* the second entry replaces the first renderer */ });
+        Object.assign(h.scene.add, { container: () => ({}) });
+        let reader: (() => BossArenaBackdropObservation | null) | undefined;
+        const context = Object.assign(h.scene, {
+            run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => false },
+            fadeToBlack: vi.fn(), beginFloorEntry: vi.fn(), musicService: { preload: vi.fn() },
+            floorSync: { hostCarryEscorts: vi.fn(), stopFloor: vi.fn() }, captureCarryOver: vi.fn(),
+            testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn((next?: () => BossArenaBackdropObservation | null) => { reader = next; }) },
+            closeSparResult: vi.fn(), clearStairsVote: vi.fn(), destroyGhosts: vi.fn(), enemies: [],
+            clearShopCarpet: vi.fn(), clearBazaarStallSprites: vi.fn(), clearFloorMissionStaging: vi.fn(),
+            clearBazaarStalls: vi.fn(), children: { list: [] }, dungeonLoader: { atlasKey: () => 'tiles' },
+            sheetLoader: h.sheets, assetService: { getAssetUrl: url },
+            dungeonState: { setMoneyLevel: vi.fn(), processGenerationResult: vi.fn() },
+            dungeonTurnStore: { floorNumber: () => 1, advanceFloor: vi.fn(), resetForNewFloor: vi.fn() },
+            resolveMpSpawn: (x: number, y: number) => ({ x, y }), spawnLeader: vi.fn(), followLeader: vi.fn(), initTurnSystem: vi.fn(),
+        });
+        // The scene's own teardown and observation, so re-entry runs the real retire path.
+        Object.assign(context, {
+            cleanupTurnSystem: (...args: unknown[]) => method('cleanupTurnSystem').call(context, ...args),
+            bossArenaAmbienceObservation: () => method('bossArenaAmbienceObservation').call(context),
+        });
+        const floor = new BossFloor(Object.assign(context, { stage: context }) as unknown as BossFloorHost);
+        await floor.enterBossFloor();
+        const owner = () => (context as unknown as { bossBackdrop: BossArenaBackdrop }).bossBackdrop;
+        const first = owner();
+        const entered = reader!()!;
+        expect(entered).toMatchObject({ slug: 'mt-blaze', presentation: { crop: { x: 112, y: 108, width: 312, height: 264 } } });
+
+        await floor.enterBossFloor();
+        const second = owner();
+        expect(second).not.toBe(first);
+        expect(first.observation()).toMatchObject({ ownerId: entered.ownerId, state: 'destroyed', objects: [] });
+        const reentered = reader!()!;
+        expect(reentered).toMatchObject({ slug: 'mt-blaze', presentation: entered.presentation });
+        expect([reentered.ownerId, reentered.generation]).not.toEqual([entered.ownerId, entered.generation]);
+        expect(reentered.ownerId).not.toBe(entered.ownerId);
+
+        method('cleanupTurnSystem').call(context);
+        expect(reader).toBeUndefined();
+        expect(second.observation().state).toBe('destroyed');
+        h.backdrop.destroy();
     });
 });
