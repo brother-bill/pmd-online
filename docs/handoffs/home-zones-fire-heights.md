@@ -122,11 +122,17 @@ All from `apps/pmd-online/`.
 - `home-map-acceptance.spec.ts` passes for Crater and Mt. Moonview, for the
   tent and the house, with each of the roster's three extreme bodies. No map
   is in `CORE_GAPS`.
-- `home-zones-fire-heights.witness.spec.ts`: lava, vents, cliff edges, slopes,
-  stones and sky held solid, and the ground beside them walkable, for every
-  roster body.
-- `pnpm run test:dir` over the plains batch's set, `pnpm run lint`,
-  `pnpm run typecheck` and one full `pnpm run test`. Results are in the PR body.
+- `home-zones-fire-heights.witness.spec.ts`: 96 tests. Lava, vents, cliff
+  edges, slopes, stones and sky are held solid, and the ground beside them
+  walkable, for every roster body.
+- `pnpm run test:dir` over `src/app/core/scenes/plot`,
+  `src/app/core/scenes/zone`, `src/app/shared/config`,
+  `src/app/shared/components`, `src/app/core/services/home`,
+  `src/app/features`, `src/testing` and `src/app/i18n-keys.spec.ts`: 295
+  files, 6,845 tests, all green.
+- `pnpm run lint`: green.
+- `pnpm run typecheck` (with `NODE_OPTIONS=--max-old-space-size=4096`): green.
+- Full `pnpm run test` (once, at the end): 1,003 files, 16,651 tests, all green.
 - No e2e added.
 
 ## Captures
