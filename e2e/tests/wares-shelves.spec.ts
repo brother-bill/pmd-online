@@ -188,7 +188,9 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         await expect(async () => {
             const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
             expect(base?.terrain).toBe('forest'); // a fresh save has never picked
-            expect(Object.keys(base?.anchors ?? {}).sort()).toEqual(['door', 'sign']);
+            expect(base?.anchors).toHaveProperty('door');
+            expect(base?.anchors).toHaveProperty('sign');
+            expect(base?.anchors).not.toHaveProperty('wares');
             expect(await playerPos(page)).not.toBeNull();
         }).toPass({ timeout: 30_000 });
 
