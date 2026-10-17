@@ -1,0 +1,319 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 57,
+  "height": 42,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/jungle.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 1007,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 456,
+          "height": 120,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1008,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 120,
+          "width": 8,
+          "height": 72,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1009,
+          "name": "",
+          "type": "",
+          "x": 72,
+          "y": 120,
+          "width": 312,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1010,
+          "name": "",
+          "type": "",
+          "x": 448,
+          "y": 120,
+          "width": 8,
+          "height": 72,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1011,
+          "name": "",
+          "type": "",
+          "x": 104,
+          "y": 152,
+          "width": 248,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1012,
+          "name": "",
+          "type": "",
+          "x": 128,
+          "y": 160,
+          "width": 200,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1013,
+          "name": "",
+          "type": "",
+          "x": 168,
+          "y": 176,
+          "width": 24,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1014,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 176,
+          "width": 24,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1015,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 192,
+          "width": 40,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1016,
+          "name": "",
+          "type": "",
+          "x": 120,
+          "y": 192,
+          "width": 24,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1017,
+          "name": "",
+          "type": "",
+          "x": 312,
+          "y": 192,
+          "width": 24,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1018,
+          "name": "",
+          "type": "",
+          "x": 416,
+          "y": 192,
+          "width": 40,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1019,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 224,
+          "width": 64,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1020,
+          "name": "",
+          "type": "",
+          "x": 392,
+          "y": 224,
+          "width": 64,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1021,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 248,
+          "width": 144,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1022,
+          "name": "",
+          "type": "",
+          "x": 312,
+          "y": 248,
+          "width": 144,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1023,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 280,
+          "width": 168,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1024,
+          "name": "",
+          "type": "",
+          "x": 288,
+          "y": 280,
+          "width": 168,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1025,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 296,
+          "width": 456,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 1001,
+          "name": "spawn",
+          "type": "",
+          "x": 424,
+          "y": 164,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1002,
+          "name": "house",
+          "type": "",
+          "x": 228,
+          "y": 260,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1003,
+          "name": "sign",
+          "type": "",
+          "x": 408,
+          "y": 184,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1004,
+          "name": "pond",
+          "type": "",
+          "x": 152,
+          "y": 160,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 1005,
+          "name": "hub",
+          "type": "",
+          "x": 440,
+          "y": 152,
+          "width": 8,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 1006,
+          "name": "square",
+          "type": "",
+          "x": 440,
+          "y": 152,
+          "width": 8,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 1026,
+  "nextlayerid": 5
+}
