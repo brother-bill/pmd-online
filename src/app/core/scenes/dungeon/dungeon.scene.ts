@@ -6105,6 +6105,38 @@ export class DungeonScene extends BaseScene {
         return { floor: this.builtFloorNumber, childFound: this.tutorialChildFound, plan: this.tutorialPlan, firedTips: this.tutorialCoach?.firedTips() ?? [] };
     }
 
+    /**
+     * Everything that decides whether the leader gets a prompt, in one read:
+     * the engine's loop (`TurnEngine.loopDiagnostics`: its stage and the
+     * awaits it is inside), who holds input, the tutorial coach, and the
+     * game's own clock. A frame-starved loop runs Phaser time slow, which
+     * stretches every Phaser-timed await the round makes. Read through
+     * `__pmdTestApi.turnDiagnostics()`; e2e `takeTurn` throws it when the
+     * prompt stops coming back. Copies only.
+     */
+    turnDiagnostics() {
+        const loop = this.game.loop;
+        return {
+            engine: this.turnEngine?.loopDiagnostics() ?? null,
+            input: {
+                ...this.shopCheckoutInputDiagnostics().inputOwners,
+                cutscene: this.cutsceneActive, tutorialSpeaking: this.tutorialSpeaking,
+                captured: this.isDungeonInputCaptured(),
+            },
+            walker: this.player?.shopCheckoutInputDiagnostics() ?? null,
+            tutorial: this.run.isTutorial?.() ? {
+                floor: this.builtFloorNumber, childFound: this.tutorialChildFound,
+                firedTips: this.tutorialCoach?.firedTips() ?? [], observedTurn: this.tutorialObservedTurn,
+            } : null,
+            clock: {
+                sceneTimeMs: Math.round(this.time.now), timeScale: this.time.timeScale,
+                actualFps: Math.round(loop.actualFps), deltaMs: Math.round(loop.delta), inFocus: loop.inFocus,
+                scenePaused: this.sys.isPaused(), tweensPaused: this.tweens.paused,
+            },
+            log: this.dungeonTurnStore.messages().slice(-8).map(line => ({ turn: line.turn, key: line.key })),
+        };
+    }
+
     private async armTutorialMemoryRoom(): Promise<void> {
         const layout = this.tutorialMemoryLayout;
         const controller = this.tutorialCoachAbort;

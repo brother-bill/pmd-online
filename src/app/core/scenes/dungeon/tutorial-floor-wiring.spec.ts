@@ -205,6 +205,34 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(crashReports.reported).toEqual([]);
     });
 
+    it('turnDiagnostics reports the loop, the input owners, the coach and the game clock in one read', async () => {
+        // e2e takeTurn throws this when the leader's prompt stops coming
+        // back (tutorial-skip, 2026-10-17), so it must read from a live
+        // tutorial floor without throwing.
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const loop = { stage: { label: 'enemy-attack:wild-2', ms: 12_000 }, awaiting: [{ label: 'damage-flash', ms: 11_900 }] };
+        Object.assign(scene, {
+            turnEngine: { loopDiagnostics: () => loop },
+            game: { loop: { actualFps: 3.4, delta: 312.5, inFocus: false } },
+            time: { now: 4567.8, timeScale: 1 },
+            sys: { isPaused: () => false },
+            tweens: { paused: false },
+            cutsceneActive: false,
+        });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            messages: () => [{ turn: 3, key: 'dungeon.log.combat.hit' }],
+        });
+        expect(scene.turnDiagnostics()).toMatchObject({
+            engine: loop,
+            input: { tutorialSpeaking: false, cutscene: false, dialog: false, captured: false },
+            walker: null,
+            tutorial: { floor: 1, childFound: false },
+            clock: { sceneTimeMs: 4568, actualFps: 3, deltaMs: 313, inFocus: false, scenePaused: false, tweensPaused: false },
+            log: [{ turn: 3, key: 'dungeon.log.combat.hit' }],
+        });
+    });
+
     it('advances tutorial stairs through the ordinary rebuild instead of the boss or exit', async () => {
         const { scene } = fixture();
         const advance = vi.spyOn(scene as unknown as { advanceFloor(): Promise<void> }, 'advanceFloor').mockResolvedValue();

@@ -1654,6 +1654,20 @@ export class TestApiService {
                 };
                 return scene?.tutorialState?.() ?? null;
             },
+            /**
+             * Why the leader's prompt is (or is not) open, in one read:
+             * `DungeonScene.turnDiagnostics` — the turn loop's stage and
+             * in-flight awaits with their ages, the input owners, the
+             * tutorial coach and the game clock. Null outside a dungeon.
+             * Shared `takeTurn` attaches it to the error it throws when the
+             * prompt stops coming back.
+             */
+            turnDiagnostics: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    turnDiagnostics?: () => unknown;
+                };
+                return scene?.turnDiagnostics?.() ?? null;
+            },
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);
                 if (!def) return false;

@@ -131,37 +131,7 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
     });
     expect(initial.party.peers).toBe(0);
     expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
-    for (let turn = 0; turn < 60; turn++) {
-        await readStory(page, declineJournal);
-        const step = await page.evaluate(goal => {
-            const api = (window as any).__pmdTestApi;
-            if (!api.floorItems().items.some((item: { x: number; y: number }) => item.x === goal.x && item.y === goal.y)) return null;
-            const start = api.dungeonState().player.position;
-            const stairs = api.stairs();
-            const seen = new Set([`${start.x},${start.y}`]);
-            const queue = [{ ...start, first: '' }];
-            const directions = [
-                { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
-                { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
-            ];
-            for (let i = 0; i < queue.length; i++) {
-                const at = queue[i];
-                if (at.x === goal.x && at.y === goal.y) return at.first;
-                for (const direction of directions) {
-                    const pos = { x: at.x + direction.x, y: at.y + direction.y };
-                    const key = `${pos.x},${pos.y}`;
-                    if (seen.has(key) || stairs.some((tile: { x: number; y: number }) => tile.x === pos.x && tile.y === pos.y)) continue;
-                    seen.add(key);
-                    if (api.tileAt(pos.x, pos.y)?.walkableForLeader) queue.push({ ...pos, first: at.first || direction.key });
-                }
-            }
-            throw new Error('authored tutorial pickup has no walkable route');
-        }, initial.target.pos);
-        if (step === null) break;
-        expect(step).toBeTruthy();
-        await takeTurn(page, () => page.keyboard.press(step!));
-        await nextFrame(page);
-    }
+    await walkOntoPickup(page, declineJournal, initial.target.pos);
     await readStory(page, declineJournal);
     const live = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
@@ -221,14 +191,24 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
 });
 
 
-/** Prefer a route around living wildlife; attack only an occupied next step. */
-async function towardStairs(page: Page): Promise<{ key: string; attack: boolean } | null> {
-    return page.evaluate(() => {
+/**
+ * The next keypress toward `goal` (the visible stairs when null): a route
+ * around living wildlife where there is one, through it otherwise, with
+ * `attack` set when the next tile is an enemy's. A press INTO an occupied
+ * tile only turns the leader to face it and spends no turn, so that step is
+ * a swing (Space) instead. `avoidStairs` keeps a walk that is not meant to
+ * leave the floor off the staircase. Null when there is no route, '' as the
+ * key when the leader already stands on `goal`.
+ */
+async function routeStep(page: Page, goal: { x: number; y: number } | null, avoidStairs: boolean):
+    Promise<{ key: string; attack: boolean } | null> {
+    return page.evaluate(({ goal, avoidStairs }) => {
         const api = (window as any).__pmdTestApi;
         const state = api.dungeonState();
         const start = state.player.position;
-        const goal = api.stairs().find((stairs: { hidden: boolean }) => !stairs.hidden);
-        if (!goal) throw new Error('the tutorial floor has no stairs');
+        const stairs: { x: number; y: number; hidden: boolean }[] = api.stairs();
+        const target = goal ?? stairs.find(tile => !tile.hidden);
+        if (!target) throw new Error('the tutorial floor has no stairs');
         const enemies = new Set(state.enemies.filter((enemy: { hp: number }) => enemy.hp > 0)
             .map((enemy: { x: number; y: number }) => `${enemy.x},${enemy.y}`));
         const steps = [
@@ -240,11 +220,12 @@ async function towardStairs(page: Page): Promise<{ key: string; attack: boolean 
             const queue = [{ ...start, first: '' }];
             for (let i = 0; i < queue.length; i++) {
                 const at = queue[i];
-                if (at.x === goal.x && at.y === goal.y) return at.first;
+                if (at.x === target.x && at.y === target.y) return at.first;
                 for (const step of steps) {
                     const pos = { x: at.x + step.x, y: at.y + step.y };
                     const id = `${pos.x},${pos.y}`;
                     if (seen.has(id) || (avoidEnemies && enemies.has(id))) continue;
+                    if (avoidStairs && stairs.some(tile => tile.x === pos.x && tile.y === pos.y)) continue;
                     seen.add(id);
                     if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
                         queue.push({ ...pos, first: at.first || step.key });
@@ -254,10 +235,56 @@ async function towardStairs(page: Page): Promise<{ key: string; attack: boolean 
             return null;
         };
         const key = route(true) ?? route(false);
-        if (!key) return null;
-        const next = steps.find(step => step.key === key)!;
-        return { key, attack: enemies.has(`${start.x + next.x},${start.y + next.y}`) };
-    });
+        if (key === null) return null;
+        const next = steps.find(step => step.key === key);
+        return { key, attack: !!next && enemies.has(`${start.x + next.x},${start.y + next.y}`) };
+    }, { goal, avoidStairs });
+}
+
+/** Prefer a route around living wildlife; attack only an occupied next step. */
+function towardStairs(page: Page): Promise<{ key: string; attack: boolean } | null> {
+    return routeStep(page, null, false);
+}
+
+/**
+ * Walk onto the authored pickup at `goal` until the floor no longer holds it,
+ * one real keyboard turn at a time, and never onto the stairs.
+ *
+ * This loop used to route as if the floor were empty and ignore what
+ * `takeTurn` answered. When wildlife stood on its next tile (on or beside the
+ * apple: the fight comes to the leader), the arrow only turned the leader to
+ * face it, no turn passed, so the enemy never moved either, and the walk
+ * pressed the same refused step for the rest of the test's 90s. The page at
+ * the timeout read B1F, in combat, no dialog (2026-10-17, operator's 1-worker
+ * runs, at quiet load as much as busy). Now it routes around living wildlife
+ * and swings at an occupied next step, as the stairs walk always did, and a
+ * turn the floor does not take fails here, with the floor's own account.
+ *
+ * A leader standing ON the pickup with the item still there is a pickup that
+ * did not happen (the owner's apple report, #2696, fixed separately): that
+ * fails here by name rather than walking in place.
+ */
+async function walkOntoPickup(page: Page, journal: { value: boolean }, goal: { x: number; y: number }): Promise<void> {
+    for (let turn = 0; turn < 120; turn++) {
+        await readStory(page, journal);
+        const remains = await page.evaluate(at => (window as any).__pmdTestApi.floorItems().items
+            .some((item: { x: number; y: number }) => item.x === at.x && item.y === at.y), goal);
+        if (!remains) return;
+        const step = await routeStep(page, goal, true);
+        expect(step, 'the authored tutorial pickup has a walkable route').toBeTruthy();
+        expect(step!.key, 'the leader stands on the authored pickup, and it is still on the floor (#2696)').not.toBe('');
+        if (step!.attack) {
+            await page.keyboard.press(step!.key);
+            await nextFrame(page);
+        }
+        if (!(await takeTurn(page, () => page.keyboard.press(step!.attack ? 'Space' : step!.key)))) {
+            const report = await page.evaluate(() => (window as any).__pmdTestApi.turnDiagnostics());
+            throw new Error(`a pickup-walk ${step!.attack ? 'attack' : 'step'} (${step!.key}) was not accepted: ` +
+                JSON.stringify(report, null, 1));
+        }
+        await nextFrame(page);
+    }
+    throw new Error('the pickup walk spent 120 turns without reaching the authored pickup');
 }
 
 /**
@@ -299,37 +326,7 @@ test('second-floor tutorial skip retains the real haul and progression before fi
     });
     expect(initial.party.peers).toBe(0);
     expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
-    for (let turn = 0; turn < 60; turn++) {
-        await readStory(page, declineJournal);
-        const step = await page.evaluate(goal => {
-            const api = (window as any).__pmdTestApi;
-            if (!api.floorItems().items.some((item: { x: number; y: number }) => item.x === goal.x && item.y === goal.y)) return null;
-            const start = api.dungeonState().player.position;
-            const stairs = api.stairs();
-            const seen = new Set([`${start.x},${start.y}`]);
-            const queue = [{ ...start, first: '' }];
-            const directions = [
-                { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
-                { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
-            ];
-            for (let i = 0; i < queue.length; i++) {
-                const at = queue[i];
-                if (at.x === goal.x && at.y === goal.y) return at.first;
-                for (const direction of directions) {
-                    const pos = { x: at.x + direction.x, y: at.y + direction.y };
-                    const key = `${pos.x},${pos.y}`;
-                    if (seen.has(key) || stairs.some((tile: { x: number; y: number }) => tile.x === pos.x && tile.y === pos.y)) continue;
-                    seen.add(key);
-                    if (api.tileAt(pos.x, pos.y)?.walkableForLeader) queue.push({ ...pos, first: at.first || direction.key });
-                }
-            }
-            throw new Error('authored tutorial pickup has no walkable route');
-        }, initial.target.pos);
-        if (step === null) break;
-        expect(step).toBeTruthy();
-        await takeTurn(page, () => page.keyboard.press(step!));
-        await nextFrame(page);
-    }
+    await walkOntoPickup(page, declineJournal, initial.target.pos);
     const pickedUp = await page.evaluate(target => {
         const api = (window as any).__pmdTestApi;
         return { floor: api.tutorialState()?.floor, stacks: api.runBagStacks(),
