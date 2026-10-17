@@ -21,16 +21,20 @@ interface ArenaApi {
     phaserLoop(): { frame: number } | null;
     leaveDungeon(): boolean;
     currentScene(): string | null;
+    getStoryRecord(): Promise<{ choices: Record<string, string> } | null>;
 }
 
-// Three boss-floor entries (plus mt-thunder's re-entry), in this order: the
-// missing-art case, one arena's painting and lifecycle, one ambience's motion.
-// What the other arenas used to prove here is engine-side and lives in unit
-// tables: each arena's presentation, crop and object depth in
-// boss-arena-backdrop.spec.ts (the crop is the fixed room's cover crop of the
-// native painting, so no seed or swarm count moves it), and each arena's
-// ambience effect in zone-ambience-real-zones.spec.ts, from the shipped sidecar.
-const thunder = { dungeon: 'mt-thunder', slug: 'mt-thunder', crop: { x: 60, y: 44, width: 312, height: 264 } } as const;
+// Three boss-floor entries, in this order: the missing-art case, one arena's
+// painting, one ambience's motion (which also carries the Moltres choice, so
+// Mt. Blaze's genuine floor is entered once for both). What the arenas used to
+// prove here is engine-side and lives in unit tables: each arena's
+// presentation, crop and object depth, and where its leader stands and draws,
+// in boss-arena-backdrop.spec.ts (the crop is the fixed room's cover crop of
+// the native painting, so no seed or swarm count moves it); a re-entered floor
+// being a fresh owner in core/scenes/dungeon/boss-arena-ambience.spec.ts; each
+// arena's ambience effect in zone-ambience-real-zones.spec.ts, from the
+// shipped sidecar. Resuming an expedition is expedition-board.spec.ts.
+const thunder = { dungeon: 'mt-thunder', slug: 'mt-thunder' } as const;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -77,16 +81,18 @@ async function fightStarted(page: Page): Promise<boolean> {
 }
 
 /** Capture the actual box, line and input; never retarget a replacement choice
- * with a locator's delayed Enter. Each choice intentionally selects its FIRST option. */
-async function advanceBossIntro(page: Page): Promise<void> {
+ * with a locator's delayed Enter. Each choice selects the option whose label
+ * ends with `reply`, or its FIRST option when no reply is named. */
+async function advanceBossIntro(page: Page, { reply = null }: { reply?: string | null } = {}): Promise<void> {
     for (let lines = 0; lines < 48;) {
-        const capture = () => page.evaluateHandle(() => {
+        const capture = () => page.evaluateHandle(want => {
             const box = document.querySelector('app-story-text-dialog');
             const line = box?.querySelector('.story-line-sizer') ?? null;
+            const options = [...box?.querySelectorAll<HTMLButtonElement>('.choice-option') ?? []];
             return { box, line, text: line?.getAttribute('data-text') ?? null,
                 button: box?.querySelector<HTMLButtonElement>('button.advance-hint') ?? null,
-                choice: box?.querySelector<HTMLButtonElement>('.choice-option') ?? null };
-        });
+                choice: (want === null ? options[0] : options.find(option => option.textContent?.trim().endsWith(want))) ?? null };
+        }, reply);
         let owner: Awaited<ReturnType<typeof capture>> | undefined;
         await expect.poll(async () => {
             if (await introComplete(page) || await fightStarted(page)) return true;
@@ -104,15 +110,16 @@ async function advanceBossIntro(page: Page): Promise<void> {
             break;
         }
         const captured = owner;
-        const state = () => captured.evaluate(({ box, line, text, button, choice }) => {
+        const state = () => captured.evaluate(({ box, line, text, button, choice }, want) => {
             const changed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
                 !line?.isConnected || box.querySelector('.story-line-sizer') !== line || line.getAttribute('data-text') !== text;
-            const firstChoice = box?.querySelector('.choice-option') ?? null;
-            return { changed, choiceAppeared: !!firstChoice,
-                choiceOwned: !!choice?.isConnected && firstChoice === choice,
+            const options = [...box?.querySelectorAll('.choice-option') ?? []];
+            const chosen = (want === null ? options[0] : options.find(option => option.textContent?.trim().endsWith(want))) ?? null;
+            return { changed, choiceAppeared: options.length > 0, replyMissing: options.length > 0 && !chosen,
+                choiceOwned: !!choice?.isConnected && chosen === choice,
                 buttonOwned: !!button?.isConnected && box?.querySelector('button.advance-hint') === button,
                 ready: !!button?.classList.contains('ready') };
-        });
+        }, reply);
         const watchTyping = () => captured.evaluateHandle(({ box, line, button }) => {
             let restarted = false;
             const sameOwner = () => !!box?.isConnected && document.querySelector('app-story-text-dialog') === box &&
@@ -138,6 +145,7 @@ async function advanceBossIntro(page: Page): Promise<void> {
         try {
             const initial = await state();
             if (initial.changed) continue;
+            expect(initial.replyMissing, `the open choice offers ${reply}`).toBe(false);
             if (initial.choiceAppeared) {
                 if (!initial.choiceOwned) continue;
                 input = await captured.getProperty('choice');
@@ -218,65 +226,38 @@ test('missing native boss art leaves the real boss floor playable with its tile 
     } finally { await page.unroute(pattern, abortPainting); }
 });
 
-test('mt-thunder: renders its native painting through the genuine boss route and a fresh owner on re-entry', async ({ game }, testInfo) => {
+test('mt-thunder: renders its native painting through the genuine boss route', async ({ game }, testInfo) => {
     await game.skipWithoutAssets();
     const page = game.page;
     await enterBossFloor(page, thunder.dungeon, 3216);
     await advanceBossIntro(page);
     await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
     const rendered = await observation(page);
-    expect(rendered?.slug).toBe(thunder.slug);
-    expect(rendered?.presentation).toMatchObject({ scale: 1, origin: { x: 96, y: 72 }, crop: thunder.crop, depth: -0.5 });
-    expect(rendered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: thunder.crop });
+    expect(rendered).toMatchObject({ state: 'ready', slug: thunder.slug });
+    expect(rendered?.presentation).not.toBeNull();
+    expect(rendered?.objects[0]).toMatchObject({ visible: true });
     expect(rendered?.actors).toHaveLength(1);
-    const leader = rendered!.actors[0];
-    expect([leader.x, leader.y, leader.scaleX, leader.scaleY, leader.depth].every(Number.isFinite)).toBe(true);
-    expect(leader.x).toBeGreaterThanOrEqual(96);
-    expect(leader.x).toBeLessThan(408);
-    expect(leader.y).toBeGreaterThanOrEqual(72);
-    expect(leader.y).toBeLessThan(336);
-    expect(leader.scaleX).toBeGreaterThan(0);
-    expect(leader.scaleY).toBeGreaterThan(0);
-    expect(leader.depth).toBeGreaterThan(-1);
-    const oldObservation = rendered!;
-    const exited = await page.evaluate(() => (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.leaveDungeon());
-    expect(exited).toBe(true);
-    await expect.poll(() => page.evaluate(() =>
-        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.currentScene(),
-    )).toBe('HubWorldScene');
-    // Returning to the hub opens the real expedition board after its
-    // preload. Resume there, then prove a new scene owner was created.
-    const board = page.locator('app-expedition-board-dialog');
-    await expect(board).toBeVisible({ timeout: 60_000 });
-    const resume = board.getByRole('button', { name: 'Resume Mt. Thunder' });
-    await expect(resume).toBeVisible();
-    await resume.click();
-    await expect.poll(() => introComplete(page)).toBe(true);
-    const jumped = await page.evaluate(() =>
-        (window as unknown as { __pmdTestApi: ArenaApi & { jumpToFloor(floor: number): Promise<boolean> } })
-            .__pmdTestApi.jumpToFloor(99),
-    );
-    expect(jumped).toBe(true);
-    await page.waitForFunction(id =>
-        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossEncounter()?.dungeonId === id,
-        thunder.dungeon,
-    );
-    await page.locator('app-story-text-dialog').waitFor({ state: 'visible' });
-    await advanceBossIntro(page);
-    await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
-    const reentered = await observation(page);
-    expect(reentered).toMatchObject({ slug: thunder.slug, presentation: oldObservation.presentation });
-    expect([reentered!.ownerId, reentered!.generation]).not.toEqual([oldObservation.ownerId, oldObservation.generation]);
-    expect(reentered?.objects[0]).toMatchObject({ depth: -1, visible: true, crop: thunder.crop });
     await testInfo.attach(`${thunder.slug}-boss-room`, { body: await page.screenshot(), contentType: 'image/png' });
 });
 
-test('mt-blaze: authored ambience is visible, moves and obeys live reduced-motion changes', async ({ game }) => {
+// Both sides' records, challenges and outros are moltres-encounter.spec.ts;
+// the browser proves one real reply reaches the save and the real fight, on
+// the same entry that then measures the arena's ambience.
+test('mt-blaze: siding with Moltres spawns the boss; authored ambience is visible, moves and obeys live reduced-motion changes', async ({ game }) => {
     const dungeon = 'mt-blaze', effect = 'Heat_Wave.1';
     await game.skipWithoutAssets();
     const page = game.page;
     await enterBossFloor(page, dungeon, 3217);
-    await advanceBossIntro(page);
+    await advanceBossIntro(page, { reply: 'Moltres' });
+    await expect.poll(() => page.evaluate(() =>
+        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.getStoryRecord(),
+    )).toMatchObject({ choices: { 'spine.mt-blaze-quarrel': 'moltres' } });
+    await expect.poll(() => page.evaluate(() => {
+        const api = (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi;
+        const { phase, bossCount } = api.dungeonState();
+        return { outcome: api.bossEncounter()?.outcome, phase, bossCount };
+    })).toEqual({ outcome: 'fight', phase: 'player', bossCount: 1 });
+    await expect(page.locator('app-story-text-dialog')).toBeHidden();
     await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
     try {
         // First settle a real reduced layout so the chosen member is visible in
