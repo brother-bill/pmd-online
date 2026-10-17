@@ -2030,11 +2030,14 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x9d7040,
         itemTexture: 'Disc_Blue.None',
     }),
-    prop('dining_table', 'Dining_Table_Front.None', {
+    // Perspective redraw 2026-10-16: candidate 00 hand-edited (runner ends on the top, apron repainted,
+    // widened to fill 44/48 px) so it is a box at the stage camera. docs/art/perspective-redraw-2026-10.md.
+    prop('dining_table', 'Dining_Table_V2.None', {
+        boxTop: 10,
         art: { w: 32, h: 19 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         surfaceSlots: 2,
         category: 'tables',
         size: 'medium',
@@ -3481,7 +3484,9 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x3d7f5d,
         itemTexture: 'Seed_DarkBlue.None',
     }),
-    prop('winter_present', 'Winter_Present.None', {
+    // Perspective redraw 2026-10-16: the front-on candidate 00 as a card (the corner-on original read
+    // wrong at every pitch; a box cut flattened the bow, so it stays a card).
+    prop('winter_present', 'Winter_Present_Front.None', {
         art: { w: 16, h: 18 },
         footprint: { w: 1, h: 1 },
         layer: 'object',

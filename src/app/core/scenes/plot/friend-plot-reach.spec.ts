@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
-import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
+import type { PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
@@ -11,10 +11,6 @@ import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home/placement';
 import { yardOrigin } from './base-ground';
 import { FRIEND_PLOT_SIGNS, FRIEND_PLOT_SLOTS, friendPlotKey } from '../../../shared/config/friend-plots';
-
-const FIXTURES: Record<TerrainId, ObstacleFixture> = Object.fromEntries(
-    TERRAINS.map(terrain => [terrain.id, terrainObstacles(terrain.id)]),
-) as Record<TerrainId, ObstacleFixture>;
 
 /**
  * Can you walk to a friend-plot sign? (doc 22 §6.4, ticket #2018, option A.)
@@ -27,7 +23,7 @@ const FIXTURES: Record<TerrainId, ObstacleFixture> = Object.fromEntries(
  */
 
 function marker(id: TerrainId, name: string): { x: number; y: number } {
-    const point = FIXTURES[id].stations?.find(station => station.name === name);
+    const point = terrainObstacles(id).stations?.find(station => station.name === name);
     if (!point) throw new Error(`${id}.json no longer has a '${name}' point`);
     return { x: point.x, y: point.y };
 }
@@ -51,7 +47,7 @@ describe('friend-plot signs stand somewhere you can read them (doc 22 §6.4)', (
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
         '%s: on the map, apart from everything, and clear of the spawn and the road home',
         (id, terrain) => {
-            const fixture = FIXTURES[id];
+            const fixture = terrainObstacles(id);
             const all = targets(id, terrain.water);
             const spawn = marker(id, 'spawn');
             const exit = fixture.exits!.find(rect => rect.name === 'hub')!;
@@ -81,7 +77,7 @@ describe('friend-plot signs stand somewhere you can read them (doc 22 §6.4)', (
             const all = targets(id, terrain.water);
             const bodies = [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(body => body.box)];
             for (const body of bodies) {
-                const reach = mapReach(FIXTURES[id], marker(id, 'spawn'), body);
+                const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body);
                 for (const [slot, sign] of FRIEND_PLOT_SIGNS[id].entries()) {
                     expect(reach.approach(sign).octants.length, `${id} slot ${slot} reach`).toBeGreaterThan(0);
                     // Friends → My deeds → Visit puts the walker one cell below.
