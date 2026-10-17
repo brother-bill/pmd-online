@@ -1,0 +1,484 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 425,
+  "height": 288,
+  "tilewidth": 1,
+  "tileheight": 1,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/ice-floe-beach.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 211,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 425,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 212,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 56,
+          "width": 312,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 213,
+          "name": "",
+          "type": "",
+          "x": 320,
+          "y": 56,
+          "width": 105,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 214,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 64,
+          "width": 288,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 215,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 72,
+          "width": 256,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 216,
+          "name": "",
+          "type": "",
+          "x": 360,
+          "y": 72,
+          "width": 65,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 217,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 80,
+          "width": 232,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 218,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 88,
+          "width": 200,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 219,
+          "name": "",
+          "type": "",
+          "x": 280,
+          "y": 96,
+          "width": 40,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 220,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 104,
+          "width": 208,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 221,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 104,
+          "width": 64,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 222,
+          "name": "",
+          "type": "",
+          "x": 344,
+          "y": 104,
+          "width": 81,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 223,
+          "name": "",
+          "type": "",
+          "x": 232,
+          "y": 112,
+          "width": 193,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 224,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 120,
+          "width": 161,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 225,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 128,
+          "width": 184,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 226,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 136,
+          "width": 144,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 227,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 144,
+          "width": 152,
+          "height": 48,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 228,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 144,
+          "width": 153,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 229,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 152,
+          "width": 161,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 230,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 160,
+          "width": 8,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 231,
+          "name": "",
+          "type": "",
+          "x": 280,
+          "y": 160,
+          "width": 145,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 232,
+          "name": "",
+          "type": "",
+          "x": 288,
+          "y": 168,
+          "width": 137,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 233,
+          "name": "",
+          "type": "",
+          "x": 296,
+          "y": 176,
+          "width": 129,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 234,
+          "name": "",
+          "type": "",
+          "x": 304,
+          "y": 184,
+          "width": 121,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 235,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 192,
+          "width": 144,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 236,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 192,
+          "width": 16,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 237,
+          "name": "",
+          "type": "",
+          "x": 296,
+          "y": 192,
+          "width": 129,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 238,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 200,
+          "width": 176,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 239,
+          "name": "",
+          "type": "",
+          "x": 280,
+          "y": 200,
+          "width": 145,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 240,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 208,
+          "width": 168,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 241,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 208,
+          "width": 153,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 242,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 216,
+          "width": 160,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 243,
+          "name": "",
+          "type": "",
+          "x": 248,
+          "y": 216,
+          "width": 177,
+          "height": 72,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 244,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 232,
+          "width": 224,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 245,
+          "name": "spawn",
+          "type": "",
+          "x": 336,
+          "y": 76,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 246,
+          "name": "house",
+          "type": "",
+          "x": 200,
+          "y": 184,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 247,
+          "name": "sign",
+          "type": "",
+          "x": 144,
+          "y": 192,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 248,
+          "name": "pond",
+          "type": "",
+          "x": 312,
+          "y": 176,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 249,
+          "name": "hub",
+          "type": "",
+          "x": 352,
+          "y": 72,
+          "width": 8,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 250,
+          "name": "square",
+          "type": "",
+          "x": 352,
+          "y": 72,
+          "width": 8,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 251,
+  "nextlayerid": 5
+}

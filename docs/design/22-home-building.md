@@ -245,7 +245,7 @@ none or in two. As of 2026-10-16:
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — |
 | `fire-heights.ts` | — | crater, volcanic-pit, mt-moonview, rainbow-peak, stratos-lookout |
 | `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — |
-| `lakes-shores.ts` | — | waterfall-lake, mystic-lake, tadpole-pond, shallow-beach, ice-floe-beach |
+| `lakes-shores.ts` | shallow-beach, ice-floe-beach | waterfall-lake, mystic-lake, tadpole-pond (no painted ground holds a home; owner's call pending, `docs/handoffs/home-zones-lakes-shores.md`) |
 | `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — |
 
 Excluded: `seafloor-cave-glowing` (`sea.ts`), which has the same `placeId` as

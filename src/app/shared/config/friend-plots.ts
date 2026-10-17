@@ -102,6 +102,8 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'secretive-forest': [{ x: 280, y: 216 }, { x: 248, y: 272 }, { x: 216, y: 216 }],
     jungle: [{ x: 296, y: 216 }, { x: 96, y: 208 }, { x: 48, y: 156 }],
     'mist-rise-forest': [{ x: 360, y: 152 }, { x: 104, y: 152 }, { x: 56, y: 188 }],
+    'ice-floe-beach': [{ x: 300, y: 56 }, { x: 216, y: 88 }, { x: 236, y: 240 }],
+    'shallow-beach': [{ x: 416, y: 152 }, { x: 176, y: 144 }, { x: 112, y: 128 }],
 };
 
 /**
