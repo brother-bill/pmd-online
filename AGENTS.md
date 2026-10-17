@@ -372,17 +372,18 @@ concurrently with another.** Enforced:
 
 These run **inside the `dev-api-time` container**, not on the host:
 `.env.development` is not shell-sourceable and the ORM resolves the RDS CA
-bundle from `process.cwd()`; `/workspace` there is a bind mount of this
-checkout. They call `node_modules/.bin/mikro-orm`, not `pnpm exec` (which
+bundle from `process.cwd()`; `/workspace` there is a bind mount of the
+checkout the dev stack runs from, the fleet clone `~/fleet/singularity` on
+`temple-of-taha-wsl`, and the migration capabilities refuse any other. They call `node_modules/.bin/mikro-orm`, not `pnpm exec` (which
 triggers an install).
 
 ### Migrations under fleet automation
 
 - **No migration runs without explicit approval**, like a deploy.
 - **Agents change entities; they never generate or apply migrations** (the
-  runner's system prompt says so). And **run `migration:create` in your own
-  checkout, not an agent worktree**: a squashed branch would leave `main` with
-  a stale baseline.
+  runner's system prompt says so). And **run `migration:create` in the fleet
+  clone (`migration.create`), not an agent worktree**: a squashed branch would
+  leave `main` with a stale baseline.
 - `migration.create` prints the `up()` into the job log for review before
   `migration.up` is approved.
 - A chain blocked on a migration stays blocked: dependents wait for
