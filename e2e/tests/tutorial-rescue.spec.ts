@@ -5,7 +5,7 @@ import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import type { Page } from '@playwright/test';
-import { advanceReadyLine, readStory } from '../helpers/tutorial-story';
+import { advanceReadyLine, readStory, readUntilBeat } from '../helpers/tutorial-story';
 
 
 /** Recompute from live terrain; walking into a stationary Partner swaps places. */
@@ -167,12 +167,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     expect(base.house).toBe('tent_charmander');
     await expect(dialog).toBeVisible();
     // This is the real staged welcome, not a stamped home.arrival fixture.
-    for (let line = 0; line < 8; line++) {
-        const welcomed = await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival']);
-        if (welcomed) break;
-        await advanceReadyLine(page);
-    }
-    await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
+    await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page);
     // Reload takes the same owned home without repeating intro or tutorial.
     await openApp(page);

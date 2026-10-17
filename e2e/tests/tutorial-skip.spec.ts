@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { HUB_ENTRY_BEATS, openApp, enterRoad, waitForFloor } from '../helpers/boot';
-import { advanceReadyLine, readStory } from '../helpers/tutorial-story';
+import { advanceReadyLine, readStory, readUntilBeat } from '../helpers/tutorial-story';
 import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
@@ -62,11 +62,7 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
             terrain: 'energetic-forest', house: 'tent_charmander',
         });
         await expect(story).toBeVisible();
-        for (let lines = 0; lines < 8; lines++) {
-            if (await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])) break;
-            await advanceReadyLine(page);
-        }
-        await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
+        await readUntilBeat(page, 'home.arrival');
         await waitForPlayerControl(page);
         await expect(story).toBeHidden();
         const after = await page.evaluate(async () => {
@@ -197,11 +193,7 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
     await warning.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-    for (let lines = 0; lines < 8; lines++) {
-        if (await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])) break;
-        await advanceReadyLine(page);
-    }
-    await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
+    await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page); await expect(story).toBeHidden();
     const after = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
@@ -408,11 +400,7 @@ test('second-floor tutorial skip retains the real haul and progression before fi
     await warning.getByRole('button', { name: 'Skip tutorial', exact: true }).click();
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-    for (let lines = 0; lines < 8; lines++) {
-        if (await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])) break;
-        await advanceReadyLine(page);
-    }
-    await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
+    await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page); await expect(story).toBeHidden();
     const after = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;

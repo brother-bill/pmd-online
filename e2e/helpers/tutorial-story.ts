@@ -10,11 +10,13 @@ import { nextFrame } from './walk';
  * picks its default reply. So the box, line and button are captured once, and
  * a choice, a retired box or a changed line returns without any input.
  */
-export async function advanceReadyLine(page: Page): Promise<void> {
+export async function advanceReadyLine(page: Page, settled?: () => Promise<boolean>): Promise<void> {
     const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
     // The beach cutscene can close its story box while actors are staged. Wait
     // on the rendered owner or scene transition, yielding a frame each time;
-    // the test's existing 90s case budget remains the outer bound.
+    // the test's existing 90s case budget remains the outer bound. `settled`
+    // is the caller's "the scene is over": with no box left to come back,
+    // nothing else here would ever end the wait.
     while (true) {
         const state = await page.evaluate(previous => {
             if ((window as any).__pmdTestApi.currentScene() !== previous) return 'scene';
@@ -25,6 +27,7 @@ export async function advanceReadyLine(page: Page): Promise<void> {
         }, scene);
         if (state === 'scene' || state === 'choice') return;
         if (state === 'input') break;
+        if (settled && await settled()) return;
         await nextFrame(page);
     }
     const owner = await page.evaluateHandle(() => {
@@ -83,6 +86,22 @@ export async function advanceReadyLine(page: Page): Promise<void> {
     }
 }
 
+/**
+ * Read a story scene line by line until it records `beat`.
+ *
+ * The beat is written AFTER the scene's last box closes (`markBeat` is a
+ * queued profile write), so the box is gone while the beat still reads
+ * unset. Checking the beat once and then asking `advanceReadyLine` for
+ * another line waited for a box that never came back: on a loaded box
+ * (load ~10, 2026-10-17) that hung `tutorial-skip` to its 90s timeout about
+ * half the time. So the wait for the next line also ends on the beat.
+ */
+export async function readUntilBeat(page: Page, beat: string, maxLines = 8): Promise<void> {
+    const recorded = () => page.evaluate(async id =>
+        (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.[`spine.${id}`] === true, beat);
+    for (let line = 0; line < maxLines && !(await recorded()); line++) await advanceReadyLine(page, recorded);
+    await expect.poll(recorded).toBe(true);
+}
 
 export async function readStory(page: Page, journalRead: { value: boolean }): Promise<void> {
     const box = page.locator('app-story-text-dialog');
