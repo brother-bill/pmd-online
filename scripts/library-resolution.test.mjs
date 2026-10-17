@@ -108,27 +108,41 @@ test('unknown subpaths retain ordinary package resolution', t => {
 
 test('retained compiled capture rejects stale JavaScript with the genuine shared guard', t => {
     const f = fixture(t);
-    f.put('libs/pmd-capture/package.json', { name: '@singularity/pmd-capture', exports: {
+    // What the receipt wrapper needs from a checkout: pinned pnpm and Node, and a lockfile-resolved tsc.
+    f.put('package.json', { name: 'fixture', packageManager: 'pnpm@11.5.1' });
+    f.put('.nvmrc', '22.15.0\n');
+    f.put('pnpm-lock.yaml', "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    devDependencies:\n"
+        + '      typescript:\n        specifier: ^5.9.3\n        version: 5.9.3\n');
+    f.put('libs/pmd-capture/package.json', { name: '@singularity/pmd-capture', scripts: { build: 'tsc -p tsconfig.json' }, exports: {
         '.': { types: './dist/index.d.ts', default: './dist/index.js' },
     } });
-    const source = f.put('libs/pmd-capture/src/index.ts', 'export const value = 1;');
-    const declaration = f.put('libs/pmd-capture/dist/index.d.ts', 'export declare const value: number;');
-    const compiled = f.put('libs/pmd-capture/dist/index.js', 'exports.value = 0;');
-    utimesSync(join(f.root, 'libs/pmd-capture/package.json'), 1000, 1000);
-    utimesSync(source, 2000, 2000);
-    utimesSync(declaration, 3000, 3000);
-    utimesSync(compiled, 1000, 1000);
+    f.put('libs/pmd-capture/tsconfig.json', { compilerOptions: { outDir: './dist' }, include: ['src/**/*'] });
+    f.put('libs/pmd-capture/src/index.ts', 'export const value = 1;');
     f.put('apps/pmd-online/package.json', { devDependencies: { '@singularity/pmd-capture': 'workspace:*' } });
     f.put('apps/pmd-online/e2e/tsconfig.json', { compilerOptions: { paths: { '@pmd-app/*': ['../src/app/*'] } } });
-    const result = spawnSync(process.execPath, [join(ROOT, 'scripts/check-library-freshness.mjs'),
+    const emitted = { 'libs/pmd-capture/dist/index.d.ts': 'export declare const value: number;', 'libs/pmd-capture/dist/index.js': 'exports.value = 1;' };
+    const build = () => {
+        const result = spawnSync(process.execPath, [join(ROOT, 'scripts/library-build-receipt.mjs'), 'build', '--root', f.root,
+            '--package', '@singularity/pmd-capture', '--', process.execPath, '-e',
+            `for (const [file, text] of Object.entries(${JSON.stringify(emitted)})) require('node:fs').writeFileSync(file, text);`,
+        ], { cwd: f.root, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(readFileSync(join(f.root, 'libs/pmd-capture/dist/.build-receipt.json'), 'utf8'), /"package": "@singularity\/pmd-capture"/);
+    };
+    const check = () => spawnSync(process.execPath, [join(ROOT, 'scripts/check-library-freshness.mjs'),
         '--root', f.root, '--consumer', 'apps/pmd-online', '--tsconfig', 'e2e/tsconfig.json'], { encoding: 'utf8' });
+    mkdirSync(join(f.root, 'libs/pmd-capture/dist'));
+    build();
+    // Different JavaScript AND older than its sources: an mtime guard and a receipt guard both reject it.
+    const compiled = f.put('libs/pmd-capture/dist/index.js', 'exports.value = 0;');
+    utimesSync(compiled, 1000, 1000);
+    const result = check();
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /stale compiled output: libs\/pmd-capture\/dist\/index\.js/);
-    assert.match(result.stderr, /--filter=@singularity\/pmd-capture --force/);
-    assert.doesNotMatch(result.stderr, /stale compiled output: .*index\.d\.ts/);
-    utimesSync(compiled, 4000, 4000);
-    const fresh = spawnSync(process.execPath, [join(ROOT, 'scripts/check-library-freshness.mjs'),
-        '--root', f.root, '--consumer', 'apps/pmd-online', '--tsconfig', 'e2e/tsconfig.json'], { encoding: 'utf8' });
+    assert.match(result.stderr, /(?:stale|changed|missing|invalid) compiled output: libs\/pmd-capture\/dist\/index\.js/);
+    assert.match(result.stderr, /--filter=@singularity\/pmd-capture(?:\s|$)/m);
+    assert.doesNotMatch(result.stderr, /compiled output: .*index\.d\.ts/);
+    build();
+    const fresh = check();
     assert.equal(fresh.status, 0, fresh.stderr);
 });
 

@@ -86,6 +86,17 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'southern-island': [{ x: 284, y: 180 }, { x: 228, y: 192 }, { x: 184, y: 228 }],
     'final-island': [{ x: 208, y: 168 }, { x: 292, y: 100 }, { x: 124, y: 84 }],
     'enclosed-island': [{ x: 198, y: 164 }, { x: 186, y: 219 }, { x: 198, y: 274 }],
+    'treasure-sea': [{ x: 368, y: 232 }, { x: 368, y: 176 }, { x: 420, y: 204 }],
+    'deep-sea-floor': [{ x: 232, y: 256 }, { x: 288, y: 256 }, { x: 316, y: 204 }],
+    'bountiful-sea': [{ x: 220, y: 176 }, { x: 276, y: 176 }, { x: 248, y: 124 }],
+    'serene-sea': [{ x: 300, y: 244 }, { x: 308, y: 300 }, { x: 380, y: 272 }],
+    'deep-sea-current': [{ x: 288, y: 276 }, { x: 288, y: 220 }, { x: 340, y: 248 }],
+    'seafloor-cave': [{ x: 184, y: 240 }, { x: 132, y: 264 }, { x: 176, y: 300 }],
+    'healing-forest': [{ x: 288, y: 160 }, { x: 192, y: 160 }, { x: 240, y: 296 }],
+    'mushroom-forest': [{ x: 296, y: 260 }, { x: 288, y: 168 }, { x: 224, y: 264 }],
+    'secretive-forest': [{ x: 280, y: 216 }, { x: 248, y: 272 }, { x: 216, y: 216 }],
+    jungle: [{ x: 296, y: 216 }, { x: 96, y: 208 }, { x: 48, y: 156 }],
+    'mist-rise-forest': [{ x: 360, y: 152 }, { x: 104, y: 152 }, { x: 56, y: 188 }],
 };
 
 /**
