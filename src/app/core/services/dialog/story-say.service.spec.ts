@@ -54,4 +54,22 @@ describe('explicit owned story sessions', () => {
         expect(h.data[0]).toMatchObject({ tutorialSkip: action }); expect(h.data[1]).toMatchObject({ tutorialSkip: action });
         owned.retire(); await Promise.all([first, second]);
     });
+    it('offers the skip in a session\'s first box only, and again in the next session', async () => {
+        const h = setup();
+        const action = { eligible: () => true, busy: () => false, request: async () => {}, openMenu: () => {}, closeMenu: () => {}, menuOpen: () => false };
+        const scene = h.service.createSession(action);
+        const first = scene.say(['opening', 'line two']);
+        h.refs[0].finish(); await first;
+        // Staging yields to a task: the box closes, and the next beat reopens one.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(h.refs[0].close).toHaveBeenCalled();
+        const second = scene.say(['after the staging']);
+        expect(h.data[0]).toMatchObject({ tutorialSkip: action, tutorialSkipOffered: false });
+        expect(h.data[1]).toMatchObject({ tutorialSkip: action, tutorialSkipOffered: true });
+        scene.retire(); await second;
+        const next = h.service.createSession(action);
+        const fresh = next.say(['a new scene']);
+        expect(h.data[2]).toMatchObject({ tutorialSkip: action, tutorialSkipOffered: false });
+        next.retire(); await fresh;
+    });
 });
