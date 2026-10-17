@@ -8,12 +8,13 @@ import type { HomeZoneBatch } from './home-zone-row';
  * map to the same list as every other home.
  */
 export const LAKES_SHORES = {
-    offered: [],
+    offered: [
+        { id: 'shallow-beach', water: true, spawn: { x: 532, y: 148 }, width: 552, height: 288 },
+        { id: 'ice-floe-beach', water: true, spawn: { x: 336, y: 76 }, width: 425, height: 288 },
+    ],
     pending: [
         'waterfall-lake',
         'mystic-lake',
         'tadpole-pond',
-        'shallow-beach',
-        'ice-floe-beach',
     ],
 } as const satisfies HomeZoneBatch;
