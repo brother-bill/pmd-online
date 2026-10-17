@@ -235,7 +235,7 @@ committed.
 
 **The ledger.** All 58 `friend-area` rows of the zone registry are in exactly
 one of four places, and `terrain-descriptor.spec.ts` fails if a slug is in
-none or in two. As of 2026-10-16:
+none or in two. As of 2026-10-17:
 
 | Module | Offered | Pending |
 |---|---|---|
@@ -243,14 +243,21 @@ none or in two. As of 2026-10-16:
 | `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — |
 | `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`docs/handoffs/home-zones-ruins.md`) | — |
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — |
-| `fire-heights.ts` | crater, mt-moonview | volcanic-pit, rainbow-peak, stratos-lookout |
+| `fire-heights.ts` | crater, mt-moonview | — |
 | `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — |
-| `lakes-shores.ts` | shallow-beach, ice-floe-beach | waterfall-lake, mystic-lake, tadpole-pond (no painted ground holds a home; owner's call pending, `docs/handoffs/home-zones-lakes-shores.md`) |
+| `lakes-shores.ts` | shallow-beach, ice-floe-beach | — |
 | `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — |
 
 Excluded: `seafloor-cave-glowing` (`sea.ts`), which has the same `placeId` as
 `seafloor-cave`. It is an alternate painting of the same friend area, not a
 second one.
+
+Also excluded, by the owner's call on 2026-10-17: `volcanic-pit`,
+`rainbow-peak` and `stratos-lookout` (`fire-heights.ts`,
+`docs/handoffs/home-zones-fire-heights.md`), and `waterfall-lake`,
+`mystic-lake` and `tadpole-pond` (`lakes-shores.ts`,
+`docs/handoffs/home-zones-lakes-shores.md`). None of their paintings holds the
+house, its tier-one yard and the plot signs on walkable ground.
 
 Seven of the twenty core maps fall short of the Magnetic Quarry list in
 places (the porch below the door, and on three of them the prompts or the
