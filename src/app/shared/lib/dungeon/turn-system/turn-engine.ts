@@ -3519,6 +3519,16 @@ export class TurnEngine implements TurnEngineContext {
         return this.playerAdapter.acceptsActions;
     }
 
+    /**
+     * Is the leader at an open action prompt right now? Narrower than
+     * `playerAcceptsActions`, which stays true between prompts (an action
+     * submitted then is parked for the next one) and so cannot tell a probe
+     * that the round has finished and the next player phase has begun.
+     */
+    playerPromptOpen(): boolean {
+        return this.playerAdapter.promptOpen;
+    }
+
     // TurnEngineContext implementation
     getEntityAt(pos: GridPosition): DungeonEntity | undefined {
         return this.entityGrid.getAt(pos);

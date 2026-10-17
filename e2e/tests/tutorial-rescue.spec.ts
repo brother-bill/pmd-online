@@ -5,7 +5,7 @@ import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import type { Page } from '@playwright/test';
-import { advanceReadyLine, readStory, readUntilBeat } from '../helpers/tutorial-story';
+import { advanceReadyLine, readStory, readUntilBeat, stepOntoStairs } from '../helpers/tutorial-story';
 
 
 /** Recompute from live terrain; walking into a stationary Partner swaps places. */
@@ -78,6 +78,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     // path checks the input, room transition, dialogue and durable rewards.
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
     let journalPromptTurns = 0;
+    let droppedStairSteps = 0;
     for (let turn = 0; turn < 200; turn++) {
         if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
         await readStory(page, journalRead);
@@ -99,10 +100,12 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             continue;
         }
         if (lastStep) {
-            // The floor rebuild resets its counter; wait for the next floor
-            // rather than asking takeTurn to observe the outgoing counter.
-            await page.keyboard.press(key!);
-            break;
+            const outcome = await stepOntoStairs(page, key!);
+            if (outcome === 'floor') break;
+            if (outcome === 'dropped') {
+                expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
+            }
+            continue;
         }
         await takeTurn(page, async () => {
             await readStory(page, journalRead);
@@ -111,7 +114,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
         await nextFrame(page);
     }
     expect(journalRead.value, 'the actual tutorial hint opened its recruitment chapter').toBe(true);
-    await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor)).toBe(2);
     await waitForFloor(page);
     // The authored room puts the approach two tiles right of the spawn.
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));

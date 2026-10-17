@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { HUB_ENTRY_BEATS, openApp, enterRoad, waitForFloor } from '../helpers/boot';
-import { advanceReadyLine, readStory, readUntilBeat } from '../helpers/tutorial-story';
+import { advanceReadyLine, readStory, readUntilBeat, stepOntoStairs } from '../helpers/tutorial-story';
 import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
@@ -344,6 +344,7 @@ test('second-floor tutorial skip retains the real haul and progression before fi
     // Keep real wildlife. Avoid its current tiles where possible; at a
     // chokepoint, a blocked direction only faces the enemy, so Space must
     // spend the actual attack turn. Recompute after each genuine round.
+    let droppedStairSteps = 0;
     for (let turn = 0; turn < 200; turn++) {
         if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
         await readStory(page, declineJournal);
@@ -356,9 +357,13 @@ test('second-floor tutorial skip retains the real haul and progression before fi
             return Math.abs(pos.x - stairs.x) + Math.abs(pos.y - stairs.y) === 1;
         });
         if (lastStep && !step!.attack) {
-            // The outgoing turn counter resets on a floor rebuild.
-            await page.keyboard.press(step!.key);
-            break;
+            const outcome = await stepOntoStairs(page, step!.key);
+            if (outcome === 'floor') break;
+            if (outcome === 'dropped') {
+                expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
+            }
+            // Another turn was spent here, or a tip opened: read it, re-route.
+            continue;
         }
         if (step!.attack) {
             await page.keyboard.press(step!.key);
@@ -368,7 +373,7 @@ test('second-floor tutorial skip retains the real haul and progression before fi
             'a real tutorial movement or attack turn was accepted').toBe(true);
         await nextFrame(page);
     }
-    await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor)).toBe(2);
     await waitForFloor(page);
     await readStory(page, declineJournal);
     // Do NOT take the two rightward approach steps from normal rescue: floor

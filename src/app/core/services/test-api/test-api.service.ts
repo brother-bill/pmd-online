@@ -951,6 +951,20 @@ export class TestApiService {
              */
             playerPromptReady: () => this.turnEngine?.playerAcceptsActions() ?? false,
             /**
+             * Is the leader at an OPEN action prompt — the engine waiting on
+             * this player's next action right now?
+             *
+             * `playerPromptReady()` cannot say that: it stays true between
+             * prompts (an action submitted then is parked for the next one),
+             * including while the leader's own action is still resolving and
+             * `phase` still reads 'player'. A probe that read "ready" there
+             * and pressed again spent a turn it never saw, and a tutorial tip
+             * (claimed as the NEXT player phase begins, before this opens)
+             * then took the prompt out from under its following press
+             * (tutorial-skip, 2026-10-17). False outside a run.
+             */
+            playerPromptOpen: () => this.turnEngine?.playerPromptOpen() ?? false,
+            /**
              * The live floor tile at (x, y): its DmaType, which secondary
              * terrain this dungeon runs, and whether the LEADER may stand
              * there (doc 30 §1.3). Reads the engine's own predicate, so a

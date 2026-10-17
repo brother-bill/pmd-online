@@ -108,13 +108,21 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
     for (let line = 0; line < 100; line++) {
         // A turn can queue a coach line before its asynchronous script opens
         // the dialog. Observe a real rendered frame and its actual input owner.
+        // Quiet means the leader's prompt is OPEN with input free: a coach
+        // tip claims input as its player phase begins, before that prompt
+        // opens, so an open, uncaptured prompt has no tip still to come this
+        // turn. `playerPromptReady()` is not that: it stays true between
+        // prompts and through the leader's own action, and a read that
+        // passed there let the next turn's tip open under the caller's
+        // following press (2026-10-17: the stairs step went into the Journal
+        // tip and the spec waited on a floor that never came).
         await nextFrame(page);
         await expect.poll(async () => {
             if (await box.isVisible()) return true;
             return page.evaluate(() => {
                 const api = (window as any).__pmdTestApi;
                 const player = api.shopCheckoutDiagnostics()?.scene?.player;
-                return !!player && !player.uiCaptured && api.playerPromptReady() &&
+                return !!player && !player.uiCaptured && api.playerPromptOpen() &&
                     api.dungeonState().phase === 'player';
             });
         }).toBe(true);
@@ -151,3 +159,48 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
     await expect(box).toBeHidden();
 }
 
+/**
+ * Press the step from the tile beside the stairs onto them, and say what the
+ * floor did with it.
+ *
+ * Not `takeTurn`: the stairs halt this floor's turn loop before its round
+ * ends, and the rebuilt floor restarts the count, so no turn counter ever
+ * says the step landed. The floor number does. The press can also spend
+ * some other turn (a confused stumble) or never be taken, and both used to
+ * leave the spec waiting on floor two with no bound while the coach's next
+ * tip (the Journal's reply group) sat open over a floor that would never
+ * advance (2026-10-17). So this answers rather than waits:
+ *  - 'floor': the stairs took the leader and floor two is being built;
+ *  - 'turn': this floor spent a turn or opened a story box, which the walk
+ *    reads (`readStory`) before it routes again;
+ *  - 'dropped': the prompt never took the press, or took it back.
+ * `readStory` has the leader at an open, uncaptured prompt before this runs.
+ */
+export async function stepOntoStairs(page: Page, key: string): Promise<'floor' | 'turn' | 'dropped'> {
+    const before: number = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState().turnNumber);
+    await page.keyboard.press(key);
+    // The open prompt takes a press within a frame or two, so one still open
+    // after this retry bound (takeTurn's landed bound) never took it.
+    const taken = await page.waitForFunction(turn => {
+        const api = (window as any).__pmdTestApi;
+        return api.tutorialState()?.floor === 2 || !!document.querySelector('app-story-text-dialog') ||
+            api.dungeonState().turnNumber !== turn || !api.playerPromptOpen();
+    }, before, { timeout: 3_000 }).then(() => true, () => false);
+    if (!taken) return 'dropped';
+    // The action resolves into one of: floor two built, this floor's round
+    // ended (or a box opened), the same prompt back (a refused step), or the
+    // run over (the walk's next read fails on it).
+    await page.waitForFunction(turn => {
+        const api = (window as any).__pmdTestApi;
+        const state = api.dungeonState();
+        return api.tutorialState()?.floor === 2 || !!document.querySelector('app-story-text-dialog') ||
+            state.turnNumber !== turn || !state.dungeonActive || api.playerPromptOpen();
+    }, before);
+    return page.evaluate(turn => {
+        const api = (window as any).__pmdTestApi;
+        if (api.tutorialState()?.floor === 2) return 'floor' as const;
+        const state = api.dungeonState();
+        return document.querySelector('app-story-text-dialog') || state.turnNumber !== turn || !state.dungeonActive
+            ? 'turn' as const : 'dropped' as const;
+    }, before);
+}
