@@ -8,10 +8,10 @@ a pond on painted water, its witnesses in
 `src/app/core/scenes/plot/home-zones-lakes-shores.witness.spec.ts`, and three
 friend-plot signs in `FRIEND_PLOT_SIGNS`.
 
-**Waterfall Lake, Mystic Lake and Tadpole Pond stay `pending`.** None of them
-paints enough ground to hold a home without breaking a rule of the brief, and
-the brief reserves excluding a painting for the owner. See "Not offered"
-below; the question is in the job report.
+**Waterfall Lake, Mystic Lake and Tadpole Pond are `excluded`.** None of
+them paints enough ground to hold a home without breaking a rule of the
+brief. The owner chose to exclude them on 2026-10-17 (#1037), and the reason
+is recorded beside each in `lakes-shores.ts`. See "Not offered" below.
 
 Base: `591eaab78`.
 
@@ -87,11 +87,13 @@ road home.
 Fixtures were emitted with `pnpm run emit:map-obstacles zone-<slug>`, never by
 hand.
 
-## Not offered: the owner's call
+## Not offered: excluded by the owner
 
 The brief asks for a checkpoint with the owner before excluding a painting
-that cannot hold the house, the tent and a tier-one yard. These three are
-left in `pending`, untouched, until that call.
+that cannot hold the house, the tent and a tier-one yard. The owner's answer
+(2026-10-17) was to exclude all three. #1037 moved them from `pending` to
+`excluded`, and their maps were never authored. These are the facts that call
+was made on.
 
 The house is 112×112 art with its feet on the door, so the door must be at
 y ≥ 112. Its solid base is 80×32. Its porch is one 16px cell below the door,
@@ -124,7 +126,7 @@ Rub-a-Dub River gets its house over water with authored timber decks
 rules that out here: water cells are always solid, and Waterfall Lake's
 `public/zone-ambience/waterfall-lake.json` regions must own no walkable pixel.
 
-So nothing the brief asked of Waterfall Lake has moved:
+So none of the Waterfall Lake conversion the brief described was done, and the exclusion keeps it that way:
 - `zone-water-real-zones.spec.ts` still pins `['spawn']` / `['square']`;
 - `e2e/tests/zone-ambience-proof.spec.ts` still walks west (`ArrowLeft`);
 - doc 61 §3 is unchanged;

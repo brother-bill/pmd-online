@@ -237,20 +237,25 @@ committed.
 one of four places, and `terrain-descriptor.spec.ts` fails if a slug is in
 none or in two. As of 2026-10-17:
 
-| Module | Offered | Pending |
-|---|---|---|
-| `core.ts` | the 20 homes above, in deed order | — |
-| `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — |
-| `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`docs/handoffs/home-zones-ruins.md`) | — |
-| `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — |
-| `fire-heights.ts` | crater, mt-moonview | — |
-| `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — |
-| `lakes-shores.ts` | shallow-beach, ice-floe-beach | — |
-| `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — |
+| Module | Offered | Pending | Excluded |
+|---|---|---|---|
+| `core.ts` | the 20 homes above, in deed order | — | — |
+| `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — | — |
+| `ruins.ts` | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant (`docs/handoffs/home-zones-ruins.md`) | — | — |
+| `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — | — |
+| `fire-heights.ts` | crater, mt-moonview | — | volcanic-pit, rainbow-peak, stratos-lookout |
+| `caves-islands.ts` | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island | — | — |
+| `lakes-shores.ts` | shallow-beach, ice-floe-beach (`docs/handoffs/home-zones-lakes-shores.md`) | — | waterfall-lake, mystic-lake, tadpole-pond |
+| `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — | seafloor-cave-glowing |
 
-Excluded: `seafloor-cave-glowing` (`sea.ts`), which has the same `placeId` as
-`seafloor-cave`. It is an alternate painting of the same friend area, not a
-second one.
+Why each is excluded is recorded beside it in its module's `excluded`:
+- `seafloor-cave-glowing` has the same `placeId` as `seafloor-cave`. It is an
+  alternate painting of the same friend area, not a second one.
+- Six paintings cannot hold a home on walkable ground: Volcanic Pit, Rainbow
+  Peak, Stratos Lookout, Waterfall Lake, Mystic Lake and Tadpole Pond. The
+  missing pieces are the house, its tier-one yard and the plot signs. The
+  owner chose to exclude them on 2026-10-17 (#1037). The lake reasoning is in
+  `docs/handoffs/home-zones-lakes-shores.md`.
 
 Also excluded, by the owner's call on 2026-10-17: `volcanic-pit`,
 `rainbow-peak` and `stratos-lookout` (`fire-heights.ts`,
