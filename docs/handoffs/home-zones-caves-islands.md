@@ -154,3 +154,24 @@ All from `apps/pmd-online/`.
   `src/app/features`, `src/testing` + `src/app/i18n-keys.spec.ts` (3,226):
   all green.
 - No e2e added.
+
+## Captures
+
+The `e2e` build (`pnpm run e2e:build`) was served locally on 4201 and driven
+with Playwright through `@singularity/pmd-capture/automation`'s `bootToHub`.
+Each capture boots to the square, sets tier 1 (the house), calls
+`pickTerrain`, then `openPlot`, and waits for `plotBase().houseDrawn`.
+`__pmdLighting.setHour` sets the hour: 12 by day, 0 by night. Viewport
+1280×720. `plotBase()` reported each zone as its own terrain with the house
+standing, and Southern Island alone with `water: true`.
+
+| file | what |
+|---|---|
+| `home-zones-caves-islands-<slug>-day.png` | each zone at noon on arrival: house, road sign, three plot signs, the walker on the spawn by the road home |
+| `home-zones-caves-islands-southern-island-night.png` | Southern Island at midnight: the house's windows lit, the painting graded |
+| `home-zones-caves-islands-<slug>-collision.png` | the reviewed collision over the painting (see above) |
+
+On the two narrow paintings, Cryptic Cave (360px) and Enclosed Island
+(368px), the 1280px view shows a black band on the right where the painting
+ends. That is how the plot camera frames any painting narrower than the
+view. This batch does not change it.
