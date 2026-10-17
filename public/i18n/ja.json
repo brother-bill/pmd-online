@@ -2011,7 +2011,8 @@
                 "brobot": "brobot から",
                 "unfiled": "みぶんるい",
                 "pond": "池の釣果",
-                "vault": "Trade Post から"
+                "vault": "Trade Post から",
+                "gift": "スタッフからの おくりもの"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
