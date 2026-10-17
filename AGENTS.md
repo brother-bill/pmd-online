@@ -37,13 +37,14 @@ Codex) is a **generated** full copy: `pnpm run agents:generate`.
   `deploy/github/sync-submodule-agents-md.yml` is installed with its trigger
   moved to `main`; until then, regenerate them by hand in each submodule. On a
   push to `main` changing this file or the generator, it regenerates and merges
-  each submodule's copy on its `main`, and the pointer bump records it. Stale
-  submodule copies in between are expected: `agents:check` only *warns*, unless
-  the push itself changes this file, `AGENTS.md` or the generator. Then it
-  fails; run `pnpm run agents:generate` (it rewrites the submodules' working
-  trees; no need to commit them there by hand). "The push itself" means its
-  commits not already on `origin/main` (`scripts/agents-md-push-gate.mjs`), so
-  a change merged or rebased in from `main` only warns.
+  each submodule's copy on its `main`, and the next pointer bump records it.
+  Stale submodule copies in between are expected: `agents:check` only
+  *warns*, unless the push itself changes this file, `AGENTS.md` or the
+  generator. Then it fails; run `pnpm run agents:generate` (it rewrites the
+  submodules' working trees; no need to commit them there by hand). "The push
+  itself" means its commits not already on `origin/main`
+  (`scripts/agents-md-push-gate.mjs`), so a change merged or rebased in from
+  `main` only warns.
   ([why](../../guidelines/history/project-incidents.md#2026-09-28-stale-agentsmd-copies))
 - **Codex silently truncates a project doc past 32 KiB**
   (`project_doc_max_bytes`). **Every Codex invocation against this repo must
@@ -180,9 +181,13 @@ not worth committing.
 
 ` M apps/<submodule>` after a pull is almost always a stale checkout. Check
 `git diff <submodule>`: if the recorded pointer is **newer**, run
-`git submodule update --init --recursive` and **do not commit**. Commit a
-pointer bump (`git add <submodule>`, then commit) only when you
-**deliberately** moved the submodule.
+`git submodule update --init --recursive` and **do not commit**. If your
+checkout is newer (after `submodules:sync`, say), the recorded pointer is
+behind the submodule's `main`, which is normal between deploys: **do not
+commit that either**: the deploy records what it ships
+([policy](#submodule-pointer-policy)). Commit a pointer move
+(`git add <submodule>`, then commit) only when you **deliberately** moved the
+submodule.
 
 ## Development Standards
 
@@ -277,7 +282,7 @@ billed minutes a day, deploys included**; past it, every workflow is refused.
 ([why](../../guidelines/history/project-incidents.md#2026-09-14-minutes-exhausted))
 **Verify locally; do not label a PR `ci` or merge to `main` until the work is
 final.** Jobs bill rounded up to the minute; every push to `main` starts Verify
-and path-filtered checks, and every submodule merge a gated pointer bump. The
+and path-filtered checks, and every deploy from `main` a gated pointer bump. The
 `ci` label is how a work PR asks for its full check. Costs:
 [`workflow/actions-minutes.md`](../../guidelines/workflow/actions-minutes.md); the plan:
 [`workflow/actions-budget-2026-09.md`](../../guidelines/workflow/actions-budget-2026-09.md).
@@ -405,9 +410,10 @@ characters), then `Why you:` and `Recommend:`. This binds operator sessions too.
 
 **Merging is not an owner step; deploying is** (owner rule, 2026-09-27).
 Sessions and agents merge PRs themselves (`gh pr merge --squash`) once the
-Definition of Done checks pass on the PR's head, then bump the pointers the
-merge requires. A merge waits for the owner only when the PR ships **audio or
-copy the owner asked to review** and has not seen, carries
+Definition of Done checks pass on the PR's head; a submodule merge's pointer
+moves at that submodule's next deploy, not with the merge. A merge waits for
+the owner only when the PR ships **audio or copy the owner asked to review**
+and has not seen, carries
 unanswered **Questions for the owner**, or the brief says to check in first.
 Deploys, and approval-gated capabilities touching production, are the owner's
 ("agents cannot merge" in older handoffs is outdated).
