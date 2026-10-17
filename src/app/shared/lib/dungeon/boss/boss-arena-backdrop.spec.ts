@@ -6,6 +6,8 @@ import { buildBossArena } from './boss-arena-builder';
 import { ZONE_REGISTRY } from '../../../config/zone-registry';
 import { BOSS_ARENAS } from '../../../config/boss-arenas.config';
 import { getDungeonById } from '../../../config/dungeon-registry';
+import { tileToWorld } from '../../../config/dungeon.config';
+import { dungeonActorDepth } from '../dungeon-depth';
 
 function harness(cached = true) {
     const loader = Object.assign(new EventEmitter(), {
@@ -215,6 +217,20 @@ describe('boss arena backdrop', () => {
             expect(observed.objects[0]).toMatchObject({ x: 96 - crop.x, y: 72 - crop.y, scaleX: 1, scaleY: 1,
                 depth: -1, visible: true, crop });
         } finally { h.backdrop.destroy(); vi.unstubAllGlobals(); }
+    });
+
+    // The leader the boss-arena e2e used to measure on mt-thunder's live floor:
+    // it spawns on a tile centre inside the painted room and draws above the
+    // painting (-1) and its effects (-0.5), on every boss floor.
+    it.each(Object.keys(BOSS_ARENAS))('%s spawns the leader inside the painted room, above the painting', dungeonId => {
+        const bossArena = buildBossArena(getDungeonById(dungeonId)!.boss.count ?? 1);
+        const room = bossArenaRoom(bossArena);
+        const leader = { x: tileToWorld(bossArena.playerSpawn.x), y: tileToWorld(bossArena.playerSpawn.y) };
+        expect(leader.x).toBeGreaterThanOrEqual(room.x);
+        expect(leader.x).toBeLessThan(room.x + room.width);
+        expect(leader.y).toBeGreaterThanOrEqual(room.y);
+        expect(leader.y).toBeLessThan(room.y + room.height);
+        expect(dungeonActorDepth(leader.y)).toBeGreaterThan(-0.5);
     });
 
     it('leaves tiles alone for an unmapped dungeon or a failed art request', async () => {
