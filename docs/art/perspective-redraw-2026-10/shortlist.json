@@ -86,9 +86,22 @@
     "rank": 4,
     "id": "dining_table",
     "asset": "Dining_Table_V2.None",
-    "file": null,
-    "status": "held: no geometry-passing candidate",
-    "passingCount": 0
+    "file": "candidates/Dining_Table_V2.None/00-edited.png",
+    "status": "accepted: candidate 00 hand-edited 2026-10-16 (runner ends on the top, apron repainted, plain-wood columns duplicated to fill 44/48 px); front-redraw scorer passes",
+    "passingCount": 1,
+    "sha256": "4fdcacf32f2ffc65d6b95fc43f016651b1824e3453209fd6575be0d53c7ce8a7",
+    "measurements": {
+      "name": "00-edited.png",
+      "fails": [],
+      "fill": 0.9166666666666666,
+      "baseShare": 0.9090909090909091,
+      "feetGap": 0,
+      "boxTop": 10,
+      "stretch": 1.6,
+      "score": 1.371212121212121,
+      "rankBy": 1.371212121212121,
+      "pass": true
+    }
   },
   {
     "rank": 5,
@@ -163,24 +176,22 @@
     "rank": 8,
     "id": "winter_present",
     "asset": "Winter_Present_Front.None",
-    "file": null,
-    "status": "held: stage-camera rejected near-base box cut",
+    "file": "candidates/Winter_Present_Front.None/00.png",
+    "status": "accepted as a CARD 2026-10-16: front-on candidate 00, no box cut (a cut flattened the bow); front-redraw scorer passes as a card",
     "passingCount": 1,
-    "sha256": "9b05da358e08e4a8f51559a01f042a4bc273dca6bb865dc9dd9160fb9904df1b",
+    "sha256": "30515cf62087fd9d4759b601dd4bfee140f5a6f40ea41cae2938a120bd02ed34",
     "measurements": {
-      "name": "02.png",
-      "pass": true,
-      "rankBy": 1.393939393939394,
+      "name": "00.png",
       "fails": [],
-      "fill": 0.9166666666666666,
-      "baseShare": 0.9545454545454546,
+      "fill": 0.9583333333333334,
+      "baseShare": 0.8695652173913043,
       "feetGap": 0,
-      "boxTop": 17.5,
-      "stretch": 0.9142857142857143,
-      "score": 1.393939393939394
-    },
-    "rejectedCandidate": "candidates/Winter_Present_Front.None/02.png",
-    "reason": "Geometry scorer accepted a 17.5px cut in 18px art, leaving a 0.5px front. Actual Stage/Plan captures flatten the gift and bow into a floor tile; retain original Winter_Present.None."
+      "boxTop": null,
+      "stretch": null,
+      "score": 1.3931159420289856,
+      "rankBy": 1.3931159420289856,
+      "pass": true
+    }
   },
   {
     "rank": 9,
