@@ -166,7 +166,7 @@ All from `apps/pmd-online/`.
   - `src/app/i18n-keys.spec.ts`
 - `pnpm run lint`: green.
 - `pnpm run typecheck`: green with `NODE_OPTIONS=--max-old-space-size=4096`.
-- Full `pnpm run test`, once at the end: see the PR body.
+- Full `pnpm run test`, once at the end: 1,003 files, 16,935 tests, all green.
 - No e2e added.
 
 ## Captures
