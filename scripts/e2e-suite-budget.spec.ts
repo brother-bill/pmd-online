@@ -319,7 +319,6 @@ test('a run stopped by the whole-run timeout records what did not run, and what 
     const three = fakeTest('t3', 'last.spec.ts', ['never starts']);
     const timedConfig = { ...(config as object), globalTimeout: 45 * MIN } as never;
     const run = await runReporter('20', async reporter => {
-        reporter.onConfigure(timedConfig);
         mock.timers.tick(4 * MIN);
         reporter.onBegin(timedConfig, { allTests: () => [one, two, three] } as never);
         reporter.onTestBegin(one as never);
@@ -344,10 +343,12 @@ test('a run stopped by the whole-run timeout records what did not run, and what 
     assert.match(run.summary, /\| 2 \| opens the bag \| nested\/quick\.spec\.ts \| running, cut off \|/);
 });
 
-test('a whole-run timeout before onBegin still writes the timings where the HTML report goes', async () => {
+test('a whole-run timeout during the web-server build reports a run that never began', async () => {
     const run = await runReporter('20', async reporter => {
-        reporter.onConfigure({ ...(config as object), globalTimeout: 45 * MIN } as never);
         mock.timers.tick(45 * MIN);
+        // What Playwright does when the deadline passes before any test: an
+        // empty root suite to onBegin, then straight to onEnd.
+        reporter.onBegin({ ...(config as object), globalTimeout: 45 * MIN } as never, { allTests: () => [] } as never);
         await reporter.onEnd({ status: 'timedout' } as never);
     });
     assert.equal(run.json.totalMs, 0);

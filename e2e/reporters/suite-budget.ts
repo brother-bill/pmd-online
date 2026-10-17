@@ -69,13 +69,10 @@ export default class SuiteBudgetReporter implements Reporter {
     }
 
     /**
-     * Before the webServer build, so a run whose whole-run timeout fires
-     * during the build still knows where the HTML report goes.
+     * A whole-run timeout during the webServer build still lands here:
+     * Playwright 1.60's InternalReporter calls `onBegin` with an empty root
+     * suite just before `onEnd` when the run never began.
      */
-    onConfigure(config: FullConfig): void {
-        this.config = config;
-    }
-
     onBegin(config: FullConfig, suite: Suite): void {
         this.beganAt = Date.now();
         this.config = config;
@@ -103,16 +100,14 @@ export default class SuiteBudgetReporter implements Reporter {
 
     async onEnd(result: FullResult): Promise<void> {
         clearTimeout(this.timer);
-        // A whole-run timeout during the webServer build ends a run that never began.
-        const beganAt = this.beganAt || Date.now();
-        const totalMs = Date.now() - beganAt;
+        const totalMs = Date.now() - this.beganAt;
         // The timer and onEnd can be due on the same turn of the loop.
         if (isOverBudget(totalMs, this.budgetMs)) this.warnOnce();
 
         const timings = suiteTimings({
             budgetMs: this.budgetMs,
             totalMs,
-            setupMs: beganAt - this.createdAt,
+            setupMs: this.beganAt - this.createdAt,
             status: result.status,
             globalTimeoutMs: this.config?.globalTimeout ?? 0,
             tests: [...this.timings.values()],
