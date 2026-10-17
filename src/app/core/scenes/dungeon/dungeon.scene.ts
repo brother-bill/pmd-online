@@ -4100,16 +4100,7 @@ export class DungeonScene extends BaseScene {
 
         // Reveal only after all local floor assets/entities are staged, before
         // either gameplay or a boss cinematic can run behind the curtain.
-        if (this.floorEntry.card()) {
-            const revealed = await this.floorEntry.reveal(() => {
-                this.cameras.main.fadeEffect.reset();
-                this.cameras.main.setAlpha(1);
-            });
-            if (!revealed) return; // scene shutdown cancelled the entry
-        } else {
-            // Dojo entries have no floor title.
-            this.cameras.main.setAlpha(1);
-        }
+        if (!await this.revealFloor()) return; // scene shutdown cancelled the entry
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
@@ -10807,6 +10798,39 @@ export class DungeonScene extends BaseScene {
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
+    }
+
+    /**
+     * Lift the curtain over a staged floor. Resolves false when a scene
+     * shutdown cancelled the title card's hold.
+     *
+     * Two curtains can be down here: the camera's alpha (zeroed in
+     * `onCreate`) and the camera's fade effect, which `advanceFloor` leaves
+     * holding black (`fadeToBlack`). A floor with a title card clears both
+     * when the card lifts. A floor without one (a dojo bout, the tutorial)
+     * has to lift the fade itself: the tutorial's memory room once restored
+     * only the alpha, so it was built, walkable and drawn on the minimap,
+     * under a black screen (owner playtest, 2026-10-17).
+     */
+    private async revealFloor(): Promise<boolean> {
+        const camera = this.cameras.main;
+        if (this.floorEntry.card()) {
+            return this.floorEntry.reveal(() => {
+                camera.fadeEffect.reset();
+                camera.setAlpha(1);
+            });
+        }
+        camera.setAlpha(1);
+        const fade = camera.fadeEffect;
+        // A fade-out still running or finished is what the stairs left
+        // down; fade back in over the card's own fade time. A fade-in, or
+        // no fade at all (a first entry), is left alone.
+        if (fade.direction && (fade.isRunning || fade.isComplete)) {
+            camera.fadeIn(prefersReducedMotion()
+                ? BALANCE.floorEntryReducedFadeMs
+                : BALANCE.floorEntryFadeInMs);
+        }
+        return true;
     }
 
     private beginFloorEntry(floor: number): void {

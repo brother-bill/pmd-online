@@ -1,3 +1,6 @@
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import type Phaser from 'phaser';
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from '../../services/save/save.service';
 import { DatabaseService } from '../../services/database/database.service';
@@ -448,6 +451,105 @@ describe('DungeonScene scripted tutorial floor', () => {
 
 });
 
+
+/**
+ * The black memory room (owner playtest, prod, 2026-10-17): after the B1F
+ * stairs the room was built, walkable and on the minimap, under a black
+ * screen. `advanceFloor` fades the camera out, and a tutorial floor has no
+ * title card, so the card's reveal (which resets that fade) never ran; the
+ * no-card branch restored only the camera's alpha. Driven over Phaser's own
+ * `Fade` effect, which is the thing that drew the black.
+ */
+describe('tutorial memory room reveal after the stairs', () => {
+    const require = createRequire(join(process.cwd(), 'package.json'));
+    const native = (path: string) => require(join(dirname(require.resolve('phaser/package.json')), 'src', path));
+    const Fade: typeof Phaser.Cameras.Scene2D.Effects.Fade = native('cameras/2d/effects/Fade.js');
+    const EventEmitter: typeof Phaser.Events.EventEmitter = native('events/EventEmitter.js');
+
+    /** A camera whose fade calls are `Camera.js`'s own (both force a restart). */
+    function nativeCamera() {
+        const camera = Object.assign(new EventEmitter(), {
+            alpha: 1,
+            setAlpha(value: number) { camera.alpha = value; return camera; },
+            fadeOut(ms: number, r = 0, g = 0, b = 0) {
+                fade.start(true, ms, r, g, b, true);
+                fade.update(0, ms); // the frames the fade-out runs for
+                return camera;
+            },
+            fadeIn(ms: number, r = 0, g = 0, b = 0) { return fade.start(false, ms, r, g, b, true); },
+        });
+        // `alpha` is real but undeclared, as `dungeon-stage-diagnostics.ts` reads it.
+        const fade = new Fade(camera as unknown as Phaser.Cameras.Scene2D.Camera) as
+            Phaser.Cameras.Scene2D.Effects.Fade & { readonly alpha: number };
+        Object.assign(camera, { fadeEffect: fade });
+        /** How opaque the full-screen fade is drawn: 0 is the floor showing. */
+        const blackout = () => fade.isRunning || fade.isComplete ? fade.alpha : 0;
+        return { camera, fade, blackout };
+    }
+
+    it('lifts the stairs fade once the memory room is staged', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const { camera, fade, blackout } = nativeCamera();
+        let floor = 1;
+        let blackWhileStaging: number | undefined;
+        Object.assign(scene, {
+            cameras: { main: camera },
+            currentMapName: 'DeepDuskForest1',
+            persistLeader: async () => undefined, crashReports: { reportRejection: () => vi.fn() },
+            floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(),
+            spawnLeader: vi.fn(), followLeader: vi.fn(), resolveMpSpawn: (x: number, y: number) => ({ x, y }),
+            cutsceneStage: { ensureLoaded: async () => undefined, spawn: async () => null },
+            // The real one ends its staging by lifting the curtain.
+            initTurnSystem: async () => {
+                blackWhileStaging = blackout();
+                await call(scene, 'revealFloor');
+            },
+            playArrivalColumns: vi.fn(),
+        });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            floorNumber: () => floor, advanceFloor: () => floor++, resetForNewFloor: vi.fn(),
+        });
+        Object.assign((scene as unknown as { run: object }).run, { dojoBout: () => null });
+
+        await call(scene, 'performFloorAdvance');
+
+        expect(scene.tutorialState().floor).toBe(2);
+        expect((scene as unknown as { tutorialMemoryRoom: unknown }).tutorialMemoryRoom).toBeInstanceOf(TutorialMemoryRoom);
+        // Black while the room was built (no pop-in), then fading back in.
+        expect(blackWhileStaging).toBe(1);
+        expect(camera.alpha).toBe(1);
+        expect(fade.isRunning).toBe(true);
+        expect(fade.direction).toBe(false);
+        fade.update(0, BALANCE.floorEntryFadeInMs);
+        expect(blackout()).toBe(0);
+    });
+
+    it('a titled floor lifts the fade with its card and starts no second one', async () => {
+        const { scene } = fixture();
+        const { camera, fade, blackout } = nativeCamera();
+        camera.fadeOut(BALANCE.floorEntryFadeOutMs);
+        camera.setAlpha(0);
+        Object.assign(scene, {
+            cameras: { main: camera },
+            floorEntry: { card: () => ({}), reveal: async (show: () => void) => { show(); return true; } },
+        });
+        await expect(call(scene, 'revealFloor')).resolves.toBe(true);
+        expect(camera.alpha).toBe(1);
+        expect(blackout()).toBe(0);
+        expect(fade.isRunning).toBe(false);
+    });
+
+    it('a first entry, faded by nothing, only restores the alpha', async () => {
+        const { scene } = fixture();
+        const { camera, fade } = nativeCamera();
+        camera.setAlpha(0);
+        Object.assign(scene, { cameras: { main: camera } });
+        await expect(call(scene, 'revealFloor')).resolves.toBe(true);
+        expect(camera.alpha).toBe(1);
+        expect(fade.isRunning || fade.isComplete).toBe(false);
+    });
+});
 
 describe('tutorial coach visit lifetime', () => {
     const prepare = async () => {
