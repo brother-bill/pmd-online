@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
@@ -277,16 +278,22 @@ describe('appPmdCursorList', () => {
     });
 
     it('announces page changes only — never a cursor move', async () => {
-        const live = () => host.querySelector('[role="status"]')!.textContent!.trim();
-        expect(live()).toBe('');
+        const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
 
         await press('ArrowDown');
         // Position is already carried by aria-posinset; a live region on
         // every arrow press is a torrent.
-        expect(live()).toBe('');
+        expect(announce).not.toHaveBeenCalled();
 
         await press('PageDown');
-        expect(live()).toBe('Page 2 of 3');
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith('Page 2 of 3', 'polite');
+    });
+
+    it('owns no live region of its own — the dialog around it has the one', () => {
+        // Through the CDK announcer instead, so a dialog with its own
+        // status notice still has exactly one (home-friends e2e).
+        expect(host.querySelector('[role="status"], [aria-live]')).toBeNull();
     });
 
     it('points the list at a description carrying page and total', () => {

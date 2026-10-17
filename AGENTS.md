@@ -595,19 +595,29 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 16 files do, counted 2026-10-16: `persistence` (the
-    reload), `move-wheel`'s viewports, `ui-scale-probe`'s phone and its two
-    fractional DPRs, `dungeon-run`, `quiz` and `quiz-fit`'s two viewports
-    (a save that never took the quiz), the first-entry story in
-    `story-act1`, `hub-cutscene`, `tutorial-rescue` and `tutorial-skip`,
-    `rescue-thanks` and `home-friends` (an account session is read at boot),
-    `zosma-party`'s two players, `dojo-seal`'s two signed-in players (each
-    its own save, account, device key and party), `slow-leader-sheet`'s
-    empty HTTP cache,
-    and `wiki-navigation`, the public reader, which boots no game).
+    `COLD BOOT` — 13 files do, counted 2026-10-17: `move-wheel`'s
+    viewports, `ui-scale-probe`'s phone and its two fractional DPRs, `quiz`
+    and `quiz-fit`'s two viewports (a save that never took the quiz), the
+    first-entry story in `story-act1`, `tutorial-rescue` and
+    `tutorial-skip`, `rescue-thanks` and `home-friends` (an account session
+    is read at boot), `zosma-party`'s two players, `dojo-seal`'s two
+    signed-in players (each its own save, account, device key and party),
+    `slow-leader-sheet`'s empty HTTP cache, and `wiki-navigation`, the
+    public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
     `mission-board` into `persistence` and five `move-wheel` boots into three).
+  - **A reload is not a cold context.** A spec whose subject is the front
+    door, or what survives the browser, takes `{ game }`, wipes with
+    `__pmdTestApi.resetSave()` and calls `openApp(game.page)`: that `goto`
+    is a new Angular, RxDB open and Phaser boot over the same IndexedDB,
+    and the fixture's next reset walks home from wherever the test ended,
+    the main menu included.
+    `persistence` (arrange, then reload), `dungeon-run` (main menu → floor)
+    and `hub-cutscene` (the hub entry after a clear) were cold contexts
+    until 2026-10-17 and are one reload each now; `pit-mode` reloads the
+    same way. Arrange AFTER the reload when a write would fire something on
+    the live square (`markCleared` starts the Team Alakazam beat there).
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through
@@ -659,7 +669,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     zone, arena, NPC line or asset is a unit or table test, not one more
     iteration of an e2e loop. A data table becomes ONE journey plus a table
     check: `native-home-zones` gives one zone the whole journey, sweeps the
-    other nineteen's paintings in two parts, and leaves each zone's picker
+    other nineteen's paintings in parts of five (one plot entry per part,
+    then a ground switch in place per zone), and leaves each zone's picker
     row, saved choice and night grade to unit specs (its header maps them);
     `boss-arena-ambience` enters three boss floors, and every arena is a row
     in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
@@ -724,6 +735,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   enters the arena on both), waits on a day roll, reads a whole story scene
   through the real box (the cold open), or (the restaurant) runs a
   one-minute shift on the real clock.
+  - **A page boot is not charged to that 90s.** The worker's first boot
+    (`workerGame`) and every later one (`game`: the recycle after twelve
+    tests, or the recovery after a failed reset) run in fixtures with their
+    own `timeout`, `BOOT_TIMEOUT_MS` in `e2e/helpers/fixtures.ts`, whose
+    comment sizes it. Before, a recycle or recovery ran inside the warm
+    reset, so the test that drew one lost a boot's worth of its own 90s. (A
+    worker start already had a slot of its own: Playwright 1.60 gives a
+    worker fixture without a `timeout` the project's 90s.) The warm reset every test
+    gets (`warmGame`) is still on the test's clock, because it is part of
+    what a test costs. A boot on its own clock is also left out of the
+    test's reported duration, so each one is recorded as a `pmd-boot`
+    annotation and `e2e-timings.json` carries it as `bootMs`.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
   (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
   it now asserts the engine's own stall tally (`awaitAnimation` counts the

@@ -11,6 +11,9 @@ import path from 'node:path';
 import { mock, test } from 'node:test';
 import SuiteBudgetReporter from '../e2e/reporters/suite-budget.ts';
 import {
+    BOOT_ANNOTATION,
+    bootAnnotation,
+    bootMsOf,
     budgetMinutes,
     budgetWarning,
     CI_GLOBAL_TIMEOUT_MINUTES,
@@ -355,6 +358,32 @@ test('a whole-run timeout during the web-server build reports a run that never b
     assert.equal(run.json.setupMs, 45 * MIN);
     assert.deepEqual(run.json.notRun, []);
     assert.match(run.summary, /before the first test began/);
+});
+
+test('a boot annotation round-trips its whole milliseconds, and only boot annotations count', () => {
+    assert.deepEqual(bootAnnotation('recycle', 41_234.6), { type: BOOT_ANNOTATION, description: 'recycle 41235ms' });
+    assert.equal(bootMsOf([
+        bootAnnotation('worker start', 30_000),
+        { type: 'skip', description: 'game asset CDN unreachable here 5ms' },
+        { type: BOOT_ANNOTATION },
+        bootAnnotation('recovery', 12_000),
+    ]), 42_000);
+    assert.equal(bootMsOf([]), 0);
+});
+
+test('the reporter keeps boot time beside a test, across attempts, and totals it in the summary', async () => {
+    const run = await runReporter('20', async reporter => {
+        reporter.onBegin(config, suite);
+        reporter.onTestEnd(one as never, { status: 'failed', duration: 5000, annotations: [bootAnnotation('recycle', 30_000)] } as never);
+        reporter.onTestEnd(one as never, { status: 'passed', duration: 7000, annotations: [bootAnnotation('worker start', 20_000)] } as never);
+        reporter.onTestEnd(two as never, { status: 'passed', duration: 1000, annotations: [] } as never);
+        await reporter.onEnd({ status: 'passed' } as never);
+    });
+    assert.deepEqual(run.json.tests, [
+        { title: 'Hub › walks home', file: 'slow.spec.ts', status: 'passed', durationMs: 12_000, bootMs: 50_000 },
+        { title: 'opens the bag', file: 'nested/quick.spec.ts', status: 'passed', durationMs: 1000 },
+    ]);
+    assert.match(run.summary, /1 tests were served a page boot, 50\.0s in all\./);
 });
 
 test('the reporter leaves the terminal to list and line', () => {

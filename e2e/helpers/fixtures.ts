@@ -2,6 +2,7 @@ import { test as base, expect, devices } from '@playwright/test';
 import type { BrowserContext, Page, TestInfo } from '@playwright/test';
 import { ResetDiagnostics } from './reset-diagnostics';
 import { FixtureLifecycle, resetBoot } from './fixture-lifecycle';
+import { bootAnnotation } from '../reporters/suite-budget-core';
 import {
     DEFAULT_STARTER,
     HUB_ENTRY_BEATS,
@@ -75,6 +76,32 @@ const DEFAULT_VIEWPORT = { width: 1280, height: 720 } as const;
  */
 const RECYCLE_AFTER_TESTS = 12;
 
+/**
+ * How long one page boot may take: a fresh context, `openApp`, and the reset
+ * that stands the walker in the square. It is the fixture `timeout` of the
+ * worker's first boot and of `game`, which does every later one (a recycle,
+ * or a recovery after a failed reset), so a boot runs on its own clock and
+ * never out of a test's 90s. Before this, a recycle or a recovery ran inside
+ * the warm reset, and the test that drew one had a boot's worth less time
+ * for its own body.
+ *
+ * Why 120s. No boot has been timed on its own on hub-eu-1 yet; the first
+ * numbers are the `pmd-boot` annotations this file now writes, which
+ * e2e-timings.json reports as `bootMs`. Until then the bound is inferred
+ * from the limits boots already ran under there. Playwright 1.60 gives a
+ * worker fixture with no `timeout` the project's own (90s), so every worker
+ * start was bounded at 90s, and every recycle shared one 90s with a whole
+ * test body. A healthy boot over 90s would have failed every worker start,
+ * so it is under that, and 120s adds a third for a boot on a busy box. It
+ * also has to stay short, because a hung boot spends all of it, out of the
+ * suite's 20-minute budget rather than any test's: a worker boots about
+ * eight times a run (~100 tests in twelves), and the waits inside one boot
+ * (a 15s hook wait, then 90s scene waits each) would let a single hang run
+ * for minutes. Once CI has reported `bootMs`, re-size this to the slowest
+ * healthy boot plus a third, and say so here.
+ */
+const BOOT_TIMEOUT_MS = 120_000;
+
 export interface GameFixture {
     /** The shared page, standing in the square with a fresh save. */
     readonly page: Page;
@@ -118,7 +145,10 @@ export interface ResetOptions {
 
 interface WorkerGame extends GameFixture {
     lifecycle: FixtureLifecycle<BrowserContext, Page, ResetOptions>;
+    /** The test being served; a boot or reset stops once it is cancelled. */
     testInfo?: TestInfo;
+    /** The worker's first boot, until the first test it served annotates it. */
+    startBoot?: { reason: string; ms: number };
 }
 
 /**
@@ -152,7 +182,7 @@ async function resetTo(
     );
     // `resetGame` walks home from a floor, a plot or a district, but it
     // cannot walk in from the FRONT DOOR: a spec that reloaded the page (the
-    // pit's abandon-by-reload, the persistence pair) leaves the shared page
+    // pit's abandon-by-reload, `persistence`'s read-back) leaves the shared page
     // on the main menu, where the way to the square is Play — and only after
     // a starter exists, which the reset above has just re-stamped.
     // A reload can leave no current scene until MainMenu finishes starting.
@@ -177,10 +207,25 @@ async function resetTo(
     reportPhase('complete');
 }
 
-export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame }>({
+/**
+ * Three fixtures, on two clocks.
+ *
+ * `workerGame` (worker scope) and `game` each carry `BOOT_TIMEOUT_MS` as
+ * their own fixture timeout, so the boots they do are not charged to the
+ * test's 90s. `warmGame` has none, so the warm reset every test gets IS
+ * charged to it, as it always was: that reset is part of what a test costs.
+ * `warmGame` runs first and never boots; when its reset finds a recycle due,
+ * or fails short of cancellation, it leaves the boot to `game`.
+ */
+export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { workerGame: WorkerGame }>({
     workerGame: [
         async ({ browser }, use) => {
             let game: WorkerGame | undefined;
+            // The first boot is set up for whichever test asked for it, and
+            // that test's timeout is what cancels it.
+            let firstTest: TestInfo | undefined;
+            try { firstTest = test.info(); } catch { /* not inside a test */ }
+            const serving = () => game ? game.testInfo : firstTest;
             // Retain evidence as it arrives. A timed-out evaluate can be followed
             // by page closure during teardown, when another CDP read is too late.
             const resetProgress = new WeakMap<Page, { phase: string; receivedAt: string }>();
@@ -208,7 +253,7 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                     return page;
                 },
                 boot: resetBoot(page => openApp(page), reset, () => browser.isConnected() &&
-                    game?.testInfo?.status !== 'timedOut' && game?.testInfo?.status !== 'interrupted'),
+                    serving()?.status !== 'timedOut' && serving()?.status !== 'interrupted'),
                 reset,
                 close: context => context.close(),
                 state: (context, page) => ({
@@ -220,21 +265,24 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                     fixtureProgress: page ? fixtureProgress.get(page) : undefined,
                     resetProgress: page ? resetProgress.get(page) : undefined,
                     resetDiagnostics: page ? resetDiagnostics.get(page)?.snapshot() : undefined,
-                    testStatus: game?.testInfo?.status,
-                    testTimeout: game?.testInfo?.timeout,
+                    testStatus: serving()?.status,
+                    testTimeout: serving()?.timeout,
                 }),
                 terminal: cause => !browser.isConnected() ||
-                    game?.testInfo?.status === 'timedOut' || game?.testInfo?.status === 'interrupted' ||
+                    serving()?.status === 'timedOut' || serving()?.status === 'interrupted' ||
                     // The generic 'page, context or browser has been closed'
                     // message can mean only a dead page; isConnected above
                     // distinguishes that recoverable case from a dead browser.
                     /test (?:has )?ended|test timeout|test interrupted/i.test(String(cause)),
                 reportRecovery: error => console.warn(error),
             }, RECYCLE_AFTER_TESTS);
+            const bootStarted = performance.now();
             await lifecycle.run({}, async () => {
+                const startBoot = { reason: 'worker start', ms: performance.now() - bootStarted };
                 const assetsOk = await assetsReachable(lifecycle.current.page);
                 game = {
                     lifecycle,
+                    startBoot,
                     get page() { return lifecycle.current.page; },
                     assetsOk,
                     async skipWithoutAssets(paths?: readonly string[]) {
@@ -255,10 +303,10 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
                 await use(game);
             });
         },
-        { scope: 'worker' },
+        { scope: 'worker', timeout: BOOT_TIMEOUT_MS },
     ],
 
-    game: async ({ workerGame }, use, testInfo) => {
+    warmGame: async ({ workerGame }, use, testInfo) => {
         workerGame.testInfo = testInfo;
         try {
             // The viewport is per-test state like any other: a spec that measured
@@ -268,12 +316,28 @@ export const test = base.extend<{ game: GameFixture }, { workerGame: WorkerGame 
             if (size?.width !== DEFAULT_VIEWPORT.width || size?.height !== DEFAULT_VIEWPORT.height) {
                 await workerGame.page.setViewportSize({ ...DEFAULT_VIEWPORT });
             }
-            await workerGame.lifecycle.reset({});
+            await workerGame.lifecycle.prepare({});
             await use(workerGame);
         } finally {
             workerGame.testInfo = undefined;
         }
     },
+
+    game: [
+        async ({ warmGame }, use, testInfo) => {
+            const started = performance.now();
+            const replaced = await warmGame.lifecycle.replace({});
+            // A boot on a fixture's own clock is not in the test's reported
+            // duration, so it is written down here, where e2e-timings.json
+            // can add it back. A recovery inside `game.reset()` is on the
+            // test's clock already and is not annotated.
+            const boot = replaced ? { reason: replaced, ms: performance.now() - started } : warmGame.startBoot;
+            warmGame.startBoot = undefined;
+            if (boot) testInfo.annotations.push(bootAnnotation(boot.reason, boot.ms));
+            await use(warmGame);
+        },
+        { timeout: BOOT_TIMEOUT_MS },
+    ],
 });
 
 export { expect, devices };
