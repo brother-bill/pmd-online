@@ -34,6 +34,9 @@ The art itself was added by #971. This handoff adds none.
 | `acceptance.json` | `9fa7db4c91afbbcc750ee9a0e256a6edf979d9201dc88c6428b082ed21d773cb` |
 | `provenance-and-cell-proof.json` | `0754c6aea69b5dc0d361042bbdb74c1db15e3e9b3045a19f94addde726daaff9` |
 
+2026-10-17: `provenance-and-cell-proof.json` had its 25 absolute home paths rewritten to `~/` before the
+history scrub; nothing else changed. New SHA-256: `c873b4d64edc5c5480737c4ee9684535dba062b5f01ea6b27fd32d3b52605fc9`.
+
 On the CDN: the four keys `objects/House_Normal_V2.None.{png,json}` and
 `objects/House_Normal_V2.Night.{png,json}`, plus the two `objects/manifest.json`
 entries in `acceptance.json` › `manifestEntries`. Nothing else.
