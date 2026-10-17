@@ -98,7 +98,7 @@ roster bodies, so there was nothing to checkpoint.
   - the wreck's planks and hull side on Treasure Sea;
   - the west rock pile on Bountiful Sea;
   - the dark hollow on Serene Sea;
-  - the south-west lamp and the pedestal's neck on Deep Sea Current;
+  - the pedestal's neck on Deep Sea Current;
   - the seal on Seafloor Cave.
 - **Seafloor Cave's house covers the seal.** Of every layout that fits the
   floor, only one leaves room for three friend-plot signs outside the largest
