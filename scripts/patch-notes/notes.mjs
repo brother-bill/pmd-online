@@ -11,6 +11,7 @@
  *   tag: 2026.09.12+ccd41da
  *   date: 2026-09-12
  *   pmdSha: <40-char pmd-online commit the tag points at>
+ *   pmdShaBeforeScrub: <40-char pre-2026-10-17 pmd-online sha>     (monthly notes only)
  *   singularitySha: <40-char singularity release commit>   (release notes only)
  *   sha7Source: singularity | pmd-online
  *   period: release | YYYY-MM
@@ -43,7 +44,7 @@ export const MIN_WORDS = 80;
 export const MAX_WORDS = 250;
 
 const REQUIRED = ['tag', 'date', 'pmdSha', 'sha7Source', 'period', 'title', 'source'];
-const KNOWN = new Set([...REQUIRED, 'singularitySha', 'previousTag', 'internal', 'short']);
+const KNOWN = new Set([...REQUIRED, 'singularitySha', 'pmdShaBeforeScrub', 'previousTag', 'internal', 'short']);
 
 /**
  * Words a player-facing note must never contain: internal names, ticket and
@@ -122,12 +123,17 @@ export function checkNote(file, { fields, body }) {
                 `date ${fields.date} does not match the tag's ${tag[1]}-${tag[2]}-${tag[3]}`,
             );
         }
-        const named = fields.sha7Source === 'singularity' ? fields.singularitySha : fields.pmdSha;
+        // pmd-online's history was rewritten on 2026-10-17 (docs/reference/history-scrub): every sha
+        // changed but the tags kept their names, so a monthly tag's sha7 names the commit as it was.
+        const named = fields.sha7Source === 'singularity' ? fields.singularitySha : (fields.pmdShaBeforeScrub ?? fields.pmdSha);
         if (typeof named === 'string' && named.slice(0, 7) !== tag[4]) {
             problems.push(`tag sha7 ${tag[4]} is not the ${fields.sha7Source} sha's`);
         }
     }
     if (!/^[0-9a-f]{40}$/.test(fields.pmdSha)) problems.push('pmdSha is not a full sha');
+    if (fields.pmdShaBeforeScrub !== undefined && !/^[0-9a-f]{40}$/.test(fields.pmdShaBeforeScrub)) {
+        problems.push('pmdShaBeforeScrub is not a full sha');
+    }
     if (fields.source !== 'backfill') problems.push('source must be "backfill"');
     if (fields.sha7Source === 'singularity') {
         if (!/^[0-9a-f]{40}$/.test(fields.singularitySha ?? '')) {

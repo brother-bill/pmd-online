@@ -24,6 +24,7 @@ One markdown file per period, named `<tag>.md`:
 tag: 2026.09.12+ccd41da # the release train's version string
 date: 2026-09-12 # the tag's date
 pmdSha: 4291691d… # the pmd-online commit the tag is created at
+pmdShaBeforeScrub: 6a1f0c2e… # monthly notes only: the same commit before the 2026-10-17 history rewrite, which the tag's sha7 names
 singularitySha: ccd41dab… # release notes only
 sha7Source: singularity # or pmd-online — see below
 period: release # or the month, e.g. 2025-01
