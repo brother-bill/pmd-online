@@ -1,3 +1,5 @@
+import { LibGamepadButton } from '@singularity/ngx-ui';
+
 export const DungeonConfig = {
     RENDER: {
         CHUNK_SIZE: 16, // Size of each chunk
@@ -40,6 +42,15 @@ export function tileToWorld(t: number): number {
 export function worldToTile(w: number): number {
     return Math.floor(w / DungeonConfig.TILE.TILE_SIZE);
 }
+
+/**
+ * Hold to turn in place without spending a turn (the press also snaps to the
+ * nearest enemy). `DungeonPlayer` binds every key here and the pad button;
+ * the tutorial's facing lesson names the FIRST key, so Z stays first. C and R
+ * are alternates for a WASD hand (Z sits under it).
+ */
+export const FACE_IN_PLACE_KEYS = ['Z', 'C', 'R'] as const;
+export const FACE_IN_PLACE_BUTTON = LibGamepadButton.Y;
 
 // Use this instead of separate config files
 export const PatchDungeonGeneration = false;

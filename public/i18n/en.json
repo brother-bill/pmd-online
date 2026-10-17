@@ -1583,7 +1583,12 @@
                     "reviver": "A Reviver Seed can get you back on your feet if you faint. Keep one in your bag for a rough turn.",
                     "coop": "When we play with others, only players within range of a fight wait on each other's turns. Everyone else can walk freely.",
                     "journal": "The Journal explains recruiting teammates and deeper things like IQ. We can read it whenever we need a reminder.",
-                    "enemy-near": "There's an enemy nearby. Stay close and watch which tile you step onto."
+                    "enemy-near": "There's an enemy nearby. Stay close and watch which tile you step onto.",
+                    "facing": {
+                        "keyboard": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and a direction key points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
+                        "gamepad": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and the stick or D-pad points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
+                        "touch": "Hold the {{button}} button on screen to turn without taking a step: you'll face the nearest enemy, and sliding the stick points you anywhere. Turning doesn't use up a turn, so face a foe before you attack."
+                    }
                 },
                 "room": {
                     "child-found": "Oh, hello! Did you come to help me finish?",

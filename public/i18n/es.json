@@ -698,7 +698,12 @@
                     "reviver": "Una Semilla Revivir puede levantarte si te debilitas. Guarda una en la bolsa por si un turno se complica.",
                     "coop": "Cuando jugamos con otros, solo quienes están al alcance de un combate esperan los turnos de los demás. El resto puede caminar libremente.",
                     "journal": "El Diario explica cómo reclutar compañeros y detalles más avanzados, como el CI. Podemos consultarlo cuando necesitemos un recordatorio.",
-                    "enemy-near": "Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas."
+                    "enemy-near": "Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "facing": {
+                        "keyboard": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con una tecla de dirección te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
+                        "gamepad": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con el stick o la cruceta te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
+                        "touch": "Mantén pulsado el botón {{button}} de la pantalla para girar sin dar un paso: mirarás al enemigo más cercano, y deslizando el stick te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar."
+                    }
                 },
                 "room": {
                     "child-found": "¡Ah, hola! ¿Habéis venido a ayudarme a terminar?",
