@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -169,7 +170,6 @@ function render(items: readonly string[] = ITEMS) {
             .split(',')[0];
     const title = () => host().querySelector('.menu-title')?.textContent?.trim() ?? '';
     const counter = () => host().querySelector('app-pmd-cursor-rail .counter')?.textContent?.trim();
-    const live = () => host().querySelector('app-pmd-cursor-rail [role="status"]')?.textContent?.trim();
     const cues = () =>
         [...host().querySelectorAll('app-pmd-cursor-rail .cue')].map(cue => cue.textContent?.trim());
     function openBag() {
@@ -180,7 +180,7 @@ function render(items: readonly string[] = ITEMS) {
     }
     return {
         fixture, store, actions, submitted, key, press, stick, pull, rows, cursor, title,
-        counter, live, cues, openBag,
+        counter, cues, openBag,
         open: () => store.groundMenuOpen(),
         coverWithDialog: () => (dialogOpen = true),
     };
@@ -301,16 +301,13 @@ describe('ground menu — the bag turns its pages', () => {
 
     it('announces the page politely when it changes, and only then', () => {
         const view = render();
+        const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
         view.openBag();
-        const region = view.fixture.nativeElement.querySelector(
-            'app-pmd-cursor-rail [role="status"]',
-        ) as HTMLElement;
-        expect(region.getAttribute('aria-live')).toBe('polite');
-        expect(view.live()).toBe('');
         view.key('ArrowDown');
-        expect(view.live()).toBe('');
+        expect(announce).not.toHaveBeenCalled();
         view.key('ArrowRight');
-        expect(view.live()).toBe('Page 2 of 2');
+        expect(announce).toHaveBeenCalledTimes(1);
+        expect(announce).toHaveBeenCalledWith('Page 2 of 2', 'polite');
     });
 
     it('a page turn never submits, never queues, and never closes the menu (#1574)', () => {
