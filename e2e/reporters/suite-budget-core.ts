@@ -35,6 +35,12 @@ export interface TestTiming {
     status: string;
     /** Every attempt's duration added up, retries included. */
     durationMs: number;
+    /**
+     * Page boots this test was served, every attempt's added up. A boot runs
+     * on its fixture's own timeout, so Playwright leaves it out of
+     * `durationMs`; this is where it went. Absent when there was none.
+     */
+    bootMs?: number;
 }
 
 export interface FileTiming {
@@ -60,6 +66,28 @@ export interface SuiteTimings {
     tests: TestTiming[];
     /** Slowest first. */
     files: FileTiming[];
+}
+
+/**
+ * The annotation `e2e/helpers/fixtures.ts` adds to a test for each page boot
+ * done on a fixture's own clock (the worker's first, a recycle, a recovery).
+ * `description` is `<reason> <ms>ms`.
+ */
+export const BOOT_ANNOTATION = 'pmd-boot';
+
+export function bootAnnotation(reason: string, ms: number): { type: string; description: string } {
+    return { type: BOOT_ANNOTATION, description: `${reason} ${Math.round(ms)}ms` };
+}
+
+/** The boot time a test's annotations record; 0 when there was none. */
+export function bootMsOf(annotations: readonly { type: string; description?: string }[]): number {
+    let total = 0;
+    for (const a of annotations) {
+        if (a.type !== BOOT_ANNOTATION) continue;
+        const ms = /(\d+)ms$/.exec(a.description ?? '');
+        if (ms) total += Number(ms[1]);
+    }
+    return total;
 }
 
 /**
@@ -176,6 +204,8 @@ export function summaryMarkdown(timings: SuiteTimings): string {
         ? `**over budget** by ${formatDuration(timings.totalMs - timings.budgetMs)}`
         : `within budget, ${formatDuration(timings.budgetMs - timings.totalMs)} to spare`;
     const tests = timings.tests.slice(0, SLOWEST_TESTS_SHOWN);
+    const booted = timings.tests.filter(t => t.bootMs);
+    const bootMs = booted.reduce((sum, t) => sum + (t.bootMs ?? 0), 0);
     const files = timings.files.slice(0, SLOWEST_FILES_SHOWN);
     const lines = [
         '## pmd-online e2e timings',
@@ -186,6 +216,9 @@ export function summaryMarkdown(timings: SuiteTimings): string {
         `${timings.tests.length} tests (${statusCounts(timings.tests) || 'none ran'}); Playwright status ${timings.status}. ` +
             `${formatDuration(timings.setupMs)} of web-server build and global setup came before the first test ` +
             'and is not counted against the budget.',
+        '',
+        `${booted.length} tests were served a page boot, ${formatDuration(bootMs)} in all. ` +
+            'A boot runs on its own fixture timeout and is not in the durations below.',
         '',
         `### ${tests.length} slowest tests`,
         '',

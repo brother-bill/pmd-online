@@ -42,9 +42,25 @@ export class FixtureLifecycleError extends Error {
     }
 }
 
+/** Why a pair was thrown away and booted again. */
+export type Replacement = 'recycle' | 'recovery';
+
+/**
+ * Owns the worker's one context and page, and decides when they are replaced.
+ *
+ * A test is served in two steps, because they are charged to different
+ * clocks (see `fixtures.ts`): `prepare` is the warm reset, on the test's own
+ * budget, and never boots; `replace` does the boot `prepare` found due, a
+ * recycle or a recovery, inside a fixture with its own timeout.
+ */
 export class FixtureLifecycle<Context, Page, Options> {
     private owned?: { context: Context; page: Page };
     private served = 0;
+    /** Booted and not yet served: the boot already ran the reset a test needs. */
+    private fresh = false;
+    private due?:
+        | { reason: 'recycle'; state: Record<string, unknown> }
+        | { reason: 'recovery'; state: Record<string, unknown>; cause: unknown };
 
     constructor(
         private readonly operations: FixtureOperations<Context, Page, Options>,
@@ -72,6 +88,7 @@ export class FixtureLifecycle<Context, Page, Options> {
             this.checkActive();
             // Publish the pair only after boot. Until then this method owns it.
             this.owned = { context, page };
+            this.fresh = true;
         } catch (cause) {
             const state = this.operations.state(context, page);
             const secondary: unknown[] = [];
@@ -92,42 +109,81 @@ export class FixtureLifecycle<Context, Page, Options> {
         // Retain ownership if close fails, so worker teardown can still close it.
         await this.operations.close(this.owned.context);
         this.owned = undefined;
+        this.fresh = false;
     }
 
-    async reset(options: Options): Promise<void> {
+    /** One warm reset; a failure that recovery can fix is left in `due`. */
+    private async warmReset(options: Options): Promise<void> {
         const pair = this.current;
-        const phase = this.served < this.recycleAfter ? 'reset' : 'recycle';
-        let resetFailure: { cause: unknown } | undefined;
-        if (phase === 'reset') {
-            this.served++;
-            try {
-                this.checkActive();
-                await this.operations.reset(pair.page, options);
-                return;
-            } catch (cause) {
-                if (this.operations.terminal(cause)) {
-                    throw new FixtureLifecycleError(phase, this.operations.state(pair.context, pair.page), cause);
-                }
-                resetFailure = { cause };
-            }
+        this.served++;
+        try {
+            this.checkActive();
+            await this.operations.reset(pair.page, options);
+        } catch (cause) {
+            const state = this.operations.state(pair.context, pair.page);
+            if (this.operations.terminal(cause)) throw new FixtureLifecycleError('reset', state, cause);
+            this.due = { reason: 'recovery', state, cause };
         }
-        const state = this.operations.state(pair.context, pair.page);
-        // Recycling must not start browser work after cancellation either.
+    }
+
+    /**
+     * Ready the page for the next test without booting: a page fresh from a
+     * boot is served as it stands, a page that has served `recycleAfter`
+     * tests is marked for `replace`, and any other gets a warm reset. A
+     * reset that fails, short of cancellation, is marked for `replace` too.
+     */
+    async prepare(options: Options): Promise<void> {
+        const pair = this.current;
+        if (this.due) return;
+        if (this.fresh) {
+            this.fresh = false;
+            this.served = 1;
+            return;
+        }
+        if (this.served >= this.recycleAfter) {
+            this.due = { reason: 'recycle', state: this.operations.state(pair.context, pair.page) };
+            return;
+        }
+        await this.warmReset(options);
+    }
+
+    /** Do the boot `prepare` marked due, if any, and say which it was. */
+    async replace(options: Options): Promise<Replacement | undefined> {
+        const due = this.due;
+        if (!due) return undefined;
+        this.due = undefined;
+        const phase = due.reason === 'recycle' ? 'recycle' : 'reset';
+        const resetFailure = due.reason === 'recovery' ? { cause: due.cause } : undefined;
+        // Replacing must not start browser work after cancellation either.
         if (this.operations.terminal(resetFailure?.cause)) {
-            throw new FixtureLifecycleError(phase, state, resetFailure?.cause ?? new Error('browser unavailable'));
+            throw new FixtureLifecycleError(phase, due.state, resetFailure ? resetFailure.cause : new Error('browser unavailable'));
         }
         try {
             await this.close();
             await this.boot(options);
-            this.served = 1;
         } catch (replacement) {
-            throw new FixtureLifecycleError(`${phase} replacement`, state,
+            throw new FixtureLifecycleError(`${phase} replacement`, due.state,
                 resetFailure ? resetFailure.cause : replacement,
                 resetFailure ? [replacement] : []);
         }
+        // The boot ran this test's reset, so it is the replacement's first.
+        this.fresh = false;
+        this.served = 1;
         if (resetFailure) {
-            this.operations.reportRecovery(new FixtureLifecycleError(`${phase} recovered`, state, resetFailure.cause));
+            this.operations.reportRecovery(new FixtureLifecycleError(`${phase} recovered`, due.state, resetFailure.cause));
         }
+        return due.reason;
+    }
+
+    /**
+     * A reset the test asked for mid-test. It counts toward the recycle, but
+     * a recycle due now waits for the next test's `prepare`; a recovery runs
+     * here, on the clock of the test that asked.
+     */
+    async reset(options: Options): Promise<void> {
+        this.fresh = false;
+        await this.warmReset(options);
+        await this.replace(options);
     }
 
     /** Teardown includes failures in asset probing and in the worker's use. */

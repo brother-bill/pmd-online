@@ -274,6 +274,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   enters the arena on both), waits on a day roll, reads a whole story scene
   through the real box (the cold open), or (the restaurant) runs a
   one-minute shift on the real clock.
+  - **A page boot is not charged to that 90s.** The worker's first boot
+    (`workerGame`) and every later one (`game`: the recycle after twelve
+    tests, or the recovery after a failed reset) run in fixtures with their
+    own `timeout`, `BOOT_TIMEOUT_MS` in `e2e/helpers/fixtures.ts`, whose
+    comment sizes it. Before, a recycle or recovery ran inside the warm
+    reset, so the test that drew one lost a boot's worth of its own 90s. (A
+    worker start already had a slot of its own: Playwright 1.60 gives a
+    worker fixture without a `timeout` the project's 90s.) The warm reset every test
+    gets (`warmGame`) is still on the test's clock, because it is part of
+    what a test costs. A boot on its own clock is also left out of the
+    test's reported duration, so each one is recorded as a `pmd-boot`
+    annotation and `e2e-timings.json` carries it as `bootMs`.
 - No e2e spec asserts wall-clock. `turn-pacing-probe.spec.ts` used to
   (`rounds.max < 2000`) and failed on `main` whenever the box was busy;
   it now asserts the engine's own stall tally (`awaitAnimation` counts the
