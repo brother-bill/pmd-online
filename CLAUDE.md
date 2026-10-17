@@ -245,7 +245,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `onEnd`). It appends the total, the slowest tests and the slowest files
     to the step summary. It also writes `e2e-timings.json` into the
     `playwright-report-pmd-online` artifact, the per-test source for
-    anything finer. Locally, and **outside fleet jobs only**:
+    anything finer. Under CI the config's `globalTimeout` (45 minutes,
+    `CI_GLOBAL_TIMEOUT_MINUTES` in `suite-budget-core.ts`: the job limit
+    minus the steps before Playwright and a margin for the upload) stops the
+    run before the job limit cancels it. Run 39024848147 was cancelled
+    there and uploaded nothing, since the upload is gated on `!cancelled()`.
+    A run stopped this way fails the step, and its summary says so and lists
+    the tests that did not run. Locally there is no whole-run limit. Locally, and **outside fleet jobs only**:
     `cd e2e && CI=1 PMD_E2E_WORKERS=1 npx playwright test`. The variable is
     `PMD_E2E_WORKERS`, not `CI_WORKERS` (that is the config's constant).
     A fleet job cannot run Playwright at all: `config/fleet-e2e-guard.mjs`
