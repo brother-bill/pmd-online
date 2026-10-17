@@ -140,10 +140,10 @@
           "id": 115,
           "name": "",
           "type": "",
-          "x": 232,
+          "x": 240,
           "y": 128,
-          "width": 136,
-          "height": 8,
+          "width": 128,
+          "height": 32,
           "rotation": 0,
           "visible": true
         },
@@ -162,17 +162,6 @@
           "id": 117,
           "name": "",
           "type": "",
-          "x": 240,
-          "y": 136,
-          "width": 128,
-          "height": 16,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 118,
-          "name": "",
-          "type": "",
           "x": 0,
           "y": 144,
           "width": 168,
@@ -181,18 +170,7 @@
           "visible": true
         },
         {
-          "id": 119,
-          "name": "",
-          "type": "",
-          "x": 224,
-          "y": 152,
-          "width": 144,
-          "height": 8,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 120,
+          "id": 118,
           "name": "",
           "type": "",
           "x": 0,
@@ -203,7 +181,7 @@
           "visible": true
         },
         {
-          "id": 121,
+          "id": 119,
           "name": "",
           "type": "",
           "x": 216,
@@ -214,7 +192,7 @@
           "visible": true
         },
         {
-          "id": 122,
+          "id": 120,
           "name": "",
           "type": "",
           "x": 0,
@@ -225,7 +203,7 @@
           "visible": true
         },
         {
-          "id": 123,
+          "id": 121,
           "name": "",
           "type": "",
           "x": 208,
@@ -245,22 +223,22 @@
         {
           "id": 100,
           "name": "spawn",
-          "x": 188,
-          "y": 292,
+          "x": 222,
+          "y": 136,
           "point": true
         },
         {
           "id": 101,
           "name": "house",
-          "x": 208,
+          "x": 176,
           "y": 112,
           "point": true
         },
         {
           "id": 102,
           "name": "sign",
-          "x": 232,
-          "y": 140,
+          "x": 236,
+          "y": 104,
           "point": true
         }
       ]
@@ -273,22 +251,22 @@
         {
           "id": 103,
           "name": "hub",
-          "x": 204,
-          "y": 280,
+          "x": 232,
+          "y": 128,
           "width": 4,
           "height": 32
         },
         {
           "id": 104,
           "name": "square",
-          "x": 204,
-          "y": 280,
+          "x": 232,
+          "y": 128,
           "width": 4,
           "height": 32
         }
       ]
     }
   ],
-  "nextobjectid": 124,
+  "nextobjectid": 122,
   "nextlayerid": 5
 }

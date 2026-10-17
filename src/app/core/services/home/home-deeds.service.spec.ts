@@ -499,6 +499,8 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         ['Roggenrola', 'boulder-cave'],
         ['Klink', 'magnetic-quarry'],
         ['Snorunt', 'frigid-cavern'],
+        // Its own RT row, not the Ice fallback, now that the row is a home.
+        ['Articuno', 'legendary-island'],
     ] as const)('persists %s native %s plot through the real grant and keeps it on re-entry', async (partner, terrain) => {
         const { save, deeds, story, db } = realSetup([], partner);
         await deeds.grantTutorialPlot();
@@ -528,7 +530,6 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
 
     it.each([
         ['no partner', null],
-        ['an unsupported own RT habitat, even though Ice now has a fallback', 'Articuno'],
     ] as const)('grants the plain tier 0 and no ground for %s', async (_, partner) => {
         const { save, deeds, story, db } = realSetup([], partner);
         await deeds.grantTutorialPlot();

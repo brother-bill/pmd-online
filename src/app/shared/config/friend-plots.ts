@@ -80,6 +80,12 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'ravaged-field': [{ x: 296, y: 264 }, { x: 204, y: 228 }, { x: 172, y: 276 }],
     'thunder-meadow': [{ x: 212, y: 300 }, { x: 284, y: 248 }, { x: 308, y: 196 }],
     'furnace-desert': [{ x: 256, y: 244 }, { x: 224, y: 300 }, { x: 284, y: 192 }],
+    'echo-cave': [{ x: 336, y: 208 }, { x: 256, y: 200 }, { x: 248, y: 320 }],
+    'cryptic-cave': [{ x: 184, y: 224 }, { x: 160, y: 276 }, { x: 188, y: 168 }],
+    'legendary-island': [{ x: 240, y: 180 }, { x: 376, y: 152 }, { x: 432, y: 168 }],
+    'southern-island': [{ x: 284, y: 180 }, { x: 228, y: 192 }, { x: 184, y: 228 }],
+    'final-island': [{ x: 208, y: 168 }, { x: 292, y: 100 }, { x: 124, y: 84 }],
+    'enclosed-island': [{ x: 198, y: 164 }, { x: 186, y: 219 }, { x: 198, y: 274 }],
 };
 
 /**
