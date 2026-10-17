@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import { openApp } from '../helpers/boot';
 
 /**
@@ -6,9 +6,14 @@ import { openApp } from '../helpers/boot';
  * real browser with real IndexedDB. Uses the dev-only window.__pmdTestApi
  * hook (doc 11 §1) to assert game state instead of pixel-guessing.
  *
- * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the
- * reload is the assertion. A save that survives `resetGame` would prove
- * nothing about a save that survives the browser.
+ * The reload is the assertion, and it is a real one: `openApp` is a `goto`
+ * on the shared page, so everything after it is a new Angular, RxDB open and
+ * Phaser boot over the same IndexedDB a returning player's browser keeps. A save that survives `resetGame` would prove nothing about
+ * a save that survives the browser; a save that survives a reload does. What
+ * it does NOT need is a cold context: that bought a second boot before the
+ * one under test, and a fresh IndexedDB that `resetSave` gives the shared
+ * page in place. The fixture's next reset walks in from the main menu this
+ * leaves behind (`helpers/fixtures.ts`).
  *
  * ONE reload for every collection, because the reload is the only thing
  * here a unit spec cannot do. This used to be three tests and six page loads
@@ -22,8 +27,13 @@ import { openApp } from '../helpers/boot';
 // hook via window inside each callback, never via Node-scope helpers.
 
 test.describe('save persistence (RxDB through a real browser)', () => {
-    test('the starter, money, bag and an accepted mission all survive a reload', async ({ page }) => {
-        await openApp(page);
+    test('the starter, money, bag and an accepted mission all survive a reload', async ({ game }) => {
+        const { page } = game;
+
+        // A fresh install's save, not the fixture's: no starter, no beats.
+        // The arrangement below is written on the live page, so the reload
+        // is the only thing between the writes and the reads.
+        await page.evaluate(() => (window as any).__pmdTestApi.resetSave());
 
         // Fresh profile: quiz pending
         expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(false);

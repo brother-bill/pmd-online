@@ -151,19 +151,29 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 16 files do, counted 2026-10-16: `persistence` (the
-    reload), `move-wheel`'s viewports, `ui-scale-probe`'s phone and its two
-    fractional DPRs, `dungeon-run`, `quiz` and `quiz-fit`'s two viewports
-    (a save that never took the quiz), the first-entry story in
-    `story-act1`, `hub-cutscene`, `tutorial-rescue` and `tutorial-skip`,
-    `rescue-thanks` and `home-friends` (an account session is read at boot),
-    `zosma-party`'s two players, `dojo-seal`'s two signed-in players (each
-    its own save, account, device key and party), `slow-leader-sheet`'s
-    empty HTTP cache,
-    and `wiki-navigation`, the public reader, which boots no game).
+    `COLD BOOT` — 13 files do, counted 2026-10-17: `move-wheel`'s
+    viewports, `ui-scale-probe`'s phone and its two fractional DPRs, `quiz`
+    and `quiz-fit`'s two viewports (a save that never took the quiz), the
+    first-entry story in `story-act1`, `tutorial-rescue` and
+    `tutorial-skip`, `rescue-thanks` and `home-friends` (an account session
+    is read at boot), `zosma-party`'s two players, `dojo-seal`'s two
+    signed-in players (each its own save, account, device key and party),
+    `slow-leader-sheet`'s empty HTTP cache, and `wiki-navigation`, the
+    public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
     `mission-board` into `persistence` and five `move-wheel` boots into three).
+  - **A reload is not a cold context.** A spec whose subject is the front
+    door, or what survives the browser, takes `{ game }`, wipes with
+    `__pmdTestApi.resetSave()` and calls `openApp(game.page)`: that `goto`
+    is a new Angular, RxDB open and Phaser boot over the same IndexedDB,
+    and the fixture's next reset walks home from wherever the test ended,
+    the main menu included.
+    `persistence` (arrange, then reload), `dungeon-run` (main menu → floor)
+    and `hub-cutscene` (the hub entry after a clear) were cold contexts
+    until 2026-10-17 and are one reload each now; `pit-mode` reloads the
+    same way. Arrange AFTER the reload when a write would fire something on
+    the live square (`markCleared` starts the Team Alakazam beat there).
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through
