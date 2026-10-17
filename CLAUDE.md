@@ -215,7 +215,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     zone, arena, NPC line or asset is a unit or table test, not one more
     iteration of an e2e loop. A data table becomes ONE journey plus a table
     check: `native-home-zones` gives one zone the whole journey, sweeps the
-    other nineteen's paintings in two parts, and leaves each zone's picker
+    other nineteen's paintings in parts of five (one plot entry per part,
+    then a ground switch in place per zone), and leaves each zone's picker
     row, saved choice and night grade to unit specs (its header maps them);
     `boss-arena-ambience` enters three boss floors, and every arena is a row
     in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
