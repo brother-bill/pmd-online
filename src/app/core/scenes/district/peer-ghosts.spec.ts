@@ -79,3 +79,48 @@ it('drops a previous visit load even after the same peer re-enters the room', as
     expect(f.layer.size).toBe(1);
     f.layer.reset();
 });
+
+describe('a peer whose sheet does not arrive', () => {
+    // `render` runs every presence tick. A retry there was a fresh CDN
+    // request per tick while the sheet kept failing, and the Stadium's
+    // loader never went idle (stadium-sprite-loading e2e, case 2).
+    it('is not asked for again on the next ticks', async () => {
+        const f = await setup('intended-only');
+        f.loadPokemon.mockResolvedValue(undefined as never);
+        for (let tick = 0; tick < 5; tick++) {
+            f.layer.render([peer]);
+            await Promise.resolve();
+        }
+        expect(f.loadPokemon).toHaveBeenCalledOnce();
+        expect(f.layer.size).toBe(0);
+    });
+
+    it('is asked for again as a new identity, after leaving, and after a reset', async () => {
+        const f = await setup('intended-only');
+        f.loadPokemon.mockResolvedValue(undefined as never);
+        const settle = async (peers: PeerPresence[]) => { f.layer.render(peers); await Promise.resolve(); };
+        await settle([peer]);
+        await settle([{ ...peer, species: 'Raichu' }]);
+        expect(f.loadPokemon).toHaveBeenCalledTimes(2);
+        await settle([]);
+        await settle([peer]);
+        expect(f.loadPokemon).toHaveBeenCalledTimes(3);
+        f.layer.reset();
+        await settle([peer]);
+        expect(f.loadPokemon).toHaveBeenCalledTimes(4);
+    });
+
+    it('is not marked failed when the load arrives after the room stopped wanting it', async () => {
+        const f = await setup('intended-only');
+        f.opts.isActive = () => false;
+        f.layer.render([peer]);
+        f.complete(f.manager);
+        await f.pending;
+        await Promise.resolve();
+        f.opts.isActive = () => true;
+        f.loadPokemon.mockReturnValue(Promise.resolve(f.manager));
+        f.layer.render([peer]);
+        expect(f.loadPokemon).toHaveBeenCalledTimes(2);
+        f.layer.reset();
+    });
+});

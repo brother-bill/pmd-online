@@ -11,10 +11,14 @@
  *     and not at the end on purpose: a job killed at the limit never reaches
  *     `onEnd`, and the annotation still shows on the run.
  *   - `onEnd` writes `e2e-timings.json` (every test's duration, file and
- *     status, plus per-file totals) into the HTML report's folder, so it rides
+ *     status, the page boots it was served as `bootMs`, plus per-file totals) into the HTML report's folder, so it rides
  *     in the playwright-report artifact the workflow already uploads.
  *   - `onEnd` appends the total against the budget, the slowest tests and the
  *     slowest files to `$GITHUB_STEP_SUMMARY` when that is set.
+ *   - Under CI the config's `globalTimeout` (`CI_GLOBAL_TIMEOUT_MINUTES`) stops
+ *     the run before the job limit does, so `onEnd` still runs. Its status is
+ *     then `timedout`: the summary leads with that, and both it and the
+ *     timings file list the tests that never got a result.
  *
  * ORDER MATTERS in playwright.config.ts: this goes AFTER `html`. Reporters'
  * `onEnd` run one at a time in list order, and the HTML reporter empties its
@@ -30,6 +34,7 @@ import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult } fr
 import {
     budgetMinutes,
     budgetWarning,
+    bootMsOf,
     htmlReportFolder,
     isOverBudget,
     rankFiles,
@@ -37,6 +42,7 @@ import {
     summaryMarkdown,
     TIMINGS_FILE,
     type TestTiming,
+    type UnfinishedTest,
 } from './suite-budget-core';
 
 /** setTimeout's ceiling; a budget beyond it would fire at once. */
@@ -52,6 +58,8 @@ export default class SuiteBudgetReporter implements Reporter {
     private beganAt = 0;
     private totalTests = 0;
     private config?: FullConfig;
+    private suite?: Suite;
+    private readonly started = new Set<string>();
     private timer?: ReturnType<typeof setTimeout>;
     private warned = false;
     private readonly timings = new Map<string, TestTiming>();
@@ -61,12 +69,22 @@ export default class SuiteBudgetReporter implements Reporter {
         return false;
     }
 
+    /**
+     * A whole-run timeout during the webServer build still lands here:
+     * Playwright 1.60's InternalReporter calls `onBegin` with an empty root
+     * suite just before `onEnd` when the run never began.
+     */
     onBegin(config: FullConfig, suite: Suite): void {
         this.beganAt = Date.now();
         this.config = config;
+        this.suite = suite;
         this.totalTests = suite.allTests().length;
         this.timer = setTimeout(() => this.warnOnce(), Math.min(this.budgetMs, MAX_TIMER_MS));
         this.timer.unref();
+    }
+
+    onTestBegin(test: TestCase): void {
+        this.started.add(test.id);
     }
 
     onTestEnd(test: TestCase, result: TestResult): void {
@@ -78,6 +96,8 @@ export default class SuiteBudgetReporter implements Reporter {
         };
         entry.status = result.status;
         entry.durationMs += result.duration;
+        const bootMs = bootMsOf(result.annotations ?? []);
+        if (bootMs) entry.bootMs = (entry.bootMs ?? 0) + bootMs;
         this.timings.set(test.id, entry);
     }
 
@@ -92,7 +112,9 @@ export default class SuiteBudgetReporter implements Reporter {
             totalMs,
             setupMs: this.beganAt - this.createdAt,
             status: result.status,
+            globalTimeoutMs: this.config?.globalTimeout ?? 0,
             tests: [...this.timings.values()],
+            notRun: this.notRun(),
         });
 
         const folder = this.reportFolder();
@@ -114,6 +136,17 @@ export default class SuiteBudgetReporter implements Reporter {
             total: this.totalTests,
             slowestFiles: rankFiles([...this.timings.values()]),
         })}\n`);
+    }
+
+    /** The run's tests with no result yet: everything a stopped run left. */
+    private notRun(): UnfinishedTest[] {
+        return (this.suite?.allTests() ?? [])
+            .filter(test => !this.timings.has(test.id))
+            .map(test => ({
+                title: testTitle(test),
+                file: this.relativeFile(test.location.file),
+                started: this.started.has(test.id),
+            }));
     }
 
     private relativeFile(file: string): string {

@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { test, expect } from '../helpers/fixtures';
+import { openApp } from '../helpers/boot';
+import type { Page } from '@playwright/test';
 
 /**
  * Personality quiz e2e (doc 11 §4): fresh profile → Play routes into the
@@ -13,142 +14,366 @@ import { assetsReachable, openApp } from '../helpers/boot';
  * whole suite skips itself when assets are unreachable (e.g. CI without
  * the asset host).
  *
- * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the quiz
- * is what Play routes into on a save that has never completed it, and the
- * shared page is one that always has.
+ * Shared page, on `game.freshSave` (`helpers/fixtures.ts`): the quiz is what
+ * Play routes into on a save that has never completed it, and that is a
+ * wipe and a reload rather than a context of its own. It was a cold boot
+ * until 2026-10-17, and so was `quiz-fit.spec.ts`, once per viewport; that
+ * file's assertions now run here, on the first question.
+ *
+ * ## The answer dock fits its design box (was quiz-fit.spec.ts)
+ *
+ * The report (2026-09-22): "Personality quiz on portrait mobile/iPad: options
+ * overflow the panel." The quiz uses `<app-menu-overlay
+ * dock="above-description">`, whose pair grew UPWARD from `bottom: 24px`
+ * with nothing bounding the top, so on a box too short to hold it the answers
+ * left the top of the design box rather than landing on the question.
+ * Clipped off the top and painted over each other are the same bug with
+ * different debris, which is why `expectDockFits` asserts the same two things
+ * the main-menu guard in `ui-scale-probe.spec.ts` does — zero overlap AND
+ * every panel fully on screen.
+ *
+ * This is DESIGN space (shared/config/ui-scale.config.ts): the box is the
+ * Phaser canvas container divided by `--ui-scale`. A 360x780 browser viewport
+ * gives a 360x202 16:9 container and a 1000x562 design box, against the 1080
+ * the panels are authored for. `ui-scale.config.spec.ts` holds the arithmetic
+ * (the longest shipped question plus four answers needs 534 of those 562
+ * design px); what this adds is that the real flex layout, the real font and
+ * the real i18n strings agree with it. `quiz-dock.spec.ts` holds the DOM the
+ * flex rules need.
+ *
+ * Measured by resizing the page the quiz is already on, which is a real
+ * reflow: the container, `--ui-scale` (a ResizeObserver) and the phone
+ * layout query all follow the viewport live, and `settleAt` waits for the
+ * published scale to describe the container it is measured in.
+ *
+ * The iPad case is TOUCH, emulated in place (`Emulation.
+ * setTouchEmulationEnabled`, the CDP call behind Playwright's `hasTouch`)
+ * rather than in a touch context of its own. Checked 2026-10-17 against the
+ * code before the cold boot was dropped: a touch boot sizes the game from
+ * the viewport's aspect (`PhaserGameComponent.deviceGameWidth`), and an
+ * iPad's 4:3 clamps to 16:9, so it is the same 1920x1080 game in the same
+ * 768x432 container a window gives. What touch changes is WHERE: the
+ * portrait touch layout pins the container to the top and mounts the
+ * virtual deck beneath it, where a window centres it. So the case asserts
+ * that claim each run (same container size, touch query matching, pinned to
+ * the top) before it measures — if it ever stops holding, the case goes
+ * back to a cold `hasTouch` context, not to a relaxed assertion. Not
+ * emulated: `isMobile`. Its layout effect is the meta viewport, and
+ * `index.html`'s is `width=device-width, initial-scale=1`, the same 768px.
+ *
+ * No 1920x1080 case (dropped 2026-10-13). It is the design size, the one box
+ * every panel is authored for, and it is wider AND taller in design px than
+ * the 360x780 phone's 1000x562, which makes every assertion strictly easier.
+ * The desktop quiz below answers through these same options at 1280x720.
  */
 
- 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
+/** `helpers/fixtures.ts`' default, which the rest of the quiz is played at. */
+const DESKTOP = { width: 1280, height: 720 } as const;
+/** The reported phone, and the tightest box in the matrix. */
+const PHONE = { label: '360x780 portrait', width: 360, height: 780 } as const;
+/** The other half of the report. */
+const IPAD = { label: '768x1024 iPad portrait', width: 768, height: 1024 } as const;
 
+const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
+
+interface Box { x: number; y: number; width: number; height: number; right: number; bottom: number }
+
+async function gameContainer(page: Page): Promise<Box> {
+    return page.evaluate(() => {
+        const r = document.querySelector('#game-container')!.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+    });
+}
+
+/**
+ * Resize, then wait until the design box is the one this viewport computes:
+ * a container as wide as the viewport (every case here is width-bound), and
+ * `--ui-box-w/h` x `--ui-scale` equal to it — that is, the ResizeObserver has
+ * published for THIS container, not the previous one.
+ */
+async function settleAt(page: Page, size: { width: number; height: number }): Promise<void> {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await settled(page, size.width);
+}
+
+/**
+ * `settleAt` without the resize — for a re-layout the viewport did not cause
+ * (touch emulation switching on), where a second `setViewportSize` would be
+ * one more emulation call landing on top of the touch one.
+ */
+async function settled(page: Page, width: number): Promise<void> {
+    await page.waitForFunction(expected => {
+        const container = document.querySelector('#game-container')?.getBoundingClientRect();
+        const root = getComputedStyle(document.documentElement);
+        const scale = parseFloat(root.getPropertyValue('--ui-scale'));
+        const boxW = parseFloat(root.getPropertyValue('--ui-box-w'));
+        const boxH = parseFloat(root.getPropertyValue('--ui-box-h'));
+        return !!container && Math.abs(container.width - expected) < 1 &&
+            Math.abs(boxW * scale - container.width) < 1 && Math.abs(boxH * scale - container.height) < 1;
+    }, width);
+}
+
+/** The question and its answers both fit, on screen and apart (quiz-fit). */
+async function expectDockFits(page: Page, label: string): Promise<void> {
+    const measured = await page.evaluate(() => {
+        const rect = (selector: string) => {
+            const el = document.querySelector(`app-personality-quiz-overlay ${selector}`);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+        };
+        return {
+            answers: rect('.menu-overlay-menu'),
+            question: rect('.menu-overlay-description'),
+            region: rect('.menu-region'),
+            viewport: { width: window.innerWidth, height: window.innerHeight },
+        };
+    });
+    const { answers, question, region, viewport } = measured;
+    expect(answers, `${label}: answer panel not rendered`).not.toBeNull();
+    expect(question, `${label}: question panel not rendered`).not.toBeNull();
+
+    // THE assertion, in real screen px: what the player sees, not what
+    // the design box thinks.
+    const overlapX = Math.min(answers!.right, question!.right) - Math.max(answers!.x, question!.x);
+    const overlapY =
+        Math.min(answers!.bottom, question!.bottom) - Math.max(answers!.y, question!.y);
+    const overlapArea = overlapX > 0 && overlapY > 0 ? overlapX * overlapY : 0;
+    expect(
+        overlapArea,
+        `${label}: panels overlap by ${Math.round(overlapArea)} px^2 — ` +
+            `answers ${JSON.stringify(answers)} vs question ${JSON.stringify(question)}`,
+    ).toBe(0);
+
+    // ...and neither leaves the screen. This is the half the absolute
+    // layout failed: the answer stack ran off the TOP.
+    for (const [name, box] of [
+        ['answers', answers!],
+        ['question', question!],
+    ] as const) {
+        expect(box.x, `${label}: ${name} run off the left`).toBeGreaterThanOrEqual(-1);
+        expect(box.y, `${label}: ${name} run off the top`).toBeGreaterThanOrEqual(-1);
+        expect(
+            box.right,
+            `${label}: ${name} run off the right (${Math.round(box.right)} > ${viewport.width})`,
+        ).toBeLessThanOrEqual(viewport.width + 1);
+        expect(
+            box.bottom,
+            `${label}: ${name} run off the bottom (${Math.round(box.bottom)} > ${viewport.height})`,
+        ).toBeLessThanOrEqual(viewport.height + 1);
+    }
+
+    // The answers ride the question's right edge — the
+    // speaker-portrait-over-dialog shape the dock exists to draw.
+    // Asserted because `align-self` is the one thing that survived the
+    // rewrite as a declaration rather than as a positioning rule.
+    expect(answers!.right, label).toBeLessThanOrEqual(question!.right + 1);
+    expect(answers!.bottom, label).toBeLessThanOrEqual(question!.y + 1);
+
+    const options = page.getByRole('option');
+    const count = await options.count();
+    // Every shipped question offers 2-4 answers (locked in
+    // ui-scale.config.spec.ts against the i18n pack itself).
+    expect(count, `${label}: the quiz rendered no answers`).toBeGreaterThanOrEqual(2);
+    expect(count, label).toBeLessThanOrEqual(4);
+
+    // .menu-region can scroll — the safety valve for a box too short
+    // to hold the pair, which a real phone's device-aspect canvas
+    // strip is. At these sizes nothing should need it: every
+    // answer must be inside the scroll region AND a real tap target.
+    expect(region, `${label}: .menu-region not rendered`).not.toBeNull();
+    const problems = await page.evaluate(() => {
+        const scroller = document.querySelector('app-personality-quiz-overlay .menu-region');
+        if (!scroller) return ['.menu-region missing'];
+        const bounds = scroller.getBoundingClientRect();
+        return [...document.querySelectorAll('[role="option"]')].flatMap(el => {
+            const r = el.getBoundingClientRect();
+            const text = (el.textContent ?? '').trim();
+            const found: string[] = [];
+            if (r.top < bounds.top - 1 || r.bottom > bounds.bottom + 1) {
+                found.push(`"${text}" is scrolled out of the answer panel`);
+            }
+            // WCAG 2.2 SC 2.5.8. The row height is design px x
+            // --ui-scale, so on a phone it is the
+            // --lib-game-menu-item-min-height conversion (not the
+            // item padding) that holds this up.
+            if (r.height < 24) {
+                found.push(`"${text}" is ${r.height.toFixed(1)}px tall (SC 2.5.8: 24)`);
+            }
+            return found;
+        });
+    });
+    expect(problems, `${label}: ${problems.join('; ')}`).toEqual([]);
+}
+
+/** The quiz-fit matrix, on the question the quiz opened on. */
+async function expectDockFitsEverywhere(page: Page): Promise<void> {
+    await settleAt(page, PHONE);
+    await expectDockFits(page, PHONE.label);
+
+    // The iPad as a window first: the container touch has to match.
+    await settleAt(page, IPAD);
+    const windowed = await gameContainer(page);
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+        await expect
+            .poll(() => page.evaluate(query => matchMedia(query).matches, TOUCH_QUERY), {
+                message: 'touch emulation did not reach the touch-device query',
+            })
+            .toBe(true);
+        // The portrait touch layout: the container pinned to the top, the
+        // virtual deck beneath it. Its size is the claim the case rests on.
+        await expect.poll(async () => (await gameContainer(page)).y).toBeLessThan(1);
+        await settled(page, IPAD.width);
+        const touched = await gameContainer(page);
+        expect(
+            { width: touched.width, height: touched.height },
+            'a touch iPad no longer gets the container a window does — give it a cold hasTouch context',
+        ).toEqual({ width: windowed.width, height: windowed.height });
+        await expectDockFits(page, `${IPAD.label}, touch`);
+    } finally {
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+        await cdp.detach();
+    }
+    await expect.poll(() => page.evaluate(query => matchMedia(query).matches, TOUCH_QUERY)).toBe(false);
+    await settleAt(page, DESKTOP);
+}
 
 test.describe('personality quiz through the real scenes', () => {
     test('fresh profile takes the quiz, gets a starter, and never sees it again', async ({
-        page,
+        game,
     }) => {
-        await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-
-        // Fresh profile: quiz pending, empty roster
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
-            false,
-        );
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
-
-        // Main menu is a DOM lib-game-menu — Play routes into the quiz (doc 09 §4)
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
-            { timeout: 30_000 },
-        );
-
-        // Answer the questions through the real DOM menu: always pick the
-        // first option. The quiz picks 10 random questions; after the last
-        // answer the scene computes the nature and completes the quiz.
-        const firstOption = page.locator('app-personality-quiz-overlay button').first();
-        const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
-        for (let i = 0; i < 30; i++) {
-            if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
-                break;
-            }
-            // Different questions can have the same first answer ("Yes.").
-            // Wait for the question itself, not the answer label, to advance.
-            const asked = await question.textContent().catch(() => null);
-            await firstOption.click({ timeout: 2000 }).catch(() => undefined);
-            await expect
-                .poll(
-                    async () =>
-                        (await question.textContent().catch(() => null)) !== asked ||
-                        (await page.evaluate(() =>
-                            (window as any).__pmdTestApi.isQuizCompleted(),
-                        )),
-                    { timeout: 5_000 },
-                )
-                .toBeTruthy();
-        }
-        await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
-            timeout: 15_000,
-        });
-
-        // The starter reveal (nature + species, 2 lines) plays first —
-        // advance through it (each click completes typing, then advances)
-        const reveal = page.locator('app-story-text-dialog .story-box');
-        await expect(reveal).toBeVisible({ timeout: 15_000 });
-        for (let i = 0; i < 8; i++) {
-            if ((await reveal.count()) === 0) break;
-            // Each click either finishes the typing or advances the line, so
-            // the state to wait on is the line itself — the box's text, or the
-            // box going away. A fixed 350ms was long enough for neither on a
-            // loaded box and wasted on an idle one.
-            const line = await reveal.textContent().catch(() => null);
-            await reveal.click({ timeout: 1500 }).catch(() => undefined);
-            await expect
-                .poll(
-                    async () =>
-                        (await reveal.count()) === 0 ||
-                        (await reveal.textContent().catch(() => null)) !== line,
-                    { timeout: 5_000 },
-                )
-                .toBeTruthy();
-        }
-
-        // First quiz continues into the one-time partner pick (doc 13 §2),
-        // and the choice is mandatory. That the starter is never offered is
-        // partner-select-dialog.component.spec.ts's: the grid is paged, so
-        // this page could only ever see the first page of cards.
-        const partnerDialog = page.locator('app-partner-select-dialog');
-        await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
-        const starter = (
-            await page.evaluate(() => (window as any).__pmdTestApi.getRoster())
-        ).find((r: { partySlot: number }) => r.partySlot === 0).species as string;
-        await partnerDialog.locator('.card').first().click();
-        await partnerDialog.getByRole('button', { name: /team up/i }).click();
-
-        // The roster write is async — poll until the partner lands.
-        // (NOT waitForFunction with an async predicate: the pending Promise
-        // is itself truthy, so it would return before the write finishes.)
-        await expect(async () => {
-            const count = await page.evaluate(
-                async () => (await (window as any).__pmdTestApi.getRoster()).length,
+        await game.skipWithoutAssets();
+        await game.freshSave(async page => {
+            // Fresh profile: quiz pending, empty roster
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
+                false,
             );
-            expect(count).toBe(2);
-        }).toPass({ timeout: 15_000 });
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.getRoster())).toHaveLength(0);
 
-        // Starter leads the roster; the partner fills the next party slot
-        // (RxDB find order isn't guaranteed — match by slot, not index)
-        const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
-        expect(roster).toHaveLength(2);
-        const leader = roster.find((r: { partySlot: number }) => r.partySlot === 0);
-        const partner = roster.find((r: { partySlot: number }) => r.partySlot > 0);
-        expect(leader.species).toBe(starter);
-        expect(partner).toBeDefined(); // partner is in the party
-        expect(partner.species).not.toBe(leader.species);
-        const profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
-        expect(profile.quizNature.length).toBeGreaterThan(0);
+            // Main menu is a DOM lib-game-menu — Play routes into the quiz (doc 09 §4)
+            await page.getByRole('option', { name: /^play$/i }).click();
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.currentScene() === 'PersonalityQuizScene',
+                { timeout: 30_000 },
+            );
+            await expect(page.locator('app-personality-quiz-overlay lib-game-menu')).toBeVisible({
+                timeout: 30_000,
+            });
 
-        // The first run hands off to the beach, and the cold open's first
-        // subtitle comes up on black
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
-            { timeout: 60_000 },
-        );
-        await expect(page.locator('app-story-text-dialog')).toContainText(/waves/i, {
-            timeout: 30_000,
+            // The first question, at the phone and the iPad, then back here
+            await expectDockFitsEverywhere(page);
+
+            // Answer the questions through the real DOM menu: always pick the
+            // first option. The quiz picks 10 random questions; after the last
+            // answer the scene computes the nature and completes the quiz.
+            const firstOption = page.locator('app-personality-quiz-overlay button').first();
+            const question = page.locator('app-personality-quiz-overlay .menu-overlay-description');
+            for (let i = 0; i < 30; i++) {
+                if (await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())) {
+                    break;
+                }
+                // Different questions can have the same first answer ("Yes.").
+                // Wait for the question itself, not the answer label, to advance.
+                const asked = await question.textContent().catch(() => null);
+                await firstOption.click({ timeout: 2000 }).catch(() => undefined);
+                await expect
+                    .poll(
+                        async () =>
+                            (await question.textContent().catch(() => null)) !== asked ||
+                            (await page.evaluate(() =>
+                                (window as any).__pmdTestApi.isQuizCompleted(),
+                            )),
+                        { timeout: 5_000 },
+                    )
+                    .toBeTruthy();
+            }
+            await page.waitForFunction(() => (window as any).__pmdTestApi.isQuizCompleted(), {
+                timeout: 15_000,
+            });
+
+            // The starter reveal (nature + species, 2 lines) plays first —
+            // advance through it (each click completes typing, then advances)
+            const reveal = page.locator('app-story-text-dialog .story-box');
+            await expect(reveal).toBeVisible({ timeout: 15_000 });
+            for (let i = 0; i < 8; i++) {
+                if ((await reveal.count()) === 0) break;
+                // Each click either finishes the typing or advances the line, so
+                // the state to wait on is the line itself — the box's text, or the
+                // box going away. A fixed 350ms was long enough for neither on a
+                // loaded box and wasted on an idle one.
+                const line = await reveal.textContent().catch(() => null);
+                await reveal.click({ timeout: 1500 }).catch(() => undefined);
+                await expect
+                    .poll(
+                        async () =>
+                            (await reveal.count()) === 0 ||
+                            (await reveal.textContent().catch(() => null)) !== line,
+                        { timeout: 5_000 },
+                    )
+                    .toBeTruthy();
+            }
+
+            // First quiz continues into the one-time partner pick (doc 13 §2),
+            // and the choice is mandatory. That the starter is never offered is
+            // partner-select-dialog.component.spec.ts's: the grid is paged, so
+            // this page could only ever see the first page of cards.
+            const partnerDialog = page.locator('app-partner-select-dialog');
+            await expect(partnerDialog).toBeVisible({ timeout: 15_000 });
+            const starter = (
+                await page.evaluate(() => (window as any).__pmdTestApi.getRoster())
+            ).find((r: { partySlot: number }) => r.partySlot === 0).species as string;
+            await partnerDialog.locator('.card').first().click();
+            await partnerDialog.getByRole('button', { name: /team up/i }).click();
+
+            // The roster write is async — poll until the partner lands.
+            // (NOT waitForFunction with an async predicate: the pending Promise
+            // is itself truthy, so it would return before the write finishes.)
+            await expect(async () => {
+                const count = await page.evaluate(
+                    async () => (await (window as any).__pmdTestApi.getRoster()).length,
+                );
+                expect(count).toBe(2);
+            }).toPass({ timeout: 15_000 });
+
+            // Starter leads the roster; the partner fills the next party slot
+            // (RxDB find order isn't guaranteed — match by slot, not index)
+            const roster = await page.evaluate(() => (window as any).__pmdTestApi.getRoster());
+            expect(roster).toHaveLength(2);
+            const leader = roster.find((r: { partySlot: number }) => r.partySlot === 0);
+            const partner = roster.find((r: { partySlot: number }) => r.partySlot > 0);
+            expect(leader.species).toBe(starter);
+            expect(partner).toBeDefined(); // partner is in the party
+            expect(partner.species).not.toBe(leader.species);
+            const profile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+            expect(profile.quizNature.length).toBeGreaterThan(0);
+
+            // The first run hands off to the beach, and the cold open's first
+            // subtitle comes up on black
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                { timeout: 60_000 },
+            );
+            await expect(page.locator('app-story-text-dialog')).toContainText(/waves/i, {
+                timeout: 30_000,
+            });
+
+            // Reload: quizCompletedAt persists, so Play skips the quiz entirely —
+            // and lands on the beach again, because the cold open is still owed
+            await openApp(page);
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
+                true,
+            );
+            await page.getByRole('option', { name: /^play$/i }).click();
+            await page.waitForFunction(
+                () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+                { timeout: 60_000 },
+            );
+            await expect(page.locator('app-personality-quiz-overlay')).toHaveCount(0);
         });
-
-        // Reload: quizCompletedAt persists, so Play skips the quiz entirely —
-        // and lands on the beach again, because the cold open is still owed
-        await openApp(page);
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.isQuizCompleted())).toBe(
-            true,
-        );
-        await page.getByRole('option', { name: /^play$/i }).click();
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
-            { timeout: 60_000 },
-        );
-        await expect(page.locator('app-personality-quiz-overlay')).toHaveCount(0);
     });
 });

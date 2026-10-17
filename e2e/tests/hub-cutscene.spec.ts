@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { assetsReachable, openApp } from '../helpers/boot';
+import { test, expect } from '../helpers/fixtures';
+import { openApp } from '../helpers/boot';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -8,11 +8,13 @@ import type { Locator, Page } from '@playwright/test';
  * mysterious lines through the portrait dialog, and vanish. Driven through
  * the real hub scene; asserts the story flag persists so it never replays.
  *
- * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): the beat
- * fires on hub ENTRY, so the entry has to be the one under test.
+ * ONE RELOAD of the shared page: the beat fires on hub ENTRY, so the entry
+ * has to be the one under test, and a reload followed by Play is that entry.
+ * The clear is recorded on the main menu AFTER the reload, never on the
+ * square the fixture left standing — `markCleared` on a live square fires
+ * the beat right there (see `pit-mode.spec.ts`), before the entry this
+ * spec is about.
  */
-
-
 
 /**
  * Advance a story box by a line, and wait for the LINE rather than the clock.
@@ -38,9 +40,14 @@ async function advanceLine(page: Page, box: Locator, press: () => Promise<void>)
 }
 
 test.describe('team alakazam hub cutscene', () => {
-    test('plays once after the first clear and sets its story flag', async ({ page }) => {
+    test('plays once after the first clear and sets its story flag', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+
+        // Back to the main menu with a fresh install's save. Wiped BEFORE
+        // the reload, so nothing the fixture's square holds survives into it.
+        await page.evaluate(() => (window as any).__pmdTestApi.resetSave());
         await openApp(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
 
         // Arrange: quiz done, tiny-woods already cleared
         await page.evaluate(() => (window as any).__pmdTestApi.completeQuiz('Docile', 'Charmander'));

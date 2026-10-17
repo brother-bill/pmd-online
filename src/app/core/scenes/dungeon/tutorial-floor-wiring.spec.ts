@@ -162,7 +162,7 @@ describe('DungeonScene scripted tutorial floor', () => {
     });
 
     it('a due tip holds input as the player phase begins, before the prompt opens', async () => {
-        // e2e tutorial-skip.spec.ts:371. The coach used to decide on the
+        // e2e tutorial-skip.spec.ts:376. The coach used to decide on the
         // first frame update AFTER the prompt opened. A probe (or a player)
         // that read the prompt as free in between pressed into a tip that
         // had not opened yet, and every press of that turn was swallowed.

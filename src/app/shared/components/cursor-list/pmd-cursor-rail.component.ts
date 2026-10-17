@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -5,7 +6,6 @@ import {
     effect,
     inject,
     input,
-    signal,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
@@ -31,9 +31,17 @@ let railSeq = 0;
  *   `aria-posinset`/`aria-setsize` on the rows (1.3.1), and the counter's
  *   information is repeated for AT by the `sr-only` description the list
  *   points at with `aria-describedby`.
- * - The live region speaks on PAGE CHANGE ONLY. Announcing every cursor
- *   move would be a torrent on top of the position the row already
+ * - The page announcement speaks on PAGE CHANGE ONLY. Announcing every
+ *   cursor move would be a torrent on top of the position the row already
  *   announces.
+ * - It goes through the CDK's `LiveAnnouncer` (polite), not a live region of
+ *   the rail's own. A rail sits inside a dialog that has its own
+ *   `role="status"` notice, and two status regions in one modal is two
+ *   things for AT to arbitrate between (and a strict-mode failure for any
+ *   locator asking for THE status, home-friends e2e). The CDK's region is
+ *   one per document, and the CDK keeps it audible while a modal is open:
+ *   the dialog's aria-hiding of the page skips `aria-live` siblings, and an
+ *   `aria-modal` container is given `aria-owns` on it.
  * - The LT/RT (PgUp/PgDn) cue either side is `aria-hidden` for the same
  *   reason; its sentence rides on the end of the description instead.
  *
@@ -103,7 +111,6 @@ let railSeq = 0;
             }
         </div>
         <span class="sr-only" [id]="descriptionId">{{ description() }}</span>
-        <span class="sr-only" role="status" aria-live="polite">{{ announcement() }}</span>
     `,
     styles: [
         `
@@ -237,6 +244,7 @@ export class PmdCursorRailComponent {
     );
 
     private readonly trans = inject(TranslationService);
+    private readonly announcer = inject(LiveAnnouncer);
 
     protected readonly descriptionId = `pmd-cursor-rail-${railSeq++}`;
 
@@ -258,9 +266,6 @@ export class PmdCursorRailComponent {
             hint: this.cue()?.hint ?? '',
         }),
     );
-
-    /** Written only when the page number actually changes (see docblock). */
-    protected readonly announcement = signal('');
 
     /** -1 until the first effect run, which establishes the page silently. */
     private lastPage = -1;
@@ -287,7 +292,8 @@ export class PmdCursorRailComponent {
             }
             if (page === this.lastPage) return;
             this.lastPage = page;
-            this.announcement.set(this.t('list_nav.page_announce', { page: page + 1, pages }));
+            // Spoken only when the page number actually changes (see docblock).
+            void this.announcer.announce(this.t('list_nav.page_announce', { page: page + 1, pages }), 'polite');
         });
     }
 

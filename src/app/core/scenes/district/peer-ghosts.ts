@@ -163,6 +163,16 @@ export class PeerGhostLayer {
     private readonly loading = new Map<string, string>();
     /** Newest presence row per peer, used to reject a late old-species atlas. */
     private readonly wanted = new Map<string, PeerPresence>();
+    /**
+     * Identity whose sheet did not arrive, per peer. Not asked for again
+     * while that peer stays in the room as that identity: `render` runs every
+     * presence tick, and a retry there was a fresh CDN request per tick for
+     * as long as the sheet kept failing (and a scene loader that never went
+     * idle). A new leader or coat, leaving and coming back, or re-entering
+     * the room asks again — the room's own rule for its cast and avatar,
+     * "one body short this visit".
+     */
+    private readonly failed = new Map<string, string>();
     /** A re-entered room must never adopt a previous visit's pending load. */
     private generation = 0;
 
@@ -231,6 +241,9 @@ export class PeerGhostLayer {
         for (const peerId of this.wanted.keys()) {
             if (!present.has(peerId)) this.wanted.delete(peerId);
         }
+        for (const peerId of this.failed.keys()) {
+            if (!present.has(peerId)) this.failed.delete(peerId);
+        }
         for (const [peerId, ghost] of this.ghosts) {
             if (present.has(peerId)) continue;
             this.destroyGhost(peerId, ghost);
@@ -253,6 +266,7 @@ export class PeerGhostLayer {
                 // the Squirtle request it superseded. Both CDN loads may
                 // finish, but only the identity still wanted may mount.
                 if (this.loading.get(peer.peerId) === identity) continue;
+                if (this.failed.get(peer.peerId) === identity) continue;
                 this.loading.set(peer.peerId, identity);
                 void this.spawn(peer);
                 continue;
@@ -316,6 +330,9 @@ export class PeerGhostLayer {
         const { peerId, species } = peer;
         const identity = peerSpriteIdentity(peer, 'town');
         const generation = this.generation;
+        // Only a sheet that did not arrive (or a body that would not build)
+        // is a failure; a load the room no longer wants is not.
+        let failed = true;
         try {
             const spriteInfo = getPMDSpriteInfo(species);
             // A ghost WALKS (`render` plays it), so unlike a district's station
@@ -330,6 +347,7 @@ export class PeerGhostLayer {
             // this manager's scoped atlas claim before it can mount the old body.
             const latest = this.wanted.get(peerId);
             if (!manager) return;
+            failed = false;
             if (
                 generation !== this.generation ||
                 !latest ||
@@ -377,9 +395,14 @@ export class PeerGhostLayer {
             });
         } catch {
             /* a ghost sprite is flavor — the party sidebar still shows them */
+            failed = true;
         } finally {
             if (generation === this.generation && this.loading.get(peerId) === identity) {
                 this.loading.delete(peerId);
+                const latest = this.wanted.get(peerId);
+                if (failed && latest && peerSpriteIdentity(latest, 'town') === identity) {
+                    this.failed.set(peerId, identity);
+                }
             }
         }
     }
@@ -407,5 +430,6 @@ export class PeerGhostLayer {
         this.destroyAll();
         this.loading.clear();
         this.wanted.clear();
+        this.failed.clear();
     }
 }

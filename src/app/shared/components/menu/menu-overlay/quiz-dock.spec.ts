@@ -36,7 +36,8 @@ import { enNode } from '../../../../../testing/en-pack';
  *   answers, so every option the controller pushes has to reach the DOM.
  * - `ui-scale.config.spec.ts`: the arithmetic — the longest shipped question
  *   plus its answers against the design box each target device computes.
- * - `e2e/tests/quiz-fit.spec.ts`: the same claim through real layout.
+ * - `e2e/tests/quiz.spec.ts` (`expectDockFits`, once quiz-fit.spec.ts): the same
+ *   claim through real layout.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so

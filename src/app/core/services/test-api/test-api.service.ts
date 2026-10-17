@@ -2446,7 +2446,9 @@ export class TestApiService {
              * Pick the ground without the deed and without the counter — the
              * picker's own write, which is what a spec about ARRIVING on a
              * camp should be skipping. Takes effect on the next entry to the
-             * plot, exactly as a pick made at Wares does.
+             * plot, exactly as a pick made at Wares does. Made ON the plot,
+             * the yard watcher restages the scene on the new ground in place
+             * (`PlotScene.restageForTerrain`), which the zone sweep relies on.
              */
             pickTerrain: (id: string) => this.terrains.choose(sanitizeTerrainId(id)),
 
