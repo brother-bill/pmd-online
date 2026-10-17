@@ -153,7 +153,12 @@ All from `apps/pmd-online/`.
   `src/app/core/scenes/zone`, `src/app/shared/components`,
   `src/app/features`, `src/testing` + `src/app/i18n-keys.spec.ts` (3,226):
   all green.
-- No e2e added.
+- `pnpm run lint`: green.
+- `pnpm run typecheck`: green with `NODE_OPTIONS=--max-old-space-size=4096`.
+- Full `pnpm run test` (once, at the end): 1,003 files, 16,929 tests, all
+  green.
+- No e2e added. `native-home-zones.spec.ts`'s sweep still lists the twenty
+  core zones only.
 
 ## Captures
 
