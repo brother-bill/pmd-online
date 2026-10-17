@@ -10,9 +10,10 @@ import type { HomeZoneBatch } from './home-zone-row';
  * and cloud edges solid (`docs/handoffs/home-zones-fire-heights.md`).
  *
  * None of them has water: Crater's vent and pools and the Volcanic Pit's sea
- * are lava, and lava is not a pond. The three still pending are the owner's
- * call: on the painted ground alone, none fits the house, its tier-one yard
- * and the three friend-plot signs together (the handoff has the numbers).
+ * are lava, and lava is not a pond. The three excluded are the owner's call
+ * (2026-10-17): on the painted ground alone, none fits the house, its
+ * tier-one yard and the three friend-plot signs together (the handoff has the
+ * numbers).
  */
 export const FIRE_HEIGHTS = {
     offered: [
