@@ -2896,7 +2896,8 @@
                 "brobot": "From brobot",
                 "unfiled": "Unfiled",
                 "pond": "Pond catch",
-                "vault": "From the Trade Post"
+                "vault": "From the Trade Post",
+                "gift": "Staff gift"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",

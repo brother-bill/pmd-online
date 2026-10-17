@@ -2011,7 +2011,8 @@
                 "brobot": "De brobot",
                 "unfiled": "Sin clasificar",
                 "pond": "Pesca del estanque",
-                "vault": "Del Trade Post"
+                "vault": "Del Trade Post",
+                "gift": "Regalo del staff"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
