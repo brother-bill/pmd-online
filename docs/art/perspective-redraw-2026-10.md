@@ -498,3 +498,24 @@ kind is today's.
 | `yarn_cushion` | floor-decal | 16×14 on 1×1 | floor-decal: flat in both projections, not captured |
 | `patchwork_quilt_bed` | turnaround | 32×22 on 2×1 | reads |
 | `cloth_banner` | wall-decal | 16×18 on 1×1 | wall-decal: flat in both projections, not captured |
+
+## 2026-10-16: two held pieces accepted (operator)
+
+Owner: "keep trying". No new generations were spent.
+
+- **`dining_table`** → `Dining_Table_V2.None`, a box (`boxTop: 10`, rotations 4).
+  Every candidate let the runner hang over the front and filled under 90% of the
+  width. Candidate 00 was hand-edited
+  (`candidates/Dining_Table_V2.None/00-edited.png`): the runner now ends on the top
+  under a darker hem, the apron behind it is repainted from plain wood on each
+  side, and five plain-wood columns are duplicated so the table fills 44 of 48 px.
+  `scoreFrontCandidate` passes with no findings: fill 0.92, base 0.91, cut 10,
+  stretch 1.6. `audit:furniture-projection` measures the same cut.
+- **`winter_present`** → `Winter_Present_Front.None`, a **card**. Candidate 00 is
+  front-on; as a box its only cut was the base line, which flattened the bow. As
+  a card it passes the scorer (fill 0.96) and stands upright at every pitch.
+- Stage, Plan and both peeks for each are in `acceptance/after/`. They are
+  captured on an e2e build against the live CDN, with the objects manifest at
+  403 entries (the live 401 plus these two; nothing else touched).
+- Still held: `aquarium`, `trophy_shelf`, `desk_study`. They read acceptably as
+  they are (they were riders in the batch).
