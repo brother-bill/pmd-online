@@ -18,6 +18,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { TUTORIAL_FLOOR, tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
 import type { TutorialFloorPlan } from '../../../shared/lib/dungeon/tutorial/tutorial-floor';
+import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
+import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 // Exercise scene branches with real generation/state/coach; Phaser rendering
 // and CDN sprite loading are the seams replaced by these stand-ins.
@@ -156,6 +159,50 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(owned.dialogService.open.mock.calls.map(args => args[1].data.lines)).toEqual([
             [{ key: TUTORIAL_TIPS.turns }], [{ key: TUTORIAL_TIPS.oran }],
         ]);
+    });
+
+    it('a due tip holds input as the player phase begins, before the prompt opens', async () => {
+        // e2e tutorial-skip.spec.ts:371. The coach used to decide on the
+        // first frame update AFTER the prompt opened. A probe (or a player)
+        // that read the prompt as free in between pressed into a tip that
+        // had not opened yet, and every press of that turn was swallowed.
+        const { scene, nextTurn, setPhase } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const crashReports = fakeCrashReports();
+        Object.assign(scene, { crashReports });
+        setPhase('world');
+        let rounds = 0;
+        const store = {
+            dungeonActive: () => rounds < 1,
+            turnNumber: () => (scene as unknown as { dungeonTurnStore: { turnNumber(): number } }).dungeonTurnStore.turnNumber(),
+            advanceTurn: () => { rounds++; nextTurn(); },
+            setPhase, belly: () => 100, depleteBelly: vi.fn(), currentWeather: () => null,
+            tickWeather: vi.fn(() => null), inventory: () => [], setMaxBelly: vi.fn(),
+            markExplored: vi.fn(), setMinimapPois: vi.fn(), syncEntities: vi.fn(), addMessage: vi.fn(),
+        };
+        /** What a keypress (and the e2e's `readStory` probe) meets the moment the prompt opens. */
+        const atPrompt: { captured: unknown; tips: string[] }[] = [];
+        const leader = {
+            id: 'player', speciesName: 'Charmander', pokemonId: '0004', position: { x: 1, y: 1 },
+            direction: 'down' as const, stats: createEntityStats('Charmander', 5), moves: ['Scratch'],
+            isPlayer: true, isAlly: false, statuses: [], setConfusionRedirect: vi.fn(),
+            waitForAction: () => {
+                atPrompt.push({ captured: call(scene, 'isDungeonInputCaptured'), tips: [...scene.tutorialState().firedTips] });
+                return Promise.resolve({ type: 'wait' as const });
+            },
+            executeAction: () => Promise.resolve(), tickIdleWait: () => false, lockInput: vi.fn(),
+        };
+        const engine = new TurnEngine(store as never, new EntityGrid(), { getTileAt: () => null } as never, leader as never, {
+            getStairLocations: () => [], getItemLocations: () => [], getTrapLocations: () => [],
+        } as never);
+        vi.spyOn(engine as unknown as { yieldFrame(): Promise<void> }, 'yieldFrame').mockResolvedValue();
+        vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs').mockResolvedValue();
+        // As initTurnSystem binds it. No frame update runs here, as none
+        // has yet in the browser when the prompt opens.
+        engine.onPlayerPhase = () => call(scene, 'pollTutorialMoments');
+        await engine.run();
+        expect(atPrompt).toEqual([{ captured: true, tips: ['turns'] }]);
+        expect(crashReports.reported).toEqual([]);
     });
 
     it('advances tutorial stairs through the ordinary rebuild instead of the boss or exit', async () => {
