@@ -151,8 +151,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 8 files do, counted 2026-10-17: `move-wheel`'s
-    viewports, `ui-scale-probe`'s phone and its two fractional DPRs,
+    `COLD BOOT` — 7 files do, counted 2026-10-17: `ui-scale-probe`'s
+    phone and its two fractional DPRs,
     `rescue-thanks` and `home-friends` (an account session is read at
     boot), `zosma-party`'s two players, `dojo-seal`'s two signed-in players
     (each its own save, account, device key and party),
@@ -160,7 +160,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
-    `mission-board` into `persistence` and five `move-wheel` boots into three).
+    `mission-board` into `persistence` and five `move-wheel` boots into three;
+    2026-10-17 put its size probe on the shared page, setting the UI size
+    live, and its phone into `ui-scale-probe`'s).
   - **A reload is not a cold context.** A spec whose subject is the front
     door, or what survives the browser, takes `{ game }`, wipes with
     `__pmdTestApi.resetSave()` and calls `openApp(game.page)`: that `goto`
@@ -291,9 +293,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
-  escape hatch is `test.slow()` (×3) with a comment naming why, and nine
-  tests have it (counted 2026-10-16): `dojo-seal`, `garden-breeding` (both),
-  `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
+  escape hatch is `test.slow()` (×3) with a comment naming why, and eight
+  tests have it (counted 2026-10-17): `dojo-seal`, `garden-breeding` (both),
+  `restaurant`, `secondary-terrain`,
   `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
   Each boots more than once (`dojo-seal` boots two players, pairs them and
   enters the arena on both), waits on a day roll, reads a whole story scene

@@ -1,7 +1,8 @@
-import { test, expect } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
-import { assetsReachable, bootToHub, enterDungeon } from '../helpers/boot';
-import { nextFrame } from '../helpers/walk';
+import type { Page } from '@playwright/test';
+import { computeUiScaleVars } from '@pmd-app/shared/config/ui-scale.config';
+import { enterDungeon } from '../helpers/boot';
+import { expect, test } from '../helpers/fixtures';
+import { overlaps } from '../helpers/move-wheel';
 
 /**
  * Move wheel layout guard (hold Q).
@@ -12,17 +13,24 @@ import { nextFrame } from '../helpers/walk';
  * until it collided with its neighbours — inside a wheel whose radius was
  * smaller than the boxes it held.
  *
- * COLD BOOT (opts out of the shared page in `helpers/fixtures.ts`): it opens
- * its own contexts at phone and desktop sizes, and the wheel is measured
- * against the magnification the app resolved on load.
+ * One test, on the shared page (`{ game }`), with one dungeon entry. It was
+ * two tests and three cold boots, each followed by a dungeon entry: the size
+ * probe booted once per UI-size preference, stored in localStorage before the
+ * page loaded, and a 390x844 touch phone booted a third time. Neither needed
+ * the boot:
  *
- * Two tests, three boots. There were five tests and six boots, each one a
- * cold page AND a dungeon entry: a desktop compass test whose every
- * assertion (four spokes, no pair overlapping, up above down and left of
- * right) the size probe makes at both magnifications, and two phone layout
- * and touch tests that booted the same 390x844 phone three times. The phone
- * now boots once, as a phone really is — touch — and that one test measures
- * the layout, cancels, and casts.
+ * - **The preference is live.** The Settings slider sets it at runtime,
+ *   `BaseUiOverlayComponent` republishes `--ui-magnification` on the signal,
+ *   and every length in the wheel is CSS off that one property. So the probe
+ *   sets each value through `__pmdTestApi.uiScale`, as the slider does,
+ *   reopens the wheel and measures — and the 2x/1x ratio below is what fails
+ *   if the wheel ever stops following a live change. The setting is
+ *   persisted to localStorage, which `resetGame` does not clear, so the test
+ *   puts back the value it found.
+ * - **The phone** checks (layout, a tap outside cancels, a tapped spoke
+ *   casts) run in `ui-scale-probe.spec.ts`'s portrait phone, which is
+ *   already a 390x844 touch context standing on a dungeon floor —
+ *   `phoneMoveWheel` in `helpers/move-wheel.ts`.
  */
 
 /**
@@ -46,26 +54,6 @@ async function openWheel(page: Page): Promise<void> {
     }).toPass({ timeout: 45_000 });
 }
 
-
-/** Rendered rects of the four spokes, in real screen pixels. */
-async function spokeRects(page: Page) {
-    return page.evaluate(() =>
-        [...document.querySelectorAll('.wheel .spoke')].map(el => {
-            const r = el.getBoundingClientRect();
-            const dir = [...el.classList].find(c =>
-                ['up', 'right', 'down', 'left'].includes(c),
-            );
-            return { dir, x: r.x, y: r.y, w: r.width, h: r.height };
-        }),
-    );
-}
-
-function overlaps(
-    a: { x: number; y: number; w: number; h: number },
-    b: { x: number; y: number; w: number; h: number },
-): boolean {
-    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
 
 /**
  * The size probe: the wheel fills the game screen and its text is magnified
@@ -97,7 +85,7 @@ function overlaps(
  * top of the preference range (WCAG 2.2 SC 1.4.4's 200%) — the size at which
  * "it fills the screen" and "nothing is clipped off it" are hardest to hold
  * at once. The bottom of the range is the legibility floor and is measured by
- * the phone test below, which runs at it.
+ * the phone check in `ui-scale-probe.spec.ts`, which runs at it.
  *
  * This is also the desktop compass guard — the reported bug was spokes
  * overlapping — so the overlap and arrangement checks below run at both
@@ -133,77 +121,104 @@ interface WheelMeasurement {
     spokes: (Rect & { dir?: string })[];
 }
 
-/**
- * One full pass at `scalePref`: boot with the preference already stored (so
- * the model publishes from it on the first measurement), enter a dungeon,
- * hold the wheel open and measure it. Null means the asset CDN is
- * unreachable and the caller should skip.
- */
-async function measureWheel(
-    browser: Browser,
-    scalePref: number,
-): Promise<WheelMeasurement | null> {
-    const context = await browser.newContext({ viewport: PROBE_VIEWPORT });
-    try {
-        const page = await context.newPage();
-        // UiSettingsService's own storage shape (versioned, clamped on read).
-        await page.addInitScript(
-            pref => localStorage.setItem('pmd:ui-settings', JSON.stringify({ v: 1, scale: pref })),
-            scalePref,
-        );
-        await bootToHub(page);
-        if (!(await assetsReachable(page))) return null;
-        await enterDungeon(page);
-        await openWheel(page);
+/** The stored preference, and `--ui-magnification` as published on `:root`. */
+const READ_MAGNIFICATION = () => {
+    // The container BaseUiOverlayComponent's ResizeObserver measures.
+    const r = document.querySelector('app-ui-overlay')?.getBoundingClientRect();
+    return {
+        container: { width: r?.width ?? 0, height: r?.height ?? 0 },
+        pref: (window as any).__pmdTestApi.uiScale() as number,
+        published: Number.parseFloat(
+            getComputedStyle(document.documentElement).getPropertyValue('--ui-magnification'),
+        ),
+    };
+};
 
-        const measurement = await page.evaluate(() => {
-            const rect = (el: Element | null): Rect => {
-                const r = el?.getBoundingClientRect();
-                return { x: r?.x ?? 0, y: r?.y ?? 0, w: r?.width ?? 0, h: r?.height ?? 0 };
-            };
-            const fontPx = (selector: string): number => {
-                const el = document.querySelector(selector);
-                return el ? Number.parseFloat(getComputedStyle(el).fontSize) : 0;
-            };
-            return {
-                magnification: Number.parseFloat(
-                    getComputedStyle(document.documentElement).getPropertyValue(
-                        '--ui-magnification',
-                    ),
+/**
+ * One pass at `scalePref`, on a page already standing on a floor: let go of
+ * the wheel, set the preference LIVE, wait for the page to publish the model
+ * for it, reopen the wheel and measure it.
+ */
+async function measureWheel(page: Page, scalePref: number): Promise<WheelMeasurement> {
+    await page.keyboard.up('q');
+    await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
+
+    const stored = await page.evaluate(
+        pref => (window as any).__pmdTestApi.uiScale(pref) as number,
+        scalePref,
+    );
+    expect(stored, `the ${scalePref}x preference was not stored as itself`).toBe(scalePref);
+    await expect
+        .poll(
+            async () => {
+                const read = await page.evaluate(READ_MAGNIFICATION);
+                if (read.pref !== scalePref) return `preference reads ${read.pref}`;
+                if (!read.container.width) return 'no overlay container';
+                const model = Number.parseFloat(
+                    computeUiScaleVars(read.container.width, read.container.height, scalePref)[
+                        '--ui-magnification'
+                    ],
+                );
+                return Math.abs(read.published - model) / model <= 0.005
+                    ? 'published'
+                    : `--ui-magnification ${read.published}, model ${model}`;
+            },
+            {
+                message: `the page never republished the model for the ${scalePref}x preference`,
+                timeout: 10_000,
+            },
+        )
+        .toBe('published');
+
+    await openWheel(page);
+    return page.evaluate(() => {
+        const rect = (el: Element | null): Rect => {
+            const r = el?.getBoundingClientRect();
+            return { x: r?.x ?? 0, y: r?.y ?? 0, w: r?.width ?? 0, h: r?.height ?? 0 };
+        };
+        const fontPx = (selector: string): number => {
+            const el = document.querySelector(selector);
+            return el ? Number.parseFloat(getComputedStyle(el).fontSize) : 0;
+        };
+        return {
+            magnification: Number.parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue(
+                    '--ui-magnification',
                 ),
-                wheel: rect(document.querySelector('.wheel')),
-                canvas: rect(document.querySelector('#game-container canvas')),
-                moveFontPx: fontPx('.wheel .spoke .move'),
-                keyFontPx: fontPx('.wheel .spoke .key'),
-                ppFontPx: fontPx('.wheel .spoke .pp'),
-                hintFontPx: fontPx('.wheel .hint'),
-                spokes: [...document.querySelectorAll('.wheel .spoke')].map(el => ({
-                    ...rect(el),
-                    dir: [...el.classList].find(c =>
-                        ['up', 'right', 'down', 'left'].includes(c),
-                    ),
-                })),
-            };
-        });
-        await page.keyboard.up('q');
-        return measurement;
-    } finally {
-        await context.close();
-    }
+            ),
+            wheel: rect(document.querySelector('.wheel')),
+            canvas: rect(document.querySelector('#game-container canvas')),
+            moveFontPx: fontPx('.wheel .spoke .move'),
+            keyFontPx: fontPx('.wheel .spoke .key'),
+            ppFontPx: fontPx('.wheel .spoke .pp'),
+            hintFontPx: fontPx('.wheel .hint'),
+            spokes: [...document.querySelectorAll('.wheel .spoke')].map(el => ({
+                ...rect(el),
+                dir: [...el.classList].find(c =>
+                    ['up', 'right', 'down', 'left'].includes(c),
+                ),
+            })),
+        };
+    });
 }
 
 test.describe('move wheel size', () => {
-    test('fills the game screen and magnifies its text with the setting', async ({ browser }) => {
-        // Over the 90s default, and structurally so: `measureWheel` opens a
-        // fresh context per magnification preference, so this test boots the
-        // app once for every entry in PROBE_PREFS.
-        test.slow();
+    test('fills the game screen and magnifies its text with the setting', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        // The fixture puts the shared page's own size back for the next test.
+        await page.setViewportSize(PROBE_VIEWPORT);
+        await enterDungeon(page);
 
+        const found = await page.evaluate(() => (window as any).__pmdTestApi.uiScale() as number);
         const passes: Record<number, WheelMeasurement> = {};
-        for (const pref of PROBE_PREFS) {
-            const measured = await measureWheel(browser, pref);
-            test.skip(measured === null, 'game asset CDN unreachable here');
-            passes[pref] = measured!;
+        try {
+            for (const pref of PROBE_PREFS) passes[pref] = await measureWheel(page, pref);
+        } finally {
+            // Persisted, and `resetGame` leaves localStorage alone: the next
+            // test on this page must not inherit a 2x interface.
+            await page.keyboard.up('q').catch(() => undefined);
+            await page.evaluate(pref => (window as any).__pmdTestApi.uiScale(pref), found);
         }
 
         console.log(
@@ -294,152 +309,5 @@ test.describe('move wheel size', () => {
             ).toBeGreaterThan(1.9);
             expect(ratio).toBeLessThan(2.1);
         }
-    });
-});
-
-/**
- * The leader's move slots arrive with the first entity sync, a tick or two
- * after `dungeonActive` flips. Reading PP before then yields undefined.
- */
-async function waitForMoveSlots(page: Page): Promise<number> {
-    await page.waitForFunction(
-        () =>
-            ((window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]?.currentPp ??
-                0) > 0,
-        { timeout: 30_000 },
-    );
-    return page.evaluate(
-        () => (window as any).__pmdTestApi.dungeonState().player.moveSlots[0].currentPp as number,
-    );
-}
-
-/**
- * Open the wheel by TAPPING the L pill, retrying the whole gesture.
- * tryOpen() declines outside the player phase and says nothing, so under
- * parallel load the tap can land on an enemy turn and simply do nothing.
- */
-async function tapOpenWheel(page: Page): Promise<void> {
-    const lPill = page
-        .locator('app-touch-controls .shoulder-l, app-touch-controls .pill.shoulder-l')
-        .first();
-    await expect(async () => {
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            { timeout: 5_000 },
-        );
-        await lPill.tap();
-        await expect(page.locator('.wheel')).toBeVisible({ timeout: 1_500 });
-    }).toPass({ timeout: 45_000 });
-}
-
-/**
- * The wheel on a phone: it fills the screen, a tap outside it cancels, and a
- * tapped spoke casts.
- *
- * On a phone the wheel used to be unusable: it only closed on a direction
- * from the stick or d-pad, so casting meant holding one finger on the L/R
- * pill while a second worked the stick. The wheel now latches open on touch
- * and each spoke is a direct tap target — one finger, on the move you want.
- *
- * One boot for all three, in that order: the cancel spends no turn, so the
- * same player phase takes the cast. This was three cold tests (a keyboard
- * layout pass at this size, then cast and cancel as touch), and the layout
- * is the same CSS whichever input opened it.
- */
-test.describe('move wheel on a phone', () => {
-    test.use({ hasTouch: true, isMobile: true });
-
-    test('fills the screen and stays on it, a tap outside cancels, and a tapped spoke casts', async ({
-        page,
-    }) => {
-        await page.setViewportSize({ width: 390, height: 844 });
-        await bootToHub(page);
-        test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-        await enterDungeon(page);
-
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.dungeonState().phase === 'player',
-            { timeout: 20_000 },
-        );
-        const ppBefore = await waitForMoveSlots(page);
-
-        // Tap (not hold) the L pill — on touch this LATCHES the wheel open.
-        await tapOpenWheel(page);
-
-        // It must stay open after the finger lifts — that is the latch. The
-        // thing to let happen is the POINTERUP being processed, which is a
-        // frame, not 400ms: a hold would have closed the wheel on that frame
-        // and a latch does not.
-        await nextFrame(page);
-        await nextFrame(page);
-        await expect(page.locator('.wheel')).toBeVisible();
-
-        // ── the layout ──
-        const wheel = await page.locator('.wheel').boundingBox();
-        const nameSize = await page.evaluate(() => {
-            const el = document.querySelector('.wheel .spoke .move');
-            return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
-        });
-        const rects = await spokeRects(page);
-        const vp = page.viewportSize()!;
-
-        // The wheel renders OUTSIDE the HUD's design box now, so it is sized
-        // against the real viewport — no longer capped by the 390x180 canvas
-        // strip that portrait gives the HUD.
-        expect(wheel!.width).toBeGreaterThan(Math.min(vp.width, vp.height) * 0.7);
-        // 14px x MIN_UI_MAGNIFICATION (1.3) = 18.2px is what the model
-        // guarantees here — a portrait phone's raw fit sits under the floor,
-        // so this is the floor's own number, measured. It read 12px before
-        // the wheel was converted (`clamp(12px, 2.2vmin, 19px)` on a 390px
-        // viewport resolves to the clamp's minimum).
-        expect(nameSize).toBeGreaterThanOrEqual(16);
-        expect(rects).toHaveLength(4);
-        for (let i = 0; i < rects.length; i++) {
-            for (let j = i + 1; j < rects.length; j++) {
-                expect(overlaps(rects[i], rects[j]), `${rects[i].dir} overlaps ${rects[j].dir}`).toBe(
-                    false,
-                );
-            }
-        }
-        // Every spoke must be fully on screen — a magnified wheel used to
-        // push the top/bottom ones outside the clipped overlay box.
-        for (const r of rects) {
-            expect(r.x, `${r.dir} clipped left`).toBeGreaterThanOrEqual(0);
-            expect(r.y, `${r.dir} clipped top`).toBeGreaterThanOrEqual(0);
-            expect(r.x + r.w, `${r.dir} clipped right`).toBeLessThanOrEqual(vp.width);
-            expect(r.y + r.h, `${r.dir} clipped bottom`).toBeLessThanOrEqual(vp.height);
-        }
-
-        // ── a tap outside the spokes cancels without casting ──
-        // A CORNER of the backdrop. It used to be (195, 60) — dead centre,
-        // near the top — which stopped being backdrop the moment the wheel
-        // grew to fill the screen and the 'up' spoke moved to the top edge.
-        // The corners are the part of a compass no spoke can ever reach.
-        await page.locator('.wheel-backdrop').tap({ position: { x: 8, y: 8 } });
-        await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
-        expect(
-            await page.evaluate(
-                () => (window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]?.currentPp,
-            ),
-            'the cancel spent PP',
-        ).toBe(ppBefore);
-
-        // ── one finger, straight onto the move ──
-        await tapOpenWheel(page);
-        await page.locator('.wheel .spoke.up').tap();
-
-        // The wheel closes and the move actually fired (PP spent).
-        await expect(page.locator('.wheel')).toHaveCount(0, { timeout: 5_000 });
-        await expect
-            .poll(
-                () =>
-                    page.evaluate(
-                        () =>
-                            (window as any).__pmdTestApi.dungeonState().player?.moveSlots?.[0]
-                                ?.currentPp,
-                    ),
-                { timeout: 15_000 },
-            )
-            .toBeLessThan(ppBefore);
     });
 });

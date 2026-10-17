@@ -44,6 +44,7 @@ import type { PmdRunState } from '../database/database.service';
 import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
+import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -335,6 +336,7 @@ export class TestApiService {
     private readonly featureGates = inject(FeatureGateService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly audioSettings = inject(AudioSettingsService);
+    private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly registry = inject(RegistryService);
@@ -3612,6 +3614,23 @@ export class TestApiService {
                     musicGain: this.audioSettings.musicGain(),
                     sfxGain: this.audioSettings.sfxGain(),
                 };
+            },
+
+            /**
+             * The UI-size preference (Settings → Interface), read it or set
+             * it the way the slider does:
+             *
+             *   __pmdTestApi.uiScale()      // the stored preference
+             *   __pmdTestApi.uiScale(2)     // live, as the dialog sets it
+             *
+             * Setting it is LIVE and PERSISTED, exactly like the slider:
+             * `--ui-magnification` is republished on the signal, and the
+             * value is written to localStorage, which `resetGame` does not
+             * clear. A spec that sets it puts the value it read back.
+             */
+            uiScale: (next?: number) => {
+                if (next !== undefined) this.uiSettings.setScale(next);
+                return this.uiSettings.scale();
             },
 
             spriteLoadStats: (scope?: string) =>
