@@ -1894,8 +1894,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'PixelLab terms of service', href: 'https://pixellab.ai/termsofservice' },
             ], note: 'THIRD_PARTY_NOTICES.md lists every group with its piece count; docs/asset-attribution.md records where each one’s tool is written down.' },
             { title: 'The game font', paragraphs: [
-                'The bundled Pixel Operator font is by Jayvee Enaguas (HarvettFox96), version 2018.10.04-1, and is dedicated to the public domain under CC0 1.0 Universal. The full legal text ships with the font. The wiki uses your system font for longer reading.',
-            ], links: [{ label: 'Pixel Operator — original font release', href: 'https://www.dafont.com/pixel-operator.font' }] },
+                'The game’s lettering is the “Pokemon Mystery Dungeon” font by cheezonpeaz41, made with FontStruct and licensed under Creative Commons Attribution-ShareAlike 3.0. Its licence and readme ship beside it, unmodified.',
+                'Characters it does not draw, such as quotation marks, percent signs and accented letters, come from Pixel Operator by Jayvee Enaguas (HarvettFox96), version 2018.10.04-1, dedicated to the public domain under CC0 1.0 Universal. The wiki uses your system font for longer reading.',
+            ], links: [
+                { label: 'Pokemon Mystery Dungeon font — FontStruct page', href: 'https://fontstruct.com/fontstructions/show/524357' },
+                { label: 'CC BY-SA 3.0 licence', href: 'https://creativecommons.org/licenses/by-sa/3.0/' },
+                { label: 'Pixel Operator — original font release', href: 'https://www.dafont.com/pixel-operator.font' },
+            ] },
             { title: 'The Bidoof boss cutscene', paragraphs: [
                 'The guardian confrontation you first meet as the Bidoof boss of Tiny Woods — the accusation, the hero refusing to fight, the sudden change of heart and the life savings pressed on you afterwards — follows the beats of a fan video. Our lines are written for this game and live under the story.guardian.* keys, but the scene they are playing belongs to its author.',
             ], links: [{ label: 'Bidoof boss cutscene — dialogue inspired by “Pokemon Mystery Dungeon Bosses in a Nutshell” by PMD Gang', href: 'https://www.youtube.com/watch?v=5u6M-d2MBjM' }] },
