@@ -26,8 +26,8 @@
   "kinds3d": {
     "floor-decal": 36,
     "wall-decal": 26,
-    "card": 148,
-    "box": 25,
+    "card": 147,
+    "box": 26,
     "turnaround": 24
   },
   "unlisted": [],
@@ -138,7 +138,7 @@
     {"id":"bunk_bed","label":"Bunk Bed","sheet":"Bunk_Bed_Front.None","layer":"object","footprint":{"w":2,"h":2},"rotations":4,"art":{"w":32,"h":33},"frame":{"w":48,"h":49},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"turnaround","turnaround":{"manifest":{"key":"Turn4_bunk_bed","name":"Turn4_bunk_bed","suffix":"","image":"Turn4_bunk_bed.png","json":"Turn4_bunk_bed.json","width":272,"height":68,"rows":1,"frames_per_row":4,"frame_width":68,"frame_height":68,"row_directions":["down"],"flip_hint":false,"notes":["Cardinal views S,E,N,W; front faces south; clockwise quarter turns; centered opaque baseline at y=67."]},"sha256":"3ccc55805e6d96318fd819b89ddcbbe91c6a0403e7301821b88cc5fe31b01695","frames":[{"index":0,"opaque":{"x":13,"y":19,"w":41,"h":49},"feetEmptyPx":0},{"index":1,"opaque":{"x":20,"y":9,"w":28,"h":59},"feetEmptyPx":0},{"index":2,"opaque":{"x":14,"y":19,"w":39,"h":49},"feetEmptyPx":0},{"index":3,"opaque":{"x":20,"y":9,"w":27,"h":59},"feetEmptyPx":0}]}},
     {"id":"campfire_set","label":"Stone Campfire","sheet":"Campfire_Set.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":22},"frame":{"w":48,"h":33},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"desk_study","label":"Study Desk","sheet":"Desk_Study.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":24},"frame":{"w":48,"h":36},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":9.5},
-    {"id":"dining_table","label":"Dining Table","sheet":"Dining_Table_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":19},"frame":{"w":48,"h":28},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":null},
+    {"id":"dining_table","label":"Dining Table","sheet":"Dining_Table_V2.None","layer":"object","footprint":{"w":2,"h":1},"rotations":4,"art":{"w":32,"h":19},"frame":{"w":48,"h":28},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":10},
     {"id":"dresser","label":"Dresser","sheet":"Dresser_Front.None","layer":"object","footprint":{"w":2,"h":1},"rotations":4,"art":{"w":32,"h":25},"frame":{"w":48,"h":37},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"box","boxTopProposed":6},
     {"id":"fireplace","label":"Fireplace","sheet":"Fireplace.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":16},"frame":{"w":48,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":2.5},
     {"id":"fountain_stone","label":"Stone Fountain","sheet":"Fountain_Stone.None","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":24},"frame":{"w":48,"h":36},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
@@ -250,7 +250,7 @@
     {"id":"winter_candy_cane","label":"Giant Candy Cane","sheet":"Winter_Candy_Cane.None","layer":"object","footprint":{"w":1,"h":1},"rotations":2,"art":{"w":16,"h":22},"frame":{"w":24,"h":33},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"winter_cocoa","label":"Hot Cocoa","sheet":"Winter_Cocoa.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"winter_pine","label":"Snowy Pine","sheet":"Winter_Pine.None","layer":"object","footprint":{"w":1,"h":1},"rotations":2,"art":{"w":16,"h":24},"frame":{"w":24,"h":36},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
-    {"id":"winter_present","label":"Wrapped Present","sheet":"Winter_Present.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":null},
+    {"id":"winter_present","label":"Wrapped Present","sheet":"Winter_Present_Front.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card","boxTopProposed":null},
     {"id":"winter_snowman","label":"Snowman","sheet":"Winter_Snowman.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"winter_stocking","label":"Holiday Stocking","sheet":"Winter_Stocking.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":24},"frame":{"w":24,"h":36},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},
     {"id":"doll_bulbasaur","label":"Bulbasaur Doll","sheet":"Doll_Bulbasaur.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":18},"frame":{"w":24,"h":27},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},

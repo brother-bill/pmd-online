@@ -82,6 +82,12 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'furnace-desert': [{ x: 256, y: 244 }, { x: 224, y: 300 }, { x: 284, y: 192 }],
     crater: [{ x: 344, y: 176 }, { x: 288, y: 176 }, { x: 240, y: 216 }],
     'mt-moonview': [{ x: 296, y: 176 }, { x: 176, y: 120 }, { x: 168, y: 208 }],
+    'treasure-sea': [{ x: 368, y: 232 }, { x: 368, y: 176 }, { x: 420, y: 204 }],
+    'deep-sea-floor': [{ x: 232, y: 256 }, { x: 288, y: 256 }, { x: 316, y: 204 }],
+    'bountiful-sea': [{ x: 220, y: 176 }, { x: 276, y: 176 }, { x: 248, y: 124 }],
+    'serene-sea': [{ x: 300, y: 244 }, { x: 308, y: 300 }, { x: 380, y: 272 }],
+    'deep-sea-current': [{ x: 288, y: 276 }, { x: 288, y: 220 }, { x: 340, y: 248 }],
+    'seafloor-cave': [{ x: 184, y: 240 }, { x: 132, y: 264 }, { x: 176, y: 300 }],
 };
 
 /**
