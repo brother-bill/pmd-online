@@ -239,7 +239,7 @@ none or in two. As of 2026-10-16:
 | Module | Offered | Pending |
 |---|---|---|
 | `core.ts` | the 20 homes above, in deed order | — |
-| `forests.ts` | — | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest |
+| `forests.ts` | healing-forest, mushroom-forest, secretive-forest, jungle, mist-rise-forest | — |
 | `ruins.ts` | — | ancient-ruins, aged-chamber-an, aged-chamber-o, decrepit-lab, power-plant |
 | `plains-badlands.ts` | sacred-field, wild-plains, ravaged-field, thunder-meadow, furnace-desert | — |
 | `fire-heights.ts` | — | crater, volcanic-pit, mt-moonview, rainbow-peak, stratos-lookout |
