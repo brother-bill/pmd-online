@@ -13,15 +13,19 @@ import SuiteBudgetReporter from '../e2e/reporters/suite-budget.ts';
 import {
     budgetMinutes,
     budgetWarning,
+    CI_GLOBAL_TIMEOUT_MINUTES,
     DEFAULT_BUDGET_MINUTES,
     formatDuration,
     htmlReportFolder,
     isOverBudget,
+    JOB_LIMIT_MINUTES,
+    PRE_PLAYWRIGHT_MINUTES,
     rankFiles,
     rankTests,
     suiteTimings,
     summaryMarkdown,
     TIMINGS_FILE,
+    UPLOAD_MARGIN_MINUTES,
     type TestTiming,
 } from '../e2e/reporters/suite-budget-core.ts';
 
@@ -144,6 +148,65 @@ test('the step summary shows the total against the budget, 15 slowest tests and 
     assert.match(under, /### 0 slowest tests/);
 });
 
+test('the CI whole-run timeout leaves the job its steps before Playwright and the upload', () => {
+    assert.equal(CI_GLOBAL_TIMEOUT_MINUTES, JOB_LIMIT_MINUTES - PRE_PLAYWRIGHT_MINUTES - UPLOAD_MARGIN_MINUTES);
+    assert.equal(CI_GLOBAL_TIMEOUT_MINUTES, 45);
+});
+
+test('a timed-out summary says the whole-run timeout cut it short and lists the tests that did not run', () => {
+    const md = summaryMarkdown(suiteTimings({
+        budgetMs: 20 * MIN, totalMs: 41 * MIN, setupMs: 4 * MIN, status: 'timedout', globalTimeoutMs: 45 * MIN,
+        tests: [timing('a.spec.ts', 'done', 30 * MIN), timing('b.spec.ts', 'stopped', 11 * MIN, 'interrupted')],
+        notRun: [
+            { title: 'later', file: 'z.spec.ts', started: false },
+            { title: 'mid | way', file: 'c.spec.ts', started: true },
+            { title: 'also later', file: 'z.spec.ts', started: false },
+        ],
+    }));
+    const [heading, notice] = md.split('\n\n');
+    assert.equal(heading, '## pmd-online e2e timings');
+    assert.equal(notice,
+        '**The run was cut short by the whole-run timeout** (`globalTimeout`, 45m 00s), with 2 of 5 tests finished ' +
+        "and 3 not run. Playwright stopped it so this report and the traces upload before the job's 60m limit " +
+        'cancels the job; the step fails instead.');
+    assert.match(md, /2 tests \(1 interrupted, 1 passed\); Playwright status timedout\./);
+
+    const rows = md.split('### 3 tests that did not run\n\n')[1].split('\n\n')[0].split('\n');
+    assert.deepEqual(rows, [
+        '| # | Test | File | When the run stopped |',
+        '|---:|---|---|---|',
+        // By file, then title.
+        '| 1 | mid \\| way | c.spec.ts | running, cut off |',
+        '| 2 | also later | z.spec.ts | not started |',
+        '| 3 | later | z.spec.ts | not started |',
+    ]);
+    // After the rankings, before the pointer to the timings file.
+    assert.ok(md.indexOf('slowest files') < md.indexOf('did not run'));
+    assert.ok(md.indexOf('did not run') < md.indexOf(`\`${TIMINGS_FILE}\``));
+});
+
+test('a timeout during the web-server build says no test began', () => {
+    const md = summaryMarkdown(suiteTimings({
+        budgetMs: 20 * MIN, totalMs: 0, setupMs: 45 * MIN, status: 'timedout', globalTimeoutMs: 45 * MIN, tests: [],
+    }));
+    assert.match(md, /cut short by the whole-run timeout\*\* \(`globalTimeout`, 45m 00s\), before the first test began, during the web-server build or global setup\./);
+    assert.ok(!md.includes('did not run'));
+});
+
+test('a run that was not stopped has no timeout notice and no did-not-run list', () => {
+    for (const status of ['passed', 'failed']) {
+        const md = summaryMarkdown(suiteTimings({
+            budgetMs: 20 * MIN, totalMs: 12 * MIN, setupMs: 0, status, globalTimeoutMs: 45 * MIN,
+            tests: [timing('a.spec.ts', 'one', 1000)],
+        }));
+        assert.ok(!md.includes('whole-run timeout'), status);
+        assert.ok(!md.includes('did not run'), status);
+    }
+    const t = suiteTimings({ budgetMs: MIN, totalMs: 1, setupMs: 0, status: 'passed', tests: [] });
+    assert.equal(t.globalTimeoutMs, 0);
+    assert.deepEqual(t.notRun, []);
+});
+
 test('a title with a pipe or a newline stays in its table cell', () => {
     const md = summaryMarkdown(suiteTimings({
         budgetMs: MIN, totalMs: 1, setupMs: 0, status: 'passed',
@@ -250,6 +313,47 @@ test('the reporter stays quiet inside the budget and adds up retried attempts', 
     assert.equal(run.json.overBudget, false);
     assert.deepEqual(run.json.tests, [{ title: 'Hub › walks home', file: 'slow.spec.ts', status: 'passed', durationMs: 12_000 }]);
     assert.match(run.summary, /within budget, 10m 00s to spare/);
+});
+
+test('a run stopped by the whole-run timeout records what did not run, and what was cut off', async () => {
+    const three = fakeTest('t3', 'last.spec.ts', ['never starts']);
+    const timedConfig = { ...(config as object), globalTimeout: 45 * MIN } as never;
+    const run = await runReporter('20', async reporter => {
+        reporter.onConfigure(timedConfig);
+        mock.timers.tick(4 * MIN);
+        reporter.onBegin(timedConfig, { allTests: () => [one, two, three] } as never);
+        reporter.onTestBegin(one as never);
+        mock.timers.tick(30 * MIN);
+        reporter.onTestEnd(one as never, { status: 'passed', duration: 30 * MIN } as never);
+        reporter.onTestBegin(two as never);
+        mock.timers.tick(11 * MIN);
+        // Playwright's deadline passes with `two` still running; onEnd can
+        // come before the worker reports it.
+        await reporter.onEnd({ status: 'timedout' } as never);
+    });
+    assert.equal(run.json.status, 'timedout');
+    assert.equal(run.json.globalTimeoutMs, 45 * MIN);
+    assert.equal(run.json.setupMs, 4 * MIN);
+    assert.equal(run.json.totalMs, 41 * MIN);
+    assert.deepEqual(run.json.tests.map((t: TestTiming) => t.title), ['Hub › walks home']);
+    assert.deepEqual(run.json.notRun, [
+        { title: 'never starts', file: 'last.spec.ts', started: false },
+        { title: 'opens the bag', file: 'nested/quick.spec.ts', started: true },
+    ]);
+    assert.match(run.summary, /cut short by the whole-run timeout\*\* \(`globalTimeout`, 45m 00s\), with 1 of 3 tests finished and 2 not run/);
+    assert.match(run.summary, /\| 2 \| opens the bag \| nested\/quick\.spec\.ts \| running, cut off \|/);
+});
+
+test('a whole-run timeout before onBegin still writes the timings where the HTML report goes', async () => {
+    const run = await runReporter('20', async reporter => {
+        reporter.onConfigure({ ...(config as object), globalTimeout: 45 * MIN } as never);
+        mock.timers.tick(45 * MIN);
+        await reporter.onEnd({ status: 'timedout' } as never);
+    });
+    assert.equal(run.json.totalMs, 0);
+    assert.equal(run.json.setupMs, 45 * MIN);
+    assert.deepEqual(run.json.notRun, []);
+    assert.match(run.summary, /before the first test began/);
 });
 
 test('the reporter leaves the terminal to list and line', () => {

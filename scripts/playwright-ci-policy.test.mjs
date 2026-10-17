@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import ts from 'typescript';
 
-function readConfig(name) {
+function readSource(name) {
     const file = ts.createSourceFile(
         name,
         readFileSync(new URL(`../e2e/${name}`, import.meta.url), 'utf8'),
@@ -17,6 +17,11 @@ function readConfig(name) {
         ts.ScriptKind.TS,
     );
     assert.equal(file.parseDiagnostics.length, 0, `${name} must parse`);
+    return file;
+}
+
+function readConfig(name) {
+    const file = readSource(name);
     const exported = file.statements.find(ts.isExportAssignment);
     assert.ok(exported && ts.isCallExpression(exported.expression));
     assert.equal(exported.expression.expression.getText(file), 'defineConfig');
@@ -34,17 +39,36 @@ function property(object, name) {
     return matches[0].initializer;
 }
 
-function value(node, ci) {
+/** Top-level `export const NAME = <number expression>` of the budget core, evaluated in order. */
+function budgetConstants() {
+    const file = readSource('reporters/suite-budget-core.ts');
+    const constants = new Map();
+    for (const statement of file.statements.filter(ts.isVariableStatement)) {
+        for (const declaration of statement.declarationList.declarations) {
+            const name = declaration.name.getText(file);
+            if (!/^[A-Z_]+$/.test(name) || !declaration.initializer) continue;
+            if (ts.isStringLiteral(declaration.initializer)) continue;
+            constants.set(name, value(declaration.initializer, undefined, constants));
+        }
+    }
+    return constants;
+}
+
+function value(node, ci, constants = new Map()) {
     if (ts.isNumericLiteral(node)) return Number(node.text);
     if (ts.isStringLiteral(node)) return node.text;
     if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
     if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
     if (ts.isIdentifier(node) && node.text === 'CI') return ci;
+    if (ts.isIdentifier(node) && constants.has(node.text)) return constants.get(node.text);
     if (ts.isConditionalExpression(node)) {
-        return value(value(node.condition, ci) ? node.whenTrue : node.whenFalse, ci);
+        return value(value(node.condition, ci, constants) ? node.whenTrue : node.whenFalse, ci, constants);
     }
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AsteriskToken) {
-        return value(node.left, ci) * value(node.right, ci);
+        return value(node.left, ci, constants) * value(node.right, ci, constants);
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.MinusToken) {
+        return value(node.left, ci, constants) - value(node.right, ci, constants);
     }
     assert.fail(`Unsupported policy expression: ${node.getText()}`);
 }
@@ -114,6 +138,35 @@ test('main: server budget and parallelism stay unchanged', () => {
     assert.equal(workers.condition.getText(), 'CI');
     assert.equal(workers.whenTrue.getText(), 'CI_WORKERS');
     assert.equal(value(workers.whenFalse), 4);
+});
+
+test('main: CI stops the whole run before the job limit; locally it is unbounded', () => {
+    const budget = budgetConstants();
+    // build-sites-site.yml's e2e job, then what the job spends outside Playwright.
+    assert.equal(budget.get('JOB_LIMIT_MINUTES'), 60);
+    assert.equal(budget.get('PRE_PLAYWRIGHT_MINUTES'), 10);
+    assert.equal(budget.get('UPLOAD_MARGIN_MINUTES'), 5);
+    assert.equal(budget.get('CI_GLOBAL_TIMEOUT_MINUTES'), 45);
+    // Derived from the limit, not a second copy of it.
+    const derived = readSource('reporters/suite-budget-core.ts').statements
+        .filter(ts.isVariableStatement)
+        .flatMap(statement => [...statement.declarationList.declarations])
+        .find(declaration => declaration.name.getText() === 'CI_GLOBAL_TIMEOUT_MINUTES');
+    assert.equal(derived.initializer.getText(), 'JOB_LIMIT_MINUTES - PRE_PLAYWRIGHT_MINUTES - UPLOAD_MARGIN_MINUTES');
+    // Still well past the 20-minute budget the live warning watches.
+    assert.ok(budget.get('CI_GLOBAL_TIMEOUT_MINUTES') > 2 * budget.get('DEFAULT_BUDGET_MINUTES'));
+
+    const imported = main.file.statements
+        .filter(ts.isImportDeclaration)
+        .find(i => i.moduleSpecifier.text === './reporters/suite-budget-core');
+    assert.ok(imported, 'the config takes the timeout from the budget core');
+    assert.deepEqual(imported.importClause.namedBindings.elements.map(e => e.name.text), ['CI_GLOBAL_TIMEOUT_MINUTES']);
+
+    const globalTimeout = property(main.config, 'globalTimeout');
+    assert.equal(value(globalTimeout, true, budget), 45 * 60_000);
+    assert.equal(value(globalTimeout, false, budget), 0);
+    // Above the webServer's own 5-minute build allowance, which it contains.
+    assert.ok(value(globalTimeout, true, budget) > value(property(property(main.config, 'webServer'), 'timeout')));
 });
 
 test('party probe: keep its own artifacts, parallelism and server inheritance', () => {

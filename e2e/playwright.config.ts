@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import { refuseE2eInFleetAgentJob } from '../../../config/fleet-e2e-guard.mjs';
+import { CI_GLOBAL_TIMEOUT_MINUTES } from './reporters/suite-budget-core';
 
 // Fleet agent jobs leave e2e to CI; see the guard's header.
 refuseE2eInFleetAgentJob();
@@ -65,6 +66,18 @@ export default defineConfig({
      */
     timeout: 90_000,
     expect: { timeout: 10_000 },
+
+    /*
+     * The whole run, under CI only: 45 minutes, so Playwright stops before
+     * build-sites-site.yml's 60-minute job limit does. A job cancelled at the
+     * limit (run 39024848147) never reaches a reporter's `onEnd` and skips the
+     * upload, which is gated on `!cancelled()`; a run that stops here runs
+     * every `onEnd`, exits non-zero, and the failed step's report, traces and
+     * timings still upload. The clock includes the webServer build. The
+     * arithmetic is `CI_GLOBAL_TIMEOUT_MINUTES` in reporters/suite-budget-core.ts.
+     * Locally 0: no limit.
+     */
+    globalTimeout: CI ? CI_GLOBAL_TIMEOUT_MINUTES * 60_000 : 0,
 
     // `list` so a CI log says which test is running when a shard is killed;
     // the HTML report is what the failure artifact carries. The budget

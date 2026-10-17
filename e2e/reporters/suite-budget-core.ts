@@ -20,6 +20,40 @@ export const DEFAULT_BUDGET_MINUTES = 20;
  */
 export const JOB_LIMIT_MINUTES = 60;
 
+/**
+ * What the job spends before `playwright test` starts: checkout, install,
+ * contracts, the library build, and the browser install and apt steps on a
+ * GitHub-hosted runner. They run outside Playwright, so nothing here can
+ * measure them; this is an allowance, not a reading. Raise it if a run's
+ * step list shows them taking longer.
+ */
+export const PRE_PLAYWRIGHT_MINUTES = 10;
+
+/**
+ * Left on the job's clock after Playwright gives up: stopping the workers,
+ * every reporter's `onEnd` (the HTML report is the slow one), and the
+ * workflow's upload of that report and the traces.
+ */
+export const UPLOAD_MARGIN_MINUTES = 5;
+
+/**
+ * Playwright's `globalTimeout` under CI, in minutes (playwright.config.ts).
+ *
+ * Run 39024848147 was cancelled at the job limit, so `onEnd` never ran and
+ * the upload, gated on `!cancelled()`, was skipped: no report, no traces, no
+ * timings. With this, Playwright stops first, runs every reporter's `onEnd`
+ * and exits non-zero, so the step FAILS instead and the upload still runs.
+ *
+ * The webServer build is not subtracted: Playwright 1.60 starts this clock
+ * before the webServer plugin's setup (`runTasks` takes its deadline before
+ * the first task), so the build is already inside it. That build is the
+ * `setupMs` the timings record.
+ */
+export const CI_GLOBAL_TIMEOUT_MINUTES = JOB_LIMIT_MINUTES - PRE_PLAYWRIGHT_MINUTES - UPLOAD_MARGIN_MINUTES;
+
+/** Playwright's overall status when `globalTimeout` stopped the run. */
+export const TIMED_OUT_STATUS = 'timedout';
+
 export const SLOWEST_TESTS_SHOWN = 15;
 export const SLOWEST_FILES_SHOWN = 10;
 
@@ -35,6 +69,14 @@ export interface TestTiming {
     status: string;
     /** Every attempt's duration added up, retries included. */
     durationMs: number;
+}
+
+/** A test the run reached `onEnd` without a result for. */
+export interface UnfinishedTest {
+    title: string;
+    file: string;
+    /** It had begun when the run stopped, so it was cut off mid-test. */
+    started: boolean;
 }
 
 export interface FileTiming {
@@ -56,10 +98,17 @@ export interface SuiteTimings {
     overBudget: boolean;
     /** Playwright's overall status: passed, failed, timedout, interrupted. */
     status: string;
+    /** The config's `globalTimeout`; 0 means none (every local run). */
+    globalTimeoutMs: number;
     /** Slowest first. */
     tests: TestTiming[];
     /** Slowest first. */
     files: FileTiming[];
+    /**
+     * Every test in the run with no result by `onEnd`, by file then title.
+     * Empty unless the run was stopped early (the whole-run timeout, Ctrl-C).
+     */
+    notRun: UnfinishedTest[];
 }
 
 /**
@@ -145,7 +194,9 @@ export function suiteTimings(input: {
     totalMs: number;
     setupMs: number;
     status: string;
+    globalTimeoutMs?: number;
     tests: readonly TestTiming[];
+    notRun?: readonly UnfinishedTest[];
 }): SuiteTimings {
     return {
         budgetMs: input.budgetMs,
@@ -153,8 +204,10 @@ export function suiteTimings(input: {
         setupMs: input.setupMs,
         overBudget: isOverBudget(input.totalMs, input.budgetMs),
         status: input.status,
+        globalTimeoutMs: input.globalTimeoutMs ?? 0,
         tests: rankTests(input.tests),
         files: rankFiles(input.tests),
+        notRun: [...(input.notRun ?? [])].sort((a, b) => a.file.localeCompare(b.file) || a.title.localeCompare(b.title)),
     };
 }
 
@@ -169,6 +222,22 @@ function statusCounts(tests: readonly TestTiming[]): string {
     return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([s, n]) => `${n} ${s}`).join(', ');
 }
 
+/**
+ * The paragraph that leads a timed-out summary: whoever opens it is asking
+ * why the step failed, and the slowest-test tables do not say.
+ */
+function timedOutNotice(timings: SuiteTimings): string {
+    const limit = timings.globalTimeoutMs > 0 ? ` (\`globalTimeout\`, ${formatDuration(timings.globalTimeoutMs)})` : '';
+    const ran = timings.tests.length;
+    const total = ran + timings.notRun.length;
+    const where = total === 0
+        ? 'before the first test began, during the web-server build or global setup'
+        : `with ${ran} of ${total} tests finished and ${timings.notRun.length} not run`;
+    return `**The run was cut short by the whole-run timeout**${limit}, ${where}. ` +
+        `Playwright stopped it so this report and the traces upload before the job's ${JOB_LIMIT_MINUTES}m limit ` +
+        'cancels the job; the step fails instead.';
+}
+
 /** The block `onEnd` appends to `$GITHUB_STEP_SUMMARY`. */
 export function summaryMarkdown(timings: SuiteTimings): string {
     const budget = formatMinutes(timings.budgetMs / 60_000);
@@ -177,9 +246,20 @@ export function summaryMarkdown(timings: SuiteTimings): string {
         : `within budget, ${formatDuration(timings.budgetMs - timings.totalMs)} to spare`;
     const tests = timings.tests.slice(0, SLOWEST_TESTS_SHOWN);
     const files = timings.files.slice(0, SLOWEST_FILES_SHOWN);
+    const timedOut = timings.status === TIMED_OUT_STATUS;
+    const notRun = timings.notRun.length === 0 ? [] : [
+        `### ${timings.notRun.length} tests that did not run`,
+        '',
+        '| # | Test | File | When the run stopped |',
+        '|---:|---|---|---|',
+        ...timings.notRun.map((t, i) =>
+            `| ${i + 1} | ${cell(t.title)} | ${cell(t.file)} | ${t.started ? 'running, cut off' : 'not started'} |`),
+        '',
+    ];
     const lines = [
         '## pmd-online e2e timings',
         '',
+        ...(timedOut ? [timedOutNotice(timings), ''] : []),
         `**${formatDuration(timings.totalMs)}** against a **${budget}** budget: ${verdict}. ` +
             `The job limit is ${JOB_LIMIT_MINUTES}m.`,
         '',
@@ -201,6 +281,7 @@ export function summaryMarkdown(timings: SuiteTimings): string {
         ...files.map((f, i) =>
             `| ${i + 1} | ${cell(f.file)} | ${f.tests} | ${formatDuration(f.durationMs)} |`),
         '',
+        ...notRun,
         `Every test is in \`${TIMINGS_FILE}\` inside the playwright-report artifact.`,
         '',
     ];
