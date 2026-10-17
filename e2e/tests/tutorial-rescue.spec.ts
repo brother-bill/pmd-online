@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import { HUB_ENTRY_BEATS, assetsReachable, openApp, enterRoad, waitForFloor } from '../helpers/boot';
+import { HUB_ENTRY_BEATS, openApp, enterRoad, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
@@ -39,28 +39,13 @@ async function towardStairs(page: Page): Promise<string | null> {
     });
 }
 
-// COLD BOOT: only the real quiz/Partner writes prepare this save. No story
-// beats manufacture a home or bypass the virgin beach-to-plea eligibility.
-test('the virgin beach hands straight to the lost-child plea before any home welcome', async ({ page }) => {
-    await openApp(page);
-    test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
-    await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        await api.completeQuiz('Docile', 'Charmander');
-        await api.recruitPartner('Pikachu');
-    });
-    await page.getByRole('option', { name: /^play$/i }).press('Enter');
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
-    await expect(page.locator('app-story-text-dialog')).toBeVisible();
-    const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    while (!(await go.isVisible())) await advanceReadyLine(page);
-    await expect(go).toBeVisible();
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
-    const record = await page.evaluate(async () => (window as any).__pmdTestApi.getStoryRecord());
-    expect(record.beats['spine.act1.awakening']).toBe(true);
-    for (const beat of ['act1.tutorial', 'home.arrival', 'square.plot']) expect(record.beats[`spine.${beat}`]).not.toBe(true);
-});
-
+/*
+ * Shared page, no cold boot. Its first test was one until 2026-10-17 — the
+ * virgin beach handing straight to the lost-child plea before any home
+ * welcome — and it had the same arrangement as story-act1's cold open
+ * (Docile Charmander, Pikachu partner, Play to the beach), so its
+ * assertions now run in that read-through, on `game.freshSave`.
+ */
 test('the solo plea rescues the child and pays the tutorial reward on return', async ({ game }) => {
     // The plot below stands on the Pikachu partner's friend area.
     await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);

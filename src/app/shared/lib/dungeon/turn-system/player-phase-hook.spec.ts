@@ -16,7 +16,7 @@ import { pushLog } from '../../../../../testing/log-text';
 import type { EntityAction } from './entity-types';
 
 /**
- * `onPlayerPhase` (e2e tutorial-skip.spec.ts:371). Whatever takes input
+ * `onPlayerPhase` (e2e tutorial-skip.spec.ts:376). Whatever takes input
  * away for a player phase claims it in this hook, so it has to run after
  * `phase` reads 'player' and before the prompt opens, for every prompt the
  * loop opens. The real run loop drives this; only input, animation and
