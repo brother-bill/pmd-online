@@ -29,7 +29,7 @@ import OBJECTS_MANIFEST from '../../../testing/fixtures/objects-manifest.json';
 import { artSize, propDrawBox, shadowBox, turnedFrame } from '../lib/home/furniture-draw';
 import { furniture3dKind } from '../lib/home/furniture-3d-kind';
 import { JUDGED_SIDE_FACE, isBoxCandidate } from '../lib/home/projection-audit';
-import { FRONT_REDRAWS, landedArt } from '../../../testing/front-redraw';
+import { FRONT_REDRAWS, landedArt, shippedFrontRedraw } from '../../../testing/front-redraw';
 
 describe('furniture registry (doc 22 §5.1/§8)', () => {
     const all = Object.values(FURNITURE_REGISTRY);
@@ -603,10 +603,12 @@ describe('the projection audit, applied (doc 56 §1.2, ticket #1583)', () => {
         for (const piece of FRONT_REDRAWS) {
             const def = getFurnitureDef(piece.id)!;
             expect(def, piece.id).toBeDefined();
-            expect(def.baseTexture, piece.id).toBe(piece.asset);
+            // A later perspective pick may supersede the redraw (the dining table, 2026-10-16).
+            const shipped = shippedFrontRedraw(piece);
+            expect(def.baseTexture, piece.id).toBe(shipped.asset);
             expect(all.filter(row => row.baseTexture === piece.replaces).map(row => row.id), piece.replaces).toEqual([]);
-            const sheet = sheets.get(piece.asset);
-            expect({ w: sheet?.width, h: sheet?.height }, piece.asset).toEqual(piece.sourcePx);
+            const sheet = sheets.get(shipped.asset);
+            expect({ w: sheet?.width, h: sheet?.height }, shipped.asset).toEqual(piece.sourcePx);
             expect(def.art, piece.id).toEqual(piece.art);
             expect(piece.art, piece.id).toEqual({
                 w: Math.round((piece.sourcePx.w * 2) / 3),

@@ -842,9 +842,10 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     block_guild: 'the pale top meets the grey front in a shade step, with no outline between them',
     block_vault: 'the pale top meets the grey front in a shade step, with no outline between them',
     storage_box: 'drawn front-on, a tall ornate case with no top face and no line across it',
-    winter_present: 'drawn corner-on: two side faces under the bow, and no front edge',
+    // The cut found is the bottom edge (17.5 of 18 px): the gift and its bow would lie flat. Ships as a
+    // front-on card instead (Winter_Present_Front, 2026-10-16).
+    winter_present: 'the only cut found is the base line: the front-on gift and its bow would lie flat, so it stays a card',
     trophy_shelf: 'the trophies and the rosette stand over the board front and break its line',
-    dining_table: 'the table runner hangs over the front edge and breaks its line',
     market_stall: 'an awning on posts over an open counter: no line runs across, and a box would close the stall',
 };
 

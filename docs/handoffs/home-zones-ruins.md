@@ -140,46 +140,46 @@ real emitters that a later lighting pass could seed:
 
 ## Tooling fixed on the way
 
-- `pnpm run author:zone-collision` crashed on every run. The script reaches
-  `dungeon-object-types.ts`'s enum through the district map reader, and
-  `--experimental-strip-types` refuses enums. It now runs with
-  `--experimental-transform-types`. The Magnetic Quarry handoff had already
-  run it that way by hand.
-- `pnpm run test:dir scripts` failed `author-zone-collision.spec.ts` on `main`
-  for the same reason. It now uses the same flag: 30 tests pass (before: 23
-  passed and the spec failed to load).
-- `friend-plot-reach.spec.ts` kept a hand-written `Record<TerrainId, …>` of
-  27 fixture imports, so every new home failed typecheck there. It now reads
-  `terrainObstacles(id)` from `src/testing/home-zone-maps.ts`, as the other
-  per-zone specs do since #1018. Nothing else in it changed.
+- `pnpm run test:dir scripts` failed to load `author-zone-collision.spec.ts`,
+  because the spec reaches `dungeon-object-types.ts`'s enum through the
+  district map reader and `--experimental-strip-types` refuses enums. That
+  branch of `test:dir` now uses `--experimental-transform-types`: 30 tests
+  pass, where strip-only fails the spec before it runs.
+- Two fixes this batch also needed were landed on `main` by the plains batch
+  (#1025) before this PR rebased: `author:zone-collision` running with
+  `--experimental-transform-types`, and `friend-plot-reach.spec.ts` reading
+  fixtures through `terrainObstacles(id)` instead of a hand-kept
+  `Record<TerrainId, …>`. The rebase took `main`'s versions.
 
 ## Verification
 
-Run from `apps/pmd-online`:
+Re-run after rebasing onto `main` at ea1ba3563 (with the plains/badlands
+#1025 and sea #1031 batches), from `apps/pmd-online`:
 
 - `pnpm run test:dir`, all green:
-  - `src/app/core/scenes/plot`: 34 files, 1961 tests, including
+  - `src/app/core/scenes/plot`: 36 files, 2752 tests, including
     `home-map-acceptance`, the witnesses, `terrain-station-reach`,
     `terrain-descriptor`, `friend-plot-reach` and `plot-lighting`;
   - `src/app/shared/config`: 1108 tests;
-  - `src/app/core/scenes/district`: 738 tests;
-  - `src/app/core/services/home`: 425 tests;
-  - the terrain picker: 206 tests;
+  - `src/app/core/scenes/district`: 749 tests;
+  - `src/app/core/scenes/zone`: 67 tests;
+  - `src/app/core/services/home`: 447 tests;
+  - the terrain picker: 261 tests;
   - `debug-menu`: 14 tests;
   - `i18n-keys`: 21 tests;
   - `scripts`: 30 tests.
-- `pnpm run lint`: clean.
+- `pnpm exec eslint . --no-cache`: clean.
+- `pnpm run validate:story-keys`: clean.
 - `pnpm run typecheck`: clean, but run with
-  `NODE_OPTIONS=--max-old-space-size=4096`. On this box Node's default heap
-  is 2 GiB, and `tsconfig.spec.json` needs about 2.9 GB
+  `NODE_OPTIONS=--max-old-space-size=4096`. On the fleet box Node's default
+  heap is 2 GiB, and `tsconfig.spec.json` needs about 2.9 GB
   (`--extendedDiagnostics`). The bare script aborts with exit 134 before it
-  reports anything. That is the box, not this change. The full `pnpm run test`
+  reports anything. That is the box, not this change; `pnpm run test`
   already carries the same 4 GiB allowance.
-- `pnpm run test`, run once at the end: 1001 of 1002 files and 16,492 of
-  16,493 tests pass, on 3 workers (cgroup quota 4 CPUs). The one failure was
-  `tutorial-floor.spec.ts`'s 50-seed plan hitting the 5s test timeout under
-  full-suite load. That spec is in `shared/lib/dungeon/tutorial`, which this
-  batch does not touch, and it passes alone in 1.4s
-  (`pnpm run test:dir src/app/shared/lib/dungeon/tutorial`: 20 of 20).
+- `pnpm run test`, run once before the rebase: 1001 of 1002 files and 16,492
+  of 16,493 tests passed. The one failure was `tutorial-floor.spec.ts`'s
+  50-seed plan hitting the 5s timeout under full-suite load. That spec is in
+  `shared/lib/dungeon/tutorial`, which this batch does not touch, and it
+  passes alone in 1.4s.
 - No e2e was added. `native-home-zones.spec.ts` keeps its hard-coded twenty
   zones.

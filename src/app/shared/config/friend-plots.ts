@@ -80,6 +80,22 @@ export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>>
     'aged-chamber-o': [{ x: 248, y: 272 }, { x: 360, y: 272 }, { x: 360, y: 216 }],
     'decrepit-lab': [{ x: 368, y: 184 }, { x: 324, y: 276 }, { x: 424, y: 168 }],
     'power-plant': [{ x: 160, y: 136 }, { x: 160, y: 248 }, { x: 316, y: 196 }],
+    'sacred-field': [{ x: 184, y: 192 }, { x: 236, y: 220 }, { x: 288, y: 244 }],
+    'wild-plains': [{ x: 136, y: 296 }, { x: 216, y: 296 }, { x: 196, y: 180 }],
+    'ravaged-field': [{ x: 296, y: 264 }, { x: 204, y: 228 }, { x: 172, y: 276 }],
+    'thunder-meadow': [{ x: 212, y: 300 }, { x: 284, y: 248 }, { x: 308, y: 196 }],
+    'furnace-desert': [{ x: 256, y: 244 }, { x: 224, y: 300 }, { x: 284, y: 192 }],
+    'treasure-sea': [{ x: 368, y: 232 }, { x: 368, y: 176 }, { x: 420, y: 204 }],
+    'deep-sea-floor': [{ x: 232, y: 256 }, { x: 288, y: 256 }, { x: 316, y: 204 }],
+    'bountiful-sea': [{ x: 220, y: 176 }, { x: 276, y: 176 }, { x: 248, y: 124 }],
+    'serene-sea': [{ x: 300, y: 244 }, { x: 308, y: 300 }, { x: 380, y: 272 }],
+    'deep-sea-current': [{ x: 288, y: 276 }, { x: 288, y: 220 }, { x: 340, y: 248 }],
+    'seafloor-cave': [{ x: 184, y: 240 }, { x: 132, y: 264 }, { x: 176, y: 300 }],
+    'healing-forest': [{ x: 288, y: 160 }, { x: 192, y: 160 }, { x: 240, y: 296 }],
+    'mushroom-forest': [{ x: 296, y: 260 }, { x: 288, y: 168 }, { x: 224, y: 264 }],
+    'secretive-forest': [{ x: 280, y: 216 }, { x: 248, y: 272 }, { x: 216, y: 216 }],
+    jungle: [{ x: 296, y: 216 }, { x: 96, y: 208 }, { x: 48, y: 156 }],
+    'mist-rise-forest': [{ x: 360, y: 152 }, { x: 104, y: 152 }, { x: 56, y: 188 }],
 };
 
 /**

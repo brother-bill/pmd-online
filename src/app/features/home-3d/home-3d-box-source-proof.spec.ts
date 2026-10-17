@@ -246,10 +246,11 @@ describe('held furniture source-path proof, not art acceptance', () => {
         }
     });
 
-    it('does not promote the live dining table from its original card or activate any art', () => {
+    it('promotes the live dining table to a box only on its accepted front-on redraw (2026-10-16)', () => {
         const item: PlacedItem = { instanceId: 'live', furnitureId: 'dining_table', x: 2, y: 2, rot: 0, layer: 'object' };
-        expect(FURNITURE_REGISTRY['dining_table'].boxTop).toBeUndefined();
-        expect(FURNITURE_REGISTRY['dining_table'].rotations).toBe(1);
-        expect(home3dPiece({ id: 'live', w: 8, h: 6, placed: [item] }, item)!.kind).toBe('card');
+        expect(FURNITURE_REGISTRY['dining_table'].baseTexture).toBe('Dining_Table_V2.None');
+        expect(FURNITURE_REGISTRY['dining_table'].boxTop).toBe(10);
+        expect(FURNITURE_REGISTRY['dining_table'].rotations).toBe(4);
+        expect(home3dPiece({ id: 'live', w: 8, h: 6, placed: [item] }, item)!.kind).toBe('box');
     });
 });
