@@ -8,7 +8,7 @@ import {
 import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
 import { artSize } from '../lib/home/furniture-draw';
-import { isFrontRedraw } from '../../../testing/front-redraw';
+import { isUnpaddedRedraw } from '../../../testing/front-redraw';
 
 /**
  * The animated `objects/` strips, held against the shipped manifest
@@ -94,7 +94,7 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
-        expect(MANIFEST.count).toBe(399);
+        expect(MANIFEST.count).toBe(401); // + Dining_Table_V2, Winter_Present_Front (2026-10-16)
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);
@@ -330,9 +330,10 @@ describe('still props are sized from their own sheets (doc 31 §4 D1)', () => {
             expect(realFramesPerRow(sheet), id).toBe(1);
             expect(sheet.rows, id).toBe(1);
             const frame = realFrameSize(sheet);
-            // The 2026-10-06 front-on redraws are not padded to a multiple
-            // of 3, so their art is 2/3 to the nearest px.
-            const scale = (px: number) => (isFrontRedraw(def.baseTexture) ? Math.round((px * 2) / 3) : (px * 2) / 3);
+            // The 2026-10-06 front-on redraws and the 2026-10 perspective
+            // picks are not padded to a multiple of 3, so their art is 2/3
+            // to the nearest px.
+            const scale = (px: number) => (isUnpaddedRedraw(def.baseTexture) ? Math.round((px * 2) / 3) : (px * 2) / 3);
             expect(artSize(def, 0), id).toEqual({ w: scale(frame.w), h: scale(frame.h) });
         }
     });

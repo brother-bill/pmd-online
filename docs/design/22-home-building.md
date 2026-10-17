@@ -245,7 +245,7 @@ none or in two. As of 2026-10-16:
 | `fire-heights.ts` | — | crater, volcanic-pit, mt-moonview, rainbow-peak, stratos-lookout |
 | `caves-islands.ts` | — | echo-cave, cryptic-cave, legendary-island, southern-island, final-island, enclosed-island |
 | `lakes-shores.ts` | — | waterfall-lake, mystic-lake, tadpole-pond, shallow-beach, ice-floe-beach |
-| `sea.ts` | — | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave |
+| `sea.ts` | treasure-sea, deep-sea-floor, bountiful-sea, serene-sea, deep-sea-current, seafloor-cave | — |
 
 Excluded: `seafloor-cave-glowing` (`sea.ts`), which has the same `placeId` as
 `seafloor-cave`. It is an alternate painting of the same friend area, not a

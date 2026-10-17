@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 399,
+    "count": 401,
     "frame_ms": null,
     "sheets": [
         {
@@ -7680,6 +7680,46 @@
             "flip_hint": false,
             "notes": [
                 "PixelLab perspective redraw 2026-10-13; selected candidates/Extra_Dresser_Small_Front.None/00.png"
+            ]
+        },
+        {
+            "key": "Dining_Table_V2.None",
+            "name": "Dining_Table_V2",
+            "suffix": "None",
+            "image": "Dining_Table_V2.None.png",
+            "json": "Dining_Table_V2.None.json",
+            "width": 48,
+            "height": 28,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 28,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Dining_Table_V2.None.png: width 48 not divisible by height 28; using single frame"
+            ]
+        },
+        {
+            "key": "Winter_Present_Front.None",
+            "name": "Winter_Present_Front",
+            "suffix": "None",
+            "image": "Winter_Present_Front.None.png",
+            "json": "Winter_Present_Front.None.json",
+            "width": 24,
+            "height": 27,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 24,
+            "frame_height": 27,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Winter_Present_Front.None.png: width 24 not divisible by height 27; using single frame"
             ]
         }
     ]
