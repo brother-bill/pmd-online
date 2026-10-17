@@ -9,6 +9,7 @@ import {
     waitForChatLayer,
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
+import { phoneMoveWheel } from '../helpers/move-wheel';
 
 /**
  * The UI magnification model, in a real layout engine: one desktop, one
@@ -59,7 +60,10 @@ import { expect, test } from '../helpers/fixtures';
  *   the touch media queries they switch on are what shape the portrait
  *   canvas into a device-aspect strip — the shared page is a desktop context
  *   and cannot become one. The menu and a station dialog need no CDN; the
- *   dungeon HUD it measures last does, and only that half skips without it.
+ *   dungeon HUD it measures next does, and only that half skips without it.
+ *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
+ *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
+ *   spoke casts), which were a cold boot and a dungeon entry of their own.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -474,7 +478,7 @@ test.describe('portrait phone, 390x844', () => {
     const VIEWPORT = { width: 390, height: 844 };
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
 
-    test('the floor holds, the main menu panels do not overlap, and a dialog stays on screen', async ({
+    test('the floor holds, the main menu panels do not overlap, a dialog stays on screen, and the move wheel works by touch', async ({
         page,
     }) => {
         await openApp(page);
@@ -611,5 +615,9 @@ test.describe('portrait phone, 390x844', () => {
         // reaches it 1:1.
         const phoneGrid = await settledGrid(page, await page.evaluate(() => window.devicePixelRatio));
         expectCrisp(phoneGrid, 'portrait phone');
+
+        // ─── the move wheel, by touch, on the same floor ───
+        // Last because it casts: the floor's turn moves on after it.
+        await phoneMoveWheel(page);
     });
 });
