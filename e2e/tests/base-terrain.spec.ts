@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { walkerRested } from '../helpers/walk';
+import { friendPlotKey, friendPlotSigns } from '../../src/app/shared/config/friend-plots';
 
 /**
  * A base on real ground (design doc 33 §3, W5a).
@@ -157,7 +158,13 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         // The forest has no water, so no pond station stands on it (the
         // picker's copy is where the player is told where it went).
         expect(base.water).toBe(false);
-        expect(Object.keys(base.anchors).sort()).toEqual(['door', 'sign']);
+        expect(base.anchors).toHaveProperty('door');
+        expect(base.anchors).toHaveProperty('sign');
+        expect(base.anchors).not.toHaveProperty('pond');
+        // The friend-plot signs (ticket #2018) stand beside every base.
+        expect(Object.keys(base.anchors).filter((key) => key.startsWith('plot-')).sort()).toEqual(
+            friendPlotSigns('forest').map((_, slot) => friendPlotKey(slot)).sort(),
+        );
         // Tier 1 is a house, and its art came off the objects manifest
         // (that it DREW is polled above, with the rest of the staging).
         expect(base.house).toBe('house');
