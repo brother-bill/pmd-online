@@ -51,6 +51,16 @@ import {
  * reload, what the first paint looks like, how the app behaves at a viewport
  * it was loaded at) and say which in a comment, because every one of them is
  * a page load back on the bill.
+ *
+ * ── A save that never took the quiz ─────────────────────────────────────
+ *
+ * The quiz, the beach cold open and the first tutorial are what Play does on
+ * a save that has never finished them, and the shared page is one that
+ * always has. `game.freshSave(body)` is that save without a new context: it
+ * wipes, reloads (the HTTP cache survives, which is most of a cold boot's
+ * cost), runs `body` from the main menu, and reloads again at the end,
+ * because `resetGame` can walk home from a run or a district but not from
+ * the quiz or the beach.
  */
 
 /** `devices['Desktop Chrome']`'s own viewport — the project default. */
@@ -124,6 +134,12 @@ export interface GameFixture {
     reset(opts?: ResetOptions): Promise<void>;
     /** Phaser's own frame clock, for a diagnostic line (never an assertion). */
     frameStats(): Promise<Record<string, unknown> | null>;
+    /**
+     * Run `body` on the main menu of a never-quizzed save: no starter, no
+     * partner, no story. The shared page's answer to a cold context — see
+     * `onFreshSave`.
+     */
+    freshSave(body: (page: Page) => Promise<void>): Promise<void>;
 }
 
 export interface ResetOptions {
@@ -205,6 +221,67 @@ async function resetTo(
     reportPhase('wait for player control');
     await waitForHub(page, control);
     reportPhase('complete');
+}
+
+/**
+ * A cold context's save, on the shared page.
+ *
+ * Wipe and reload, in that order: the boot then reads an empty database the
+ * way a fresh context's does, so no root service is left caching the save
+ * just wiped. The reload follows the wipe within one CDP round trip, and the
+ * square is still standing while it does, so the freshness check below is
+ * what would catch a write that landed in between.
+ *
+ * localStorage is outside the save and `resetGame` never clears it, so it is
+ * emptied for `body` (a fresh context had none, and a preference an earlier
+ * test stored — `pmd:ui-settings`' text size, say — would otherwise reach a
+ * boot that is meant to be a first one) and put back exactly as it was
+ * before the final reload, so the next test boots on what it would have had
+ * without this one.
+ *
+ * The final reload is not optional. `body` ends in the quiz, on the beach or
+ * in a plot, and `resetGame` only knows the way home from a run or a
+ * district: the next test's reset would wait on the square for its whole
+ * budget. From the MAIN MENU it knows the way — Play (see `resetTo`).
+ */
+async function onFreshSave(page: Page, body: (page: Page) => Promise<void>): Promise<void> {
+    const kept = await page.evaluate(async () => {
+        const entries = Object.entries(localStorage);
+        await (window as any).__pmdTestApi.resetSave();
+        localStorage.clear();
+        return entries;
+    });
+    let failed = false;
+    try {
+        await openApp(page);
+        const fresh = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            const record = await api.getStoryRecord();
+            return {
+                quizCompleted: await api.isQuizCompleted(),
+                roster: (await api.getRoster()).length,
+                beats: Object.keys(record?.beats ?? {}).length,
+            };
+        });
+        expect(fresh, 'the wipe left a save behind').toEqual({ quizCompleted: false, roster: 0, beats: 0 });
+        await body(page);
+    } catch (error) {
+        failed = true;
+        throw error;
+    } finally {
+        const restore = async () => {
+            await page.evaluate((entries: [string, string][]) => {
+                localStorage.clear();
+                for (const [key, value] of entries) localStorage.setItem(key, value);
+            }, kept);
+            await openApp(page);
+        };
+        // A failed test discards its worker anyway; its own error is the one
+        // worth reading, not a cleanup's on a page it may have killed.
+        await restore().catch((error: unknown) => {
+            if (!failed) throw error;
+        });
+    }
 }
 
 /**
@@ -298,6 +375,9 @@ export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { w
                         return this.page.evaluate(() =>
                             (window as any).__pmdTestApi.frameStats(),
                         );
+                    },
+                    freshSave(body: (page: Page) => Promise<void>) {
+                        return onFreshSave(this.page, body);
                     },
                 };
                 await use(game);

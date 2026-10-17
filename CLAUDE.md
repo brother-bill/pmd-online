@@ -151,13 +151,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 13 files do, counted 2026-10-17: `move-wheel`'s
-    viewports, `ui-scale-probe`'s phone and its two fractional DPRs, `quiz`
-    and `quiz-fit`'s two viewports (a save that never took the quiz), the
-    first-entry story in `story-act1`, `tutorial-rescue` and
-    `tutorial-skip`, `rescue-thanks` and `home-friends` (an account session
-    is read at boot), `zosma-party`'s two players, `dojo-seal`'s two
-    signed-in players (each its own save, account, device key and party),
+    `COLD BOOT` — 8 files do, counted 2026-10-17: `move-wheel`'s
+    viewports, `ui-scale-probe`'s phone and its two fractional DPRs,
+    `rescue-thanks` and `home-friends` (an account session is read at
+    boot), `zosma-party`'s two players, `dojo-seal`'s two signed-in players
+    (each its own save, account, device key and party),
     `slow-leader-sheet`'s empty HTTP cache, and `wiki-navigation`, the
     public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
@@ -174,6 +172,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     until 2026-10-17 and are one reload each now; `pit-mode` reloads the
     same way. Arrange AFTER the reload when a write would fire something on
     the live square (`markCleared` starts the Team Alakazam beat there).
+  - **A save that never took the quiz is not a cold boot either.**
+    `game.freshSave(body)` (`helpers/fixtures.ts`) is that reload for a
+    test that ends in the quiz, on the beach or in a plot, where the next
+    reset cannot walk home from: it wipes the save and localStorage,
+    reloads, runs `body` from the main menu, then puts localStorage back
+    and reloads again onto the main menu. `quiz` (with what was
+    `quiz-fit`'s two viewports, the iPad's touch emulated in place),
+    `story-act1`'s cold open (with what was `tutorial-rescue`'s first
+    test) and `tutorial-skip`'s beach test use it (2026-10-17: six
+    contexts gone).
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through
