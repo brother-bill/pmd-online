@@ -198,23 +198,5 @@ test.describe('Mew first visit', () => {
     });
 });
 
-// Both sides' records, challenges and outros are moltres-encounter.spec.ts;
-// the browser proves one real reply reaches the save and the real fight.
-test('Mt. Blaze: siding with Moltres records the choice and spawns the boss', async ({ game }) => {
-    await game.skipWithoutAssets();
-    const page = game.page;
-    await enterBossFloor(page, 'mt-blaze', 2962);
-    const box = page.locator('app-story-text-dialog');
-    await readEncounter(page, { step: 'side' }, 24);
-    await box.getByRole('button', { name: /Moltres$/ }).click();
-    await expect.poll(async () => page.evaluate(async () =>
-        (window as any).__pmdTestApi.getStoryRecord(),
-    )).toMatchObject({ choices: { 'spine.mt-blaze-quarrel': 'moltres' } });
-    await readEncounter(page, 'outcome', 16);
-    expect((await encounter(page))?.outcome).toBe('fight');
-    await expect.poll(async () => {
-        const { phase, bossCount } = await dungeonState(page);
-        return { phase, bossCount };
-    }, { timeout: 60_000 }).toEqual({ phase: 'player', bossCount: 1 });
-    await expect(box).toBeHidden();
-});
+// Mt. Blaze's Moltres choice is played on boss-arena-ambience.spec.ts's mt-blaze
+// entry, which already walks that boss intro to the fight.
