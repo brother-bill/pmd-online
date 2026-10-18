@@ -66,14 +66,14 @@ export class StoryScript {
     }
 
     /** The Partner speaks — with the species cute-variant fallback. */
-    partner(key: string, emotion = 'Normal'): StoryLine {
+    partner(key: string, emotion = 'Normal', extra?: Record<string, string>): StoryLine {
         const slug = this.slug(this.cast.partner.species);
         const variantKey = `${key}.species_${slug}`;
-        const variant = this.trans.instant(variantKey, this.params);
+        const variant = this.trans.instant(variantKey, { ...this.params, ...extra });
         const text =
             typeof variant === 'string' && variant !== variantKey
                 ? variant
-                : this.t(key);
+                : this.t(key, extra);
         return {
             text,
             speaker: {
