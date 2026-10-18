@@ -339,6 +339,18 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
         return { ...f, capture, reportRejection, fade };
     }
 
+    it('tracks the home story as scene work until it settles, for a shared e2e page reset', async () => {
+        const f = await fadeFixture();
+        let release!: () => void;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        f.fade();
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+        expect(Reflect.get(f.scene, 'debugLifecyclePending')).toBe(true);
+        release();
+        await vi.waitFor(() => expect(Reflect.get(f.scene, 'debugLifecyclePending')).toBe(false));
+    });
+
     it('silently cancels the actual welcome when its session retires between dialogue batches', async () => {
         const f = await fadeFixture();
         let release!: () => void;
