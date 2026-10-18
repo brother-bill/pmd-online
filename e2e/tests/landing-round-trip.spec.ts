@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import type { Leg } from '../helpers/walk';
 import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
+import { enterSouth } from '../helpers/boot';
 
 /**
  * The south road goes both ways, and the pier is down it (doc 32 §2–§4, H3).
@@ -20,10 +21,18 @@ import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../hel
  * 4. the way home lands at `spawn-south` rather than cold-starting the player
  *    in the middle of the square.
  *
- * Deliberately a WALK in both directions, not `openRoad()` — "held up against
- * the rect with intent" is the rule that passes every offline assertion and
- * still ships broken. Canvas + CDN test, so it skips itself when the asset
- * host is unreachable, like the rest of the canvas suite.
+ * Both roads are WALKED into, never `openRoad()`'d — "held up against the
+ * rect with intent" is the rule that passes every offline assertion and
+ * still ships broken. The way there, though, is a warp (2026-10-18): the
+ * first trip down takes `openRoad('south')`, the same `departTo` the walk
+ * ends in, and the square's own road is walked on the way BACK, from
+ * `spawn-south`, which stands 32px above its rect. The walk across the
+ * square to the road mouth (544px, ~18s on a runner at
+ * `simSecondsPerSecond: 0.19`) proved a lane the square's obstacle fixture
+ * already proves, and CI run 39088928612 timed this test out at 90s. The
+ * beach walk stays: the pier is the walk this spec is about.
+ * Canvas + CDN test, so it skips itself when the asset host is unreachable,
+ * like the rest of the canvas suite.
  *
  * Every leg of that walk goes through `helpers/walk.ts` (fleet/job-608). This
  * spec used to hold a key for a computed number of milliseconds and keep
@@ -36,16 +45,13 @@ import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../hel
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-/** Hub spawn, and the two legs to the south road's mouth. */
+/** Hub spawn: where a cold start would put the player instead. */
 const HUB_SPAWN = { x: 300, y: 300 };
 /**
- * Middle of the south road's walkable mouth. The sand runs from the
- * crossroads to the bottom edge between the rails at x 490–504 and x 544–560
- * (a flood over the square's shipped obstacle layer), and `HUB_ROADS.south`
- * triggers across x 504–544.
+ * `SQUARE_ROADS.south.returnSpawn` — where coming back up the road lands.
+ * Straight above the road's trigger (x 504–544, from y 688), between the
+ * rails at x 490–504 and x 544–560, so ArrowDown from here walks into it.
  */
-const ROAD_MOUTH_X = 524;
-/** `HUB_ROADS.south.returnSpawn` — where coming back up the road lands. */
 const SOUTH_RETURN = { x: 524, y: 656 };
 /** The Landing's `entrance_north` marker, at the top of the beach path. */
 const SPAWN_NORTH = { x: 252, y: 12 };
@@ -149,12 +155,22 @@ async function expectSouthViewportFit(page: Page, label: string): Promise<void> 
     await test.info().attach(`South viewport ${label}`, { body: await page.screenshot(), contentType: 'image/png' });
 }
 
+/** Standing at the Landing's `entrance_north`, where the square's road arrives. */
+async function expectAtBeachTop(page: Page): Promise<void> {
+    await expect(async () => {
+        const pos = await playerPos(page);
+        expect(pos).not.toBeNull();
+        expect(Math.abs(pos!.x - SPAWN_NORTH.x)).toBeLessThan(48);
+        expect(Math.abs(pos!.y - SPAWN_NORTH.y)).toBeLessThan(48);
+    }).toPass({ timeout: 30_000 });
+}
+
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
-    test('square → south road → the pier → a cast → back up to spawn-south', async ({ game }) => {
+    test('the Landing → the pier → a cast → back up to spawn-south → down the south road on foot', async ({ game }) => {
         // Keep the round trip inside the standard 90-second case budget.
         // Walking retains its progress bounds and blocked-route diagnostics.
         const { page } = game;
@@ -171,38 +187,14 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('square.pond'));
 
         // ── down the south road ────────────────────────────────────────────
-        await expect(async () => {
-            expect(await playerPos(page)).not.toBeNull();
-        }).toPass({ timeout: 30_000 });
-        await waitForPlayerControl(page, 30_000);
-        // East to the road's lane FIRST, then down it — in that order, and not
-        // as one diagonal leg: from the spawn the vertical distance is the
-        // larger one, so a single call walks south into the hedge row at y 545
-        // and wedges there. The lane itself is clear — x 525 runs from the
-        // crossroads to the bottom edge (a flood over the square's shipped
-        // obstacle layer says so, and that is the only route).
-        const atRoad = await walkRoute(page, [
-            { point: { x: ROAD_MOUTH_X, y: HUB_SPAWN.y }, label: 'the road lane' },
-            { point: { x: ROAD_MOUTH_X, y: 620 }, label: 'the mouth of the south road' },
-        ]);
-        expect(atRoad.y).toBeGreaterThan(HUB_SPAWN.y);
-        expect(atRoad.x).toBeGreaterThan(504);
-        expect(atRoad.x).toBeLessThan(544);
-        expect(await currentScene(page)).toBe('HubWorldScene');
-
-        // Held INTO the rect, which is the rule under test — `maybeDepart`
-        // wants input intent and a moving body, not a player standing in it.
-        await walkIntoExit(page, 'ArrowDown', 'DistrictSouthScene');
+        // The hub's own `departTo`, as the walk ends in; the square's road is
+        // walked into on the way back, from where it lands the player.
+        await enterSouth(page);
 
         // ── the Landing ────────────────────────────────────────────────────
         // Arrived at the top of the beach path, not at the descriptor's
         // fallback: `{ from: 'south' }` → `spawns.hub` → `entrance_north`.
-        await expect(async () => {
-            const pos = await playerPos(page);
-            expect(pos).not.toBeNull();
-            expect(Math.abs(pos!.x - SPAWN_NORTH.x)).toBeLessThan(48);
-            expect(Math.abs(pos!.y - SPAWN_NORTH.y)).toBeLessThan(48);
-        }).toPass({ timeout: 30_000 });
+        await expectAtBeachTop(page);
         await waitForPlayerControl(page, 30_000);
         // The painting on a real canvas, fitted to the camera. How the fit
         // answers a RESIZE is arithmetic, not a canvas fact: the rule over
@@ -307,5 +299,13 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         }).toPass({ timeout: 30_000 });
         await waitForPlayerControl(page, 30_000);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
+
+        // ── and down the square's south road again, on foot ───────────────
+        // Held INTO the rect, which is the rule under test — `maybeDepart`
+        // wants input intent and a moving body, not a player standing in it.
+        await walkIntoExit(page, 'ArrowDown', 'DistrictSouthScene');
+        // …onto the top of the beach path: `{ from: 'south' }` →
+        // `spawns.hub` → `entrance_north`, not the descriptor's fallback.
+        await expectAtBeachTop(page);
     });
 });

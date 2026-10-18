@@ -71,6 +71,7 @@ import { HomeVisitStore } from '../home/home-visit.store';
 import { GardenService } from '../home/garden.service';
 import { HomeEditorStore } from '../home/home-editor.store';
 import { HomeTerrainService } from '../home/home-terrain.service';
+import { HomeDeedsService } from '../home/home-deeds.service';
 import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
 import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { InputBindingsService } from '../input/input-bindings.service';
@@ -314,6 +315,7 @@ export class TestApiService {
     private readonly homeVisits = inject(HomeVisitStore);
     private readonly homeEditor = inject(HomeEditorStore);
     private readonly terrains = inject(HomeTerrainService);
+    private readonly homeDeeds = inject(HomeDeedsService);
     private readonly garden = inject(GardenService);
     private readonly bindings = inject(InputBindingsService);
     private readonly floorSync = inject(FloorSyncService);
@@ -1653,6 +1655,19 @@ export class TestApiService {
                     tutorialState?: () => unknown;
                 };
                 return scene?.tutorialState?.() ?? null;
+            },
+            /**
+             * The save a found child leaves behind, without the floor: the
+             * `tutorial-child-found` flag the memory room writes, then the
+             * tent the run's settlement grants on the Partner's ground
+             * (`DungeonScene.grantTutorialHome`). The plot owes the family's
+             * thank-you from here until `act1.tutorial` is recorded, so
+             * `tutorial-rescue`'s home test starts on it rather than walking
+             * the two floors again. Needs a Partner first (`recruitPartner`).
+             */
+            arrangeTutorialChildFound: async () => {
+                await this.save.setStoryFlag('tutorial-child-found');
+                await this.homeDeeds.grantTutorialPlot();
             },
             /**
              * Why the leader's prompt is (or is not) open, in one read:

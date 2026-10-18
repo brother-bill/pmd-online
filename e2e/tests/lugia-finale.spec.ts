@@ -184,7 +184,10 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     // Guild induction also has a separate Hub charter onboarding scene.
     // Spend that prior onboarding so its Team Log does not hold finale input;
     // this is a declared fixture precondition, never earned progression proof.
-    await game.reset({ beats: [...HUB_ENTRY_BEATS, ...prior, 'square.charter'], rebuild: true });
+    // No square rebuild: the test leaves the square for the gate at once, and
+    // nothing the run launch reads is cached by the square's create (the
+    // roster and partner are written after this reset in any case).
+    await game.reset({ beats: [...HUB_ENTRY_BEATS, ...prior, 'square.charter'] });
     const arranged = await page.evaluate(async () => {
         const api = (window as unknown as { __pmdTestApi: LugiaApi }).__pmdTestApi;
         const partner = await api.recruitPartner('Pikachu');

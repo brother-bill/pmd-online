@@ -1,5 +1,6 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
-import { HUB_ENTRY_BEATS, openApp, waitForFloor } from '../helpers/boot';
+import { enterPlot, HUB_ENTRY_BEATS, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, waitForPlayerControl } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
@@ -16,17 +17,32 @@ import {
  * welcome — and it had the same arrangement as story-act1's cold open
  * (Docile Charmander, Pikachu partner, Play to the beach), so its
  * assertions now run in that read-through, on `game.freshSave`.
+ *
+ * Two tests, not one journey (2026-10-18). When the thank-you moved home
+ * (#1069) one test covered the plea, both floors, the memory room, the
+ * family's scene at home, the reward, the welcome and a reload, and CI run
+ * 39088928612 spent its whole 90s before the family's last line. The rescue
+ * ends where the floor hands the team home; the home test starts from the
+ * save that handoff writes (`arrangeTutorialChildFound`: the found flag and
+ * the granted tent), so neither replays the other's half.
  */
-test('the solo plea rescues the child, and the family thanks the team and pays the reward at home', async ({ game }) => {
+test.describe.configure({ mode: 'serial' });
+
+/** Every hub-entry beat but the rescue's own, which only the thank-you records. */
+const RESCUE_OWED_BEATS = HUB_ENTRY_BEATS.filter(beat => beat !== 'act1.tutorial');
+
+/** Whether the rescue is recorded: the family has thanked the team and walked off. */
+const rescueRecorded = (page: Page) => page.evaluate(async () =>
+    (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'] === true);
+
+test('the solo plea rescues the child, and the floor hands the team straight home', async ({ game }) => {
     // The plot below stands on the Pikachu partner's friend area.
     await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
     const page = game.page;
     const journalRead = { value: false };
     // Reset has no Partner, so the plea stays due until we return with one.
-    await game.reset({ beats: HUB_ENTRY_BEATS.filter(beat =>
-        !['act1.tutorial', 'home.arrival', 'square.plot'].includes(String(beat))) });
+    await game.reset({ beats: RESCUE_OWED_BEATS });
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
-    const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
     const dialog = page.locator('app-story-text-dialog');
     // The square sends this save on to the beach, where the plea is asked;
     // "Let's go" runs the team off the beach straight onto the first floor.
@@ -116,10 +132,35 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
     expect(base.terrain).toBe('energetic-forest');
     expect(base.house).toBe('tent_charmander');
     await expect(dialog).toBeVisible();
+    expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryFlags())?.['tutorial-child-found'])).toBe(true);
+    // The thanks itself is the next test's, from the save this handoff wrote.
+    expect(await rescueRecorded(page)).toBe(false);
+});
+
+test('at home the family thanks the team and pays the reward, then the Partner welcomes them', async ({ game }) => {
+    await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
+    const page = game.page;
+    const dialog = page.locator('app-story-text-dialog');
+    // The save the first test's handoff writes, arranged in the square: a
+    // Partner, the child found, and the tent granted on the Partner's ground.
+    // The square already played its entry, so nothing sends the team on
+    // until the road does.
+    await game.reset({ beats: RESCUE_OWED_BEATS });
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.recruitPartner('Pikachu');
+        await api.arrangeTutorialChildFound();
+    });
+    const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+    await enterPlot(page);
+    // The family's thank-you is the plot's first story scene.
+    await waitInPage(page, 'waiting for the plot to stage the thanks', () =>
+        (window as any).__pmdTestApi.walkerInput()?.cutsceneActive === true);
+    await expect(dialog).toBeVisible();
     // The reunion (three lines) and the thanks to the team (four) come before
     // any of the five paid rewards.
     for (let line = 0; line < 7; line++) {
-        expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
+        expect(await rescueRecorded(page)).toBe(false);
         await advanceReadyLine(page);
     }
     const handouts = [
@@ -128,15 +169,15 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
     ];
     for (const reward of handouts) {
         await expect(dialog).toContainText(reward);
-        expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
+        expect(await rescueRecorded(page)).toBe(false);
         await advanceReadyLine(page);
     }
     // The goodbyes; the beat is recorded once the family has walked off.
     for (let line = 0; line < 2; line++) {
-        expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
+        expect(await rescueRecorded(page)).toBe(false);
         await advanceReadyLine(page);
     }
-    await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).toBe(true);
+    await expect.poll(() => rescueRecorded(page)).toBe(true);
     const result = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
         return { profile: await api.getProfile(), items: [...await api.bagContents(), ...await api.storageContents()] };
@@ -153,10 +194,10 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
     // This is the real staged welcome, not a stamped home.arrival fixture.
     await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page);
-    // Reload takes the same owned home without repeating intro or tutorial.
-    await openApp(page);
-    await page.getByRole('option', { name: /^play$/i }).press('Enter');
-    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-    await waitForPlayerControl(page);
     await expect(dialog).toBeHidden();
+    // No reload here (2026-10-18): that a welcomed tier-0 home is where Play
+    // starts is `home-arrival.service.spec.ts`'s, the found flag no longer
+    // owing the beach is `intro-owed`'s, and the reload seam into an owned
+    // plot is `home-arrival.spec.ts`'s and `tutorial-skip`'s, each with a
+    // page load of its own. This one was a third, a whole boot per run.
 });
