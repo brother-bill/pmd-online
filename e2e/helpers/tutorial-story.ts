@@ -2,6 +2,16 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { nextFrame } from './walk';
 import { takeTurn } from './dungeon-turn';
 import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
+import EN from '../../public/i18n/en.json';
+
+/**
+ * The coach's Journal tip as the box renders it. Its replies (Keep going /
+ * Read Journal) render only once the line has finished typing, and Enter on
+ * the box while they are showing PICKS the focused one, the first, which is
+ * Keep going. So a reader never presses through this line: it waits for the
+ * replies and chooses.
+ */
+export const JOURNAL_TIP_TEXT = EN.story.act1.tutorial.tips.journal;
 
 /**
  * Use the current Continue to finish its typewriter, then acknowledge that
@@ -139,6 +149,11 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
         // Continue is already usable during the crawl: its first real Enter
         // finishes typing. advanceReadyLine retains the captured owner and
         // returns if that reveals choices instead of advancing another line.
+        // Not on the Journal tip: a press that lands as its replies appear
+        // picks Keep going (see JOURNAL_TIP_TEXT), so that line is left to
+        // type out and its replies are waited for.
+        const journalLine = await box.locator('.story-line-sizer').getAttribute('data-text').catch(() => null) === JOURNAL_TIP_TEXT;
+        if (journalLine) await expect(read).toBeVisible();
         await expect.poll(async () => await read.isVisible() || await advance.isVisible()).toBe(true);
         if (await read.isVisible()) {
             await expect(box.getByRole('button', { name: 'Keep going', exact: true })).toBeVisible();
@@ -363,6 +378,33 @@ export async function stepOntoStairs(page: Page, key: string): Promise<'floor' |
         throw new Error('the run ended under the stairs step: ' + JSON.stringify(await floorReport(page), null, 1));
     }
     return outcome;
+}
+
+/**
+ * Would pressing `key` put the leader on a visible staircase? Asked of the
+ * routed step itself, against EVERY staircase the floor shows, rather than
+ * as a distance from the first one: a step onto any of them leaves the floor,
+ * and a walk that must do something first (read the Journal) has to know
+ * before it presses, not after.
+ */
+export function stepEntersStairs(page: Page, key: string): Promise<boolean> {
+    return page.evaluate(k => {
+        const api = (window as any).__pmdTestApi;
+        const delta: Record<string, [number, number]> = {
+            ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowUp: [0, -1],
+        };
+        const step = delta[k];
+        const at = api.dungeonState().player?.position;
+        if (!step || !at) return false;
+        const to = { x: at.x + step[0], y: at.y + step[1] };
+        return api.stairs().some((tile: { x: number; y: number; hidden: boolean }) =>
+            !tile.hidden && tile.x === to.x && tile.y === to.y);
+    }, key);
+}
+
+/** The coach's tips this floor has spoken, in order (`tutorialState().firedTips`). */
+export function firedTips(page: Page): Promise<string[]> {
+    return page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.firedTips ?? []);
 }
 
 /**
