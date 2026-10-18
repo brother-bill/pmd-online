@@ -14,6 +14,7 @@ import { bounded } from '../base/camera-fade';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { BeachStage } from './beach-stage';
+import type { BeachPair } from './beach-plea-cutscene';
 
 /** Everything the cold open needs from `BeachIntroScene`. */
 export interface BeachIntroContext {
@@ -22,7 +23,7 @@ export interface BeachIntroContext {
     preloadCast?(): Promise<void>;
     director: Pick<CutsceneDirector, 'wait' | 'exclaim' | 'emote'>;
     script: StoryScript;
-    points: Pick<BeachStage, 'hero' | 'partnerEntry' | 'partnerStop' | 'exit'>;
+    points: Pick<BeachStage, 'hero' | 'partnerEntry' | 'partnerStop'>;
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     /**
      * Keep the story box up for the whole of `work` (`StorySayService.hold`):
@@ -38,10 +39,6 @@ export interface BeachIntroContext {
     fadeUp(): Promise<void>;
     /** Take the cover away at once — the dialog-only path's reveal. */
     uncover(): void;
-    /** Fade the beach out to black at the end of the scene. */
-    fadeOut(): Promise<void>;
-    /** Fade a staged actor away as it walks off (a tween, never awaited). */
-    fadeActor(actor: StageActor, ms: number): void;
 }
 
 /**
@@ -78,8 +75,8 @@ export const COLD_OPEN: readonly {
  * What the scene asks of its cast, declared up front so
  * `CutsceneStage.ensureLoaded` has it in place before the first beat.
  *
- * The hero lies on the sand and stands; the Partner walks in and both walk
- * off. `Sleep` is the collapsed pose (`PMDAnimationDriver.setAsleep`, which
+ * The hero lies on the sand and stands; the Partner walks in, and later
+ * both run (or walk) off. `Sleep` is the collapsed pose (`PMDAnimationDriver.setAsleep`, which
  * falls back to `EventSleep`/`Laying` through `ANIMATION_FALLBACKS`); the
  * "!" and the "?" are director emotes, not sprite animations.
  */
@@ -129,14 +126,10 @@ function nameLines(s: StoryScript): StoryLine[] {
         s.partner('story.act1.intro.names.6'),
     ];
 }
-function leaveLines(s: StoryScript): StoryLine[] {
-    return [s.partner('story.act1.intro.leave.1')];
-}
-
 /**
- * Every line the scene can say after the cold open, in order — the
- * dialog-only path says exactly these, and the spec holds the staged path
- * to the same list.
+ * Every line the scene says after the cold open and before the plea, in
+ * order — the dialog-only path says exactly these, and the spec holds the
+ * staged path to the same list.
  */
 export function beachIntroConversation(s: StoryScript): StoryLine[] {
     return [
@@ -145,7 +138,6 @@ export function beachIntroConversation(s: StoryScript): StoryLine[] {
         ...aweLines(s),
         ...askLines(s),
         ...nameLines(s),
-        ...leaveLines(s),
     ];
 }
 
@@ -162,10 +154,10 @@ export function beachIntroConversation(s: StoryScript): StoryLine[] {
  *    wakes, turns to the sea, and has nothing to say about who they are
  *    because there is nothing there. The Partner gives their own name and
  *    hands the hero one: the species they are looking at (`{{player}}`).
- * 4. **The seam.** Introduced, the two set off for town and the beach fades
- *    out. The tutorial rescue's opening (a parent running in about a child
- *    lost in Tiny Woods) goes between the introductions and `leave` — see
- *    the marked line below — and is its own ticket.
+ * 4. **The seam.** Introduced, the two are still standing on the sand
+ *    when this resolves with them: the tutorial rescue opens right here,
+ *    with Smeargle running down the beach (`playBeachPlea`), and the way off
+ *    the beach is the plea's answer (`leaveBeach`).
  *
  * The scene stages the CAST (doc 13 §13); nothing in the party or the
  * roster is touched.
@@ -175,9 +167,10 @@ export function beachIntroConversation(s: StoryScript): StoryLine[] {
  * `BALANCE.beachIntro.theaterDeadlineMs`, and every staging beat after it is
  * `bounded()`. A sprite that will not load or a render loop that wedges
  * turns the scene into its dialog-only form over the uncovered beach — the
- * story never soft-locks on theater.
+ * story never soft-locks on theater. The dialog-only form resolves with null,
+ * and the plea after it is dialog too.
  */
-export async function playBeachIntro(ctx: BeachIntroContext): Promise<void> {
+export async function playBeachIntro(ctx: BeachIntroContext): Promise<BeachPair | null> {
     const { stage, director, script, points } = ctx;
 
     // ─── 1. Cold open: black, sounds, subtitles ───
@@ -243,8 +236,7 @@ export async function playBeachIntro(ctx: BeachIntroContext): Promise<void> {
         // dialog over the beach, and ends the way the staged one does.
         ctx.uncover();
         await ctx.say(beachIntroConversation(script));
-        await bounded(ctx.fadeOut());
-        return;
+        return null;
     }
     const { hero, partner } = actors;
 
@@ -274,18 +266,7 @@ export async function playBeachIntro(ctx: BeachIntroContext): Promise<void> {
     });
 
     // ─── 4. The seam ───
-    // The tutorial rescue opens HERE: a parent runs in about a child lost in
-    // Tiny Woods (next ticket). Everything above is the introductions;
-    // everything below is the way off the beach.
-
-    await ctx.say(leaveLines(script));
-    // Not awaited: the beach fades out on the two of them mid-walk, and the
-    // scene's teardown cuts whatever is left of the walk.
-    void partner.walkTo(points.exit, 72);
-    await bounded(director.wait(500));
-    void hero.walkTo({ x: points.exit.x + 24, y: points.exit.y + 6 }, 72);
-    ctx.fadeActor(partner, 2400);
-    ctx.fadeActor(hero, 2800);
-    await bounded(director.wait(1400));
-    await bounded(ctx.fadeOut());
+    // The tutorial rescue opens HERE (`playBeachPlea`), on this stage with
+    // these two still standing on it.
+    return { hero, partner };
 }

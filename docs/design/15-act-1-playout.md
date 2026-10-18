@@ -89,19 +89,35 @@ finding a hero who remembers nothing. It is its own scene,
 `BeachIntroScene` (`core/scenes/beach-intro/`), a one-screen stage with no
 walker, no HUD and no presence (`world: false`).
 
-- **Where and when.** `introOwed()` (`beach-intro/intro-owed.ts`) is the one
-  question: `!spine.act1.awakening` AND a cast exists (quiz done, a Partner
-  to find the hero). Three doors ask it — the quiz's first-run exit, the main
-  menu's Play, and the square on entry (a legacy save that only now has a
-  Partner, a debug reset) — and send the player to the beach instead of the
-  square. A save that closed the tab mid-scene goes back to the beach.
+- **Where and when.** `beachOwed()` (`beach-intro/intro-owed.ts`) is the one
+  question, and it has two answers. `'awakening'`: `!spine.act1.awakening`
+  AND a cast exists (quiz done, a Partner to find the hero). `'plea'`: the
+  awakening is spent, `spine.act1.tutorial` is not, `tutorial-child-found`
+  is not set, and a cast exists. Four doors ask it — the quiz's first-run
+  exit, the main menu's Play, the square on entry, and a tutorial run that
+  came home without the child — and send the player to the beach instead of
+  the square. A save that closed the tab mid-scene goes back to the beach;
+  one that closed it on the plea comes back to the plea alone. A save from
+  the old order (until 2026-10-17), which woke on the beach and met the plea
+  in the square without answering it, is sent back to the beach for it from
+  Play or from the square (the square lets two entries stay: the walk in
+  after "later", and a party, which the parent asks to come back alone).
+  Records that predate the tutorial carry `spine.act1.tutorial` from the
+  story-record migration, so returning players are never sent.
+- **The order (owner, 2026-10-17).** beach → cold open → plea → run-off →
+  tutorial B1F → … → child found (`tutorial-child-found`, the memory room's
+  save) → the square, which settles the rescue (thanks, reward, plot) and
+  hands over to the normal arrival routing: home. A new player does not see
+  the square before the child is found.
 - **The beat.** `act1.awakening` in `ACT1_CAMPAIGN`, kept rather than
   renamed so every save that saw the old scene keeps it spent and never sees
   the beach (`story-director.service.spec.ts` pins exactly that save shape).
   Its home is `{ kind: 'district', id: BeachIntroScene }` and `pushAt: []`:
   the scene raises `hub-enter` with `where: BeachIntroScene`, plays the beat
-  it is handed, and records it through `StoryDirectorService.played`. A scene
-  that throws still records it, so a broken cold open cannot loop.
+  it is handed, and records it through `StoryDirectorService.played` at the
+  seam, before the plea. A scene that throws still records it and leaves
+  for the square, so a broken beach cannot loop. A visit that owes only the
+  plea raises no moment: the rescue's home is the square.
   reads: `!spine.act1.awakening`, the cast. writes: `spine.act1.awakening`
   (and its flat mirror `act1-awakening`). No choice.
 - **Cast.** The recorded pair (`cast().original`): the hero as the quiz's
@@ -143,24 +159,34 @@ Beat-by-beat (`playBeachIntro`, `beach-intro-cutscene.ts`):
    there — "The sea must've rinsed your head out."), `names.1–6`: the Partner
    gives their name and hands the hero one, the species they are looking at
    ("you look like a {{player}}, so that's you now").
-6. **The seam, then off the beach.** The tutorial rescue's opening — a parent
-   running in about a child lost in Tiny Woods — goes between the
-   introductions and `leave.1`, at the marked line in `playBeachIntro`, and is
-   its own ticket. `leave.1`, the two walk off west toward town fading as they
-   go, the beach fades to black, and the player arrives in the square on its
-   default spawn.
+6. **The seam: the plea** (`playBeachPlea`, `beach-plea-cutscene.ts`).
+   `act1.awakening` is recorded here. Smeargle runs down the beach from town
+   (`BEACH_STAGE.exit` → `parentStop`), the pair turn to meet them, and the
+   square's old plea plays unchanged: `story.act1.tutorial.plea.*`, parent
+   arrival, search, worry and request, the Partner's ready and reassure, then
+   the choice. A visit that owes only the plea (`stageBeachPair`) opens on
+   the pair already standing, under the same theater deadline.
+7. **Off the beach** (`leaveBeach`). "Let's go": Smeargle leads and the
+   three run off the west edge together at the dungeon's run speed, the
+   beach fades to black, and the scene cuts straight to the tutorial's B1F
+   (`startTutorialRun`, then `DungeonScene`). "A little later" (its own
+   ticket next; routed for now): the old ending — `leave.1`, the pair walk
+   off toward town fading as they go, Smeargle waits on the beach — and the
+   player arrives in the square on its default spawn with `pleaDeclined`,
+   the one entry that does not send them straight back. The next square
+   entry, or the next Play, goes back to the beach for the plea.
 
-Afterwards: the team-name prompt (`maybeAskTeamName`) is asked on that first
-square entry, which has no beat of its own — it stays in the square rather
-than on the beach, because no team exists yet in the fiction. It belongs with
-the tutorial rescue, where the two of them become one.
+Afterwards: the team-name prompt (`maybeAskTeamName`) is asked on the first
+square entry with no beat of its own. For a new player that is the first
+quiet visit after the rescue is settled (or the walk in after "later").
 
 Failure posture: the staging up to the Partner's "!" runs under
 `BALANCE.beachIntro.theaterDeadlineMs` (40s); every staging beat after it is
 `bounded()`. A sprite that will not load or a wedged render loop drops the
 scene to its dialog-only form — the cover comes off, the whole conversation
-plays as one batch, the beach fades out — and the story never soft-locks on
-theater.
+plays as one batch, then the plea and its choice as dialog, and the beach
+fades out — and the story never soft-locks on theater. Smeargle's spawn and
+run are `bounded()` too; a Smeargle that will not load leaves the keyed plea.
 
 Optional tutorial skip (local integration, #2004): the owning intro or solo
 tutorial exposes Skip tutorial in its menu and at the lower right; an active

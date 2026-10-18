@@ -1,4 +1,5 @@
 import { PlotScene } from '../plot/plot.scene';
+import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
@@ -6076,7 +6077,12 @@ export class DungeonScene extends BaseScene {
         this.run.endRun();
         this.cleanupTurnSystem();
         this.dungeonTurnStore.endDungeon();
-        this.changeScene();
+        // Found: the square settles the rescue (the thanks, the reward, the
+        // plot). Not found (fainted, or left): back to the beach, where the
+        // parent asks again. A new player first sees the square with the
+        // child found (`beachOwed`).
+        if (this.tutorialChildFound) this.changeScene();
+        else void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
     }
 
 

@@ -24,6 +24,7 @@ import type { TutorialFloorPlan } from '../../../shared/lib/dungeon/tutorial/tut
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
+import { Scenes } from '../../../shared/enums/scenes';
 
 // Exercise scene branches with real generation/state/coach; Phaser rendering
 // and CDN sprite loading are the seams replaced by these stand-ins.
@@ -80,7 +81,7 @@ function fixture() {
         setGraypatch: vi.fn(),
         session: { updateLocalStatus: vi.fn() },
         db: Object.assign(database.service, { saveRunState: vi.fn() }),
-        cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),
+        cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => undefined),
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },
         storyDirector: { moment: vi.fn() },
     }) as DungeonScene;
@@ -302,7 +303,10 @@ describe('DungeonScene scripted tutorial floor', () => {
             level: 6, xp: 33, moves: ['Tackle', 'Growl'],
         }, expect.any(Function));
         expect(writes).toEqual(['roster', 'bag']);
-        expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
+        // Home without the child: back to the beach for the plea, never the
+        // square, which first comes up with the rescue found.
+        expect((scene as unknown as { changeScene: () => void }).changeScene).not.toHaveBeenCalled();
+        expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
     });
 
     it('joins duplicate real return events while the additive bag write is pending', async () => {
@@ -332,7 +336,20 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(returnLootToBag).toHaveBeenCalledOnce();
         expect(earnMoney).toHaveBeenCalledExactlyOnceWith(20, expect.any(Function));
         expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).toHaveBeenCalledOnce();
+        expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+    });
+
+    it('a return with the child found goes to the square, which settles the rescue', async () => {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        Object.assign(scene, { tutorialChildFound: true, saveService: { returnLootToBag: vi.fn(async () => undefined) } });
+        Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            inventory: () => [], runMoney: () => 0, endReason: () => 'clear',
+        });
+        await call(scene, 'returnToHub');
         expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
+        expect((scene as unknown as { transitionTo: () => void }).transitionTo).not.toHaveBeenCalled();
     });
 
     it('an old pending return cannot pay money or finish a replacement tutorial visit', async () => {
@@ -358,6 +375,7 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).not.toHaveBeenCalled();
         expect((scene as unknown as { dungeonTurnStore: { endDungeon: () => void } }).dungeonTurnStore.endDungeon).not.toHaveBeenCalled();
         expect((scene as unknown as { changeScene: () => void }).changeScene).not.toHaveBeenCalled();
+        expect((scene as unknown as { transitionTo: () => void }).transitionTo).not.toHaveBeenCalled();
     });
 
     it('arms the cast and persists the found marker before ending with a clear', async () => {

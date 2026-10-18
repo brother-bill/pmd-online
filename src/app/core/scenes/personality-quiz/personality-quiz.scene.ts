@@ -21,7 +21,7 @@ import type { PartnerSelectData } from '../../../shared/components/dialog/partne
 
 import { quizExit } from './quiz-return';
 import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
-import { introOwed } from '../beach-intro/intro-owed';
+import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story/story-state.service';
 import type { PersonalityQuizSceneData, QuizReturn } from './quiz-return';
 import { shuffleInPlace } from '../../../shared/lib/dungeon/rng';
@@ -252,7 +252,7 @@ export class PersonalityQuizScene extends BaseScene {
         // back to. The story begins on the beach (doc 15 A1-1) when there is a
         // Partner to find the hero there; without one (the pick failed to
         // save) the square is the only place to arrive.
-        if (await introOwed(this.storyState)) {
+        if ((await beachOwed(this.storyState, this.saveService)) !== null) {
             await this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
             return;
         }
