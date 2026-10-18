@@ -9,75 +9,142 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 
 /**
- * The beach's way in and out: it plays the beat the director hands it at its
- * home, records it, and always leaves for the square — even when the scene
- * itself threw, because a cold open that cannot play must not become a loop
- * between the menu and the beach. Driven on a prototype stand-in (a real
- * scene needs a game), with the real scheduling over the shipped campaigns.
+ * The beach's way in and out, in the new player's order: beach → cold open
+ * (recorded at its seam) → plea → "Let's go" → the tutorial's first floor,
+ * with no square in between. "Later" walks into town for one entry the
+ * square does not bounce (`pleaDeclined`). A scene that throws still records
+ * the cold open and leaves for the square, because a beach that cannot play
+ * must not become a loop between the menu and the beach. Driven on a
+ * prototype stand-in (a real scene needs a game), with the real scheduling
+ * over the shipped campaigns.
  */
-function makeScene(opts: { held?: string[]; throws?: boolean } = {}) {
+function makeScene(opts: {
+    held?: string[];
+    flags?: string[];
+    throws?: boolean;
+    choice?: 'go' | 'later';
+    company?: () => boolean;
+} = {}) {
     const director = fakeStoryDirector({ held: opts.held });
     const pair = {
         hero: { species: 'Charmander', dexNo: 4, name: 'Charmander' },
         partner: { species: 'Pikachu', dexNo: 25, name: 'Pikachu' },
     };
-    const staged: unknown[] = [];
+    const staged: { cast: unknown; intro: boolean }[] = [];
+    const order: string[] = [];
     const crashReports = fakeCrashReports();
+    const flags = new Set(opts.flags ?? []);
+    const company = opts.company ?? (() => false);
     const scene = Object.assign(Object.create(BeachIntroScene.prototype), {
         crashReports,
         db: { saveGeneration: 0, withSaveMutation: async (_generation: number, active: () => boolean, work: (owned: () => boolean) => Promise<void>) => { if (active()) await work(active); } },
         auth: { accountVersion: 0, isSignedIn: () => false },
-        run: { isActive: () => false }, session: { isActive: () => false },
+        run: { isActive: () => false, startTutorialRun: vi.fn(() => void order.push('run')) },
+        session: { isActive: () => company(), hasCompany: () => company() },
         tutorialSkip: { action: {}, register: vi.fn(() => vi.fn()) },
         storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(), say: async () => ({}) }) },
         storyDirector: director,
-        storyState: { cast: async () => ({ original: pair, current: pair }) },
+        storyState: {
+            hasBeat: async (beat: string) => director.beats.has(beat),
+            cast: async () => ({ original: pair, current: pair }),
+            speciesName: (species: string) => species,
+        },
+        save: { getStoryFlag: async (flag: string) => flags.has(flag) },
         trans: { instant: (key: string) => key },
         scene: { isActive: () => true },
-        stageIntro: vi.fn(async (script: { cast: unknown }) => {
-            staged.push(script.cast);
+        stageStory: vi.fn(async (script: { cast: unknown }, awoken: (() => Promise<void>) | null) => {
+            staged.push({ cast: script.cast, intro: awoken !== null });
+            if (awoken) {
+                order.push('cold open');
+                await awoken();
+                order.push(`seam:${director.playedIds().join(',')}`);
+            }
             if (opts.throws) throw new Error('sprite pipeline exploded');
+            order.push('plea');
+            return opts.choice ?? 'go';
         }),
-        transitionTo: vi.fn(async () => undefined),
+        transitionTo: vi.fn(async (key: string) => void order.push(key)),
         addInjectableSceneIfNotExists: vi.fn(async () => Scenes.Plot),
     });
-    return { scene, director, staged, pair, crashReports };
+    return { scene, director, staged, order, pair, crashReports };
 }
 
 const play = (scene: object) =>
     (BeachIntroScene.prototype as unknown as { play(this: object): Promise<void> }).play.call(scene);
 
 describe('BeachIntroScene', () => {
-    it('plays the cold open with the recorded pair, records it, and walks into the square', async () => {
-        const { scene, director, staged, pair } = makeScene();
+    it('plays the cold open, records it at the seam, asks the plea, and runs straight into the tutorial', async () => {
+        const { scene, director, staged, order, pair } = makeScene();
         await play(scene);
 
         expect(director.moments).toEqual([{ kind: 'hub-enter', where: Scenes.BeachIntro }]);
-        expect(staged).toEqual([pair]);
+        expect(staged).toEqual([{ cast: pair, intro: true }]);
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
-        // Empty data: the square's first arrival stands on its default spawn.
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), {});
+        // beach → plea → run-off → tutorial B1F: the awakening is spent
+        // before the plea is asked, and the square never comes up.
+        expect(order).toEqual(['cold open', `seam:${INTRO_BEAT}`, 'plea', 'run', Scenes.Dungeon]);
+        expect(scene.run.startTutorialRun).toHaveBeenCalledOnce();
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon, expect.any(Function));
     });
 
-    it('records the beat even when the scene throws, so it cannot loop', async () => {
+    it('on "later" walks into the square for one entry that does not send them back', async () => {
+        const { scene, director, order } = makeScene({ choice: 'later' });
+        await play(scene);
+
+        expect(director.playedIds()).toEqual([INTRO_BEAT]);
+        expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
+        expect(order.at(-1)).toBe(Scenes.HubWorld);
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
+    });
+
+    it('records the cold open even when the scene throws, so it cannot loop, and leaves for the square', async () => {
         const { scene, director, crashReports } = makeScene({ throws: true });
         await play(scene);
 
         expect(crashReports.wheres()).toEqual(['beach-intro/stage']);
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
-        expect(scene.transitionTo).toHaveBeenCalledTimes(1);
+        expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
     });
 
-    it('plays nothing for a save that has already woken up, and goes to the square', async () => {
-        const { scene, director, staged } = makeScene({ held: [INTRO_BEAT] });
+    it('a save that woke up but never answered the plea gets the plea alone, then the tutorial', async () => {
+        // The old order's mid-intro save (met the plea in the square), a
+        // "later", and a tutorial that came home without the child.
+        const { scene, director, staged, order, pair } = makeScene({ held: [INTRO_BEAT] });
         await play(scene);
 
-        expect(staged).toEqual([]);
+        expect(staged).toEqual([{ cast: pair, intro: false }]);
+        // Not asked: the rescue's home is the square, which settles it.
+        expect(director.moments).toEqual([]);
         expect(director.played).not.toHaveBeenCalled();
-        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), {});
+        expect(order).toEqual(['plea', 'run', Scenes.Dungeon]);
+    });
+
+    it('a peer who joined during the plea sends "Let\'s go" to the square, not the tutorial', async () => {
+        let joined = false;
+        const { scene } = makeScene({ held: [INTRO_BEAT], company: () => joined });
+        vi.mocked(scene.stageStory).mockImplementationOnce(async () => { joined = true; return 'go'; });
+        await play(scene);
+
+        expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
+    });
+
+    it('plays nothing once the child is found or the rescue recorded, and goes to the square', async () => {
+        for (const save of [
+            { held: [INTRO_BEAT, 'act1.tutorial'] },
+            { held: [INTRO_BEAT], flags: ['tutorial-child-found'] },
+        ]) {
+            const { scene, director, staged } = makeScene(save);
+            await play(scene);
+
+            expect(staged).toEqual([]);
+            expect(director.played).not.toHaveBeenCalled();
+            expect(scene.tutorialSkip.register).not.toHaveBeenCalled();
+            expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), {});
+        }
     });
 });
-
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -86,7 +153,7 @@ afterEach(() => {
 
 describe('BeachIntroScene preload deadline', () => {
     it.each(['portraits', 'animations'] as const)(
-        'falls back, records the beat once, and ignores late %s loading',
+        'falls back, records the beat once, asks the plea as dialog, and ignores late %s loading',
         async pending => {
             vi.useFakeTimers();
             let finish!: () => void;
@@ -99,7 +166,7 @@ describe('BeachIntroScene preload deadline', () => {
             vi.spyOn(CutsceneDirector.prototype, 'wait').mockResolvedValue();
             const { scene, director } = makeScene();
             Object.assign(scene, {
-                stageIntro: (BeachIntroScene.prototype as unknown as { stageIntro: unknown }).stageIntro,
+                stageStory: (BeachIntroScene.prototype as unknown as { stageStory: unknown }).stageStory,
                 portraits: { preloadPortraitsFor }, pokemonLoader: {},
                 storySay: { createSession: () => ({ retire: vi.fn(), hold: (work: () => Promise<unknown>) => work(), say: async () => ({}) }) },
                 say: vi.fn(async () => ({})), sfx: { play: vi.fn() },
@@ -116,6 +183,8 @@ describe('BeachIntroScene preload deadline', () => {
             expect(scene.cover.setAlpha).toHaveBeenCalledWith(0);
             expect(director.playedIds()).toEqual([INTRO_BEAT]);
             expect(scene.transitionTo).toHaveBeenCalledTimes(1);
+            // The story box answers nothing here, which reads as "later".
+            expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
             expect(spawn).not.toHaveBeenCalled();
             expect(scene.stage).toBeUndefined();
             const cleanupBeforeLateLoad = destroy.mock.calls.length;
@@ -139,19 +208,34 @@ describe('BeachIntroScene skip ownership', () => {
         scene.storyState.cast = () => new Promise<void>(resolve => { release = resolve; });
         const work = play(scene); await vi.waitFor(() => expect(release).toBeTypeOf('function'));
         scene.beachVisit++; release(); await work;
-        expect(scene.stageIntro).not.toHaveBeenCalled(); expect(scene.tutorialSkip.register).not.toHaveBeenCalled();
+        expect(scene.stageStory).not.toHaveBeenCalled(); expect(scene.tutorialSkip.register).not.toHaveBeenCalled();
         expect(director.played).not.toHaveBeenCalled(); expect(scene.transitionTo).not.toHaveBeenCalled();
     });
     it('a committed skip retires its own narrative before late intro resolution without ordinary completion', async () => {
         const { scene, director } = makeScene();
         let release!: () => void;
-        scene.stageIntro = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
+        scene.stageStory = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
         scene.transitionToKey = vi.fn();
         const work = play(scene); await vi.waitFor(() => expect(release).toBeTypeOf('function'));
         const owner = scene.tutorialSkip.register.mock.calls[0][0];
         expect(owner.admit()).toBe(true); expect(owner.capture()).toMatchObject({ money: 0, goods: [], members: [] });
         owner.retire(); await owner.routeHome(); release(); await work;
         expect(director.played).not.toHaveBeenCalled();
+        expect(scene.transitionTo).not.toHaveBeenCalled();
+        expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
+        expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot);
+    });
+    it('a skip during the plea routes home without starting the tutorial or recording anything more', async () => {
+        const { scene, director } = makeScene({ held: [INTRO_BEAT] });
+        let release!: (choice: string) => void;
+        scene.stageStory = vi.fn(() => new Promise<string>(resolve => { release = resolve; }));
+        scene.transitionToKey = vi.fn();
+        const work = play(scene); await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+        const owner = scene.tutorialSkip.register.mock.calls[0][0];
+        expect(owner.admit()).toBe(true);
+        owner.retire(); await owner.routeHome(); release('go'); await work;
+        expect(director.played).not.toHaveBeenCalled();
+        expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
         expect(scene.transitionTo).not.toHaveBeenCalled();
         expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot);
     });

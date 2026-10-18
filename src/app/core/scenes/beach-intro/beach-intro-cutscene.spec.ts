@@ -74,8 +74,6 @@ function harness(spawn?: BeachIntroContext['stage']['spawn']) {
         playDuskTheme: vi.fn(() => void events.push('music:dusk')),
         fadeUp: vi.fn(async () => void events.push('fadeUp')),
         uncover: vi.fn(() => void events.push('uncover')),
-        fadeOut: vi.fn(async () => void events.push('fadeOut')),
-        fadeActor: vi.fn(),
     };
     return { ctx, said, events, actors };
 }
@@ -111,9 +109,9 @@ describe('playBeachIntro — the cold open', () => {
         expect(events.indexOf('music:dusk')).toBeLessThan(events.indexOf('fadeUp'));
     });
 
-    it('stages the Partner finding the hero, then says the whole conversation in order', async () => {
-        const { ctx, said, events, actors } = harness();
-        await playBeachIntro(ctx);
+    it('stages the Partner finding the hero, says the whole conversation in order, and hands both on', async () => {
+        const { ctx, said, actors } = harness();
+        const pair = await playBeachIntro(ctx);
 
         const [hero, partner] = actors;
         expect(hero.spawnedAt).toEqual(BEACH_STAGE.hero);
@@ -126,8 +124,11 @@ describe('playBeachIntro — the cold open', () => {
 
         const spoken = said.slice(COLD_OPEN.length).flat().map(line => line.text);
         expect(spoken).toEqual(beachIntroConversation(script).map(line => line.text));
-        expect(events.at(-1)).toBe('fadeOut');
         expect(ctx.uncover).not.toHaveBeenCalled();
+        // The seam: both still standing on the stage for the plea, and the
+        // beach has not faded out — nobody has left yet.
+        expect(pair).toEqual({ hero, partner });
+        expect(hero.walkTo).not.toHaveBeenCalled();
     });
 
     it('lets the hero and the Partner introduce themselves by name', () => {
@@ -135,20 +136,22 @@ describe('playBeachIntro — the cold open', () => {
         const speakers = new Set(lines.map(line => line.speaker?.name));
         expect(speakers).toEqual(new Set(['Charmander', 'Pikachu']));
         expect(lines.some(line => line.text === 'story.act1.intro.names.1')).toBe(true);
-        // Ends on the way off the beach: the seam the tutorial rescue opens in.
-        expect(lines.at(-1)?.text).toBe('story.act1.intro.leave.1');
+        // Ends on the introductions: the seam the tutorial rescue opens in.
+        // The way off the beach is the plea's answer now.
+        expect(lines.at(-1)?.text).toBe('story.act1.intro.names.6');
+        expect(lines.some(line => line.text === 'story.act1.intro.leave.1')).toBe(false);
     });
 
     it('survives a sprite that will not load as dialog over the uncovered beach', async () => {
         const { ctx, said, events } = harness(async () => null);
-        await playBeachIntro(ctx);
+        expect(await playBeachIntro(ctx)).toBeNull();
 
         expect(said.slice(0, COLD_OPEN.length).map(batch => batch[0].text)).toEqual(coldOpenKeys);
         expect(said.slice(COLD_OPEN.length)).toHaveLength(1);
         expect(said.at(-1)!.map(line => line.text)).toEqual(
             beachIntroConversation(script).map(line => line.text),
         );
-        expect(events.slice(-3)).toEqual(['uncover', `say:${said.at(-1)!.map(l => l.text).join('|')}`, 'fadeOut']);
+        expect(events.slice(-2)).toEqual(['uncover', `say:${said.at(-1)!.map(l => l.text).join('|')}`]);
     });
 
     it('falls back on the deadline when the render loop wedges mid-staging', async () => {
@@ -157,7 +160,7 @@ describe('playBeachIntro — the cold open', () => {
         const { ctx, said } = harness(() => new Promise(() => undefined));
         const done = playBeachIntro(ctx);
         await vi.advanceTimersByTimeAsync(BALANCE.beachIntro.theaterDeadlineMs + 1);
-        await done;
+        expect(await done).toBeNull();
 
         expect(ctx.uncover).toHaveBeenCalledTimes(1);
         expect(said.at(-1)!.map(line => line.text)).toEqual(

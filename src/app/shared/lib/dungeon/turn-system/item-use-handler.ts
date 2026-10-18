@@ -9,6 +9,7 @@ import type {
 import { EventBus, AppEvents } from '../../../events';
 import { MAX_LEVEL } from '../../../types/pokemon';
 import { itemNeedsPartyTarget } from '../../items/item-target';
+import { indefiniteItem } from '../../items/indefinite-item';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
 // path used to do inline is `canLearnMove` now, so the bag menu's "can't
 // learn it" row and this file's refusal ask one function (doc 03 §5).
@@ -541,7 +542,7 @@ export class ItemUseHandler {
             // (and refunds it if the host says they are already up).
             this.store.removeFromInventory(itemKey);
             context.addMessage('dungeon.log.party.peer-revive-sent', {
-                item: itemName,
+                item: indefiniteItem(itemKey),
                 name: body.name,
             });
             EventBus.emit(AppEvents.PEER_REVIVE_REQUEST, {
@@ -844,7 +845,7 @@ export class ItemUseHandler {
         if (!body) return false;
         this.store.removeFromInventory(itemKey);
         context.addMessage('dungeon.log.party.peer-revive-sent', {
-            item: def.name,
+            item: indefiniteItem(itemKey),
             name: body.name,
         });
         EventBus.emit(AppEvents.PEER_REVIVE_REQUEST, { peerId, itemKey });

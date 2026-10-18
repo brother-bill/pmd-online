@@ -4,6 +4,7 @@ import { animatedObject, type AnimatedObject } from './animated-objects.config';
 import { BALANCE } from './balance.config';
 import type { RoomEffects } from './room-effects.config';
 import type { CraftStationId } from './craft-recipes.config';
+import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 
 /**
  * Placeable furniture (design doc 22 §5.1, T2b).
@@ -116,6 +117,12 @@ export interface FurnitureDef extends ObjectConfig {
      * legacy ITEM_CONFIGS view have always used for every other item.
      */
     label: string;
+    /**
+     * The article the log puts before `label` ("some Floor Tiles"); absent =
+     * derived from its first letter. Set from `ARTICLES` below, and becomes
+     * the ItemDef's `article`.
+     */
+    article?: IndefiniteArticle;
     /** i18n display-name key (`story.home.furniture.<id>`). */
     nameKey: string;
     /** Cells occupied at rot 0. Rotations 1/3 swap w and h. */
@@ -272,6 +279,24 @@ export interface FurnitureDef extends ObjectConfig {
     tint: number;
     /** Bag icon — an existing CDN `item/` sprite until furniture icons land. */
     itemTexture: string;
+}
+
+/**
+ * The labels below that are plural, which no first letter can tell. Every
+ * other label takes the article its spelling gives (`derivedArticle`), and
+ * `indefinite-item.spec.ts` fails on a plural-looking label missing here.
+ */
+const ARTICLES: Partial<Record<string, IndefiniteArticle>> = {
+    floor_tiles: 'some', logs_stacked: 'some', flowers_town_1: 'some', flowers_town_2: 'some',
+    flowers_tropical_1: 'some', flowers_tropical_3: 'some', flowers_tropical_5: 'some',
+    weeds: 'some', craft_barrel_of_wood: 'a', extra_crates: 'some',
+    extra_fireplace_tools: 'some', toys_blocks: 'some',
+};
+
+/** The label and, when it has one, the declared article of a row. */
+function naming(id: string): Pick<FurnitureDef, 'label' | 'article'> {
+    const article = ARTICLES[id];
+    return { label: LABELS[id] ?? id, ...(article && { article }) };
 }
 
 /** English labels, one place, so the two builders below stay one-liners. */
@@ -438,7 +463,7 @@ function prop(id: string, baseTexture: string, rest: FurnitureRow): FurnitureDef
     return {
         id,
         name: id,
-        label: LABELS[id] ?? id,
+        ...naming(id),
         nameKey: `story.home.furniture.${id}`,
         frameType: ObjectFrameType.Single,
         baseTexture,
@@ -460,7 +485,7 @@ function placeholder(id: string, rest: FurnitureRow): FurnitureDef {
     return {
         id,
         name: id,
-        label: LABELS[id] ?? id,
+        ...naming(id),
         nameKey: `story.home.furniture.${id}`,
         frameType: ObjectFrameType.Single,
         // Empty means "no sprite" — the renderer draws a labelled rectangle

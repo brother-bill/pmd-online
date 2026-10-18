@@ -1,4 +1,5 @@
 import { PlotScene } from '../plot/plot.scene';
+import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
@@ -70,6 +71,7 @@ import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-b
 import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
+import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -156,6 +158,7 @@ import {
 } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
+import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
@@ -229,7 +232,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
-import { DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/dungeon/grid-util';
+import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
@@ -802,6 +805,8 @@ export class DungeonScene extends BaseScene {
      * advances the run.
      */
     private secretRoom?: SecretRoom;
+    /** The camera bounds `frameDetourRoom` last set; absent while unbounded. */
+    private detourRoomBounds?: WorldRect;
     /**
      * This run's acquisition run (doc 28 §3.1.9 step 1), asked in the
      * background on the run's fresh entry and tagged with the run instance
@@ -1433,6 +1438,9 @@ export class DungeonScene extends BaseScene {
         // visible SET changed, so an undarkened floor pays two signal reads a
         // frame and a dark one pays one render-texture pass per step.
         this.events.on('update', () => this.syncDarknessLayer());
+
+        // A detour room's framing follows the zoom and the viewport.
+        this.events.on('update', () => this.frameDetourRoom());
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
@@ -2113,9 +2121,8 @@ export class DungeonScene extends BaseScene {
             return;
         }
         this.dungeonTurnStore.removeFromInventory(seedKey, 1);
-        const seedName = seedKey === 'max_reviver_seed' ? 'Max Reviver Seed' : 'Reviver Seed';
         this.dungeonTurnStore.addMessage('dungeon.log.party.peer-revive-sent', {
-            item: seedName,
+            item: indefiniteItem(seedKey),
             name: fallen.name,
         });
         this.sendTeammateRevive(fallen.peerId, seedKey);
@@ -3573,6 +3580,7 @@ export class DungeonScene extends BaseScene {
             >(ItemSwapDialogComponent, {
                 data: {
                     newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+                    newItem: indefiniteItem(itemKey),
                     bag,
                     used: this.dungeonTurnStore.inventorySlots(),
                     max: this.dungeonTurnStore.bagCap(),
@@ -4101,16 +4109,7 @@ export class DungeonScene extends BaseScene {
 
         // Reveal only after all local floor assets/entities are staged, before
         // either gameplay or a boss cinematic can run behind the curtain.
-        if (this.floorEntry.card()) {
-            const revealed = await this.floorEntry.reveal(() => {
-                this.cameras.main.fadeEffect.reset();
-                this.cameras.main.setAlpha(1);
-            });
-            if (!revealed) return; // scene shutdown cancelled the entry
-        } else {
-            // Dojo entries have no floor title.
-            this.cameras.main.setAlpha(1);
-        }
+        if (!await this.revealFloor()) return; // scene shutdown cancelled the entry
 
         // Boss floors open with the scripted interaction (doc 03 §1) —
         // exactly once per visit: mid-fight rebuilds skip straight to combat
@@ -4732,8 +4731,35 @@ export class DungeonScene extends BaseScene {
      * the per-frame measurements). No-ops before the player exists.
      */
     private followLeader(): void {
+        // Bounds first: `startFollow` lands the scroll inside whatever bounds
+        // are set, and the previous floor's room would clamp this one.
+        this.frameDetourRoom();
         if (!this.player?.sprite) return;
         followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
+    }
+
+    /**
+     * Bound the camera to the detour room (`roomCameraBounds`), or lift the
+     * bounds once the floor is not one. Run on every follow and every frame,
+     * because the bounds depend on the zoom and the viewport, and both can
+     * change mid-floor. Only a changed rect is written.
+     */
+    private frameDetourRoom(): void {
+        const camera = this.cameras.main;
+        const room = this.secretRoom;
+        if (!room) {
+            if (this.detourRoomBounds) camera.removeBounds();
+            this.detourRoomBounds = undefined;
+            return;
+        }
+        const side = DungeonConfig.TILE.TILE_SIZE;
+        const bounds = roomCameraBounds(
+            { x: 0, y: 0, width: room.width * side, height: room.height * side },
+            { width: camera.width, height: camera.height, zoom: camera.zoom },
+        );
+        if (sameWorldRect(bounds, this.detourRoomBounds)) return;
+        this.detourRoomBounds = bounds;
+        camera.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
     }
 
     /**
@@ -6085,7 +6111,12 @@ export class DungeonScene extends BaseScene {
         this.run.endRun();
         this.cleanupTurnSystem();
         this.dungeonTurnStore.endDungeon();
-        this.changeScene();
+        // Found: the square settles the rescue (the thanks, the reward, the
+        // plot). Not found (fainted, or left): back to the beach, where the
+        // parent asks again. A new player first sees the square with the
+        // child found (`beachOwed`).
+        if (this.tutorialChildFound) this.changeScene();
+        else void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
     }
 
 
@@ -6111,6 +6142,8 @@ export class DungeonScene extends BaseScene {
         const controller = this.tutorialCoachAbort;
         const visitActive = this.tutorialVisitActive;
         if (!layout || !controller) return;
+        // Face the child, so the partner's tile reads as behind the leader.
+        this.player?.face('right');
         const script = await this.buildDungeonStoryScript();
         const live = () => !controller.signal.aborted && this.tutorialCoachAbort === controller &&
             this.run.isActive() && !!this.run.isTutorial?.() && (!visitActive || visitActive());
@@ -6201,6 +6234,10 @@ export class DungeonScene extends BaseScene {
 
     private async spawnTutorialEnemies(tiles: Tile[][]): Promise<EnemyEntity[]> {
         this.turnEngine!.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        // Every authored item is the leader's to walk onto: the lesson tips
+        // fire on the leader's pickup (TutorialCoach.pickedUp), so a Pickup
+        // partner may not take one on entry.
+        this.turnEngine!.setFloorEntryPickupDisabled(true);
         if (this.enemyCarry) {
             const carried = await EnemySpawner.respawnCarried(this, this.entityGrid!, this.pokemonLoader, this.enemyCarry);
             this.enemyCarry = null;
@@ -7323,10 +7360,22 @@ export class DungeonScene extends BaseScene {
             if (!freshEntry && !this.allyCarry.has(member.id)) {
                 continue;
             }
-            const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
+            const pos = this.allySpawnTile(this.playerAdapter.position);
             if (!pos) continue;
             await this.spawnAllyEntity(member, pos);
         }
+    }
+
+    /**
+     * Where the next ally walks in: the tutorial memory room's partner tile
+     * while it is free (one behind the leader, who faces the child), else
+     * the first free neighbour. That neighbour is the tile below the
+     * leader, where a sprite taller than its tile overlaps the leader's.
+     */
+    private allySpawnTile(leader: GridPosition): GridPosition | null {
+        const behind = this.tutorialMemoryLayout?.partnerAt;
+        if (behind && !this.entityGrid?.getAt(behind)) return { ...behind };
+        return this.findAdjacentFreeTile(leader);
     }
 
     /**
@@ -7748,17 +7797,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
-        const offsets = [
-            [0, 1],
-            [1, 0],
-            [-1, 0],
-            [0, -1],
-            [1, 1],
-            [-1, 1],
-            [1, -1],
-            [-1, -1],
-        ];
-        for (const [dx, dy] of offsets) {
+        for (const { x: dx, y: dy } of ALLY_SPAWN_OFFSETS) {
             const pos = { x: center.x + dx, y: center.y + dy };
             const tile = this.dungeonRenderer.getDataManager().getTileAt(pos.x, pos.y);
             if (tile && tile.type !== 0 && !this.entityGrid?.getAt(pos)) {
@@ -9950,7 +9989,7 @@ export class DungeonScene extends BaseScene {
             this.storedDeliveryItems.add(mission.target!);
             this.dungeonTurnStore.addMessage('dungeon.log.mission.deliver-in-storage', {
                 name: mission.client,
-                item: ITEM_CONFIGS[mission.target!]?.name ?? mission.target!,
+                item: indefiniteItem(mission.target!),
             });
         }
     }
@@ -10813,6 +10852,39 @@ export class DungeonScene extends BaseScene {
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
+    }
+
+    /**
+     * Lift the curtain over a staged floor. Resolves false when a scene
+     * shutdown cancelled the title card's hold.
+     *
+     * Two curtains can be down here: the camera's alpha (zeroed in
+     * `onCreate`) and the camera's fade effect, which `advanceFloor` leaves
+     * holding black (`fadeToBlack`). A floor with a title card clears both
+     * when the card lifts. A floor without one (a dojo bout, the tutorial)
+     * has to lift the fade itself: the tutorial's memory room once restored
+     * only the alpha, so it was built, walkable and drawn on the minimap,
+     * under a black screen (owner playtest, 2026-10-17).
+     */
+    private async revealFloor(): Promise<boolean> {
+        const camera = this.cameras.main;
+        if (this.floorEntry.card()) {
+            return this.floorEntry.reveal(() => {
+                camera.fadeEffect.reset();
+                camera.setAlpha(1);
+            });
+        }
+        camera.setAlpha(1);
+        const fade = camera.fadeEffect;
+        // A fade-out still running or finished is what the stairs left
+        // down; fade back in over the card's own fade time. A fade-in, or
+        // no fade at all (a first entry), is left alone.
+        if (fade.direction && (fade.isRunning || fade.isComplete)) {
+            camera.fadeIn(prefersReducedMotion()
+                ? BALANCE.floorEntryReducedFadeMs
+                : BALANCE.floorEntryFadeInMs);
+        }
+        return true;
     }
 
     private beginFloorEntry(floor: number): void {

@@ -13,18 +13,20 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { StoryTextDialogComponent } from './story-text-dialog.component';
+import { StoryTextDialogComponent, type StoryLine, type StoryTextData } from './story-text-dialog.component';
 
-function render() {
+const CHOICE_LINE = { text: '', choice: {
+    id: 'go', options: [{ key: 'yes', label: 'Go' }, { key: 'no', label: 'Stay' }],
+} };
+
+function render(lines: (string | StoryLine)[] = [CHOICE_LINE], extra: Partial<StoryTextData> = {}) {
     const eligible = signal(true), busy = signal(false), menuOpen = signal(false);
     const request = vi.fn(async () => undefined), close = vi.fn();
+    const openMenu = vi.fn(() => menuOpen.set(true)), closeMenu = vi.fn(() => menuOpen.set(false));
     const pad = new Subject<{ type: string; action: string }>();
     const unregisterAction = vi.fn();
     TestBed.configureTestingModule({ imports: [StoryTextDialogComponent], providers: [
-        { provide: DIALOG_DATA, useValue: { lines: [{ text: '', choice: {
-            id: 'go', options: [{ key: 'yes', label: 'Go' }, { key: 'no', label: 'Stay' }],
-        } }], tutorialSkip: { eligible, busy, menuOpen, request,
-            openMenu: () => menuOpen.set(true), closeMenu: () => menuOpen.set(false) } } },
+        { provide: DIALOG_DATA, useValue: { lines, tutorialSkip: { eligible, busy, menuOpen, request, openMenu, closeMenu }, ...extra } },
         { provide: DialogRef, useValue: { close } },
         { provide: PortraitLoaderService, useValue: {} },
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -35,7 +37,13 @@ function render() {
     document.body.append(fixture.nativeElement);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    return { fixture, host, eligible, busy, menuOpen, request, close, pad, unregisterAction };
+    const advance = () => {
+        // The first press finishes the typewriter, the second turns the line.
+        host.querySelector<HTMLElement>('.story-body')!.click(); host.querySelector<HTMLElement>('.story-body')!.click();
+        fixture.detectChanges();
+    };
+    const skipButtons = () => host.querySelectorAll<HTMLButtonElement>('[data-tutorial-skip]');
+    return { fixture, host, eligible, busy, menuOpen, request, close, pad, unregisterAction, openMenu, closeMenu, advance, skipButtons };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -91,6 +99,68 @@ describe('owned tutorial skip inside the story focus trap', () => {
     });
 });
 
+describe('the in-box skip is offered once per scene', () => {
+    it('shows on the first line of a multi-line scene and not on its later lines', () => {
+        const view = render(['one', 'two', 'three']);
+        expect(view.skipButtons()).toHaveLength(1);
+        view.advance();
+        expect(view.skipButtons()).toHaveLength(0);
+        expect(view.host.textContent).not.toContain('story.tutorial.skip.padHint');
+        view.advance();
+        expect(view.skipButtons()).toHaveLength(0);
+        // START no longer opens an in-box menu the box is not showing.
+        view.host.querySelector<HTMLButtonElement>('.advance-hint')!.focus();
+        expect(view.host.contains(document.activeElement)).toBe(true);
+        view.pad.next({ type: 'down', action: 'tutorialStorySkipMenu' });
+        expect(view.openMenu).not.toHaveBeenCalled();
+    });
+
+    it('leaves the shared action alone, so the options-menu rows still offer it', () => {
+        const view = render(['one', 'two']);
+        view.advance();
+        expect(view.skipButtons()).toHaveLength(0);
+        expect(view.eligible()).toBe(true);
+        expect(view.openMenu).not.toHaveBeenCalled();
+        expect(view.closeMenu).not.toHaveBeenCalled();
+        expect(view.request).not.toHaveBeenCalled();
+    });
+
+    it('a menu opened on the first line stays until it is answered', () => {
+        const view = render(['one', 'two']);
+        view.pad.next({ type: 'down', action: 'tutorialStorySkipMenu' });
+        expect(view.openMenu).not.toHaveBeenCalled(); // focus is not in the box yet
+        view.skipButtons()[0]!.focus();
+        view.pad.next({ type: 'down', action: 'tutorialStorySkipMenu' });
+        view.fixture.detectChanges();
+        expect(view.skipButtons()).toHaveLength(2);
+        view.advance();
+        expect(view.skipButtons()).toHaveLength(2);
+        view.skipButtons()[1]!.click();
+        view.fixture.detectChanges();
+        expect(view.skipButtons()).toHaveLength(0);
+    });
+
+    it('a later batch read in the same box is the same scene, so it does not offer again', () => {
+        const view = render(['one'], { managed: true });
+        expect(view.skipButtons()).toHaveLength(1);
+        void view.fixture.componentInstance.play(['next beat', 'and on']);
+        view.fixture.detectChanges();
+        expect(view.skipButtons()).toHaveLength(0);
+    });
+
+    it('a box continuing a scene that already offered it shows none, even on its first line', () => {
+        const view = render(['later box'], { tutorialSkipOffered: true });
+        expect(view.skipButtons()).toHaveLength(0);
+    });
+
+    it('a new scene offers it again on its first line', () => {
+        const first = render(['one', 'two']);
+        first.advance();
+        expect(first.skipButtons()).toHaveLength(0);
+        first.fixture.destroy(); TestBed.resetTestingModule();
+        expect(render(['new scene', 'more']).skipButtons()).toHaveLength(1);
+    });
+});
 
 describe('tutorial skip through the actual CDK dialog and pad dispatcher', () => {
     it('pad A opens the owned warning on Cancel, then a fresh A cancels without choosing the story', async () => {

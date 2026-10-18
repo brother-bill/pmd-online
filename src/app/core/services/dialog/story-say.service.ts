@@ -16,6 +16,7 @@ export interface StorySayConfig {
     /** Cutscene dialogue is not dismissable; incidental flavour is. */
     disableClose?: boolean;
     backdropClass?: string;
+    /** Offered once per channel (a scene), so pass it to `createSession`. */
     tutorialSkip?: TutorialSkipAction;
 }
 
@@ -72,6 +73,11 @@ export interface StorySaySession {
 class StorySayChannel implements StorySaySession {
     constructor(protected readonly dialogService: DialogService, private readonly action?: TutorialSkipAction) {}
     private retired = false;
+    /**
+     * A session is one scene: only its first box offers the tutorial skip, on
+     * its first line, and every later box (reused or reopened) does not.
+     */
+    private skipOffered = false;
     private readonly oneShots = new Set<DialogRef<StoryTextResult, StoryTextDialogComponent>>();
 
     private ref: DialogRef<StoryTextResult, StoryTextDialogComponent> | null = null;
@@ -150,7 +156,7 @@ class StorySayChannel implements StorySaySession {
             StoryTextData,
             StoryTextResult
         >(StoryTextDialogComponent, {
-            data: { ...{ lines, tutorialSkip: config.tutorialSkip } },
+            data: { ...{ lines, ...this.skipOffer(config) } },
             disableClose: config.disableClose,
             backdropClass: config.backdropClass,
         });
@@ -204,7 +210,7 @@ class StorySayChannel implements StorySaySession {
             StoryTextData,
             StoryTextResult
         >(StoryTextDialogComponent, {
-            data: { ...{ lines, managed: true, tutorialSkip: config.tutorialSkip } },
+            data: { ...{ lines, managed: true, ...this.skipOffer(config) } },
             disableClose: config.disableClose,
             backdropClass: config.backdropClass,
         });
@@ -217,6 +223,13 @@ class StorySayChannel implements StorySaySession {
             if (this.box === box) this.forget();
         });
         return box;
+    }
+
+    /** The box's skip data; the first box handed the action spends the offer. */
+    private skipOffer(config: StorySayConfig): Pick<StoryTextData, 'tutorialSkip' | 'tutorialSkipOffered'> {
+        const offered = this.skipOffered;
+        if (config.tutorialSkip) this.skipOffered = true;
+        return { tutorialSkip: config.tutorialSkip, tutorialSkipOffered: offered };
     }
 
     private scheduleClose(): void {

@@ -8133,6 +8133,11 @@
     },
     "dungeon": {
         "log": {
+            "article": {
+                "a": "{{name}}",
+                "an": "{{name}}",
+                "some": "{{name}}"
+            },
             "shop": {
                 "thief": "Kecleon: «¡Ladrón! ¡Al ladrón!»",
                 "bag-full": "Kecleon: «¡Tu bolsa está llena, amigo! Haz sitio primero.»",

@@ -83,6 +83,16 @@ export const CARDINAL_FIRST_OFFSETS: readonly GridPosition[] = (
     ['up', 'right', 'down', 'left', 'up-right', 'down-right', 'down-left', 'up-left'] as const
 ).map(d => DIRECTION_OFFSETS[d]);
 
+/**
+ * Down, right, left, up, then the diagonals below before the ones above.
+ * A local ally takes the first open tile around the leader in this order
+ * (`DungeonScene.findAdjacentFreeTile`), and the tutorial planner keeps its
+ * authored loot and encounters off those tiles.
+ */
+export const ALLY_SPAWN_OFFSETS: readonly GridPosition[] = (
+    ['down', 'right', 'left', 'up', 'down-right', 'down-left', 'up-right', 'up-left'] as const
+).map(d => DIRECTION_OFFSETS[d]);
+
 export function dirToDelta(dir: Direction8): GridPosition {
     return DIRECTION_OFFSETS[dir];
 }

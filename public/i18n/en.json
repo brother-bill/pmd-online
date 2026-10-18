@@ -8135,6 +8135,11 @@
     },
     "dungeon": {
         "log": {
+            "article": {
+                "a": "a {{name}}",
+                "an": "an {{name}}",
+                "some": "some {{name}}"
+            },
             "shop": {
                 "thief": "Kecleon: “Thief! Thief!”",
                 "bag-full": "Kecleon: “Your bag is full, friend! Make some room first.”",
@@ -8183,7 +8188,7 @@
                 "sticky-hold": "{{name}} tripped, but its {{ability}} held on!",
                 "unburden": "{{name}}'s {{ability}} quickened its step!",
                 "strike-again": "{{name}}'s {{ability}} let it strike again!",
-                "pickup": "{{name}} picked up a {{item}}!",
+                "pickup": "{{name}} picked up {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
                 "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
                 "terrified": "{{name}}'s {{ability}} got the better of it — it's terrified!"
@@ -8193,13 +8198,13 @@
                 "stairs-sealed": "The staircase is sealed tight. A Key would turn that lock.",
                 "stairs-found": "You found stairs! Moving to the next floor...",
                 "poke-picked-up": "Picked up {{amount}} Poké!",
-                "item-picked-up": "You picked up a {{item}}!"
+                "item-picked-up": "You picked up {{item}}!"
             },
             "trap": {
-                "floated-over": "{{name}} floated over a {{trap}}!",
+                "floated-over": "{{name}} floated over {{trap}}!",
                 "sensed": "{{name}} sensed a hidden trap and avoided it!",
                 "smashed": "{{name}} smashed the {{trap}}!",
-                "sprung": "Oh no! It's a {{trap}}!",
+                "sprung": "Oh no! It's {{trap}}!",
                 "nothing-happened": "Nothing happened to {{name}}.",
                 "nothing-to-spoil": "Nothing in the bag to spoil!",
                 "nothing-to-stick": "Nothing in the bag to stick!",
@@ -8212,8 +8217,8 @@
                 "pp-zero": "{{name}}'s {{move}} lost all its PP!",
                 "wonder-tile": "{{name}} stepped on a Wonder Tile!",
                 "stats-nullified": "{{name}}'s stat changes were nullified!",
-                "random": "It was a {{trap}}!",
-                "tripped-drop": "{{name}} tripped and dropped a {{item}}!",
+                "random": "It was {{trap}}!",
+                "tripped-drop": "{{name}} tripped and dropped {{item}}!",
                 "tripped": "{{name}} tripped!",
                 "warped": "{{name}} was warped to another location!",
                 "gust": "A gust of wind blew {{name}} away!",
@@ -8238,7 +8243,7 @@
                 "deliver-ask-stuck": "{{name}}: \"That {{item}} is stuck to your bag! A Cleanse Orb would free it. I'll wait right here.\"",
                 "deliver-declined": "{{name}}: \"Not yet? That's fine. Step away and come back when you're ready.\"",
                 "deliver-given": "You gave the {{item}} to {{name}}.",
-                "deliver-in-storage": "{{name}} is waiting for a {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon — withdraw it into your bag before the next expedition.",
+                "deliver-in-storage": "{{name}} is waiting for {{item}}, but yours is in Kangaskhan storage. Only your bag comes into a dungeon — withdraw it into your bag before the next expedition.",
                 "escort-fallen": "The escort has fallen… the mission failed for this run.",
                 "outlaw-defeated": "The outlaw was defeated! Mission complete!",
                 "outlaw-here": "A menacing presence lurks on this floor... (WANTED: {{target}})",
@@ -8579,7 +8584,7 @@
                 "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
                 "linked-chain": "{{name}} unleashed a linked {{chain}}!",
                 "link-box-spent": "The {{item}} clicks shut — {{first}} now chains into {{second}}!",
-                "link-no-box": "You need a {{item}} to link moves together."
+                "link-no-box": "You need {{item}} to link moves together."
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -8644,7 +8649,7 @@
                 "a-teammate": "A teammate",
                 "plain-attack": "attack",
                 "peer-fallen": "{{name}} has fallen here… a Reviver Seed could bring them back!",
-                "peer-revive-sent": "You used a {{item}} on {{name}}!",
+                "peer-revive-sent": "You used {{item}} on {{name}}!",
                 "revived-by": "{{name}} revived you! Back on your feet!",
                 "lost-poke-race": "A teammate grabbed the Poké first!",
                 "lost-item-race": "A teammate snatched that item first!",
@@ -8696,7 +8701,7 @@
                 "no-swap": "Swalot turns his head away.",
                 "swap-no-room": "Swalot swallowed the {{item}}… and your bag has no room for what came back.",
                 "swap-in": "Swalot swallowed the {{item}}…",
-                "swap-out": "…and brought up a {{item}}!"
+                "swap-out": "…and brought up {{item}}!"
             },
             "mp": {
                 "recovering": "Multiplayer floor paused — recovering host event history…",
@@ -8798,7 +8803,7 @@
         },
         "swap": {
             "title": "Bag full!",
-            "body": "You stepped on a {{item}} but your bag has no room. Swap something for it?",
+            "body": "You stepped on {{item}} but your bag has no room. Swap something for it?",
             "leave": "Leave the {{item}}",
             "ariaLabel": "Swap {{name}} for {{item}}",
             "label": "Bag is full",

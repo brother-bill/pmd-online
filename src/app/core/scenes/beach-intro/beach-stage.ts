@@ -38,8 +38,13 @@ export interface BeachStage {
     partnerEntry: StagePoint;
     /** Beside the hero, a step toward the sea. */
     partnerStop: StagePoint;
-    /** Off the west edge, up the beach: the way into town. */
+    /**
+     * Off the west edge, up the beach: the way into town. Smeargle runs in
+     * from here with the plea, and the team runs out the same way.
+     */
     exit: StagePoint;
+    /** On the town side of the hero, where Smeargle stops to ask. */
+    parentStop: StagePoint;
 }
 
 /** Texture key of whichever backdrop the stage is showing. */
@@ -103,6 +108,7 @@ export const BEACH_STAGE: BeachStage = {
     partnerEntry: { x: 680, y: 190 },
     partnerStop: { x: 332, y: 220 },
     exit: { x: -40, y: 236 },
+    parentStop: { x: 262, y: 232 },
 };
 
 /**
