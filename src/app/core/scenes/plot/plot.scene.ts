@@ -1212,10 +1212,13 @@ export class PlotScene extends DistrictScene {
         // The base class reveals the map AFTER this ready hook returns.
         this.shutDoorAfterReveal(stage);
         // Start the welcome only once the player's first view has faded in.
+        // Tracked, as the square's story scenes are (`HubWorldScene.runStoryScene`),
+        // so a shared e2e page's reset settles the thanks and the welcome
+        // rather than spending its dialog-drain budget on a scene it cannot see.
         if (!this.roomScene && !this.visits.readOnly()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
                 if (!this.stageOwns(stage)) return;
-                void this.playHomeStory(stage);
+                void this.trackDebugLifecycle(this.playHomeStory(stage), false, 'home story');
             });
         }
         // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the

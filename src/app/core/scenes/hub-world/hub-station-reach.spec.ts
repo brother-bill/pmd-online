@@ -188,6 +188,29 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         expect(out.arrived, `stopped at (${out.end.x},${out.end.y})`).toBe(true);
     });
 
+    it('walks from the spawn down the south road and into it', () => {
+        // The walk `landing-round-trip.spec.ts` took to the Landing until
+        // 2026-10-18, when its first trip down became `openRoad('south')`.
+        // East to the road's lane first (x 524 runs clear from the crossroads
+        // to the bottom edge, between the rails), then down to its mouth —
+        // as one diagonal leg the walk wedges in the hedge row at y 545.
+        const south = SQUARE_ROADS.find(road => road.name === 'south')!;
+        const lane = REACH.walk(HUB_DESCRIPTOR.spawnDefault, { x: 524, y: HUB_DESCRIPTOR.spawnDefault.y });
+        expect(lane.arrived, `stopped at (${lane.end.x},${lane.end.y})`).toBe(true);
+        const mouth = REACH.walk(lane.end, { x: 524, y: 620 });
+        expect(mouth.arrived, `stopped at (${mouth.end.x},${mouth.end.y})`).toBe(true);
+        const out = REACH.walkInto(mouth.end, south.exit.rect, INTENT_FACING[south.exit.intent]);
+        expect(out.arrived, `stopped at (${out.end.x},${out.end.y})`).toBe(true);
+    });
+
+    it('walks back into the south road from where coming up it lands', () => {
+        // The road leg `landing-round-trip.spec.ts` walks now: up from the
+        // Landing to `spawn-south`, then ArrowDown held into the rect.
+        const south = SQUARE_ROADS.find(road => road.name === 'south')!;
+        const out = REACH.walkInto(south.returnSpawn, south.exit.rect, INTENT_FACING[south.exit.intent]);
+        expect(out.arrived, `stopped at (${out.end.x},${out.end.y})`).toBe(true);
+    });
+
     describe("walks the Team Register's e2e route (kecleon-brothers.spec.ts)", () => {
         // `e2e/tests/kecleon-brothers.spec.ts` walks to Chansey from the spawn:
         // east along the south road (y 300) to x 740, then to (773,300) within

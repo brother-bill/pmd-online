@@ -242,4 +242,14 @@ describe('BeachIntroScene skip ownership', () => {
         expect(scene.transitionTo).not.toHaveBeenCalled();
         expect(scene.transitionToKey).toHaveBeenCalledWith(Scenes.Plot);
     });
+
+    it('a shared e2e page reset from a beach reached straight from the menu goes to the square', () => {
+        // A reload lands Play on the beach with no square ever registered;
+        // the base answer (false: the main menu's) would strand the reset here.
+        const { scene, order } = makeScene();
+        Object.assign(scene, { scene: { get: () => null } });
+        expect((scene as BeachIntroScene).returnToDebugHub()).toBe(true);
+        expect(order).toEqual([Scenes.HubWorld]);
+        expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.anything(), {});
+    });
 });

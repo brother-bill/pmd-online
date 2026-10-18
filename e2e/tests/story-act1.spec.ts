@@ -1,5 +1,4 @@
 import { test, expect } from '../helpers/fixtures';
-import { openApp } from '../helpers/boot';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 
 /**
@@ -15,8 +14,12 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
  * Both tests run on the shared page (`helpers/fixtures.ts`). The cold open
  * is the FIRST thing Play does on a save that owes it, which is the thing
  * being asserted, so that test takes `game.freshSave`: a wipe and a reload
- * stand in for the cold boot it was until 2026-10-17, and the never-again
- * half is a second reload. It also carries what `tutorial-rescue.spec.ts`'s
+ * stand in for the cold boot it was until 2026-10-17. The never-again half
+ * is `freshSave`'s own closing reload, which keeps the save (it puts back
+ * only localStorage): the test was 138s in CI run 39088928612 with a third
+ * page load of its own here (2026-10-18). It ends on the beach, which a
+ * reset leaves for the square (`BeachIntroScene.returnToDebugHub`). It also
+ * carries what `tutorial-rescue.spec.ts`'s
  * own cold boot used to assert about the same arrangement — the beach hands
  * straight to the plea, before any home welcome. The F3 test decides nothing
  * a boot does: `environment.debugHooks` keeps F3 on in the e2e build, and
@@ -83,35 +86,37 @@ test.describe('act 1 beach cold open', () => {
                 },
                 { timeout: 30_000 },
             );
-
-            // Closed on the plea: Play goes back to the beach for the plea
-            // alone. The cold open's waves never play again, and the square
-            // never comes up on the way. Every scene the page stands in is
-            // noted a frame at a time, so a square that flashed past on the
-            // way would still be caught.
-            await openApp(page);
-            await page.evaluate(() => {
-                const seen = new Set<string>();
-                (window as any).__scenesSeen = seen;
-                const note = () => {
-                    seen.add((window as any).__pmdTestApi.currentScene());
-                    requestAnimationFrame(note);
-                };
-                note();
-            });
-            await page.getByRole('option', { name: /^play$/i }).click();
-            await page.waitForFunction(
-                () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
-                { timeout: 60_000 },
-            );
-            // The plea's first line is the first thing said: no subtitles.
-            await expect(dialog).toBeVisible({ timeout: 60_000 });
-            await expect(dialog).toContainText(/somebody help/i, { timeout: 30_000 });
-            await expect(dialog).not.toContainText(/waves/i);
-            expect(await page.evaluate(() => [...(window as any).__scenesSeen])).not.toContain(
-                'HubWorldScene',
-            );
         });
+
+        // Closed on the plea: `freshSave` has reloaded onto the main menu
+        // over the same save, and Play goes back to the beach for the plea
+        // alone. The cold open's waves never play again, and the square
+        // never comes up on the way. Every scene the page stands in is
+        // noted a frame at a time, so a square that flashed past on the
+        // way would still be caught.
+        const page = game.page;
+        const dialog = page.locator('app-story-text-dialog');
+        await page.evaluate(() => {
+            const seen = new Set<string>();
+            (window as any).__scenesSeen = seen;
+            const note = () => {
+                seen.add((window as any).__pmdTestApi.currentScene());
+                requestAnimationFrame(note);
+            };
+            note();
+        });
+        await page.getByRole('option', { name: /^play$/i }).click();
+        await page.waitForFunction(
+            () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene',
+            { timeout: 60_000 },
+        );
+        // The plea's first line is the first thing said: no subtitles.
+        await expect(dialog).toBeVisible({ timeout: 60_000 });
+        await expect(dialog).toContainText(/somebody help/i, { timeout: 30_000 });
+        await expect(dialog).not.toContainText(/waves/i);
+        expect(await page.evaluate(() => [...(window as any).__scenesSeen])).not.toContain(
+            'HubWorldScene',
+        );
     });
 });
 

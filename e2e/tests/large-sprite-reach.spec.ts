@@ -64,13 +64,12 @@ function walkerBody(page: Page): Promise<{
 }
 
 test.describe('a large leader in the square (fleet/job-1029)', () => {
+    // The biggest thing that can lead a team, rather than a starter: the
+    // whole point is the frame size. The test's own warm reset stamps it.
+    test.use({ resetOptions: { starter: { nature: 'Docile', species: 'Articuno' } } });
+
     test('Articuno walks up to Kecleon and his body stays under his feet', async ({ game }) => {
         await game.skipWithoutAssets();
-
-        // The biggest thing that can lead a team, rather than a starter: the
-        // whole point is the frame size.
-        await game.reset({ starter: { nature: 'Docile', species: 'Articuno' } });
-        // reset may recycle the worker browser; use its current page.
         const { page } = game;
         await page.waitForFunction(
             () =>

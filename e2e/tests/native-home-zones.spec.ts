@@ -41,7 +41,10 @@ import EN from '../../public/i18n/en.json';
  * signs and show homes, and a plot build — which is what put sweep 1 of 2
  * (ten zones a reset each) over the 90s budget. Each part is still at most
  * `SWEEP_PART` zones, so a slow runner has room: one reset and one entry
- * from the square per test, then a restage per zone.
+ * from the square per test, then a restage per zone. Ten since 2026-10-18,
+ * not five: CI run 39088928612 spent ~62s on the four parts of five, most
+ * of it the reset and the plot entry each part pays, so two parts of ten
+ * restage the same nineteen for half the entries, well inside 90s each.
  */
 const zones = ['safari', 'beau-plains', 'darkness-ridge', 'dragon-cave', 'energetic-forest', 'mt-cleft', 'mt-deepgreen', 'mt-discipline', 'overgrown-forest', 'peanut-swamp', 'rub-a-dub-river', 'scorched-plains', 'transform-forest', 'turtleshell-pond', 'frigid-cavern', 'poison-swamp', 'flyaway-forest', 'sky-blue-plains', 'boulder-cave', 'magnetic-quarry'] as const;
 // Read only the saved IndexedDB snapshot; entering the plot must consume this choice.
@@ -54,7 +57,7 @@ function hasSavedTerrain(value: unknown, terrain: string): boolean {
 
 const JOURNEY = 'rub-a-dub-river';
 const SWEEP = zones.filter(zone => zone !== JOURNEY);
-const SWEEP_PART = 5;
+const SWEEP_PART = 10;
 const PARTS = Array.from({ length: Math.ceil(SWEEP.length / SWEEP_PART) }, (_, part) =>
     SWEEP.slice(part * SWEEP_PART, (part + 1) * SWEEP_PART));
 

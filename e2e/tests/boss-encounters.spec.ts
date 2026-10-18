@@ -5,6 +5,7 @@ import { enterBossFloor } from '../helpers/boot';
 /** The scene owner must expose personal clears through isDungeonCleared. */
 interface EncounterTestApi {
     markCleared(id: string): Promise<boolean>;
+    setStoryFlag(flag: string, value?: boolean): Promise<void>;
     isDungeonCleared(id: string): boolean;
     bossEncounter(): { step: string | null } | null;
     dungeonState(): { phase: string; bossCount: number; endReason: string | null };
@@ -16,8 +17,14 @@ test.describe('first-visit boss encounters', () => {
     test('Articuno leads the party out and clears Frosty Forest without a fight', async ({ game }) => {
         await game.skipWithoutAssets();
         const page = game.page;
-        await page.evaluate(() => (window as unknown as { __pmdTestApi: EncounterTestApi })
-            .__pmdTestApi.markCleared('tiny-woods'));
+        // The flag first: a Tiny Woods clear on the live square is what
+        // starts Team Alakazam's walk-and-talk (39s, measured in
+        // `pit-mode.spec.ts`), which is not this test's.
+        await page.evaluate(async () => {
+            const api = (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi;
+            await api.setStoryFlag('team-alakazam-intro');
+            await api.markCleared('tiny-woods');
+        });
         await enterBossFloor(page, 'frosty-forest', 2960);
         const dialog = page.locator('app-story-text-dialog');
 
@@ -85,7 +92,9 @@ async function dungeonState(page: Page): Promise<{ phase: string; bossCount: num
  * re-resolved locator) each saw a different moment of a box that bobs, types
  * and is replaced between batches; an empty gap between two batches is not
  * the end of the dialogue, only the scene's outcome is. A choice is never
- * pressed here. `maxLines` counts real presses only.
+ * pressed here. A line still typing gets one press to finish its crawl
+ * (2026-10-18: waiting the crawl out cost seconds a line in CI). `maxLines`
+ * counts the presses that advance a ready line.
  */
 async function readEncounter(page: Page, until: { step: string } | 'outcome', maxLines: number): Promise<void> {
     const want = until === 'outcome' ? null : until.step;
@@ -104,8 +113,8 @@ async function readEncounter(page: Page, until: { step: string } | 'outcome', ma
                 ? (state?.outcome ? 'ended' : 'wait')
                 : reply
                     ? (state?.openChoice && state.step === step ? 'reached' : 'ballot')
-                    : line && text !== null && button?.classList.contains('ready') &&
-                        !box.querySelector('.choice-option') ? 'press' : 'wait';
+                    : line && text !== null && button && !box.querySelector('.choice-option')
+                        ? (button.classList.contains('ready') ? 'press' : 'typing') : 'wait';
             return { status, step: state?.step ?? null, box, line, text, button };
         }, want);
         let captured: Awaited<ReturnType<typeof capture>> | undefined;
@@ -120,6 +129,19 @@ async function readEncounter(page: Page, until: { step: string } | 'outcome', ma
         const owner = captured!;
         try {
             if (status === 'reached') return;
+            if (status === 'typing') {
+                // The first press finishes the crawl (25ms a character on the
+                // wall clock, seconds a line); the next capture reads it ready.
+                // A crawl that finished first takes this press as the advance,
+                // which the next capture reads as the following line.
+                const finish = await owner.getProperty('button');
+                try {
+                    await finish.asElement()?.press('Enter');
+                } catch (error) {
+                    if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message))) throw error;
+                } finally { await finish.dispose(); }
+                continue;
+            }
             if (status === 'ended') {
                 expect(want, 'the encounter settled its outcome before the ballot opened').toBeNull();
                 return;

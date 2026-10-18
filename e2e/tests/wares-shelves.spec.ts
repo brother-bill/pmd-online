@@ -155,7 +155,13 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         const wallpaper = SHELVES.indexOf('Wallpaper');
         await tabs.nth(wallpaper).click();
         await expect(dialog.locator('.cell.empty')).toContainText('Clear a dungeon');
-        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
+        // The flag first: a Tiny Woods clear on the live square starts Team
+        // Alakazam's walk-and-talk behind the counter (`pit-mode.spec.ts`).
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.setStoryFlag('team-alakazam-intro');
+            await api.markCleared('tiny-woods');
+        });
         await expect(dialog.locator('.grid [role="gridcell"] button.icon').first()).toBeVisible();
         await expect(dialog.locator('.cell.empty')).toHaveCount(0);
 

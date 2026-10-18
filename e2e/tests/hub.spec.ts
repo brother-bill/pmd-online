@@ -24,7 +24,10 @@ import { test, expect } from '../helpers/fixtures';
 test.describe.configure({ mode: 'serial' });
 
 test.describe('hub stations (doc 08)', () => {
-    test('Kecleon shop: seeded money buys stock, the bag sells back', async ({ game }) => {
+    // Each test pays a warm reset (~8s on a CI runner), and these are DOM
+    // dialogs that leave nothing behind but the save the next reset wipes:
+    // two shops, two vaults and two boards are one test each (2026-10-18).
+    test('Kecleon shops: seeded money buys stock, the bag sells back, and the purple brother stocks only TMs', async ({ game }) => {
         const { page } = game;
 
         // Seed money (test api) + a known sellable item
@@ -86,9 +89,38 @@ test.describe('hub stations (doc 08)', () => {
 
         await shop.getByRole('button', { name: 'Leave' }).click();
         await expect(shop).toHaveCount(0);
+
+        // ── the purple brother stocks only TMs ──
+        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
+
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('tmshop'));
+        const tmShop = page.getByRole('dialog', { name: 'Kecleon TM Shop' });
+        await expect(tmShop).toBeVisible();
+
+        // Every stocked ware is a TM (the seeded rotation carries 4–6).
+        //
+        // Read the CELLS, not the buy buttons. Since the shop became an icon
+        // grid only the OPEN cell has an action button, so the old assertion —
+        // count the "buy TM …" buttons and compare to the "buy …" buttons —
+        // would now compare one against one and pass on an empty shelf. The
+        // cell labels are the whole visible stock, which is what this test is
+        // actually about.
+        const cells = tmShop.getByRole('gridcell').getByRole('button');
+        await expect(cells.first()).toBeVisible();
+        const labels = await cells.evaluateAll(els =>
+            els.map(el => el.getAttribute('aria-label') ?? ''),
+        );
+        expect(labels.length).toBeGreaterThan(0);
+        expect(labels.filter(name => !/^TM /i.test(name))).toEqual([]);
+
+        await cells.first().click();
+        await tmShop.getByRole('button', { name: /^buy .+ for \d+/i }).first().click();
+        await expect(tmShop.getByText(/^Bought TM .+!/)).toBeVisible();
+        const tmBag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
+        expect(tmBag.some((e: { itemId: string }) => e.itemId.startsWith('tm_'))).toBe(true);
     });
 
-    test('Kangaskhan storage: items deposit into the vault and withdraw back', async ({ game }) => {
+    test('Kangaskhan storage and the Persian bank: items and Poké go in and come back', async ({ game }) => {
         const { page } = game;
         await page.evaluate(() => (window as any).__pmdTestApi.addToBag('oran_berry', 1));
 
@@ -139,41 +171,11 @@ test.describe('hub stations (doc 08)', () => {
         expect(await page.evaluate(() => (window as any).__pmdTestApi.getStorage())).toHaveLength(
             0,
         );
-    });
 
-    test('Kecleon TM shop: the purple brother stocks only TMs', async ({ game }) => {
-        const { page } = game;
-        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
-
-        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('tmshop'));
-        const shop = page.getByRole('dialog', { name: 'Kecleon TM Shop' });
-        await expect(shop).toBeVisible();
-
-        // Every stocked ware is a TM (the seeded rotation carries 4–6).
-        //
-        // Read the CELLS, not the buy buttons. Since the shop became an icon
-        // grid only the OPEN cell has an action button, so the old assertion —
-        // count the "buy TM …" buttons and compare to the "buy …" buttons —
-        // would now compare one against one and pass on an empty shelf. The
-        // cell labels are the whole visible stock, which is what this test is
-        // actually about.
-        const cells = shop.getByRole('gridcell').getByRole('button');
-        await expect(cells.first()).toBeVisible();
-        const labels = await cells.evaluateAll(els =>
-            els.map(el => el.getAttribute('aria-label') ?? ''),
-        );
-        expect(labels.length).toBeGreaterThan(0);
-        expect(labels.filter(name => !/^TM /i.test(name))).toEqual([]);
-
-        await cells.first().click();
-        await shop.getByRole('button', { name: /^buy .+ for \d+/i }).first().click();
-        await expect(shop.getByText(/^Bought TM .+!/)).toBeVisible();
-        const bag = await page.evaluate(() => (window as any).__pmdTestApi.getBag());
-        expect(bag.some((e: { itemId: string }) => e.itemId.startsWith('tm_'))).toBe(true);
-    });
-
-    test('Persian bank: deposits survive, withdrawals return to the bag', async ({ game }) => {
-        const { page } = game;
+        // ── Persian bank: deposits survive, withdrawals return to the bag ──
+        // Storage moved items, never money: the purse is still the fresh
+        // save's empty one. The bank opens over the storage dialog, and
+        // every read below is inside the bank's own.
         await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(1000));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('bank'));
@@ -244,7 +246,7 @@ test.describe('hub stations (doc 08)', () => {
         );
     });
 
-    test('bulletin board: accepting a daily mission persists it', async ({ game }) => {
+    test('bulletin board: accepting a daily mission persists it, and claiming one of two Mt. Thunder jobs leaves the other accepted', async ({ game }) => {
         const { page } = game;
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
@@ -266,20 +268,16 @@ test.describe('hub stations (doc 08)', () => {
         expect(missions).toHaveLength(1);
         expect(missions[0].status).toBe('accepted');
         expect(daily.map((m: { id: string }) => m.id)).toContain(missions[0].id);
-    });
+        await page.keyboard.press('Escape');
+        await expect(board).toHaveCount(0);
 
-    /**
-     * Owner, 2026-09-23: two jobs to Mt. Thunder, ONE finished — and the
-     * claim made the other claimable too. The seam here is the real claim
-     * button over real RxDB; the pickup rule and the state machine
-     * themselves are unit-pinned (`mission-status.spec.ts`,
-     * `mission-ledger.spec.ts`).
-     */
-    test('bulletin board: claiming one of two Mt. Thunder jobs leaves the other accepted', async ({
-        game,
-    }) => {
-        const { page } = game;
-
+        // ── claiming one of two Mt. Thunder jobs leaves the other accepted ──
+        // Owner, 2026-09-23: two jobs to Mt. Thunder, ONE finished — and the
+        // claim made the other claimable too. The seam here is the real claim
+        // button over real RxDB; the pickup rule and the state machine
+        // themselves are unit-pinned (`mission-status.spec.ts`,
+        // `mission-ledger.spec.ts`). The daily job above stays accepted and
+        // unfinished beside them, with no claim of its own.
         const ids = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             const base = {
@@ -301,7 +299,6 @@ test.describe('hub stations (doc 08)', () => {
         });
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
-        const board = page.getByRole('dialog', { name: 'Bulletin board' });
         await expect(board).toBeVisible();
         await board.getByRole('tab', { name: 'Accepted' }).click();
 
@@ -314,9 +311,9 @@ test.describe('hub stations (doc 08)', () => {
         await expect(board.getByRole('button', { name: /^claim reward for /i })).toHaveCount(0);
         await expect(board.getByRole('button', { name: /^abandon elekid/i })).toBeVisible();
 
-        const missions = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
+        const claimed = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
         const status = (id: string) =>
-            missions.find((m: { id: string }) => m.id === id)?.status;
+            claimed.find((m: { id: string }) => m.id === id)?.status;
         expect([status(ids[0]), status(ids[1])]).toEqual(['claimed', 'accepted']);
     });
 });

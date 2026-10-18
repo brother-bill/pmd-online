@@ -153,6 +153,20 @@ export class BeachIntroScene extends BaseScene {
         void this.trackDebugLifecycle(this.play(), false, 'beach intro');
     }
 
+    /**
+     * Back to the square for a shared e2e page's reset (`BaseScene.returnToDebugHub`).
+     *
+     * A page reloaded straight onto the beach (Play on a save that owes it)
+     * has never registered the square, and the base answer is then false,
+     * which is right for the main menu but strands a reset here. The beach
+     * already knows the way: the transition its unanswered plea takes.
+     */
+    override returnToDebugHub(): boolean {
+        if (this.scene.get(Scenes.HubWorld)) return super.returnToDebugHub();
+        void this.transitionTo(Scenes.HubWorld, HubWorldScene, {});
+        return true;
+    }
+
     override onShutdown(): void {
         this.beachVisit = (this.beachVisit ?? 0) + 1;
         this.disposeTutorialSkip?.(); this.disposeTutorialSkip = undefined;
