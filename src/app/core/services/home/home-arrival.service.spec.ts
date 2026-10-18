@@ -9,14 +9,14 @@ import { storyCampaigns } from '../../../shared/lib/story/campaign-registry';
 import { runStoryMoment } from '../../../shared/lib/story/story-director';
 import { buildGateSnapshot } from '../progression/gate-snapshot';
 
-function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }, storyFlags: Record<string, boolean> = {}) {
+function setup(held: string[], cleared: string[] = [], home: { tier?: number } = { tier: 0 }, storyFlags: Record<string, boolean> = {}, tutorialSettled = true) {
     installBuiltInStoryCampaigns();
     const beats = new Set(held);
     const record = emptyCampaignsRecord();
     const campaignsRecord = vi.fn(async () => record);
     const profile = {
         rankPoints: 0, storyFlags,
-        story: { v: 3, beats: Object.fromEntries([...held, 'act1.tutorial'].map(id => [`spine.${id}`, true])) as Record<string, boolean> },
+        story: { v: 3, beats: Object.fromEntries([...held, ...(tutorialSettled ? ['act1.tutorial'] : [])].map(id => [`spine.${id}`, true])) as Record<string, boolean> },
     };
     TestBed.configureTestingModule({ providers: [
         // Reads only: a preview that tried to write would throw on the missing method.
@@ -125,6 +125,23 @@ describe('tutorial first-visit seam reload', () => {
         const { service, record } = setup(['act1.awakening', 'square.plot'], [], { tier: 0 }, { 'tutorial-reward-paid': true });
         expect(await service.coldStartAtHome()).toBe(true);
         expect(record).toEqual(emptyCampaignsRecord());
+    });
+
+    it.each([false, true])('routes a found child still owed its thanks home, where the family waits (paid: %s)', async paid => {
+        // The thanks plays at home now (PlotScene), and records act1.tutorial
+        // only once it has; a reload part-way, paid or not, goes back there.
+        const { service, record, profile } = setup(['act1.awakening', 'square.plot'], [], { tier: 0 },
+            { 'tutorial-child-found': true, ...(paid ? { 'tutorial-reward-paid': true } : {}) }, false);
+        const before = structuredClone(profile);
+        expect(await service.coldStartAtHome()).toBe(true);
+        expect(record).toEqual(emptyCampaignsRecord());
+        expect(profile).toEqual(before);
+    });
+
+    // A home tier without the grant beat is not the tutorial's plot either.
+    it.each([{ home: {} }, { home: { tier: 0 } }])('leaves a found child with no plot grant to the square, which grants it and sends the team home: $home', async ({ home }) => {
+        const { service } = setup(['act1.awakening'], [], home, { 'tutorial-child-found': true }, false);
+        expect(await service.coldStartAtHome()).toBe(false);
     });
 });
 

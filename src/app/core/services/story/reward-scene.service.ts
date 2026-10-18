@@ -78,8 +78,9 @@ const SAY_CONFIG = {
 /**
  * THE entry point for a reward scene (owner brief 2026-10-13): staged
  * thank-yous from one or more Pokémon, then an interactive, jingling
- * handout. Story-quest and rescue-job claims at the board use it, and the
- * tutorial rescue will.
+ * handout. Story-quest and rescue-job claims at the board use it. The
+ * tutorial rescue stages its own reunion at home (`PlotScene`) and hands
+ * its reward over through the same sequence's `playHandout`.
  *
  * Where the player is decides how it plays: on a map that hosts it
  * (`RewardSceneHost`) the thankers walk up and stand there; anywhere else

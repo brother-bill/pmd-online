@@ -17,7 +17,7 @@ import {
  * (Docile Charmander, Pikachu partner, Play to the beach), so its
  * assertions now run in that read-through, on `game.freshSave`.
  */
-test('the solo plea rescues the child and pays the tutorial reward on return', async ({ game }) => {
+test('the solo plea rescues the child, and the family thanks the team and pays the reward at home', async ({ game }) => {
     // The plot below stands on the Pikachu partner's friend area.
     await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
     const page = game.page;
@@ -87,22 +87,38 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
     await expect(dialog).toBeVisible();
-    // Stop at the room's last line so this reader cannot consume the hub thanks.
+    // Every scene from here until home: the rescue is settled at home now,
+    // and the team never passes through the square on the way.
+    await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const seen: string[] = (window as any).__tutorialReturnScenes = [];
+        const tick = () => {
+            const scene = api.currentScene();
+            if (seen.at(-1) !== scene) seen.push(scene);
+            if (scene !== 'PlotScene') requestAnimationFrame(tick);
+        };
+        tick();
+    });
+    // Stop at the room's last line so this reader cannot consume the thanks at home.
     for (let line = 0; line < 7; line++) {
         await advanceReadyLine(page);
     }
-    // The scene key publishes before its async arrival/entry work. Start
-    // the unchanged dialogue deadline only once this Hub owns its staging:
-    // a retained old lifecycle label alone does not establish ownership.
-    await waitInPage(page, 'waiting for the hub to stage the thanks', () => {
+    // The family's thank-you is the plot's first story scene.
+    await waitInPage(page, 'waiting for the plot to stage the thanks', () => {
         const api = (window as any).__pmdTestApi;
-        return api.currentScene() === 'HubWorldScene' && api.walkerInput()?.cutsceneActive === true &&
-            api.resetLifecycleState().some((scene: { key: string; active: boolean; pending: string[] }) =>
-                scene.key === 'HubWorldScene' && scene.active && scene.pending.includes('story staging'));
+        return api.currentScene() === 'PlotScene' && api.walkerInput()?.cutsceneActive === true;
     });
+    expect(await page.evaluate(() => (window as any).__tutorialReturnScenes)).not.toContain('HubWorldScene');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
+    // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
+    // the Charmander hero's tent, pitched in the Pikachu partner's forest.
+    const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
+    expect(base.terrain).toBe('energetic-forest');
+    expect(base.house).toBe('tent_charmander');
     await expect(dialog).toBeVisible();
-    // Both staged thankers speak before any of the five paid rewards.
-    for (let line = 0; line < 5; line++) {
+    // The reunion (three lines) and the thanks to the team (four) come before
+    // any of the five paid rewards.
+    for (let line = 0; line < 7; line++) {
         expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
         await advanceReadyLine(page);
     }
@@ -115,7 +131,11 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
         expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
         await advanceReadyLine(page);
     }
-    await expect(dialog).toBeHidden();
+    // The goodbyes; the beat is recorded once the family has walked off.
+    for (let line = 0; line < 2; line++) {
+        expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).not.toBe(true);
+        await advanceReadyLine(page);
+    }
     await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'])).toBe(true);
     const result = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
@@ -128,13 +148,7 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
             .reduce((total: number, row: { qty: number }) => total + row.qty, 0);
         expect(qty).toBe(material.qty);
     }
-    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-    // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
-    // the Charmander hero's tent, pitched in the Pikachu partner's forest.
-    const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
-    expect(base.terrain).toBe('energetic-forest');
-    expect(base.house).toBe('tent_charmander');
+    // …and the Partner's welcome follows straight on.
     await expect(dialog).toBeVisible();
     // This is the real staged welcome, not a stamped home.arrival fixture.
     await readUntilBeat(page, 'home.arrival');

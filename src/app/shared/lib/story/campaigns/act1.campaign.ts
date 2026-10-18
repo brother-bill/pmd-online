@@ -45,8 +45,10 @@ export const ACT1_CAMPAIGN = defineCampaign({
             id: 'act1.tutorial',
             // The plea plays on the beach right after the awakening
             // (`BeachIntroScene`, routed by `beachOwed()`, never by a
-            // moment); the square is only handed this beat to settle the
-            // rescue once the child is found, which earns the home handoff.
+            // moment). Once the child is found it is settled at home: the
+            // family's thanks and the reward play there and record it
+            // (`PlotScene`). The square is handed it only to send a save
+            // that still owes those thanks home.
             requires: { kind: 'beat', beat: 'act1.awakening' },
             home: { kind: 'hub' },
             patience: 0,

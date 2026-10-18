@@ -256,6 +256,7 @@ import { ProgressionService } from '../../services/progression/progression.servi
 import { SaveService } from '../../services/save/save.service';
 import { CraftingService } from '../../services/crafting/crafting.service';
 import { ItemGrantService } from '../../services/grant/item-grant.service';
+import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { haulFor, haulGrantId } from '../../../shared/lib/crafting/material-haul';
 import { SyncService } from '../../services/sync/sync.service';
 import { PartyVoteService } from '../../services/party/party-vote.service';
@@ -520,6 +521,7 @@ export class DungeonScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
+    private readonly homeDeeds = inject(HomeDeedsService);
     private readonly crafting = inject(CraftingService);
     private readonly syncService = inject(SyncService);
     private readonly session = inject(PartySessionService);
@@ -6108,15 +6110,32 @@ export class DungeonScene extends BaseScene {
         if (!live()) return;
         if (settlement.moneyEarned > 0) await this.saveService.earnMoney(settlement.moneyEarned, live);
         if (!live()) return;
+        // Found: the rescue is settled at home, where the family thanks the
+        // team and hands over the reward (`PlotScene`), so the plot is
+        // granted here and the team walks straight onto it. A grant that did
+        // not land sends them by the square, which grants it again and sends
+        // them on. Not found (fainted, or left): back to the beach, where the
+        // parent asks again.
+        const home = this.tutorialChildFound && await this.grantTutorialHome(live);
+        if (!live()) return;
         this.run.endRun();
         this.cleanupTurnSystem();
         this.dungeonTurnStore.endDungeon();
-        // Found: the square settles the rescue (the thanks, the reward, the
-        // plot). Not found (fainted, or left): back to the beach, where the
-        // parent asks again. A new player first sees the square with the
-        // child found (`beachOwed`).
-        if (this.tutorialChildFound) this.changeScene();
+        if (home) void this.transitionTo(Scenes.Plot, PlotScene);
+        else if (this.tutorialChildFound) this.changeScene();
         else void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
+    }
+
+    /** The tutorial's plot (`HomeDeedsService.grantTutorialPlot`): true once the home is owned. */
+    private async grantTutorialHome(live: () => boolean): Promise<boolean> {
+        try {
+            await this.homeDeeds.grantTutorialPlot(live);
+            if (!live()) return false;
+            return (await this.saveService.getHomeIfOwned(live))?.tier !== undefined;
+        } catch (error) {
+            this.crashReports.reportRejection('dungeon/tutorial-plot')(error);
+            return false;
+        }
     }
 
 

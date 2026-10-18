@@ -26,6 +26,12 @@ export class HomeArrivalService {
             arrivedRegionIds: this.progress.arrivedRegionIds(),
         });
         const campaigns = await this.story.campaignsRecord();
+        // A found child whose family has not yet thanked the team at home:
+        // the thanks (and then the welcome) are the plot's to play, and the
+        // plot it stands on has been granted. Without the grant, the square
+        // grants it and sends the team on.
+        if (profile.storyFlags?.['tutorial-child-found'] === true &&
+            snapshot.beats.has('square.plot') && !snapshot.beats.has('act1.tutorial')) return true;
         // A completed, paid rescue may have committed its plot immediately
         // before closing the game. The real Plot scene still owes its welcome.
         // Grandfathered tutorial records have no payment receipt and retain

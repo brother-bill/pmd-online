@@ -417,17 +417,49 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
     });
 
-    it('a return with the child found goes to the square, which settles the rescue', async () => {
+    function foundReturn(grantTutorialPlot: () => Promise<void>, tier: number | undefined) {
         const { scene } = fixture();
-        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
-        Object.assign(scene, { tutorialChildFound: true, saveService: { returnLootToBag: vi.fn(async () => undefined) } });
+        const getHomeIfOwned = vi.fn(async () => ({ tier }));
+        Object.assign(scene, {
+            tutorialChildFound: true,
+            saveService: { returnLootToBag: vi.fn(async () => undefined), getHomeIfOwned },
+            homeDeeds: { grantTutorialPlot: vi.fn(grantTutorialPlot) },
+            crashReports: fakeCrashReports(),
+        });
         Object.assign((scene as unknown as { run: object }).run, { runSeed: () => 42 });
         Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
             inventory: () => [], runMoney: () => 0, endReason: () => 'clear',
         });
+        const view = scene as unknown as {
+            changeScene: () => void; transitionTo: () => void; run: { endRun: () => void };
+            homeDeeds: { grantTutorialPlot: ReturnType<typeof vi.fn> };
+            crashReports: ReturnType<typeof fakeCrashReports>;
+        };
+        return { scene, view };
+    }
+
+    it('a return with the child found is given its plot and goes straight home, where the family thanks it', async () => {
+        const { scene, view } = foundReturn(async () => undefined, 0);
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
         await call(scene, 'returnToHub');
-        expect((scene as unknown as { changeScene: () => void }).changeScene).toHaveBeenCalledOnce();
-        expect((scene as unknown as { transitionTo: () => void }).transitionTo).not.toHaveBeenCalled();
+        expect(view.homeDeeds.grantTutorialPlot).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+        // Granted while the run still owns the save, before it ends.
+        expect(view.homeDeeds.grantTutorialPlot.mock.invocationCallOrder[0])
+            .toBeLessThan(vi.mocked(view.run.endRun).mock.invocationCallOrder[0]);
+        expect(view.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Plot, expect.any(Function));
+        expect(view.changeScene).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { name: 'a plot grant that failed', grant: async () => { throw new Error('plot unavailable'); }, tier: 0 },
+        { name: 'a plot grant that did not land', grant: async () => undefined, tier: undefined },
+    ])('a found return after $name goes by the square, which grants it again', async ({ grant, tier }) => {
+        const { scene, view } = foundReturn(grant, tier);
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 2);
+        await call(scene, 'returnToHub');
+        expect(view.changeScene).toHaveBeenCalledOnce();
+        expect(view.transitionTo).not.toHaveBeenCalled();
+        expect(view.crashReports.wheres()).toEqual(tier === undefined ? [] : ['dungeon/tutorial-plot']);
     });
 
     it('an old pending return cannot pay money or finish a replacement tutorial visit', async () => {

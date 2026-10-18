@@ -1611,9 +1611,13 @@
                     "placeholder": "You brought my child back safely, thank you!",
                     "parent-reunion": "There you are! Let me have a good look at you.",
                     "child-apology": "I'm sorry I stayed so long. I didn't notice the time passing.",
-                    "parent-relief": "You're home, that's what matters. Thank you both for finding my child.",
+                    "parent-relief": "You're home, and you're safe. That's all that matters.",
+                    "parent-gratitude": "You two went all the way into Tiny Woods for my child. Thank you, truly.",
                     "child-thanks": "Thank you for coming for me. Next time I'll tell someone where I'm going.",
-                    "parent-thanks": "I won't forget what you did today. Please take care of yourselves too."
+                    "partner-reply": "We're just glad everyone made it home safe!",
+                    "parent-gift": "It isn't much, but please take this. A new team needs all the help it can get!",
+                    "parent-thanks": "I won't forget what you did today. Please take care of yourselves too.",
+                    "child-farewell": "Bye-bye! I'll come and visit your camp!"
                 },
                 "retry": {
                     "parent": "I'm glad you made it back, but my child is still in Tiny Woods. Please try again when you're ready."
