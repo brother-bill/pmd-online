@@ -1,11 +1,18 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { translateLine, type LogLine } from '../../../lib/dungeon/turn-system/log-line';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 
 export interface ItemSwapData {
     /** Name of the item on the floor tile. */
     newItemName: string;
+    /**
+     * The same item with its article, for the sentence that names "a" one
+     * ("You stepped on an Apple…"): `indefiniteItem(itemKey)`, resolved here
+     * in the active language like any nested log param.
+     */
+    newItem: LogLine;
     /**
      * Current bag stacks the player may swap away, in bag order. `index` is
      * the SLOT, because one item id can own several stacks now (doc 30
@@ -43,7 +50,7 @@ export interface ItemSwapData {
                 <span aria-hidden="true">{{ t('capacity.bag', fill) }}</span>
                 <span class="sr-only">{{ t('capacity.aria.bag', fill) }}</span>
             </p>
-            <p class="body">{{ t('dungeon.swap.body', { item: data.newItemName }) }}</p>
+            <p class="body">{{ t('dungeon.swap.body', { item: newItem() }) }}</p>
             <div class="items">
                 @for (row of data.bag; track row.index) {
                 <button
@@ -131,5 +138,9 @@ export class ItemSwapDialogComponent {
 
     protected t(key: string, params?: Record<string, string | number>): string {
         return String(this.trans.instant(key, params));
+    }
+
+    protected newItem(): string {
+        return translateLine(this.data.newItem, (key, params) => this.t(key, params));
     }
 }

@@ -1,10 +1,10 @@
 import { test, expect } from '../helpers/fixtures';
-import { HUB_ENTRY_BEATS, openApp, enterRoad, waitForFloor } from '../helpers/boot';
+import { HUB_ENTRY_BEATS, openApp, waitForFloor } from '../helpers/boot';
 import {
-    advanceReadyLine, awaitFloorTwo, clickInPage, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
-    takeRoutedTurn, waitInPage, walkOntoPickup, WalkClock,
+    awaitFloorTwo, clickInPage, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
+    takeRoutedTurn, waitInPage, walkIntoBeachPlea, walkOntoPickup, WalkClock,
 } from '../helpers/tutorial-story';
-import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { nextFrame, waitForPlayerControl } from '../helpers/walk';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
 import { bankedLevel } from '../../src/app/shared/lib/dungeon/progression/first-clear-cap';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
@@ -94,7 +94,8 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
 });
 
 /**
- * Arrangement is the existing plea-stage save, not an earned outcome. From
+ * Arrangement is the existing plea-stage save (the cold open spent, the plea
+ * owed: the square sends it to the beach), not an earned outcome. From
  * Let's go onward, every pickup is a real keyboard turn. No enemies/items,
  * money, XP, found-child, home or payment receipt are injected.
  */
@@ -108,15 +109,10 @@ test('solo tutorial skip retains its real picked-up haul and live progression wi
         const api = (window as any).__pmdTestApi;
         return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
     });
-    await enterRoad(page, 'south', 'DistrictSouthScene');
-    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
-    await waitForPlayerControl(page);
-    await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const story = page.locator('app-story-text-dialog');
-    await expect(story).toBeVisible();
-    const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 6 && !(await go.isVisible()); line++) await advanceReadyLine(page);
-    await expect(go).toBeVisible(); await go.click();
+    // The square sends this save on to the beach for the plea.
+    const go = await walkIntoBeachPlea(page);
+    await go.click();
     await waitForFloor(page, false);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
     // Decline optional Journal reading here; the original rescue case retains
@@ -207,15 +203,10 @@ test('second-floor tutorial skip retains the real haul and progression before fi
         const api = (window as any).__pmdTestApi;
         return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
     });
-    await enterRoad(page, 'south', 'DistrictSouthScene');
-    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
-    await waitForPlayerControl(page);
-    await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const story = page.locator('app-story-text-dialog');
-    await expect(story).toBeVisible();
-    const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 6 && !(await go.isVisible()); line++) await advanceReadyLine(page);
-    await expect(go).toBeVisible(); await go.click();
+    // The square sends this save on to the beach for the plea.
+    const go = await walkIntoBeachPlea(page);
+    await go.click();
     await waitForFloor(page, false);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
     // Decline optional Journal reading here; the original rescue case retains

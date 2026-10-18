@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { nextFrame } from './walk';
+import { enterRoad } from './boot';
+import { nextFrame, waitForPlayerControl, walkIntoExit } from './walk';
 import { takeTurn } from './dungeon-turn';
 import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
 
@@ -468,4 +469,26 @@ export async function walkOntoPickup(page: Page, journal: { value: boolean }, go
     }
     throw new Error('the pickup walk spent 120 turns without reaching the authored pickup: ' +
         JSON.stringify(clock.progress()));
+}
+
+/**
+ * A save that woke on the beach but never answered the lost child's plea —
+ * the old order's mid-intro save, which met the plea in the square — walked
+ * into the square from the south road. The square sends it straight on to
+ * the beach (`beachOwed`), where the plea plays alone, with no cold open.
+ * Reads up to the plea's reply and no further: resolves with "Let's go."
+ * showing (Enter on a visible choice would pick its default).
+ */
+export async function walkIntoBeachPlea(page: Page): Promise<Locator> {
+    await enterRoad(page, 'south', 'DistrictSouthScene');
+    // The scene key precedes the async walker and its keyboard controls.
+    // A key pressed before those controls exist is never held by Phaser.
+    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
+    await waitForPlayerControl(page);
+    await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
+    await waitInPage(page, 'waiting for BeachIntroScene', () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
+    const go = page.getByRole('button', { name: "Let's go.", exact: true });
+    for (let line = 0; line < 6 && !(await go.isVisible()); line++) await advanceReadyLine(page);
+    await expect(go).toBeVisible();
+    return go;
 }

@@ -34,6 +34,7 @@ import type { BazaarServiceKind } from '../../config/secret-bazaar.config';
 import { getItemDef } from '../../config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from './turn-system/log-line';
+import { indefiniteItem } from '../items/indefinite-item';
 
 /**
  * One thing a keeper is offering: a row the counter sheet draws as a button.
@@ -313,7 +314,6 @@ export function applyBazaarOffer(
         if (store.removeInventorySlot(index, 1) === null) {
             return { ok: false, messages: [GONE] };
         }
-        const backName = getItemDef(back)?.name ?? back;
         if (!store.addToInventory(back, 1)) {
             // The slot we just freed was the only one, so this cannot
             // normally fail — but if it does, the item is on the floor of
@@ -328,7 +328,7 @@ export function applyBazaarOffer(
             ok: true,
             messages: [
                 logLine('dungeon.log.bazaar.swap-in', { item: name }),
-                logLine('dungeon.log.bazaar.swap-out', { item: backName }),
+                logLine('dungeon.log.bazaar.swap-out', { item: indefiniteItem(back) }),
             ],
         };
     }

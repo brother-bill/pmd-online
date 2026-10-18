@@ -186,6 +186,26 @@ describe('TileInteractionHandler — a Poké pile', () => {
     });
 });
 
+describe('TileInteractionHandler — floor loot names the item with its article', () => {
+    // Playtest 2026-10-17: "You picked up a Apple!" — en.json wrote "a" round
+    // every name. The article now comes with the item (`indefiniteItem`).
+    for (const [itemKey, line] of [
+        ['apple_red', 'You picked up an Apple!'],
+        ['oran_berry', 'You picked up an Oran Berry!'],
+        ['reviver_seed', 'You picked up a Reviver Seed!'],
+    ] as const) {
+        it(line, () => {
+            const { state, step, keys, lines } = harness();
+            state.setItemAt(OFF_CARPET.x, OFF_CARPET.y, itemKey, 1);
+
+            step(OFF_CARPET);
+
+            expect(keys).toEqual(['dungeon.log.tile.item-picked-up']);
+            expect(lines).toEqual([line]);
+        });
+    }
+});
+
 describe('TileInteractionHandler — a Kecleon shop ware', () => {
     it('is HELD while Kecleon is calm: in the bag, and on the unpaid ledger', () => {
         const { state, store, step, keys } = harness();

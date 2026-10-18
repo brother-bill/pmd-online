@@ -79,8 +79,17 @@ export interface StoryLine {
 }
 
 export interface StoryTextData {
-    /** Only the captured tutorial story owner may expose this action. */
+    /**
+     * Only the captured tutorial story owner may expose this action. The box
+     * OFFERS it (the button, START's in-box menu) on its first line only —
+     * once per scene, since the options menu carries it on every line.
+     */
     tutorialSkip?: TutorialSkipAction;
+    /**
+     * This box continues a scene whose earlier box already offered the skip,
+     * so it does not offer it again (`StorySayService` sets it per session).
+     */
+    tutorialSkipOffered?: boolean;
     /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
     lines: (string | StoryLine)[];
     /**
@@ -304,7 +313,7 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                     }
                 </div>
             </div>
-            @if (tutorialSkip?.eligible()) {
+            @if (skipOffer()) {
                 <div class="tutorial-skip-actions" (click)="$event.stopPropagation()">
                     @if (tutorialSkip?.menuOpen()) {
                         <span>{{ t('story.tutorial.skip.menu') }}</span>
@@ -628,6 +637,11 @@ export class StoryTextDialogComponent {
     private readonly dialogRef = inject<DialogRef<StoryTextResult>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
     protected readonly tutorialSkip = this.data.tutorialSkip;
+    /** Still on the scene's first line, where the skip is offered. */
+    private readonly onOfferLine = signal(!this.data.tutorialSkipOffered);
+    /** An open in-box menu stays until it is answered, even past that line. */
+    protected readonly skipOffer = computed(() => !!this.tutorialSkip?.eligible() &&
+        (this.onOfferLine() || this.tutorialSkip.menuOpen()));
     private readonly portraits = inject(PortraitLoaderService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly trans = inject(TranslationService);
@@ -757,7 +771,7 @@ export class StoryTextDialogComponent {
             const action = 'tutorialStorySkipMenu';
             pad.registerAction(action, { gamepad: { buttons: [LibGamepadButton.START] } });
             const subscription = pad.buttonEvents().subscribe(event => {
-                if (event.type !== 'down' || event.action !== action || !this.tutorialSkip?.eligible() ||
+                if (event.type !== 'down' || event.action !== action || !this.onOfferLine() || !this.tutorialSkip?.eligible() ||
                     this.tutorialSkip.busy() || !host.contains(this.documentRef.activeElement)) return;
                 this.tutorialSkip.openMenu();
                 host.querySelector<HTMLButtonElement>('[data-tutorial-skip]')?.focus();
@@ -812,6 +826,7 @@ export class StoryTextDialogComponent {
         this.settleBatch?.(this.picks);
         this.picks = {};
         this.batchPromise = this.newBatch();
+        this.onOfferLine.set(false);
         this.idle.set(false);
         this.lines.set(lines);
         this.index.set(0);
@@ -874,6 +889,7 @@ export class StoryTextDialogComponent {
     }
 
     private advanceLine(): void {
+        this.onOfferLine.set(false);
         const next = this.index() + 1;
         if (next >= this.lines().length) {
             const picks = { ...this.picks };

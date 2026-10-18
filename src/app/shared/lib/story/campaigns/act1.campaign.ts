@@ -30,7 +30,7 @@ export const ACT1_CAMPAIGN = defineCampaign({
             //
             // The cast is what gates it (null pre-quiz, or a save with no
             // Partner); there is no gate expression for "the Partner exists",
-            // so `introOwed()` keeps that check. Never PUSHED: the menu, the
+            // so `beachOwed()` keeps that check. Never PUSHED: the menu, the
             // quiz and the square route a player who owes it to the beach
             // before any moment is raised, so its home is the only place it
             // is ever handed out.
@@ -43,7 +43,10 @@ export const ACT1_CAMPAIGN = defineCampaign({
         },
         {
             id: 'act1.tutorial',
-            // The plea follows the beach; the rescue earns the home handoff.
+            // The plea plays on the beach right after the awakening
+            // (`BeachIntroScene`, routed by `beachOwed()`, never by a
+            // moment); the square is only handed this beat to settle the
+            // rescue once the child is found, which earns the home handoff.
             requires: { kind: 'beat', beat: 'act1.awakening' },
             home: { kind: 'hub' },
             patience: 0,

@@ -714,7 +714,7 @@ describe('ItemUseHandler — co-op revive (doc 10 §5)', () => {
             expect(handler.useReviveOnTeammate('reviver_seed', 'peer-b', context)).toBe(true);
             expect(store.inventory()[0].count).toBe(0);
             expect(logged.map(l => l.key)).toEqual(['dungeon.log.party.peer-revive-sent']);
-            expect(logged[0].params).toMatchObject({ name: 'Vulpix', item: 'Reviver Seed' });
+            expect(logText(logged[0])).toBe('You used a Reviver Seed on Vulpix!');
             expect(requests.seen).toEqual([
                 { peerId: 'peer-b', itemKey: 'reviver_seed' },
             ]);

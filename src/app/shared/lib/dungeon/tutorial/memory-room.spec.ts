@@ -9,7 +9,7 @@ describe('buildMemoryRoom', () => {
 
     it.each([0, 1, 2943, 0xffffffff])('keeps the child and approach reachable for seed %s', seed => {
         const room = buildMemoryRoom(seed);
-        for (const pos of [room.childAt, room.approachAt]) {
+        for (const pos of [room.childAt, room.approachAt, room.partnerAt]) {
             expect(room.tiles[pos.x][pos.y].terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_NORMAL);
             expect(isReachableOnFoot(room.tiles, room.spawn, pos)).toBe(true);
             expect(pos).not.toEqual(room.spawn);
@@ -24,6 +24,14 @@ describe('buildMemoryRoom', () => {
                     .terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_NORMAL);
             }
         }
+    });
+
+    it.each([0, 2943])('puts the partner on its own tile, behind the leader, for seed %s', seed => {
+        const room = buildMemoryRoom(seed);
+        // Behind = west: the leader faces east, toward the child.
+        expect(room.partnerAt).toEqual({ x: room.spawn.x - 1, y: room.spawn.y });
+        expect(room.tiles[room.spawn.x][room.spawn.y].terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_NORMAL);
+        expect(room.childAt.x).toBeGreaterThan(room.spawn.x);
     });
 
     it('has no items, usable stairs or hostile spawns', () => {

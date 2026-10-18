@@ -1,14 +1,23 @@
 import { deepStrictEqual } from 'node:assert/strict';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
 import { FloorLayout, HiddenStairsType, TerrainType, Tile } from '../../dungeon-mystery';
 import { DungeonGenerator } from '../dungeon-generator/dungeon-generator';
 import { carveGroundPath, isReachableOnFoot } from '../dungeon-generator/floor-reachability';
 import type { GridPoint } from '../dungeon-generator/floor-reachability';
 import { chebyshev } from '../grid-util';
-import { setGameplayRng } from '../rng';
+import { floorSeedFrom, setGameplayRng } from '../rng';
 import { DungeonStateManager } from '../dungeon-state';
 import { DungeonPathfinder } from '../turn-system/dungeon-pathfinder';
-import { planTutorialFloor, tutorialFloorProperties } from './tutorial-floor';
+import type { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
+import type { DungeonEntity, TurnEngineContext } from '../turn-system/entity-types';
+import { TileInteractionHandler } from '../turn-system/tile-interaction-handler';
+import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
+import { allySpawnTiles, planTutorialFloor, tutorialFloorProperties } from './tutorial-floor';
 import type { TutorialFloorPlan } from './tutorial-floor';
 
 const recipe = {
@@ -17,7 +26,8 @@ const recipe = {
 } as const;
 
 function floor(seed: number) {
-    const generated = DungeonGenerator.generateReachableFloor({ seed, floorProperties: tutorialFloorProperties() });
+    // storeAllSteps: false, as the scene builds it.
+    const generated = DungeonGenerator.generateReachableFloor({ seed, storeAllSteps: false, floorProperties: tutorialFloorProperties() });
     const step = generated.result.generationSteps.at(-1)!;
     const info = step.dungeon_generation_info;
     return {
@@ -25,6 +35,35 @@ function floor(seed: number) {
         spawn: { x: info.player_spawn_x, y: info.player_spawn_y },
         stairs: { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
     };
+}
+
+/** Run seeds 1..N, each B1F seeded as the scene seeds it (`run.floorSeed(1)`). */
+const TUTORIAL_RUNS = 200;
+let tutorialFloorCache: { run: number; tiles: Tile[][]; spawn: GridPoint; stairs: GridPoint; plan: TutorialFloorPlan }[] | undefined;
+function tutorialFloors() {
+    return tutorialFloorCache ??= Array.from({ length: TUTORIAL_RUNS }, (_, i) => {
+        const run = i + 1;
+        const seed = floorSeedFrom(run, 1);
+        const { tiles, spawn, stairs } = floor(seed);
+        return { run, tiles, spawn, stairs, plan: planTutorialFloor(tiles, spawn, stairs, seed, TUTORIAL_FLOOR) };
+    });
+}
+
+/** Cardinal ground steps from `from` to every tile it can reach. */
+function bfsSteps(tiles: Tile[][], from: GridPoint): Map<string, number> {
+    const steps = new Map([[`${from.x},${from.y}`, 0]]);
+    const queue = [from];
+    for (let head = 0; head < queue.length; head++) {
+        const at = queue[head];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const next = { x: at.x + dx, y: at.y + dy };
+            const id = `${next.x},${next.y}`;
+            if (steps.has(id) || tiles[next.x]?.[next.y]?.terrain_flags.terrain_type !== TerrainType.TERRAIN_NORMAL) continue;
+            steps.set(id, steps.get(`${at.x},${at.y}`)! + 1);
+            queue.push(next);
+        }
+    }
+    return steps;
 }
 
 function groundRectangle(width: number, height: number): Tile[][] {
@@ -41,15 +80,22 @@ function valid(plan: TutorialFloorPlan, tiles: Tile[][], spawn: GridPoint, stair
     expect(plan.enemies.map(({ species, level }) => ({ species, level }))).toEqual(recipe.enemies);
     const positions = [...plan.items, ...plan.enemies].map(placement => placement.pos);
     expect(new Set(positions.map(pos => `${pos.x},${pos.y}`)).size).toBe(5);
+    const allies = allySpawnTiles(tiles, spawn);
     for (const pos of positions) {
         expect(pos).not.toEqual(spawn);
         expect(pos).not.toEqual(stairs);
+        expect(allies).not.toContainEqual(pos);
         expect(tiles[pos.x][pos.y].terrain_flags.terrain_type).toBe(TerrainType.TERRAIN_NORMAL);
         expect(isReachableOnFoot(tiles, spawn, pos)).toBe(true);
     }
     const ground = (pos: GridPoint) => tiles[pos.x]?.[pos.y]?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL;
     const path = [spawn, ...DungeonPathfinder.findPath(spawn, stairs, ground, pos => !ground(pos))];
-    if (path.length >= recipe.items.length + 2) {
+    // A route the search gave up on is the planner's flood route instead,
+    // checked by its own case through BFS distance.
+    if (path.length < 2 && (spawn.x !== stairs.x || spawn.y !== stairs.y)) return;
+    const reserved = [spawn, stairs, ...allies];
+    const freeOnPath = path.filter(pos => !reserved.some(r => r.x === pos.x && r.y === pos.y));
+    if (freeOnPath.length >= recipe.items.length) {
         const indices = plan.items.map(item => path.findIndex(pos => pos.x === item.pos.x && pos.y === item.pos.y));
         expect(indices[0]).toBeGreaterThan(0);
         expect(indices[1]).toBeGreaterThan(indices[0]);
@@ -172,6 +218,76 @@ describe('tutorial floor post-pass', () => {
         expect(state.getTileStateAt(2, 2)?.hasTrap?.trapType).toBe('pitfall');
         expect(state.getChanges().map(change => change.location)).toEqual(['1,1', '2,2']);
         expect(state.getChanges().every(change => !change.state.hasItem)).toBe(true);
+    });
+
+    it('plans a floor whose route outruns the path search, along the flood route in order', () => {
+        // Run seed 46's B1F: connected, but the A* search gives up on its
+        // route, and before the flood fallback the plan threw and the
+        // tutorial floor never went live.
+        const seed = floorSeedFrom(46, 1);
+        const { tiles, spawn, stairs } = floor(seed);
+        const ground = (pos: GridPoint) => tiles[pos.x]?.[pos.y]?.terrain_flags.terrain_type === TerrainType.TERRAIN_NORMAL;
+        expect(DungeonPathfinder.findPath(spawn, stairs, ground, pos => !ground(pos))).toEqual([]);
+        const plan = planTutorialFloor(tiles, spawn, stairs, seed, recipe);
+        valid(plan, tiles, spawn, stairs);
+        // On a shortest route, a tile's step count is its BFS distance.
+        const steps = bfsSteps(tiles, spawn);
+        const along = plan.items.map(item => steps.get(`${item.pos.x},${item.pos.y}`)!);
+        expect(along[0]).toBeGreaterThan(0);
+        expect(along[1]).toBeGreaterThan(along[0]);
+        expect(along[2]).toBeGreaterThan(along[1]);
+        expect(along[2]).toBeLessThan(steps.get(`${stairs.x},${stairs.y}`)!);
+    });
+
+    it('keeps items and encounters off the tiles the party spawns on', () => {
+        // The ally ring is a 3x3 around the spawn; on this open rectangle the
+        // route's first steps run straight through it.
+        const tiles = groundRectangle(6, 3);
+        const spawn = { x: 0, y: 1 };
+        const stairs = { x: 5, y: 1 };
+        expect(allySpawnTiles(tiles, spawn)).toEqual([{ x: 0, y: 2 }, { x: 1, y: 1 }]);
+        const plan = planTutorialFloor(tiles, spawn, stairs, 42, recipe);
+        valid(plan, tiles, spawn, stairs);
+        expect(plan.items.map(item => item.pos)).toEqual([{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }]);
+    });
+
+    it(`puts every authored item on a reachable, free, walkable tile for ${TUTORIAL_RUNS} run seeds`, () => {
+        for (const { run, tiles, spawn, stairs, plan } of tutorialFloors()) {
+            const taken = new Set([spawn, stairs, ...allySpawnTiles(tiles, spawn), ...plan.enemies.map(e => e.pos)]
+                .map(pos => `${pos.x},${pos.y}`));
+            for (const { pos, itemId } of plan.items) {
+                const at = `run ${run}: ${itemId} at ${pos.x},${pos.y}`;
+                expect(tiles[pos.x][pos.y].terrain_flags.terrain_type, at).toBe(TerrainType.TERRAIN_NORMAL);
+                expect(isReachableOnFoot(tiles, spawn, pos), at).toBe(true);
+                expect(taken.has(`${pos.x},${pos.y}`), at).toBe(false);
+                taken.add(`${pos.x},${pos.y}`);
+            }
+            // An encounter planned on an ally's tile was never spawned at all.
+            for (const { pos, species } of plan.enemies) {
+                expect(allySpawnTiles(tiles, spawn), `run ${run}: ${species}`).not.toContainEqual(pos);
+            }
+        }
+    });
+
+    it(`picks up every authored item when the leader steps onto it, for ${TUTORIAL_RUNS} run seeds`, () => {
+        const leader = { isPlayer: true, speciesName: 'Charmander', stats: { hp: 20 } } as DungeonEntity;
+        const context = { addMessage: () => undefined } as unknown as TurnEngineContext;
+        for (const { run, tiles, plan } of tutorialFloors()) {
+            // The scene's order (applyTutorialFloor): generated state, no
+            // generated loot, then the recipe.
+            const state = new DungeonStateManager();
+            state.processGenerationResult(tiles);
+            state.clearFloorItems();
+            for (const { pos, itemId } of plan.items) state.setItemAt(pos.x, pos.y, itemId);
+            const bag: string[] = [];
+            const store = { addToInventory: (itemKey: string) => bag.push(itemKey) > 0, setOnShopCarpet: () => undefined };
+            const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
+            for (const { pos, itemId } of plan.items) {
+                expect(handler.checkTile(leader, pos, context), `run ${run}: ${itemId}`).toEqual({ type: 'item', itemKey: itemId });
+            }
+            expect(bag, `run ${run}`).toEqual([...TUTORIAL_FLOOR.items]);
+            expect(state.getItemLocations(), `run ${run}`).toEqual([]);
+        }
     });
 
     it('disables incidental spawns, secondary terrain and hidden stairs without changing generator defaults', () => {

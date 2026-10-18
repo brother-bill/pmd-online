@@ -1,4 +1,5 @@
 import type { StatusType } from '../lib/dungeon/turn-system/entity-types';
+import type { IndefiniteArticle } from '../lib/items/indefinite-item';
 import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
@@ -200,6 +201,13 @@ export interface HeldBonuses {
 export interface ItemDef {
     id: string;
     name: string;
+    /**
+     * The English article the log puts before `name` ("an Apple", "some
+     * Twigs"). Absent = `derivedArticle(name)`, which reads the first letter;
+     * a plural, a mass noun or a name its spelling misleads declares it here
+     * (`indefinite-item.spec.ts` fails on one that does not).
+     */
+    article?: IndefiniteArticle;
     category: ItemCategoryId;
     /** CDN item/{texture}.png — must pass scripts/audit-item-assets.ts. */
     texture: string;
@@ -316,7 +324,7 @@ const GUMMI_DEFS: ItemDef[] = [
         }),
     ),
     def({ id: 'wonder_gummi', name: 'Wonder Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'iq-gain', flat: 15 }, shopWeight: 1, floorLoot: true, stackable: true }),
-    def({ id: 'nectar', name: 'Nectar', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'iq-gain', flat: 10 }, shopWeight: 1, floorLoot: true, stackable: true }),
+    def({ id: 'nectar', name: 'Nectar', article: 'some', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 300, sellPrice: 90, effect: { kind: 'iq-gain', flat: 10 }, shopWeight: 1, floorLoot: true, stackable: true }),
     // Poké is a currency pile, not a tradeable stack: it moves through the
     // Post as a `poke` Vault good. Explicitly false so the eligibility
     // derivation below can never promote it.
@@ -514,31 +522,32 @@ function withVaultEligibility(item: ItemDef): ItemDef {
 // would move `FLOOR_LOOT_POOL` under every existing floor seed (doc 53 §2.1).
 // Materials come from the haul, the pond and the workshop shelf instead.
 type MaterialBand = keyof typeof BALANCE.crafting.materialPrice;
-const MATERIAL: Record<string, { name: string; texture: string; band: MaterialBand }> = {
-    wood: { name: 'Wood', texture: 'Mat_Log.None', band: 'common' },
-    twigs: { name: 'Twigs', texture: 'Mat_Twigs.None', band: 'common' },
-    plant_fiber: { name: 'Plant Fiber', texture: 'Mat_Fiber.None', band: 'common' },
-    clay: { name: 'Clay', texture: 'Mat_Clay.None', band: 'common' },
-    sand: { name: 'Sand', texture: 'Mat_Sand.None', band: 'common' },
+const MATERIAL: Record<string, { name: string; texture: string; band: MaterialBand; article?: IndefiniteArticle }> = {
+    wood: { name: 'Wood', texture: 'Mat_Log.None', band: 'common', article: 'some' },
+    twigs: { name: 'Twigs', texture: 'Mat_Twigs.None', band: 'common', article: 'some' },
+    plant_fiber: { name: 'Plant Fiber', texture: 'Mat_Fiber.None', band: 'common', article: 'some' },
+    clay: { name: 'Clay', texture: 'Mat_Clay.None', band: 'common', article: 'some' },
+    sand: { name: 'Sand', texture: 'Mat_Sand.None', band: 'common', article: 'some' },
     shell: { name: 'Shell', texture: 'Mat_Shell.None', band: 'common' },
     feather: { name: 'Feather', texture: 'Mat_Feather.None', band: 'common' },
     wool_tuft: { name: 'Wool Tuft', texture: 'Mat_Wool.None', band: 'uncommon' },
-    leather: { name: 'Leather', texture: 'Mat_Leather.None', band: 'uncommon' },
+    leather: { name: 'Leather', texture: 'Mat_Leather.None', band: 'uncommon', article: 'some' },
     iron_ore: { name: 'Iron Ore', texture: 'Mat_Iron_Ore.None', band: 'uncommon' },
     copper_ore: { name: 'Copper Ore', texture: 'Mat_Copper_Ore.None', band: 'uncommon' },
     plank: { name: 'Plank', texture: 'Mat_Plank.None', band: 'uncommon' },
-    nails: { name: 'Nails', texture: 'Mat_Nails.None', band: 'uncommon' },
-    string: { name: 'String', texture: 'Mat_String.None', band: 'uncommon' },
-    glass: { name: 'Glass', texture: 'Mat_Glass.None', band: 'uncommon' },
-    cloth: { name: 'Cloth', texture: 'Mat_Cloth.None', band: 'rare' },
+    nails: { name: 'Nails', texture: 'Mat_Nails.None', band: 'uncommon', article: 'some' },
+    string: { name: 'String', texture: 'Mat_String.None', band: 'uncommon', article: 'some' },
+    glass: { name: 'Glass', texture: 'Mat_Glass.None', band: 'uncommon', article: 'some' },
+    cloth: { name: 'Cloth', texture: 'Mat_Cloth.None', band: 'rare', article: 'some' },
     iron_ingot: { name: 'Iron Ingot', texture: 'Mat_Iron_Ingot.None', band: 'rare' },
     gold_nugget: { name: 'Gold Nugget', texture: 'Mat_Gold_Nugget.None', band: 'rare' },
     crystal_shard: { name: 'Crystal Shard', texture: 'Mat_Crystal.None', band: 'rare' },
 };
-const MATERIAL_DEFS: ItemDef[] = Object.entries(MATERIAL).map(([id, { name, texture, band }]) =>
+const MATERIAL_DEFS: ItemDef[] = Object.entries(MATERIAL).map(([id, { name, texture, band, article }]) =>
     def({
         id,
         name,
+        ...(article && { article }),
         category: 'material',
         texture,
         buyPrice: BALANCE.crafting.materialPrice[band].buy,
@@ -551,7 +560,7 @@ const MATERIAL_DEFS: ItemDef[] = Object.entries(MATERIAL).map(([id, { name, text
     }),
 );
 
-const TOOL: Record<string, { name: string; texture: string }> = {
+const TOOL: Record<string, { name: string; texture: string; article?: IndefiniteArticle }> = {
     hammer: { name: 'Hammer', texture: 'Tool_Hammer.None' },
     saw: { name: 'Saw', texture: 'Tool_Saw.None' },
     axe: { name: 'Axe', texture: 'Tool_Axe.None' },
@@ -563,16 +572,17 @@ const TOOL: Record<string, { name: string; texture: string }> = {
     blueprint: { name: 'Blueprint', texture: 'Tool_Blueprint.None' },
     net: { name: 'Net', texture: 'Tool_Net.None' },
     chisel: { name: 'Chisel', texture: 'Tool_Chisel.None' },
-    tongs: { name: 'Tongs', texture: 'Tool_Tongs.None' },
-    glue: { name: 'Glue', texture: 'Tool_Glue.None' },
+    tongs: { name: 'Tongs', texture: 'Tool_Tongs.None', article: 'some' },
+    glue: { name: 'Glue', texture: 'Tool_Glue.None', article: 'some' },
     ruler: { name: 'Ruler', texture: 'Tool_Ruler.None' },
-    scissors: { name: 'Scissors', texture: 'Tool_Scissors.None' },
+    scissors: { name: 'Scissors', texture: 'Tool_Scissors.None', article: 'some' },
     toolbox: { name: 'Toolbox', texture: 'Tool_Toolbox.None' },
 };
-const TOOL_DEFS: ItemDef[] = Object.entries(TOOL).map(([id, { name, texture }]) =>
+const TOOL_DEFS: ItemDef[] = Object.entries(TOOL).map(([id, { name, texture, article }]) =>
     def({
         id,
         name,
+        ...(article && { article }),
         category: 'tool',
         texture,
         buyPrice: BALANCE.crafting.toolPrice.buy,
@@ -594,6 +604,7 @@ const FURNITURE_DEFS: ItemDef[] = Object.values(FURNITURE_REGISTRY).map(f => {
     return def({
         id: f.id,
         name: f.label,
+        ...(f.article && { article: f.article }),
         category: 'furniture',
         texture: f.itemTexture,
         buyPrice: buy,
@@ -692,7 +703,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // ─── food ───
         def({ id: 'apple_red', name: 'Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 40, sellPrice: 10, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 10, floorLoot: true, stackable: true }),
         def({ id: 'big_apple', name: 'Big Apple', category: 'food', texture: 'Apple_Red.None', buyPrice: 120, sellPrice: 35, effect: { kind: 'heal-belly', amount: 100 }, shopWeight: 4, floorLoot: true, stackable: true }),
-        def({ id: 'grimy_food', name: 'Grimy Food', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
+        def({ id: 'grimy_food', name: 'Grimy Food', article: 'some', category: 'food', texture: 'Rock_Purple.None', buyPrice: 10, sellPrice: 2, effect: { kind: 'heal-belly', amount: 30, grimyRisk: true }, shopWeight: 0, floorLoot: true, stackable: true }),
         def({ id: 'rainbow_gummi', name: 'Rainbow Gummi', category: 'food', texture: 'Gummi_Gold.None', buyPrice: 800, sellPrice: 200, effect: { kind: 'heal-belly', amount: 30 }, shopWeight: 1, stackable: true }),
 
         // ─── berries ───
@@ -780,7 +791,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // modest: a cheap belly refill, `shopWeight: 0` so Kecleon never
         // stocks it and no floor drops it. It is bought at the bar or not at
         // all, which is the whole reason to walk over to the bar.
-        def({ id: 'dream_juice', name: 'Dream Juice', category: 'drink', texture: 'Bottle_Purple.None', buyPrice: 80, sellPrice: 20, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 0, stackable: true }),
+        def({ id: 'dream_juice', name: 'Dream Juice', article: 'some', category: 'drink', texture: 'Bottle_Purple.None', buyPrice: 80, sellPrice: 20, effect: { kind: 'heal-belly', amount: 50 }, shopWeight: 0, stackable: true }),
 
         // ─── orbs (room scope) ───
         def({ id: 'wonder_orb', name: 'Wonder Orb', category: 'orb', texture: 'Orb_Blue.None', buyPrice: 250, sellPrice: 75, effect: { kind: 'room-effect', effect: 'reveal-map' }, shopWeight: 3, floorLoot: true, particle: 'Wish' }),
@@ -845,7 +856,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
         // actually been seen, and a held item that launders a secret the
         // floor has not shown you yet would make that rule unobservable.
-        def({ id: 'xray_specs', name: 'X-Ray Specs', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1 }),
+        def({ id: 'xray_specs', name: 'X-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 2400, sellPrice: 700, effect: { kind: 'held' }, held: { revealsOnMap: ['items', 'foes'] }, shopWeight: 1 }),
         // Farsight Specs: NOT a PMD item — original to this game (owner,
         // 2026-09-20). It is the other half of making the dungeon camera an
         // earned thing rather than a free one: see
@@ -853,7 +864,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // who has not bought these, and doc 06 §3.8 for why it is an item at
         // all. Cheaper than the X-Ray pair because it reveals nothing — it
         // only changes how much of what you already earned fits on screen.
-        def({ id: 'farsight_specs', name: 'Farsight Specs', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 1 }),
+        def({ id: 'farsight_specs', name: 'Farsight Specs', article: 'some', category: 'held', texture: 'Specs_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { dungeonZoom: true }, shopWeight: 1 }),
         def({ id: 'friend_bow', name: 'Friend Bow', category: 'held', texture: 'Bow_Pink.None', buyPrice: 3000, sellPrice: 900, effect: { kind: 'held' }, held: { recruitBonus: 0.1 }, shopWeight: 0 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/

@@ -12,7 +12,7 @@ import { MenuControllerService } from '../../services/menu/menu-controller.servi
 import { HubWorldScene } from '../index';
 import { PersonalityQuizScene } from '../index';
 import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
-import { introOwed } from '../beach-intro/intro-owed';
+import { beachOwed } from '../beach-intro/intro-owed';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -185,7 +185,7 @@ export class MainMenuScene extends BaseScene {
             // Quiz is skipped whenever quizCompletedAt exists (doc 09 §4)
             const quizDone = await this.saveService.isQuizCompleted();
             if (!owned()) return;
-            const owesIntro = quizDone || this.userService.hasPokemon() ? await introOwed(this.storyState) : false;
+            const owesIntro = quizDone || this.userService.hasPokemon() ? (await beachOwed(this.storyState, this.saveService)) !== null : false;
             if (!owned()) return;
             const atHome = !owesIntro && (quizDone || this.userService.hasPokemon()) ? await this.homeArrival.coldStartAtHome() : false;
             if (!owned()) return;
@@ -196,8 +196,10 @@ export class MainMenuScene extends BaseScene {
                     PersonalityQuizScene,
                 );
             } else if (owesIntro) {
-                // Quiz done, cold open not: a first run that closed the tab on
-                // the beach goes back to the beach, not past it.
+                // Quiz done, the beach not: a first run that closed the tab on
+                // the beach (the cold open or the plea), or a save from the old
+                // order that met the plea in the square, goes back to the beach,
+                // not past it.
                 nextSceneKey = await this.addInjectableSceneIfNotExists(
                     Scenes.BeachIntro,
                     BeachIntroScene,

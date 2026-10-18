@@ -130,6 +130,7 @@ import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
 import { logLine, type LogLine, type LogParams } from './log-line';
+import { indefiniteItem } from '../../items/indefinite-item';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
 import { BALANCE } from '../../../config/balance.config';
@@ -2730,7 +2731,7 @@ export class TurnEngine implements TurnEngineContext {
         if (linking && linkBoxRequiredAt('dungeon')) {
             const item = getItemDef(LINK_BOX_ITEM_ID)?.name ?? 'Link Box';
             if (this.store.removeFromInventory(LINK_BOX_ITEM_ID, 1) <= 0) {
-                this.addMessage('dungeon.log.move.link-no-box', { item });
+                this.addMessage('dungeon.log.move.link-no-box', { item: indefiniteItem(LINK_BOX_ITEM_ID) });
                 this.playerMoveLinks = before;
                 return before;
             }
@@ -4418,6 +4419,18 @@ export class TurnEngine implements TurnEngineContext {
         this.bellyDisabled = disabled;
     }
 
+    /**
+     * No Pickup grab on floor entry (`applyFloorEntryPickup`). Off by
+     * default; the tutorial turns it on, because its floor loot is the
+     * leader's lesson and a Meowth partner took the Apple before the
+     * leader's first step (owner playtest 2026-10-17).
+     */
+    private floorEntryPickupDisabled = false;
+
+    setFloorEntryPickupDisabled(disabled: boolean): void {
+        this.floorEntryPickupDisabled = disabled;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /** One-shot: start this floor with the belly full at the raised max. */
@@ -4707,6 +4720,7 @@ export class TurnEngine implements TurnEngineContext {
      * a puppet's own allies are its own to equip.
      */
     private applyFloorEntryPickup(): void {
+        if (this.floorEntryPickupDisabled) return;
         for (const ally of this.entityGrid.getAllAllies()) {
             if (ally.isRemotePeer || ally.heldItem || !abilityPicksUpOnFloorEntry(ally)) continue;
             const nearest = this.dungeonState
@@ -4716,10 +4730,9 @@ export class TurnEngine implements TurnEngineContext {
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
             ally.heldItem = nearest.itemKey;
             EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: [nearest] });
-            const name = getItemDef(nearest.itemKey)?.name ?? nearest.itemKey;
             this.addMessage('dungeon.log.ability.pickup', {
                 name: ally.speciesName,
-                item: name,
+                item: indefiniteItem(nearest.itemKey),
             });
         }
     }

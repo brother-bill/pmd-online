@@ -1,12 +1,12 @@
 import { test, expect } from '../helpers/fixtures';
-import { HUB_ENTRY_BEATS, openApp, enterRoad, waitForFloor } from '../helpers/boot';
+import { HUB_ENTRY_BEATS, openApp, waitForFloor } from '../helpers/boot';
 import { takeTurn } from '../helpers/dungeon-turn';
-import { nextFrame, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { nextFrame, waitForPlayerControl } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import {
     advanceReadyLine, awaitFloorTwo, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
-    takeRoutedTurn, waitInPage, WalkClock,
+    takeRoutedTurn, waitInPage, walkIntoBeachPlea, WalkClock,
 } from '../helpers/tutorial-story';
 
 
@@ -27,19 +27,10 @@ test('the solo plea rescues the child and pays the tutorial reward on return', a
         !['act1.tutorial', 'home.arrival', 'square.plot'].includes(String(beat))) });
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
     const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
-    await enterRoad(page, 'south', 'DistrictSouthScene');
-    // The scene key precedes the async walker and its keyboard controls.
-    // A key pressed before those controls exist is never held by Phaser.
-    await waitInPage(page, 'waiting for the walker', () => !!(window as any).__pmdTestApi.playerPos());
-    await waitForPlayerControl(page);
-    await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
     const dialog = page.locator('app-story-text-dialog');
-    await expect(dialog).toBeVisible();
-    const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 6 && !(await go.isVisible()); line++) {
-        await advanceReadyLine(page);
-    }
-    await expect(go).toBeVisible();
+    // The square sends this save on to the beach, where the plea is asked;
+    // "Let's go" runs the team off the beach straight onto the first floor.
+    const go = await walkIntoBeachPlea(page);
     await go.click();
     await waitForFloor(page, false);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);

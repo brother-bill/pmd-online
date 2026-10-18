@@ -16,7 +16,7 @@ import { installBuiltInStoryCampaigns } from '../../../shared/lib/story/campaign
 import { defineCampaign } from '../../../shared/lib/story/campaign';
 import { MAX_BEAT_DEFERRALS } from '../../../shared/lib/story/story-director';
 import { Scenes } from '../../../shared/enums/scenes';
-import { introOwed } from '../../scenes/beach-intro/intro-owed';
+import { beachOwed } from '../../scenes/beach-intro/intro-owed';
 
 /**
  * A profile good enough for the director: the story record plus the two
@@ -114,8 +114,29 @@ describe('StoryDirectorService (doc 35 §2)', () => {
                 witnessed: {},
             },
         });
-        expect(await introOwed(storyState)).toBe(false);
+        // Its record predates the tutorial, so the migration stamps the
+        // rescue too and the plea is not owed either.
+        expect(await beachOwed(storyState, { getStoryFlag: async () => false })).toBeNull();
         expect((await director.moment(BEACH)).due).toBeNull();
+    });
+
+    it('a save that woke on the beach but met the plea in the square goes back to the beach for it', async () => {
+        // The old order (until 2026-10-17): beach, then the plea in the
+        // square. A current record with the awakening and no rescue owes the
+        // plea, and the beach plays it; the square is handed the rescue only
+        // to settle it once the child is found.
+        const { director, storyState } = configure({
+            rankPoints: 0,
+            storyFlags: { 'act1-awakening': true },
+            story: { v: 3, beats: { 'spine.act1.awakening': true }, choices: {}, witnessed: {} },
+        });
+        // The real beat reads; the cast (a roster this fake save has not got)
+        // is `intro-owed.spec`'s.
+        const story = { hasBeat: (beat: string) => storyState.hasBeat(beat), cast: async () => ({}) };
+        expect(await beachOwed(story, { getStoryFlag: async () => false })).toBe('plea');
+        // The cold open is spent; the beach does not raise a moment for the
+        // plea (the rescue's home is the square, which settles it).
+        expect((await director.moment(HUB)).due?.beat.id).toBe('act1.tutorial');
     });
 
     it('pushes the guild induction once the player has had a hub entry to find it', async () => {
