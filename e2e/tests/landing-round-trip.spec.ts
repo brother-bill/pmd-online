@@ -171,6 +171,12 @@ function currentScene(page: Page): Promise<string | null> {
 
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
     test('the Landing → the pier → a cast → back up to spawn-south → down the south road on foot', async ({ game }) => {
+        // The one spec whose subject is a WALK, and a walk is bounded by the
+        // game clock, not the CPU: on a runner at `simSecondsPerSecond: 0.19`
+        // the ~1,100px down the beach, round the plinth and back takes about
+        // a minute on its own (helpers/walk.ts). 25s on the operator's box,
+        // a 90s timeout in CI run 39111310747.
+        test.slow();
         // Keep the round trip inside the standard 90-second case budget.
         // Walking retains its progress bounds and blocked-route diagnostics.
         const { page } = game;

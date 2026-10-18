@@ -261,6 +261,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     two, so one worker is what CI runs. The measured total after the
     #2601 trims (through pmd-online #1015) is pending the next release
     build-sites run; its step-summary table is the number to quote here.
+  - **…and the deploy runs it in three parts** (staged 2026-10-18, the
+    superproject's `deploy/github/README.md`, "pmd-online's suite in
+    parts"). Runs 39088928612 and 39111310747 stopped at the 45-minute CI
+    stop with 20 and 16 tests unrun, on a runner about twice as slow as the
+    operator's box, so `deploy/registry.yaml` gives pmd-online
+    `e2e_shards: 3` and build-sites runs one job per Playwright `--shard`
+    part (`e2e (pmd-online, k/3)`), each with its own 45 minutes. Not two
+    workers in one job: one worker already fills the runner's two CPUs.
+    Reproduce one part locally with `--shard=2/3`. A part splits by test,
+    and a `serial` file stays together.
   - **How to measure it.** In CI, `e2e/reporters/suite-budget.ts` does it.
     It prints one live `::warning title=pmd-online e2e budget::` the moment
     the run passes 20 minutes (live because a killed job never reaches
@@ -305,15 +315,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
-  escape hatch is `test.slow()` (×3) with a comment naming why, and eight
-  tests have it (counted 2026-10-17): `dojo-seal`, `garden-breeding` (both),
+  escape hatch is `test.slow()` (×3) with a comment naming why, and twelve
+  tests have it (counted 2026-10-18): `dojo-seal`, `garden-breeding` (both),
   `restaurant`, `secondary-terrain`,
-  `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
+  `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`,
+  and since 2026-10-18 `landing-round-trip`, `lugia-finale`,
+  `tutorial-rescue`'s rescue walk and `tutorial-skip`'s second-floor case.
   Each boots more than once (`dojo-seal` boots two players, pairs them and
   enters the arena on both), waits on a day roll, reads a whole story scene
   through the real box (the cold open), or (the restaurant) runs a
   forty-second shift on the real clock (shortened from the shipped minute
-  through `restaurantTutorialSeconds`).
+  through `restaurantTutorialSeconds`). The four added on 2026-10-18 each
+  timed out on CI run 39111310747 at about twice their time on the
+  operator's box: a walk bounded by the game clock, two floors by keyboard,
+  or twelve portrait-checked lines and a boss fight.
   - **A page boot is not charged to that 90s.** The worker's first boot
     (`workerGame`) and every later one (`game`: the recycle after twelve
     tests, or the recovery after a failed reset) run in fixtures with their

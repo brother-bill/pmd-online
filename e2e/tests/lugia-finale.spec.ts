@@ -180,6 +180,11 @@ async function readLine(page: Page, text: string, speaker?: { name: string; dex:
 }
 
 test('Lugia is defeated through combat, explains the gray sea and completes Act1', async ({ game }) => {
+    // Two floor builds (the gate's floor, then the arena), twelve story lines
+    // each read through the real box with its portrait checked byte for byte,
+    // a real fight and the three-second heal: 43s on the operator's box, past
+    // 90s on the CI runner, which runs about twice as slow (run 39111310747).
+    test.slow();
     const { page } = game;
     requestedLine = null;
     let nativeTimeline: Awaited<ReturnType<typeof startNativeTimeline>> | undefined;

@@ -204,9 +204,14 @@ test.describe('from the plea-stage save', () => {
     /**
      * Stage-only arrangement matches floor one. The floor transition, pickup and
      * any combat are earned by keyboard input. Skip BEFORE the memory approach.
-     * This case retains the authored 90s budget.
+     * It is the one tutorial-skip case on `test.slow()` (below).
      */
     test('second-floor tutorial skip retains the real haul and progression before finding the child', async ({ game }, testInfo) => {
+        // Floor one's pickup and stairs, then floor two, by real keyboard
+        // turns with every coach line read: CI run 39111310747 spent the 90s
+        // while still reading floor two's story, on a runner about twice as
+        // slow as the operator's.
+        test.slow();
         await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
         const page = game.page;
         await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));

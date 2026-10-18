@@ -6,8 +6,8 @@ import { nextFrame, waitForPlayerControl } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import {
-    advanceReadyLine, awaitFloorTwo, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
-    takeRoutedTurn, waitInPage, enterBeachPlea, WalkClock,
+    advanceReadyLine, awaitFloorTwo, enterBeachPlea, firedTips, floorReport, readStory, readUntilBeat, routeStep,
+    stairsTaken, stepEntersStairs, stepOntoStairs, takeRoutedTurn, waitInPage, WalkClock,
 } from '../helpers/tutorial-story';
 
 
@@ -41,6 +41,10 @@ const rescueRecorded = (page: Page) => page.evaluate(async () =>
     (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'] === true);
 
 test('the solo plea rescues the child, and the floor hands the team straight home', async ({ game }) => {
+    // Two floors by real keyboard turns, every coach line read through the
+    // box, and the memory room's scene: a minute on the operator's box, and
+    // CI runs about twice as slow.
+    test.slow();
     // The plot below stands on the Pikachu partner's friend area.
     await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
     const page = game.page;
@@ -61,34 +65,59 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
     let journalPromptTurns = 0;
     let droppedStairSteps = 0;
+    // What the walk did, newest last, for the error a failed walk throws.
+    const trail: unknown[] = [];
+    const note = async (what: string, extra: Record<string, unknown> = {}) => {
+        const at = await page.evaluate(() => (window as any).__pmdTestApi.dungeonState().player?.position ?? null);
+        trail.push({ what, at, ...extra });
+        if (trail.length > 16) trail.shift();
+    };
+    // Stairs taken before the Journal was read: say what the coach said and
+    // where the walk went, so the next red run names its own cause.
+    const failUnread = async (why: string) => {
+        throw new Error(`${why}: ` + JSON.stringify({ firedTips: await firedTips(page), trail,
+            floor: await floorReport(page) }, null, 1));
+    };
     // The shared route (walking into a stationary Partner swaps places), and
     // `stairsTaken` before and after the story read: routing from ON the
     // stairs is the empty step this loop once failed on (2026-10-17).
+    //
+    // The Journal tip (the coach's last, in its stairs room) must be read
+    // BEFORE the stairs. So the walk never presses a step that lands on a
+    // staircase until it has been (`stepEntersStairs`, any visible stairs,
+    // asked of the step itself), and spends a bounded real attack in place
+    // instead: the coach owns one speaking slot per completed turn, so
+    // earlier pickup hints drain first. CI run 39111310747 failed this
+    // walk's final check with the Journal unread; the walk used to decide
+    // "last step" as a distance from the first staircase listed.
     const stairsWalk = new WalkClock(page, 'the walk to the floor-one stairs');
     for (let turn = 0; turn < 200; turn++) {
         await stairsWalk.check();
-        if (await stairsTaken(page)) break;
+        if (await stairsTaken(page)) {
+            if (!journalRead.value) await failUnread('the stairs were taken before the Journal tip was read');
+            break;
+        }
         await readStory(page, journalRead);
-        if (await stairsTaken(page)) break;
+        if (await stairsTaken(page)) {
+            if (!journalRead.value) await failUnread('the stairs were taken before the Journal tip was read');
+            break;
+        }
+        if (!journalRead.value && (await firedTips(page)).includes('journal')) {
+            await failUnread('the Journal tip was spoken and closed without the walk reading it');
+        }
         const step = await routeStep(page, null, false);
         expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
-        const lastStep = await page.evaluate(() => {
-            const api = (window as any).__pmdTestApi;
-            const pos = api.dungeonState().player.position;
-            const stairs = api.stairs().find((tile: { hidden: boolean }) => !tile.hidden);
-            return Math.abs(pos.x - stairs.x) + Math.abs(pos.y - stairs.y) === 1;
-        });
+        const lastStep = await stepEntersStairs(page, step!.key);
         if (lastStep && !journalRead.value) {
-            // The real coach owns one speaking slot per completed turn.
-            // Spend a bounded real attack in place before leaving its room,
-            // so earlier pickup hints cannot hide the Journal acceptance.
-            expect(journalPromptTurns).toBeLessThan(8);
+            if (journalPromptTurns >= 8) await failUnread('the Journal tip never came in eight turns beside the stairs');
+            await note('wait beside the stairs for the Journal', { turn: journalPromptTurns });
             await takeTurn(page, () => page.keyboard.press('Space'));
             journalPromptTurns++;
             stairsWalk.turn();
             continue;
         }
         if (lastStep && !step!.attack) {
+            await note('onto the stairs', { key: step!.key });
             const outcome = await stepOntoStairs(page, step!.key);
             if (outcome === 'floor') break;
             if (outcome === 'dropped') {
@@ -96,6 +125,7 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
             } else stairsWalk.turn();
             continue;
         }
+        await note('step', { key: step!.key, attack: step!.attack });
         await takeRoutedTurn(page, step!, 'the walk to the floor-one stairs');
         stairsWalk.turn();
         await nextFrame(page);
