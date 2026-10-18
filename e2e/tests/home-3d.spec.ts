@@ -352,32 +352,39 @@ test('walks with real arrow keys in 3D, collides with a placed table and crafts 
 });
 
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
-    test(`native yard stays beside the usable editor at ${viewport.width}x${viewport.height}`, async ({ game }, testInfo) => {
-        const { page } = game;
+/*
+ * Portrait, then landscape, on ONE entry: the phone turns with the 3D view
+ * open, which is also the resize a player makes. Two tests until 2026-10-18,
+ * each paying a warm reset, the plot and the house for the same dialog.
+ */
+const YARD_VIEWPORTS = [{ width: 390, height: 844 }, { width: 844, height: 390 }] as const;
+test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `${v.width}x${v.height}`).join(' and ')}`, async ({ game }, testInfo) => {
+    const { page } = game;
+    await page.setViewportSize(YARD_VIEWPORTS[0]);
+    await game.skipWithoutAssets(['objects/House_Normal.None.png']);
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.setHomeTier(1); await api.openPlot();
+    });
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn);
+    await waitForPlayerControl(page);
+    // The entry hook returns false during the real scene handoff. Call
+    // once, then observe its actual destination rather than retrying it.
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse());
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene' && (window as any).__pmdTestApi.homeInteract()?.inside);
+    await waitForPlayerControl(page);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects())).toMatchObject({ fading: false, alpha: 1 });
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
+    await editorTo2d(page);
+    await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.room(1));
+    await page.getByRole('button', { name: '3D view', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
+    const canvas = dialog.getByRole('img', { name: /in three dimensions/ });
+    const palette = dialog.locator('app-home-editor .palette-frame');
+    await expect(canvas).toBeVisible(); await expect(palette).toBeVisible();
+    const frame = () => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().frames);
+    for (const viewport of YARD_VIEWPORTS) {
         await page.setViewportSize(viewport);
-        await game.skipWithoutAssets(['objects/House_Normal.None.png']);
-        await page.evaluate(async () => {
-            const api = (window as any).__pmdTestApi;
-            await api.setHomeTier(1); await api.openPlot();
-        });
-        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn);
-        await waitForPlayerControl(page);
-        // The entry hook returns false during the real scene handoff. Call
-        // once, then observe its actual destination rather than retrying it.
-        await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse());
-        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene' && (window as any).__pmdTestApi.homeInteract()?.inside);
-        await waitForPlayerControl(page);
-        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects())).toMatchObject({ fading: false, alpha: 1 });
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
-        await editorTo2d(page);
-        await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.room(1));
-        await page.getByRole('button', { name: '3D view', exact: true }).click();
-        const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
-        const canvas = dialog.getByRole('img', { name: /in three dimensions/ });
-        const palette = dialog.locator('app-home-editor .palette-frame');
-        await expect(canvas).toBeVisible(); await expect(palette).toBeVisible();
-        const frame = () => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().frames);
         for (const name of ['Stage view', 'Look left', 'Look right', 'Look right', 'Plan view']) {
             const last = await frame();
             await dialog.getByRole('button', { name, exact: true }).press('Enter');
@@ -402,8 +409,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
         }
         await expect(dialog.getByRole('button', { name: '2D view', exact: true })).toBeInViewport();
         await expect(palette.getByRole('button', { name: 'Done', exact: true })).toBeInViewport();
-        await dialog.getByRole('button', { name: '2D view', exact: true }).press('Enter');
-        await expect(dialog).toBeHidden();
-        expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().roomId)).toBe('yard');
-    });
-}
+    }
+    await dialog.getByRole('button', { name: '2D view', exact: true }).press('Enter');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().roomId)).toBe('yard');
+});

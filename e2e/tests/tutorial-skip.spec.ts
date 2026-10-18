@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import { HUB_ENTRY_BEATS, openApp, waitForFloor } from '../helpers/boot';
+import { HUB_ENTRY_BEATS, waitForFloor } from '../helpers/boot';
 import {
     awaitFloorTwo, clickInPage, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
     takeRoutedTurn, waitInPage, enterBeachPlea, walkOntoPickup, WalkClock,
@@ -22,19 +22,20 @@ test.describe.configure({ mode: 'serial' });
 test('Beach cancel preserves its story; phone confirmation earns no quest reward and welcomes home once', async ({ game }) => {
     await game.skipWithoutAssets();
     await game.page.setViewportSize({ width: 1280, height: 960 });
+    let before!: { profile: { money: number; rankPoints: number }; bag: unknown; storage: unknown };
+    const story = game.page.locator('app-story-text-dialog');
     await game.freshSave(async page => {
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.completeQuiz('Docile', 'Charmander');
             await api.recruitPartner('Pikachu');
         });
-        const before = await page.evaluate(async () => {
+        before = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
         });
         await page.getByRole('option', { name: /^play$/i }).press('Enter');
         await waitInPage(page, 'waiting for BeachIntroScene', () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
-        const story = page.locator('app-story-text-dialog');
         await expect(story).toBeVisible();
         const line = story.locator('.story-line-sizer');
         const initialLine = await line.getAttribute('data-text');
@@ -80,17 +81,23 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
         expect(after.flags['tutorial-reward-paid']).not.toBe(true);
         expect(after.flags['tutorial-child-found']).not.toBe(true);
 
+        // The reload below is `freshSave`'s own closing one, at phone
+        // landscape: it puts back only localStorage, so the save is this one.
         await page.setViewportSize({ width: 844, height: 390 });
-        await openApp(page);
-        await page.getByRole('option', { name: /^play$/i }).press('Enter');
-        await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-        await waitForPlayerControl(page);
-        await expect(story).toBeHidden();
-        await expect(page.locator('app-tutorial-skip button')).toHaveCount(0);
-        const finalProfile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
-        expect(finalProfile.money).toBe(before.profile.money);
-        expect(finalProfile.rankPoints).toBe(before.profile.rankPoints);
     });
+
+    // Welcomed home once: Play after the reload goes straight to the plot,
+    // with no welcome and no skip offered again. It was a third page load of
+    // this test's own until 2026-10-18; the next reset walks home from here.
+    const page = game.page;
+    await page.getByRole('option', { name: /^play$/i }).press('Enter');
+    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await waitForPlayerControl(page);
+    await expect(story).toBeHidden();
+    await expect(page.locator('app-tutorial-skip button')).toHaveCount(0);
+    const finalProfile = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
+    expect(finalProfile.money).toBe(before.profile.money);
+    expect(finalProfile.rankPoints).toBe(before.profile.rankPoints);
 });
 
 /**

@@ -64,9 +64,13 @@ async function luminance(page: Page, hour: number): Promise<number> {
     }, png.toString('base64'));
 }
 
-for (const zone of ZONES) test(`${zone.slug}: native pond shimmer animates, lights, freezes and retires on a real home visit`, async ({ game }) => {
-    await game.skipWithoutAssets([`feature/zone/${zone.slug}.png`, 'objects/House_Normal.None.png']);
-    const page = game.page;
+/**
+ * One home visit, from the square to the plot and walked home again. Both
+ * zones in one test since 2026-10-18: the first visit already ends standing
+ * in the square, which is where the second starts, so a second test only
+ * bought a second warm reset (~8s on a CI runner).
+ */
+async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void> {
     const spec = parseZoneAmbienceSpec(zone, zone.slug)!;
     expect(spec, 'the committed sidecar parses').not.toBeNull();
     const regions = rasterWaterRegions(spec);
@@ -155,4 +159,9 @@ for (const zone of ZONES) test(`${zone.slug}: native pond shimmer animates, ligh
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         await page.evaluate(() => (window as any).__pmdLighting?.clear());
     }
+}
+
+test('peanut-swamp and turtleshell-pond: native pond shimmer animates, lights, freezes and retires on a real home visit', async ({ game }) => {
+    await game.skipWithoutAssets([...ZONES.map(zone => `feature/zone/${zone.slug}.png`), 'objects/House_Normal.None.png']);
+    for (const zone of ZONES) await test.step(zone.slug, () => visitPond(game.page, zone));
 });

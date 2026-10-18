@@ -142,6 +142,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     ~550ms once it is standing, so a reset split across CDP round trips cost
     ten seconds a test — worse than the page load it replaces. Anything you
     add to the reset goes INSIDE that one call.
+  - **A test that needs other beats or another starter says so up front**:
+    `test.use({ resetOptions: { beats, starter, rebuild } })` in the file or
+    a `describe`, and the warm reset IS that reset. A `game.reset(...)` as
+    a test's first line pays for two, ~8s each on a CI runner; it is for a
+    reset genuinely mid-test. Arranging a journey's START through the test
+    API rather than playing to it is the same rule (`placeWalker`,
+    `reenterScene`, `arrangeTutorialChildFound`,
+    `restaurantTutorialSeconds`, 2026-10-18).
   - A multi-test file adds `test.describe.configure({ mode: 'serial' })`, or
     `fullyParallel` spreads it over workers and buys a boot per test.
   - The shared page is **recycled every `RECYCLE_AFTER_TESTS` tests** (12).
@@ -183,7 +191,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `quiz-fit`'s two viewports, the iPad's touch emulated in place),
     `story-act1`'s cold open (with what was `tutorial-rescue`'s first
     test) and `tutorial-skip`'s beach test use it (2026-10-17: six
-    contexts gone).
+    contexts gone). The closing reload keeps the SAVE, so a test whose
+    subject is what Play does after a reload asserts after `freshSave`
+    returns instead of buying a third page load inside `body` (both of
+    those do, 2026-10-18). From the beach a reset gets home through
+    `BeachIntroScene.returnToDebugHub`.
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through
@@ -235,10 +247,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     zone, arena, NPC line or asset is a unit or table test, not one more
     iteration of an e2e loop. A data table becomes ONE journey plus a table
     check: `native-home-zones` gives one zone the whole journey, sweeps the
-    other nineteen's paintings in parts of five (one plot entry per part,
+    other nineteen's paintings in parts of ten (one plot entry per part,
     then a ground switch in place per zone), and leaves each zone's picker
     row, saved choice and night grade to unit specs (its header maps them);
-    `boss-arena-ambience` enters three boss floors, and every arena is a row
+    `boss-arena-ambience` enters two boss floors, and every arena is a row
     in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
   - **The budget: the whole suite runs in 20 minutes or less on hub-eu-1
     with one worker.** build-sites-site.yml's e2e job has a 60-minute
@@ -300,7 +312,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   Each boots more than once (`dojo-seal` boots two players, pairs them and
   enters the arena on both), waits on a day roll, reads a whole story scene
   through the real box (the cold open), or (the restaurant) runs a
-  one-minute shift on the real clock.
+  forty-second shift on the real clock (shortened from the shipped minute
+  through `restaurantTutorialSeconds`).
   - **A page boot is not charged to that 90s.** The worker's first boot
     (`workerGame`) and every later one (`game`: the recycle after twelve
     tests, or the recovery after a failed reset) run in fixtures with their

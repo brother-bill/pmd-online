@@ -586,6 +586,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     ~550ms once it is standing, so a reset split across CDP round trips cost
     ten seconds a test — worse than the page load it replaces. Anything you
     add to the reset goes INSIDE that one call.
+  - **A test that needs other beats or another starter says so up front**:
+    `test.use({ resetOptions: { beats, starter, rebuild } })` in the file or
+    a `describe`, and the warm reset IS that reset. A `game.reset(...)` as
+    a test's first line pays for two, ~8s each on a CI runner; it is for a
+    reset genuinely mid-test. Arranging a journey's START through the test
+    API rather than playing to it is the same rule (`placeWalker`,
+    `reenterScene`, `arrangeTutorialChildFound`,
+    `restaurantTutorialSeconds`, 2026-10-18).
   - A multi-test file adds `test.describe.configure({ mode: 'serial' })`, or
     `fullyParallel` spreads it over workers and buys a boot per test.
   - The shared page is **recycled every `RECYCLE_AFTER_TESTS` tests** (12).
@@ -595,18 +603,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     SIGTRAP, killing eleven unrelated specs with "Target crashed" at once.
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
-    `COLD BOOT` — 13 files do, counted 2026-10-17: `move-wheel`'s
-    viewports, `ui-scale-probe`'s phone and its two fractional DPRs, `quiz`
-    and `quiz-fit`'s two viewports (a save that never took the quiz), the
-    first-entry story in `story-act1`, `tutorial-rescue` and
-    `tutorial-skip`, `rescue-thanks` and `home-friends` (an account session
-    is read at boot), `zosma-party`'s two players, `dojo-seal`'s two
-    signed-in players (each its own save, account, device key and party),
+    `COLD BOOT` — 7 files do, counted 2026-10-17: `ui-scale-probe`'s
+    phone and its two fractional DPRs,
+    `rescue-thanks` and `home-friends` (an account session is read at
+    boot), `zosma-party`'s two players, `dojo-seal`'s two signed-in players
+    (each its own save, account, device key and party),
     `slow-leader-sheet`'s empty HTTP cache, and `wiki-navigation`, the
     public reader, which boots no game).
     Every one of those is a page load back on the bill, so a new one is
     folded into an existing boot where it can be (2026-10-13 merged
-    `mission-board` into `persistence` and five `move-wheel` boots into three).
+    `mission-board` into `persistence` and five `move-wheel` boots into three;
+    2026-10-17 put its size probe on the shared page, setting the UI size
+    live, and its phone into `ui-scale-probe`'s).
   - **A reload is not a cold context.** A spec whose subject is the front
     door, or what survives the browser, takes `{ game }`, wipes with
     `__pmdTestApi.resetSave()` and calls `openApp(game.page)`: that `goto`
@@ -618,6 +626,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     until 2026-10-17 and are one reload each now; `pit-mode` reloads the
     same way. Arrange AFTER the reload when a write would fire something on
     the live square (`markCleared` starts the Team Alakazam beat there).
+  - **A save that never took the quiz is not a cold boot either.**
+    `game.freshSave(body)` (`helpers/fixtures.ts`) is that reload for a
+    test that ends in the quiz, on the beach or in a plot, where the next
+    reset cannot walk home from: it wipes the save and localStorage,
+    reloads, runs `body` from the main menu, then puts localStorage back
+    and reloads again onto the main menu. `quiz` (with what was
+    `quiz-fit`'s two viewports, the iPad's touch emulated in place),
+    `story-act1`'s cold open (with what was `tutorial-rescue`'s first
+    test) and `tutorial-skip`'s beach test use it (2026-10-17: six
+    contexts gone). The closing reload keeps the SAVE, so a test whose
+    subject is what Play does after a reload asserts after `freshSave`
+    returns instead of buying a third page load inside `body` (both of
+    those do, 2026-10-18). From the beach a reset gets home through
+    `BeachIntroScene.returnToDebugHub`.
   - **Zosma has one e2e, `zosma-party.spec.ts`**, on a local
     `apps/pmd-world` that `e2e/helpers/world-relay.ts` builds and starts
     (skipped in a checkout without one). The client reaches it through
@@ -669,10 +691,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     zone, arena, NPC line or asset is a unit or table test, not one more
     iteration of an e2e loop. A data table becomes ONE journey plus a table
     check: `native-home-zones` gives one zone the whole journey, sweeps the
-    other nineteen's paintings in parts of five (one plot entry per part,
+    other nineteen's paintings in parts of ten (one plot entry per part,
     then a ground switch in place per zone), and leaves each zone's picker
     row, saved choice and night grade to unit specs (its header maps them);
-    `boss-arena-ambience` enters three boss floors, and every arena is a row
+    `boss-arena-ambience` enters two boss floors, and every arena is a row
     in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
   - **The budget: the whole suite runs in 20 minutes or less on hub-eu-1
     with one worker.** build-sites-site.yml's e2e job has a 60-minute
@@ -727,14 +749,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (211 minutes of declared budget, against a suite averaging 63s a test)
   were deleted on 2026-09-22; every one had been raised by somebody whose
   spec went red. A spec that cannot finish in 90s is a bug to file. The one
-  escape hatch is `test.slow()` (×3) with a comment naming why, and nine
-  tests have it (counted 2026-10-16): `dojo-seal`, `garden-breeding` (both),
-  `move-wheel`'s size probe, `restaurant`, `secondary-terrain`,
+  escape hatch is `test.slow()` (×3) with a comment naming why, and eight
+  tests have it (counted 2026-10-17): `dojo-seal`, `garden-breeding` (both),
+  `restaurant`, `secondary-terrain`,
   `story-act1`'s beach cold open, `turn-pacing-probe`, `weather-overlay`.
   Each boots more than once (`dojo-seal` boots two players, pairs them and
   enters the arena on both), waits on a day roll, reads a whole story scene
   through the real box (the cold open), or (the restaurant) runs a
-  one-minute shift on the real clock.
+  forty-second shift on the real clock (shortened from the shipped minute
+  through `restaurantTutorialSeconds`).
   - **A page boot is not charged to that 90s.** The worker's first boot
     (`workerGame`) and every later one (`game`: the recycle after twelve
     tests, or the recovery after a failed reset) run in fixtures with their
