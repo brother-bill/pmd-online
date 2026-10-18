@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { StageActor, StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { StoryLine, StoryTextResult } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { DungeonConfig } from '../../../shared/config/dungeon.config';
 import { tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
 import { BEACH_STAGE } from './beach-stage';
@@ -12,10 +13,13 @@ import {
     beachPleaConversation,
     beachPleaRefusal,
     leaveBeach,
+    planBeachExit,
     playBeachPlea,
     stageBeachPair,
     type BeachPair,
     type BeachPleaContext,
+    type ExitRole,
+    type ExitRun,
 } from './beach-plea-cutscene';
 
 /**
@@ -34,7 +38,7 @@ const parentSpecies = tutorialCast().parent.species;
 
 function actor(species: string, at: { x: number; y: number }) {
     const sprite = { x: at.x, y: at.y };
-    return {
+    const made = {
         species,
         spawnedAt: { ...at },
         sprite,
@@ -48,7 +52,11 @@ function actor(species: string, at: { x: number; y: number }) {
             sprite.x = to.x;
             sprite.y = to.y;
         }),
+        walkPath: vi.fn(async (points: { x: number; y: number }[], speed?: number) => {
+            for (const point of points) await made.walkTo(point, speed);
+        }),
     };
+    return made;
 }
 type Actor = ReturnType<typeof actor>;
 
@@ -214,23 +222,41 @@ describe('playBeachPlea', () => {
 });
 
 describe('leaveBeach', () => {
-    it('on go, runs all three off the west edge together, then fades out — nothing else is said', async () => {
+    it('on go, runs all three off the west edge on the planned lanes, one after another, then fades out — nothing else is said', async () => {
         const { ctx, events } = harness();
         const { pair, hero, partner } = standing();
         const parent = actor(parentSpecies, BEACH_STAGE.parentStop);
         await leaveBeach(ctx, { pair, parent: parent as unknown as StageActor }, 'go');
 
+        const plan = planBeachExit(
+            { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop, parent: BEACH_STAGE.parentStop },
+            BEACH_STAGE.exit,
+            'go',
+        );
         const run = BALANCE.dungeonWalkSpeedPxPerSec * BALANCE.dungeonRunSpeedMultiplier;
-        for (const who of [hero, partner, parent]) {
-            expect(who.walkTo).toHaveBeenCalledOnce();
-            const [to, speed] = who.walkTo.mock.calls[0];
+        const actors: Record<ExitRole, Actor> = { hero, partner, parent };
+        for (const planned of plan) {
+            const who = actors[planned.role];
+            expect(who.walkPath).toHaveBeenCalledExactlyOnceWith(planned.path, run);
             // Off the stage, not merely toward its edge.
-            expect(to.x).toBeLessThan(0);
-            expect(speed).toBe(run);
+            expect(who.position.x).toBeLessThan(0);
         }
-        // Every run lands before the black: they leave the screen together.
-        expect(hero.position.x).toBeLessThan(0);
+        // Smeargle at once, then the hero, then the Partner.
+        expect(vi.mocked(ctx.director.wait).mock.calls).toEqual([
+            [BALANCE.beachIntro.exitRunStaggerMs],
+            [BALANCE.beachIntro.exitRunStaggerMs],
+        ]);
         expect(events).toEqual(['fadeOut']);
+    });
+
+    it('on go with no Smeargle on the sand, the pair still run off on their lanes', async () => {
+        const { ctx } = harness();
+        const { pair, hero, partner } = standing();
+        await leaveBeach(ctx, { pair, parent: null }, 'go');
+        expect(hero.walkPath).toHaveBeenCalledOnce();
+        expect(partner.walkPath).toHaveBeenCalledOnce();
+        expect(hero.position.x).toBeLessThan(0);
+        expect(partner.position.x).toBeLessThan(0);
     });
 
     it('unanswered, the Partner says town is this way and the pair walk off toward it', async () => {
@@ -240,10 +266,20 @@ describe('leaveBeach', () => {
         await leaveBeach(ctx, { pair, parent: parent as unknown as StageActor }, 'unanswered');
 
         expect(events).toEqual(['say:story.act1.intro.leave.1', 'fadeOut']);
-        expect(partner.walkTo).toHaveBeenCalledWith(BEACH_STAGE.exit, 72);
-        expect(hero.walkTo).toHaveBeenCalledOnce();
+        const plan = planBeachExit(
+            { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop },
+            BEACH_STAGE.exit,
+            'unanswered',
+        );
+        const stroll = BALANCE.beachIntro.exitWalkSpeedPxPerSec;
+        expect(hero.walkPath).toHaveBeenCalledExactlyOnceWith(plan[0].path, stroll);
+        expect(partner.walkPath).toHaveBeenCalledExactlyOnceWith(plan[1].path, stroll);
+        // The hero sets off first, and the Partner follows.
+        expect(vi.mocked(ctx.director.wait).mock.calls[0]).toEqual([BALANCE.beachIntro.exitWalkStaggerMs]);
+        expect(ctx.fadeActor).toHaveBeenCalledTimes(2);
         // Smeargle waits on the beach.
         expect(parent.walkTo).not.toHaveBeenCalled();
+        expect(parent.walkPath).not.toHaveBeenCalled();
     });
 
     it('with nothing staged, still fades out on either answer', async () => {
@@ -253,6 +289,134 @@ describe('leaveBeach', () => {
             expect(ctx.fadeOut).toHaveBeenCalledOnce();
         }
     });
+});
+
+/**
+ * The staged exit, sampled frame by frame (owner playtest 2026-10-17: the
+ * pair crossed paths and faded out almost on top of each other). The plan
+ * is what `leaveBeach` walks, leg for leg (the tests above), and every walk
+ * is a linear tween at the run's speed, so these positions are the ones on
+ * screen.
+ */
+describe('planBeachExit — every actor off the beach in its own lane', () => {
+    const TILE = DungeonConfig.TILE.TILE_SIZE;
+    const FRAME_MS = 1000 / 60;
+    const at = { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop, parent: BEACH_STAGE.parentStop };
+    const exits = {
+        'go, with Smeargle': planBeachExit(at, BEACH_STAGE.exit, 'go'),
+        'go, without Smeargle': planBeachExit({ ...at, parent: null }, BEACH_STAGE.exit, 'go'),
+        unanswered: planBeachExit({ hero: at.hero, partner: at.partner }, BEACH_STAGE.exit, 'unanswered'),
+    };
+
+    const line = (run: ExitRun): StagePoint[] => [run.from, ...run.path];
+    const length = (points: StagePoint[]): number =>
+        points.slice(1).reduce((sum, to, i) => sum + Math.hypot(to.x - points[i].x, to.y - points[i].y), 0);
+    const endMs = (run: ExitRun): number => run.startMs + (length(line(run)) / run.speed) * 1000;
+
+    /** Where a linear walk along the run stands `t` ms after the first set off. */
+    function positionAt(run: ExitRun, t: number): StagePoint {
+        let left = (Math.max(0, t - run.startMs) * run.speed) / 1000;
+        let from = run.from;
+        for (const to of run.path) {
+            const leg = Math.hypot(to.x - from.x, to.y - from.y);
+            if (left < leg) {
+                const k = left / leg;
+                return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+            }
+            left -= leg;
+            from = to;
+        }
+        return from;
+    }
+
+    /** Whether two polylines meet anywhere, touching included. */
+    function crosses(a: StagePoint[], b: StagePoint[]): boolean {
+        const turn = (p: StagePoint, q: StagePoint, r: StagePoint): number =>
+            Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+        const within = (p: StagePoint, q: StagePoint, r: StagePoint): boolean =>
+            Math.min(p.x, q.x) <= r.x && r.x <= Math.max(p.x, q.x)
+            && Math.min(p.y, q.y) <= r.y && r.y <= Math.max(p.y, q.y);
+        const meet = (p1: StagePoint, p2: StagePoint, q1: StagePoint, q2: StagePoint): boolean => {
+            const d1 = turn(q1, q2, p1);
+            const d2 = turn(q1, q2, p2);
+            const d3 = turn(p1, p2, q1);
+            const d4 = turn(p1, p2, q2);
+            if (d1 !== d2 && d3 !== d4 && d1 * d2 <= 0 && d3 * d4 <= 0 && (d1 !== 0 || d2 !== 0)) return true;
+            return (d1 === 0 && within(q1, q2, p1)) || (d2 === 0 && within(q1, q2, p2))
+                || (d3 === 0 && within(p1, p2, q1)) || (d4 === 0 && within(p1, p2, q2));
+        };
+        for (let i = 1; i < a.length; i++) {
+            for (let j = 1; j < b.length; j++) {
+                if (meet(a[i - 1], a[i], b[j - 1], b[j])) return true;
+            }
+        }
+        return false;
+    }
+
+    it('the crossing check catches the paths the playtest saw', () => {
+        // The old "go": the Partner ran from above the hero's line to below it.
+        expect(crosses(
+            [BEACH_STAGE.hero, { x: BEACH_STAGE.exit.x, y: BEACH_STAGE.exit.y - 6 }],
+            [BEACH_STAGE.partnerStop, { x: BEACH_STAGE.exit.x + 12, y: BEACH_STAGE.exit.y + 8 }],
+        )).toBe(true);
+        expect(crosses([{ x: 0, y: 0 }, { x: 10, y: 0 }], [{ x: 0, y: 5 }, { x: 10, y: 5 }])).toBe(false);
+    });
+
+    for (const [name, plan] of Object.entries(exits)) {
+        describe(name, () => {
+            it('keeps every two actors at least a tile apart on every frame, until the last is off the stage', () => {
+                const last = Math.max(...plan.map(endMs));
+                for (let t = 0; t <= last + FRAME_MS; t += FRAME_MS) {
+                    const spots = plan.map(run => positionAt(run, t));
+                    for (let i = 0; i < spots.length; i++) {
+                        for (let j = i + 1; j < spots.length; j++) {
+                            const apart = Math.hypot(spots[i].x - spots[j].x, spots[i].y - spots[j].y);
+                            expect(apart, `${plan[i].role}/${plan[j].role} at ${Math.round(t)}ms`)
+                                .toBeGreaterThanOrEqual(TILE);
+                            // Nobody overtakes: whoever set off first stays in front (west).
+                            expect(spots[i].x, `${plan[j].role} passes ${plan[i].role} at ${Math.round(t)}ms`)
+                                .toBeLessThanOrEqual(spots[j].x);
+                        }
+                    }
+                }
+            });
+
+            it('never lets two paths cross or touch', () => {
+                for (let i = 0; i < plan.length; i++) {
+                    for (let j = i + 1; j < plan.length; j++) {
+                        expect(crosses(line(plan[i]), line(plan[j])), `${plan[i].role}/${plan[j].role}`).toBe(false);
+                    }
+                }
+            });
+
+            it('sets off one at a time, leader first and the Partner last, and ends every run off the stage', () => {
+                const roles = plan.map(run => run.role);
+                expect(roles.at(-1)).toBe('partner');
+                expect(roles.indexOf('hero')).toBeLessThan(roles.indexOf('partner'));
+                if (roles.includes('parent')) expect(roles[0]).toBe('parent');
+                for (let i = 1; i < plan.length; i++) {
+                    expect(plan[i].startMs).toBeGreaterThan(plan[i - 1].startMs);
+                }
+                for (const run of plan) expect(run.path.at(-1)!.x).toBeLessThan(0);
+            });
+
+            it('runs the hero straight along their own row, the Partner a tile to its own side, Smeargle a tile to the other', () => {
+                const row = BEACH_STAGE.hero.y;
+                const side = Math.sign(BEACH_STAGE.partnerStop.y - row);
+                for (const run of plan) {
+                    const lane = run.path.at(-1)!.y;
+                    if (run.role === 'hero') {
+                        expect(line(run).every(point => point.y === row)).toBe(true);
+                        continue;
+                    }
+                    // Whole path strictly on its own side of the hero's line.
+                    const own = run.role === 'partner' ? side : -side;
+                    expect(lane).toBe(row + own * TILE);
+                    expect(line(run).every(point => Math.sign(point.y - row) === own)).toBe(true);
+                }
+            });
+        });
+    }
 });
 
 describe('stageBeachPair — a visit that owes only the plea', () => {

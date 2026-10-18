@@ -198,12 +198,89 @@ export async function playBeachPlea(
     return { choice, parent };
 }
 
+/** Who runs off the beach. */
+export type ExitRole = 'parent' | 'hero' | 'partner';
+
+/** One actor's way off the beach, as `leaveBeach` stages it. */
+export interface ExitRun {
+    role: ExitRole;
+    /** When it sets off, after the first one does. */
+    startMs: number;
+    from: StagePoint;
+    /** Straight legs from `from`, the last one off the stage. */
+    path: StagePoint[];
+    speed: number;
+}
+
 /**
- * The way off the beach, and the scene's last beat before black.
+ * Who leaves the beach in what order, along which line (owner playtest
+ * 2026-10-17: the pair used to cross paths and fade out on top of each
+ * other).
+ *
+ * Every actor has its own row, one `exitLanePx` apart: the hero runs
+ * straight out along their own, the Partner keeps to the side it already
+ * stands on, and Smeargle takes the other side. Anyone not already in
+ * their row steps into it on the diagonal, away from the hero's line, and
+ * runs out along it. They set off one after another, leader first and the
+ * Partner last, so the gaps only open: on "go" Smeargle leads, then the
+ * hero, then the Partner; when unanswered the hero, then the Partner.
+ */
+export function planBeachExit(
+    from: { hero: StagePoint; partner: StagePoint; parent?: StagePoint | null },
+    exit: StagePoint,
+    choice: PleaChoice,
+): ExitRun[] {
+    const { exitLanePx, exitRunStaggerMs, exitWalkStaggerMs, exitWalkSpeedPxPerSec } = BALANCE.beachIntro;
+    const row = from.hero.y;
+    const side = from.partner.y <= row ? -1 : 1;
+    const lanes: Record<ExitRole, number> = {
+        parent: row - side * exitLanePx,
+        hero: row,
+        partner: row + side * exitLanePx,
+    };
+    const order: ExitRole[] = choice === 'go' ? ['parent', 'hero', 'partner'] : ['hero', 'partner'];
+    const stagger = choice === 'go' ? exitRunStaggerMs : exitWalkStaggerMs;
+    const speed = choice === 'go' ? RUN_SPEED : exitWalkSpeedPxPerSec;
+    const runs: ExitRun[] = [];
+    for (const role of order) {
+        const start = from[role];
+        if (!start) continue;
+        const lane = lanes[role];
+        const rise = Math.abs(lane - start.y);
+        const path = rise > 0 ? [{ x: start.x - rise, y: lane }] : [];
+        path.push({ x: exit.x, y: lane });
+        runs.push({ role, startMs: runs.length * stagger, from: { ...start }, path, speed });
+    }
+    return runs;
+}
+
+/**
+ * Set each actor off on its run, at its planned moment. Resolves once the
+ * last one has set off, with every run still under way.
+ */
+async function setOff(
+    ctx: BeachPleaContext,
+    actors: Record<ExitRole, StageActor | null>,
+    plan: ExitRun[],
+): Promise<Promise<void>[]> {
+    const runs: Promise<void>[] = [];
+    let clock = 0;
+    for (const run of plan) {
+        if (run.startMs > clock) await bounded(ctx.director.wait(run.startMs - clock));
+        clock = run.startMs;
+        const actor = actors[run.role];
+        if (actor) runs.push(actor.walkPath(run.path, run.speed));
+    }
+    return runs;
+}
+
+/**
+ * The way off the beach, and the scene's last beat before black. Who runs
+ * where, and when, is `planBeachExit`.
  *
  * - **go**: Smeargle leads and the team runs after them, all three off the
- *   west edge together, and the beach fades out; the scene cuts from that
- *   black straight to the tutorial's first floor.
+ *   west edge, and the beach fades out; the scene cuts from that black
+ *   straight to the tutorial's first floor.
  * - **unanswered**: the cold open's old ending. The Partner says town is
  *   this way and the pair walk off toward it; Smeargle waits on the beach.
  */
@@ -213,30 +290,33 @@ export async function leaveBeach(
     choice: PleaChoice,
 ): Promise<void> {
     const { pair, parent } = cast;
-    const exit = ctx.points.exit;
-    const beside = (dx: number, dy: number): StagePoint => ({ x: exit.x + dx, y: exit.y + dy });
     if (choice === 'go') {
         if (pair) {
-            const runs: Promise<void>[] = [];
-            if (parent) runs.push(parent.walkTo(beside(-24, 0), RUN_SPEED));
-            await bounded(ctx.director.wait(200));
-            runs.push(pair.hero.walkTo(beside(0, -6), RUN_SPEED));
-            runs.push(pair.partner.walkTo(beside(12, 8), RUN_SPEED));
-            await bounded(Promise.all(runs));
+            const actors = { parent, hero: pair.hero, partner: pair.partner };
+            const plan = planBeachExit(
+                { hero: pair.hero.position, partner: pair.partner.position, parent: parent?.position },
+                ctx.points.exit,
+                'go',
+            );
+            await bounded(setOff(ctx, actors, plan).then(runs => Promise.all(runs)));
         }
         await bounded(ctx.fadeOut());
         return;
     }
     await ctx.say(leaveLines(ctx.script));
     if (pair) {
-        // Not awaited: the beach fades out on the two of them mid-walk, and
-        // the scene's teardown cuts whatever is left of the walk.
+        // The walks themselves are not awaited: the beach fades out on the
+        // two of them mid-walk, the hero in front fading first, and the
+        // scene's teardown cuts whatever is left of the walk.
         parent?.faceToward(pair.partner.position);
-        void pair.partner.walkTo(exit, 72);
-        await bounded(ctx.director.wait(500));
-        void pair.hero.walkTo(beside(24, 6), 72);
-        ctx.fadeActor(pair.partner, 2400);
-        ctx.fadeActor(pair.hero, 2800);
+        const plan = planBeachExit(
+            { hero: pair.hero.position, partner: pair.partner.position },
+            ctx.points.exit,
+            'unanswered',
+        );
+        await setOff(ctx, { parent: null, hero: pair.hero, partner: pair.partner }, plan);
+        ctx.fadeActor(pair.hero, 2400);
+        ctx.fadeActor(pair.partner, 2800);
         await bounded(ctx.director.wait(1400));
     }
     await bounded(ctx.fadeOut());

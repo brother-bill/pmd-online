@@ -686,6 +686,18 @@ export const BALANCE = {
          * degrade the scene to its dialog-only form, never hang the story.
          */
         theaterDeadlineMs: 40_000,
+        /**
+         * The way off the beach (`planBeachExit`): each actor runs out in
+         * its own row, one tile apart (the Partner on the side it already
+         * stands on, Smeargle on the other), and they set off one after
+         * another, so nobody crosses another's line or ends up on top of
+         * them as the beach fades. The run is "go", at run speed; the walk
+         * is the unanswered plea's, at a stroll.
+         */
+        exitLanePx: 24,
+        exitRunStaggerMs: 200,
+        exitWalkStaggerMs: 500,
+        exitWalkSpeedPxPerSec: 72,
     },
 
     /**
