@@ -11,8 +11,10 @@ import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
 /**
  * The beach's way in and out, in the new player's order: beach → cold open
  * (recorded at its seam) → plea → "Let's go" → the tutorial's first floor,
- * with no square in between. "Later" walks into town for one entry the
- * square does not bounce (`pleaDeclined`). A scene that throws still records
+ * with no square in between. The plea has no "later" (a "no" is asked
+ * again, `beach-plea-cutscene.spec`); a plea that could not be asked or
+ * answered walks into town for one entry the square does not bounce
+ * (`pleaUnanswered`). A scene that throws still records
  * the cold open and leaves for the square, because a beach that cannot play
  * must not become a loop between the menu and the beach. Driven on a
  * prototype stand-in (a real scene needs a game), with the real scheduling
@@ -22,7 +24,7 @@ function makeScene(opts: {
     held?: string[];
     flags?: string[];
     throws?: boolean;
-    choice?: 'go' | 'later';
+    choice?: 'go' | 'unanswered';
     company?: () => boolean;
 } = {}) {
     const director = fakeStoryDirector({ held: opts.held });
@@ -87,14 +89,14 @@ describe('BeachIntroScene', () => {
         expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.Dungeon, expect.any(Function));
     });
 
-    it('on "later" walks into the square for one entry that does not send them back', async () => {
-        const { scene, director, order } = makeScene({ choice: 'later' });
+    it('an unanswered plea walks into the square for one entry that does not send them back', async () => {
+        const { scene, director, order } = makeScene({ choice: 'unanswered' });
         await play(scene);
 
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
         expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
         expect(order.at(-1)).toBe(Scenes.HubWorld);
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
     });
 
     it('records the cold open even when the scene throws, so it cannot loop, and leaves for the square', async () => {
@@ -104,12 +106,13 @@ describe('BeachIntroScene', () => {
         expect(crashReports.wheres()).toEqual(['beach-intro/stage']);
         expect(director.playedIds()).toEqual([INTRO_BEAT]);
         expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
     });
 
     it('a save that woke up but never answered the plea gets the plea alone, then the tutorial', async () => {
         // The old order's mid-intro save (met the plea in the square), a
-        // "later", and a tutorial that came home without the child.
+        // save that answered the old "A little later" (never persisted), and
+        // a tutorial that came home without the child.
         const { scene, director, staged, order, pair } = makeScene({ held: [INTRO_BEAT] });
         await play(scene);
 
@@ -127,7 +130,7 @@ describe('BeachIntroScene', () => {
         await play(scene);
 
         expect(scene.run.startTutorialRun).not.toHaveBeenCalled();
-        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
     });
 
     it('plays nothing once the child is found or the rescue recorded, and goes to the square', async () => {
@@ -183,8 +186,8 @@ describe('BeachIntroScene preload deadline', () => {
             expect(scene.cover.setAlpha).toHaveBeenCalledWith(0);
             expect(director.playedIds()).toEqual([INTRO_BEAT]);
             expect(scene.transitionTo).toHaveBeenCalledTimes(1);
-            // The story box answers nothing here, which reads as "later".
-            expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), { pleaDeclined: true });
+            // The story box answers nothing here, which reads as unanswered.
+            expect(scene.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, expect.any(Function), { pleaUnanswered: true });
             expect(spawn).not.toHaveBeenCalled();
             expect(scene.stage).toBeUndefined();
             const cleanupBeforeLateLoad = destroy.mock.calls.length;

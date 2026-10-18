@@ -10,7 +10,18 @@ export const TUTORIAL_LINES = {
         choice: 'story.act1.tutorial.plea.choice',
         choiceOptions: {
             go: 'story.act1.tutorial.plea.choice-opt.go',
-            later: 'story.act1.tutorial.plea.choice-opt.later',
+            no: 'story.act1.tutorial.plea.choice-opt.no',
+        },
+        /**
+         * Each "no" (the plea offers no way out): the Partner's next guilt
+         * line, escalating and then repeating the last, and the parent asks
+         * again before the choice comes back.
+         */
+        refusal: {
+            partnerFirst: 'story.act1.tutorial.plea.refusal.partner.1',
+            partnerSecond: 'story.act1.tutorial.plea.refusal.partner.2',
+            partnerLast: 'story.act1.tutorial.plea.refusal.partner.3',
+            parent: 'story.act1.tutorial.plea.refusal.parent',
         },
     },
     floorEntry: {

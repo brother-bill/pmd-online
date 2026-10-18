@@ -684,7 +684,15 @@
                     "choice": "¿Ir al Bosque Diminuto?",
                     "choice-opt": {
                         "go": "Vamos.",
-                        "later": "Un poco más tarde."
+                        "no": "Mejor no."
+                    },
+                    "refusal": {
+                        "partner": {
+                            "1": "…¿De verdad vas a dejar a su peque ahí dentro sin nadie?",
+                            "2": "……¿Cómo puedes ser tan cruel, con la angustia que está pasando?",
+                            "3": "……… No nos movemos de aquí hasta que digas que sí."
+                        },
+                        "parent": "Por favor, os lo suplico… ¡No tengo a nadie más a quien pedírselo!"
                     }
                 },
                 "floor-entry": {

@@ -72,6 +72,8 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
     let now = OPENED;
     let partyLevel = 20;
     let cleared = true;
+    /** The tutorial rescue is recorded (finished or skipped) on this save. */
+    let rescued = true;
     /** Connected teammates; any at all makes this an online expedition. */
     let peers: { peerId: string; species: string; level: number; name: string }[] = [];
     let acceptStory: ReturnType<typeof vi.fn>;
@@ -83,6 +85,7 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         bag = [{ itemId: 'oran_berry', qty: 3 }];
         partyLevel = 20;
         cleared = true;
+        rescued = true;
         peers = [];
         acceptStory = vi.fn().mockResolvedValue('accepted');
         vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -123,7 +126,11 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
                 {
                     provide: SaveService,
                     useValue: {
-                        getProfile: async () => ({ rankPoints: 0, storyFlags: {} }),
+                        getProfile: async () => ({
+                            rankPoints: 0,
+                            storyFlags: {},
+                            story: { v: 3, beats: rescued ? { 'spine.act1.tutorial': true } : {} },
+                        }),
                         getParty: async () => [
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
@@ -616,6 +623,21 @@ describe('the dungeon gate: info first, then an explicit confirm', () => {
         action!.click();
         await settle();
         expect(acceptStory).toHaveBeenCalledOnce();
+    });
+
+    it('offers no story quest before the tutorial rescue is finished or skipped', async () => {
+        // A save that still owes the plea (with a party, or after a plea that
+        // could not be asked) must not be handed the Whismur arc's Tiny Woods
+        // rescue in place of the tutorial (owner playtest, 2026-10-17).
+        rescued = false;
+        cleared = false;
+        await open();
+        row(/tiny woods/i).click();
+        await settle();
+
+        expect(info()).not.toBeNull();
+        expect(info()!.querySelector('.story-quests')).toBeNull();
+        expect(pane().querySelector('.story-action')).toBeNull();
     });
 
     describe('opened by the map straight onto the Raid', () => {

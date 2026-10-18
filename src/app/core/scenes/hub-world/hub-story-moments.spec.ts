@@ -47,8 +47,8 @@ function makeScene(
         /** false = a roster with no Partner yet: `buildStoryScript` is null. */
         cast?: boolean;
         party?: boolean;
-        /** The walk into town after the beach plea's "later". */
-        pleaDeclined?: boolean;
+        /** The walk into town from a beach plea that could not be asked. */
+        pleaUnanswered?: boolean;
     } = {},
 ) {
     const director = fakeStoryDirector(options);
@@ -73,7 +73,7 @@ function makeScene(
     const crashReports = fakeCrashReports();
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         hubVisitId: 0,
-        pleaDeclined: options.pleaDeclined ?? false,
+        pleaUnanswered: options.pleaUnanswered ?? false,
         crashReports,
         db: database.service,
         auth: { get accountVersion() { return ownership.account; }, isSignedIn: () => false },
@@ -356,14 +356,14 @@ describe('tutorial rescue hub flow', () => {
         expect(director.played).not.toHaveBeenCalled();
     });
 
-    it('keeps the walk in after "later" in the square, and the next entry goes back to the beach', async () => {
-        const { scene, director, said } = makeScene({ held: ['act1.awakening', 'home.arrival'], pleaDeclined: true });
+    it('keeps the walk in from an unanswered plea in the square, and the next entry goes back to the beach', async () => {
+        const { scene, director, said } = makeScene({ held: ['act1.awakening', 'home.arrival'], pleaUnanswered: true });
         // No beat of its own: the entry is the square's to breathe in.
         expect(await enterSquare(scene)).toBeNull();
         expect(scene.transitionTo).not.toHaveBeenCalled();
         expect(said).toEqual([]);
         expect(director.played).not.toHaveBeenCalled();
-        scene['pleaDeclined'] = false;
+        scene['pleaUnanswered'] = false;
         expect(await enterSquare(scene)).toBe('act1.tutorial');
         expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
     });

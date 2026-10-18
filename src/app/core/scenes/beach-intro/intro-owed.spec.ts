@@ -31,8 +31,10 @@ describe('beachOwed', () => {
 
     it('sends a save that woke up but has not found the child back for the plea', async () => {
         // The old order's mid-intro save (arrived in the square, plea
-        // unanswered), a "later", and a tutorial that came home without the
-        // child all look the same: the cold open spent, nothing else.
+        // unanswered), a save that answered the old "A little later" (the
+        // answer was never persisted, owner playtest 2026-10-17), and a
+        // tutorial that came home without the child all look the same: the
+        // cold open spent, nothing else.
         expect(await ask(story({ beats: [INTRO_BEAT] }))).toBe('plea');
     });
 
