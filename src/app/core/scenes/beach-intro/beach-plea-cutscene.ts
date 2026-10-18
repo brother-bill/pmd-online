@@ -21,8 +21,19 @@ import type { BeachStage } from './beach-stage';
 /** The plea's choice id, as the story box reports it. */
 export const PLEA_CHOICE_ID = 'tutorial-plea';
 
-/** 'go' runs into Tiny Woods; anything else (the "later" reply) is 'later'. */
-export type PleaChoice = 'go' | 'later';
+/**
+ * How the plea ended. There is no way out of it but "Let's go" (the options
+ * menu's skip is the only other): a "no" loops back to the choice. 'go' runs
+ * into Tiny Woods; 'unanswered' is a story box that closed with no pick at
+ * all, which the scene walks into town rather than ask again forever.
+ */
+export type PleaChoice = 'go' | 'unanswered';
+
+/** The plea's options: the "no" is only ever answered by asking again. */
+const PLEA_OPTIONS = ['go', 'no'];
+
+/** The Partner's face for each guilt line, by step: hurt, then sad, then set. */
+const REFUSAL_FACES = ['Worried', 'Sad', 'Determined'];
 
 /** The hero and the Partner, standing on the sand. */
 export interface BeachPair {
@@ -71,6 +82,26 @@ export function beachPleaConversation(s: StoryScript, speciesName: (species: str
     ];
 }
 
+/**
+ * What the `refusals`-th "no" (0-based) gets: the Partner's guilt, which
+ * escalates and then repeats its last line, and the parent asking again.
+ * The choice itself comes back after it (`playBeachPlea`).
+ */
+export function beachPleaRefusal(
+    s: StoryScript,
+    speciesName: (species: string) => string,
+    refusals: number,
+): StoryLine[] {
+    const { parent } = tutorialCast();
+    const { partnerFirst, partnerSecond, partnerLast, parent: askAgain } = TUTORIAL_LINES.plea.refusal;
+    const guilt = [partnerFirst, partnerSecond, partnerLast];
+    const step = Math.min(Math.max(0, refusals), guilt.length - 1);
+    return [
+        s.partner(guilt[step], REFUSAL_FACES[step] ?? 'Normal'),
+        s.as({ ...parent, name: speciesName(parent.species) })(askAgain, 'Worried'),
+    ];
+}
+
 /** "Come on, town's this way": the way off the beach when the plea waits. */
 function leaveLines(s: StoryScript): StoryLine[] {
     return [s.partner('story.act1.intro.leave.1')];
@@ -79,7 +110,7 @@ function leaveLines(s: StoryScript): StoryLine[] {
 /**
  * The beach for a visit that owes only the plea: the cold open is spent (a
  * save that closed the game on the plea, a tutorial that came home without
- * the child, a "later"), so the pair is already up and standing when the
+ * the child), so the pair is already up and standing when the
  * cover lifts. Under the cold open's own theater deadline; null means the
  * plea plays as dialog over the uncovered beach.
  */
@@ -125,7 +156,9 @@ export async function stageBeachPair(ctx: BeachPleaContext): Promise<BeachPair |
 /**
  * Doc 15 A1-1's seam: the tutorial rescue opens on the beach. Smeargle runs
  * down from town, the pair turn to meet them, and the same plea the square
- * used to stage is asked here, ending on the choice.
+ * used to stage is asked here, ending on the choice. A "no" is not an
+ * answer: the Partner guilts the player (`beachPleaRefusal`), the parent
+ * asks again, and the choice comes back until it is "Let's go".
  *
  * Every staging beat is `bounded()`, and a Smeargle that will not load (or
  * no pair at all, the dialog-only path) leaves the keyed plea playable.
@@ -152,11 +185,17 @@ export async function playBeachPlea(
             pair.partner.faceToward(parent.position);
         }
     }
-    const picks = await ctx.hold(async () => {
+    const choice = await ctx.hold(async (): Promise<PleaChoice> => {
         await ctx.say(beachPleaConversation(script, ctx.speciesName));
-        return ctx.say([script.choice(PLEA_CHOICE_ID, TUTORIAL_LINES.plea.choice, ['go', 'later'])]);
+        for (let refusals = 0; ; refusals++) {
+            const picks = await ctx.say([script.choice(PLEA_CHOICE_ID, TUTORIAL_LINES.plea.choice, PLEA_OPTIONS)]);
+            const pick = picks[PLEA_CHOICE_ID];
+            if (pick === 'go') return 'go';
+            if (pick !== 'no') return 'unanswered';
+            await ctx.say(beachPleaRefusal(script, ctx.speciesName, refusals));
+        }
     });
-    return { choice: picks[PLEA_CHOICE_ID] === 'go' ? 'go' : 'later', parent };
+    return { choice, parent };
 }
 
 /** Who runs off the beach. */
@@ -184,7 +223,7 @@ export interface ExitRun {
  * their row steps into it on the diagonal, away from the hero's line, and
  * runs out along it. They set off one after another, leader first and the
  * Partner last, so the gaps only open: on "go" Smeargle leads, then the
- * hero, then the Partner; on "later" the hero, then the Partner.
+ * hero, then the Partner; when unanswered the hero, then the Partner.
  */
 export function planBeachExit(
     from: { hero: StagePoint; partner: StagePoint; parent?: StagePoint | null },
@@ -242,8 +281,8 @@ async function setOff(
  * - **go**: Smeargle leads and the team runs after them, all three off the
  *   west edge, and the beach fades out; the scene cuts from that black
  *   straight to the tutorial's first floor.
- * - **later**: the cold open's old ending. The Partner says town is this
- *   way and the pair walk off toward it; Smeargle waits on the beach.
+ * - **unanswered**: the cold open's old ending. The Partner says town is
+ *   this way and the pair walk off toward it; Smeargle waits on the beach.
  */
 export async function leaveBeach(
     ctx: BeachPleaContext,
@@ -273,7 +312,7 @@ export async function leaveBeach(
         const plan = planBeachExit(
             { hero: pair.hero.position, partner: pair.partner.position },
             ctx.points.exit,
-            'later',
+            'unanswered',
         );
         await setOff(ctx, { parent: null, hero: pair.hero, partner: pair.partner }, plan);
         ctx.fadeActor(pair.hero, 2400);

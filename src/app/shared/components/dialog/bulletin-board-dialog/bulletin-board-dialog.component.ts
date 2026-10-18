@@ -31,6 +31,7 @@ import { ServerClock } from '../../../../core/services/clock/server-clock.servic
 import {
     availableStoryQuests,
     getStoryQuest,
+    tutorialSettled,
 } from '../../../config/story-quests';
 import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
 import { BOARD } from '../../../config/balance.config';
@@ -1344,8 +1345,9 @@ export class BulletinBoardDialogComponent {
         this.acceptedIds.set(view.taken);
         this.claimedIds.set(view.claimed);
 
-        // Story availability: the target dungeon must be unlocked, then rank,
-        // flags, prior quests, and any genuinely separate clear prerequisite.
+        // Story availability: the tutorial rescue finished or skipped, the
+        // target dungeon unlocked, then rank, flags, prior quests, and any
+        // genuinely separate clear prerequisite.
         const [profile, progress] = await Promise.all([
             this.save.getProfile(),
             this.db.getProgress(),
@@ -1363,6 +1365,7 @@ export class BulletinBoardDialogComponent {
                 .map(m => m.id.replace(/^story-/, ''));
         this.storyQuests.set(
             availableStoryQuests({
+                tutorialSettled: tutorialSettled(profile.story),
                 clearedIds: progress.clearedIds,
                 unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,

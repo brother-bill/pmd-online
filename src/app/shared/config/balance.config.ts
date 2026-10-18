@@ -692,7 +692,7 @@ export const BALANCE = {
          * stands on, Smeargle on the other), and they set off one after
          * another, so nobody crosses another's line or ends up on top of
          * them as the beach fades. The run is "go", at run speed; the walk
-         * is "later", at a stroll.
+         * is the unanswered plea's, at a stroll.
          */
         exitLanePx: 24,
         exitRunStaggerMs: 200,

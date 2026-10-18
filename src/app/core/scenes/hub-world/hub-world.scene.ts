@@ -372,15 +372,16 @@ export class HubWorldScene extends DistrictScene {
     private rejoinFollow: Promise<void> | null = null;
 
     /**
-     * This entry is the walk into town after the beach plea's "later"
-     * (`BeachIntroScene`): the one square entry that does not send a save
-     * owing the plea straight back to the beach.
+     * This entry is the walk into town from a beach plea that could not be
+     * asked or answered (`BeachIntroScene`; a "no" is never an answer, it is
+     * asked again): the one square entry that does not send a save owing the
+     * plea straight back to the beach, so a broken beach cannot loop.
      */
-    private pleaDeclined = false;
+    private pleaUnanswered = false;
 
     protected override onInit(data?: object): void {
         this.arrivalFollow = followRunIn(data);
-        this.pleaDeclined = (data as { pleaDeclined?: unknown } | undefined)?.pleaDeclined === true;
+        this.pleaUnanswered = (data as { pleaUnanswered?: unknown } | undefined)?.pleaUnanswered === true;
     }
 
     /**
@@ -2068,9 +2069,9 @@ export class HubWorldScene extends DistrictScene {
         // The team is named on the first entry with no beat of its own: on a
         // new save that is the first quiet visit after the tutorial rescue
         // is settled (the beach owns the cold open and the plea, and the
-        // rescue's return is a beat), or the walk in after the plea's
-        // "later"; on a save from before naming existed it is the next quiet
-        // visit. Any other beat already had this entry's attention, and the
+        // rescue's return is a beat), or the walk in from a plea that could
+        // not be asked; on a save from before naming existed it is the next
+        // quiet visit. Any other beat already had this entry's attention, and the
         // prompt keeps until the next one.
         if (!alive()) return;
         if (beat === null) await this.maybeAskTeamName();
@@ -2157,13 +2158,15 @@ export class HubWorldScene extends DistrictScene {
             // from the old order, which met the plea in the square; a legacy
             // save that only now has a Partner; a debug reset) is sent on, and
             // this entry plays nothing. Two exceptions keep the plea's owed
-            // player in town: the walk in after its "later", and a party,
-            // which the parent asks to come back alone (`act1.tutorial`).
+            // player in town: the walk in from a plea that could not be asked,
+            // and a party, which the parent asks to come back alone
+            // (`act1.tutorial`). Neither is offered a story quest until the
+            // rescue is recorded (`availableStoryQuests`).
             if (!alive()) return null;
             const owed = await beachOwed(this.storyState, this.save);
             if (!alive()) return null;
             const company = this.session.isActive() && this.session.hasCompany();
-            if (owed === 'awakening' || (owed === 'plea' && !company && !this.pleaDeclined)) {
+            if (owed === 'awakening' || (owed === 'plea' && !company && !this.pleaUnanswered)) {
                 void this.transitionTo(Scenes.BeachIntro, BeachIntroScene);
                 return owed === 'awakening' ? INTRO_BEAT : TUTORIAL_BEAT;
             }
@@ -2198,7 +2201,8 @@ export class HubWorldScene extends DistrictScene {
                         return beat;
                     }
                     // Not found yet: the plea is the beach's. The square only
-                    // gets here with a party, or on the walk in after "later".
+                    // gets here with a party, or on the walk in from a plea
+                    // that could not be asked.
                     if (this.session.isActive() && this.session.hasCompany() && !this.tutorialPartyDeferred) {
                         this.tutorialPartyDeferred = true;
                         const parent = tutorialCast().parent;

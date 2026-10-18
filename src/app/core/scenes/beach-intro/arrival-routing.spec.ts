@@ -91,6 +91,18 @@ describe('Play on the main menu', () => {
         expect(scene.homeArrival.coldStartAtHome).not.toHaveBeenCalled();
     });
 
+    it('takes a save that answered the old "A little later" back to the plea, not the square or its gate', async () => {
+        // Owner playtest, 2026-10-17: "later" walked into the square, whose
+        // gate offered the Whismur arc's Tiny Woods rescue instead. The answer
+        // was never persisted (only that one square entry was spared), so the
+        // save is the cold open spent and the rescue not recorded, and Play
+        // sends it to the beach — before any home — for the plea again.
+        const scene = menu({ quizDone: true, played: true, atHome: true });
+        await call(scene, MainMenuScene.prototype, 'changeScene');
+        expect(scene.transitionToKey).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, {});
+        expect(scene.homeArrival.coldStartAtHome).not.toHaveBeenCalled();
+    });
+
     it('lets the square settle a rescue whose child is found but not yet paid', async () => {
         const scene = menu({ quizDone: true, played: true, found: true });
         await call(scene, MainMenuScene.prototype, 'changeScene');

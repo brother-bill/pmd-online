@@ -953,6 +953,20 @@ export class TestApiService {
              */
             playerPromptReady: () => this.turnEngine?.playerAcceptsActions() ?? false,
             /**
+             * Is the leader at an OPEN action prompt — the engine waiting on
+             * this player's next action right now?
+             *
+             * `playerPromptReady()` cannot say that: it stays true between
+             * prompts (an action submitted then is parked for the next one),
+             * including while the leader's own action is still resolving and
+             * `phase` still reads 'player'. A probe that read "ready" there
+             * and pressed again spent a turn it never saw, and a tutorial tip
+             * (claimed as the NEXT player phase begins, before this opens)
+             * then took the prompt out from under its following press
+             * (tutorial-skip, 2026-10-17). False outside a run.
+             */
+            playerPromptOpen: () => this.turnEngine?.playerPromptOpen() ?? false,
+            /**
              * The live floor tile at (x, y): its DmaType, which secondary
              * terrain this dungeon runs, and whether the LEADER may stand
              * there (doc 30 §1.3). Reads the engine's own predicate, so a
@@ -1639,6 +1653,20 @@ export class TestApiService {
                     tutorialState?: () => unknown;
                 };
                 return scene?.tutorialState?.() ?? null;
+            },
+            /**
+             * Why the leader's prompt is (or is not) open, in one read:
+             * `DungeonScene.turnDiagnostics` — the turn loop's stage and
+             * in-flight awaits with their ages, the input owners, the
+             * tutorial coach and the game clock. Null outside a dungeon.
+             * Shared `takeTurn` attaches it to the error it throws when the
+             * prompt stops coming back.
+             */
+            turnDiagnostics: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    turnDiagnostics?: () => unknown;
+                };
+                return scene?.turnDiagnostics?.() ?? null;
             },
             startRun: (dungeonId: string, seed?: number) => {
                 const def = getDungeonById(dungeonId);

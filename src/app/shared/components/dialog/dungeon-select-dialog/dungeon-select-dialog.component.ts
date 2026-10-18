@@ -65,7 +65,7 @@ import {
     partyFirstClearCapPreview,
     type PartyFirstClearCapPreview,
 } from './dungeon-entry-info';
-import { availableStoryQuests } from '../../../config/story-quests';
+import { availableStoryQuests, tutorialSettled } from '../../../config/story-quests';
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { rowSlotsUsed } from '../../../lib/items/item-stacking';
@@ -1677,6 +1677,7 @@ export class DungeonSelectDialogComponent {
                     .map(mission => mission.id.replace(/^story-/, ''));
             this.storyQuests.set(
                 availableStoryQuests({
+                    tutorialSettled: tutorialSettled(profile.story),
                     unlockedIds,
                     clearedIds,
                     rankTier: rankForRp(profile.rankPoints).tier,
