@@ -134,6 +134,18 @@ Charter, architecture, Pokémon-transfer rules and tickets:
 Read `apps/brobot-admin-ui/CLAUDE.md` and `apps/brobot-client/CLAUDE.md`
 before changing those.
 
+### apps/discord-bot
+The one Discord bot for every server the owner runs (`@singularity/discord-bot`,
+in-tree, not a submodule): a discord.js v14 gateway client in NestJS 11, no
+database. Each server is a `servers/<slug>.yaml` naming its `guild_id` and
+`modules`; a module receives events and registers slash commands only in the
+guilds that enable it, and a guild with no file is ignored. The same file can
+carry the server's whole structure (roles, channels, overwrites, AutoMod,
+onboarding): `pnpm discord export|plan|apply <slug>` copies, diffs and applies
+it over REST, matching by id through `servers/<slug>.lock.json`. Read
+[`discord/README.md`](../../guidelines/discord/README.md) (config, adding a server or module,
+server as code, the owner's setup runbook) before changing it.
+
 ## Git Submodules
 
 After cloning, and whenever the repo gains a submodule (nothing else
@@ -427,8 +439,8 @@ adds or changes.
 
 `guidelines/` holds this file, `update-guidelines.sh`, `frontend/` (with
 `a11y/`, `angular-guides/`), `backend/`, `fleet/`, `platform/`, `workflow/`,
-`onboarding/`, `brobot/`, `marketing/`, `history/` (incidents behind these
-rules) and `archive/` (superseded docs, indexed by its README).
+`onboarding/`, `brobot/`, `discord/`, `marketing/`, `history/` (incidents
+behind these rules) and `archive/` (superseded docs, indexed by its README).
 
 ## Maintenance
 
