@@ -157,6 +157,7 @@ import {
 } from '../../../shared/lib/dungeon/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
+import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { carryBagIntoRun, stockDojoBag } from './carry-bag';
 import { allyRevivePrompt } from './ally-revive-prompt';
 import { mayFieldLocalAllies } from './coop-allies';
@@ -2112,9 +2113,8 @@ export class DungeonScene extends BaseScene {
             return;
         }
         this.dungeonTurnStore.removeFromInventory(seedKey, 1);
-        const seedName = seedKey === 'max_reviver_seed' ? 'Max Reviver Seed' : 'Reviver Seed';
         this.dungeonTurnStore.addMessage('dungeon.log.party.peer-revive-sent', {
-            item: seedName,
+            item: indefiniteItem(seedKey),
             name: fallen.name,
         });
         this.sendTeammateRevive(fallen.peerId, seedKey);
@@ -3572,6 +3572,7 @@ export class DungeonScene extends BaseScene {
             >(ItemSwapDialogComponent, {
                 data: {
                     newItemName: ITEM_CONFIGS[itemKey]?.name ?? itemKey,
+                    newItem: indefiniteItem(itemKey),
                     bag,
                     used: this.dungeonTurnStore.inventorySlots(),
                     max: this.dungeonTurnStore.bagCap(),
@@ -9935,7 +9936,7 @@ export class DungeonScene extends BaseScene {
             this.storedDeliveryItems.add(mission.target!);
             this.dungeonTurnStore.addMessage('dungeon.log.mission.deliver-in-storage', {
                 name: mission.client,
-                item: ITEM_CONFIGS[mission.target!]?.name ?? mission.target!,
+                item: indefiniteItem(mission.target!),
             });
         }
     }

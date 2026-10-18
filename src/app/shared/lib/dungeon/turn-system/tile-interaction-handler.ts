@@ -10,6 +10,7 @@ import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-ty
 import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './iq-skills';
 import { isAirborne } from './terrain-traversal';
 import { TrapType, trapDef, trapDisplayName } from '../../../config/trap-table';
+import { indefiniteItem, indefiniteTrap } from '../../items/indefinite-item';
 
 // The enum moved to the trap table (doc 30 §1.2) — it is the table's key, and
 // the table is the one place a trap is declared. Re-exported here because
@@ -231,13 +232,12 @@ export class TileInteractionHandler {
                 });
                 return { type: 'item', itemKey };
             }
-            const itemName = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
             if (!this.store.addToInventory(itemKey, count)) {
                 // Full bag → swap/leave prompt handled by the turn engine (doc 06 §3.1)
                 return { type: 'full-bag', itemKey, itemCount: count, missionId };
             }
             this.dungeonState.pickUpItem(pos.x, pos.y);
-            context.addMessage('dungeon.log.tile.item-picked-up', { item: itemName });
+            context.addMessage('dungeon.log.tile.item-picked-up', { item: indefiniteItem(itemKey) });
             EventBus.emit(AppEvents.ITEM_PICKED_UP, {
                 x: pos.x, y: pos.y, itemKey, count, missionId,
             });
@@ -332,7 +332,7 @@ export class TileInteractionHandler {
                 this.revealUntriggered(pos);
                 context.addMessage('dungeon.log.trap.floated-over', {
                     name: entity.speciesName,
-                    trap: trapDisplayName(trap.trapType),
+                    trap: indefiniteTrap(trap.trapType),
                 });
             }
             return { type: 'none' };
@@ -368,7 +368,7 @@ export class TileInteractionHandler {
             EventBus.emit(AppEvents.TRAP_DESTROYED, { x: pos.x, y: pos.y, trapType });
             return { type: 'none' };
         }
-        context.addMessage('dungeon.log.trap.sprung', { trap: trapDisplayName(trapType) });
+        context.addMessage('dungeon.log.trap.sprung', { trap: indefiniteTrap(trapType) });
         EventBus.emit(AppEvents.TRAP_TRIGGERED, { x: pos.x, y: pos.y, trapType });
         return { type: 'trap', trapType };
     }

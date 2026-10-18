@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ItemSwapDialogComponent } from './item-swap-dialog.component';
 import type { ItemSwapData } from './item-swap-dialog.component';
 import { enText } from '../../../../../testing/en-pack';
+import { indefiniteItem } from '../../../lib/items/indefinite-item';
 
 /**
  * The full-bag step-over prompt (doc 06 §3.1). It used to be hard-coded
@@ -26,6 +27,7 @@ const transStub = {
 function data(overrides: Partial<ItemSwapData> = {}): ItemSwapData {
     return {
         newItemName: 'Pecha Berry',
+        newItem: indefiniteItem('pecha_berry'),
         bag: [
             { index: 0, itemKey: 'apple_red', name: 'Apple', count: 1 },
             { index: 2, itemKey: 'stick', name: 'Stick', count: 7 },
@@ -67,6 +69,15 @@ describe('ItemSwapDialogComponent', () => {
             'You stepped on a Pecha Berry but your bag has no room. Swap something for it?',
         );
         expect(container.getAttribute('aria-label')).toBe('Bag is full');
+    });
+
+    it('names a vowel-initial item with "an" (playtest 2026-10-17)', async () => {
+        const { text } = await render(
+            data({ newItemName: 'Apple', newItem: indefiniteItem('apple_red') }),
+        );
+        expect(text('.body')).toBe(
+            'You stepped on an Apple but your bag has no room. Swap something for it?',
+        );
     });
 
     it('shows the bag counter, with a spoken sentence behind the glyphs', async () => {

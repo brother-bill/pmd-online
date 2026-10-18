@@ -1,7 +1,7 @@
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { BALANCE } from '../../../config/balance.config';
 import { EventBus, AppEvents } from '../../../events';
-import { TrapType, TRAP_DEFS, trapDisplayName } from '../../../config/trap-table';
+import { TrapType, TRAP_DEFS } from '../../../config/trap-table';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data';
 import { pick, randInt } from '../rng';
 import { CombatResolver } from './combat-resolver';
@@ -12,6 +12,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { logLine, type LogLine } from './log-line';
 import type { StatusEngine } from './status-engine';
 import { resetTravelSpeed } from './travel-speed';
+import { indefiniteItem, indefiniteTrap } from '../../items/indefinite-item';
 
 /** Item a Grimy Trap turns whatever it grabbed into. */
 const GRIMY_FOOD_ITEM = 'grimy_food';
@@ -324,7 +325,7 @@ export class TrapEffectHandler {
      */
     random(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         const choice = pick(RANDOM_TRAP_CHOICES);
-        context.addMessage('dungeon.log.trap.random', { trap: trapDisplayName(choice) });
+        context.addMessage('dungeon.log.trap.random', { trap: indefiniteTrap(choice) });
         return this.applyTrapEffect(choice, entity, context);
     }
 
@@ -358,10 +359,9 @@ export class TrapEffectHandler {
         }
         const droppedKey = entity.isPlayer ? this.store.dropRandomItem() : this.dropHeldItem(entity);
         if (droppedKey) {
-            const name = ITEM_CONFIGS[droppedKey]?.name ?? droppedKey;
             context.addMessage('dungeon.log.trap.tripped-drop', {
                 name: entity.speciesName,
-                item: name,
+                item: indefiniteItem(droppedKey),
             });
             // Unburden: empty hands, quicker feet. Held items only — the
             // leader shed a BAG item, and a bag is not what Unburden is about
