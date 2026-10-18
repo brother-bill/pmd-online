@@ -8,8 +8,8 @@
  *
  * The beach owes two things, in order: the cold open (`act1.awakening`) and
  * then the lost child's plea, which opens the tutorial rescue there. A new
- * player goes beach → plea → Tiny Woods and first sees the square once the
- * child is found (`tutorial-child-found`); the square settles the rescue.
+ * player goes beach → plea → Tiny Woods → home, where the family's thanks
+ * settles the rescue once the child is found (`tutorial-child-found`).
  *
  * The beat id is the one the square's old cold open (the "Is your name
  * Anthony?" scene) wrote, kept rather than migrated: a save that saw that
@@ -19,7 +19,7 @@
  */
 export const INTRO_BEAT = 'act1.awakening';
 
-/** The tutorial rescue's beat: recorded once the square has paid it out. */
+/** The tutorial rescue's beat: recorded once the family has thanked the team at home. */
 export const TUTORIAL_BEAT = 'act1.tutorial';
 
 /** What the beach still has to play for this save. */

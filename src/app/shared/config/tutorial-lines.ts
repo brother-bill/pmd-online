@@ -30,8 +30,12 @@ export const TUTORIAL_LINES = {
         parentReunion: 'story.act1.tutorial.return.parent-reunion',
         childApology: 'story.act1.tutorial.return.child-apology',
         parentRelief: 'story.act1.tutorial.return.parent-relief',
+        parentGratitude: 'story.act1.tutorial.return.parent-gratitude',
         childThanks: 'story.act1.tutorial.return.child-thanks',
+        partnerReply: 'story.act1.tutorial.return.partner-reply',
+        parentGift: 'story.act1.tutorial.return.parent-gift',
         parentThanks: 'story.act1.tutorial.return.parent-thanks',
+        childFarewell: 'story.act1.tutorial.return.child-farewell',
     },
     rank: {
         up: 'story.act1.tutorial.rank-up',

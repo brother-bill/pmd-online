@@ -713,9 +713,13 @@
                     "placeholder": "¡Habéis traído a mi peque sano y salvo, gracias!",
                     "parent-reunion": "¡Aquí estás! Déjame mirarte bien.",
                     "child-apology": "Perdón por tardar tanto. No me di cuenta de que pasaba el tiempo.",
-                    "parent-relief": "Estás en casa, eso es lo que importa. Gracias a los dos por encontrar a mi peque.",
+                    "parent-relief": "Estás en casa y estás bien. Eso es lo único que importa.",
+                    "parent-gratitude": "Vosotros dos os adentrasteis en el Bosque Diminuto por mi peque. Gracias, de verdad.",
                     "child-thanks": "Gracias por venir a buscarme. La próxima vez diré adónde voy.",
-                    "parent-thanks": "No olvidaré lo que habéis hecho hoy. Cuidaos vosotros también, por favor."
+                    "partner-reply": "¡Lo importante es que todos hemos vuelto sanos y salvos!",
+                    "parent-gift": "No es mucho, pero aceptadlo, por favor. ¡Un equipo nuevo necesita toda la ayuda posible!",
+                    "parent-thanks": "No olvidaré lo que habéis hecho hoy. Cuidaos vosotros también, por favor.",
+                    "child-farewell": "¡Adiós! ¡Vendré a visitar vuestro campamento!"
                 },
                 "retry": {
                     "parent": "Me alegra que hayáis vuelto, pero mi peque sigue en el Bosque Diminuto. Por favor, volved a intentarlo cuando estéis listos."

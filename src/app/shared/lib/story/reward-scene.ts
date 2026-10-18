@@ -233,12 +233,30 @@ export async function playRewardScene(
         return outcome;
     }
 
-    const giver = speakers[0]?.name ?? null;
+    outcome.accepted = await playHandout(ctx, spec.rewards, speakers[0]?.name ?? null);
+    await leave(staging, actors, reducedMotion);
+    return outcome;
+}
+
+/**
+ * Steps 5 and 6 on their own: the handout and its flourish, for a scene that
+ * stages its own thank-you around them (the tutorial rescue's reunion,
+ * `tutorial-thanks-cutscene.ts`). Every reward scene hands over through
+ * this, so a ding, a held box and a jingle mean the same thing everywhere.
+ * Resolves with the rewards taken, in order.
+ */
+export async function playHandout(
+    ctx: RewardSceneContext,
+    rewards: readonly RewardSceneReward[],
+    giver: string | null,
+): Promise<RewardSceneReward[]> {
+    const { staging, reducedMotion } = ctx;
+    const accepted: RewardSceneReward[] = [];
     await ctx.hold(async () => {
-        for (const [i, reward] of spec.rewards.entries()) {
+        for (const [i, reward] of rewards.entries()) {
             await ctx.say([handoutLine(ctx.script, reward, giver, ctx.itemName)]);
-            const last = i === spec.rewards.length - 1;
-            outcome.accepted.push(reward);
+            const last = i === rewards.length - 1;
+            accepted.push(reward);
             ctx.chime(last);
             // Not awaited: the next reward is offered while these fade
             if (staging && !reducedMotion && !last) {
@@ -247,14 +265,13 @@ export async function playRewardScene(
         }
     });
 
-    if (staging && !reducedMotion && outcome.accepted.length > 0) {
+    if (staging && !reducedMotion && accepted.length > 0) {
         await Promise.all([
             staging.director.flashWhite(1, 160),
             staging.director.sparkle(staging.playerSprite, 12, 30, 720),
         ]);
     }
-    await leave(staging, actors, reducedMotion);
-    return outcome;
+    return accepted;
 }
 
 /**

@@ -137,12 +137,8 @@ import {
     charterAnimations,
     CHARTER_DEX_NOS,
 } from './charter-cutscene';
-import { playTutorialThanks, tutorialThanksAnimations } from './tutorial-thanks-cutscene';
-import { getItemDef } from '../../../shared/config/item-registry';
-import { REWARD_SCENE_SOUNDS } from '../../services/story/reward-scene.service';
-import { tutorialCast, TUTORIAL_REWARD } from '../../../shared/config/tutorial.config';
+import { tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
-import { rankBadgeView } from '../../../shared/config/rank.config';
 import { FeatureGateService } from '../../services/town/feature-gate.service';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { getTownFeature } from '../../../shared/config/town-features';
@@ -2137,7 +2133,8 @@ export class HubWorldScene extends DistrictScene {
      * is here. The campaign registry declares the same order the old `if`
      * chain had (Team Alakazam, the bell, the charter, the plot; the
      * awakening that used to lead it, and the lost child's plea after it, are
-     * the beach's now, `BeachIntroScene`; the square only settles the rescue).
+     * the beach's now, `BeachIntroScene`; the square only sends a rescue that
+     * is still owed its thanks home, `PlotScene`).
      * What stays with the scene is what the registry cannot express: whether
      * there is a cast to stage a beat with, and the Team Alakazam story flag.
      *
@@ -2184,15 +2181,16 @@ export class HubWorldScene extends DistrictScene {
                     const found = await this.save.getStoryFlag('tutorial-child-found');
                     if (!alive()) return null;
                     if (found) {
-                        if (!(await this.settleTutorialReturn(script, alive)) || !alive()) return null;
-                        // A failed handoff leaves this beat due; its paid receipts
-                        // recover currency/materials without paying twice.
+                        // The rescue is settled at home now (owner playtest
+                        // 2026-10-17): the family thanks the team there, pays
+                        // the reward and records this beat (`PlotScene`'s
+                        // `maybeThankForRescue`). The dungeon goes straight
+                        // home; a save that lands here instead (a plot grant
+                        // that failed there, a reload, the old order's
+                        // unthanked save) is given its plot and sent on, and
+                        // this entry plays nothing. The beat stays due until
+                        // the thanks has played.
                         await this.homeDeeds.grantTutorialPlot(alive);
-                        if (!alive()) return null;
-                        await this.db.withSaveMutation(generation, alive, async owned => {
-                            if (due?.beat.id === beat) await this.storyDirector.played(due, owned);
-                            else await this.storyState.markBeat(beat, owned);
-                        });
                         if (!alive()) return null;
                         await this.transitionTo(Scenes.Plot, PlotScene);
                         return beat;
@@ -2325,66 +2323,6 @@ export class HubWorldScene extends DistrictScene {
         );
         const tone = picks?.[BELL_CHOICE_ID];
         if (tone) await this.storyState.setChoice(BELL_CHOICE_ID, tone);
-    }
-
-    private async settleTutorialReturn(script: StoryScript, alive: () => boolean): Promise<boolean> {
-        for (const material of TUTORIAL_REWARD.materials) {
-            if (!alive()) return false;
-            await this.grants.grant({
-                id: `story:act1.tutorial:${material.itemId}`,
-                ...material,
-            });
-        }
-        if (!alive()) return false;
-        const { crossed } = await this.save.claimStoryReward('tutorial-reward-paid', TUTORIAL_REWARD.money, TUTORIAL_REWARD.rp);
-        for (const tier of crossed) {
-            if (!alive()) return false;
-            await this.sayStory([
-                { text: script.t('story.act1.tutorial.rank-up', { rank: tier.name }) },
-                { text: script.t('story.act1.tutorial.rank-reward', { money: String(tier.rewardMoney), slots: String(tier.bagSlots) }), badge: rankBadgeView(tier.tier) },
-            ]);
-        }
-        if (!alive()) return false;
-        await this.grants.drain({ interactive: true });
-        if (!alive()) return false;
-        return await this.playTutorialThanks(script, alive);
-    }
-
-    private async playTutorialThanks(script: StoryScript, alive: () => boolean): Promise<boolean> {
-        const playerSprite = this.player.sprite;
-        const { parent, child } = tutorialCast();
-        const completed = await this.runStoryScene(
-            script,
-            [parent.dexNo, child.dexNo],
-            async () => {
-                if (!alive()) return false;
-                const stage = this.sceneStage!;
-                const director = this.sceneDirector!;
-                const ownsStage = () => alive() && this.sceneStage === stage &&
-                    this.sceneDirector === director && this.player.sprite === playerSprite;
-                const finished = await playTutorialThanks({
-                    script,
-                    staging: { stage, director, playerSprite },
-                    say: lines => this.sayStory(lines),
-                    hold: work => this.storySay.hold(work),
-                    speaker: species => ({
-                        species, dexNo: parent.dexNo, name: this.storyState.speciesName(species),
-                    }),
-                    itemName: itemId => getItemDef(itemId)?.name ?? itemId,
-                    reducedMotion: this.ambienceSettings.reduceMotion(),
-                    chime: last => {
-                        const sound = last ? REWARD_SCENE_SOUNDS.jingle : REWARD_SCENE_SOUNDS.ding;
-                        void this.battleSfx.playAsset(sound.key, sound.path, { volume: sound.volume });
-                    },
-                }, ownsStage);
-                // Reduced motion can finish within the same microtask as the
-                // last confirm. Close our box before recording the beat.
-                if (finished && ownsStage()) this.storySay.close();
-                return finished && ownsStage();
-            },
-            tutorialThanksAnimations(),
-        );
-        return completed === true && alive();
     }
 
     /**

@@ -4,6 +4,15 @@ import Phaser from 'phaser';
 import { HomeDeedsService } from '../../services/home/home-deeds.service';
 import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
 import { playHomeArrival, homeArrivalAnimations } from '../../../shared/lib/story/home-arrival-cutscene';
+import { playTutorialThanks, tutorialThanksAnimations } from './tutorial-thanks-cutscene';
+import { TutorialRewardService } from '../../services/story/tutorial-reward.service';
+import { REWARD_SCENE_SOUNDS } from '../../services/story/reward-scene.service';
+import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
+import { TUTORIAL_BEAT } from '../beach-intro/intro-owed';
+import { tutorialCast } from '../../../shared/config/tutorial.config';
+import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
+import { rankBadgeView } from '../../../shared/config/rank.config';
+import { getItemDef } from '../../../shared/config/item-registry';
 import { HomeRoomsDialogComponent, type HomeRoomsData } from '../../../shared/components/dialog/home-rooms-dialog/home-rooms-dialog.component';
 import { Injector, effect, inject, signal, untracked } from '@angular/core';
 import type { EffectRef } from '@angular/core';
@@ -339,7 +348,10 @@ export class PlotScene extends DistrictScene {
      */
     private narration?: object;
     private homeWelcome?: object;
+    private rescueThanks?: object;
     private readonly homeDeeds = inject(HomeDeedsService);
+    private readonly tutorialReward = inject(TutorialRewardService);
+    private readonly battleSfx = inject(BattleSfxService);
     private readonly editor = inject(HomeEditorStore);
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
@@ -1008,6 +1020,125 @@ export class PlotScene extends DistrictScene {
         });
     }
 
+    /**
+     * The first arrival's two scenes, in order: the family's thank-you while
+     * it is owed, then the Partner's welcome. The welcome waits for a
+     * thank-you that did not finish, so the next arrival plays them in the
+     * same order again.
+     */
+    private async playHomeStory(stage: StagingTicket): Promise<void> {
+        try {
+            if (!(await this.maybeThankForRescue(stage))) return;
+        } catch (error) {
+            if (!(error instanceof SceneLoadCancelled)) this.crashReports.reportRejection('PlotScene.rescueThanks')(error);
+            return;
+        }
+        await this.maybeWelcomeHome(stage).catch(error => {
+            if (error instanceof SceneLoadCancelled) return;
+            this.crashReports.reportRejection('PlotScene.homeArrival')(error);
+        });
+    }
+
+    /** Where the Partner stands for both arrival scenes: one cell below the hero. */
+    private partnerMark(): MapPoint {
+        return { x: this.player.sprite.x, y: this.player.sprite.y + CELL_PX };
+    }
+
+    /**
+     * The tutorial rescue's thank-you (`tutorial-thanks-cutscene.ts`, owner
+     * playtest 2026-10-17): the square used to play it in the plaza, and now
+     * only sends the rescuers home, where the parent and child are waiting.
+     * Owed from the moment the child is found until `act1.tutorial` is
+     * recorded, which happens only once the family has walked off — so an
+     * interrupted one plays again on the next arrival, and the reward's own
+     * receipts (`TutorialRewardService`) keep the replay from paying twice.
+     *
+     * Resolves true when nothing is owed (any more), false while it still is.
+     */
+    private async maybeThankForRescue(stage: StagingTicket): Promise<boolean> {
+        if (this.rescueThanks) return false;
+        const attempt = {};
+        this.rescueThanks = attempt;
+        try {
+            const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
+            const signedIn = this.interactionAuth.isSignedIn();
+            const owned = () => this.rescueThanks === attempt && this.stageOwns(stage) && !this.roomScene &&
+                !this.visits.readOnly() && !this.home3d.isOpen() && !this.home3dWalk.isOpen() &&
+                generation === this.interactionDb.saveGeneration && account === this.interactionAuth.accountVersion &&
+                signedIn === this.interactionAuth.isSignedIn();
+            if (!owned()) return false;
+            const found = await this.save.getStoryFlag('tutorial-child-found');
+            if (!owned()) return false;
+            if (!found) return true;
+            const settled = await this.storyState.hasBeat(TUTORIAL_BEAT);
+            if (!owned()) return false;
+            if (settled) return true;
+            const script = await this.buildStoryScript();
+            if (!script || !owned()) return false;
+            const { parent, child } = tutorialCast();
+            const playerSprite = this.player.sprite;
+            const completed = await this.runStoryScene(
+                script,
+                [parent.dexNo, child.dexNo, script.cast.partner.dexNo],
+                async () => {
+                    if (!owned()) return false;
+                    const cast = this.sceneStage!;
+                    const director = this.sceneDirector!;
+                    const ownsStage = () => owned() && this.sceneStage === cast &&
+                        this.sceneDirector === director && this.player.sprite === playerSprite;
+                    const road = this.exitRects.get('hub');
+                    const finished = await playTutorialThanks({
+                        script,
+                        staging: {
+                            stage: cast, director, playerSprite,
+                            partnerMark: this.partnerMark(),
+                            road: road
+                                ? { x: road.x + road.w / 2, y: road.y + road.h / 2 }
+                                : { x: playerSprite.x + 2 * CELL_PX, y: playerSprite.y },
+                        },
+                        say: lines => this.sayStory(lines),
+                        hold: work => this.storySay.hold(work),
+                        speaker: species => ({
+                            species, dexNo: parent.dexNo, name: this.storyState.speciesName(species),
+                        }),
+                        itemName: itemId => getItemDef(itemId)?.name ?? itemId,
+                        reducedMotion: this.ambienceSettings.reduceMotion(),
+                        chime: last => {
+                            const sound = last ? REWARD_SCENE_SOUNDS.jingle : REWARD_SCENE_SOUNDS.ding;
+                            void this.battleSfx.playAsset(sound.key, sound.path, { volume: sound.volume });
+                        },
+                        pay: async () => {
+                            const crossed = await this.tutorialReward.pay(ownsStage);
+                            if (!crossed || !ownsStage()) return null;
+                            return crossed.flatMap(tier => [
+                                { text: script.t(TUTORIAL_LINES.rank.up, { rank: tier.name }) },
+                                {
+                                    text: script.t(TUTORIAL_LINES.rank.reward, {
+                                        money: String(tier.rewardMoney), slots: String(tier.bagSlots),
+                                    }),
+                                    badge: rankBadgeView(tier.tier),
+                                },
+                            ]);
+                        },
+                    }, ownsStage);
+                    // Reduced motion can finish within the same microtask as
+                    // the last confirm. Close our box before recording the beat.
+                    if (finished && ownsStage()) this.storySay.close();
+                    return finished && ownsStage();
+                },
+                tutorialThanksAnimations(script),
+            );
+            if (completed !== true || !owned()) return false;
+            const recorded = await this.interactionDb.withSaveMutation(generation, owned, async active => {
+                await this.storyState.markBeat(TUTORIAL_BEAT, active);
+                return active();
+            });
+            return recorded === true && owned();
+        } finally {
+            if (this.rescueThanks === attempt) this.rescueThanks = undefined;
+        }
+    }
+
     /** The grant gate also supports saves made before the tutorial handoff existed. */
     private async maybeWelcomeHome(stage: StagingTicket): Promise<void> {
         if (this.homeWelcome) return;
@@ -1043,7 +1174,7 @@ export class PlotScene extends DistrictScene {
                     if (!owned()) return;
                     await playHomeArrival({
                         stage: this.sceneStage!, director: this.sceneDirector!, script,
-                        partnerStart: { x: this.player.sprite.x, y: this.player.sprite.y + CELL_PX }, eastRoad,
+                        partnerStart: this.partnerMark(), eastRoad,
                         say: lines => {
                             if (!owned()) throw new SceneLoadCancelled();
                             return this.sayStory(lines);
@@ -1084,10 +1215,7 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene && !this.visits.readOnly()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
                 if (!this.stageOwns(stage)) return;
-                void this.maybeWelcomeHome(stage).catch(error => {
-                    if (error instanceof SceneLoadCancelled) return;
-                    this.crashReports.reportRejection('PlotScene.homeArrival')(error);
-                });
+                void this.playHomeStory(stage);
             });
         }
         // The day roll BEFORE the first draw (doc 31 §2.1): walking onto the
