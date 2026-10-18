@@ -72,6 +72,7 @@ import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-b
 import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
+import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -803,6 +804,8 @@ export class DungeonScene extends BaseScene {
      * advances the run.
      */
     private secretRoom?: SecretRoom;
+    /** The camera bounds `frameDetourRoom` last set; absent while unbounded. */
+    private detourRoomBounds?: WorldRect;
     /**
      * This run's acquisition run (doc 28 §3.1.9 step 1), asked in the
      * background on the run's fresh entry and tagged with the run instance
@@ -1434,6 +1437,9 @@ export class DungeonScene extends BaseScene {
         // visible SET changed, so an undarkened floor pays two signal reads a
         // frame and a dark one pays one render-texture pass per step.
         this.events.on('update', () => this.syncDarknessLayer());
+
+        // A detour room's framing follows the zoom and the viewport.
+        this.events.on('update', () => this.frameDetourRoom());
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
@@ -4724,8 +4730,35 @@ export class DungeonScene extends BaseScene {
      * the per-frame measurements). No-ops before the player exists.
      */
     private followLeader(): void {
+        // Bounds first: `startFollow` lands the scroll inside whatever bounds
+        // are set, and the previous floor's room would clamp this one.
+        this.frameDetourRoom();
         if (!this.player?.sprite) return;
         followDungeonLeader(this.cameras.main, this.player.sprite, BALANCE.dungeonCameraLerp);
+    }
+
+    /**
+     * Bound the camera to the detour room (`roomCameraBounds`), or lift the
+     * bounds once the floor is not one. Run on every follow and every frame,
+     * because the bounds depend on the zoom and the viewport, and both can
+     * change mid-floor. Only a changed rect is written.
+     */
+    private frameDetourRoom(): void {
+        const camera = this.cameras.main;
+        const room = this.secretRoom;
+        if (!room) {
+            if (this.detourRoomBounds) camera.removeBounds();
+            this.detourRoomBounds = undefined;
+            return;
+        }
+        const side = DungeonConfig.TILE.TILE_SIZE;
+        const bounds = roomCameraBounds(
+            { x: 0, y: 0, width: room.width * side, height: room.height * side },
+            { width: camera.width, height: camera.height, zoom: camera.zoom },
+        );
+        if (sameWorldRect(bounds, this.detourRoomBounds)) return;
+        this.detourRoomBounds = bounds;
+        camera.setBounds(bounds.x, bounds.y, bounds.width, bounds.height);
     }
 
     /**
@@ -6108,6 +6141,8 @@ export class DungeonScene extends BaseScene {
         const controller = this.tutorialCoachAbort;
         const visitActive = this.tutorialVisitActive;
         if (!layout || !controller) return;
+        // Face the child, so the partner's tile reads as behind the leader.
+        this.player?.face('right');
         const script = await this.buildDungeonStoryScript();
         const live = () => !controller.signal.aborted && this.tutorialCoachAbort === controller &&
             this.run.isActive() && !!this.run.isTutorial?.() && (!visitActive || visitActive());
@@ -7319,10 +7354,22 @@ export class DungeonScene extends BaseScene {
             if (!freshEntry && !this.allyCarry.has(member.id)) {
                 continue;
             }
-            const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
+            const pos = this.allySpawnTile(this.playerAdapter.position);
             if (!pos) continue;
             await this.spawnAllyEntity(member, pos);
         }
+    }
+
+    /**
+     * Where the next ally walks in: the tutorial memory room's partner tile
+     * while it is free (one behind the leader, who faces the child), else
+     * the first free neighbour. That neighbour is the tile below the
+     * leader, where a sprite taller than its tile overlaps the leader's.
+     */
+    private allySpawnTile(leader: GridPosition): GridPosition | null {
+        const behind = this.tutorialMemoryLayout?.partnerAt;
+        if (behind && !this.entityGrid?.getAt(behind)) return { ...behind };
+        return this.findAdjacentFreeTile(leader);
     }
 
     /**
