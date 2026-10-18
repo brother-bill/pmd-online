@@ -1,10 +1,16 @@
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../config/dungeon.config';
+import { TUTORIAL_TIPS } from '../../../config/tutorial-lines';
 import type { TutorialTipId } from '../../../config/tutorial-lines';
+import { padGlyph } from '../../../../core/services/input/input-device.service';
+import type { InputDevice } from '../../../../core/services/input/input-device.service';
 
 /** Scene-owned observations; enemiesNear counts living enemies within DANGER_RANGE_TILES. */
 export interface TutorialSnapshot {
     turn: number;
     leaderLevel: number;
     enemiesNear: number;
+    /** A living enemy stands on a neighbouring tile that is not the one the leader faces. */
+    unfacedEnemyBeside: boolean;
     belly: number;
     bellyMax: number;
     hpRatio: number;
@@ -14,7 +20,7 @@ export interface TutorialSnapshot {
 
 /** Simultaneous candidates always use this order, regardless of callback order. */
 const TIP_PRIORITY = [
-    'turns', 'enemy-near', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal',
+    'turns', 'enemy-near', 'facing', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal',
 ] as const satisfies readonly TutorialTipId[];
 
 /** One instance per run. No scene, event bus, clock or gameplay state is mutated. */
@@ -46,6 +52,8 @@ export class TutorialCoach {
         if (this.fightResolved && this.enemyTurn !== null && snapshot.turn > this.enemyTurn) {
             this.queue('coop');
         }
+        // The moment turning in place pays: the enemy is in reach but not in front.
+        if (snapshot.unfacedEnemyBeside) this.queue('facing');
         if (snapshot.onStairsRoom) this.queue('journal');
     }
 
@@ -76,4 +84,17 @@ export class TutorialCoach {
     private queue(tip: TutorialTipId): void {
         if (!this.fired.has(tip)) this.pending.add(tip);
     }
+}
+
+/**
+ * A tip as the player reads it, on the device they last used
+ * (`InputDeviceService.device()`). A line that names a control gets its
+ * glyph as `{{button}}`: the first key `DungeonPlayer` binds, or the pad
+ * button drawn by `padGlyph`, which is also the touch deck's (it plays as a
+ * pad), so nothing here spells a binding out.
+ */
+export function tutorialTipLine(tip: TutorialTipId, device: InputDevice): { key: string; params: Record<string, string> } {
+    if (tip !== 'facing') return { key: TUTORIAL_TIPS[tip], params: {} };
+    const button = device === 'keyboard' ? FACE_IN_PLACE_KEYS[0] : padGlyph(FACE_IN_PLACE_BUTTON);
+    return { key: TUTORIAL_TIPS.facing[device], params: { button } };
 }
