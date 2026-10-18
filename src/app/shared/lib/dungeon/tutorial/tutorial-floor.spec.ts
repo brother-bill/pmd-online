@@ -1,5 +1,5 @@
 import { deepStrictEqual } from 'node:assert/strict';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -37,12 +37,19 @@ function floor(seed: number) {
     };
 }
 
-/** Run seeds 1..N, each B1F seeded as the scene seeds it (`run.floorSeed(1)`). */
-const TUTORIAL_RUNS = 200;
-let tutorialFloorCache: { run: number; tiles: Tile[][]; spawn: GridPoint; stairs: GridPoint; plan: TutorialFloorPlan }[] | undefined;
-function tutorialFloors() {
-    return tutorialFloorCache ??= Array.from({ length: TUTORIAL_RUNS }, (_, i) => {
-        const run = i + 1;
+/**
+ * Run seeds, each B1F seeded as the scene seeds it (`run.floorSeed(1)`).
+ * Runs 1-50 hold the edges a sweep of runs 1-200 found: run 46 is the one
+ * route the path search gives up on (the flood fallback), and 10 of them
+ * (run 1 first) would put a placement on an ally's tile without the
+ * reservation. Run 98 is the first whose spawn is the stairs. Generating a
+ * floor is most of the cost, so the list stays this short (2026-10-18:
+ * 200 runs timed out at 5s under the full suite).
+ */
+const TUTORIAL_RUNS = [...Array.from({ length: 50 }, (_, i) => i + 1), 98];
+interface TutorialFloorRun { run: number; tiles: Tile[][]; spawn: GridPoint; stairs: GridPoint; plan: TutorialFloorPlan }
+function tutorialFloorRuns(): TutorialFloorRun[] {
+    return TUTORIAL_RUNS.map(run => {
         const seed = floorSeedFrom(run, 1);
         const { tiles, spawn, stairs } = floor(seed);
         return { run, tiles, spawn, stairs, plan: planTutorialFloor(tiles, spawn, stairs, seed, TUTORIAL_FLOOR) };
@@ -251,43 +258,49 @@ describe('tutorial floor post-pass', () => {
         expect(plan.items.map(item => item.pos)).toEqual([{ x: 2, y: 1 }, { x: 3, y: 1 }, { x: 4, y: 1 }]);
     });
 
-    it(`puts every authored item on a reachable, free, walkable tile for ${TUTORIAL_RUNS} run seeds`, () => {
-        for (const { run, tiles, spawn, stairs, plan } of tutorialFloors()) {
-            const taken = new Set([spawn, stairs, ...allySpawnTiles(tiles, spawn), ...plan.enemies.map(e => e.pos)]
-                .map(pos => `${pos.x},${pos.y}`));
-            for (const { pos, itemId } of plan.items) {
-                const at = `run ${run}: ${itemId} at ${pos.x},${pos.y}`;
-                expect(tiles[pos.x][pos.y].terrain_flags.terrain_type, at).toBe(TerrainType.TERRAIN_NORMAL);
-                expect(isReachableOnFoot(tiles, spawn, pos), at).toBe(true);
-                expect(taken.has(`${pos.x},${pos.y}`), at).toBe(false);
-                taken.add(`${pos.x},${pos.y}`);
-            }
-            // An encounter planned on an ally's tile was never spawned at all.
-            for (const { pos, species } of plan.enemies) {
-                expect(allySpawnTiles(tiles, spawn), `run ${run}: ${species}`).not.toContainEqual(pos);
-            }
-        }
-    });
+    describe('across run seeds', () => {
+        // Generated once for both sweeps, outside either case's clock.
+        let runs: TutorialFloorRun[];
+        beforeAll(() => { runs = tutorialFloorRuns(); });
 
-    it(`picks up every authored item when the leader steps onto it, for ${TUTORIAL_RUNS} run seeds`, () => {
-        const leader = { isPlayer: true, speciesName: 'Charmander', stats: { hp: 20 } } as DungeonEntity;
-        const context = { addMessage: () => undefined } as unknown as TurnEngineContext;
-        for (const { run, tiles, plan } of tutorialFloors()) {
-            // The scene's order (applyTutorialFloor): generated state, no
-            // generated loot, then the recipe.
-            const state = new DungeonStateManager();
-            state.processGenerationResult(tiles);
-            state.clearFloorItems();
-            for (const { pos, itemId } of plan.items) state.setItemAt(pos.x, pos.y, itemId);
-            const bag: string[] = [];
-            const store = { addToInventory: (itemKey: string) => bag.push(itemKey) > 0, setOnShopCarpet: () => undefined };
-            const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
-            for (const { pos, itemId } of plan.items) {
-                expect(handler.checkTile(leader, pos, context), `run ${run}: ${itemId}`).toEqual({ type: 'item', itemKey: itemId });
+        it(`puts every authored item on a reachable, free, walkable tile for ${TUTORIAL_RUNS.length} run seeds`, () => {
+            for (const { run, tiles, spawn, stairs, plan } of runs) {
+                const taken = new Set([spawn, stairs, ...allySpawnTiles(tiles, spawn), ...plan.enemies.map(e => e.pos)]
+                    .map(pos => `${pos.x},${pos.y}`));
+                for (const { pos, itemId } of plan.items) {
+                    const at = `run ${run}: ${itemId} at ${pos.x},${pos.y}`;
+                    expect(tiles[pos.x][pos.y].terrain_flags.terrain_type, at).toBe(TerrainType.TERRAIN_NORMAL);
+                    expect(isReachableOnFoot(tiles, spawn, pos), at).toBe(true);
+                    expect(taken.has(`${pos.x},${pos.y}`), at).toBe(false);
+                    taken.add(`${pos.x},${pos.y}`);
+                }
+                // An encounter planned on an ally's tile was never spawned at all.
+                for (const { pos, species } of plan.enemies) {
+                    expect(allySpawnTiles(tiles, spawn), `run ${run}: ${species}`).not.toContainEqual(pos);
+                }
             }
-            expect(bag, `run ${run}`).toEqual([...TUTORIAL_FLOOR.items]);
-            expect(state.getItemLocations(), `run ${run}`).toEqual([]);
-        }
+        });
+
+        it(`picks up every authored item when the leader steps onto it, for ${TUTORIAL_RUNS.length} run seeds`, () => {
+            const leader = { isPlayer: true, speciesName: 'Charmander', stats: { hp: 20 } } as DungeonEntity;
+            const context = { addMessage: () => undefined } as unknown as TurnEngineContext;
+            for (const { run, tiles, plan } of runs) {
+                // The scene's order (applyTutorialFloor): generated state, no
+                // generated loot, then the recipe.
+                const state = new DungeonStateManager();
+                state.processGenerationResult(tiles);
+                state.clearFloorItems();
+                for (const { pos, itemId } of plan.items) state.setItemAt(pos.x, pos.y, itemId);
+                const bag: string[] = [];
+                const store = { addToInventory: (itemKey: string) => bag.push(itemKey) > 0, setOnShopCarpet: () => undefined };
+                const handler = new TileInteractionHandler(state, store as unknown as DungeonTurnStore);
+                for (const { pos, itemId } of plan.items) {
+                    expect(handler.checkTile(leader, pos, context), `run ${run}: ${itemId}`).toEqual({ type: 'item', itemKey: itemId });
+                }
+                expect(bag, `run ${run}`).toEqual([...TUTORIAL_FLOOR.items]);
+                expect(state.getItemLocations(), `run ${run}`).toEqual([]);
+            }
+        });
     });
 
     it('disables incidental spawns, secondary terrain and hidden stairs without changing generator defaults', () => {
