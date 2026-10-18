@@ -6,7 +6,9 @@ import { SaveService } from '../../services/save/save.service';
 import { DatabaseService } from '../../services/database/database.service';
 import { fakeDatabaseService } from '../../services/database/database.testing';
 import { TutorialMemoryRoom } from './tutorial-memory-room';
-import { buildMemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
+import { buildMemoryRoom, type MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
+import { DungeonConfig, tileToWorld } from '../../../shared/config/dungeon.config';
+import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { of, Subject } from 'rxjs';
 import { AppEvents } from '../../../shared/events';
 import { SimpleDungeonRenderer } from '../../../shared/lib/dungeon/dungeon-renderer/simple-dungeon-renderer';
@@ -433,7 +435,7 @@ describe('DungeonScene scripted tutorial floor', () => {
             buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }), hero: (key: string) => ({ key }), as: () => (key: string) => ({ key }) }),
             saveService: { setStoryFlag },
             dungeonRenderer: { destroy: vi.fn() },
-            player: { currentGridPosition: buildMemoryRoom(42).approachAt, destroy: vi.fn() },
+            player: { currentGridPosition: buildMemoryRoom(42).approachAt, destroy: vi.fn(), face: vi.fn() },
         });
         (scene as unknown as { dialogService: { open: ReturnType<typeof vi.fn> } }).dialogService.open.mockReturnValue({ closed, close });
         await call(scene, 'armTutorialMemoryRoom');
@@ -745,5 +747,117 @@ describe('tutorial found-child queued ownership', () => {
         expect(scene.tutorialState().childFound).toBe(false);
         expect(scene['returnToHub']).not.toHaveBeenCalled();
         TestBed.resetTestingModule();
+    });
+});
+
+/**
+ * The memory room's picture (operator screenshot, tutorial floor 2 at
+ * 1280×720, 2026-10-17): the camera followed a leader standing against the
+ * west wall, so the left ~520 px were void, and Pikachu stood on the tile
+ * below Charmander, its head over Charmander's feet. Driven down the real
+ * stairs path onto Phaser's own `Camera`, which does the clamping.
+ */
+describe('tutorial memory room framing and formation', () => {
+    const require = createRequire(join(process.cwd(), 'package.json'));
+    const native = (path: string) => require(join(dirname(require.resolve('phaser/package.json')), 'src', path));
+    /** Phaser's own `Camera.js`. Loading it probes canvas support, the one jsdom gap supplied here. */
+    function loadCamera(): typeof Phaser.Cameras.Scene2D.Camera {
+        const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            fillRect() {}, putImageData() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+        } as unknown as CanvasRenderingContext2D);
+        try { return native('cameras/2d/Camera.js'); }
+        finally { canvas.mockRestore(); }
+    }
+    const side = DungeonConfig.TILE.TILE_SIZE;
+
+    /** Floor 1, its stairs, and the memory room, seen by a `width`×`height` camera. */
+    async function enterMemoryRoom(width: number, height: number) {
+        const { scene } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const camera = new (loadCamera())(0, 0, width, height);
+        camera.setZoom(BALANCE.dungeonZoom.base);
+        const face = vi.fn();
+        const partner = { id: 'pikachu', species: 'Pikachu', dexNo: 25, level: 5, xp: 0, partySlot: 1, moves: [] };
+        let floor = 1;
+        const owned = scene as unknown as { entityGrid: EntityGrid; playerAdapter: { position: GridPosition } };
+        Object.assign(scene, {
+            cameras: { main: camera },
+            currentMapName: 'DeepDuskForest1',
+            fadeToBlack: async () => undefined,
+            persistLeader: async () => undefined, crashReports: { reportRejection: () => vi.fn() },
+            floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(),
+            resolveMpSpawn: (x: number, y: number) => ({ x, y }),
+            spawnLeader: (x: number, y: number) => Object.assign(scene, {
+                player: { sprite: { x: tileToWorld(x), y: tileToWorld(y) }, currentGridPosition: { x, y }, face },
+            }),
+            cutsceneStage: { ensureLoaded: async () => undefined, spawn: async () => null },
+            session: { updateLocalStatus: vi.fn(), isActive: () => false, peers: () => [] },
+            saveService: { getParty: async () => [partner] },
+            firstClearCap: null, allyRoster: new Map(), allyCarry: new Map(),
+            // The leader in the grid, then the party, as the real one does.
+            initTurnSystem: async (x: number, y: number) => {
+                const leader = { id: 'player', position: { x, y }, isPlayer: true };
+                owned.entityGrid = new EntityGrid();
+                owned.entityGrid.add(leader as never);
+                owned.playerAdapter = leader;
+                await call(scene, 'spawnPartyAllies', true);
+            },
+            spawnAllyEntity: async (entry: { id: string }, position: GridPosition) =>
+                owned.entityGrid.add({ id: entry.id, position: { ...position }, isAlly: true } as never),
+            revealFloor: async () => true, playArrivalColumns: vi.fn(),
+        });
+        Object.assign((scene as unknown as { dungeonTurnStore: object }).dungeonTurnStore, {
+            floorNumber: () => floor, advanceFloor: () => floor++, resetForNewFloor: vi.fn(),
+        });
+        Object.assign((scene as unknown as { run: object }).run, { dojoBout: () => null, partyRun: () => false });
+
+        await call(scene, 'performFloorAdvance');
+        expect(scene.tutorialState().floor).toBe(2);
+        const layout = (scene as unknown as { tutorialMemoryLayout: MemoryRoom }).tutorialMemoryLayout;
+        const room = { width: layout.width * side, height: layout.height * side };
+        camera.preRender();
+        return { scene, camera, layout, room, face, grid: owned.entityGrid, leader: owned.playerAdapter.position };
+    }
+
+    // The camera is the game's 1920×1080 design canvas on a desktop (what
+    // the operator's 1280×720 window showed), and a portrait phone's.
+    it.each([[1920, 1080], [720, 1280]])('frames the room at %s×%s with the leader in view', async (width, height) => {
+        const { camera, room, leader } = await enterMemoryRoom(width, height);
+        const view = camera.worldView;
+        // The camera's centre is inside the room…
+        expect(camera.midPoint.x).toBeGreaterThan(0);
+        expect(camera.midPoint.x).toBeLessThan(room.width);
+        expect(camera.midPoint.y).toBeGreaterThan(0);
+        expect(camera.midPoint.y).toBeLessThan(room.height);
+        for (const [start, size, roomSize] of [[view.x, view.width, room.width], [view.y, view.height, room.height]]) {
+            if (size >= roomSize) {
+                // …centred where the room is the smaller of the two…
+                expect(start + size / 2).toBeCloseTo(roomSize / 2, 0);
+            } else {
+                // …and filling the view, never showing past a wall, where not.
+                expect(start).toBeGreaterThanOrEqual(0);
+                expect(start + size).toBeLessThanOrEqual(roomSize);
+            }
+        }
+        expect(view.contains(tileToWorld(leader.x), tileToWorld(leader.y))).toBe(true);
+    });
+
+    it('stands the partner on its own tile, one behind the leader, facing the child', async () => {
+        const { grid, layout, leader, face } = await enterMemoryRoom(1920, 1080);
+        const partner = grid.getAllAllies();
+        expect(partner).toHaveLength(1);
+        expect(leader).toEqual(layout.spawn);
+        expect(partner[0].position).not.toEqual(leader);
+        expect(partner[0].position).toEqual({ x: leader.x - 1, y: leader.y });
+        expect(face).toHaveBeenCalledWith('right');
+        expect(layout.childAt.x).toBeGreaterThan(leader.x);
+    });
+
+    it('lifts the bounds once the floor is no detour room', async () => {
+        const { scene, camera } = await enterMemoryRoom(1920, 1080);
+        expect(camera.useBounds).toBe(true);
+        Object.assign(scene, { secretRoom: undefined });
+        call(scene, 'frameDetourRoom');
+        expect(camera.useBounds).toBe(false);
     });
 });
