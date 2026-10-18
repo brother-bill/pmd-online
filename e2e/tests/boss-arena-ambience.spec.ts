@@ -24,9 +24,13 @@ interface ArenaApi {
     getStoryRecord(): Promise<{ choices: Record<string, string> } | null>;
 }
 
-// Three boss-floor entries, in this order: the missing-art case, one arena's
-// painting, one ambience's motion (which also carries the Moltres choice, so
-// Mt. Blaze's genuine floor is entered once for both). What the arenas used to
+// Two boss-floor entries, in this order: the missing-art case, then one
+// arena's painting and its ambience's motion, which also carries the Moltres
+// choice, so Mt. Blaze's genuine floor is entered once for all three. The
+// painting was Mt. Thunder's own entry until 2026-10-18 (78s of CI run
+// 39088928612, the suite's slowest test after the cold open, for a second
+// read of the same boss route); which arena shows it is the unit tables'
+// business, as below. What the arenas used to
 // prove here is engine-side and lives in unit tables: each arena's
 // presentation, crop and object depth, and where its leader stands and draws,
 // in boss-arena-backdrop.spec.ts (the crop is the fixed room's cover crop of
@@ -34,8 +38,6 @@ interface ArenaApi {
 // being a fresh owner in core/scenes/dungeon/boss-arena-ambience.spec.ts; each
 // arena's ambience effect in zone-ambience-real-zones.spec.ts, from the
 // shipped sidecar. Resuming an expedition is expedition-board.spec.ts.
-const thunder = { dungeon: 'mt-thunder', slug: 'mt-thunder' } as const;
-
 test.describe.configure({ mode: 'serial' });
 
 // These scenarios share a page. Release the live run between cases so its
@@ -150,6 +152,20 @@ async function advanceBossIntro(page: Page, { reply = null }: { reply?: string |
                 if (!initial.choiceOwned) continue;
                 input = await captured.getProperty('choice');
             } else {
+                // The product's first press finishes the crawl (25ms a
+                // character on the wall clock: seconds a line, a whole intro
+                // of them); the press below then advances, as
+                // `advanceReadyLine` reads every other story. A crawl that
+                // finished first takes this press as the advance instead,
+                // which the poll sees as a changed line.
+                if (!initial.ready && initial.buttonOwned) {
+                    const finish = await captured.getProperty('button');
+                    try {
+                        await finish.asElement()?.press('Enter');
+                    } catch (error) {
+                        if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message))) throw error;
+                    } finally { await finish.dispose(); }
+                }
                 await expect.poll(async () => {
                     const current = await state();
                     return current.changed || current.choiceAppeared || current.ready;
@@ -226,24 +242,11 @@ test('missing native boss art leaves the real boss floor playable with its tile 
     } finally { await page.unroute(pattern, abortPainting); }
 });
 
-test('mt-thunder: renders its native painting through the genuine boss route', async ({ game }, testInfo) => {
-    await game.skipWithoutAssets();
-    const page = game.page;
-    await enterBossFloor(page, thunder.dungeon, 3216);
-    await advanceBossIntro(page);
-    await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
-    const rendered = await observation(page);
-    expect(rendered).toMatchObject({ state: 'ready', slug: thunder.slug });
-    expect(rendered?.presentation).not.toBeNull();
-    expect(rendered?.objects[0]).toMatchObject({ visible: true });
-    expect(rendered?.actors).toHaveLength(1);
-    await testInfo.attach(`${thunder.slug}-boss-room`, { body: await page.screenshot(), contentType: 'image/png' });
-});
-
 // Both sides' records, challenges and outros are moltres-encounter.spec.ts;
 // the browser proves one real reply reaches the save and the real fight, on
-// the same entry that then measures the arena's ambience.
-test('mt-blaze: siding with Moltres spawns the boss; authored ambience is visible, moves and obeys live reduced-motion changes', async ({ game }) => {
+// the same entry that then shows the arena's native painting and measures its
+// ambience.
+test('mt-blaze: siding with Moltres spawns the boss; the native painting renders, and authored ambience is visible, moves and obeys live reduced-motion changes', async ({ game }, testInfo) => {
     const dungeon = 'mt-blaze', effect = 'Heat_Wave.1';
     await game.skipWithoutAssets();
     const page = game.page;
@@ -259,6 +262,12 @@ test('mt-blaze: siding with Moltres spawns the boss; authored ambience is visibl
     })).toEqual({ outcome: 'fight', phase: 'player', bossCount: 1 });
     await expect(page.locator('app-story-text-dialog')).toBeHidden();
     await expect.poll(async () => (await observation(page))?.ambience?.state).toBe('ready');
+    // The native painting, through the genuine boss route.
+    const rendered = await observation(page);
+    expect(rendered).toMatchObject({ state: 'ready', slug: dungeon });
+    expect(rendered?.presentation).not.toBeNull();
+    expect(rendered?.objects[0]).toMatchObject({ visible: true });
+    await testInfo.attach(`${dungeon}-boss-room`, { body: await page.screenshot(), contentType: 'image/png' });
     try {
         // First settle a real reduced layout so the chosen member is visible in
         // both freeze samples, rather than accidentally selecting a clipped pool entry.

@@ -131,13 +131,19 @@ export class FixtureLifecycle<Context, Page, Options> {
      * boot is served as it stands, a page that has served `recycleAfter`
      * tests is marked for `replace`, and any other gets a warm reset. A
      * reset that fails, short of cancellation, is marked for `replace` too.
+     *
+     * `servesFresh: false` is a test that asked for reset options of its
+     * own: the boot reset with the worker's, so it is reset again.
      */
-    async prepare(options: Options): Promise<void> {
+    async prepare(options: Options, servesFresh = true): Promise<void> {
         const pair = this.current;
         if (this.due) return;
         if (this.fresh) {
             this.fresh = false;
             this.served = 1;
+            if (servesFresh) return;
+            this.served = 0;
+            await this.warmReset(options);
             return;
         }
         if (this.served >= this.recycleAfter) {

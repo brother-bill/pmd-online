@@ -20,6 +20,14 @@ import EN from '../../public/i18n/en.json';
 import { ACT1_CAMPAIGN } from '@pmd-app/shared/lib/story/campaigns/act1.campaign';
 
 const COPY = EN.story.act1.lugia;
+// This is finale presentation/combat acceptance. Prior beats are declared
+// fixture preconditions, not earned Act1 progression: every Act 1 beat but
+// Lugia's, and the Guild induction's separate Hub charter onboarding, so its
+// Team Log does not hold finale input. The test's warm reset spends them
+// (`resetOptions`); no square rebuild, since the test leaves the square for
+// the gate at once and nothing the launch reads is cached at its create.
+const PRIOR_BEATS = ACT1_CAMPAIGN.beats.filter(beat => beat.id !== 'act1.lugia').map(beat => beat.id);
+test.use({ resetOptions: { beats: [...HUB_ENTRY_BEATS, ...PRIOR_BEATS, 'square.charter'] } });
 const portraitDigests = new Map<string, string>();
 let requestedLine: { text: string; speaker?: { name: string; dex: string; trait?: string } } | null = null;
 interface RosterEntry { id: string; species: string; partySlot: number; level: number; iq?: number }
@@ -178,16 +186,7 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     const timelineErrors: string[] = [];
     try {
     await game.skipWithoutAssets();
-    // This is finale presentation/combat acceptance. Prior beats and a strong
-    // roster are declared fixture preconditions, not earned Act1 progression.
-    const prior = ACT1_CAMPAIGN.beats.filter(beat => beat.id !== 'act1.lugia').map(beat => beat.id);
-    // Guild induction also has a separate Hub charter onboarding scene.
-    // Spend that prior onboarding so its Team Log does not hold finale input;
-    // this is a declared fixture precondition, never earned progression proof.
-    // No square rebuild: the test leaves the square for the gate at once, and
-    // nothing the run launch reads is cached by the square's create (the
-    // roster and partner are written after this reset in any case).
-    await game.reset({ beats: [...HUB_ENTRY_BEATS, ...prior, 'square.charter'] });
+    // A strong roster is a declared precondition too (the beats are the reset's).
     const arranged = await page.evaluate(async () => {
         const api = (window as unknown as { __pmdTestApi: LugiaApi }).__pmdTestApi;
         const partner = await api.recruitPartner('Pikachu');

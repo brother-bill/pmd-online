@@ -7,7 +7,7 @@ import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
 import {
     advanceReadyLine, awaitFloorTwo, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
-    takeRoutedTurn, waitInPage, walkIntoBeachPlea, WalkClock,
+    takeRoutedTurn, waitInPage, enterBeachPlea, WalkClock,
 } from '../helpers/tutorial-story';
 
 
@@ -28,8 +28,13 @@ import {
  */
 test.describe.configure({ mode: 'serial' });
 
-/** Every hub-entry beat but the rescue's own, which only the thank-you records. */
+/**
+ * Every hub-entry beat but the rescue's own, which only the thank-you
+ * records: each test's warm reset (no Partner, so the square does not send
+ * the save on to the plea until one is recruited).
+ */
 const RESCUE_OWED_BEATS = HUB_ENTRY_BEATS.filter(beat => beat !== 'act1.tutorial');
+test.use({ resetOptions: { beats: RESCUE_OWED_BEATS } });
 
 /** Whether the rescue is recorded: the family has thanked the team and walked off. */
 const rescueRecorded = (page: Page) => page.evaluate(async () =>
@@ -40,13 +45,12 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
     const page = game.page;
     const journalRead = { value: false };
-    // Reset has no Partner, so the plea stays due until we return with one.
-    await game.reset({ beats: RESCUE_OWED_BEATS });
+    // The reset has no Partner, so the plea stays due until we return with one.
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
     const dialog = page.locator('app-story-text-dialog');
     // The square sends this save on to the beach, where the plea is asked;
     // "Let's go" runs the team off the beach straight onto the first floor.
-    const go = await walkIntoBeachPlea(page);
+    const go = await enterBeachPlea(page);
     await go.click();
     await waitForFloor(page, false);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
@@ -145,7 +149,6 @@ test('at home the family thanks the team and pays the reward, then the Partner w
     // Partner, the child found, and the tent granted on the Partner's ground.
     // The square already played its entry, so nothing sends the team on
     // until the road does.
-    await game.reset({ beats: RESCUE_OWED_BEATS });
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
         await api.recruitPartner('Pikachu');

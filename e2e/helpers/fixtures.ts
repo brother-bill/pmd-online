@@ -297,7 +297,19 @@ async function onFreshSave(page: Page, body: (page: Page) => Promise<void>): Pro
  * `warmGame` runs first and never boots; when its reset finds a recycle due,
  * or fails short of cancellation, it leaves the boot to `game`.
  */
-export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { workerGame: WorkerGame }>({
+export const test = base.extend<
+    { game: GameFixture; warmGame: WorkerGame; resetOptions: ResetOptions | undefined },
+    { workerGame: WorkerGame }
+>({
+    /**
+     * The reset this test starts from, when it is not the default one:
+     * `test.use({ resetOptions: { beats, starter, rebuild } })` in the file
+     * or a `describe`. The warm reset every test gets then IS that reset.
+     * A test that called `game.reset(...)` first thing paid for two resets,
+     * the default and its own, ~8s each on a CI runner (2026-10-18).
+     */
+    resetOptions: [undefined, { option: true }],
+
     workerGame: [
         async ({ browser }, use) => {
             let game: WorkerGame | undefined;
@@ -389,7 +401,7 @@ export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { w
         { scope: 'worker', timeout: BOOT_TIMEOUT_MS },
     ],
 
-    warmGame: async ({ workerGame }, use, testInfo) => {
+    warmGame: async ({ workerGame, resetOptions }, use, testInfo) => {
         workerGame.testInfo = testInfo;
         workerGame.warmStartedAt = Date.now();
         try {
@@ -400,7 +412,7 @@ export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { w
             if (size?.width !== DEFAULT_VIEWPORT.width || size?.height !== DEFAULT_VIEWPORT.height) {
                 await workerGame.page.setViewportSize({ ...DEFAULT_VIEWPORT });
             }
-            await workerGame.lifecycle.prepare({});
+            await workerGame.lifecycle.prepare(resetOptions ?? {}, resetOptions === undefined);
             await use(workerGame);
         } finally {
             workerGame.testInfo = undefined;
@@ -408,9 +420,9 @@ export const test = base.extend<{ game: GameFixture; warmGame: WorkerGame }, { w
     },
 
     game: [
-        async ({ warmGame }, use, testInfo) => {
+        async ({ warmGame, resetOptions }, use, testInfo) => {
             const started = performance.now();
-            const replaced = await warmGame.lifecycle.replace({});
+            const replaced = await warmGame.lifecycle.replace(resetOptions ?? {});
             // A boot on a fixture's own clock is not in the test's reported
             // duration, so it is written down here, where e2e-timings.json
             // can add it back. A recovery inside `game.reset()` is on the

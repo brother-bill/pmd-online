@@ -26,8 +26,13 @@ import { playerPos, requirePlayerPos, waitForPlayerControl } from '../helpers/wa
  * Two services, and neither is waited out twice. The first is Spinda's
  * TUTORIAL shift, and that is not a shortcut: a fresh save is always offered
  * the tutorial first (both walk-ups are Spinda asking for a hand until it is
- * worked, §5.3), so it is the one path every player takes, and at one
- * minute it is the only service that fits a test. The Solo run's day is
+ * worked, §5.3), so it is the one path every player takes, and it is the
+ * only service that fits a test. It runs SHORTENED here, to
+ * `TUTORIAL_SECONDS` (`__pmdTestApi.restaurantTutorialSeconds`, 2026-10-18):
+ * the same machine on the same clock, but CI run 39088928612 spent 102s on
+ * this test, most of it waiting out the full minute after the one press
+ * that matters. Ten seconds of it are still `service`, so a customer can
+ * come in before last orders. The Solo run's day is
  * four minutes of wall clock (the speed assist only slows it), so it is
  * never served: the pause's *Leave* is what a player presses mid-day, and
  * it leaves through the same `departTo` the door does — the door's own walk
@@ -35,9 +40,10 @@ import { playerPos, requirePlayerPos, waitForPlayerControl } from '../helpers/wa
  *
  * Nothing here moves on a timer: the chef is walked by `mv` intents and
  * judged by the machine's own tick (`chefStopped`); the service is waited
- * for by its phase. `test.slow()` because the shift is sixty seconds of the
- * machine's clock after a three-second countdown, and the machine cannot be
- * hurried: its runner reads `performance.now()`, as the game's does.
+ * for by its phase. `test.slow()` because the shift is still forty seconds
+ * of the machine's clock after a three-second countdown, and the machine
+ * cannot be hurried: its runner reads `performance.now()`, as the game's
+ * does, and on a slow runner it drops time rather than catch up.
  */
 
 interface ChefView {
@@ -54,6 +60,11 @@ interface CafeView {
     chefs: ChefView[];
 }
 
+/**
+ * Spinda's shift for this test: thirty seconds of last orders
+ * (`BALANCE.restaurant.lastOrdersSeconds`) after ten of service.
+ */
+const TUTORIAL_SECONDS = 40;
 /** Machine units per cell (`BALANCE.restaurant.cellUnits`). */
 const U = 256;
 /** The Diner's apple crate: row 1, column 1 (`blueprints/diner.json`, the tutorial's menu). */
@@ -126,7 +137,7 @@ async function click(button: Locator): Promise<void> {
 test.describe.configure({ mode: 'serial' });
 test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
     test('walk in, work the shift with a real E at a crate, then Solo, the pause, and Leave onto the grounds', async ({ game }) => {
-        test.slow(); // A one-minute service on the machine's real clock — see the header.
+        test.slow(); // A forty-second service on the machine's real clock — see the header.
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
 
@@ -152,12 +163,17 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         await expect(title).toBeHidden();
 
         // ── Spinda's shift ──
+        expect(await page.evaluate(
+            (seconds: number) => (window as any).__pmdTestApi.restaurantTutorialSeconds(seconds),
+            TUTORIAL_SECONDS,
+        )).toBe(true);
         await page.evaluate(() => {
             void (window as any).__pmdTestApi.openDistrictStation('chef-table');
         });
         await readStory(page);
         await click(page.getByRole('button', { name: "Let's cook" }));
-        await expect.poll(async () => (await cafe(page))?.phase, { timeout: 30_000 }).toBe('service');
+        // The doors are open: serving, or already on last orders on a slow box.
+        await expect.poll(async () => (await cafe(page))?.phase, { timeout: 30_000 }).toMatch(/^(service|lastOrders)$/);
 
         // To the apple crate: left along the chef floor to the wall, then up
         // against the crate row — which leaves the chef FACING the crate.

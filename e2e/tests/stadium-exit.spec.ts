@@ -74,7 +74,25 @@ async function intoClubAtDoor(page: Page): Promise<void> {
     await waitForScene(page, 'ClubScene');
     await requirePlayerPos(page, 'the club floor');
     await waitForPlayerControl(page, 30_000);
-    await walkTo(page, CLUB_DOORWAY, "the club's doorway");
+    await standAtClubDoorway(page);
+}
+
+/**
+ * On the club's doorway, by `placeWalker` rather than a walk. The club's
+ * spawn is (700,930), ~490px from the door, and the test used to walk it
+ * twice: about 16s each at a CI runner's 30px/s, for a route that is not
+ * this spec's subject (the held press through the exit is). Placed, then a
+ * frame for the feet box and the door's prompt to follow the body.
+ */
+async function standAtClubDoorway(page: Page): Promise<void> {
+    expect(await page.evaluate(
+        (at: { x: number; y: number }) => (window as any).__pmdTestApi.placeWalker(at.x, at.y),
+        CLUB_DOORWAY,
+    )).toBe(true);
+    await nextFrame(page);
+    await nextFrame(page);
+    const at = await requirePlayerPos(page, "the club's doorway");
+    expect(Math.hypot(at.x - CLUB_DOORWAY.x, at.y - CLUB_DOORWAY.y), `stood at (${at.x},${at.y})`).toBeLessThan(8);
 }
 
 /**
@@ -174,7 +192,7 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
         await expectOutsideTheStadium(page, 'E held');
         // …and the door still works: back into range, one fresh press.
         await reenterByE(page);
-        await walkTo(page, CLUB_DOORWAY, "the club's doorway");
+        await standAtClubDoorway(page);
 
         // ── the touch deck's X, held through the exit ──
         const cdp = await page.context().newCDPSession(page);

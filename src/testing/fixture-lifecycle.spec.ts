@@ -51,6 +51,19 @@ describe('worker fixture ownership', () => {
         await h.run;
     });
 
+    it("resets a fresh boot again for a test with reset options of its own, and counts it once", async () => {
+        const h = harness();
+        await h.ready.promise;
+        await h.lifecycle.prepare('own', false);
+        expect(await h.lifecycle.replace('own')).toBeUndefined();
+        expect(h.calls).toEqual(['create', 'page:1', 'boot:page1:initial', 'reset:page1:own']);
+        // Still one boot's worth of tests: eleven more before the recycle.
+        for (let i = 0; i < 11; i++) expect(await h.serve('warm')).toBeUndefined();
+        expect(await h.serve('recycle')).toBe('recycle');
+        h.finish.resolve();
+        await h.run;
+    });
+
     it('recycles after twelve served tests, in replace and never in prepare', async () => {
         const h = harness();
         await h.started();

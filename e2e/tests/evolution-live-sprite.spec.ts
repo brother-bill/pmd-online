@@ -2,9 +2,10 @@ import { test, expect } from '../helpers/fixtures';
 
 // Exercise the real save event and mounted Phaser walker without reloading or
 // closing a dialog. Unit tests cover stat formulas and remote peer delivery.
+test.use({ resetOptions: { starter: { nature: 'Docile', species: 'Squirtle' } } });
+
 test('evolution replaces the current walker in the same session', async ({ game }) => {
     await game.skipWithoutAssets();
-    await game.reset({ starter: { nature: 'Docile', species: 'Squirtle' } });
     const { page } = game;
     await expect.poll(() => page.evaluate(() =>
         (window as any).__pmdTestApi.walkerBody()?.pokemonId,

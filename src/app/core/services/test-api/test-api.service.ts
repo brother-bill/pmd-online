@@ -1110,6 +1110,25 @@ export class TestApiService {
             },
 
             /**
+             * Stand the live scene's walker on a world point without walking
+             * there: `Body.reset`, as `DistrictScene.standOnDebugSpawn` does,
+             * so the velocity goes too and the feet box follows next frame.
+             * For a spec whose subject starts at a point (the club's doorway,
+             * `stadium-exit`) rather than the walk to it; a route that has to
+             * be walkable is `src/testing/station-reach.ts`'s to prove. False
+             * with no walker body.
+             */
+            placeWalker: (x: number, y: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    player?: { sprite?: { body?: { reset?: (x: number, y: number) => void } | null } };
+                };
+                const body = scene?.player?.sprite?.body;
+                if (!body?.reset) return false;
+                body.reset(x, y);
+                return true;
+            },
+
+            /**
              * The walker's sprite, its FRAME and its Arcade body, together.
              *
              * The three numbers that disagreed in the Articuno/Kecleon bug
@@ -1655,6 +1674,23 @@ export class TestApiService {
                     tutorialState?: () => unknown;
                 };
                 return scene?.tutorialState?.() ?? null;
+            },
+            /**
+             * Enter the live scene again, from the save as it is now
+             * (`BaseScene.rebuildDebugScene`, the rebuild `resetGame` does
+             * when the leader changed). For a spec that wrote the save AFTER
+             * its reset and wants the scene's entry to read it: a square
+             * re-entered with a Partner and the plea owed sends the save on
+             * to the beach, as it does on any entry (`beachOwed`). False with
+             * no scene to rebuild.
+             */
+            reenterScene: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    rebuildDebugScene?: () => Promise<void>;
+                } | undefined;
+                if (!scene?.rebuildDebugScene) return false;
+                await scene.rebuildDebugScene();
+                return true;
             },
             /**
              * The save a found child leaves behind, without the floor: the
@@ -2410,6 +2446,19 @@ export class TestApiService {
                     debugRestaurantHost?: (raw: unknown) => boolean;
                 };
                 return scene?.debugRestaurantHost?.(input) ?? false;
+            },
+
+            /**
+             * Shorten Spinda's tutorial shift for this café visit
+             * (`RestaurantScene.debugTutorialLength`); the machine clamps it to
+             * `BALANCE.restaurant.serviceSecondsFloor`. Call it inside the café,
+             * before the chef's table offers the shift. False elsewhere.
+             */
+            restaurantTutorialSeconds: (seconds: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugTutorialLength?: (seconds: number) => boolean;
+                };
+                return scene?.debugTutorialLength?.(seconds) ?? false;
             },
 
             /**

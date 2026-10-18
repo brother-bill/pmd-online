@@ -392,6 +392,8 @@ export class RestaurantScene extends DistrictScene {
     private serviceKey = '';
     /** The running service is Spinda's tutorial shift. */
     private tutorialShift = false;
+    /** `__pmdTestApi.restaurantTutorialSeconds`: this visit's tutorial length, when a spec shortened it. */
+    private debugTutorialSeconds?: number;
     /** The day already settled (a service key or `runId:day`), so a frozen `ended` settles once. */
     private settledKey?: string;
     /** The run day whose planning checkpoint is saved. */
@@ -478,6 +480,7 @@ export class RestaurantScene extends DistrictScene {
         this.lastMove = 0;
         this.serviceKey = '';
         this.tutorialShift = false;
+        this.debugTutorialSeconds = undefined;
         this.settledKey = undefined;
         this.checkpointKey = undefined;
         this.leaveAtPlanning = false;
@@ -1081,10 +1084,9 @@ export class RestaurantScene extends DistrictScene {
         this.dialogBusy = false;
         if (!yes || !this.scene.isActive()) return true;
         const quick = this.quickStartSetup();
-        await this.startService(
-            tutorialSetup(quick.chefs[0], quick.seed, quick.species ?? []),
-            { tutorial: true },
-        );
+        const setup = tutorialSetup(quick.chefs[0], quick.seed, quick.species ?? []);
+        if (this.debugTutorialSeconds !== undefined) setup.serviceSeconds = this.debugTutorialSeconds;
+        await this.startService(setup, { tutorial: true });
         return true;
     }
 
@@ -1946,6 +1948,19 @@ export class RestaurantScene extends DistrictScene {
      * (`KitchenAutopilot`; doc 45 §8.3's probe). Every client of a party
      * must turn it on before the doors open, so their crews start alike.
      */
+    /**
+     * `__pmdTestApi.restaurantTutorialSeconds(s)`: Spinda's shift lasts `s`
+     * seconds this visit instead of `BALANCE.restaurant.tutorial.seconds`.
+     * The machine still clamps it to `serviceSecondsFloor`, so it is the
+     * same service on the same clock, only shorter: the café's e2e waits
+     * the shift out on the real clock and needs no full minute of it.
+     */
+    debugTutorialLength(seconds: number): boolean {
+        if (!Number.isFinite(seconds) || seconds <= 0) return false;
+        this.debugTutorialSeconds = Math.round(seconds);
+        return true;
+    }
+
     debugRestaurantBot(on: boolean): boolean {
         this.autopilot = on;
         this.detachAutopilot?.();

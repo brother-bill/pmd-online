@@ -2,7 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import { HUB_ENTRY_BEATS, openApp, waitForFloor } from '../helpers/boot';
 import {
     awaitFloorTwo, clickInPage, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
-    takeRoutedTurn, waitInPage, walkIntoBeachPlea, walkOntoPickup, WalkClock,
+    takeRoutedTurn, waitInPage, enterBeachPlea, walkOntoPickup, WalkClock,
 } from '../helpers/tutorial-story';
 import { nextFrame, waitForPlayerControl } from '../helpers/walk';
 import { collapseStacks } from '../../src/app/shared/lib/items/item-stacking';
@@ -94,234 +94,239 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
 });
 
 /**
- * Arrangement is the existing plea-stage save (the cold open spent, the plea
- * owed: the square sends it to the beach), not an earned outcome. From
- * Let's go onward, every pickup is a real keyboard turn. No enemies/items,
- * money, XP, found-child, home or payment receipt are injected.
+ * The two floor tests start from the plea-stage save: every hub-entry beat
+ * but the rescue's, and no Partner yet. It is their warm reset
+ * (`resetOptions`), not a second reset of their own.
  */
-test('solo tutorial skip retains its real picked-up haul and live progression without the quest reward', async ({ game }, testInfo) => {
-    await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
-    const page = game.page;
-    await game.reset({ beats: HUB_ENTRY_BEATS.filter(beat =>
-        !['act1.tutorial', 'home.arrival', 'square.plot'].includes(String(beat))) });
-    await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
-    const before = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
-    });
-    const story = page.locator('app-story-text-dialog');
-    // The square sends this save on to the beach for the plea.
-    const go = await walkIntoBeachPlea(page);
-    await go.click();
-    await waitForFloor(page, false);
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
-    // Decline optional Journal reading here; the original rescue case retains
-    // its actual chapter/focus/route acceptance unchanged.
-    const declineJournal = { value: true };
-    await readStory(page, declineJournal);
-    const initial = await page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const target = api.tutorialState().plan.items[0];
-        const pile = api.floorItems().items.find((item: { x: number; y: number; itemKey: string }) =>
-            item.x === target.pos.x && item.y === target.pos.y && item.itemKey === target.itemId);
-        return { target, pile, stacks: api.runBagStacks(), party: api.partyState() };
-    });
-    expect(initial.party.peers).toBe(0);
-    expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
-    await walkOntoPickup(page, declineJournal, initial.target.pos);
-    await readStory(page, declineJournal);
-    const live = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        return { state: api.dungeonState(), stacks: api.runBagStacks(), money: api.shopState().runMoney,
-            roster: await api.getRoster(), flags: await api.getStoryFlags(), items: api.floorItems(),
-            tutorial: api.tutorialState() };
-    });
-    expect(live.tutorial.floor).toBe(1);
-    expect(live.state.endReason).toBeNull();
-    expect(live.items.items.some((item: { x: number; y: number }) =>
-        item.x === initial.target.pos.x && item.y === initial.target.pos.y)).toBe(false);
-    const earned = collapseStacks(live.stacks);
-    const initialHaul = collapseStacks(initial.stacks);
-    const qty = (rows: { itemId: string; qty: number }[], id: string) => rows.find(row => row.itemId === id)?.qty ?? 0;
-    expect(qty(earned, initial.target.itemId)).toBe(qty(initialHaul, initial.target.itemId) + initial.pile.count);
-    expect(live.flags['tutorial-child-found']).not.toBe(true);
-    expect(live.flags['tutorial-reward-paid']).not.toBe(true);
-    const leader = live.roster.find((entry: { partySlot?: number }) => entry.partySlot === 0);
-    expect(leader, 'actual saved leader maps the live progression to its durable roster id').toBeTruthy();
-    const expectedLeader = { id: leader.id, level: bankedLevel(live.state.player.stats),
-        xp: live.state.player.stats.xp ?? 0, moves: live.state.player.moves };
-    // This authored floor has item_density0, no shop and no money recipe.
-    // Capture actual ordinary money (normally0); do not fabricate a positive
-    // earning claim. Nonzero money/replay has real RxDB core coverage.
-    await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
-    await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
-    const warning = page.getByRole('alertdialog');
-    await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
-    await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
-    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-    await readUntilBeat(page, 'home.arrival');
-    await waitForPlayerControl(page); await expect(story).toBeHidden();
-    const after = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents(),
-            roster: await api.getRoster(), flags: await api.getStoryFlags() };
-    });
-    expect(after.profile.money).toBe(before.profile.money + live.money);
-    expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
-    const allItems = [...after.bag, ...after.storage];
-    const oldItems = [...before.bag, ...before.storage];
-    // Tutorial entry MOVES the saved bag into initialHaul. Count only its
-    // real net change, so carried supplies are neither duplicated nor lost.
-    for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId))) {
-        const total = (rows: { itemId: string; qty: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
-        expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned) - total(initialHaul));
-        const sticky = (rows: { itemId: string; stickyQty?: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + (row.stickyQty ?? 0), 0);
-        expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned) - sticky(initialHaul));
-    }
-    expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(expectedLeader);
-    expect(after.flags['tutorial-skipped']).toBe(true);
-    expect(after.flags['tutorial-skip-home-pending']).toBe(false);
-    expect(after.flags['tutorial-child-found']).not.toBe(true);
-    expect(after.flags['tutorial-reward-paid']).not.toBe(true);
-    await testInfo.attach('earned-tutorial-skip-after', { body: JSON.stringify(after), contentType: 'application/json' });
-});
+test.describe('from the plea-stage save', () => {
+    test.use({ resetOptions: { beats: HUB_ENTRY_BEATS.filter(beat => beat !== 'act1.tutorial') } });
 
-
-/**
- * Stage-only arrangement matches floor one. The floor transition, pickup and
- * any combat are earned by keyboard input. Skip BEFORE the memory approach.
- * This case retains the authored 90s budget.
- */
-test('second-floor tutorial skip retains the real haul and progression before finding the child', async ({ game }, testInfo) => {
-    await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
-    const page = game.page;
-    await game.reset({ beats: HUB_ENTRY_BEATS.filter(beat =>
-        !['act1.tutorial', 'home.arrival', 'square.plot'].includes(String(beat))) });
-    await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
-    const before = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
-    });
-    const story = page.locator('app-story-text-dialog');
-    // The square sends this save on to the beach for the plea.
-    const go = await walkIntoBeachPlea(page);
-    await go.click();
-    await waitForFloor(page, false);
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
-    // Decline optional Journal reading here; the original rescue case retains
-    // its actual chapter/focus/route acceptance unchanged.
-    const declineJournal = { value: true };
-    await readStory(page, declineJournal);
-    const initial = await page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const target = api.tutorialState().plan.items[0];
-        const pile = api.floorItems().items.find((item: { x: number; y: number; itemKey: string }) =>
-            item.x === target.pos.x && item.y === target.pos.y && item.itemKey === target.itemId);
-        return { target, pile, stacks: api.runBagStacks(), party: api.partyState() };
-    });
-    expect(initial.party.peers).toBe(0);
-    expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
-    await walkOntoPickup(page, declineJournal, initial.target.pos);
-    const pickedUp = await page.evaluate(target => {
-        const api = (window as any).__pmdTestApi;
-        return { floor: api.tutorialState()?.floor, stacks: api.runBagStacks(),
-            remains: api.floorItems().items.some((item: { x: number; y: number }) =>
-                item.x === target.x && item.y === target.y) };
-    }, initial.target.pos);
-    expect(pickedUp.floor).toBe(1);
-    expect(pickedUp.remains).toBe(false);
-    const pickedStack = collapseStacks(pickedUp.stacks).find(row => row.itemId === initial.target.itemId);
-    const carriedStack = collapseStacks(initial.stacks).find(row => row.itemId === initial.target.itemId);
-    expect(pickedStack?.qty ?? 0).toBe((carriedStack?.qty ?? 0) + initial.pile.count);
-    // Keep real wildlife. Avoid its current tiles where possible; at a
-    // chokepoint, a blocked direction only faces the enemy, so Space must
-    // spend the actual attack turn. Recompute after each genuine round.
-    // `stairsTaken` before and after the story read: a step that reached the
-    // stairs is a floor being left, and routing from ON them is no route.
-    let droppedStairSteps = 0;
-    const stairsWalk = new WalkClock(page, 'the walk to the floor-one stairs');
-    for (let turn = 0; turn < 200; turn++) {
-        await stairsWalk.check();
-        if (await stairsTaken(page)) break;
-        await readStory(page, declineJournal);
-        if (await stairsTaken(page)) break;
-        const step = await routeStep(page, null, false);
-        expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
-        const lastStep = await page.evaluate(() => {
+    /**
+     * Arrangement is the existing plea-stage save (the cold open spent, the plea
+     * owed: the square sends it to the beach), not an earned outcome. From
+     * Let's go onward, every pickup is a real keyboard turn. No enemies/items,
+     * money, XP, found-child, home or payment receipt are injected.
+     */
+    test('solo tutorial skip retains its real picked-up haul and live progression without the quest reward', async ({ game }, testInfo) => {
+        await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
+        const page = game.page;
+        await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
+        const before = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            const pos = api.dungeonState().player.position;
-            const stairs = api.stairs().find((tile: { hidden: boolean }) => !tile.hidden);
-            return Math.abs(pos.x - stairs.x) + Math.abs(pos.y - stairs.y) === 1;
+            return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
         });
-        if (lastStep && !step!.attack) {
-            const outcome = await stepOntoStairs(page, step!.key);
-            if (outcome === 'floor') break;
-            if (outcome === 'dropped') {
-                expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
-            } else stairsWalk.turn();
-            // Another turn was spent here, or a tip opened: read it, re-route.
-            continue;
+        const story = page.locator('app-story-text-dialog');
+        // The square sends this save on to the beach for the plea.
+        const go = await enterBeachPlea(page);
+        await go.click();
+        await waitForFloor(page, false);
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
+        // Decline optional Journal reading here; the original rescue case retains
+        // its actual chapter/focus/route acceptance unchanged.
+        const declineJournal = { value: true };
+        await readStory(page, declineJournal);
+        const initial = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            const target = api.tutorialState().plan.items[0];
+            const pile = api.floorItems().items.find((item: { x: number; y: number; itemKey: string }) =>
+                item.x === target.pos.x && item.y === target.pos.y && item.itemKey === target.itemId);
+            return { target, pile, stacks: api.runBagStacks(), party: api.partyState() };
+        });
+        expect(initial.party.peers).toBe(0);
+        expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
+        await walkOntoPickup(page, declineJournal, initial.target.pos);
+        await readStory(page, declineJournal);
+        const live = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            return { state: api.dungeonState(), stacks: api.runBagStacks(), money: api.shopState().runMoney,
+                roster: await api.getRoster(), flags: await api.getStoryFlags(), items: api.floorItems(),
+                tutorial: api.tutorialState() };
+        });
+        expect(live.tutorial.floor).toBe(1);
+        expect(live.state.endReason).toBeNull();
+        expect(live.items.items.some((item: { x: number; y: number }) =>
+            item.x === initial.target.pos.x && item.y === initial.target.pos.y)).toBe(false);
+        const earned = collapseStacks(live.stacks);
+        const initialHaul = collapseStacks(initial.stacks);
+        const qty = (rows: { itemId: string; qty: number }[], id: string) => rows.find(row => row.itemId === id)?.qty ?? 0;
+        expect(qty(earned, initial.target.itemId)).toBe(qty(initialHaul, initial.target.itemId) + initial.pile.count);
+        expect(live.flags['tutorial-child-found']).not.toBe(true);
+        expect(live.flags['tutorial-reward-paid']).not.toBe(true);
+        const leader = live.roster.find((entry: { partySlot?: number }) => entry.partySlot === 0);
+        expect(leader, 'actual saved leader maps the live progression to its durable roster id').toBeTruthy();
+        const expectedLeader = { id: leader.id, level: bankedLevel(live.state.player.stats),
+            xp: live.state.player.stats.xp ?? 0, moves: live.state.player.moves };
+        // This authored floor has item_density0, no shop and no money recipe.
+        // Capture actual ordinary money (normally0); do not fabricate a positive
+        // earning claim. Nonzero money/replay has real RxDB core coverage.
+        await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
+        await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
+        const warning = page.getByRole('alertdialog');
+        await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
+        await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
+        await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
+        await readUntilBeat(page, 'home.arrival');
+        await waitForPlayerControl(page); await expect(story).toBeHidden();
+        const after = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents(),
+                roster: await api.getRoster(), flags: await api.getStoryFlags() };
+        });
+        expect(after.profile.money).toBe(before.profile.money + live.money);
+        expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
+        const allItems = [...after.bag, ...after.storage];
+        const oldItems = [...before.bag, ...before.storage];
+        // Tutorial entry MOVES the saved bag into initialHaul. Count only its
+        // real net change, so carried supplies are neither duplicated nor lost.
+        for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId))) {
+            const total = (rows: { itemId: string; qty: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
+            expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned) - total(initialHaul));
+            const sticky = (rows: { itemId: string; stickyQty?: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + (row.stickyQty ?? 0), 0);
+            expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned) - sticky(initialHaul));
         }
-        await takeRoutedTurn(page, step!, 'the walk to the floor-one stairs');
-        stairsWalk.turn();
-        await nextFrame(page);
-    }
-    await awaitFloorTwo(page);
-    await waitForFloor(page);
-    await readStory(page, declineJournal);
-    // Do NOT take the two rightward approach steps from normal rescue: floor
-    // two is genuinely reached, but the staged child's found scene is not.
-    const live = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        return { state: api.dungeonState(), stacks: api.runBagStacks(), money: api.shopState().runMoney,
-            roster: await api.getRoster(), flags: await api.getStoryFlags(), items: api.floorItems(),
-            tutorial: api.tutorialState() };
+        expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(expectedLeader);
+        expect(after.flags['tutorial-skipped']).toBe(true);
+        expect(after.flags['tutorial-skip-home-pending']).toBe(false);
+        expect(after.flags['tutorial-child-found']).not.toBe(true);
+        expect(after.flags['tutorial-reward-paid']).not.toBe(true);
+        await testInfo.attach('earned-tutorial-skip-after', { body: JSON.stringify(after), contentType: 'application/json' });
     });
-    expect(live.tutorial.floor).toBe(2);
-    expect(live.tutorial.childFound).toBe(false);
-    expect(live.state.endReason).toBeNull();
-    const earned = collapseStacks(live.stacks);
-    const initialHaul = collapseStacks(initial.stacks);
-    expect(live.flags['tutorial-child-found']).not.toBe(true);
-    expect(live.flags['tutorial-reward-paid']).not.toBe(true);
-    const leader = live.roster.find((entry: { partySlot?: number }) => entry.partySlot === 0);
-    expect(leader, 'actual saved leader maps the live progression to its durable roster id').toBeTruthy();
-    const expectedLeader = { id: leader.id, level: bankedLevel(live.state.player.stats),
-        xp: live.state.player.stats.xp ?? 0, moves: live.state.player.moves };
-    // This authored floor has item_density0, no shop and no money recipe.
-    // Capture actual ordinary money (normally0); do not fabricate a positive
-    // earning claim. Nonzero money/replay has real RxDB core coverage.
-    await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
-    await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
-    const warning = page.getByRole('alertdialog');
-    await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
-    await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
-    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
-    await readUntilBeat(page, 'home.arrival');
-    await waitForPlayerControl(page); await expect(story).toBeHidden();
-    const after = await page.evaluate(async () => {
-        const api = (window as any).__pmdTestApi;
-        return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents(),
-            roster: await api.getRoster(), flags: await api.getStoryFlags() };
+
+
+    /**
+     * Stage-only arrangement matches floor one. The floor transition, pickup and
+     * any combat are earned by keyboard input. Skip BEFORE the memory approach.
+     * This case retains the authored 90s budget.
+     */
+    test('second-floor tutorial skip retains the real haul and progression before finding the child', async ({ game }, testInfo) => {
+        await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
+        const page = game.page;
+        await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
+        const before = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
+        });
+        const story = page.locator('app-story-text-dialog');
+        // The square sends this save on to the beach for the plea.
+        const go = await enterBeachPlea(page);
+        await go.click();
+        await waitForFloor(page, false);
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.plan?.items.length)).toBe(3);
+        // Decline optional Journal reading here; the original rescue case retains
+        // its actual chapter/focus/route acceptance unchanged.
+        const declineJournal = { value: true };
+        await readStory(page, declineJournal);
+        const initial = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            const target = api.tutorialState().plan.items[0];
+            const pile = api.floorItems().items.find((item: { x: number; y: number; itemKey: string }) =>
+                item.x === target.pos.x && item.y === target.pos.y && item.itemKey === target.itemId);
+            return { target, pile, stacks: api.runBagStacks(), party: api.partyState() };
+        });
+        expect(initial.party.peers).toBe(0);
+        expect(initial.pile, 'the first authored pickup exists on the real floor').toBeTruthy();
+        await walkOntoPickup(page, declineJournal, initial.target.pos);
+        const pickedUp = await page.evaluate(target => {
+            const api = (window as any).__pmdTestApi;
+            return { floor: api.tutorialState()?.floor, stacks: api.runBagStacks(),
+                remains: api.floorItems().items.some((item: { x: number; y: number }) =>
+                    item.x === target.x && item.y === target.y) };
+        }, initial.target.pos);
+        expect(pickedUp.floor).toBe(1);
+        expect(pickedUp.remains).toBe(false);
+        const pickedStack = collapseStacks(pickedUp.stacks).find(row => row.itemId === initial.target.itemId);
+        const carriedStack = collapseStacks(initial.stacks).find(row => row.itemId === initial.target.itemId);
+        expect(pickedStack?.qty ?? 0).toBe((carriedStack?.qty ?? 0) + initial.pile.count);
+        // Keep real wildlife. Avoid its current tiles where possible; at a
+        // chokepoint, a blocked direction only faces the enemy, so Space must
+        // spend the actual attack turn. Recompute after each genuine round.
+        // `stairsTaken` before and after the story read: a step that reached the
+        // stairs is a floor being left, and routing from ON them is no route.
+        let droppedStairSteps = 0;
+        const stairsWalk = new WalkClock(page, 'the walk to the floor-one stairs');
+        for (let turn = 0; turn < 200; turn++) {
+            await stairsWalk.check();
+            if (await stairsTaken(page)) break;
+            await readStory(page, declineJournal);
+            if (await stairsTaken(page)) break;
+            const step = await routeStep(page, null, false);
+            expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
+            const lastStep = await page.evaluate(() => {
+                const api = (window as any).__pmdTestApi;
+                const pos = api.dungeonState().player.position;
+                const stairs = api.stairs().find((tile: { hidden: boolean }) => !tile.hidden);
+                return Math.abs(pos.x - stairs.x) + Math.abs(pos.y - stairs.y) === 1;
+            });
+            if (lastStep && !step!.attack) {
+                const outcome = await stepOntoStairs(page, step!.key);
+                if (outcome === 'floor') break;
+                if (outcome === 'dropped') {
+                    expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
+                } else stairsWalk.turn();
+                // Another turn was spent here, or a tip opened: read it, re-route.
+                continue;
+            }
+            await takeRoutedTurn(page, step!, 'the walk to the floor-one stairs');
+            stairsWalk.turn();
+            await nextFrame(page);
+        }
+        await awaitFloorTwo(page);
+        await waitForFloor(page);
+        await readStory(page, declineJournal);
+        // Do NOT take the two rightward approach steps from normal rescue: floor
+        // two is genuinely reached, but the staged child's found scene is not.
+        const live = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            return { state: api.dungeonState(), stacks: api.runBagStacks(), money: api.shopState().runMoney,
+                roster: await api.getRoster(), flags: await api.getStoryFlags(), items: api.floorItems(),
+                tutorial: api.tutorialState() };
+        });
+        expect(live.tutorial.floor).toBe(2);
+        expect(live.tutorial.childFound).toBe(false);
+        expect(live.state.endReason).toBeNull();
+        const earned = collapseStacks(live.stacks);
+        const initialHaul = collapseStacks(initial.stacks);
+        expect(live.flags['tutorial-child-found']).not.toBe(true);
+        expect(live.flags['tutorial-reward-paid']).not.toBe(true);
+        const leader = live.roster.find((entry: { partySlot?: number }) => entry.partySlot === 0);
+        expect(leader, 'actual saved leader maps the live progression to its durable roster id').toBeTruthy();
+        const expectedLeader = { id: leader.id, level: bankedLevel(live.state.player.stats),
+            xp: live.state.player.stats.xp ?? 0, moves: live.state.player.moves };
+        // This authored floor has item_density0, no shop and no money recipe.
+        // Capture actual ordinary money (normally0); do not fabricate a positive
+        // earning claim. Nonzero money/replay has real RxDB core coverage.
+        await testInfo.attach('earned-tutorial-skip-before', { body: JSON.stringify({ initial, live, earned, expectedLeader }), contentType: 'application/json' });
+        await clickInPage(page, 'the HUD Skip tutorial button', page.locator('app-tutorial-skip').getByRole('button', { name: 'Skip tutorial', exact: true }));
+        const warning = page.getByRole('alertdialog');
+        await expect(warning.getByRole('button', { name: 'Keep playing', exact: true })).toBeFocused();
+        await clickInPage(page, 'the warning\'s Skip tutorial button', warning.getByRole('button', { name: 'Skip tutorial', exact: true }));
+        await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
+        await readUntilBeat(page, 'home.arrival');
+        await waitForPlayerControl(page); await expect(story).toBeHidden();
+        const after = await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents(),
+                roster: await api.getRoster(), flags: await api.getStoryFlags() };
+        });
+        expect(after.profile.money).toBe(before.profile.money + live.money);
+        expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
+        const allItems = [...after.bag, ...after.storage];
+        const oldItems = [...before.bag, ...before.storage];
+        // Tutorial entry MOVES the saved bag into initialHaul. Count only its
+        // real net change, so carried supplies are neither duplicated nor lost.
+        for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId))) {
+            const total = (rows: { itemId: string; qty: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
+            expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned) - total(initialHaul));
+            const sticky = (rows: { itemId: string; stickyQty?: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + (row.stickyQty ?? 0), 0);
+            expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned) - sticky(initialHaul));
+        }
+        expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(expectedLeader);
+        expect(after.flags['tutorial-skipped']).toBe(true);
+        expect(after.flags['tutorial-skip-home-pending']).toBe(false);
+        expect(after.flags['tutorial-child-found']).not.toBe(true);
+        expect(after.flags['tutorial-reward-paid']).not.toBe(true);
+        await testInfo.attach('earned-tutorial-skip-after', { body: JSON.stringify(after), contentType: 'application/json' });
     });
-    expect(after.profile.money).toBe(before.profile.money + live.money);
-    expect(after.profile.rankPoints).toBe(before.profile.rankPoints);
-    const allItems = [...after.bag, ...after.storage];
-    const oldItems = [...before.bag, ...before.storage];
-    // Tutorial entry MOVES the saved bag into initialHaul. Count only its
-    // real net change, so carried supplies are neither duplicated nor lost.
-    for (const id of new Set([...oldItems, ...initialHaul, ...earned, ...allItems].map(row => row.itemId))) {
-        const total = (rows: { itemId: string; qty: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + row.qty, 0);
-        expect(total(allItems), `retained ${id}, without starter quest materials`).toBe(total(oldItems) + total(earned) - total(initialHaul));
-        const sticky = (rows: { itemId: string; stickyQty?: number }[]) => rows.filter(row => row.itemId === id).reduce((sum, row) => sum + (row.stickyQty ?? 0), 0);
-        expect(sticky(allItems), `retained sticky ${id}`).toBe(sticky(oldItems) + sticky(earned) - sticky(initialHaul));
-    }
-    expect(after.roster.find((entry: { id: string }) => entry.id === leader.id)).toMatchObject(expectedLeader);
-    expect(after.flags['tutorial-skipped']).toBe(true);
-    expect(after.flags['tutorial-skip-home-pending']).toBe(false);
-    expect(after.flags['tutorial-child-found']).not.toBe(true);
-    expect(after.flags['tutorial-reward-paid']).not.toBe(true);
-    await testInfo.attach('earned-tutorial-skip-after', { body: JSON.stringify(after), contentType: 'application/json' });
 });
