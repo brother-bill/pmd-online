@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { TUTORIAL_TIPS } from '../../../config/tutorial-lines';
 import type { TutorialTipId } from '../../../config/tutorial-lines';
-import { TutorialCoach } from './tutorial-coach';
+import { TutorialCoach, tutorialTipLine } from './tutorial-coach';
 import type { TutorialSnapshot } from './tutorial-coach';
 
 function snapshot(overrides: Partial<TutorialSnapshot> = {}): TutorialSnapshot {
     return {
-        turn: 0, leaderLevel: 5, enemiesNear: 0, belly: 100, bellyMax: 100,
+        turn: 0, leaderLevel: 5, enemiesNear: 0, unfacedEnemyBeside: false, belly: 100, bellyMax: 100,
         hpRatio: 1, floor: 1, onStairsRoom: false, ...overrides,
     };
 }
@@ -24,9 +24,9 @@ describe('TutorialCoach', () => {
         coach.pickedUp('reviver_seed');
         coach.pickedUp('oran_berry');
         coach.pickedUp('apple_red');
-        coach.observe(snapshot({ enemiesNear: 1 }));
+        coach.observe(snapshot({ enemiesNear: 1, unfacedEnemyBeside: true }));
         coach.observe(snapshot({ enemiesNear: 0, leaderLevel: 6, onStairsRoom: true }));
-        const expected: TutorialTipId[] = ['turns', 'enemy-near', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal'];
+        const expected: TutorialTipId[] = ['turns', 'enemy-near', 'facing', 'levels', 'belly', 'oran', 'reviver', 'coop', 'journal'];
         for (let turn = 0; turn < expected.length; turn++) {
             coach.observe(snapshot({ turn, leaderLevel: 6, floor: turn + 1 }));
             expect(coach.next()).toBe(expected[turn]);
@@ -36,7 +36,7 @@ describe('TutorialCoach', () => {
             expect(coach.next()).toBeNull();
         }
         expect(coach.firedTips()).toEqual(expected);
-        coach.observe(snapshot({ turn: 8, enemiesNear: 2, leaderLevel: 7, onStairsRoom: true }));
+        coach.observe(snapshot({ turn: 9, enemiesNear: 2, unfacedEnemyBeside: true, leaderLevel: 7, onStairsRoom: true }));
         coach.pickedUp('oran_berry');
         coach.pickedUp('reviver_seed');
         expect(coach.next()).toBeNull();
@@ -91,8 +91,8 @@ describe('TutorialCoach', () => {
                 for (const event of order) {
                     state.turn++;
                     switch (event) {
-                        case 'fight': state.enemiesNear = 2; break;
-                        case 'clear': state.enemiesNear = 0; break;
+                        case 'fight': state.enemiesNear = 2; state.unfacedEnemyBeside = true; break;
+                        case 'clear': state.enemiesNear = 0; state.unfacedEnemyBeside = false; break;
                         case 'level': state.leaderLevel++; break;
                         case 'stairs': state.onStairsRoom = true; break;
                         default: coach.pickedUp(event); coach.pickedUp(event);
@@ -101,7 +101,7 @@ describe('TutorialCoach', () => {
                     coach.next();
                     expect(coach.next()).toBeNull();
                 }
-                for (let extra = 0; extra < 8; extra++) {
+                for (let extra = 0; extra < 9; extra++) {
                     state.turn++;
                     coach.observe(state);
                     coach.next();
@@ -110,10 +110,52 @@ describe('TutorialCoach', () => {
                 const fired = coach.firedTips();
                 expect([...fired].sort()).toEqual(Object.keys(TUTORIAL_TIPS).sort());
                 expect(new Set(fired).size).toBe(fired.length);
-                for (const tip of fired) expect(TUTORIAL_TIPS[tip]).toMatch(/^story\.act1\.tutorial\.tips\./);
+                for (const tip of fired) expect(tutorialTipLine(tip, 'keyboard').key).toMatch(/^story\.act1\.tutorial\.tips\./);
                 return fired;
             };
             expect(replay()).toEqual(replay());
+        }
+    });
+
+    it('teaches facing once, the first turn an enemy beside the leader is not the one it faces', () => {
+        const coach = new TutorialCoach();
+        coach.observe(snapshot());
+        expect(coach.next()).toBe('turns');
+        // Near but not beside, then beside and faced: neither is the moment.
+        coach.observe(snapshot({ turn: 1, enemiesNear: 1 }));
+        expect(coach.next()).toBe('enemy-near');
+        coach.observe(snapshot({ turn: 2, enemiesNear: 1 }));
+        expect(coach.next()).toBeNull();
+        expect(coach.firedTips()).not.toContain('facing');
+        coach.observe(snapshot({ turn: 3, enemiesNear: 1, unfacedEnemyBeside: true }));
+        expect(coach.next()).toBe('facing');
+        for (let turn = 4; turn < 8; turn++) {
+            coach.observe(snapshot({ turn, enemiesNear: 1, unfacedEnemyBeside: true }));
+            expect(coach.next()).toBeNull();
+        }
+        expect(coach.firedTips().filter(tip => tip === 'facing')).toHaveLength(1);
+    });
+
+    it('lets enemy-near speak first when the first enemy seen is already beside, and teaches facing next turn', () => {
+        const coach = new TutorialCoach();
+        coach.observe(snapshot());
+        coach.next();
+        coach.observe(snapshot({ turn: 1, enemiesNear: 1, unfacedEnemyBeside: true }));
+        expect(coach.next()).toBe('enemy-near');
+        // Queued at the trigger, so it still speaks once the enemy has moved round to the front.
+        coach.observe(snapshot({ turn: 2, enemiesNear: 1 }));
+        expect(coach.next()).toBe('facing');
+    });
+
+    it('names the turn-in-place binding of the device in the player\'s hands', () => {
+        expect(tutorialTipLine('facing', 'keyboard')).toEqual({ key: TUTORIAL_TIPS.facing.keyboard, params: { button: 'Z' } });
+        expect(tutorialTipLine('facing', 'gamepad')).toEqual({ key: TUTORIAL_TIPS.facing.gamepad, params: { button: 'Ⓨ' } });
+        // The touch deck plays as a pad: its button is the pad's Y.
+        expect(tutorialTipLine('facing', 'touch')).toEqual({ key: TUTORIAL_TIPS.facing.touch, params: { button: 'Ⓨ' } });
+        expect(new Set(Object.values(TUTORIAL_TIPS.facing)).size).toBe(3);
+        // Every other tip is one line on every device.
+        for (const device of ['keyboard', 'gamepad', 'touch'] as const) {
+            expect(tutorialTipLine('turns', device)).toEqual({ key: TUTORIAL_TIPS.turns, params: {} });
         }
     });
 

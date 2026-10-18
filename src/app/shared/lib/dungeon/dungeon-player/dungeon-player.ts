@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { Scene } from 'phaser';
 import { BALANCE } from '../../../config/balance.config';
-import { tileToWorld } from '../../../config/dungeon.config';
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS, tileToWorld } from '../../../config/dungeon.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import type { DungeonDataManager } from '../dungeon-renderer/dungeon-data-manager';
 import type { Subscription } from 'rxjs';
@@ -374,9 +374,9 @@ export class DungeonPlayer {
                         // the button that closes the menu can't fire an attack or
                         // rotation on the frame input returns to gameplay.
                         this.prevGamepadA = padButtonPressed(gamepad, LibGamepadButton.A);
-                        this.prevGamepadY = padButtonPressed(gamepad, LibGamepadButton.Y);
+                        this.prevGamepadY = padButtonPressed(gamepad, FACE_IN_PLACE_BUTTON);
                     } else if (gamepad) {
-                        const yPressed = padButtonPressed(gamepad, LibGamepadButton.Y);
+                        const yPressed = padButtonPressed(gamepad, FACE_IN_PLACE_BUTTON);
                         if (yPressed && !this.prevGamepadY) {
                             this.rotationLocked = true;
                             this.drawRotationGrid();
@@ -1305,8 +1305,8 @@ export class DungeonPlayer {
             this.rotationLocked = false;
             this.clearRotationOverlay();
         };
-        this.zKey = kb?.addKey('Z');
-        for (const keyName of ['Z', 'C', 'R']) {
+        this.zKey = kb?.addKey(FACE_IN_PLACE_KEYS[0]);
+        for (const keyName of FACE_IN_PLACE_KEYS) {
             const key = kb?.addKey(keyName);
             bindKey(key, 'down', startRotation as (...args: unknown[]) => void);
             bindKey(key, 'up', endRotation);

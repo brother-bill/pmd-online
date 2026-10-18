@@ -7,13 +7,12 @@ import { TutorialMemoryRoom } from './tutorial-memory-room';
 import type { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { Tile } from '../../../shared/lib/dungeon-mystery';
 import { TUTORIAL_FLOOR, TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../shared/config/tutorial.config';
-import { TUTORIAL_TIPS } from '../../../shared/config/tutorial-lines';
 import {
     planTutorialFloor,
     tutorialFloorProperties,
     type TutorialFloorPlan,
 } from '../../../shared/lib/dungeon/tutorial/tutorial-floor';
-import { TutorialCoach } from '../../../shared/lib/dungeon/tutorial/tutorial-coach';
+import { TutorialCoach, tutorialTipLine } from '../../../shared/lib/dungeon/tutorial/tutorial-coach';
 import { DANGER_RANGE_TILES } from '../../../shared/lib/multiplayer/floor-state';
 import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
@@ -233,7 +232,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
-import { ALLY_SPAWN_OFFSETS, chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
+import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
@@ -310,6 +309,7 @@ import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import { ChatService } from '../../services/chat/chat.service';
 import { HeldInputService } from '../../services/input/held-input.service';
+import { InputDeviceService } from '../../services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -567,6 +567,7 @@ export class DungeonScene extends BaseScene {
 
     private readonly chat = inject(ChatService);
     private readonly heldInput = inject(HeldInputService);
+    private readonly inputDevice = inject(InputDeviceService);
     /** A Monster House is live and owns the BGM (doc 30 §1.7). */
     private monsterHouseAmbush = false;
     /** How many of this ambush's wave have been dropped in — their stagger. */
@@ -6285,10 +6286,13 @@ export class DungeonScene extends BaseScene {
         if (turn === this.tutorialObservedTurn) return;
         this.tutorialObservedTurn = turn;
         const stairs = this.dungeonState.getStairLocations()[0];
+        const living = this.enemies.filter(enemy => enemy.stats.hp > 0);
+        const facing = DIRECTION_OFFSETS[player.direction];
         coach.observe({
             turn, leaderLevel: player.stats.level,
-            enemiesNear: this.enemies.filter(enemy => enemy.stats.hp > 0 &&
-                chebyshev(enemy.position, player.position) <= DANGER_RANGE_TILES).length,
+            enemiesNear: living.filter(enemy => chebyshev(enemy.position, player.position) <= DANGER_RANGE_TILES).length,
+            unfacedEnemyBeside: living.some(enemy => isAdjacent(enemy.position, player.position) &&
+                (enemy.position.x !== player.position.x + facing.x || enemy.position.y !== player.position.y + facing.y)),
             belly: this.dungeonTurnStore.belly(), bellyMax: this.dungeonTurnStore.maxBelly(),
             hpRatio: player.stats.hp / player.stats.maxHp,
             floor: this.dungeonTurnStore.floorNumber(),
@@ -6308,7 +6312,9 @@ export class DungeonScene extends BaseScene {
         try {
             const script = await this.buildDungeonStoryScript();
             if (!live()) return;
-            const line = script.partner(TUTORIAL_TIPS[tip]);
+            // The device is read as the line opens, so it names what is in the player's hands now.
+            const { key, params } = tutorialTipLine(tip, this.inputDevice.device());
+            const line = script.partner(key, 'Normal', params);
             if (tip === 'journal') line.choice = {
                 id: 'tutorial-journal',
                 options: [

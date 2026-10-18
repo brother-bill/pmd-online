@@ -26,7 +26,7 @@ function resolve(pack: KeyTree, key: string): KeyTree | string | undefined {
     return value;
 }
 
-const keys = [...leafValues(TUTORIAL_LINES), ...Object.values(TUTORIAL_TIPS), ...Object.values(TUTORIAL_JOURNAL_CHOICE_KEYS)];
+const keys = [...leafValues(TUTORIAL_LINES), ...leafValues(TUTORIAL_TIPS), ...Object.values(TUTORIAL_JOURNAL_CHOICE_KEYS)];
 
 describe('tutorial rescue dialogue', () => {
     for (const lang of ['en', 'es', 'ja']) {
@@ -45,6 +45,17 @@ describe('tutorial rescue dialogue', () => {
             expect(keys).toHaveLength(values.length);
         });
     }
+
+    it('names the facing control only through its {{button}} glyph, in every pack', () => {
+        for (const lang of ['en', 'es', 'ja']) {
+            const pack = readPack(lang);
+            for (const key of Object.values(TUTORIAL_TIPS.facing)) {
+                const value = resolve(pack, key) as string;
+                expect(value, `${lang} ${key}`).toContain('{{button}}');
+                expect(value, `${lang} ${key}`).not.toMatch(/\bZ\b|Ⓨ/u);
+            }
+        }
+    });
 
     it('keeps every English line to at most two sentences', () => {
         const pack = readPack('en');

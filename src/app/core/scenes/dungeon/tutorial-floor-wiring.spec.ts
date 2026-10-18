@@ -26,6 +26,7 @@ import type { TutorialFloorPlan } from '../../../shared/lib/dungeon/tutorial/tut
 import { TurnEngine } from '../../../shared/lib/dungeon/turn-system/turn-engine';
 import { createEntityStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import { fakeCrashReports } from '../../../../testing/fake-crash-reports';
+import type { InputDevice } from '../../services/input/input-device.service';
 import { Scenes } from '../../../shared/enums/scenes';
 
 // Exercise scene branches with real generation/state/coach; Phaser rendering
@@ -44,6 +45,7 @@ function fixture() {
     let phase = 'player';
     let active = true;
     let seed = 42;
+    let device: InputDevice = 'keyboard';
     const scene = Object.assign(Object.create(DungeonScene.prototype), {
         onBus: (event: string, handler: (data: { x: number; y: number; itemKey: string; count: number }) => unknown) => {
             handlers.set(event, [...handlers.get(event) ?? [], handler]);
@@ -74,9 +76,12 @@ function fixture() {
             belly: () => 100, maxBelly: () => 100, floorNumber: () => 1,
             endDungeon: vi.fn(), setCutsceneActive: vi.fn(),
         },
-        playerAdapter: { position: { x: 0, y: 0 }, stats: { level: 5, hp: 20, maxHp: 20 } },
+        playerAdapter: { position: { x: 0, y: 0 }, direction: 'down', stats: { level: 5, hp: 20, maxHp: 20 } },
+        inputDevice: { device: () => device },
         roomIndexAt: () => 1,
-        buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }) }),
+        buildDungeonStoryScript: async () => ({
+            partner: (key: string, _emotion?: string, params?: { button?: string }) => ({ key, button: params?.button }),
+        }),
         dialogService: { open: vi.fn(() => ({ closed: of(undefined), close: vi.fn() })), hasOpenDialogs: () => false },
         chat: { inputCaptured: () => false },
         storySay: { close: vi.fn() },
@@ -87,7 +92,7 @@ function fixture() {
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },
         storyDirector: { moment: vi.fn() },
     }) as DungeonScene;
-    return { scene, state, handlers, nextTurn: () => turn++, setPhase: (value: string) => phase = value, setActive: (value: boolean) => active = value, setSeed: (value: number) => seed = value };
+    return { scene, state, handlers, nextTurn: () => turn++, setPhase: (value: string) => phase = value, setActive: (value: boolean) => active = value, setSeed: (value: number) => seed = value, setDevice: (value: InputDevice) => device = value };
 }
 
 describe('DungeonScene scripted tutorial floor', () => {
@@ -169,6 +174,44 @@ describe('DungeonScene scripted tutorial floor', () => {
         expect(scene.tutorialState().firedTips).toEqual(['turns', 'oran']);
         expect(owned.dialogService.open.mock.calls.map(args => args[1].data.lines)).toEqual([
             [{ key: TUTORIAL_TIPS.turns }], [{ key: TUTORIAL_TIPS.oran }],
+        ]);
+    });
+
+    it.each([
+        ['keyboard', 'Z'], ['gamepad', 'Ⓨ'], ['touch', 'Ⓨ'],
+    ] as const)('teaches facing on %s, naming %s, once an enemy beside the leader is not the one it faces', async (input, button) => {
+        const { scene, nextTurn, setDevice } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        const owned = scene as unknown as {
+            enemies: { position: { x: number; y: number }; stats: { hp: number } }[];
+            playerAdapter: { position: { x: number; y: number }; direction: string };
+            dialogService: { open: ReturnType<typeof vi.fn> };
+        };
+        owned.playerAdapter.position = { x: 5, y: 5 };
+        // Out of the stairs room, so the journal tip stays out of the way.
+        Object.assign(scene, { roomIndexAt: (pos: unknown) => pos === owned.playerAdapter.position ? 0 : 1 });
+        await call(scene, 'pollTutorialCoach');
+        // Beside and faced (the leader faces down): enemy-near, but no facing lesson.
+        owned.enemies = [{ position: { x: 5, y: 6 }, stats: { hp: 10 } }];
+        nextTurn();
+        await call(scene, 'pollTutorialCoach');
+        nextTurn();
+        await call(scene, 'pollTutorialCoach');
+        expect(scene.tutorialState().firedTips).toEqual(['turns', 'enemy-near']);
+        // A fainted enemy beside does not count either.
+        owned.enemies.push({ position: { x: 6, y: 5 }, stats: { hp: 0 } });
+        nextTurn();
+        await call(scene, 'pollTutorialCoach');
+        expect(scene.tutorialState().firedTips).toEqual(['turns', 'enemy-near']);
+        owned.enemies[1].stats.hp = 10;
+        setDevice(input);
+        nextTurn();
+        await call(scene, 'pollTutorialCoach');
+        nextTurn();
+        await call(scene, 'pollTutorialCoach');
+        expect(scene.tutorialState().firedTips).toEqual(['turns', 'enemy-near', 'facing']);
+        expect(owned.dialogService.open.mock.calls.at(-1)![1].data.lines).toEqual([
+            { key: TUTORIAL_TIPS.facing[input], button },
         ]);
     });
 
