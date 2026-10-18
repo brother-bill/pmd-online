@@ -1,3 +1,5 @@
+import type { InputDevice } from '../../core/services/input/input-device.service';
+
 /** Dialogue keys for the Tiny Woods tutorial rescue, grouped by scene and speaker. */
 export const TUTORIAL_LINES = {
     plea: {
@@ -64,10 +66,15 @@ export type TutorialTipId =
     | 'reviver'
     | 'coop'
     | 'journal'
-    | 'enemy-near';
+    | 'enemy-near'
+    | 'facing';
 
-/** The coach emits these ids; each maps to one partner line. */
-export const TUTORIAL_TIPS: Record<TutorialTipId, string> = {
+/**
+ * The coach emits these ids; each maps to one partner line. A tip that
+ * names a control has one line per input device instead, each taking the
+ * control's glyph as `{{button}}` (`tutorialTipLine` picks the row).
+ */
+export const TUTORIAL_TIPS = {
     turns: 'story.act1.tutorial.tips.turns',
     levels: 'story.act1.tutorial.tips.levels',
     belly: 'story.act1.tutorial.tips.belly',
@@ -76,4 +83,9 @@ export const TUTORIAL_TIPS: Record<TutorialTipId, string> = {
     coop: 'story.act1.tutorial.tips.coop',
     journal: 'story.act1.tutorial.tips.journal',
     'enemy-near': 'story.act1.tutorial.tips.enemy-near',
-};
+    facing: {
+        keyboard: 'story.act1.tutorial.tips.facing.keyboard',
+        gamepad: 'story.act1.tutorial.tips.facing.gamepad',
+        touch: 'story.act1.tutorial.tips.facing.touch',
+    },
+} as const satisfies Record<TutorialTipId, string | Readonly<Record<InputDevice, string>>>;
