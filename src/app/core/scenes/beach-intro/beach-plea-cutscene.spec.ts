@@ -10,6 +10,7 @@ import {
     PLEA_CHOICE_ID,
     beachPleaAnimations,
     beachPleaConversation,
+    beachPleaRefusal,
     leaveBeach,
     playBeachPlea,
     stageBeachPair,
@@ -19,9 +20,10 @@ import {
 
 /**
  * The lost child's plea, on the beach (doc 15 A1-1's seam), against a stage
- * double: what is said, the choice it ends on, the two ways off the beach,
- * and what survives when the theater does not. The scene's routing (go →
- * the tutorial's first floor, later → the square) is `beach-intro.scene.spec`.
+ * double: what is said, the choice it ends on (a "no" is asked again), the
+ * two ways off the beach, and what survives when the theater does not. The
+ * scene's routing (go → the tutorial's first floor, unanswered → the
+ * square) is `beach-intro.scene.spec`.
  */
 const cast = {
     hero: { species: 'Charmander', dexNo: 4, name: 'Charmander', rosterId: 'h' },
@@ -50,8 +52,12 @@ function actor(species: string, at: { x: number; y: number }) {
 }
 type Actor = ReturnType<typeof actor>;
 
-/** `choice: null` is a box that closed with no answer. */
-function harness(opts: { choice?: string | null; spawn?: BeachPleaContext['stage']['spawn'] } = {}) {
+/**
+ * `choice: null` is a box that closed with no answer. An array answers each
+ * time the choice is asked, in order, then "go".
+ */
+function harness(opts: { choice?: string | null | (string | null)[]; spawn?: BeachPleaContext['stage']['spawn'] } = {}) {
+    const answers = Array.isArray(opts.choice) ? [...opts.choice] : [opts.choice === undefined ? 'go' : opts.choice];
     const said: StoryLine[][] = [];
     const events: string[] = [];
     const actors: Actor[] = [];
@@ -72,8 +78,9 @@ function harness(opts: { choice?: string | null; spawn?: BeachPleaContext['stage
             said.push(lines as StoryLine[]);
             events.push(`say:${(lines as StoryLine[]).map(line => line.text).join('|')}`);
             const choice = (lines as StoryLine[]).find(line => line.choice);
-            if (!choice || opts.choice === null) return {};
-            return { [PLEA_CHOICE_ID]: opts.choice ?? 'go' };
+            if (!choice) return {};
+            const answer = answers.length > 0 ? answers.shift() : 'go';
+            return answer === null || answer === undefined ? {} : { [PLEA_CHOICE_ID]: answer };
         }),
         hold: <T,>(work: () => Promise<T>) => work(),
         playDuskTheme: vi.fn(() => void events.push('music:dusk')),
@@ -128,17 +135,49 @@ describe('playBeachPlea', () => {
             id: PLEA_CHOICE_ID,
             options: [
                 { key: 'go', label: TUTORIAL_LINES.plea.choiceOptions.go },
-                { key: 'later', label: TUTORIAL_LINES.plea.choiceOptions.later },
+                { key: 'no', label: TUTORIAL_LINES.plea.choiceOptions.no },
             ],
         });
         expect(result).toEqual({ choice: 'go', parent });
     });
 
-    it('reads any answer but "go" as later', async () => {
-        for (const answer of ['later', null]) {
-            const { ctx } = harness({ choice: answer });
-            expect((await playBeachPlea(ctx, standing().pair)).choice).toBe('later');
-        }
+    it('offers no way out: every "no" gets the Partner\'s guilt, in order, then asks again', async () => {
+        const { ctx, said } = harness({ choice: ['no', 'no', 'no', 'no', 'go'] });
+        const result = await playBeachPlea(ctx, standing().pair);
+
+        const { partnerFirst, partnerSecond, partnerLast, parent: askAgain } = TUTORIAL_LINES.plea.refusal;
+        const guilt = [partnerFirst, partnerSecond, partnerLast];
+        const ask = [TUTORIAL_LINES.plea.choice];
+        expect(said.map(batch => batch.map(line => line.text))).toEqual([
+            pleaKeys,
+            ask, [guilt[0], askAgain],
+            ask, [guilt[1], askAgain],
+            ask, [guilt[2], askAgain],
+            // Past the last line the Partner repeats it.
+            ask, [guilt[2], askAgain],
+            ask,
+        ]);
+        // Every ask is the same choice, both options still on it.
+        const asks = said.filter(batch => batch[0].choice);
+        expect(asks).toHaveLength(5);
+        for (const batch of asks) expect(batch[0].choice?.options.map(option => option.key)).toEqual(['go', 'no']);
+        // The Partner guilts; the parent asks again, under their own name.
+        const refusal = said[2];
+        expect(refusal[0].speaker?.name).toBe('Pikachu');
+        expect(refusal[1].speaker?.name).toBe(parentSpecies);
+        expect(result.choice).toBe('go');
+    });
+
+    it('escalates the Partner\'s face with the guilt', () => {
+        const faces = [0, 1, 2, 3, 9].map(n => beachPleaRefusal(script, s => s, n)[0].speaker?.emotion);
+        expect(faces).toEqual(['Worried', 'Sad', 'Determined', 'Determined', 'Determined']);
+    });
+
+    it('a box that closes with no pick is unanswered, not a way out the player chose', async () => {
+        const { ctx } = harness({ choice: null });
+        expect((await playBeachPlea(ctx, standing().pair)).choice).toBe('unanswered');
+        const afterNo = harness({ choice: ['no', null] });
+        expect((await playBeachPlea(afterNo.ctx, standing().pair)).choice).toBe('unanswered');
     });
 
     it('asks the keyed plea as dialog with no pair to stage it on', async () => {
@@ -194,11 +233,11 @@ describe('leaveBeach', () => {
         expect(events).toEqual(['fadeOut']);
     });
 
-    it('on later, the Partner says town is this way and the pair walk off toward it', async () => {
+    it('unanswered, the Partner says town is this way and the pair walk off toward it', async () => {
         const { ctx, events } = harness();
         const { pair, hero, partner } = standing();
         const parent = actor(parentSpecies, BEACH_STAGE.parentStop);
-        await leaveBeach(ctx, { pair, parent: parent as unknown as StageActor }, 'later');
+        await leaveBeach(ctx, { pair, parent: parent as unknown as StageActor }, 'unanswered');
 
         expect(events).toEqual(['say:story.act1.intro.leave.1', 'fadeOut']);
         expect(partner.walkTo).toHaveBeenCalledWith(BEACH_STAGE.exit, 72);
@@ -208,7 +247,7 @@ describe('leaveBeach', () => {
     });
 
     it('with nothing staged, still fades out on either answer', async () => {
-        for (const choice of ['go', 'later'] as const) {
+        for (const choice of ['go', 'unanswered'] as const) {
             const { ctx } = harness();
             await leaveBeach(ctx, { pair: null, parent: null }, choice);
             expect(ctx.fadeOut).toHaveBeenCalledOnce();

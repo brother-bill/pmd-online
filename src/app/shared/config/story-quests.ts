@@ -1,4 +1,5 @@
 import type { Mission } from '@singularity/pmd-contracts';
+import { migrateStoryRecord } from '../lib/story/story-record';
 
 /**
  * Hand-authored story questlines (design doc 05 §3), themed on the boss
@@ -472,7 +473,25 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
 ];
 
 /** Quest availability (pure — spec'd): unlocked target, prereqs met, unclaimed. */
+/**
+ * Has this save finished or skipped the tutorial rescue? Both record
+ * `act1.tutorial` (the square's settle, `TutorialSkipService`), and a record
+ * that predates the tutorial has it stamped by `migrateStoryRecord`, which
+ * is why this reads through the migration rather than the flat flag. Takes
+ * a profile's `story` as stored.
+ */
+export function tutorialSettled(story: object | null | undefined): boolean {
+    return migrateStoryRecord(story).beats['spine.act1.tutorial'] === true;
+}
+
 export function availableStoryQuests(input: {
+    /**
+     * `tutorialSettled(profile.story)`. Until the tutorial rescue is finished
+     * or skipped no story quest is offered: the first (the Whismur arc) is a
+     * Tiny Woods rescue, and a save that owes the plea is only in town at
+     * all with a party, or after a plea that could not be asked.
+     */
+    tutorialSettled: boolean;
     clearedIds: readonly string[];
     /** Dungeons the player may enter; unlike `clearedIds`, this includes new doors. */
     unlockedIds?: readonly string[];
@@ -487,6 +506,7 @@ export function availableStoryQuests(input: {
     // surface passes the real unlock set. `clearedIds` is only a safe fallback
     // for old save/test adapters; it is never the story gate in production.
     const unlocked = new Set(input.unlockedIds ?? input.clearedIds);
+    if (!input.tutorialSettled) return [];
     const flagFor = (questId: string) =>
         STORY_QUESTS.find(q => q.id === questId)?.setsFlags[0] ?? '';
 

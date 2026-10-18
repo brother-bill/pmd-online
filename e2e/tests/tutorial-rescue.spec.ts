@@ -4,40 +4,11 @@ import { takeTurn } from '../helpers/dungeon-turn';
 import { nextFrame, waitForPlayerControl } from '../helpers/walk';
 import { TUTORIAL_REWARD } from '../../src/app/shared/config/tutorial.config';
 import { getItemDef } from '../../src/app/shared/config/item-registry';
-import type { Page } from '@playwright/test';
-import { advanceReadyLine, readStory, walkIntoBeachPlea } from '../helpers/tutorial-story';
+import {
+    advanceReadyLine, awaitFloorTwo, readStory, readUntilBeat, routeStep, stairsTaken, stepOntoStairs,
+    takeRoutedTurn, waitInPage, walkIntoBeachPlea, WalkClock,
+} from '../helpers/tutorial-story';
 
-
-/** Recompute from live terrain; walking into a stationary Partner swaps places. */
-async function towardStairs(page: Page): Promise<string | null> {
-    return page.evaluate(() => {
-        const api = (window as any).__pmdTestApi;
-        const state = api.dungeonState();
-        const start = state.player.position;
-        const goal = api.stairs().find((stairs: { hidden: boolean }) => !stairs.hidden);
-        if (!goal) throw new Error('the tutorial floor has no stairs');
-        const seen = new Set([`${start.x},${start.y}`]);
-        const queue = [{ ...start, first: '' }];
-        const steps = [
-            { key: 'ArrowRight', x: 1, y: 0 }, { key: 'ArrowDown', x: 0, y: 1 },
-            { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowUp', x: 0, y: -1 },
-        ];
-        for (let i = 0; i < queue.length; i++) {
-            const at = queue[i];
-            if (at.x === goal.x && at.y === goal.y) return at.first;
-            for (const step of steps) {
-                const pos = { x: at.x + step.x, y: at.y + step.y };
-                const id = `${pos.x},${pos.y}`;
-                if (seen.has(id)) continue;
-                seen.add(id);
-                if (api.tileAt(pos.x, pos.y)?.walkableForLeader) {
-                    queue.push({ ...pos, first: at.first || step.key });
-                }
-            }
-        }
-        return null;
-    });
-}
 
 /*
  * Shared page, no cold boot. Its first test was one until 2026-10-17 — the
@@ -69,11 +40,18 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
     // path checks the input, room transition, dialogue and durable rewards.
     await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
     let journalPromptTurns = 0;
+    let droppedStairSteps = 0;
+    // The shared route (walking into a stationary Partner swaps places), and
+    // `stairsTaken` before and after the story read: routing from ON the
+    // stairs is the empty step this loop once failed on (2026-10-17).
+    const stairsWalk = new WalkClock(page, 'the walk to the floor-one stairs');
     for (let turn = 0; turn < 200; turn++) {
-        if (await page.evaluate(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2)) break;
+        await stairsWalk.check();
+        if (await stairsTaken(page)) break;
         await readStory(page, journalRead);
-        const key = await towardStairs(page);
-        expect(key).toBeTruthy();
+        if (await stairsTaken(page)) break;
+        const step = await routeStep(page, null, false);
+        expect(step, 'the live first floor retains a real route to its stairs').toBeTruthy();
         const lastStep = await page.evaluate(() => {
             const api = (window as any).__pmdTestApi;
             const pos = api.dungeonState().player.position;
@@ -87,22 +65,23 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
             expect(journalPromptTurns).toBeLessThan(8);
             await takeTurn(page, () => page.keyboard.press('Space'));
             journalPromptTurns++;
+            stairsWalk.turn();
             continue;
         }
-        if (lastStep) {
-            // The floor rebuild resets its counter; wait for the next floor
-            // rather than asking takeTurn to observe the outgoing counter.
-            await page.keyboard.press(key!);
-            break;
+        if (lastStep && !step!.attack) {
+            const outcome = await stepOntoStairs(page, step!.key);
+            if (outcome === 'floor') break;
+            if (outcome === 'dropped') {
+                expect(++droppedStairSteps, 'the prompt keeps refusing the stairs step').toBeLessThan(6);
+            } else stairsWalk.turn();
+            continue;
         }
-        await takeTurn(page, async () => {
-            await readStory(page, journalRead);
-            await page.keyboard.press(key!);
-        });
+        await takeRoutedTurn(page, step!, 'the walk to the floor-one stairs');
+        stairsWalk.turn();
         await nextFrame(page);
     }
     expect(journalRead.value, 'the actual tutorial hint opened its recruitment chapter').toBe(true);
-    await page.waitForFunction(() => (window as any).__pmdTestApi.tutorialState()?.floor === 2);
+    await awaitFloorTwo(page);
     await waitForFloor(page);
     // The authored room puts the approach two tiles right of the spawn.
     await takeTurn(page, () => page.keyboard.press('ArrowRight'));
@@ -125,7 +104,7 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
         await advanceReadyLine(page);
     }
     // The family's thank-you is the plot's first story scene.
-    await page.waitForFunction(() => {
+    await waitInPage(page, 'waiting for the plot to stage the thanks', () => {
         const api = (window as any).__pmdTestApi;
         return api.currentScene() === 'PlotScene' && api.walkerInput()?.cutsceneActive === true;
     });
@@ -172,17 +151,12 @@ test('the solo plea rescues the child, and the family thanks the team and pays t
     // …and the Partner's welcome follows straight on.
     await expect(dialog).toBeVisible();
     // This is the real staged welcome, not a stamped home.arrival fixture.
-    for (let line = 0; line < 8; line++) {
-        const welcomed = await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival']);
-        if (welcomed) break;
-        await advanceReadyLine(page);
-    }
-    await expect.poll(() => page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.home.arrival'])).toBe(true);
+    await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page);
     // Reload takes the same owned home without repeating intro or tutorial.
     await openApp(page);
     await page.getByRole('option', { name: /^play$/i }).press('Enter');
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
     await waitForPlayerControl(page);
     await expect(dialog).toBeHidden();
 });

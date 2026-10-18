@@ -101,7 +101,13 @@ walker, no HUD and no presence (`world: false`).
   the old order (until 2026-10-17), which woke on the beach and met the plea
   in the square without answering it, is sent back to the beach for it from
   Play or from the square (the square lets two entries stay: the walk in
-  after "later", and a party, which the parent asks to come back alone).
+  from a plea that could not be asked, and a party, which the parent asks
+  to come back alone). So is a save that answered "A little later" while
+  that option existed (2026-10-17 to 2026-10-18): the answer was never
+  persisted, only the square entry it walked into, so its next Play or
+  square entry asks the plea again. Story quests (the Whismur arc's first
+  is a Tiny Woods rescue) are not offered at the gate or the board until
+  `spine.act1.tutorial` is recorded (`availableStoryQuests`' `tutorialSettled`).
   Records that predate the tutorial carry `spine.act1.tutorial` from the
   story-record migration, so returning players are never sent.
 - **The order (owner, 2026-10-17).** beach → cold open → plea → run-off →
@@ -166,19 +172,27 @@ Beat-by-beat (`playBeachIntro`, `beach-intro-cutscene.ts`):
    arrival, search, worry and request, the Partner's ready and reassure, then
    the choice. A visit that owes only the plea (`stageBeachPair`) opens on
    the pair already standing, under the same theater deadline.
+   **The plea has no way out (owner, 2026-10-18).** The choice is "Let's go"
+   / "I'd rather not", and a "no" is never an answer: the Partner guilts the
+   player (`plea.refusal.partner.1`–`3`, escalating, then the third
+   repeats), the parent asks again (`plea.refusal.parent`), and the choice
+   comes back until it is "Let's go" (`beachPleaRefusal`). The options
+   menu's tutorial skip is the only other way off the beach.
 7. **Off the beach** (`leaveBeach`). "Let's go": Smeargle leads and the
    three run off the west edge together at the dungeon's run speed, the
    beach fades to black, and the scene cuts straight to the tutorial's B1F
-   (`startTutorialRun`, then `DungeonScene`). "A little later" (its own
-   ticket next; routed for now): the old ending — `leave.1`, the pair walk
-   off toward town fading as they go, Smeargle waits on the beach — and the
-   player arrives in the square on its default spawn with `pleaDeclined`,
-   the one entry that does not send them straight back. The next square
-   entry, or the next Play, goes back to the beach for the plea.
+   (`startTutorialRun`, then `DungeonScene`). A plea that could not be
+   asked or answered (the scene threw, or the story box closed with no pick)
+   keeps the old ending — `leave.1`, the pair walk off toward town fading
+   as they go, Smeargle waits on the beach — and the player arrives in the
+   square on its default spawn with `pleaUnanswered`, the one entry that
+   does not send them straight back, so a broken beach cannot loop. The
+   next square entry, or the next Play, goes back to the beach for the plea.
 
 Afterwards: the team-name prompt (`maybeAskTeamName`) is asked on the first
 square entry with no beat of its own. For a new player that is the first
-quiet visit after the rescue is settled (or the walk in after "later").
+quiet visit after the rescue is settled (or the walk in from a plea that
+could not be asked).
 
 Failure posture: the staging up to the Partner's "!" runs under
 `BALANCE.beachIntro.theaterDeadlineMs` (40s); every staging beat after it is

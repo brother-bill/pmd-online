@@ -47,6 +47,19 @@ describe('menu actions across an MP world tick', () => {
         await expect(pending).resolves.toMatchObject({ type: 'useItem', itemKey: 'apple' });
     });
 
+    it('between prompts the channel still accepts actions, but no prompt is open', async () => {
+        // `__pmdTestApi.playerPromptReady()` reads the first and
+        // `playerPromptOpen()` the second. e2e tutorial-skip read "ready"
+        // here, while the leader's own action resolved, and pressed into a
+        // turn it never saw (2026-10-17); its probes now wait on "open".
+        const { adapter, actions$, ctx } = makeAdapter();
+        const pending = adapter.waitForAction(ctx);
+        expect([adapter.acceptsActions, adapter.promptOpen]).toEqual([true, true]);
+        actions$.next({ type: 'wait' });
+        await pending;
+        expect([adapter.acceptsActions, adapter.promptOpen]).toEqual([true, false]);
+    });
+
     it('a pick made while NO prompt is open is honoured at the next prompt', async () => {
         const { adapter, actions$, ctx } = makeAdapter();
 
