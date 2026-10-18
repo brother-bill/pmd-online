@@ -71,11 +71,13 @@ const DEPTH = { backdrop: 0, water: 1, cover: 10_000 } as const;
  * tutorial run that came home without the child. It plays the beat the
  * director hands it at its home (`act1.awakening`, `home: district
  * BeachIntroScene`) and records it, then the plea; a visit that owes only
- * the plea opens on the pair already standing. "Let's go" runs the three
- * of them off the beach and straight into the tutorial's first floor;
- * "later" walks the pair into town, and that one square entry does not send
- * them back (`pleaDeclined`). Entered with nothing owed — a debug path — it
- * goes straight to the square.
+ * the plea opens on the pair already standing. The plea has no way out:
+ * a "no" is asked again until it is "Let's go" (the options menu's skip is
+ * the only exit), which runs the three of them off the beach and straight
+ * into the tutorial's first floor. A plea that could not be asked or
+ * answered walks the pair into town, and that one square entry does not
+ * send them back (`pleaUnanswered`). Entered with nothing owed — a debug
+ * path — it goes straight to the square.
  *
  * A scene that throws still records the cold open and leaves for the
  * square: a beach that cannot play must not become a loop between the menu
@@ -225,8 +227,8 @@ export class BeachIntroScene extends BaseScene {
         const narrative = this.storySay.createSession(this.tutorialSkip.action);
         this.narrative = narrative;
         // Null: nothing was played here, and the square takes the player as
-        // it would anyone. Otherwise the plea's answer (or 'later' for a
-        // plea that could not be asked, so the square does not send it back).
+        // it would anyone. Otherwise the plea's answer (or 'unanswered' for
+        // a plea that could not be asked, so the square does not send it back).
         let answer: PleaChoice | null = null;
         try {
             const owes = await beachOwed(this.storyState, this.save);
@@ -267,7 +269,7 @@ export class BeachIntroScene extends BaseScene {
                     await this.db.withSaveMutation(generation, alive, owned => this.storyDirector.played(owed, owned));
                     awoke = true;
                 };
-                let choice: PleaChoice = 'later';
+                let choice: PleaChoice = 'unanswered';
                 try {
                     choice = await this.stageStory(new StoryScript(this.trans, cast.original), owed ? async () => {
                         await terminal.wait();
@@ -300,7 +302,7 @@ export class BeachIntroScene extends BaseScene {
             await this.transitionTo(Scenes.Dungeon, DungeonScene);
             return;
         }
-        await this.transitionTo(Scenes.HubWorld, HubWorldScene, answer ? { pleaDeclined: true } : {});
+        await this.transitionTo(Scenes.HubWorld, HubWorldScene, answer ? { pleaUnanswered: true } : {});
     }
 
     /**

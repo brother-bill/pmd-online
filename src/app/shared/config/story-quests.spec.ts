@@ -3,6 +3,7 @@ import {
     availableStoryQuests,
     getStoryQuest,
     storyQuestToMission,
+    tutorialSettled,
 } from './story-quests';
 import { getDungeonById } from './dungeon-registry';
 import { ITEM_REGISTRY } from './item-registry';
@@ -48,6 +49,7 @@ describe('story quests (doc 05 §3)', () => {
 
     it('gates availability on cleared dungeons, rank, and prior quests', () => {
         const base = {
+            tutorialSettled: true,
             clearedIds: [] as string[],
             rankTier: 1,
             storyFlags: {},
@@ -82,8 +84,36 @@ describe('story quests (doc 05 §3)', () => {
         expect(viaFlags.map(q => q.id)).toContain('whismur-frosty-echo');
     });
 
+    it('offers nothing until the tutorial rescue is finished or skipped', () => {
+        const input = {
+            clearedIds: ['tiny-woods', 'mt-blaze'],
+            unlockedIds: ['tiny-woods', 'mt-blaze'],
+            rankTier: 5,
+            storyFlags: {},
+            claimedQuestIds: [],
+            acceptedQuestIds: [],
+        };
+        // The owner's 2026-10-17 save: woke on the beach, owes the plea. The
+        // Whismur arc's Tiny Woods rescue is not a way round the tutorial.
+        expect(availableStoryQuests({ ...input, tutorialSettled: false })).toEqual([]);
+        expect(availableStoryQuests({ ...input, tutorialSettled: true }).map(q => q.id))
+            .toContain('whismur-lost-sibling');
+    });
+
+    it('reads the tutorial as settled from its recorded beat, legacy records included', () => {
+        expect(tutorialSettled(undefined)).toBe(false);
+        expect(tutorialSettled({ v: 3, beats: { 'spine.act1.awakening': true } })).toBe(false);
+        // Finished in the square, or skipped from the options menu: both
+        // record the beat.
+        expect(tutorialSettled({ v: 3, beats: { 'spine.act1.awakening': true, 'spine.act1.tutorial': true } })).toBe(true);
+        // A record from before the tutorial existed is stamped on read, so a
+        // returning player keeps every story quest.
+        expect(tutorialSettled({ v: 2, beats: { 'spine.act1.awakening': true } })).toBe(true);
+    });
+
     it('hides accepted and claimed quests, enforces rank tiers', () => {
         const input = {
+            tutorialSettled: true,
             clearedIds: ['mt-blaze'],
             rankTier: 1,
             storyFlags: {},

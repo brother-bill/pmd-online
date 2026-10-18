@@ -28,6 +28,7 @@ describe('StoryQuestService', () => {
 
     it('uses the target dungeon unlock, not its clear history, as the offer gate', () => {
         const input = {
+            tutorialSettled: true,
             clearedIds: [] as string[],
             unlockedIds: ['tiny-woods'],
             rankTier: 1,

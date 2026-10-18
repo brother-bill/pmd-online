@@ -1569,7 +1569,15 @@
                     "choice": "Head into Tiny Woods?",
                     "choice-opt": {
                         "go": "Let's go.",
-                        "later": "A little later."
+                        "no": "I'd rather not."
+                    },
+                    "refusal": {
+                        "partner": {
+                            "1": "…You'd really leave that little one all alone in there?",
+                            "2": "……How can you be so mean when they're this worried?",
+                            "3": "……… We're not going anywhere until you say yes."
+                        },
+                        "parent": "Please, I'm begging you… You're the only ones I can ask!"
                     }
                 },
                 "floor-entry": {
