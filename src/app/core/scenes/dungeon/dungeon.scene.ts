@@ -232,7 +232,7 @@ import {
     type ScreenFlashPreset,
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
-import { chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
+import { ALLY_SPAWN_OFFSETS, chebyshev, manhattan } from '../../../shared/lib/dungeon/grid-util';
 import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
@@ -6198,6 +6198,10 @@ export class DungeonScene extends BaseScene {
 
     private async spawnTutorialEnemies(tiles: Tile[][]): Promise<EnemyEntity[]> {
         this.turnEngine!.setExperienceYieldLevel(BALANCE.tutorialExperienceLevel);
+        // Every authored item is the leader's to walk onto: the lesson tips
+        // fire on the leader's pickup (TutorialCoach.pickedUp), so a Pickup
+        // partner may not take one on entry.
+        this.turnEngine!.setFloorEntryPickupDisabled(true);
         if (this.enemyCarry) {
             const carried = await EnemySpawner.respawnCarried(this, this.entityGrid!, this.pokemonLoader, this.enemyCarry);
             this.enemyCarry = null;
@@ -7740,17 +7744,7 @@ export class DungeonScene extends BaseScene {
     }
 
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
-        const offsets = [
-            [0, 1],
-            [1, 0],
-            [-1, 0],
-            [0, -1],
-            [1, 1],
-            [-1, 1],
-            [1, -1],
-            [-1, -1],
-        ];
-        for (const [dx, dy] of offsets) {
+        for (const { x: dx, y: dy } of ALLY_SPAWN_OFFSETS) {
             const pos = { x: center.x + dx, y: center.y + dy };
             const tile = this.dungeonRenderer.getDataManager().getTileAt(pos.x, pos.y);
             if (tile && tile.type !== 0 && !this.entityGrid?.getAt(pos)) {

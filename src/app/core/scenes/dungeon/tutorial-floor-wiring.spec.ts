@@ -65,7 +65,7 @@ function fixture() {
         stockKecleonShop: vi.fn(), placeSealedStairs: vi.fn(),
         placeStairSprites: vi.fn(), drawVisibleTraps: vi.fn(),
         entityGrid: new EntityGrid(), pokemonLoader: {}, enemies: [],
-        turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn() },
+        turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn(), setFloorEntryPickupDisabled: vi.fn() },
         dungeonTurnStore: {
             turnNumber: () => turn, phase: () => phase,
             groundMenuOpen: () => false, moveWheelOpen: () => false,
@@ -116,10 +116,15 @@ describe('DungeonScene scripted tutorial floor', () => {
         const enemies = await call(scene, 'spawnTutorialEnemies', tiles) as EnemyEntity[];
         expect(enemies.map(enemy => ({ species: enemy.speciesName, pos: enemy.position, level: enemy.stats.level })))
             .toEqual(plan.enemies);
-        const gridOwner = scene as unknown as { entityGrid: EntityGrid; turnEngine: { setSpawnerContext: () => void; setExperienceYieldLevel: (level: number) => void } };
+        const gridOwner = scene as unknown as { entityGrid: EntityGrid; turnEngine: {
+            setSpawnerContext: () => void; setExperienceYieldLevel: (level: number) => void;
+            setFloorEntryPickupDisabled: (disabled: boolean) => void;
+        } };
         for (const enemy of enemies) expect(gridOwner.entityGrid.getAt(enemy.position)).toBe(enemy);
         expect(gridOwner.turnEngine.setSpawnerContext).not.toHaveBeenCalled();
         expect(gridOwner.turnEngine.setExperienceYieldLevel).toHaveBeenCalledWith(BALANCE.tutorialExperienceLevel);
+        // A Pickup partner (Meowth, Munchlax, Phanpy) took the Apple on entry.
+        expect(gridOwner.turnEngine.setFloorEntryPickupDisabled).toHaveBeenCalledWith(true);
         expect(spawn.mock.calls.map(args => ({
             species: args[4][0].name, pos: args[5], radius: args[6], level: args[8]?.levelMin,
         }))).toEqual(plan.enemies.map(enemy => ({ ...enemy, radius: 0 })));

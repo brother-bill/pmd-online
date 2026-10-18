@@ -4341,6 +4341,18 @@ export class TurnEngine implements TurnEngineContext {
         this.bellyDisabled = disabled;
     }
 
+    /**
+     * No Pickup grab on floor entry (`applyFloorEntryPickup`). Off by
+     * default; the tutorial turns it on, because its floor loot is the
+     * leader's lesson and a Meowth partner took the Apple before the
+     * leader's first step (owner playtest 2026-10-17).
+     */
+    private floorEntryPickupDisabled = false;
+
+    setFloorEntryPickupDisabled(disabled: boolean): void {
+        this.floorEntryPickupDisabled = disabled;
+    }
+
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */
     private restedBellyBonus = 0;
     /** One-shot: start this floor with the belly full at the raised max. */
@@ -4630,6 +4642,7 @@ export class TurnEngine implements TurnEngineContext {
      * a puppet's own allies are its own to equip.
      */
     private applyFloorEntryPickup(): void {
+        if (this.floorEntryPickupDisabled) return;
         for (const ally of this.entityGrid.getAllAllies()) {
             if (ally.isRemotePeer || ally.heldItem || !abilityPicksUpOnFloorEntry(ally)) continue;
             const nearest = this.dungeonState
