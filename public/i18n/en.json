@@ -8942,6 +8942,46 @@
             "startedOver": "The Guild's support team reset your save, so this device has started over."
         }
     },
+    "minecraftLink": {
+        "title": "Minecraft",
+        "start": "Link Minecraft",
+        "newCode": "Get a new code",
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "unlink": "Unlink Minecraft",
+        "retry": "Try again",
+        "copy": "Copy code",
+        "copied": "Code copied.",
+        "copyFailed": "Couldn't copy. Select the code and copy it yourself.",
+        "codeLabel": "Your one-time code",
+        "command": "In Minecraft, type {{command}} in chat.",
+        "expires": "Use it within 5 minutes, before {{time}}.",
+        "codeMissing": "The code is only shown once, right after you ask for it. Get a new code, or cancel.",
+        "confirmPrompt": "{{name}} typed your code in Minecraft. Link that Minecraft player to this account?",
+        "hint": "Link the Minecraft player you play as. Needs a connection.",
+        "unlinkTitle": "Unlink Minecraft?",
+        "unlinkBody": "{{name}} will no longer be linked to this account. You can link again later with a new code.",
+        "status": {
+            "linkedAs": "Minecraft: linked as {{name}}",
+            "notLinked": "Minecraft: not linked",
+            "signedOut": "Minecraft: sign in to link an account",
+            "checking": "Minecraft: checking…",
+            "unknown": "Minecraft: can't check right now",
+            "unavailable": "Minecraft: linking isn't available right now",
+            "waiting": "Minecraft: waiting for your code",
+            "confirming": "Minecraft: confirm {{name}}"
+        },
+        "notice": {
+            "linked": "Minecraft linked.",
+            "cancelled": "Linking cancelled.",
+            "unlinked": "Minecraft unlinked.",
+            "expired": "That code ran out or was replaced. Get a new one to try again.",
+            "conflict": "That code can't be used any more. Get a new one to try again.",
+            "rate": "Too many tries. Wait a moment, then try again.",
+            "unavailable": "Nothing changed. Couldn't reach the service. Try again later.",
+            "signedOut": "Your sign-in has run out. Sign out and back in to link Minecraft."
+        }
+    },
     "capacity": {
         "bag": "Bag {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",

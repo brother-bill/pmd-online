@@ -454,11 +454,17 @@ export class PmdAuthService {
      * screen must ask `isSignedIn()` before telling anyone to sign in,
      * because "sign in" at someone who already did is a dead end with no
      * action behind it.
+     *
+     * `minValidityMs` asks for a token that will still be valid that much
+     * later, refreshing early when it would not. It is for work the server
+     * binds to the token itself: the Minecraft link's challenge is tied to a
+     * hash of the token it was started with, so a refresh inside its window
+     * would void it (`MinecraftLinkStore.start`).
      */
-    async getValidAccessToken(): Promise<string | null> {
+    async getValidAccessToken(minValidityMs = 0): Promise<string | null> {
         if (!this.tokens) return null;
         const expiry = decodeJwtExpiryMs(this.tokens.accessToken);
-        if (expiry !== null && Date.now() < expiry - REFRESH_MARGIN_MS) {
+        if (expiry !== null && Date.now() < expiry - Math.max(REFRESH_MARGIN_MS, minValidityMs)) {
             return this.tokens.accessToken;
         }
         // Single-flight refresh so concurrent callers don't race the endpoint

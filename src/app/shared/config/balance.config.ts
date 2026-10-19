@@ -3885,6 +3885,33 @@ export const GIFTS = {
 } as const;
 
 /**
+ * Minecraft account link (Options → Minecraft): how this client paces the
+ * `/minecraft/account-link` routes. The code's five-minute life, the
+ * one-time disclosure and the rate buckets are api-time's; only the client's
+ * own patience lives here.
+ */
+export const MINECRAFT_LINK = {
+    /**
+     * Re-read while the code waits to be typed in Minecraft. Never below 3s
+     * (the brief's floor and client-time's), and only while the page is
+     * visible: the read bucket is 60 a minute per account.
+     */
+    pollIntervalMs: 3_000,
+    /** Cooldown when a 429 or 503 arrives with no usable Retry-After. */
+    retryFallbackMs: 60_000,
+    /** Give up on a link request this fast: one api-time hop, like a gift. */
+    requestTimeoutMs: 6_000,
+    /**
+     * The access token a Start must carry this much life on. api-time binds
+     * the challenge to a hash of that token and voids it when the token
+     * rotates, and the app refreshes a token two minutes before it expires —
+     * so the code's five minutes plus that margin keeps every read, confirm
+     * and cancel inside the window on the SAME token.
+     */
+    startTokenValidityMs: 7 * 60_000,
+} as const;
+
+/**
  * Guild Register client pacing (doc 28 §5; prod 429 loop, 2026-09-22).
  *
  * The register's WRITE bucket is 30 per hour per account (`REGISTRY_WRITE`,

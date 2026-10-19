@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { readFileSync } from 'node:fs';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -21,6 +21,7 @@ import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.comp
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
 import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
+import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
@@ -28,6 +29,9 @@ const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
 };
 const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
+
+@Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
+class MinecraftLinkRowStubComponent {}
 
 /** The pack the stubbed TranslationService reports as running. */
 let activeLanguage = 'en';
@@ -55,6 +59,12 @@ function configureSettings(
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
         ],
+    });
+    // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
+    // here it would draw on the same fake fetch the account tests script call by call.
+    TestBed.overrideComponent(AudioSettingsDialogComponent, {
+        remove: { imports: [MinecraftLinkRowComponent] },
+        add: { imports: [MinecraftLinkRowStubComponent] },
     });
     // jsdom has no layout. Keep the real dialog's visibility-filtered focus walk.
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (this: HTMLElement) {
@@ -607,6 +617,18 @@ describe('Settings private sign-in methods', () => {
             nextFocus.remove();
         }
     });
+    it('puts the Minecraft row straight after the Twitch one', () => {
+        const row = document.querySelector('app-audio-settings-dialog app-minecraft-link-row')!;
+        const before: string[] = [];
+        for (let node = row.previousElementSibling; node; node = node.previousElementSibling) {
+            if (node.matches('h2')) before.push(node.textContent!.trim());
+        }
+        expect(before[0]).toBe('transfer.settings.title');
+        let after = row.nextElementSibling;
+        while (after && !after.matches('h2')) after = after.nextElementSibling;
+        expect(after?.textContent?.trim()).toBe('Controls');
+    });
+
     it('does not schedule focus or unlink after Settings closes during confirmation', async () => {
         unlinkButtons()[1].click();
         await settle();

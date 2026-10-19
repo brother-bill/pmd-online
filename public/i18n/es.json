@@ -8940,6 +8940,46 @@
             "startedOver": "El equipo de soporte del Gremio ha reiniciado tu partida, así que este dispositivo ha empezado de nuevo."
         }
     },
+    "minecraftLink": {
+        "title": "Minecraft",
+        "start": "Vincular Minecraft",
+        "newCode": "Obtener un código nuevo",
+        "cancel": "Cancelar",
+        "confirm": "Confirmar",
+        "unlink": "Desvincular Minecraft",
+        "retry": "Reintentar",
+        "copy": "Copiar código",
+        "copied": "Código copiado.",
+        "copyFailed": "No se pudo copiar. Selecciona el código y cópialo tú.",
+        "codeLabel": "Tu código de un solo uso",
+        "command": "En Minecraft, escribe {{command}} en el chat.",
+        "expires": "Úsalo en menos de 5 minutos, antes de las {{time}}.",
+        "codeMissing": "El código solo se muestra una vez, justo al pedirlo. Obtén uno nuevo o cancela.",
+        "confirmPrompt": "{{name}} ha escrito tu código en Minecraft. ¿Vincular ese jugador de Minecraft a esta cuenta?",
+        "hint": "Vincula el jugador de Minecraft con el que juegas. Necesita conexión.",
+        "unlinkTitle": "¿Desvincular Minecraft?",
+        "unlinkBody": "{{name}} dejará de estar vinculado a esta cuenta. Puedes volver a vincularlo más tarde con un código nuevo.",
+        "status": {
+            "linkedAs": "Minecraft: vinculado como {{name}}",
+            "notLinked": "Minecraft: sin vincular",
+            "signedOut": "Minecraft: inicia sesión para vincular una cuenta",
+            "checking": "Minecraft: comprobando…",
+            "unknown": "Minecraft: no se puede comprobar ahora",
+            "unavailable": "Minecraft: la vinculación no está disponible ahora",
+            "waiting": "Minecraft: esperando tu código",
+            "confirming": "Minecraft: confirma a {{name}}"
+        },
+        "notice": {
+            "linked": "Minecraft vinculado.",
+            "cancelled": "Vinculación cancelada.",
+            "unlinked": "Minecraft desvinculado.",
+            "expired": "Ese código caducó o se sustituyó. Obtén uno nuevo para volver a intentarlo.",
+            "conflict": "Ese código ya no se puede usar. Obtén uno nuevo para volver a intentarlo.",
+            "rate": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+            "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
+            "signedOut": "Tu sesión ha caducado. Cierra sesión y vuelve a entrar para vincular Minecraft."
+        }
+    },
     "capacity": {
         "bag": "Bolsa {{used}}/{{max}}",
         "kangaskhan": "Kangaskhan {{used}}/{{max}}",

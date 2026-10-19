@@ -8940,6 +8940,46 @@
             "startedOver": "ギルドの サポートチームが セーブを リセットしたので この たんまつは さいしょから はじまるよ。"
         }
     },
+    "minecraftLink": {
+        "title": "Minecraft",
+        "start": "Minecraftを 連携",
+        "newCode": "あたらしい コードを もらう",
+        "cancel": "キャンセル",
+        "confirm": "かくにん",
+        "unlink": "Minecraftの 連携を 解除",
+        "retry": "もういちど",
+        "copy": "コードを コピー",
+        "copied": "コードを コピーしました。",
+        "copyFailed": "コピーできませんでした。コードを えらんで じぶんで コピーしてね。",
+        "codeLabel": "いちどだけ つかえる コード",
+        "command": "Minecraftの チャットで {{command}} と 入力してね。",
+        "expires": "5分いないに つかってね（{{time}} まで）。",
+        "codeMissing": "コードは もらった ときに いちどだけ 表示されます。あたらしい コードを もらうか、キャンセルしてね。",
+        "confirmPrompt": "{{name}} が Minecraftで コードを 入力しました。この Minecraftプレイヤーを このアカウントに 連携する？",
+        "hint": "じぶんが あそんでいる Minecraftプレイヤーを 連携します。接続が ひつようです。",
+        "unlinkTitle": "Minecraftの 連携を 解除する？",
+        "unlinkBody": "{{name}} は このアカウントと 連携されなくなります。あとで あたらしい コードで また 連携できます。",
+        "status": {
+            "linkedAs": "Minecraft: {{name}} と 連携ずみ",
+            "notLinked": "Minecraft: 未連携",
+            "signedOut": "Minecraft: サインインすると 連携できます",
+            "checking": "Minecraft: たしかめています…",
+            "unknown": "Minecraft: いまは たしかめられません",
+            "unavailable": "Minecraft: いまは 連携できません",
+            "waiting": "Minecraft: コードの 入力を まっています",
+            "confirming": "Minecraft: {{name}} を かくにんしてね"
+        },
+        "notice": {
+            "linked": "Minecraftを 連携しました。",
+            "cancelled": "連携を キャンセルしました。",
+            "unlinked": "Minecraftの 連携を 解除しました。",
+            "expired": "その コードは 期限ぎれか、あたらしい コードに かわりました。あたらしい コードで もういちど ためしてね。",
+            "conflict": "その コードは もう つかえません。あたらしい コードで もういちど ためしてね。",
+            "rate": "ためしすぎです。すこし まってから もういちど ためしてね。",
+            "unavailable": "なにも かわっていません。サービスに 接続できませんでした。あとで もういちど ためしてね。",
+            "signedOut": "サインインの 期限が きれました。いちど サインアウトして、もういちど サインインしてね。"
+        }
+    },
     "capacity": {
         "bag": "どうぐばこ {{used}}/{{max}}",
         "kangaskhan": "ガルーラ {{used}}/{{max}}",
