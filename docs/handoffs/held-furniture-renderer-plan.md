@@ -124,6 +124,14 @@ piece held if it requires that material design.
 
 ## Recoverable per-piece availability (not an art acceptance)
 
+**Update 2026-10-19.** Since this was written, two of the five have shipped as
+whole replacements and need no composite: `dining_table` → `Dining_Table_V2.None`
+(a hand-edited box, rotations 4) and `winter_present` → `Winter_Present_Front.None`
+(a card), both in #1030 (see
+[the redraw doc](../art/perspective-redraw-2026-10.md), "2026-10-16"). Their rows
+below record the state on 2026-10-15. The hold now covers three pieces: `desk_study`,
+`trophy_shelf` and `aquarium`.
+
 Authorities: [`baseline registry`](../art/perspective-redraw-2026-10/acceptance/baseline-registry.json),
 [current registry](../../src/app/shared/config/furniture-registry.ts),
 [manifest fixture](../../src/testing/fixtures/objects-manifest.json),

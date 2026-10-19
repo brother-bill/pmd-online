@@ -519,3 +519,36 @@ Owner: "keep trying". No new generations were spent.
   403 entries (the live 401 plus these two; nothing else touched).
 - Still held: `aquarium`, `trophy_shelf`, `desk_study`. They read acceptably as
   they are (they were riders in the batch).
+
+## 2026-10-19: where the last three stand
+
+Nineteen of the 22 batch pieces now ship their redraw: the seventeen accepted on
+2026-10-14 and the two above. `aquarium`, `trophy_shelf` and `desk_study` still
+draw their originals as cards (`Aquarium.None`, `Shelf_Trophy.None`,
+`Desk_Study.None`). Their registry rows were not changed.
+
+The operator's bounded pass on 2026-10-15 brought the furniture allocation to
+141 of 250 generations, with 109 left. It produced no complete replacement for
+these three:
+
+- **`desk_study`**: a clean desk and a separate whole lamp (11×32). That is good
+  source for a base plus an attachment. It is not a box. A box cut under the
+  lamp flattens it, which is why the 2026-10-13 candidates failed.
+- **`trophy_shelf`**: a clean cabinet and the trophies and rosette as separate
+  parts. It has the same limit as the desk: the raised parts break any box cut.
+- **`aquarium`**: rejected. The glass and water cap stay painted on the stand,
+  and the raised tank brings its own second set of legs.
+
+Every one of those outputs also moved off its original palette. The extracted
+parts and the jobs' records are on the operator's host
+(`pokemon-assets/custom/furniture/held-refinements-20261015/`), not in this
+repository.
+
+A desk or shelf with raised parts can only stand as a box through the
+clean-base-plus-attachment renderer in
+[`held-furniture-renderer-plan.md`](../handoffs/held-furniture-renderer-plan.md),
+and that renderer is not built. The other way is a full turnaround, and none
+was generated. The audit table above gives all three the same verdict:
+"reads as a card", and they were riders in the batch. So the remaining choice
+is the scope, and that is the owner's call. The ticket stays open until it is
+made.
