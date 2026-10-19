@@ -309,4 +309,42 @@ describe('embedded Journal wiki', () => {
         expect([...root.querySelectorAll('h3')].find(heading => heading.textContent?.includes('story.journal.coop_title'))?.getAttribute('lang')).toBe('en');
         fixture.destroy();
     }, 30_000);
+
+    it('opens on its section in layout px while the dialog is still scaling in', async () => {
+        // The Journal's first render lands inside pmd-dialog-in's first frame,
+        // scale(0.96): every rect shrinks, scrollTop does not (CI run 39254168907).
+        // jsdom has no DOMMatrixReadOnly; this reads the matrix() a browser's
+        // computed transform serialises to.
+        vi.stubGlobal('DOMMatrixReadOnly', class {
+            readonly d: number;
+            constructor(transform: string) { this.d = Number(transform.slice(transform.indexOf('(') + 1).split(',')[3]); }
+        });
+        onTestFinished(() => { vi.unstubAllGlobals(); });
+        TestBed.configureTestingModule({ imports: [WikiComponent], providers: [
+            { provide: TranslationService, useValue: keyEchoTranslation() },
+            { provide: WikiCommentsService, useValue: { signedIn: false, listComments: vi.fn(), listReplies: vi.fn() } },
+            { provide: PatchNotesService, useValue: { listNotes: vi.fn(), listReleases: vi.fn() } },
+        ] });
+        const fixture = TestBed.createComponent(WikiComponent);
+        fixture.componentRef.setInput('embedded', true);
+        fixture.componentRef.setInput('section', 'recruitment');
+        const dialog = document.createElement('div');
+        dialog.style.transform = 'matrix(0.96, 0, 0, 0.96, 0, 0)';
+        const region = document.createElement('div');
+        region.setAttribute('data-pmd-scroll-region', '');
+        region.style.scrollPaddingTop = '16px';
+        dialog.append(region); region.append(fixture.nativeElement);
+        document.body.append(dialog);
+        onTestFinished(() => dialog.remove());
+        region.scrollTop = 50;
+        // The section sits 300 layout px below the region's top: 288 rendered.
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (this === region) return new DOMRect(0, 30, 864, 480);
+            return this.id === 'recruitment' ? new DOMRect(0, 30 + 288, 96, 42) : new DOMRect();
+        });
+        fixture.detectChanges(); await fixture.whenStable();
+        expect(document.activeElement?.id).toBe('recruitment');
+        expect(region.scrollTop).toBeCloseTo(50 + 300 - 16, 6);
+        fixture.destroy();
+    }, 30_000);
 });
