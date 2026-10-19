@@ -2029,7 +2029,8 @@
                 "unfiled": "Sin clasificar",
                 "pond": "Pesca del estanque",
                 "vault": "Del Trade Post",
-                "gift": "Regalo del staff"
+                "gift": "Regalo del staff",
+                "minecraft": "De Minecraft"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",

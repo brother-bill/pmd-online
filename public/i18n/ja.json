@@ -2029,7 +2029,8 @@
                 "unfiled": "みぶんるい",
                 "pond": "池の釣果",
                 "vault": "Trade Post から",
-                "gift": "スタッフからの おくりもの"
+                "gift": "スタッフからの おくりもの",
+                "minecraft": "Minecraft から"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
