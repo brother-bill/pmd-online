@@ -8871,7 +8871,8 @@
         },
         "state": {
             "here": "aquí",
-            "inBrobot": "en brobot"
+            "inBrobot": "en brobot",
+            "inMinecraft": "en Minecraft"
         },
         "action": {
             "bring": "Traer aquí",
@@ -8904,7 +8905,8 @@
             "heldByMarket": "Está a la venta o en un paquete en la Oficina de Intercambio. Recupéralo de allí primero.",
             "registerClosed": "Su registro del Gremio está cerrado, así que no puede viajar.",
             "awayElsewhere": "Está en PMD con otra cuenta. Vincula esa cuenta para moverlo.",
-            "failed": "Algo ha fallado y no se ha movido nada. Inténtalo de nuevo."
+            "failed": "Algo ha fallado y no se ha movido nada. Inténtalo de nuevo.",
+            "inMinecraft": "Este Pokémon está en Minecraft: tráelo de vuelta a PMD primero."
         },
         "link": {
             "button": "Vincular cuenta de Twitch",
@@ -8938,7 +8940,9 @@
             "droppedOne": "{{species}} volvió a brobot desde otro dispositivo, así que ha dejado esta lista.",
             "droppedMany": "{{count}} Pokémon volvieron a brobot desde otro dispositivo, así que han dejado esta lista.",
             "adopted": "El equipo de soporte del Gremio ha actualizado tu partida, así que este dispositivo usa ahora la copia en la nube.",
-            "startedOver": "El equipo de soporte del Gremio ha reiniciado tu partida, así que este dispositivo ha empezado de nuevo."
+            "startedOver": "El equipo de soporte del Gremio ha reiniciado tu partida, así que este dispositivo ha empezado de nuevo.",
+            "minecraftDroppedOne": "{{species}} se fue a Minecraft desde otro dispositivo, así que ha salido de este equipo.",
+            "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo."
         }
     },
     "minecraftLink": {
@@ -8979,6 +8983,90 @@
             "rate": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
             "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
             "signedOut": "Tu sesión ha caducado. Cierra sesión y vuelve a entrar para vincular Minecraft."
+        }
+    },
+    "minecraftTravel": {
+        "pane": {
+            "tab": "Minecraft",
+            "loading": "Consultando tus Pokémon en Minecraft…",
+            "signedOut": "Inicia sesión desde el menú principal para enviar Pokémon a Minecraft y traerlos de vuelta.",
+            "offline": "Mover Pokémon entre Minecraft y aquí necesita conexión. Todo lo demás del juego funciona sin ella.",
+            "unavailable": "Los viajes a Minecraft no responden ahora mismo, así que nada puede moverse. Inténtalo de nuevo en un rato.",
+            "notAvailable": "Los viajes a Minecraft no están abiertos ahora mismo.",
+            "retry": "Reintentar",
+            "unlinked": "Los Pokémon registrados pueden viajar al servidor de Minecraft y volver. Primero vincula tu jugador de Minecraft: abre Ajustes desde el menú y usa la fila de Minecraft.",
+            "checkAgain": "Comprobar de nuevo",
+            "capNote": "En Minecraft los niveles pueden pasar de {{cap}}. Un Pokémon por encima del Nv {{cap}} tiene Nv {{cap}} aquí y conserva su nivel más alto para Minecraft.",
+            "deliverTo": "Los Pokémon que envíes van a {{name}} en Minecraft.",
+            "listLabel": "Tus Pokémon que viajan con Minecraft",
+            "empty": "Todavía no hay Pokémon viajando a Minecraft o desde allí.",
+            "send": "Enviar a Minecraft"
+        },
+        "row": {
+            "nicknamed": "{{nickname}} ({{species}})",
+            "level": "Nv {{level}}",
+            "levelCapped": "Nv {{level}} (Nv {{full}} en Minecraft)"
+        },
+        "state": {
+            "arrived": "ha llegado",
+            "onTheWay": "en camino",
+            "inMinecraft": "en Minecraft"
+        },
+        "info": {
+            "arrived": "Llegó desde Minecraft. Tráelo aquí para añadirlo a tu almacén.",
+            "onTheWay": "Llega la próxima vez que entres al servidor de Minecraft. Cancela para quedártelo aquí.",
+            "inMinecraft": "Ahora está en Minecraft. Envíalo desde Minecraft para traerlo de vuelta."
+        },
+        "action": {
+            "bring": "Traer aquí",
+            "cancel": "Cancelar",
+            "send": "Enviar",
+            "back": "Volver",
+            "bringAria": "Traer a {{name}} aquí",
+            "cancelAria": "Cancelar el viaje de {{name}} a Minecraft",
+            "sendAria": "Enviar a {{name}} a Minecraft",
+            "inMinecraftAria": "{{name}} está en Minecraft"
+        },
+        "picker": {
+            "intro": "Elige un Pokémon registrado para enviarlo a Minecraft.",
+            "unregistered": "Solo pueden viajar los Pokémon sellados en el Registro del Gremio, así que tus Pokémon sin sellar ({{count}}) no aparecen.",
+            "listLabel": "Pokémon registrados que puedes enviar",
+            "empty": "No tienes Pokémon registrados para enviar."
+        },
+        "confirm": {
+            "sendTitle": "¿Enviar a {{name}} a Minecraft?",
+            "sendBody": "{{name}} saldrá de tu equipo y llegará a Minecraft la próxima vez que entres al servidor. Hasta entonces puedes cancelar y quedártelo aquí.",
+            "bringTitle": "¿Traer a {{name}} aquí?",
+            "bringBody": "{{name}} se unirá a tu almacén con Nv {{level}}.",
+            "bringBodyCapped": "{{name}} se unirá a tu almacén con Nv {{level}}, el nivel más alto aquí. Conserva el Nv {{full}} para cuando vuelva a Minecraft.",
+            "cancelTitle": "¿Quedarte a {{name}} aquí?",
+            "cancelBody": "{{name}} no irá a Minecraft al final y vuelve a tu almacén.",
+            "keep": "Quedármelo",
+            "no": "Ahora no"
+        },
+        "done": {
+            "sent": "{{name}} va de camino a Minecraft. Llegará la próxima vez que entres.",
+            "brought": "¡{{name}} ha llegado! Te espera en el almacén. Añádelo a tu equipo en el mostrador del equipo.",
+            "cancelled": "{{name}} se ha quedado. Ha vuelto a tu almacén."
+        },
+        "refusal": {
+            "unregistered": "Solo pueden viajar a Minecraft los Pokémon sellados en el Registro del Gremio.",
+            "anchor": "{{name}} forma parte de tu historia, así que se queda en PMD.",
+            "inParty": "{{name}} está en tu grupo. Pásalo al almacén en el mostrador del equipo antes de enviarlo.",
+            "holding": "{{name}} lleva un objeto. Los objetos equipados se quedan en PMD, así que quítaselo primero en el mostrador del equipo.",
+            "signedOut": "Inicia sesión desde el menú principal primero.",
+            "offline": "Eso necesita conexión. No se movió nada.",
+            "unavailable": "Los viajes a Minecraft no respondieron, así que no se movió nada. Inténtalo de nuevo en un rato.",
+            "rosterFull": "Tu equipo está lleno. Libera a un Pokémon en el mostrador del equipo para hacer sitio a {{name}}.",
+            "notLinked": "Primero vincula tu jugador de Minecraft en Ajustes.",
+            "notFound": "Ese Pokémon no está donde decía esta lista. Comprueba de nuevo.",
+            "unknownSpecies": "Minecraft no tiene la especie de {{name}}, así que no puede viajar.",
+            "refused": "{{name}} no puede viajar ahora mismo. Inténtalo más tarde.",
+            "claimed": "Demasiado tarde para cancelar: el servidor de Minecraft ya ha recogido a {{name}}.",
+            "inProgress": "{{name}} ya está en marcha. Dale un momento.",
+            "heldByMarket": "Está a la venta o en un paquete en el Trade Post. Recupéralo del Post primero.",
+            "registerClosed": "Su ficha del Registro del Gremio está cerrada, así que no puede viajar.",
+            "failed": "Algo salió mal y no se movió nada. Inténtalo de nuevo."
         }
     },
     "capacity": {

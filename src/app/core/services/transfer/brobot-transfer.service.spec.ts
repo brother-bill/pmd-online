@@ -378,6 +378,10 @@ describe('BrobotTransferService (doc 46)', () => {
             expect(
                 refusalFromBody({ code: TRANSFER_ERRORS.blocked, reason: 'away-elsewhere' }),
             ).toBe('away-elsewhere');
+            expect(
+                refusalFromBody({ code: TRANSFER_ERRORS.blocked, reason: 'in-minecraft' }),
+            ).toBe('in-minecraft');
+            expect(refusalKey('in-minecraft')).toBe('transfer.refusal.inMinecraft');
             expect(refusalFromBody({ code: TRANSFER_ERRORS.blocked })).toBe('refused');
             expect(refusalFromBody('<html>')).toBe('failed');
             expect(refusalKey('roster-full')).toBe('transfer.refusal.rosterFull');

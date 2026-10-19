@@ -1,0 +1,415 @@
+import { Injectable, inject } from '@angular/core';
+import {
+    MINECRAFT_TRAVEL_ERRORS,
+    MinecraftTravelListResponseSchema,
+    MinecraftTravelResponseSchema,
+    pmdXpForLevel,
+} from '@singularity/pmd-contracts';
+import type {
+    MinecraftTravelAction,
+    MinecraftTravelResponse,
+    MinecraftTraveller,
+    RegisterMirror,
+    RegisterOrigin,
+    RegisteredPokemon,
+} from '@singularity/pmd-contracts';
+import { TRANSFER } from '../../../shared/config/balance.config';
+import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
+import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
+import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { PmdAuthService } from '../auth/pmd-auth.service';
+import { SaveService } from '../save/save.service';
+import { SyncService } from '../sync/sync.service';
+import type { PmdRosterEntry, RosterOrigin } from '../database/database.service';
+
+/** What the Minecraft tab can show, in the order it checks for them. */
+export type MinecraftListState =
+    /** No api-time account on this device. */
+    | { kind: 'signed-out' }
+    /** The request never got an answer. */
+    | { kind: 'offline' }
+    /** api-time answered but could not serve the list (a 5xx, a body off contract). */
+    | { kind: 'unavailable' }
+    /** The server has no Minecraft travel configured: the tab is not shown at all. */
+    | { kind: 'not-available' }
+    /** Signed in, no Minecraft account linked: the prompt pointing at Settings. */
+    | { kind: 'unlinked' }
+    | { kind: 'linked'; minecraftName: string | null; travellers: MinecraftTraveller[] };
+
+/**
+ * Why a roster entry cannot be sent, decided here before any request:
+ * `unregistered` (only a register row can travel), `anchor` (the hero and
+ * the partner stay), `in-party` (bench it first, as brobot's Send back asks)
+ * and `holding` (held items stay in their own game, so it hands the item
+ * back at the team desk first rather than losing it).
+ */
+export type MinecraftSendBlock = 'unregistered' | 'anchor' | 'in-party' | 'holding';
+
+/** Why a Send, Bring or Cancel did not happen. Each has its own line (`minecraftRefusalKey`). */
+export type MinecraftRefusal =
+    | MinecraftSendBlock
+    | 'signed-out'
+    | 'offline'
+    | 'unavailable'
+    | 'roster-full'
+    | 'not-linked'
+    | 'not-found'
+    | 'unknown-species'
+    | 'refused'
+    | 'claimed'
+    | 'in-progress'
+    | 'held-by-market'
+    | 'register-closed'
+    | 'failed';
+
+export type MinecraftOutcome =
+    | {
+          ok: true;
+          /** The roster entry it arrived as (bring, cancel), or the one removed (send). */
+          entry: PmdRosterEntry | null;
+          /** The traveller as it now stands; null once it is home (bring, cancel). */
+          traveller: MinecraftTraveller | null;
+      }
+    | { ok: false; reason: MinecraftRefusal };
+
+/** The story cast anchors, which never leave the roster. */
+export interface RosterAnchors {
+    heroRosterId?: string | null;
+    partnerRosterId?: string | null;
+}
+
+/**
+ * Can this roster entry be sent to Minecraft? Null when it can. Pure, so the
+ * picker shows the same answer the Send would give, before the press.
+ */
+export function minecraftSendBlock(
+    entry: PmdRosterEntry,
+    anchors: RosterAnchors,
+): MinecraftSendBlock | null {
+    if (entry.registered !== true) return 'unregistered';
+    if (entry.id === anchors.heroRosterId || entry.id === anchors.partnerRosterId) return 'anchor';
+    if (entry.partySlot >= 0) return 'in-party';
+    if (entry.heldItem) return 'holding';
+    return null;
+}
+
+/**
+ * Travelling Pokémon, PMD ⇄ Minecraft (Cobblemon), the client half
+ * (`minecraft-travel.ts` in pmd-contracts). The brobot service's shape:
+ * api-time decides where a Pokémon is, and the local roster changes only
+ * after it has answered 200.
+ *
+ * - **Send** (PMD → Minecraft) removes the roster entry. Only a registered
+ *   entry can go, and only from storage with nothing held
+ *   (`minecraftSendBlock`). The save is pushed first, so the register's
+ *   mirror — what Minecraft builds the Pokémon from — has the levels earned
+ *   since the last checkpoint.
+ * - **Bring** (an `arrived` deposit) adds the entry the response describes:
+ *   the register uuid as its id, `origin: 'minecraft'`, sealed, the mirror's
+ *   level, XP and moves, into storage.
+ * - **Cancel** (an `on-the-way` delivery the server has not claimed) adds the
+ *   entry back. It never left, so it gets back the origin it had when this
+ *   device sent it; a Pokémon sent from another device gets the nearest
+ *   roster origin of its register row (`rosterOriginFor`).
+ *
+ * Every write carries an `Idempotency-Key`, minted per logical attempt and
+ * reused while the last answer was unknown (offline, timeout, 5xx).
+ */
+@Injectable({ providedIn: 'root' })
+export class MinecraftTransferService {
+    private readonly auth = inject(PmdAuthService);
+    private readonly save = inject(SaveService);
+    private readonly sync = inject(SyncService);
+
+    /** Idempotency keys of writes whose outcome is still unknown, by attempt. */
+    private readonly attempts = new Map<string, string>();
+    /** Register id → the roster origin it had when this device sent it, for a Cancel. */
+    private readonly sentOrigins = new Map<string, RosterOrigin>();
+
+    // ── the list ────────────────────────────────────────────────────────────
+
+    async list(): Promise<MinecraftListState> {
+        if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
+        const token = await this.auth.getValidAccessToken();
+        if (!token) return this.auth.isSignedIn() ? { kind: 'offline' } : { kind: 'signed-out' };
+
+        const res = await this.fetchWithTimeout('/pmd/transfer/minecraft', {
+            headers: bearerHeader(token),
+        });
+        if (!res) return { kind: 'offline' };
+        if (res.status === 401) return { kind: 'signed-out' };
+        const body: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+            return errorCode(body) === MINECRAFT_TRAVEL_ERRORS.notConfigured
+                ? { kind: 'not-available' }
+                : { kind: 'unavailable' };
+        }
+        const parsed = MinecraftTravelListResponseSchema.safeParse(body);
+        if (!parsed.success) {
+            console.warn('[MinecraftTransfer] unexpected list shape', parsed.error);
+            return { kind: 'unavailable' };
+        }
+        const { available, linked, minecraftName, travellers } = parsed.data;
+        if (!available) return { kind: 'not-available' };
+        return linked ? { kind: 'linked', minecraftName, travellers } : { kind: 'unlinked' };
+    }
+
+    // ── send: PMD → Minecraft ───────────────────────────────────────────────
+
+    async send(rosterId: string): Promise<MinecraftOutcome> {
+        const entry = (await this.save.getRoster()).find(r => r.id === rosterId);
+        if (!entry) return { ok: false, reason: 'not-found' };
+        const block = minecraftSendBlock(entry, await this.save.getProfile());
+        if (block) return { ok: false, reason: block };
+
+        // Best effort: a push that cannot land leaves the last mirror standing.
+        await this.sync.pushSnapshot();
+
+        const answer = await this.post(
+            'send',
+            entry.id,
+            `/pmd/transfer/minecraft/${encodeURIComponent(entry.id)}/send`,
+        );
+        if (!answer.ok) return answer;
+
+        this.sentOrigins.set(entry.id, entry.origin ?? 'unfiled');
+        await this.save.removeFromRoster([entry.id]);
+        this.sync.markDirty();
+        return { ok: true, entry, traveller: answer.response.traveller };
+    }
+
+    // ── bring: an arrival into the party ────────────────────────────────────
+
+    async bring(traveller: MinecraftTraveller): Promise<MinecraftOutcome> {
+        if (traveller.state !== 'arrived' || !traveller.transferId) {
+            return { ok: false, reason: 'not-found' };
+        }
+        if (!(await this.hasRoomFor(traveller.registerId))) return { ok: false, reason: 'roster-full' };
+
+        const answer = await this.post(
+            'bring',
+            traveller.transferId,
+            `/pmd/transfer/minecraft/arrivals/${encodeURIComponent(traveller.transferId)}/bring`,
+        );
+        if (!answer.ok) return answer;
+
+        const entry = await this.addFromRegister(answer.response.pokemon, traveller, 'minecraft');
+        return { ok: true, entry, traveller: null };
+    }
+
+    // ── cancel: an on-the-way delivery back into the party ──────────────────
+
+    async cancel(traveller: MinecraftTraveller): Promise<MinecraftOutcome> {
+        if (traveller.state !== 'on-the-way' || !traveller.transferId) {
+            return { ok: false, reason: 'not-found' };
+        }
+        if (!(await this.hasRoomFor(traveller.registerId))) return { ok: false, reason: 'roster-full' };
+
+        const answer = await this.post(
+            'cancel',
+            traveller.transferId,
+            `/pmd/transfer/minecraft/${encodeURIComponent(traveller.transferId)}/cancel`,
+        );
+        if (!answer.ok) return answer;
+
+        const row = answer.response.pokemon;
+        const origin = this.sentOrigins.get(row.id) ?? rosterOriginFor(row.origin);
+        const entry = await this.addFromRegister(row, traveller, origin);
+        this.sentOrigins.delete(row.id);
+        return { ok: true, entry, traveller: null };
+    }
+
+    // ── internals ───────────────────────────────────────────────────────────
+
+    /**
+     * The cap is asked BEFORE the request, so a full roster is a refusal that
+     * names its remedy. A replay of a move that already landed here costs no
+     * room, so an entry already under that id is let through.
+     */
+    private async hasRoomFor(registerId: string): Promise<boolean> {
+        const alreadyHere = (await this.save.getRoster()).some(entry => entry.id === registerId);
+        return alreadyHere || (await this.save.canAddToRoster());
+    }
+
+    private async addFromRegister(
+        row: RegisteredPokemon,
+        traveller: MinecraftTraveller,
+        origin: RosterOrigin,
+    ): Promise<PmdRosterEntry> {
+        const level = row.mirror?.level ?? traveller.pmdLevel;
+        const moves = await arrivalMoves(row.species, level, row.mirror?.moves ?? []);
+        const entry = await this.save.addToRoster(row.species, level, {
+            id: row.id,
+            origin,
+            registeredAt: row.createdAt,
+            shiny: row.shiny,
+            gender: row.gender ?? undefined,
+            moves,
+            xp: row.mirror?.xp ?? pmdXpForLevel(level),
+            iq: row.mirror?.iq,
+            statBoosts: mirrorBoosts(row.mirror),
+            toStorage: true,
+        });
+        this.sync.markDirty();
+        return entry;
+    }
+
+    private async post(
+        action: MinecraftTravelAction,
+        subject: string,
+        path: string,
+    ): Promise<{ ok: true; response: MinecraftTravelResponse } | { ok: false; reason: MinecraftRefusal }> {
+        if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
+        const token = await this.auth.getValidAccessToken();
+        if (!token) {
+            return { ok: false, reason: this.auth.isSignedIn() ? 'offline' : 'signed-out' };
+        }
+
+        const attempt = `${action}:${subject}`;
+        let key = this.attempts.get(attempt);
+        if (!key) {
+            key = newIdempotencyKey();
+            this.attempts.set(attempt, key);
+        }
+        const res = await this.fetchWithTimeout(path, {
+            method: 'POST',
+            headers: { ...bearerHeader(token), 'Idempotency-Key': key },
+        });
+        // No answer, or a 5xx: the server may have done it. Keep the key, so
+        // the retry is a replay rather than a second move.
+        if (!res) return { ok: false, reason: 'offline' };
+        const body: unknown = await res.json().catch(() => null);
+        if (res.status >= 500) return { ok: false, reason: 'unavailable' };
+        this.attempts.delete(attempt);
+
+        if (!res.ok) {
+            if (res.status === 401) return { ok: false, reason: 'signed-out' };
+            return { ok: false, reason: minecraftRefusalFromBody(body) };
+        }
+        const parsed = MinecraftTravelResponseSchema.safeParse(body);
+        if (!parsed.success) {
+            // It moved (200), but not in a shape this build can place. Nothing
+            // local changes; the list will show where it really is.
+            console.warn('[MinecraftTransfer] unexpected travel shape', parsed.error);
+            return { ok: false, reason: 'failed' };
+        }
+        return { ok: true, response: parsed.data };
+    }
+
+    /** A fetch that gives up; null is "no answer" (offline, aborted, DNS). */
+    private async fetchWithTimeout(path: string, init: RequestInit): Promise<Response | null> {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), TRANSFER.requestTimeoutMs);
+        try {
+            return await fetch(pmdApiUrl(path), { ...init, signal: controller.signal });
+        } catch {
+            return null;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+}
+
+function errorCode(body: unknown): unknown {
+    return (body as { code?: unknown } | null)?.code;
+}
+
+/** The mirror's vitamin boosts, without the zeros; undefined when there are none. */
+function mirrorBoosts(mirror: RegisterMirror | null): PmdRosterEntry['statBoosts'] {
+    if (!mirror) return undefined;
+    const boosts = Object.fromEntries(
+        Object.entries(mirror.statBoosts).filter(([, value]) => value !== 0),
+    ) as NonNullable<PmdRosterEntry['statBoosts']>;
+    return Object.keys(boosts).length > 0 ? boosts : undefined;
+}
+
+/**
+ * The roster origin nearest a register origin, for a Cancel this device did
+ * not send. A `recruit` row does not say whether it was a wild, boss or pond
+ * recruit, so it is `unfiled` rather than a guess.
+ */
+export function rosterOriginFor(origin: RegisterOrigin): RosterOrigin {
+    switch (origin) {
+        case 'starter':
+            return 'quiz';
+        case 'partner':
+        case 'raid':
+        case 'vault':
+        case 'brobot':
+        case 'minecraft':
+            return origin;
+        default:
+            return 'unfiled';
+    }
+}
+
+/** A keyed 4xx body (`{ code, reason?, refusal? }`) → the refusal the player is told. */
+export function minecraftRefusalFromBody(body: unknown): MinecraftRefusal {
+    const { code, reason, refusal } = (body ?? {}) as {
+        code?: unknown;
+        reason?: unknown;
+        refusal?: unknown;
+    };
+    switch (code) {
+        case MINECRAFT_TRAVEL_ERRORS.notConfigured:
+            return 'unavailable';
+        case MINECRAFT_TRAVEL_ERRORS.notLinked:
+            return 'not-linked';
+        case MINECRAFT_TRAVEL_ERRORS.pokemonNotFound:
+        case MINECRAFT_TRAVEL_ERRORS.transferNotFound:
+            return 'not-found';
+        case MINECRAFT_TRAVEL_ERRORS.alreadyClaimed:
+            return 'claimed';
+        case MINECRAFT_TRAVEL_ERRORS.inProgress:
+            return 'in-progress';
+        case MINECRAFT_TRAVEL_ERRORS.refused:
+            return refusal === 'unknown-species' ? 'unknown-species' : 'refused';
+        case MINECRAFT_TRAVEL_ERRORS.blocked:
+            return reason === 'held-by-market' || reason === 'register-closed' ? reason : 'refused';
+        default:
+            return 'failed';
+    }
+}
+
+/**
+ * The line for a refusal. Written out rather than built from the value:
+ * `validate:story-keys` reads the SOURCE for keys.
+ */
+export function minecraftRefusalKey(reason: MinecraftRefusal): string {
+    switch (reason) {
+        case 'unregistered':
+            return 'minecraftTravel.refusal.unregistered';
+        case 'anchor':
+            return 'minecraftTravel.refusal.anchor';
+        case 'in-party':
+            return 'minecraftTravel.refusal.inParty';
+        case 'holding':
+            return 'minecraftTravel.refusal.holding';
+        case 'signed-out':
+            return 'minecraftTravel.refusal.signedOut';
+        case 'offline':
+            return 'minecraftTravel.refusal.offline';
+        case 'unavailable':
+            return 'minecraftTravel.refusal.unavailable';
+        case 'roster-full':
+            return 'minecraftTravel.refusal.rosterFull';
+        case 'not-linked':
+            return 'minecraftTravel.refusal.notLinked';
+        case 'not-found':
+            return 'minecraftTravel.refusal.notFound';
+        case 'unknown-species':
+            return 'minecraftTravel.refusal.unknownSpecies';
+        case 'refused':
+            return 'minecraftTravel.refusal.refused';
+        case 'claimed':
+            return 'minecraftTravel.refusal.claimed';
+        case 'in-progress':
+            return 'minecraftTravel.refusal.inProgress';
+        case 'held-by-market':
+            return 'minecraftTravel.refusal.heldByMarket';
+        case 'register-closed':
+            return 'minecraftTravel.refusal.registerClosed';
+        default:
+            return 'minecraftTravel.refusal.failed';
+    }
+}

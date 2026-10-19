@@ -8871,7 +8871,8 @@
         },
         "state": {
             "here": "ここ",
-            "inBrobot": "brobot"
+            "inBrobot": "brobot",
+            "inMinecraft": "Minecraft に いる"
         },
         "action": {
             "bring": "つれてくる",
@@ -8904,7 +8905,8 @@
             "heldByMarket": "トレードポストに 出品ちゅうか 小包の なかです。さきに ポストから とりもどしてください。",
             "registerClosed": "ギルドの 登録が とじているので たびが できません。",
             "awayElsewhere": "べつの アカウントで PMD に います。その アカウントを 連携すると うごかせます。",
-            "failed": "うまく いかず、なにも うごいていません。もういちど ためしてください。"
+            "failed": "うまく いかず、なにも うごいていません。もういちど ためしてください。",
+            "inMinecraft": "この ポケモンは Minecraft に います。まず PMD に つれもどしてください。"
         },
         "link": {
             "button": "Twitch アカウントを 連携",
@@ -8938,7 +8940,9 @@
             "droppedOne": "{{species}} は べつの 端末から brobot に もどったので、この リストから はなれました。",
             "droppedMany": "{{count}} ひきの ポケモンが べつの 端末から brobot に もどったので、この リストから はなれました。",
             "adopted": "ギルドの サポートチームが セーブを こうしんしたので この たんまつは クラウドの セーブを つかうよ。",
-            "startedOver": "ギルドの サポートチームが セーブを リセットしたので この たんまつは さいしょから はじまるよ。"
+            "startedOver": "ギルドの サポートチームが セーブを リセットしたので この たんまつは さいしょから はじまるよ。",
+            "minecraftDroppedOne": "{{species}} は ほかの デバイスから Minecraft へ 行ったので、この なかまリストから はずれました。",
+            "minecraftDroppedMany": "{{count}}ひきの ポケモンが ほかの デバイスから Minecraft へ 行ったので、この なかまリストから はずれました。"
         }
     },
     "minecraftLink": {
@@ -8979,6 +8983,90 @@
             "rate": "ためしすぎです。すこし まってから もういちど ためしてね。",
             "unavailable": "なにも かわっていません。サービスに 接続できませんでした。あとで もういちど ためしてね。",
             "signedOut": "サインインの 期限が きれました。いちど サインアウトして、もういちど サインインしてね。"
+        }
+    },
+    "minecraftTravel": {
+        "pane": {
+            "tab": "Minecraft",
+            "loading": "Minecraft の ポケモンを たしかめています…",
+            "signedOut": "ポケモンを Minecraft へ おくったり つれもどしたり するには、メインメニューから サインインしてください。",
+            "offline": "Minecraft と ここの あいだで ポケモンを うごかすには 接続が ひつようです。ほかの あそびは 接続 なしでも できます。",
+            "unavailable": "いまは Minecraft の たびが こたえないので、なにも うごかせません。しばらく してから もういちど ためしてください。",
+            "notAvailable": "いまは Minecraft の たびは ひらいていません。",
+            "retry": "もういちど",
+            "unlinked": "とうろくずみの ポケモンは Minecraft の サーバーへ 行って もどって こられます。まず Minecraft の プレイヤーを 連携してください。メニューから せってい を ひらき、Minecraft の らんを つかいます。",
+            "checkAgain": "もういちど たしかめる",
+            "capNote": "Minecraft では レベルが {{cap}} を こえることが あります。Lv {{cap}} より 上の ポケモンは ここでは Lv {{cap}} に なり、Minecraft の ために 高い レベルを おぼえています。",
+            "deliverTo": "おくった ポケモンは Minecraft の {{name}} に とどきます。",
+            "listLabel": "Minecraft と たびを する ポケモン",
+            "empty": "Minecraft と いききしている ポケモンは まだ いません。",
+            "send": "Minecraft へ おくる"
+        },
+        "row": {
+            "nicknamed": "{{nickname}}（{{species}}）",
+            "level": "Lv {{level}}",
+            "levelCapped": "Lv {{level}}（Minecraft では Lv {{full}}）"
+        },
+        "state": {
+            "arrived": "とうちゃく",
+            "onTheWay": "いどうちゅう",
+            "inMinecraft": "Minecraft に いる"
+        },
+        "info": {
+            "arrived": "Minecraft から とどきました。ここへ つれてくると あずかりボックスに くわわります。",
+            "onTheWay": "つぎに Minecraft の サーバーに 入ったときに とどきます。キャンセルすると ここに のこります。",
+            "inMinecraft": "いまは Minecraft に います。Minecraft から おくると ここへ もどります。"
+        },
+        "action": {
+            "bring": "ここへ つれてくる",
+            "cancel": "キャンセル",
+            "send": "おくる",
+            "back": "もどる",
+            "bringAria": "{{name}} を ここへ つれてくる",
+            "cancelAria": "{{name}} の Minecraft への たびを キャンセル",
+            "sendAria": "{{name}} を Minecraft へ おくる",
+            "inMinecraftAria": "{{name}} は Minecraft に います"
+        },
+        "picker": {
+            "intro": "Minecraft へ おくる とうろくずみの ポケモンを えらんでください。",
+            "unregistered": "たびが できるのは ギルド登録簿に いんを おした ポケモンだけです。いんの ない ポケモン（{{count}}ひき）は のっていません。",
+            "listLabel": "おくれる とうろくずみの ポケモン",
+            "empty": "おくれる とうろくずみの ポケモンが いません。"
+        },
+        "confirm": {
+            "sendTitle": "{{name}} を Minecraft へ おくりますか？",
+            "sendBody": "{{name}} は なかまリストから はなれ、つぎに サーバーに 入ったときに Minecraft に とどきます。それまでは キャンセルして ここに のこせます。",
+            "bringTitle": "{{name}} を ここへ つれてきますか？",
+            "bringBody": "{{name}} は Lv {{level}} で あずかりボックスに くわわります。",
+            "bringBodyCapped": "{{name}} は ここでの さいこう レベル Lv {{level}} で あずかりボックスに くわわります。Minecraft に もどるときの ために Lv {{full}} を おぼえています。",
+            "cancelTitle": "{{name}} を ここに のこしますか？",
+            "cancelBody": "{{name}} は Minecraft へ 行かず、あずかりボックスに もどります。",
+            "keep": "ここに のこす",
+            "no": "いまは しない"
+        },
+        "done": {
+            "sent": "{{name}} は Minecraft へ むかっています。つぎに 入ったときに とどきます。",
+            "brought": "{{name}} が とうちゃく！ あずかりボックスで まっています。チームカウンターで なかまに くわえましょう。",
+            "cancelled": "{{name}} は のこりました。あずかりボックスに もどっています。"
+        },
+        "refusal": {
+            "unregistered": "Minecraft へ たびが できるのは ギルド登録簿に いんを おした ポケモンだけです。",
+            "anchor": "{{name}} は ものがたりの なかまなので、PMD に のこります。",
+            "inParty": "{{name}} は パーティに います。おくる まえに チームカウンターで あずかりボックスに うつしてください。",
+            "holding": "{{name}} は どうぐを もっています。もちものは PMD に のこるので、さきに チームカウンターで あずかってください。",
+            "signedOut": "まず メインメニューから サインインしてください。",
+            "offline": "接続が ひつようです。なにも うごいていません。",
+            "unavailable": "Minecraft の たびが こたえなかったので、なにも うごいていません。しばらく してから もういちど ためしてください。",
+            "rosterFull": "なかまが いっぱいです。チームカウンターで ポケモンを にがして {{name}} の ばしょを あけてください。",
+            "notLinked": "まず せってい で Minecraft の プレイヤーを 連携してください。",
+            "notFound": "その ポケモンは リストの ばしょに いません。もういちど たしかめてください。",
+            "unknownSpecies": "Minecraft には {{name}} の しゅるいが いないので、たびが できません。",
+            "refused": "いまは {{name}} は たびが できません。あとで ためしてください。",
+            "claimed": "キャンセルには まにあいません。Minecraft の サーバーが もう {{name}} を うけとりました。",
+            "inProgress": "{{name}} は もう いどうちゅうです。すこし まってください。",
+            "heldByMarket": "Trade Post で 出品中か こづつみの なかです。さきに Post から とりもどしてください。",
+            "registerClosed": "ギルド登録簿の きろくが とじているので、たびが できません。",
+            "failed": "なにかが うまく いかず、なにも うごいていません。もういちど ためしてください。"
         }
     },
     "capacity": {

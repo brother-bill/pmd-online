@@ -57,10 +57,10 @@ function localBlob(): PmdSaveBlob {
     } as PmdSaveBlob;
 }
 
-describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
+describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () => {
     let state: PmdSaveBlob;
     let putAnswer: Record<string, unknown>;
-    const dropAwayInBrobot = vi.fn(async (ids: readonly string[]) => {
+    const dropAwayElsewhere = vi.fn(async (ids: readonly string[]) => {
         const dropped = state.roster.filter(entry => ids.includes(entry.id));
         state = { ...state, roster: state.roster.filter(entry => !ids.includes(entry.id)) };
         return dropped;
@@ -78,7 +78,7 @@ describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
                         getStorage: async () => state.storage ?? [],
                         getMissions: async () => state.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        dropAwayInBrobot,
+                        dropAwayElsewhere,
                     },
                 },
                 {
@@ -103,7 +103,7 @@ describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
 
     beforeEach(() => {
         state = localBlob();
-        dropAwayInBrobot.mockClear();
+        dropAwayElsewhere.mockClear();
         putAnswer = { savedAt: '2026-09-24T12:00:00.000Z' };
         vi.spyOn(globalThis, 'fetch').mockImplementation((async () =>
             new Response(JSON.stringify(putAnswer), {
@@ -122,8 +122,8 @@ describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
 
         expect(await sync.pushSnapshot()).toBe(true);
 
-        expect(dropAwayInBrobot).toHaveBeenCalledTimes(1);
-        expect(dropAwayInBrobot).toHaveBeenCalledWith(['gone-1', 'gone-2']);
+        expect(dropAwayElsewhere).toHaveBeenCalledTimes(1);
+        expect(dropAwayElsewhere).toHaveBeenCalledWith(['gone-1', 'gone-2']);
         expect(state.roster.map(r => r.id)).toEqual(['keep']);
         expect(TestBed.inject(TransferNoticeService).notice()).toEqual({
             key: 'transfer.sync.droppedMany',
@@ -153,10 +153,33 @@ describe('SyncService — Pokémon now in brobot (doc 46 §6)', () => {
         expect(stamp?.contentHash).toBe(saveContentHash(await sync.buildSaveBlob()));
     });
 
+    it('drops the entries now in Minecraft the same way, with its own line', async () => {
+        putAnswer = { ...putAnswer, awayInMinecraft: ['gone-1'] };
+        const sync = makeService();
+        await sync.pushSnapshot();
+
+        expect(dropAwayElsewhere).toHaveBeenCalledWith(['gone-1']);
+        expect(state.roster.map(r => r.id)).toEqual(['keep', 'gone-2']);
+        expect(TestBed.inject(TransferNoticeService).notice()).toEqual({
+            key: 'transfer.sync.minecraftDroppedOne',
+            params: { species: 'Gible' },
+        });
+    });
+
+    it('stamps the save without the entries either game took', async () => {
+        putAnswer = { ...putAnswer, awayInBrobot: ['gone-1'], awayInMinecraft: ['gone-2'] };
+        const sync = makeService();
+        await sync.pushSnapshot();
+
+        expect(dropAwayElsewhere).toHaveBeenCalledTimes(2);
+        expect(state.roster.map(r => r.id)).toEqual(['keep']);
+        expect(readLastSynced()?.contentHash).toBe(saveContentHash(await sync.buildSaveBlob()));
+    });
+
     it('does nothing, and says nothing, when the answer reports none', async () => {
         const sync = makeService();
         await sync.pushSnapshot();
-        expect(dropAwayInBrobot).not.toHaveBeenCalled();
+        expect(dropAwayElsewhere).not.toHaveBeenCalled();
         expect(state.roster).toHaveLength(3);
         expect(TestBed.inject(TransferNoticeService).notice()).toBeNull();
     });

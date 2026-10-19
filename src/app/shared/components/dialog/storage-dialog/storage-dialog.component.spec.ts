@@ -24,6 +24,8 @@ import { PlotLoansService } from '../../../../core/services/home/plot-loans.serv
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { logText } from '../../../../../testing/log-text';
+import { MinecraftTransferService } from '../../../../core/services/transfer/minecraft-transfer.service';
+import type { MinecraftListState } from '../../../../core/services/transfer/minecraft-transfer.service';
 
 /**
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
@@ -51,9 +53,12 @@ describe('StorageDialogComponent', () => {
      * about a mouse or a phone flip their query themselves.
      */
     let media: FakeMediaMatcher;
+    /** What api-time says about Minecraft travel as the dialog opens. */
+    let minecraftList: ReturnType<typeof vi.fn<() => Promise<MinecraftListState>>>;
 
     beforeEach(async () => {
         media = new FakeMediaMatcher();
+        minecraftList = vi.fn(async (): Promise<MinecraftListState> => ({ kind: 'signed-out' }));
         await TestBed.configureTestingModule({
             imports: [StorageDialogComponent],
             providers: [
@@ -89,6 +94,7 @@ describe('StorageDialogComponent', () => {
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false, drain: async () => [] } },
+                { provide: MinecraftTransferService, useValue: { list: () => minecraftList() } },
             ],
         }).compileComponents();
     });
@@ -223,6 +229,44 @@ describe('StorageDialogComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         expect(el.querySelector('.grid.bag')).not.toBeNull();
+    });
+
+    describe('the Minecraft tab', () => {
+        const tabLabels = (el: HTMLElement) =>
+            [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
+
+        it('appears once api-time says travel is available, and shows the pane in place of the grid', async () => {
+            minecraftList.mockResolvedValue({ kind: 'unlinked' });
+            const el = await render();
+            expect(tabLabels(el)).toEqual([
+                'story.storage.bag',
+                'story.storage.vault',
+                'transfer.pane.tab',
+                'minecraftTravel.pane.tab',
+            ]);
+
+            el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(4)')!.click();
+            await settle();
+            const panel = el.querySelector('[role="tabpanel"]')!;
+            // The pane starts from the dialog's answer: no second request.
+            expect(panel.querySelector('app-minecraft-travel-pane')!.textContent).toContain(
+                'minecraftTravel.pane.unlinked',
+            );
+            expect(minecraftList).toHaveBeenCalledTimes(1);
+            expect(panel.querySelector('.grid')).toBeNull();
+            expect(el.querySelector('.filter')).toBeNull();
+            expect(el.querySelector('.footer .info')).toBeNull();
+        });
+
+        it.each<MinecraftListState['kind']>(['not-available', 'signed-out', 'offline', 'unavailable'])(
+            'is hidden when the answer is %s',
+            async kind => {
+                minecraftList.mockResolvedValue({ kind } as MinecraftListState);
+                const el = await render();
+                expect(tabLabels(el)).not.toContain('minecraftTravel.pane.tab');
+                expect(tabLabels(el)).toHaveLength(3);
+            },
+        );
     });
 
     it('puts the travelling Pokémon on a third tab, in place of the item grid (doc 46)', async () => {
@@ -1312,6 +1356,8 @@ describe('StorageDialogComponent', () => {
             const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
             expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
             expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
+            // Nor a Minecraft one, so the chest never asks.
+            expect(minecraftList).not.toHaveBeenCalled();
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual(['base', 'crafting', 'furniture']);
 
             await openSide(el, 'vault');

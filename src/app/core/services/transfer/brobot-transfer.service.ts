@@ -72,6 +72,7 @@ export type TransferRefusal =
     | 'held-by-market'
     | 'register-closed'
     | 'away-elsewhere'
+    | 'in-minecraft'
     | 'failed';
 
 export type TransferOutcome =
@@ -335,7 +336,8 @@ export function refusalFromBody(body: unknown): TransferRefusal {
         case TRANSFER_ERRORS.blocked:
             return reason === 'held-by-market' ||
                 reason === 'register-closed' ||
-                reason === 'away-elsewhere'
+                reason === 'away-elsewhere' ||
+                reason === 'in-minecraft'
                 ? reason
                 : 'refused';
         default:
@@ -374,6 +376,8 @@ export function refusalKey(reason: TransferRefusal): string {
             return 'transfer.refusal.registerClosed';
         case 'away-elsewhere':
             return 'transfer.refusal.awayElsewhere';
+        case 'in-minecraft':
+            return 'transfer.refusal.inMinecraft';
         default:
             return 'transfer.refusal.failed';
     }
