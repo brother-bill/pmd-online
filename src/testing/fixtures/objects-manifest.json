@@ -1,7 +1,7 @@
 {
     "version": "1.0",
     "category": "object",
-    "count": 401,
+    "count": 406,
     "frame_ms": null,
     "sheets": [
         {
@@ -7683,6 +7683,50 @@
             ]
         },
         {
+            "key": "House_Normal_V2.None",
+            "name": "House_Normal_V2",
+            "suffix": "None",
+            "image": "House_Normal_V2.None.png",
+            "json": "House_Normal_V2.None.json",
+            "width": 448,
+            "height": 336,
+            "rows": 3,
+            "frames_per_row": 4,
+            "frame_width": 112,
+            "frame_height": 112,
+            "row_directions": [
+                "closed",
+                "ajar",
+                "open"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Owner-accepted 2026-10-15 (#2015/#2450): 3 door rows x 4 night-flicker columns"
+            ]
+        },
+        {
+            "key": "House_Normal_V2.Night",
+            "name": "House_Normal_V2",
+            "suffix": "Night",
+            "image": "House_Normal_V2.Night.png",
+            "json": "House_Normal_V2.Night.json",
+            "width": 448,
+            "height": 336,
+            "rows": 3,
+            "frames_per_row": 4,
+            "frame_width": 112,
+            "frame_height": 112,
+            "row_directions": [
+                "closed",
+                "ajar",
+                "open"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Owner-accepted 2026-10-15 (#2015/#2450): 3 door rows x 4 night-flicker columns"
+            ]
+        },
+        {
             "key": "Dining_Table_V2.None",
             "name": "Dining_Table_V2",
             "suffix": "None",
@@ -7720,6 +7764,66 @@
             "flip_hint": false,
             "notes": [
                 "Winter_Present_Front.None.png: width 24 not divisible by height 27; using single frame"
+            ]
+        },
+        {
+            "key": "Aquarium_Front.None",
+            "name": "Aquarium_Front",
+            "suffix": "None",
+            "image": "Aquarium_Front.None.png",
+            "json": "Aquarium_Front.None.json",
+            "width": 48,
+            "height": 42,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 42,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Aquarium_Front.None.png: width 48 not divisible by height 42; using single frame"
+            ]
+        },
+        {
+            "key": "Desk_Study_Front.None",
+            "name": "Desk_Study_Front",
+            "suffix": "None",
+            "image": "Desk_Study_Front.None.png",
+            "json": "Desk_Study_Front.None.json",
+            "width": 48,
+            "height": 36,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 36,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Desk_Study_Front.None.png: width 48 not divisible by height 36; using single frame"
+            ]
+        },
+        {
+            "key": "Shelf_Trophy_Front.None",
+            "name": "Shelf_Trophy_Front",
+            "suffix": "None",
+            "image": "Shelf_Trophy_Front.None.png",
+            "json": "Shelf_Trophy_Front.None.json",
+            "width": 48,
+            "height": 30,
+            "rows": 1,
+            "frames_per_row": 1,
+            "frame_width": 48,
+            "frame_height": 30,
+            "row_directions": [
+                "down"
+            ],
+            "flip_hint": false,
+            "notes": [
+                "Shelf_Trophy_Front.None.png: width 48 not divisible by height 30; using single frame"
             ]
         }
     ]

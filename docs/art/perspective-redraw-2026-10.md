@@ -519,3 +519,48 @@ Owner: "keep trying". No new generations were spent.
   403 entries (the live 401 plus these two; nothing else touched).
 - Still held: `aquarium`, `trophy_shelf`, `desk_study`. They read acceptably as
   they are (they were riders in the batch).
+
+## 2026-10-19: the last three accepted (operator), all 22 done
+
+Owner: "pmd art, you can continue it". No new generations were spent, so the
+furniture allocation stays at 141 of 250. The operator hand-edited one
+candidate per piece, as was done for the dining table. Each edit duplicates
+plain single columns, so the piece fills 44 of its 48 px, and leaves the
+raised parts untouched. The three sheets were uploaded under new keys
+(3 PNG, 3 atlas JSON, `objects/manifest.json` going from 403 to 406 entries,
+no existing entry changed):
+
+| Row | Sheet (was) | Candidate | 3D | `scoreFrontCandidate` |
+|---|---|---|---|---|
+| `desk_study` | `Desk_Study_Front.None` (`Desk_Study.None`) | `07-edited.png`: desktop widened at the plain columns right of the book, base at the knee-hole and drawer; book, lamp and pedestal intact | box, `boxTop: 7.5`, rotations 1 → 4 | fill 0.92, base 0.95, stretch 2.13 |
+| `trophy_shelf` | `Shelf_Trophy_Front.None` (`Shelf_Trophy.None`) | `04-edited.png`: top widened between the trophies, cabinet 8 px wider at each door | box, `boxTop: 12`, rotations 2 → 4 | fill 0.92, base 0.95, stretch 1.33 |
+| `aquarium` | `Aquarium_Front.None` (`Aquarium.None`) | `01-edited.png`: single columns repeated through the water and once per door and side stile | box, `boxTop: 16.5`, rotations 2 → 4 | fill 0.92, base 0.91, stretch 0.97 |
+
+- The candidates are the live PNGs, byte for byte (SHA-256 in
+  `shortlist.json`), under `candidates/<sheet>/NN-edited.png`.
+  `audit:furniture-projection` against the live CDN measures the same three
+  cuts and flags none. The three rows leave `BOX_CUT_REJECTED`, and their pixels
+  join `furniture-box-cuts.json`, where `projection-audit.spec.ts` holds each
+  cut. Both 2×1 pieces that turned (aquarium, trophy shelf) also clear rule
+  (e) now: the audit counts 249 ok and 10 new-art, where it counted 247 and 12.
+- Stage, Plan and both peeks for each are in `acceptance/after/`. They were
+  captured on an e2e build against the live CDN.
+- What a reviewer sees there, as measured. The box cut puts each piece's raised
+  part on its top face:
+  - the desk's lamp lies on the dark desktop, and the book stays on the front;
+  - the trophies lie on the shelf top, and the rosette hangs over the front edge;
+  - the whole tank is the aquarium's top, seen from above, standing on its
+    cabinet front.
+
+  This is the trade the 2026-10-07 contact sheet refused for the original
+  sheets. The operator accepted it for these redraws, which fill the box and
+  stand on a whole front edge.
+- The objects manifest fixture is now the live manifest, which also carries the
+  house lane's `House_Normal_V2` day and night sheets (accepted 2026-10-15).
+  Those are door and flicker atlases, three rows by four columns, which the house
+  renderer reads through `HouseDef.visual`. So `animated-objects.config.spec.ts`
+  exempts them from the animated-strip check, the way it exempts turnarounds.
+
+With these, all 22 pieces of the batch ship their redraw. The renderer plan in
+[`held-furniture-renderer-plan.md`](../handoffs/held-furniture-renderer-plan.md)
+now has no live piece waiting on it.

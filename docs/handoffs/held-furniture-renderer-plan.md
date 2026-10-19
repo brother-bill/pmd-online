@@ -124,6 +124,15 @@ piece held if it requires that material design.
 
 ## Recoverable per-piece availability (not an art acceptance)
 
+**Update 2026-10-19.** All five have since shipped as whole replacements, so none
+needs a composite. `dining_table` → `Dining_Table_V2.None` (a box) and
+`winter_present` → `Winter_Present_Front.None` (a card) came first, in #1030. Then
+`desk_study`, `trophy_shelf` and `aquarium` → their `_Front` sheets, hand-edited
+boxes with rotations 4 (see
+[the redraw doc](../art/perspective-redraw-2026-10.md), "2026-10-16" and
+"2026-10-19"). The rows below record the state on 2026-10-15. The contract above
+stays the plan for any future piece whose raised parts cannot ride a box cut.
+
 Authorities: [`baseline registry`](../art/perspective-redraw-2026-10/acceptance/baseline-registry.json),
 [current registry](../../src/app/shared/config/furniture-registry.ts),
 [manifest fixture](../../src/testing/fixtures/objects-manifest.json),

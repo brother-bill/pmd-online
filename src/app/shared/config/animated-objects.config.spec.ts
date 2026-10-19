@@ -7,6 +7,7 @@ import {
 } from '../../../testing/objects-manifest-stills';
 import { ANIMATED_OBJECTS } from './animated-objects.config';
 import { FURNITURE_REGISTRY, furnitureAnimation } from './furniture-registry';
+import { HOUSES } from './house-registry';
 import { artSize } from '../lib/home/furniture-draw';
 import { isUnpaddedRedraw } from '../../../testing/front-redraw';
 
@@ -78,9 +79,22 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
             notes: 'Camera positions S, SE, E, NE, N, NW, W, SW; front faces south; shared opaque baseline at y=66.',
         }],
     ]);
+    // A house's door and night-flicker atlas (rows closed / ajar / open) is
+    // read by the house renderer through its `visual`, never played as a strip.
+    const houseAtlases = new Set(HOUSES.flatMap(house => house.visual ? [house.visual.day, house.visual.night] : []));
     // A 2:1 still the pipeline slices in two is not a strip to declare a
     // rate for (`objects-manifest-stills.ts`).
-    const animatedInManifest = MANIFEST.sheets.filter(s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key));
+    const animatedInManifest = MANIFEST.sheets.filter(
+        s => realFramesPerRow(s) > 1 && !turnaroundSheets.has(s.key) && !supersededTurnarounds.has(s.key) && !houseAtlases.has(s.key),
+    );
+
+    it('leaves the house door atlases to the house renderer, unanimated', () => {
+        expect([...houseAtlases].sort()).toEqual(['House_Normal_V2.Night', 'House_Normal_V2.None']);
+        for (const key of houseAtlases) {
+            expect(SHEETS.get(key), `${key} is not in objects/manifest.json`).toMatchObject({ rows: 3, frames_per_row: 4 });
+            expect(ANIMATED_OBJECTS[key], `${key} must not animate as a strip`).toBeUndefined();
+        }
+    });
 
     it('registers directional strips explicitly, with cardinal views and no playback rate', () => {
         expect(turnaroundSheets.has('Turn4_driftwood_table_V2')).toBe(true);
@@ -94,7 +108,7 @@ describe('ANIMATED_OBJECTS (doc 30 §3.2)', () => {
     });
 
     it('retains superseded directional art without declaring playback or orphaning its replacement', () => {
-        expect(MANIFEST.count).toBe(401); // + Dining_Table_V2, Winter_Present_Front (2026-10-16)
+        expect(MANIFEST.count).toBe(406); // + House_Normal_V2 day/night, then Aquarium/Desk_Study/Shelf_Trophy _Front (2026-10-19)
         for (const [retained, { replacement, retainedFrames, replacementFrames, notes }] of supersededTurnarounds) {
             expect(turnaroundSheets.has(retained), retained).toBe(false);
             expect(turnaroundSheets.has(replacement), replacement).toBe(true);

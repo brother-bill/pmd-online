@@ -222,6 +222,51 @@
         "plank_table-plan-left.png",
         "plank_table-plan-right.png"
       ]
+    },
+    {
+      "id": "trophy_shelf",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "trophy_shelf-stage.png",
+        "trophy_shelf-stage-left.png",
+        "trophy_shelf-stage-right.png",
+        "trophy_shelf-plan.png",
+        "trophy_shelf-plan-left.png",
+        "trophy_shelf-plan-right.png"
+      ],
+      "date": "2026-10-19T20:43:52.292Z",
+      "build": "e2e build of 864cdb58, live CDN (manifest 406)"
+    },
+    {
+      "id": "aquarium",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "aquarium-stage.png",
+        "aquarium-stage-left.png",
+        "aquarium-stage-right.png",
+        "aquarium-plan.png",
+        "aquarium-plan-left.png",
+        "aquarium-plan-right.png"
+      ],
+      "date": "2026-10-19T20:43:52.292Z",
+      "build": "e2e build of 864cdb58, live CDN (manifest 406)"
+    },
+    {
+      "id": "desk_study",
+      "kind3d": "box",
+      "verdict": "placed",
+      "shots": [
+        "desk_study-stage.png",
+        "desk_study-stage-left.png",
+        "desk_study-stage-right.png",
+        "desk_study-plan.png",
+        "desk_study-plan-left.png",
+        "desk_study-plan-right.png"
+      ],
+      "date": "2026-10-19T20:43:52.292Z",
+      "build": "e2e build of 864cdb58, live CDN (manifest 406)"
     }
   ]
 }
