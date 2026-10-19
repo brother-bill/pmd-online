@@ -258,19 +258,29 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     the suite still running. The budget is a third of that limit, and the
     same job also builds the app and installs the browser. hub-eu-1 grants 2 CPUs and
     `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
-    two, so one worker is what CI runs. The measured total after the
-    #2601 trims (through pmd-online #1015) is pending the next release
-    build-sites run; its step-summary table is the number to quote here.
-  - **…and the deploy runs it in three parts** (staged 2026-10-18, the
+    two, so one worker is what CI runs. The whole suite no longer fits that
+    budget in one job. Run 39254168907 (2026-10-19, after #1071 and #1072)
+    stopped at the 45-minute CI stop with 82 passed, 1 failed and 10 not
+    run: ~33s a test on hub-eu-1, boots included, so ~51 minutes for all 93.
+    The budget is therefore per PART now (next bullet), and a part of a
+    third is ~17 minutes.
+  - **…and the deploy runs it in three parts** (staged 2026-10-19 in the
     superproject's `deploy/github/README.md`, "pmd-online's suite in
-    parts"). Runs 39088928612 and 39111310747 stopped at the 45-minute CI
-    stop with 20 and 16 tests unrun, on a runner about twice as slow as the
-    operator's box, so `deploy/registry.yaml` gives pmd-online
-    `e2e_shards: 3` and build-sites runs one job per Playwright `--shard`
-    part (`e2e (pmd-online, k/3)`), each with its own 45 minutes. Not two
+    parts", which also carries the timing table). It is not live until
+    `build-sites.yml` and `build-sites-site.yml` are installed together.
+    Job 3702 wrote it on 2026-10-18, but its commit never left its
+    machine, so this bullet described a change main did not have until
+    then. Runs 39088928612, 39111310747 and 39254168907 each stopped at
+    the 45-minute CI stop, with 20, 16 and 10 tests unrun, on a runner
+    about twice as slow as the operator's box. So `deploy/registry.yaml`
+    gives pmd-online `e2e_shards: 3`, and build-sites runs one job per
+    Playwright `--shard` part (`e2e (pmd-online, k/3)`), each with its own
+    45 minutes. Not two
     workers in one job: one worker already fills the runner's two CPUs.
     Reproduce one part locally with `--shard=2/3`. A part splits by test,
-    and a `serial` file stays together.
+    and a `serial` file stays together. Before adding tests, check the
+    slowest part's step-summary total. A part past 25 minutes is the
+    point to trim or to raise `e2e_shards`.
   - **How to measure it.** In CI, `e2e/reporters/suite-budget.ts` does it.
     It prints one live `::warning title=pmd-online e2e budget::` the moment
     the run passes 20 minutes (live because a killed job never reaches
