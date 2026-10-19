@@ -497,7 +497,7 @@ describe('the box cut (doc 58 §2.3, ticket H58-F1b)', () => {
         expect(proposeBoxTop(real('dining_table').image, real('dining_table').art)).toBeNull();
     });
 
-    it.each([{"id": "crate", "cut": 5.5}, {"id": "plank_table", "cut": 15.5}, {"id": "extra_crates", "cut": 10}, {"id": "kitchen_microwave", "cut": 12}, {"id": "bath_sink", "cut": 10.5}, {"id": "extra_fireplace_small", "cut": 8}, {"id": "extra_dresser_small", "cut": 6}])('cuts selected redraw $id at its continuous front edge', ({ id, cut }) => {
+    it.each([{"id": "crate", "cut": 5.5}, {"id": "plank_table", "cut": 15.5}, {"id": "extra_crates", "cut": 10}, {"id": "kitchen_microwave", "cut": 12}, {"id": "bath_sink", "cut": 10.5}, {"id": "extra_fireplace_small", "cut": 8}, {"id": "extra_dresser_small", "cut": 6}, {"id": "trophy_shelf", "cut": 12}, {"id": "aquarium", "cut": 16.5}, {"id": "desk_study", "cut": 7.5}])('cuts selected redraw $id at its continuous front edge', ({ id, cut }) => {
         const { image, art } = real(id as keyof Omit<typeof BOX_CUTS, '$comment'>);
         expect(proposeBoxTop(image, art)?.boxTop).toBe(cut);
         expect(getFurnitureDef(id)?.boxTop).toBe(cut);

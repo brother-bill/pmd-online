@@ -428,24 +428,63 @@
     "rank": 20,
     "id": "aquarium",
     "asset": "Aquarium_Front.None",
-    "file": null,
-    "status": "held: no geometry-passing candidate",
-    "passingCount": 0
+    "file": "candidates/Aquarium_Front.None/01-edited.png",
+    "status": "accepted: candidate 01 hand-edited 2026-10-19 (single-column duplicates spread through the water and one per door and side stile, so tank and stand fill 44/48 px); front-redraw scorer passes",
+    "passingCount": 1,
+    "sha256": "39259e4c2f5a070233b7897105f9dd6f63c155a0f94e81914482a778640dd6e8",
+    "measurements": {
+      "name": "01-edited.png",
+      "fails": [],
+      "fill": 0.9166666666666666,
+      "baseShare": 0.9090909090909091,
+      "feetGap": 0,
+      "boxTop": 16.5,
+      "stretch": 0.9696969696969697,
+      "score": 1.371212121212121,
+      "rankBy": 1.371212121212121,
+      "pass": true
+    }
   },
   {
     "rank": 21,
     "id": "trophy_shelf",
     "asset": "Shelf_Trophy_Front.None",
-    "file": null,
-    "status": "held: no geometry-passing candidate",
-    "passingCount": 0
+    "file": "candidates/Shelf_Trophy_Front.None/04-edited.png",
+    "status": "accepted: candidate 04 hand-edited 2026-10-19 (top widened between the trophies, cabinet widened 8 px per door, so it fills 44/48 px); front-redraw scorer passes",
+    "passingCount": 1,
+    "sha256": "7572fa01fb00d2057de4f154f9fc7b617c30d8b37d31495519a5aac97bb2fab7",
+    "measurements": {
+      "name": "04-edited.png",
+      "fails": [],
+      "fill": 0.9166666666666666,
+      "baseShare": 0.9545454545454546,
+      "feetGap": 0,
+      "boxTop": 12,
+      "stretch": 1.3333333333333333,
+      "score": 1.393939393939394,
+      "rankBy": 1.393939393939394,
+      "pass": true
+    }
   },
   {
     "rank": 22,
     "id": "desk_study",
     "asset": "Desk_Study_Front.None",
-    "file": null,
-    "status": "held: no geometry-passing candidate",
-    "passingCount": 0
+    "file": "candidates/Desk_Study_Front.None/07-edited.png",
+    "status": "accepted: candidate 07 hand-edited 2026-10-19 (desktop widened at the plain columns right of the book, base at the knee-hole and drawer; book, lamp and pedestal intact); front-redraw scorer passes",
+    "passingCount": 1,
+    "sha256": "72001cac57d215910514f3bd6174affc45ed62a7186316401fb420d55db891a3",
+    "measurements": {
+      "name": "07-edited.png",
+      "fails": [],
+      "fill": 0.9166666666666666,
+      "baseShare": 0.9545454545454546,
+      "feetGap": 0,
+      "boxTop": 7.5,
+      "stretch": 2.1333333333333333,
+      "score": 1.3806060606060606,
+      "rankBy": 1.3806060606060606,
+      "pass": true
+    }
   }
 ]

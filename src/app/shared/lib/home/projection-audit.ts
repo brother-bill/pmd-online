@@ -830,8 +830,6 @@ export function boxStretch(boxTop: number, footprint: Size): number {
 export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     // The cut found is in the wrong place.
     chest_open: 'the cut is the rim of the open lid, which stands up behind the chest: the lid would lie flat as the top',
-    desk_study: 'the cut is under the lamp shade, above the desk top: the lamp would lie flat and the desk top stand as the front',
-    aquarium: 'the cut is the top of the stand: the whole tank, glass front and all, would lie flat as the top',
     fireplace: 'the cut is the mantel outline three source rows down: a top strip of clear corners, stretched 6.4×, is a top full of holes',
     extra_bookcase_tall: 'drawn front-on with no top face; the cut is the bottom shelf board, so the books above it would lie flat',
     extra_wardrobe_small: 'the cut is the plinth line by the feet: both doors would lie flat as the top',
@@ -845,7 +843,6 @@ export const BOX_CUT_REJECTED: Readonly<Record<string, string>> = {
     // The cut found is the bottom edge (17.5 of 18 px): the gift and its bow would lie flat. Ships as a
     // front-on card instead (Winter_Present_Front, 2026-10-16).
     winter_present: 'the only cut found is the base line: the front-on gift and its bow would lie flat, so it stays a card',
-    trophy_shelf: 'the trophies and the rosette stand over the board front and break its line',
     market_stall: 'an awning on posts over an open counter: no line runs across, and a box would close the stall',
 };
 

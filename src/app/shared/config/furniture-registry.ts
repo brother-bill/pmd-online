@@ -1784,11 +1784,14 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xb04a3a,
         itemTexture: 'Band_Tan.None',
     }),
-    prop('trophy_shelf', 'Shelf_Trophy.None', {
+    // Perspective redraw 2026-10-19: candidate 04 hand-edited (top widened between the trophies, cabinet
+    // widened at each door) so it is a box at the stage camera. docs/art/perspective-redraw-2026-10.md.
+    prop('trophy_shelf', 'Shelf_Trophy_Front.None', {
+        boxTop: 12,
         art: { w: 32, h: 20 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         surfaceSlots: 3,
         category: 'storage',
         size: 'large',
@@ -1840,11 +1843,14 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0x8a5fb8,
         itemTexture: 'Gummi_Gold.None',
     }),
-    prop('aquarium', 'Aquarium.None', {
+    // Perspective redraw 2026-10-19: candidate 01 hand-edited (widened by single columns through the water
+    // and at each door and stile) so it is a box at the stage camera. docs/art/perspective-redraw-2026-10.md.
+    prop('aquarium', 'Aquarium_Front.None', {
+        boxTop: 16.5,
         art: { w: 32, h: 28 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 2,
+        rotations: 4,
         category: 'statues',
         size: 'large',
         source: 'fishing',
@@ -2042,11 +2048,14 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         tint: 0xe07a34,
         itemTexture: 'Stone_Red.None',
     }),
-    prop('desk_study', 'Desk_Study.None', {
+    // Perspective redraw 2026-10-19: candidate 07 hand-edited (desktop and base widened at plain columns;
+    // book, lamp and pedestal intact) so it is a box at the stage camera. docs/art/perspective-redraw-2026-10.md.
+    prop('desk_study', 'Desk_Study_Front.None', {
+        boxTop: 7.5,
         art: { w: 32, h: 24 },
         footprint: { w: 2, h: 1 },
         layer: 'object',
-        rotations: 1,
+        rotations: 4,
         surfaceSlots: 1,
         category: 'tables',
         size: 'medium',
