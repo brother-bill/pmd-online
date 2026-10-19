@@ -17,14 +17,11 @@ import {
 } from '../../../../core/services/transfer/brobot-transfer.service';
 import type { TravellingListState } from '../../../../core/services/transfer/brobot-transfer.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-
-/** The portrait every Pokémon without art falls back to (Substitute). */
-const FALLBACK_PORTRAIT_ID = '0000';
+import { speciesPortraitUrl } from './species-portrait';
 
 type PaneState = TravellingListState | { kind: 'loading' };
 
@@ -396,7 +393,14 @@ export class TravellingPokemonPaneComponent {
     }
 
     protected stateLabel(mon: TravellingPokemon): string {
-        return mon.state === 'here' ? this.t('transfer.state.here') : this.t('transfer.state.inBrobot');
+        switch (mon.state) {
+            case 'here':
+                return this.t('transfer.state.here');
+            case 'in-minecraft':
+                return this.t('transfer.state.inMinecraft');
+            default:
+                return this.t('transfer.state.inBrobot');
+        }
     }
 
     protected genderGlyph(mon: TravellingPokemon): string {
@@ -428,12 +432,17 @@ export class TravellingPokemonPaneComponent {
     }
 
     private blockedText(mon: TravellingPokemon): string {
-        if (mon.canMove || !mon.blockedReason) return '';
+        if (mon.canMove) return '';
+        // Off in Minecraft, it says so even when the server named no reason.
+        if (mon.state === 'in-minecraft') return this.t(refusalKey('in-minecraft'));
+        if (!mon.blockedReason) return '';
         switch (mon.blockedReason) {
             case 'held-by-market':
                 return this.t(refusalKey('held-by-market'));
             case 'register-closed':
                 return this.t(refusalKey('register-closed'));
+            case 'in-minecraft':
+                return this.t(refusalKey('in-minecraft'));
             default:
                 return this.t(refusalKey('away-elsewhere'));
         }
@@ -503,37 +512,16 @@ export class TravellingPokemonPaneComponent {
         }
     }
 
-    /**
-     * One portrait per species, best-effort, in the team dialog's pattern.
-     * A species the dex does not know already resolves to the Substitute
-     * sprite id; a species whose portrait set is missing falls back to the
-     * Substitute's own (`0000`) before giving up to the "?" placeholder.
-     */
+    /** One portrait per species (`speciesPortraitUrl`); a missing one stays a "?". */
     private async loadPortraits(rows: readonly TravellingPokemon[]): Promise<void> {
         const species = [...new Set(rows.map(row => row.species))].filter(
             name => !this.portraitUrls().has(name),
         );
         await Promise.all(
             species.map(async name => {
-                const id = getPMDSpriteInfo(name).spriteId;
-                const url =
-                    (await this.portraitUrl(id)) ??
-                    (id === FALLBACK_PORTRAIT_ID ? null : await this.portraitUrl(FALLBACK_PORTRAIT_ID));
+                const url = await speciesPortraitUrl(this.portraits, name);
                 if (url) this.portraitUrls.update(map => new Map(map).set(name, url));
             }),
         );
-    }
-
-    private async portraitUrl(id: string): Promise<string | null> {
-        try {
-            const { variant } = await this.portraits.getTraitsForVariant(id);
-            if (!variant || variant.traits.length === 0) return null;
-            const trait =
-                variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
-            await this.portraits.preloadTraits(id, variant, [trait]);
-            return this.portraits.buildImageUrl(id, variant, trait);
-        } catch {
-            return null;
-        }
     }
 }

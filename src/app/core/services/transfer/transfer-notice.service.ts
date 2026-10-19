@@ -11,8 +11,8 @@ export interface TransferNotice {
  *
  * Its own service, with no dependencies, because two things raise it that
  * cannot inject each other: `SyncService`, when a PUT reports Pokémon that
- * are now in brobot, and `BrobotTransferService`, when the Twitch link flow
- * returns to the game. The transfer service injects the sync service (a
+ * are now in brobot or Minecraft, and `BrobotTransferService`, when the
+ * Twitch link flow returns to the game. The transfer service injects the sync service (a
  * send-back pushes the save first), so the sync service cannot inject it
  * back.
  *

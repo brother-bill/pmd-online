@@ -8873,7 +8873,8 @@
         },
         "state": {
             "here": "here",
-            "inBrobot": "in brobot"
+            "inBrobot": "in brobot",
+            "inMinecraft": "in Minecraft"
         },
         "action": {
             "bring": "Bring here",
@@ -8906,7 +8907,8 @@
             "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
             "registerClosed": "Its Guild Register record is closed, so it can't travel.",
             "awayElsewhere": "It is in PMD under a different account. Link that account to move it.",
-            "failed": "Something went wrong and nothing moved. Try again."
+            "failed": "Something went wrong and nothing moved. Try again.",
+            "inMinecraft": "This Pokémon is in Minecraft — bring it back to PMD first."
         },
         "link": {
             "button": "Link Twitch account",
@@ -8940,7 +8942,9 @@
             "droppedOne": "{{species}} went back to brobot from another device, so it has left this roster.",
             "droppedMany": "{{count}} Pokémon went back to brobot from another device, so they have left this roster.",
             "adopted": "The Guild's support team updated your save, so this device now uses the cloud copy.",
-            "startedOver": "The Guild's support team reset your save, so this device has started over."
+            "startedOver": "The Guild's support team reset your save, so this device has started over.",
+            "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
+            "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster."
         }
     },
     "minecraftLink": {
@@ -8981,6 +8985,90 @@
             "rate": "Too many tries. Wait a moment, then try again.",
             "unavailable": "Nothing changed. Couldn't reach the service. Try again later.",
             "signedOut": "Your sign-in has run out. Sign out and back in to link Minecraft."
+        }
+    },
+    "minecraftTravel": {
+        "pane": {
+            "tab": "Minecraft",
+            "loading": "Checking on your Pokémon in Minecraft…",
+            "signedOut": "Sign in from the main menu to send Pokémon to Minecraft and bring them back.",
+            "offline": "Moving Pokémon between Minecraft and here needs a connection. Everything else in the game works without one.",
+            "unavailable": "Minecraft travel isn't answering right now, so nothing can move. Try again in a little while.",
+            "notAvailable": "Minecraft travel isn't open right now.",
+            "retry": "Try again",
+            "unlinked": "Registered Pokémon can travel to the Minecraft server and back. Link your Minecraft player first: open Settings from the menu and use the Minecraft row.",
+            "checkAgain": "Check again",
+            "capNote": "Levels in Minecraft can go past {{cap}}. A Pokémon above Lv {{cap}} is Lv {{cap}} here, and keeps its higher level for Minecraft.",
+            "deliverTo": "Pokémon you send go to {{name}} in Minecraft.",
+            "listLabel": "Your Pokémon travelling with Minecraft",
+            "empty": "No Pokémon are travelling to or from Minecraft yet.",
+            "send": "Send to Minecraft"
+        },
+        "row": {
+            "nicknamed": "{{nickname}} ({{species}})",
+            "level": "Lv {{level}}",
+            "levelCapped": "Lv {{level}} (Lv {{full}} in Minecraft)"
+        },
+        "state": {
+            "arrived": "arrived",
+            "onTheWay": "on its way",
+            "inMinecraft": "in Minecraft"
+        },
+        "info": {
+            "arrived": "Arrived from Minecraft. Bring it here to add it to your storage.",
+            "onTheWay": "Arrives next time you join the Minecraft server. Cancel to keep it here.",
+            "inMinecraft": "In Minecraft now. Send it from Minecraft to bring it back here."
+        },
+        "action": {
+            "bring": "Bring here",
+            "cancel": "Cancel",
+            "send": "Send",
+            "back": "Back",
+            "bringAria": "Bring {{name}} here",
+            "cancelAria": "Cancel {{name}}'s trip to Minecraft",
+            "sendAria": "Send {{name}} to Minecraft",
+            "inMinecraftAria": "{{name}} is in Minecraft"
+        },
+        "picker": {
+            "intro": "Choose a registered Pokémon to send to Minecraft.",
+            "unregistered": "Only Pokémon sealed in the Guild Register can travel, so your unsealed Pokémon ({{count}}) aren't listed.",
+            "listLabel": "Registered Pokémon you can send",
+            "empty": "You have no registered Pokémon to send."
+        },
+        "confirm": {
+            "sendTitle": "Send {{name}} to Minecraft?",
+            "sendBody": "{{name}} will leave your roster and arrive in Minecraft the next time you join the server. Until then, you can cancel and keep it here.",
+            "bringTitle": "Bring {{name}} here?",
+            "bringBody": "{{name}} will join your storage at Lv {{level}}.",
+            "bringBodyCapped": "{{name}} will join your storage at Lv {{level}}, the highest level here. It keeps Lv {{full}} for when it goes back to Minecraft.",
+            "cancelTitle": "Keep {{name}} here?",
+            "cancelBody": "{{name}} won't go to Minecraft after all, and comes back into your storage.",
+            "keep": "Keep it here",
+            "no": "Not now"
+        },
+        "done": {
+            "sent": "{{name}} is on its way to Minecraft. It arrives next time you join.",
+            "brought": "{{name}} arrived! It is waiting in storage. Add it to your team at the team desk.",
+            "cancelled": "{{name}} stayed. It is back in your storage."
+        },
+        "refusal": {
+            "unregistered": "Only Pokémon sealed in the Guild Register can travel to Minecraft.",
+            "anchor": "{{name}} is part of your story, so it stays in PMD.",
+            "inParty": "{{name}} is in your party. Move it to storage at the team desk before sending it.",
+            "holding": "{{name}} is holding an item. Held items stay in PMD, so take it back at the team desk first.",
+            "signedOut": "Sign in from the main menu first.",
+            "offline": "That needs a connection. Nothing moved.",
+            "unavailable": "Minecraft travel didn't answer, so nothing moved. Try again in a little while.",
+            "rosterFull": "Your roster is full. Set a Pokémon free at the team desk to make room for {{name}}.",
+            "notLinked": "Link your Minecraft player in Settings first.",
+            "notFound": "That Pokémon isn't where this list said. Check again.",
+            "unknownSpecies": "Minecraft doesn't have {{name}}'s species, so it can't travel.",
+            "refused": "{{name}} can't travel right now. Try again later.",
+            "claimed": "Too late to cancel: the Minecraft server has already picked {{name}} up.",
+            "inProgress": "{{name}} is already on the move. Give it a moment.",
+            "heldByMarket": "It is listed or in a parcel at the Trade Post. Take it back from the Post first.",
+            "registerClosed": "Its Guild Register record is closed, so it can't travel.",
+            "failed": "Something went wrong and nothing moved. Try again."
         }
     },
     "capacity": {

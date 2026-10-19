@@ -26,6 +26,9 @@ import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive'
 import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
+import { MinecraftTravelPaneComponent } from './minecraft-travel-pane.component';
+import { MinecraftTransferService } from '../../../../core/services/transfer/minecraft-transfer.service';
+import type { MinecraftListState } from '../../../../core/services/transfer/minecraft-transfer.service';
 import type {
     PmdHoverDetail,
     PmdHoverDetailAction,
@@ -58,9 +61,13 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 
 /**
  * The dialog's tabs: the two lists it moves items between, and the
- * travelling Pokémon (doc 46 §3), which are not items and get their own pane.
+ * travelling Pokémon — brobot's (doc 46 §3) and Minecraft's — which are not
+ * items and get their own panes.
  */
-type StorageSide = 'bag' | 'vault' | 'travel';
+type StorageSide = 'bag' | 'vault' | 'travel' | 'minecraft';
+
+/** The tabs whose body is a Pokémon pane rather than the item grid. */
+const POKEMON_SIDES: ReadonlySet<StorageSide> = new Set(['travel', 'minecraft']);
 
 /**
  * Which door onto storage this is (doc 58 §3.2). `kangaskhan` is the town
@@ -176,6 +183,10 @@ interface StorageCell {
  * the team desk like any other — it is the counter where they check in and
  * out, which the brobot plan put at Kangaskhan's. It is its own component
  * (`TravellingPokemonPaneComponent`), rendered in place of the item grid.
+ * The fourth, **Minecraft** (`MinecraftTravelPaneComponent`), is the same
+ * counter for the Minecraft server. It exists only once api-time has said
+ * Minecraft travel is available: the dialog asks as it opens, and the tab
+ * appears with the answer (which the pane then starts from).
  *
  * Bag and storage take turns filling the body through Angular Aria tabs.
  * Only the active panel instantiates its grid and pager. The locked bin
@@ -246,6 +257,7 @@ interface StorageCell {
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
         TravellingPokemonPaneComponent,
+        MinecraftTravelPaneComponent,
         ItemIconComponent,
     ],
     template: `
@@ -258,7 +270,7 @@ interface StorageCell {
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
-                [tabs]="tabs"
+                [tabs]="tabs()"
                 [selected]="side()"
                 (selectedChange)="selectSide($event)"
                 [ariaLabel]="t('story.storage.lists')" />
@@ -266,7 +278,7 @@ interface StorageCell {
 
             <!-- Native select supports keyboard, pad and touch; home subsets
                  filter the same home-pool rows, never Kangaskhan's rows. -->
-            @if (side() !== 'travel' && kinds.length > 1) {
+            @if (!pokemonSide() && kinds.length > 1) {
             <label class="filter">
                 <span class="filter-label">{{ t('story.storage.filter.label') }}</span>
                 <select
@@ -288,7 +300,7 @@ interface StorageCell {
                  switch would keep its roving tabindex on the other side's
                  cell — the highlight would come home and the next Tab into
                  the grid would not. -->
-            @for (tab of sides; track tab) { @if (side() === tab) {
+            @for (tab of sides(); track tab) { @if (side() === tab) {
             <div
                 class="pane"
                 role="tabpanel"
@@ -296,6 +308,10 @@ interface StorageCell {
                 [attr.aria-labelledby]="strip.tabId(tab)">
                 @if (tab === 'travel') {
                 <app-travelling-pokemon-pane />
+                } @else if (tab === 'minecraft') {
+                @if (minecraftState(); as initial) {
+                <app-minecraft-travel-pane [initial]="initial" />
+                }
                 } @else {
                 <!-- The limits this side is held to (doc 57). Each counter
                      shows its numbers and is READ as a sentence: the short
@@ -504,7 +520,7 @@ interface StorageCell {
                      chrome is a pixel of grid, and at the desktop pane zoom
                      of 3 the dialog only has ~331 of them to spend. -->
                 <div class="foot-row">
-                    @if (!nearDetail() && side() !== 'travel') {
+                    @if (!nearDetail() && !pokemonSide()) {
                     <div class="info" role="note">{{ infoText() }}</div>
                     }
                     <!-- Unpack the bag in one go (owner playtest 2026-09-27).
@@ -994,6 +1010,7 @@ export class StorageDialogComponent {
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslateService);
     private readonly dialog = inject(DialogService);
+    private readonly minecraft = inject(MinecraftTransferService);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pointerMedia = inject(PmdPointerMediaService);
@@ -1028,9 +1045,24 @@ export class StorageDialogComponent {
     private readonly depositPool: StoragePool | undefined =
         this.scope === 'home' ? 'home' : undefined;
 
-    protected readonly sides: readonly StorageSide[] =
-        this.scope === 'home' ? ['bag', 'vault'] : ['bag', 'vault', 'travel'];
+    /**
+     * The first answer about Minecraft travel, asked as Kangaskhan's counter
+     * opens. The tab is there only while it says travel is available — linked
+     * or not — so a server without it, a signed-out player and a failed read
+     * all show three tabs, never a tab that can only say "unavailable".
+     */
+    protected readonly minecraftState = signal<MinecraftListState | null>(null);
+    private readonly minecraftShown = computed(() => {
+        const kind = this.minecraftState()?.kind;
+        return kind === 'linked' || kind === 'unlinked';
+    });
+
+    protected readonly sides = computed<readonly StorageSide[]>(() => {
+        if (this.scope === 'home') return ['bag', 'vault'];
+        return this.minecraftShown() ? ['bag', 'vault', 'travel', 'minecraft'] : ['bag', 'vault', 'travel'];
+    });
     protected readonly side = signal<StorageSide>('bag');
+    protected readonly pokemonSide = computed(() => POKEMON_SIDES.has(this.side()));
 
     /**
      * What a stored thing IS, which is not the same question as what
@@ -1085,13 +1117,13 @@ export class StorageDialogComponent {
     }
 
     /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<StorageSide>[] = (
-        [
-            { key: 'bag', label: this.t('story.storage.bag') },
-            { key: 'vault', label: this.t('story.storage.vault') },
-            { key: 'travel', label: this.t('transfer.pane.tab') },
-        ] satisfies PmdTab<StorageSide>[]
-    ).filter(tab => this.sides.includes(tab.key));
+    private readonly allTabs: readonly PmdTab<StorageSide>[] = [
+        { key: 'bag', label: this.t('story.storage.bag') },
+        { key: 'vault', label: this.t('story.storage.vault') },
+        { key: 'travel', label: this.t('transfer.pane.tab') },
+        { key: 'minecraft', label: this.t('minecraftTravel.pane.tab') },
+    ];
+    protected readonly tabs = computed(() => this.allTabs.filter(tab => this.sides().includes(tab.key)));
 
     protected selectSide(value: StorageSide): void {
         this.side.set(value);
@@ -1220,7 +1252,7 @@ export class StorageDialogComponent {
 
     /** What the active tab's grid renders, after the kind filter. */
     protected readonly cells = computed<StorageCell[]>(() => {
-        if (this.side() === 'travel') return [];
+        if (this.pokemonSide()) return [];
         const all =
             this.side() === 'bag'
                 ? this.bag().map(row => ({ ...row, locked: false }))
@@ -1317,6 +1349,9 @@ export class StorageDialogComponent {
 
     constructor() {
         void this.refresh();
+        if (this.scope === 'kangaskhan') {
+            void this.minecraft.list().then(state => this.minecraftState.set(state));
+        }
     }
 
     protected emptyMessage(): string {

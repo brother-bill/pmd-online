@@ -33,6 +33,15 @@ import {
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
 
+/** The banner lines for Pokémon a PUT reports away in another game, by game. */
+const AWAY_NOTICES = {
+    brobot: { one: 'transfer.sync.droppedOne', many: 'transfer.sync.droppedMany' },
+    minecraft: {
+        one: 'transfer.sync.minecraftDroppedOne',
+        many: 'transfer.sync.minecraftDroppedMany',
+    },
+} as const;
+
 /**
  * Two saves that disagree, put to the player rather than silently merged.
  *
@@ -314,13 +323,13 @@ export class SyncService {
             if (res.ok) {
                 this.lastPushAt = Date.now();
                 // Read ONCE: a Response body is a stream, and both the echo
-                // and the brobot report below live in it.
+                // and the away reports below live in it.
                 const body = await responseBody(res);
                 // Pokémon the server left out of what it stored, because
-                // brobot holds them now (brobot migration plan §4). Dropped
-                // BEFORE the stamp, and the stamp describes the blob without
-                // them — that is what the server now holds.
-                const stored = await this.dropAwayInBrobot(blob, body);
+                // brobot or Minecraft holds them now (brobot migration plan
+                // §4). Dropped BEFORE the stamp, and the stamp describes the
+                // blob without them — that is what the server now holds.
+                const stored = await this.dropAwayElsewhere(blob, body);
                 // The server now holds THIS blob, so this device has nothing
                 // to be asked about next boot. Recorded from the server's own
                 // echo when it sends one, because the stamp has to match what
@@ -349,32 +358,45 @@ export class SyncService {
     }
 
     /**
-     * Never let a Pokémon exist in both games (brobot migration plan §4). A
-     * PUT answers with `awayInBrobot` when the save it was sent still listed
-     * a Pokémon whose register row brobot now holds — sent back from another
-     * device, or from this one before a restore brought the old roster back.
-     * The server has already stored the blob without them; this removes the
-     * local copies, or the next push would carry them again, and says so
-     * ONCE for the whole batch.
+     * Never let a Pokémon exist in two games (brobot migration plan §4). A
+     * PUT answers with `awayInBrobot` / `awayInMinecraft` when the save it
+     * was sent still listed a Pokémon whose register row brobot or Minecraft
+     * now holds — moved from another device, or from this one before a
+     * restore brought the old roster back. The server has already stored the
+     * blob without them; this removes the local copies, or the next push
+     * would carry them again, and says so ONCE for each game's batch.
      *
      * Returns the blob as the server stored it, for the sync stamp.
      */
-    private async dropAwayInBrobot(sent: PmdSaveBlob, body: unknown): Promise<PmdSaveBlob> {
-        const parsed = SaveResponseSchema.pick({ awayInBrobot: true }).safeParse(body);
-        const ids = parsed.success ? (parsed.data.awayInBrobot ?? []) : [];
-        if (ids.length === 0) return sent;
+    private async dropAwayElsewhere(sent: PmdSaveBlob, body: unknown): Promise<PmdSaveBlob> {
+        const parsed = SaveResponseSchema.pick({ awayInBrobot: true, awayInMinecraft: true }).safeParse(
+            body,
+        );
+        const inBrobot = parsed.success ? (parsed.data.awayInBrobot ?? []) : [];
+        const inMinecraft = parsed.success ? (parsed.data.awayInMinecraft ?? []) : [];
+        if (inBrobot.length === 0 && inMinecraft.length === 0) return sent;
+        await this.dropAway(inBrobot, AWAY_NOTICES.brobot, 'sync/drop-brobot-transfers');
+        await this.dropAway(inMinecraft, AWAY_NOTICES.minecraft, 'sync/drop-minecraft-transfers');
+        const away = new Set([...inBrobot, ...inMinecraft]);
+        return { ...sent, roster: sent.roster.filter(entry => !away.has(entry.id)) };
+    }
+
+    private async dropAway(
+        ids: readonly string[],
+        notices: { one: string; many: string },
+        where: string,
+    ): Promise<void> {
+        if (ids.length === 0) return;
         try {
-            const dropped = await this.save.dropAwayInBrobot(ids);
+            const dropped = await this.save.dropAwayElsewhere(ids);
             if (dropped.length === 1) {
-                this.notices.show('transfer.sync.droppedOne', { species: dropped[0].species });
+                this.notices.show(notices.one, { species: dropped[0].species });
             } else if (dropped.length > 1) {
-                this.notices.show('transfer.sync.droppedMany', { count: dropped.length });
+                this.notices.show(notices.many, { count: dropped.length });
             }
         } catch (error) {
-            this.crashReports.reportRejection('sync/drop-brobot-transfers')(error);
+            this.crashReports.reportRejection(where)(error);
         }
-        const away = new Set(ids);
-        return { ...sent, roster: sent.roster.filter(entry => !away.has(entry.id)) };
     }
 
     /**

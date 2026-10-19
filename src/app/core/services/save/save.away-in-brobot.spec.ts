@@ -37,7 +37,7 @@ const profile = (overrides: Partial<PmdProfile> = {}): PmdProfile => ({
     ...overrides,
 });
 
-describe('SaveService.dropAwayInBrobot', () => {
+describe('SaveService.dropAwayElsewhere', () => {
     let save: SaveService;
     let db: ReturnType<typeof makeDb>;
 
@@ -65,7 +65,7 @@ describe('SaveService.dropAwayInBrobot', () => {
             entry('brobot-2', { origin: 'brobot' }),
         ]);
 
-        const dropped = await save.dropAwayInBrobot(['brobot-1']);
+        const dropped = await save.dropAwayElsewhere(['brobot-1']);
 
         expect(dropped.map(d => d.species)).toEqual(['Gible']);
         expect(await ids()).toEqual(['brobot-2', 'hero', 'partner']);
@@ -76,7 +76,7 @@ describe('SaveService.dropAwayInBrobot', () => {
             entry('hero', { partySlot: 0 }),
             entry('brobot-1', { origin: 'brobot', partySlot: 1 }),
         ]);
-        await save.dropAwayInBrobot(['brobot-1']);
+        await save.dropAwayElsewhere(['brobot-1']);
         expect(await ids()).toEqual(['hero']);
         expect(await slotOf('hero')).toBe(0);
     });
@@ -87,7 +87,7 @@ describe('SaveService.dropAwayInBrobot', () => {
             entry('partner', { partySlot: 1 }),
             entry('brobot-1', { origin: 'brobot', partySlot: 0 }),
         ]);
-        await save.dropAwayInBrobot(['brobot-1']);
+        await save.dropAwayElsewhere(['brobot-1']);
         expect(await slotOf('hero')).toBe(0);
         expect(await slotOf('partner')).toBe(1);
     });
@@ -97,20 +97,20 @@ describe('SaveService.dropAwayInBrobot', () => {
             [entry('brobot-1', { origin: 'brobot', partySlot: 0 }), entry('other', { partySlot: 1 })],
             profile({ heroRosterId: undefined, partnerRosterId: undefined }),
         );
-        await save.dropAwayInBrobot(['brobot-1']);
+        await save.dropAwayElsewhere(['brobot-1']);
         expect(await slotOf('other')).toBe(0);
     });
 
     it('refuses a cast anchor — a hero cannot have come from brobot', async () => {
         await seed([entry('hero', { partySlot: 0 }), entry('partner', { partySlot: 1 })]);
-        expect(await save.dropAwayInBrobot(['hero', 'partner'])).toEqual([]);
+        expect(await save.dropAwayElsewhere(['hero', 'partner'])).toEqual([]);
         expect(await ids()).toEqual(['hero', 'partner']);
     });
 
     it('is a no-op for ids this device never had', async () => {
         await seed([entry('hero', { partySlot: 0 })]);
-        expect(await save.dropAwayInBrobot(['elsewhere'])).toEqual([]);
-        expect(await save.dropAwayInBrobot([])).toEqual([]);
+        expect(await save.dropAwayElsewhere(['elsewhere'])).toEqual([]);
+        expect(await save.dropAwayElsewhere([])).toEqual([]);
         expect(await ids()).toEqual(['hero']);
     });
 });

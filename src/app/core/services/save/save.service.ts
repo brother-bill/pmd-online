@@ -996,24 +996,26 @@ export class SaveService {
     }
 
     /**
-     * Drop the roster entries whose register row brobot now holds (brobot
-     * migration plan §4): the Pokémon was sent back to the Twitch bot —
-     * possibly from another device — and a Pokémon may exist in one game at
-     * a time. `SyncService` calls this with a PUT's `awayInBrobot`; the
-     * server has already left them out of the blob it stored, and a local
-     * copy that survived would ride the next push straight back in.
+     * Drop the roster entries whose register row another game now holds
+     * (brobot migration plan §4): the Pokémon was sent back to the Twitch
+     * bot, or on to Minecraft — possibly from another device — and a Pokémon
+     * may exist in one game at a time. `SyncService` calls this with a PUT's
+     * `awayInBrobot` and `awayInMinecraft`; the server has already left them
+     * out of the blob it stored, and a local copy that survived would ride
+     * the next push straight back in.
      *
      * Not a release: nothing is queued for the register, whose row is still
      * `active` and comes back on the next Bring. Party members go too — they
      * are not here to fight — and a vacated leader slot is filled from the
      * hero (or, failing that, whoever is left in the party), so a save is
      * never left without a leader. The cast anchors are refused exactly as
-     * `removeFromRoster` refuses them: a hero cannot have come from brobot,
-     * so an id naming one is a server bug, not an instruction.
+     * `removeFromRoster` refuses them: a hero cannot have come from brobot
+     * or gone to Minecraft, so an id naming one is a server bug, not an
+     * instruction.
      *
      * Returns the entries actually removed, so the caller says so once.
      */
-    async dropAwayInBrobot(ids: readonly string[]): Promise<PmdRosterEntry[]> {
+    async dropAwayElsewhere(ids: readonly string[]): Promise<PmdRosterEntry[]> {
         if (ids.length === 0) return [];
         const outcome = await this.removeFromRoster(ids);
         if (outcome.freed.some(entry => entry.partySlot === 0)) {
