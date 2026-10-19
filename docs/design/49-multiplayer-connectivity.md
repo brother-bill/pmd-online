@@ -506,3 +506,121 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
   waiting for `onPeerLeave` (item 6);
 - the 20-offer pool (item 7). It is hard-coded in Trystero 0.25.2, so
   changing it needs an upstream change.
+
+### §7.6 #1632: the read, set up before the window closes
+
+_Written 2026-10-19 by #1632's first pass. **No Sentry numbers are in this
+section yet, by design.** The window is fourteen full production days, and
+it is not over until 2026-10-21. This pass checked the preconditions, wrote
+each query down, and fixed every threshold in advance, so that seeing the
+data cannot move the bar. The collection pass fills in the empty cells in
+§7.6.3 and the answers in §7.6.4, and nothing else._
+
+#### §7.6.1 Preconditions, checked 2026-10-19
+
+| | State | How it was checked |
+|---|---|---|
+| Tunnel | **Live.** An empty `POST https://pmd-online.com/api/pmd/issues` answered `400 issue_envelope_malformed` ("the envelope header is not JSON with a Sentry dsn"), while `POST /api/pmd/nonexistent-route-probe` answered Express's `404 Cannot POST`. The route exists and checks the envelope, so a real send reaches Sentry instead of reading `blocked` (doc 51 §6) | `curl`, 2026-10-19 10:13 UTC. The tunnel is api-time #246, merged 2026-10-06 |
+| Telemetry in prod | #1627 (`46b933d4`), #1628 (`d31ebbf0`) and #1625's prefetch (`d904b00c`) first ship together in release tag `2026.10.07+f26b16e`. Every release tag from `2026.10.07+…` on carries all three | `git tag --contains` on each commit |
+| Window | Releases `2026.10.07+*` and later, events dated **2026-10-07 to 2026-10-21**. Collect on or after 2026-10-21 | the brief's date hold |
+| Sentry access | Read-only, per the brief. This pass did not use it, since the window is open | — |
+
+#### §7.6.2 What the instrumentation can and cannot say
+
+- **Every count is sessions, not attempts.** Each message goes once per
+  session (§7.3). A failure count and a paired count therefore both count
+  sessions that saw one.
+- **Paired is sampled at 0.2** (`BALANCE.connectivityOutcomeSampleRate`).
+  Sessions that paired ≈ `count(Party connection paired) / 0.2`. Failures and
+  drops are not sampled.
+- **There is no region on any event.** The tunnel forwards the body only:
+  "no client IP, cookie, `Authorization` or forwarding header is sent on"
+  (`issue-tunnel.service.ts:38-41` in api-time). The SDK runs with
+  `sendDefaultPii: false` (`crash-report.service.ts:167`). So Sentry's geo
+  fields name the tunnel host for every event, and NA cannot be told from
+  EU.
+- **There is no RTT tag.** `Party connection paired` carries `ttfp` and
+  `route` (`mp-event-log.service.ts:304-324`), and no round trip. The only
+  production RTT is in an issue report's `issue-summary.json` attachment,
+  `links[].medianMs` beside `links[].route` (`issue-report.ts:97-106`). It
+  is read one report at a time, and only from players who chose to send one.
+- `turn` on an outcome is the page's latest credential fetch (§7.3), so a
+  join served from the cache carries the outcome of the fetch that filled it.
+
+#### §7.6.3 The queries (fill in on or after 2026-10-21)
+
+All in the `pmd-online` project, Discover, `event.type:default` (the
+connectivity events are messages), with release `2026.10.07+*` or later and
+the window above unless a row says otherwise. Every column is an enum or a
+bucket. Count events, never users, because no user is set.
+
+| # | Query | Columns, `count()` against | Result |
+|---|---|---|---|
+| Q1 | `where:party/connectivity message:"Party connection failed:*"` | `message`, `turn`, `relay_gathered`, `sockets_open`, `local_types`, `intent`, `browser.name`, `os.name` | _not yet run_ |
+| Q2 | `where:party/connectivity message:"Party connection paired"` | `turn`, `relay_gathered`, `local_types`, `route`, `ttfp`, `browser.name`, `os.name` | _not yet run_ |
+| Q3 | Q1 and Q2 together, `message` only: paired ÷ 0.2 vs each failure category | `message` | _not yet run_ |
+| Q4 | `where:party/connectivity message:"Party link dropped:*"` | `message` (the cause), `route`, `recovered`, `recover_ms`, `was_host` | _not yet run_ |
+| Q5 | Q4 with `was_host:yes` | `migration_ms`, `message` | _not yet run_ |
+| Q6 | `where:party/connectivity turn:timeout` and `turn:none`, split by `message` and `relay_gathered`. Run it twice: once for this window, and once for releases `2026.10.04+*` to `2026.10.06+*` (before the prefetch; failures only, since the `turn` tag dates from #602 and paired from #1627) | `message`, `turn`, `relay_gathered`, `release` | _not yet run_ |
+| Q7 | User Feedback (issue reports), same window | `route.worst`, `intent.giveups`, `turn`, `relay_gathered`, `party.size` | _not yet run_ |
+| Q8 | Q7 rows with `route.worst:relayed`: open each one's `issue-summary.json` and list `links[].medianMs` where `route` is `relayed` | — (read by hand) | _not yet run_ |
+
+#### §7.6.4 The four questions, with the bar set in advance
+
+Below 10 events in the relevant denominator, an answer is **"too few to
+tell"**: no ticket is filed and the question carries to the next read. A
+ticket filed on fewer would be a guess.
+
+**(a) What share of failures are guests?** Denominator: the
+`pairing` and `no-peer` failures with `sockets_open:1+` from Q1. `password`
+and `join-error` are not route failures, and `sockets_open:0` is signalling
+(§7.3's first row), so neither is TURN-shaped. `no-peer` also counts wrong
+codes and empty rooms, so `pairing` alone is reported beside it as the
+lower bound. Numerator: those with `turn:signed-out`.
+- **≥ 20 % signed-out** (on either count): meaningful. #1633 (guest TURN)
+  proceeds as written.
+- **5–20 %**: #1633 proceeds only if signed-out also fails at a higher rate
+  than signed-in. That is Q1's signed-out share against Q2's signed-out share
+  of paired sessions.
+- **< 5 %**: #1633 waits for another window.
+- _Answer:_ pending.
+
+**(b) Do relayed NA pairs justify a second, NA TURN box?** As instrumented,
+**Sentry cannot answer this.** There is no region on any event and no RTT on
+the paired event (§7.6.2). What can be read:
+- the relayed share of paired sessions (Q2 `route:relayed`). **Below 5 %,
+  the answer is no**, whatever the RTT. A second box serves too few pairs to
+  pay for, and the measurement gap does not matter yet;
+- at 5 % or more, Q8's relayed `medianMs` values. The bar for an owner-gated
+  NA-box ticket is a **median relayed RTT of 200 ms or more** across at
+  least 10 reports. That is above an EU–EU relayed pair through Falkenstein
+  and below an NA–NA pair hair-pinned through it (two transatlantic legs
+  each way). Without a region these values can only bound the question.
+  So at ≥ 5 % the next step is a telemetry ticket first (a coarse region
+  and an RTT bucket on `Party connection paired`), and the box decision
+  waits for that read. The box itself costs money, so it would be a new
+  owner-gated ticket and is never built under #1632.
+- _Answer:_ pending.
+
+**(c) Do drops recover within the window?** Denominator: the
+`ice-disconnected` and `ice-failed` drops in Q4. A `graceful` drop is a
+player leaving, and `unknown` is reported but not counted. The window is
+`partyRejoinWindowMs`, 45 s.
+- **≥ 80 % `recovered:yes`, with `recover_ms:>30s` at most 20 % of those**:
+  re-pairing inside the rejoin window is enough. No ticket.
+- **Otherwise**: file the ICE-restart / re-pair ticket (§7.2 item 5, the
+  first unticketed weak point in §7.5). Q5 says whether the floor-election
+  item 6 rides along: if `migration_ms` is `10-30s`, `>30s` or `none` in
+  more than 20 % of host drops, it gets its own ticket.
+- _Answer:_ pending.
+
+**(d) Does the late-credential `turn: timeout` still occur after the
+prefetch?** From Q6.
+- **Still occurs** if, in this window, `turn:timeout` or `turn:none` with
+  `relay_gathered:no` appears on **3 or more failures, or 2 % or more of
+  failures**. Then file a ticket to rebuild or top up the offer pool when
+  late credentials land (§7.2 item 4; audit §8, E3 is its repro).
+- Under that bar it is **gone in practice**. No ticket, and the before-window
+  count from Q6 is recorded beside it as the evidence that the prefetch
+  is what moved it.
+- _Answer:_ pending.
