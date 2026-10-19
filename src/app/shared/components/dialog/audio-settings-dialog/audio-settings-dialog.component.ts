@@ -2,6 +2,7 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
@@ -50,7 +51,7 @@ import {
     selector: 'app-audio-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent, MinecraftLinkRowComponent],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
@@ -276,6 +277,7 @@ import {
             </div>
             <p class="chat-hint account-hint">{{ t('transfer.settings.hint') }}</p>
             <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
+            <app-minecraft-link-row />
 
             <h2 class="title controls-title">Controls</h2>
             <ul class="controls" aria-label="Control reference">

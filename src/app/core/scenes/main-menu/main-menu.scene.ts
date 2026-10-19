@@ -95,7 +95,7 @@ export class MainMenuScene extends BaseScene {
             {
                 label: this.trans.instant('common_settings'),
                 description:
-                    'Volume, interface size, motion, daylight, chat, your Twitch link, and the controls to view or remap.',
+                    'Volume, interface size, motion, daylight, chat, your Twitch and Minecraft links, and the controls to view or remap.',
                 action: () => {
                     this.playSfx('menuClick');
                     this.dialogService.open(AudioSettingsDialogComponent);
