@@ -180,7 +180,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             .code {
                 flex: 1;
                 min-width: 0;
-                padding: 4px 6px;
+                padding: 6px 8px;
                 border: 1px solid rgba(255, 255, 255, 0.4);
                 border-radius: 4px;
                 background: rgba(0, 0, 0, 0.35);
