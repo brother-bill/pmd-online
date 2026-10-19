@@ -142,9 +142,17 @@ database. Each server is a `servers/<slug>.yaml` naming its `guild_id` and
 guilds that enable it, and a guild with no file is ignored. The same file can
 carry the server's whole structure (roles, channels, overwrites, AutoMod,
 onboarding): `pnpm discord export|plan|apply <slug>` copies, diffs and applies
-it over REST, matching by id through `servers/<slug>.lock.json`. Read
+it over REST, matching by id through `servers/<slug>.lock.json`. **Another
+service posts to Discord only through its `POST /api/internal/announce`**
+(bearer `INTERNAL_API_TOKEN`, server + project + kind, the channel from the
+server file; `postDiscordAnnouncement` in `@singularity/contracts`), never with
+a bot token or a webhook URL of its own. It is in-cluster only: CI reports to
+api-time's fleet module, which posts for it. **Announcements never ping by
+default** (owner, 2026-10-19): `ping: role` is a per-message opt-in, for an
+emergency only (an outage, a security notice). Read
 [`discord/README.md`](../../guidelines/discord/README.md) (config, adding a server or module,
-server as code, the owner's setup runbook) before changing it.
+server as code, the announce endpoint, the owner's setup runbook) before
+changing it.
 
 ## Git Submodules
 
