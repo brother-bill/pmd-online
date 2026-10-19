@@ -334,6 +334,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.register.origin.*': one(
         members<RosterOrigin>()([
             'quiz', 'partner', 'wild', 'boss', 'raid', 'brobot', 'unfiled', 'vault', 'pond', 'gift',
+            'minecraft',
         ]),
     ),
     'story.register.sort.*': one(ROSTER_SORTS),
