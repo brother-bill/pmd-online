@@ -38,8 +38,26 @@ export class WikiComponent {
         const owner = this.scrollOwner();
         target.focus({ preventScroll: true });
         const padding = parseFloat(this.document.defaultView?.getComputedStyle(owner).scrollPaddingTop ?? '') || 0;
-        owner.scrollTop = Math.max(0, owner.scrollTop + target.getBoundingClientRect().top
-            - owner.getBoundingClientRect().top - owner.clientTop - padding);
+        const rendered = target.getBoundingClientRect().top - owner.getBoundingClientRect().top;
+        owner.scrollTop = Math.max(0, owner.scrollTop + rendered / this.renderedScaleY(owner)
+            - owner.clientTop - padding);
+    }
+
+    /**
+     * Rendered px per layout px at `node`. Rects come out after every
+     * ancestor transform; scrollTop does not. The Journal scrolls to its
+     * section in its first render, while `pmd-dialog-in` still holds the
+     * dialog at scale(0.96), and that 4% of a section 80,000px down left
+     * the target 3,000px below the fold (CI run 39254168907).
+     */
+    private renderedScaleY(node: HTMLElement): number {
+        const view = this.document.defaultView;
+        let scale = 1;
+        for (let at: Element | null = node; at && view; at = at.parentElement) {
+            const transform = view.getComputedStyle(at).transform;
+            if (transform && transform !== 'none') scale *= new DOMMatrixReadOnly(transform).d;
+        }
+        return scale || 1;
     }
 
     protected followWikiLink(event: MouseEvent): void {
