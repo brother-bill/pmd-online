@@ -1375,3 +1375,50 @@ Acceptance before upload:
    §13b table. Until both keys answer, the row reads "unavailable" and the
    square stays `5327.png`. Presence travels in 944×704 px, so a peer on
    either painting stands at the same counter.
+
+### 13e. Animated decor and cloud shadows (owner, 2026-10-20)
+
+"Animated light posts, lamps, animated flowers, and details like cloud
+shadows." The paintings stay static; the movement is a runtime pass over the
+repaint, drawn only when the native-density square is the one standing
+(never over `5327.png`). The operator publishes it through the same
+hand-managed `feature/` route as the pair, after the painting batch (batch
+folder `~/pokemon-assets/custom/maps/square-v2-20261020`). Until a key
+exists, its part of the pass draws nothing and logs nothing.
+
+- `feature/hub-world/square-v2-decor.json`:
+
+  ```json
+  { "cell": 24,
+    "sprites": [ { "id": "lamp-post", "sheet": "feature/hub-world/decor/lamp-post.png",
+                   "frame": [24, 60], "frames": 4, "fps": 6,
+                   "layer": "below", "anchor": [0.5, 1] } ],
+    "placements": [ { "id": "lamp-post", "x": 600, "y": 480 } ] }
+  ```
+
+  `x`/`y` are square-v2 native px (1416×1056), the repaint's world px.
+  Presence never sees them; it stays in 944×704. `below` sprites y-sort by
+  their feet with the walkers, like the flower beds. `above` sprites draw
+  over the walkers and the above painting. Each placement's loop starts on
+  its own frame, so neighbouring beds never sway together. A sprite whose id
+  contains `lamp` or `lantern` glows. Two optional sprite fields cover the
+  rest: `"light": true|false` overrides that rule, and `"glow": [dx, dy,
+  radius]` places the light in native px from the placement point (the
+  default is the head of the frame, as wide as it). The glow fades in with
+  the windows' evening curve and flickers by ±5% at 2–3 Hz once lit. A
+  malformed row is dropped with a console warning naming it, and the rest
+  still mounts.
+- Sheets: horizontal strips of `frames` cells, PNG, binary alpha, at most 32
+  colours each (§2).
+- `feature/hub-world/square-v2-cloud-shadow.png`: one tileable, soft-alpha
+  shadow (e.g. 512×512, alpha ≤ 0.35). It is multiplied over the ground,
+  the decor and the Pokémon, and under the above painting, at 0.25. It
+  drifts 6–10 native px/s in one direction per session, holds still under
+  reduced motion, and fades out with the night, as the sun shadows do.
+
+Code: `hub-world/square-decor.ts` (contract, parser, depths),
+`square-decor-layer.ts` (the mount), `SquareDecorService` (the fetch).
+A probe can see the pass before any of this is published:
+`__pmdTestApi.squareDecorFixture()` mounts a two-placement fixture (a lamp
+post and a flower, drawn in the page) on the live square, and
+`__pmdTestApi.squareDecor()` reports what stands.

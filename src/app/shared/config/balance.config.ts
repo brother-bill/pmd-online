@@ -3268,6 +3268,27 @@ export const BALANCE = {
     districtWaterShimmerMin: 0.25,
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,
+    /**
+     * The native-density square's runtime decor (owner 2026-10-20,
+     * `square-decor.ts`): the operator's lamps and flowers, and the cloud
+     * shadows over the ground.
+     *
+     * The cloud speed is in square-v2 NATIVE pixels a second, and one speed
+     * in that range is drawn per session with the direction (a fixed wind,
+     * not a gust). Its alpha is the daytime value: the shadow fades with the
+     * night as the sun shadows do, since a square lit by windows has no sun
+     * to cast one. A lamp's glow peaks at `lampGlowAlpha` when the town's
+     * emissive light is full, and wavers by `lampFlickerAmount` either way
+     * at two incommensurate rates inside `lampFlickerHz`, so it reads as a
+     * flame rather than a pulse.
+     */
+    squareDecor: {
+        cloudShadowAlpha: 0.25,
+        cloudShadowSpeedPx: { min: 6, max: 10 },
+        lampGlowAlpha: 0.75,
+        lampFlickerAmount: 0.05,
+        lampFlickerHz: { low: 2, high: 3 },
+    },
 
     // ─── Item catalogue pass, 2026-09-20 (doc 06 §2) ───
     // The knobs the second wave of PMD items turns. Appended as a block so

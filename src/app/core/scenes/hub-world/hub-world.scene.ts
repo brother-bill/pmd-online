@@ -14,7 +14,7 @@ import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/di
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
 import { HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
-import { SQUARE_LAYOUT, pickSquareLayout, scaleTownsfolk, squareMapJson } from './square-layout';
+import { SQUARE_LAYOUT, SQUARE_V2_LAYOUT, pickSquareLayout, scaleTownsfolk, squareMapJson } from './square-layout';
 import type { SquareLayout } from './square-layout';
 import {
     SQUARE_MAILBOX_KEY,
@@ -97,6 +97,11 @@ import {
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { ambientPropDepth } from './hub-ambient-props';
 import { SquarePaintingService } from '../../services/square-painting/square-painting.service';
+import { SquareDecorService } from '../../services/square-decor/square-decor.service';
+import { FIXTURE_CLOUD_SHADOW_KEY, SQUARE_CLOUD_SHADOW_KEY, SquareDecorLayer } from './square-decor-layer';
+import type { SquareDecorReport } from './square-decor-layer';
+import type { SquareDecorManifest } from './square-decor';
+import { squareDecorFixture } from './square-decor-fixture';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
@@ -314,6 +319,10 @@ export class HubWorldScene extends DistrictScene {
     /** The river's moving surface (W6), so a visit takes its water with it. */
     private river?: MountedAnimLayer;
 
+    /** The repaint's lamps, flowers and cloud shadow (owner 2026-10-20), this visit's. */
+    private decor?: SquareDecorLayer;
+    private readonly squareDecor = inject(SquareDecorService);
+
     // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
     /** Live state per road, keyed by `SquareRoad.name`. */
     private readonly roads = new Map<string, RoadState>();
@@ -449,6 +458,8 @@ export class HubWorldScene extends DistrictScene {
         this.hubVisitId++;
         this.townsfolkLooks.clear();
         this.river = undefined;
+        this.decor?.destroy();
+        this.decor = undefined;
         this.roads.clear();
         // Last visit's daily visitor is still in the table (the instance is
         // reused across transitions) — drop it, or the square accumulates
@@ -629,6 +640,10 @@ export class HubWorldScene extends DistrictScene {
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
         void this.trackDebugLifecycle(this.createRiver(), false, 'river');
+        // …and the repaint's decor (owner 2026-10-20), on the same terms: the
+        // paintings are the whole square, and the lamps, flowers and clouds
+        // are a pass over them that may not exist yet.
+        void this.trackDebugLifecycle(this.createDecor(), false, 'decor');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
         // map needs it, and every Pokémon now sorts in the same band.)
@@ -1246,6 +1261,72 @@ export class HubWorldScene extends DistrictScene {
             const bridge = this.children.getByName(`${this.descriptor.key}:water-above-${index}`) as Phaser.GameObjects.Image | null;
             if (bridge) this.registerLightingArt({ sprite: bridge, kind: 'surface' });
         }
+    }
+
+    // ─── the repaint's decor (owner 2026-10-20, square-decor.ts) ───
+
+    /**
+     * The operator's animated decor and the cloud shadows, over the
+     * native-density square ONLY: the shipped `5327.png` has neither, and an
+     * entry that asked for the repaint but fell back to it (the pair not on
+     * the CDN) is the shipped square too. No manifest on the CDN — which is
+     * every square until the operator publishes one — is no decor, quietly.
+     */
+    private async createDecor(): Promise<void> {
+        if (this.layout !== SQUARE_V2_LAYOUT) return;
+        const visitId = this.hubVisitId;
+        const manifest = await this.squareDecor.manifest();
+        if (!manifest || !this.scene.isActive() || visitId !== this.hubVisitId) return;
+        const cloudUrl = this.squareDecor.cloudShadowUrl();
+        await this.mountDecor(
+            manifest,
+            cloudUrl ? { key: SQUARE_CLOUD_SHADOW_KEY, url: cloudUrl } : null,
+            () => this.squareDecor.markCloudMissing(),
+        );
+    }
+
+    private async mountDecor(
+        manifest: SquareDecorManifest,
+        cloudShadow: { key: string; url: string } | null,
+        onCloudMissing?: () => void,
+    ): Promise<SquareDecorLayer | null> {
+        const visitId = this.hubVisitId;
+        const layer = await SquareDecorLayer.mount(this, {
+            manifest,
+            layoutScale: this.layout.scale,
+            worldWidth: this.map.widthPx,
+            worldHeight: this.map.heightPx,
+            url: path => this.squareDecor.url(path),
+            cloudShadow,
+            reducedMotion: prefersReducedMotion(),
+            lightingFrame: () => this.outdoorLightingFrame(),
+            // Lit as actors, like the flower beds (`createAmbientProps`).
+            registerLighting: sprite => void this.registerLightingArt({ sprite, kind: 'actor' }),
+            current: () => this.scene.isActive() && visitId === this.hubVisitId,
+            onCloudMissing,
+        });
+        if (!layer) return null;
+        this.decor?.destroy();
+        this.decor = layer;
+        return layer;
+    }
+
+    /** `__pmdTestApi.squareDecor`: what the decor pass stood up this visit. */
+    decorReport(): SquareDecorReport | null {
+        return this.decor?.report() ?? null;
+    }
+
+    /**
+     * `__pmdTestApi.squareDecorFixture`: the two-placement fixture
+     * (`square-decor-fixture.ts`) mounted on the live square in place of this
+     * visit's decor, on whichever painting is up. The one way past the
+     * repaint-only gate, so a probe can watch the pass before the operator's
+     * sheets (or the repaint itself) are on the CDN.
+     */
+    async mountDecorFixture(): Promise<SquareDecorReport | null> {
+        const fixture = squareDecorFixture();
+        const layer = await this.mountDecor(fixture.manifest, { key: FIXTURE_CLOUD_SHADOW_KEY, url: fixture.cloudShadowUrl });
+        return layer?.report() ?? null;
     }
 
     // ─── the roads out (doc 22 §2 T2a, doc 32 §4) ───
