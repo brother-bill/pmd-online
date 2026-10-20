@@ -9168,5 +9168,10 @@
             "apple-woods-entrance": "Apple Woods entrance",
             "expedition-base-camp": "Expedition base camp"
         }
+    },
+    "speciesArt": {
+        "full": "Full art",
+        "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
+        "none": "No art yet: portrait and sprites missing"
     }
 }

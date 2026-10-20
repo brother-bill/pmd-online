@@ -50,6 +50,7 @@
         "emit:objects-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts objects",
         "emit:icon-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts icon",
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
+        "generate:portrait-forms": "node --experimental-strip-types scripts/generate-portrait-forms.ts",
         "audit:items": "node --experimental-strip-types scripts/audit-item-assets.ts",
         "audit:placeholders": "node --experimental-strip-types scripts/audit-placeholder-art.ts",
         "score:redraw-candidates": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/score-redraw-candidates.ts",

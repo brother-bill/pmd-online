@@ -39,7 +39,7 @@ describe('HomeResidentsDialogComponent — the hover card’s move', () => {
                 // No art: the placeholder is what a failed portrait draws.
                 {
                     provide: PortraitLoaderService,
-                    useValue: { getTraitsForVariant: async () => ({ variant: null }) },
+                    useValue: { getManifest: async () => null },
                 },
             ],
         }).compileComponents();

@@ -9166,5 +9166,10 @@
             "apple-woods-entrance": "リンゴの森 入口",
             "expedition-base-camp": "遠征のベースキャンプ"
         }
+    },
+    "speciesArt": {
+        "full": "グラフィックあり",
+        "portraitOnly": "顔グラのみ：SpriteCollab にドット絵が入るまで、ダンジョンでは みがわりの姿で登場します",
+        "none": "グラフィック準備中：顔グラもドット絵もまだありません"
     }
 }

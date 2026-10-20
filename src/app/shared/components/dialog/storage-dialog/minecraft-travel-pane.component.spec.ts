@@ -10,6 +10,10 @@ import type {
     MinecraftOutcome,
 } from '../../../../core/services/transfer/minecraft-transfer.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import type {
+    PortraitManifest,
+    PortraitVariant,
+} from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { MinecraftTravelPaneComponent } from './minecraft-travel-pane.component';
 
 /**
@@ -90,9 +94,18 @@ describe('MinecraftTravelPaneComponent', () => {
         cancel: vi.fn<(t: MinecraftTraveller) => Promise<MinecraftOutcome>>(),
     };
     const confirm = vi.fn(async () => confirmAnswer);
+    /** No CDN: every species has no portrait unless a test hands one over. */
+    let manifests: Record<string, PortraitManifest>;
+    const portraits = {
+        getManifest: async (id: string) => manifests[id] ?? null,
+        preloadTraits: async () => undefined,
+        buildImageUrl: (id: string, variant: PortraitVariant, trait: string) =>
+            `https://cdn.test/portraits/${id}/${variant.path}/${trait}.png`,
+    };
 
     beforeEach(async () => {
         confirmAnswer = true;
+        manifests = {};
         confirm.mockClear();
         for (const fn of Object.values(transfers)) fn.mockReset();
         await TestBed.configureTestingModule({
@@ -116,7 +129,7 @@ describe('MinecraftTravelPaneComponent', () => {
                 },
                 {
                     provide: PortraitLoaderService,
-                    useValue: { getTraitsForVariant: async () => ({ variant: null }) },
+                    useValue: portraits,
                 },
             ],
         }).compileComponents();
@@ -178,6 +191,71 @@ describe('MinecraftTravelPaneComponent', () => {
         expect(cancel.textContent!.trim()).toBe('minecraftTravel.action.cancel');
         expect(there.getAttribute('aria-disabled')).toBe('true');
         expect(there.getAttribute('aria-label')).toContain('minecraftTravel.info.inMinecraft');
+    });
+
+    /**
+     * Owner report 2026-10-20: a Squawkabilly-Blue (931, no overworld
+     * sprites yet) showed Bulbasaur, the Substitute's portrait. Its own
+     * portrait is the blue form's, and the pane says it plays as a
+     * Substitute until SpriteCollab draws it.
+     */
+    describe('a traveller SpriteCollab has a portrait but no sprites for', () => {
+        const BLUE = traveller({
+            registerId: 'reg-blue',
+            transferId: 'tx-blue',
+            species: 'Squawkabilly-Blue',
+            dexNo: 931,
+            level: 33,
+            pmdLevel: 33,
+            levelCapped: false,
+            nickname: null,
+        });
+        const plain = (path: string) => ({ id: path, path, traits: ['Normal'] });
+
+        beforeEach(() => {
+            manifests['0931'] = {
+                id: '0931',
+                default_variant: '0000',
+                variants: {
+                    '0000': plain('0000'),
+                    '0001': plain('0001'),
+                    '0001/0001': plain('0001_0001'),
+                },
+            };
+        });
+
+        it('shows the forme portrait and says it appears as a Substitute', async () => {
+            const el = await render(linked([BLUE]));
+            expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                'https://cdn.test/portraits/0931/0001/Normal.png',
+            );
+            expect(el.querySelector('.art-line')!.textContent!.trim()).toBe('speciesArt.portraitOnly');
+        });
+
+        it('shows a shiny its forme recolour', async () => {
+            const el = await render(linked([{ ...BLUE, shiny: true }]));
+            expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                'https://cdn.test/portraits/0931/0001_0001/Normal.png',
+            );
+        });
+
+        it('says the art status on the Bring here confirm too', async () => {
+            transfers.bring.mockResolvedValue({ ok: true, entry: null, traveller: null });
+            const el = await render(linked([BLUE]));
+            rowButtons(el)[0].click();
+            await settle();
+            expect(confirm).toHaveBeenCalledWith(
+                expect.objectContaining({ note: 'speciesArt.portraitOnly' }),
+            );
+        });
+
+        it('keeps the "?" and says there is no art yet when the portrait is missing too', async () => {
+            delete manifests['0931'];
+            const el = await render(linked([BLUE]));
+            expect(el.querySelector('li.row img')).toBeNull();
+            expect(el.querySelector('li.row .placeholder')!.textContent!.trim()).toBe('?');
+            expect(el.querySelector('.art-line')!.textContent!.trim()).toBe('speciesArt.none');
+        });
     });
 
     it('says why, and asks nobody, when the Pokémon is in Minecraft', async () => {

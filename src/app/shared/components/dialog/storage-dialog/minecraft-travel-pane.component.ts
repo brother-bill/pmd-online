@@ -30,7 +30,9 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { speciesPortraitUrl } from './species-portrait';
+import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
+import { speciesArtKey } from '../../../lib/dungeon/dungeon-player/species-portrait';
+import { SpeciesArtCache } from '../../species-art-note/species-art-cache';
 
 type PaneState = MinecraftListState | { kind: 'loading' };
 
@@ -73,6 +75,7 @@ interface Candidate {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        SpeciesArtNoteComponent,
     ],
     template: `
         @switch (state().kind) {
@@ -133,7 +136,7 @@ interface Candidate {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (portraitUrls().get(row.entry.species); as url) {
+                    @if (art.url(row.entry.species, row.entry.shiny === true); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -164,6 +167,7 @@ interface Candidate {
         </ul>
         <app-pmd-cursor-rail [list]="list" />
         <div class="info" role="note">{{ pickerInfo() }}</div>
+        <p class="art-line" appAutoScrollLine><app-species-art-note [status]="pickerArt()" /></p>
         <div class="actions foot">
             <button type="button" class="pmd-button action" (click)="closePicker()">
                 {{ t('minecraftTravel.action.back') }}
@@ -184,7 +188,7 @@ interface Candidate {
             @let mon = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (portraitUrls().get(mon.species); as url) {
+                    @if (art.url(mon.species, mon.shiny); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -214,6 +218,7 @@ interface Candidate {
         </ul>
         <app-pmd-cursor-rail [list]="list" />
         <div class="info" role="note">{{ infoText() }}</div>
+        <p class="art-line" appAutoScrollLine><app-species-art-note [status]="travellerArt()" /></p>
         <div class="actions foot">
             <button
                 type="button"
@@ -403,6 +408,17 @@ interface Candidate {
                 opacity: 0.85;
             }
 
+            /* The cursor Pokémon's art status: one line, which scrolls
+               rather than wraps, so the list above keeps its height. */
+            .art-line {
+                flex: 0 0 auto;
+                margin: 0;
+                white-space: nowrap;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
+            }
+
             .notice {
                 flex: 0 0 auto;
                 margin: 4px 0 0;
@@ -435,8 +451,8 @@ export class MinecraftTravelPaneComponent implements OnInit {
     /** A move in flight: every action waits, so two taps are one request. */
     protected readonly busy = signal(false);
     protected readonly notice = signal('');
-    /** species → portrait URL; a missing one degrades to a "?" placeholder. */
-    protected readonly portraitUrls = signal(new Map<string, string>());
+    /** Each species' portrait (a missing one is a "?") and art status. */
+    protected readonly art = new SpeciesArtCache(this.portraits);
 
     private readonly list = viewChild(PmdCursorListDirective);
 
@@ -456,6 +472,22 @@ export class MinecraftTravelPaneComponent implements OnInit {
         if (rows.length === 0) return '';
         const mon = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
         return `${this.describe(mon)} — ${this.stateInfo(mon)}`;
+    });
+
+    /** The cursor traveller's art status, for the line under the info. */
+    protected readonly travellerArt = computed(() => {
+        const rows = this.travellers();
+        if (rows.length === 0) return null;
+        const mon = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
+        return this.art.status(mon.species, mon.shiny);
+    });
+
+    /** The cursor candidate's art status. */
+    protected readonly pickerArt = computed(() => {
+        const rows = this.candidates();
+        if (rows.length === 0) return null;
+        const { entry } = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
+        return this.art.status(entry.species, entry.shiny === true);
     });
 
     /** The cursor candidate in full, and why it cannot go if it cannot. */
@@ -596,7 +628,7 @@ export class MinecraftTravelPaneComponent implements OnInit {
         ]);
         this.unregisteredCount.set(roster.length - registered.length);
         this.picking.set(true);
-        void this.loadPortraits(registered.map(entry => entry.species));
+        void this.art.load(registered.map(entry => ({ species: entry.species, shiny: entry.shiny === true })));
     }
 
     protected closePicker(): void {
@@ -626,7 +658,7 @@ export class MinecraftTravelPaneComponent implements OnInit {
         const traveller = outcome.traveller;
         if (traveller) {
             this.replaceTraveller(row.entry.id, traveller);
-            void this.loadPortraits([traveller.species]);
+            void this.art.load([traveller]);
         } else {
             // It went, but the answer did not describe it: ask where it is.
             await this.refreshKeepingNotice();
@@ -641,6 +673,7 @@ export class MinecraftTravelPaneComponent implements OnInit {
         }
         const name = this.displayName(mon);
         const bringing = mon.state === 'arrived';
+        const artStatus = this.art.status(mon.species, mon.shiny);
         const confirmed = await this.dialogs.confirm(
             bringing
                 ? {
@@ -651,6 +684,7 @@ export class MinecraftTravelPaneComponent implements OnInit {
                               : 'minecraftTravel.confirm.bringBody',
                           { name, level: mon.pmdLevel, full: mon.level },
                       ),
+                      ...(artStatus ? { note: this.t(speciesArtKey(artStatus)) } : {}),
                       confirmLabel: this.t('minecraftTravel.action.bring'),
                       cancelLabel: this.t('minecraftTravel.confirm.no'),
                       defaultTo: 'cancel',
@@ -715,17 +749,6 @@ export class MinecraftTravelPaneComponent implements OnInit {
     }
 
     private loadPortraitsFor(state: PaneState): void {
-        if (state.kind === 'linked') void this.loadPortraits(state.travellers.map(row => row.species));
-    }
-
-    /** One portrait per species (`speciesPortraitUrl`); a missing one stays a "?". */
-    private async loadPortraits(names: readonly string[]): Promise<void> {
-        const species = [...new Set(names)].filter(name => !this.portraitUrls().has(name));
-        await Promise.all(
-            species.map(async name => {
-                const url = await speciesPortraitUrl(this.portraits, name);
-                if (url) this.portraitUrls.update(map => new Map(map).set(name, url));
-            }),
-        );
+        if (state.kind === 'linked') void this.art.load(state.travellers);
     }
 }

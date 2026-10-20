@@ -1,30 +1,105 @@
-import { getPMDSpriteInfo } from '../../pokemon-data';
-import type { PortraitLoaderService } from './portrait-loader.service';
+import { getPMDSpriteInfo, portraitVariantsFor } from '../../pokemon-data';
+import type { PortraitLoaderService, PortraitVariant } from './portrait-loader.service';
 
 /** The slice of `PortraitLoaderService` a static species portrait needs. */
 export type SpeciesPortraitSource = Pick<
     PortraitLoaderService,
-    'getTraitsForVariant' | 'preloadTraits' | 'buildImageUrl'
+    'getManifest' | 'preloadTraits' | 'buildImageUrl'
 >;
 
+/** What the portrait shows beyond the species: today, only the coat. */
+export interface SpeciesPortraitOptions {
+    shiny?: boolean;
+}
+
 /**
- * One static portrait for a species, as an `<img>` URL: the default variant's
- * `Normal` face (else its first), decoded before the URL is handed back so
- * the picture never pops in half-drawn. Best-effort — a species with no
- * manifest, an empty variant or a failed fetch is `null`, and the caller keeps
- * its placeholder. The loader caches and dedupes, so asking twice is cheap.
+ * What art a species has, as the player is told it (owner, 2026-10-20):
+ *
+ *  - `full`: a portrait and overworld sprites;
+ *  - `portrait-only`: a portrait, but no sprites yet, so dungeons and town
+ *    draw it as the Substitute (`getPMDSpriteInfo`, sprite-coverage.ts);
+ *  - `none`: neither.
+ *
+ * Sprites with no portrait is no state at all: every sprited species has a
+ * portrait set on the CDN, so the likelier cause is a manifest fetch that
+ * failed, and that is no reason to tell the player the art is missing.
+ */
+export type SpeciesArtStatus = 'full' | 'portrait-only' | 'none';
+
+/** One species' portrait URL (null: the caller's "?") and its art status. */
+export interface SpeciesArt {
+    url: string | null;
+    status: SpeciesArtStatus | null;
+}
+
+/** The status from the two facts it is made of (see `SpeciesArtStatus`). */
+export function speciesArtStatus(hasSprites: boolean, hasPortrait: boolean): SpeciesArtStatus | null {
+    if (hasPortrait) return hasSprites ? 'full' : 'portrait-only';
+    return hasSprites ? null : 'none';
+}
+
+/** The `speciesArt.*` line for a status. */
+export function speciesArtKey(status: SpeciesArtStatus): string {
+    switch (status) {
+        case 'full':
+            return 'speciesArt.full';
+        case 'portrait-only':
+            return 'speciesArt.portraitOnly';
+        default:
+            return 'speciesArt.none';
+    }
+}
+
+/**
+ * One static portrait for a species, as an `<img>` URL: its forme's variant
+ * (`portraitVariantsFor`: Squawkabilly-Blue is portraits/0931/0001/, and a
+ * shiny prefers 0001/0001), its `Normal` face (else its first), decoded
+ * before the URL is handed back so the picture never pops in half-drawn.
+ *
+ * Found by DEX NUMBER, whatever the sprites: a species with no overworld
+ * sprites still has its own portrait (931 was shown as SpriteCollab's
+ * placeholder Bulbasaur, 2026-10-20). Best-effort: an unknown species, no
+ * manifest, neither the forme's nor the base variant, or a failed fetch is
+ * `null`, and the caller keeps its "?" placeholder. Never the Substitute's
+ * own portrait (0000), which is a Bulbasaur labelled NORMAL. The loader
+ * caches and dedupes, so asking twice is cheap.
  */
 export async function loadSpeciesPortraitUrl(
     portraits: SpeciesPortraitSource,
     species: string,
+    options: SpeciesPortraitOptions = {},
 ): Promise<string | null> {
+    return (await loadSpeciesArt(portraits, species, options)).url;
+}
+
+/** `loadSpeciesPortraitUrl` and the art status the same lookup answers. */
+export async function loadSpeciesArt(
+    portraits: SpeciesPortraitSource,
+    species: string,
+    options: SpeciesPortraitOptions = {},
+): Promise<SpeciesArt> {
+    const url = await portraitUrl(portraits, species, options);
+    return { url, status: speciesArtStatus(getPMDSpriteInfo(species).hasSprite, url !== null) };
+}
+
+async function portraitUrl(
+    portraits: SpeciesPortraitSource,
+    species: string,
+    options: SpeciesPortraitOptions,
+): Promise<string | null> {
+    const wanted = portraitVariantsFor(species, options);
+    if (!wanted) return null;
     try {
-        const id = getPMDSpriteInfo(species).spriteId;
-        const { variant } = await portraits.getTraitsForVariant(id);
-        if (!variant || variant.traits.length === 0) return null;
+        const manifest = await portraits.getManifest(wanted.dexId);
+        if (!manifest) return null;
+        const variant = wanted.variants
+            // The CDN keys variants '0001/0001'; the loader also accepts '0001_0001'.
+            .map(key => manifest.variants[key] ?? manifest.variants[key.split('/').join('_')])
+            .find((found): found is PortraitVariant => (found?.traits?.length ?? 0) > 0);
+        if (!variant) return null;
         const trait = variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
-        await portraits.preloadTraits(id, variant, [trait]);
-        return portraits.buildImageUrl(id, variant, trait);
+        await portraits.preloadTraits(wanted.dexId, variant, [trait]);
+        return portraits.buildImageUrl(wanted.dexId, variant, trait);
     } catch {
         return null;
     }

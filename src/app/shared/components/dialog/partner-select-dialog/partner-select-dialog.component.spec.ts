@@ -148,7 +148,7 @@ describe('PartnerSelectDialogComponent', () => {
                     provide: PortraitLoaderService,
                     // No art: every card keeps its placeholder, which is the
                     // degraded path a failed CDN fetch takes too.
-                    useValue: { getTraitsForVariant: async () => ({ variant: null }) },
+                    useValue: { getManifest: async () => null },
                 },
             ],
         });

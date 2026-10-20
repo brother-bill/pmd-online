@@ -158,16 +158,30 @@ pnpm sync:sprite-coverage
 # Spawn pools exclude sprite-less species — regenerate whenever coverage changes
 pnpm generate:spawn-tables
 
+# Rewrites src/app/shared/lib/pokemon-data/portrait-forms.generated.ts: which
+# SpriteCollab form each @pkmn forme's portrait is (Squawkabilly-Blue → 0001),
+# from tracker.json at the commit the CDN's meta/versions.lock.json names
+pnpm generate:portrait-forms
+
 # Gate everything
 pnpm validate:content && pnpm audit:sprites && pnpm test
 
-# Commit sprite-coverage.ts + dungeon-spawn-tables.generated.ts together
+# Commit sprite-coverage.ts + dungeon-spawn-tables.generated.ts
+# (+ portrait-forms.generated.ts) together
 ```
 
 Notes:
 - `sprite-coverage.ts` is generated — don't hand-edit the set.
 - Species in the missing set render as Substitute "?" (0000);
   `pnpm validate:content` warns which main-quest bosses are affected.
+- Portraits are NOT sprites: every dex 1..1025 has a portrait set, the 45
+  sprite-less ones included. Portraits resolve by dex number and forme
+  (`loadSpeciesPortraitUrl`), never through the sprite id, and the panes say
+  "Portrait only" for a species that plays as the Substitute (2026-10-20).
+- `portrait-forms.generated.ts` matches @pkmn formes to the tracker's form
+  names (exact, then prefix, then the generator's `ALIASES`). A new forme
+  name that matches neither is drawn as its base form; the run prints how
+  many did, and `pmd-portrait.spec.ts` spot-checks the table.
 - Don't run coverage sync while a bulk HEAD sweep (`diff-cdn.sh` on a big
   category) is running — rate-limited responses read as false "missing".
   The sync script retries non-404s, but avoid the overlap anyway.

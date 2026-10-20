@@ -5,6 +5,11 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 export interface ConfirmData {
     title: string;
     body: string;
+    /**
+     * A secondary line under the body, in smaller type: context the answer
+     * does not hinge on (a Pokémon's art status on Bring here).
+     */
+    note?: string;
     confirmLabel?: string;
     cancelLabel?: string;
     /**
@@ -30,6 +35,9 @@ export interface ConfirmData {
         <app-pmd-dialog-frame [label]="data.title">
             <h2 class="title">{{ data.title }}</h2>
             <p class="body">{{ data.body }}</p>
+            @if (data.note) {
+            <p class="note">{{ data.note }}</p>
+            }
             <div class="actions" pmdDialogFooter>
                 <button type="button" class="pmd-button" (click)="dialogRef.close(true)">
                     {{ data.confirmLabel ?? 'Yes' }}
@@ -60,6 +68,13 @@ export interface ConfirmData {
                 margin: 0 0 14px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
+            }
+
+            .note {
+                margin: -8px 0 14px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                opacity: 0.85;
             }
 
             .actions {

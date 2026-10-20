@@ -19,7 +19,7 @@ import type { WikiCommentRefusal } from './wiki-comments.service';
 import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { DEV_BUILD_VERSION } from '../../../core/services/build-version/build-version.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { loadSpeciesPortraitUrl } from '../../../shared/lib/dungeon/dungeon-player/species-portrait';
 
 /** One root's thread: what has been loaded of it, and whether it is showing. */
 interface Thread {
@@ -370,19 +370,9 @@ export class WikiCommentsComponent {
 
         await Promise.all(
             wanted.map(async species => {
-                try {
-                    const id = getPMDSpriteInfo(species).spriteId;
-                    const { variant } = await this.portraits.getTraitsForVariant(id);
-                    if (!variant || variant.traits.length === 0) return;
-                    const trait =
-                        variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
-                    await this.portraits.preloadTraits(id, variant, [trait]);
-                    this.portraitUrls.update(map =>
-                        new Map(map).set(species, this.portraits.buildImageUrl(id, variant, trait)),
-                    );
-                } catch {
-                    /* no portrait — the pseudonym still names the author */
-                }
+                // No portrait leaves the pseudonym, which still names the author.
+                const url = await loadSpeciesPortraitUrl(this.portraits, species);
+                if (url) this.portraitUrls.update(map => new Map(map).set(species, url));
             }),
         );
     }

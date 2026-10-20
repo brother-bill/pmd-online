@@ -18,7 +18,7 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { DAILY_DIG, DAILY_DIG_UI } from '../../../config/daily-dig.config';
 import { getItemDef } from '../../../config/item-registry';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
-import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import {
     WhackMachine,
     digSchedule,
@@ -727,21 +727,10 @@ export class DailyDigComponent {
         const species: Record<MoleKind, string> = { diglett: 'Diglett', dugtrio: 'Dugtrio' };
         await Promise.all(
             (Object.keys(species) as MoleKind[]).map(async kind => {
-                try {
-                    const id = getPMDSpriteInfo(species[kind]).spriteId;
-                    const { variant } = await this.portraits.getTraitsForVariant(id);
-                    if (!variant || variant.traits.length === 0) return;
-                    const trait =
-                        variant.traits.find(name => name.toLowerCase() === 'normal') ??
-                        variant.traits[0];
-                    await this.portraits.preloadTraits(id, variant, [trait]);
-                    if (this.destroyRef.destroyed) return;
-                    this.portraitUrls.update(map =>
-                        new Map(map).set(kind, this.portraits.buildImageUrl(id, variant, trait)),
-                    );
-                } catch {
-                    /* the glyph stays */
-                }
+                // No portrait: the glyph stays.
+                const url = await loadSpeciesPortraitUrl(this.portraits, species[kind]);
+                if (!url || this.destroyRef.destroyed) return;
+                this.portraitUrls.update(map => new Map(map).set(kind, url));
             }),
         );
     }

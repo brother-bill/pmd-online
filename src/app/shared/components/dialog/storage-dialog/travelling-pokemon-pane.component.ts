@@ -21,7 +21,9 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { speciesPortraitUrl } from './species-portrait';
+import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
+import { SpeciesArtCache } from '../../species-art-note/species-art-cache';
+import { speciesArtKey } from '../../../lib/dungeon/dungeon-player/species-portrait';
 
 type PaneState = TravellingListState | { kind: 'loading' };
 
@@ -55,6 +57,7 @@ type PaneState = TravellingListState | { kind: 'loading' };
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        SpeciesArtNoteComponent,
     ],
     template: `
         @switch (state().kind) {
@@ -105,7 +108,7 @@ type PaneState = TravellingListState | { kind: 'loading' };
             @let mon = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (portraitUrls().get(mon.species); as url) {
+                    @if (art.url(mon.species, mon.shiny); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -135,6 +138,7 @@ type PaneState = TravellingListState | { kind: 'loading' };
         </ul>
         <app-pmd-cursor-rail [list]="list" />
         <div class="info" role="note">{{ infoText() }}</div>
+        <p class="art-line" appAutoScrollLine><app-species-art-note [status]="cursorArt()" /></p>
         }
         }
         @if (notice()) {
@@ -309,6 +313,17 @@ type PaneState = TravellingListState | { kind: 'loading' };
                 opacity: 0.85;
             }
 
+            /* The cursor Pokémon's art status: one line, which scrolls
+               rather than wraps, so the list above keeps its height. */
+            .art-line {
+                flex: 0 0 auto;
+                margin: 0;
+                white-space: nowrap;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
+            }
+
             .notice {
                 flex: 0 0 auto;
                 margin: 4px 0 0;
@@ -333,8 +348,8 @@ export class TravellingPokemonPaneComponent {
     protected readonly busy = signal(false);
     protected readonly linking = signal(false);
     protected readonly notice = signal('');
-    /** species → portrait URL; a missing one degrades to a "?" placeholder. */
-    protected readonly portraitUrls = signal(new Map<string, string>());
+    /** Each species' portrait (a missing one is a "?") and art status. */
+    protected readonly art = new SpeciesArtCache(this.portraits);
 
     private readonly list = viewChild(PmdCursorListDirective);
 
@@ -357,6 +372,14 @@ export class TravellingPokemonPaneComponent {
         return parts.join(' — ');
     });
 
+    /** The cursor Pokémon's art status, for the line under the info. */
+    protected readonly cursorArt = computed(() => {
+        const rows = this.pokemon();
+        if (rows.length === 0) return null;
+        const mon = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
+        return this.art.status(mon.species, mon.shiny);
+    });
+
     constructor() {
         void this.refresh();
     }
@@ -369,7 +392,7 @@ export class TravellingPokemonPaneComponent {
         this.state.set({ kind: 'loading' });
         const next = await this.transfers.list();
         this.state.set(next);
-        if (next.kind === 'linked') void this.loadPortraits(next.pokemon);
+        if (next.kind === 'linked') void this.art.load(next.pokemon);
     }
 
     protected async link(): Promise<void> {
@@ -463,6 +486,7 @@ export class TravellingPokemonPaneComponent {
             return;
         }
         const bringing = mon.state !== 'here';
+        const artStatus = bringing ? this.art.status(mon.species, mon.shiny) : null;
         const confirmed = await this.dialogs.confirm({
             title: bringing
                 ? this.t('transfer.confirm.bringTitle', { species: mon.species })
@@ -476,6 +500,7 @@ export class TravellingPokemonPaneComponent {
                       species: mon.species,
                       level: mon.pmdLevel,
                   }),
+            ...(artStatus ? { note: this.t(speciesArtKey(artStatus)) } : {}),
             confirmLabel: bringing ? this.t('transfer.action.bring') : this.t('transfer.action.sendBack'),
             cancelLabel: this.t('transfer.confirm.cancel'),
             defaultTo: 'cancel',
@@ -510,18 +535,5 @@ export class TravellingPokemonPaneComponent {
         } finally {
             this.busy.set(false);
         }
-    }
-
-    /** One portrait per species (`speciesPortraitUrl`); a missing one stays a "?". */
-    private async loadPortraits(rows: readonly TravellingPokemon[]): Promise<void> {
-        const species = [...new Set(rows.map(row => row.species))].filter(
-            name => !this.portraitUrls().has(name),
-        );
-        await Promise.all(
-            species.map(async name => {
-                const url = await speciesPortraitUrl(this.portraits, name);
-                if (url) this.portraitUrls.update(map => new Map(map).set(name, url));
-            }),
-        );
     }
 }

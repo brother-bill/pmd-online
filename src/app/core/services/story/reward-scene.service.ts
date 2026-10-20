@@ -3,7 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../shared/config/item-registry';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
-import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
 import {
     playRewardScene,
     rewardSceneAnimations,
@@ -185,7 +185,9 @@ export class RewardSceneService {
     private speaker(species: string): StorySpeakerInfo {
         return {
             species,
-            dexNo: Number(getPMDSpriteInfo(species).spriteId),
+            // The portrait's dex, not the sprite's: a thanker with no overworld
+            // sprites still has its own portrait, never the Substitute's.
+            dexNo: getPMDSpecies(species)?.num ?? 0,
             name: this.storyState.speciesName(species),
         };
     }
