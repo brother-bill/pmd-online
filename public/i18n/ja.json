@@ -8868,7 +8868,17 @@
             "unlinked": "Twitch の brobot で そだてた ポケモンは ここへ きて、また もどれます。ポケモンの もちぬしの Twitch アカウントを 連携すると ここに ひょうじされます。",
             "capNote": "ここでは レベル {{cap}} より うえは {{cap}} になります。brobot に もどる ポケモンは 2つの レベルの たかいほうを たもちます。",
             "listLabel": "brobot の ポケモン",
-            "empty": "この Twitch アカウントには まだ brobot の ポケモンが いません。"
+            "listLabelAll": "brobot と Minecraft の たびする ポケモン",
+            "empty": "この Twitch アカウントには まだ brobot の ポケモンが いません。",
+            "emptyAll": "まだ たびしている ポケモンは いません。"
+        },
+        "filter": {
+            "label": "ひょうじ",
+            "all": "すべて"
+        },
+        "origin": {
+            "brobot": "brobot",
+            "minecraft": "Minecraft"
         },
         "row": {
             "level": "Lv {{level}}",
@@ -8995,7 +9005,6 @@
     },
     "minecraftTravel": {
         "pane": {
-            "tab": "Minecraft",
             "loading": "Minecraft の ポケモンを たしかめています…",
             "signedOut": "ポケモンを Minecraft へ おくったり つれもどしたり するには、メインメニューから サインインしてください。",
             "offline": "Minecraft と ここの あいだで ポケモンを うごかすには 接続が ひつようです。ほかの あそびは 接続 なしでも できます。",

@@ -26,7 +26,6 @@ import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive'
 import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import { TravellingPokemonPaneComponent } from './travelling-pokemon-pane.component';
-import { MinecraftTravelPaneComponent } from './minecraft-travel-pane.component';
 import { MinecraftTransferService } from '../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../core/services/transfer/minecraft-transfer.service';
 import type {
@@ -61,13 +60,10 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 
 /**
  * The dialog's tabs: the two lists it moves items between, and the
- * travelling Pokémon — brobot's (doc 46 §3) and Minecraft's — which are not
- * items and get their own panes.
+ * travelling Pokémon — brobot's (doc 46 §3) and Minecraft's in one list —
+ * which are not items and get their own pane.
  */
-type StorageSide = 'bag' | 'vault' | 'travel' | 'minecraft';
-
-/** The tabs whose body is a Pokémon pane rather than the item grid. */
-const POKEMON_SIDES: ReadonlySet<StorageSide> = new Set(['travel', 'minecraft']);
+type StorageSide = 'bag' | 'vault' | 'travel';
 
 /**
  * Which door onto storage this is (doc 58 §3.2). `kangaskhan` is the town
@@ -183,10 +179,11 @@ interface StorageCell {
  * the team desk like any other — it is the counter where they check in and
  * out, which the brobot plan put at Kangaskhan's. It is its own component
  * (`TravellingPokemonPaneComponent`), rendered in place of the item grid.
- * The fourth, **Minecraft** (`MinecraftTravelPaneComponent`), is the same
- * counter for the Minecraft server. It exists only once api-time has said
- * Minecraft travel is available: the dialog asks as it opens, and the tab
- * appears with the answer (which the pane then starts from).
+ * The same tab is the counter for the Minecraft server too: one list, each
+ * row badged brobot or Minecraft, with a filter between them (owner,
+ * 2026-10-20 — it was a fourth tab until then). Minecraft's rows exist only
+ * once api-time has said Minecraft travel is available: the dialog asks as
+ * it opens and hands the pane the answer, which it then starts from.
  *
  * Bag and storage take turns filling the body through Angular Aria tabs.
  * Only the active panel instantiates its grid and pager. The locked bin
@@ -257,7 +254,6 @@ interface StorageCell {
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
         TravellingPokemonPaneComponent,
-        MinecraftTravelPaneComponent,
         ItemIconComponent,
     ],
     template: `
@@ -270,7 +266,7 @@ interface StorageCell {
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
-                [tabs]="tabs()"
+                [tabs]="tabs"
                 [selected]="side()"
                 (selectedChange)="selectSide($event)"
                 [ariaLabel]="t('story.storage.lists')" />
@@ -300,18 +296,14 @@ interface StorageCell {
                  switch would keep its roving tabindex on the other side's
                  cell — the highlight would come home and the next Tab into
                  the grid would not. -->
-            @for (tab of sides(); track tab) { @if (side() === tab) {
+            @for (tab of sides; track tab) { @if (side() === tab) {
             <div
                 class="pane"
                 role="tabpanel"
                 [id]="strip.panelId(tab)"
                 [attr.aria-labelledby]="strip.tabId(tab)">
                 @if (tab === 'travel') {
-                <app-travelling-pokemon-pane />
-                } @else if (tab === 'minecraft') {
-                @if (minecraftState(); as initial) {
-                <app-minecraft-travel-pane [initial]="initial" />
-                }
+                <app-travelling-pokemon-pane [minecraft]="minecraftShown()" />
                 } @else {
                 <!-- The limits this side is held to (doc 57). Each counter
                      shows its numbers and is READ as a sentence: the short
@@ -1047,22 +1039,22 @@ export class StorageDialogComponent {
 
     /**
      * The first answer about Minecraft travel, asked as Kangaskhan's counter
-     * opens. The tab is there only while it says travel is available — linked
-     * or not — so a server without it, a signed-out player and a failed read
-     * all show three tabs, never a tab that can only say "unavailable".
+     * opens. The Travelling tab lists Minecraft's Pokémon (and offers the
+     * brobot · Minecraft filter) only while it says travel is available —
+     * linked or not — so a server without it, a signed-out player and a
+     * failed read all get brobot's list alone, never a Minecraft line that
+     * can only say "unavailable".
      */
-    protected readonly minecraftState = signal<MinecraftListState | null>(null);
-    private readonly minecraftShown = computed(() => {
-        const kind = this.minecraftState()?.kind;
-        return kind === 'linked' || kind === 'unlinked';
+    private readonly minecraftState = signal<MinecraftListState | null>(null);
+    protected readonly minecraftShown = computed(() => {
+        const state = this.minecraftState();
+        return state?.kind === 'linked' || state?.kind === 'unlinked' ? state : null;
     });
 
-    protected readonly sides = computed<readonly StorageSide[]>(() => {
-        if (this.scope === 'home') return ['bag', 'vault'];
-        return this.minecraftShown() ? ['bag', 'vault', 'travel', 'minecraft'] : ['bag', 'vault', 'travel'];
-    });
+    protected readonly sides: readonly StorageSide[] =
+        this.scope === 'home' ? ['bag', 'vault'] : ['bag', 'vault', 'travel'];
     protected readonly side = signal<StorageSide>('bag');
-    protected readonly pokemonSide = computed(() => POKEMON_SIDES.has(this.side()));
+    protected readonly pokemonSide = computed(() => this.side() === 'travel');
 
     /**
      * What a stored thing IS, which is not the same question as what
@@ -1121,9 +1113,8 @@ export class StorageDialogComponent {
         { key: 'bag', label: this.t('story.storage.bag') },
         { key: 'vault', label: this.t('story.storage.vault') },
         { key: 'travel', label: this.t('transfer.pane.tab') },
-        { key: 'minecraft', label: this.t('minecraftTravel.pane.tab') },
     ];
-    protected readonly tabs = computed(() => this.allTabs.filter(tab => this.sides().includes(tab.key)));
+    protected readonly tabs = this.allTabs.filter(tab => this.sides.includes(tab.key));
 
     protected selectSide(value: StorageSide): void {
         this.side.set(value);

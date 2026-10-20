@@ -8868,7 +8868,17 @@
             "unlinked": "Los Pokémon que criaste con brobot en Twitch pueden viajar aquí y volver. Vincula la cuenta de Twitch a la que pertenecen para verlos aquí.",
             "capNote": "Los niveles por encima de {{cap}} quedan en {{cap}} aquí. Un Pokémon que vuelve a brobot conserva el mayor de sus dos niveles.",
             "listLabel": "Tus Pokémon de brobot",
-            "empty": "Esta cuenta de Twitch todavía no tiene Pokémon en brobot."
+            "listLabelAll": "Tus Pokémon viajeros, de brobot y de Minecraft",
+            "empty": "Esta cuenta de Twitch todavía no tiene Pokémon en brobot.",
+            "emptyAll": "Todavía no hay Pokémon de viaje."
+        },
+        "filter": {
+            "label": "Mostrar",
+            "all": "Todos"
+        },
+        "origin": {
+            "brobot": "brobot",
+            "minecraft": "Minecraft"
         },
         "row": {
             "level": "Nv. {{level}}",
@@ -8995,7 +9005,6 @@
     },
     "minecraftTravel": {
         "pane": {
-            "tab": "Minecraft",
             "loading": "Consultando tus Pokémon en Minecraft…",
             "signedOut": "Inicia sesión desde el menú principal para enviar Pokémon a Minecraft y traerlos de vuelta.",
             "offline": "Mover Pokémon entre Minecraft y aquí necesita conexión. Todo lo demás del juego funciona sin ella.",

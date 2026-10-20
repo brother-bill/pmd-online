@@ -8870,7 +8870,17 @@
             "unlinked": "Pokémon you raised with brobot on Twitch can travel here and back. Link the Twitch account that owns them to see them here.",
             "capNote": "Levels above {{cap}} are capped at {{cap}} here. A Pokémon going back to brobot keeps the higher of its two levels.",
             "listLabel": "Your Pokémon from brobot",
-            "empty": "This Twitch account has no Pokémon in brobot yet."
+            "listLabelAll": "Your travelling Pokémon, from brobot and Minecraft",
+            "empty": "This Twitch account has no Pokémon in brobot yet.",
+            "emptyAll": "No Pokémon are travelling yet."
+        },
+        "filter": {
+            "label": "Show",
+            "all": "All"
+        },
+        "origin": {
+            "brobot": "brobot",
+            "minecraft": "Minecraft"
         },
         "row": {
             "level": "Lv {{level}}",
@@ -8997,7 +9007,6 @@
     },
     "minecraftTravel": {
         "pane": {
-            "tab": "Minecraft",
             "loading": "Checking on your Pokémon in Minecraft…",
             "signedOut": "Sign in from the main menu to send Pokémon to Minecraft and bring them back.",
             "offline": "Moving Pokémon between Minecraft and here needs a connection. Everything else in the game works without one.",
