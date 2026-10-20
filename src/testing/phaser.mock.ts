@@ -185,7 +185,7 @@ export const PHASER_TINT_MODES = {
  * these and its lifecycle events must exist in the startup mock, not just in
  * a later spec's local extension.
  */
-export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1 } as const;
+export const PHASER_BLEND_MODES = { NORMAL: 0, ADD: 1, MULTIPLY: 2 } as const;
 
 /**
  * The stub module returned from `vi.mock('phaser', …)`.

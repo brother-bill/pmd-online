@@ -8,6 +8,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
+import type { SquareDecorReport } from '../../scenes/hub-world/square-decor-layer';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
@@ -1338,6 +1339,39 @@ export class TestApiService {
              */
             districtStations: () =>
                 this.districtStationsOf(this.scenes.getCurrentScene()),
+
+            /**
+             * The native-density square's decor pass (owner 2026-10-20,
+             * `square-decor.ts`): every placement stood up this visit with its
+             * depth and frame, each lamp glow's alpha, and the cloud shadow.
+             * Null outside the square, and on any square with no decor —
+             * which is the shipped one always, and the repaint until the
+             * operator publishes `square-v2-decor.json`.
+             */
+            squareDecor: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    decorReport?: () => SquareDecorReport | null;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return scene.decorReport?.() ?? null;
+            },
+            /**
+             * Mount the two-placement fixture (a lamp post and a flower,
+             * `square-decor-fixture.ts`, sheets drawn in the page) and its
+             * cloud shadow on the live square, in place of this visit's decor
+             * and on whichever painting is up, and return `squareDecor()`'s
+             * report. The probe's way to watch the pass before the
+             * operator's sheets exist. Null outside the square.
+             */
+            squareDecorFixture: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    mountDecorFixture?: () => Promise<SquareDecorReport | null>;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return (await scene.mountDecorFixture?.()) ?? null;
+            },
 
             // ─── party chat (doc 23) ───
             /**
