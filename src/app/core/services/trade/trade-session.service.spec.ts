@@ -1,4 +1,5 @@
 import { EnvironmentInjector, createEnvironmentInjector, signal, type Signal, type WritableSignal } from '@angular/core';
+import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -275,6 +276,7 @@ describe('TradeSessionService over the party room', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: 'Root', rankPoints: 0 }),
                         getLeader: async () => ({ species: 'Eevee' }),
                     },
@@ -301,6 +303,7 @@ describe('TradeSessionService over the party room', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: name, rankPoints: 0 }),
                         getLeader: async () => ({ species: 'Pikachu' }),
                     },

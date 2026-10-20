@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { BehaviorSubject } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
 import { RosterIdentityService } from '../save/roster-identity.service';
 import type { PmdRosterEntry } from '../database/database.service';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
 
 interface Action {
     send: ReturnType<typeof vi.fn>;
@@ -77,16 +79,22 @@ describe('party presence — a leader change re-announces the identity', () => {
     const sessions: PartySessionService[] = [];
     let leader: { species: string; level: number; registered?: boolean; shiny?: boolean } | null;
     let rankPoints: number;
+    let teamName: string;
+    /** `SaveService.profileChanges`: the doc now, then after every write. */
+    let profile$: BehaviorSubject<{ teamName: string; rankPoints: number; money?: number }>;
 
     beforeEach(() => {
         leader = { species: 'Pikachu', level: 12 };
         rankPoints = 0;
+        teamName = 'Team';
+        profile$ = new BehaviorSubject({ teamName, rankPoints });
         TestBed.configureTestingModule({
             providers: [
                 {
                     provide: SaveService,
                     useValue: {
-                        getProfile: async () => ({ teamName: 'Team', rankPoints }),
+                        profileChanges: () => profile$,
+                        getProfile: async () => ({ teamName, rankPoints }),
                         // Read live: the roster is what a leader switch moves.
                         getLeader: async () => leader,
                     },
@@ -223,6 +231,39 @@ describe('party presence — a leader change re-announces the identity', () => {
         // Trystero's peer-join callback makes the existing peer respond with
         // its already-evolved identity rather than a join-time snapshot.
         expect(late.peers().find(p => p.peerId === rooms[0].peerId)?.species).toBe('Wartortle');
+    });
+
+    /**
+     * The name and rank re-announce themselves: the join read them, and a
+     * cloud save imported after that (owner, 2026-10-20), a rename or a
+     * rank-up changes the profile under a live session. Nobody calls
+     * `reannounceIdentity` for those — the profile document is followed.
+     */
+    it('re-announces a name or rank the profile changed under the session, and nothing else', async () => {
+        const rooms = partyBus();
+        await connect();
+        const receiver = await connect();
+        await settle();
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        const presence = rooms[0].actions.get('presence')!.send;
+        expect(seen()?.name).toBe('Team');
+
+        // Money and story flags are profile writes too, and push nothing.
+        const before = presence.mock.calls.length;
+        profile$.next({ teamName, rankPoints, money: 500 });
+        await settle();
+        expect(presence.mock.calls.length).toBe(before);
+
+        teamName = 'Team Late Import';
+        profile$.next({ teamName, rankPoints });
+        await settle();
+        expect(seen()?.name).toBe('Team Late Import');
+
+        rankPoints = RANK_TIERS[2].rpNeeded;
+        profile$.next({ teamName, rankPoints });
+        await settle();
+        expect(seen()?.rankTier).toBe(RANK_TIERS[2].tier);
+        expect(seen()?.badge).toBe(RANK_TIERS[2].badge.glyph);
     });
 
     it('is a no-op outside a session, and after leaving one', async () => {

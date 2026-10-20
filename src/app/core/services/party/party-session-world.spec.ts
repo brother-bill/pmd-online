@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { joinRoom } from 'trystero';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
@@ -129,6 +130,7 @@ function harness() {
             {
                 provide: SaveService,
                 useValue: {
+                    profileChanges: () => NEVER,
                     getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
                     getLeader: async () => ({ species: 'Eevee', shiny: true }),
                 },

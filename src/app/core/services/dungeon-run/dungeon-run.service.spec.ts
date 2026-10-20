@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import {
     captureLastRunLog,
     DungeonRunService,
@@ -175,6 +176,7 @@ describe('the party-run latch (doc 51 §3 E)', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                         getLeader: async () => ({ species: 'Pikachu' }),
                     },

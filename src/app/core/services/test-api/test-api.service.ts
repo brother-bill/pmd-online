@@ -16,7 +16,7 @@ import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
 import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import type { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { Mission, PmdSaveBlob } from '@singularity/pmd-contracts';
 // Import the store file directly — the turn-system barrel pulls Phaser in,
 // which breaks jsdom unit suites that (transitively) import AppComponent.
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeon-turn.store';
@@ -96,6 +96,7 @@ import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
+import { SyncService } from '../sync/sync.service';
 import { DojoSessionService } from '../party/dojo-session.service';
 import type { RemotePeerEntity } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
 import { TradeLedgerService } from '../trade/trade-ledger.service';
@@ -1518,8 +1519,9 @@ export class TestApiService {
             },
             /**
              * Rename the team — the name a peer's client floats over this
-             * player's head. Presence reads it when it broadcasts, so set it
-             * BEFORE creating or joining a party.
+             * player's head. Presence and chat follow the profile
+             * (`SaveService.profileChanges`), so a rename mid-session reaches
+             * both; setting it before joining still saves a re-announce.
              */
             setTeamName: (name: string) => this.save.updateProfile({ teamName: name }),
             /** The one-time partner pick (doc 13 §13) without the dialog. */
@@ -2062,6 +2064,16 @@ export class TestApiService {
              * this is for a probe that is measuring the wipe itself.
              */
             resetSave: () => this.save.resetSave(),
+            /**
+             * The save as the cloud snapshot it would push
+             * (`SyncService.buildSaveBlob`), and the restore that replaces
+             * the local save with one (`SaveService.importBlob`) — what a
+             * sign-in or a fresh device runs AFTER this page booted. Export,
+             * edit, import stands in for "the cloud save arrived late", which
+             * is the case a once-at-boot read of the profile gets wrong.
+             */
+            exportSave: (): Promise<PmdSaveBlob> => this.injector.get(SyncService).buildSaveBlob(),
+            importSave: (blob: PmdSaveBlob) => this.save.importBlob(blob),
             /** Dungeon-unlock reset: back to dungeon 1, nothing cleared. */
             resetProgress: async () => {
                 await this.progress.reset();

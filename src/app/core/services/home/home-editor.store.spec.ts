@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { HomeVisitStore } from './home-visit.store';
 import { HomeService } from './home.service';
 import { HomeEditorStore } from './home-editor.store';
@@ -21,6 +22,10 @@ class FakeSave {
     bag: { itemId: string; qty: number }[] = [];
     storageCap = 100;
     bagCap = 8;
+
+    profileChanges() {
+        return NEVER;
+    }
 
     async getHome() {
         return this.home as never;

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Subject, concat, defer, map, of } from 'rxjs';
 import { PmdSaveBlobSchema, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import type { PmdProgress } from '../database/database.service';
@@ -22,6 +23,8 @@ type Row = Record<string, unknown>;
 /** Enough of RxCollection for SaveService: find/findOne/insert/upsert + doc ops. */
 class FakeCollection {
     private readonly rows = new Map<string, Row>();
+    /** Every write, synchronously — what RxDB's live queries (`$`) hear. */
+    private readonly written = new Subject<void>();
 
     constructor(private readonly primaryKey: string) {}
 
@@ -31,10 +34,12 @@ class FakeCollection {
             toJSON: () => ({ ...row }),
             remove: () => {
                 this.rows.delete(String(row[this.primaryKey]));
+                this.written.next();
                 return Promise.resolve();
             },
             incrementalPatch: (patch: Row) => {
                 Object.assign(row, patch);
+                this.written.next();
                 return Promise.resolve();
             },
         };
@@ -45,17 +50,25 @@ class FakeCollection {
     }
 
     findOne(id: string) {
-        const row = this.rows.get(id);
-        return { exec: () => Promise.resolve(row ? this.wrap(row) : null) };
+        const read = () => {
+            const row = this.rows.get(id);
+            return row ? this.wrap(row) : null;
+        };
+        return {
+            exec: () => Promise.resolve(read()),
+            $: defer(() => concat(of(read()), this.written.pipe(map(read)))),
+        };
     }
 
     insert(doc: Row) {
         this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        this.written.next();
         return Promise.resolve(this.wrap(doc));
     }
 
     upsert(doc: Row) {
         this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        this.written.next();
         return Promise.resolve(this.wrap(doc));
     }
 
@@ -71,6 +84,7 @@ class FakeDatabaseService {
     get saveGeneration(): number { return this.saveEpoch(); }
     readonly withSaveMutation = DatabaseService.prototype.withSaveMutation;
     readonly replaceSave = DatabaseService.prototype.replaceSave;
+    readonly saveSettled = DatabaseService.prototype.saveSettled;
     readonly clearRunState = DatabaseService.prototype.clearRunState;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
     readonly ready = Promise.resolve();
@@ -180,6 +194,41 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         expect(await save.getStorage()).toEqual(wire.storage);
         expect(await save.getStoryFlag('collapse.penalty.frozen-a')).toBe(true);
         expect(await db.store['pmdStorage'].findOne('oran_berry').exec()).toBeNull();
+    });
+
+    /**
+     * `SaveService.profileChanges` is what chat's own name and party presence
+     * follow (owner, 2026-10-20: a save imported after boot left chat saying
+     * "Rescue Team"). A restore inserts the profile BEFORE it replaces the
+     * roster, so the stream waits for the restore to settle: a presence
+     * re-announce on hearing the new name must not dress it as the old
+     * save's leader.
+     */
+    it('profileChanges hears a restore, once the rest of the save is the restored one', async () => {
+        await seedStoriedProfile();
+        await save.addToRoster('Oddish', 6, { origin: 'wild', toStorage: true });
+        const pushed = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(await sync.buildSaveBlob())));
+
+        // The device moves on before the cloud save lands.
+        await save.updateProfile({ teamName: 'Rescue Team' });
+        await save.addToRoster('Pidgey', 5, { origin: 'wild', toStorage: true });
+
+        const heard: { teamName: string; roster: number }[] = [];
+        const subscription = save
+            .profileChanges()
+            // The roster as it stands at the moment of hearing, not after an await.
+            .subscribe(profile => heard.push({ teamName: profile.teamName, roster: db.store['pmdRoster'].size }));
+        try {
+            await save.importBlob(pushed);
+            for (let i = 0; i < 20 && heard.at(-1)?.teamName !== 'Team Wire'; i++) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            }
+            expect(heard.at(-1)).toEqual({ teamName: 'Team Wire', roster: 1 });
+            // Never a wiped gap, and never the new name over the old roster.
+            expect(heard.filter(h => h.teamName === 'Team Wire').every(h => h.roster === 1)).toBe(true);
+        } finally {
+            subscription.unsubscribe();
+        }
     });
 
     it('stamps the v2 schema version on the blob', async () => {

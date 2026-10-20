@@ -9,6 +9,8 @@ import type { TradeMessage } from '../../../shared/lib/multiplayer/trade-protoco
 import { connectTimeMs, joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged, map } from 'rxjs';
 import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
@@ -694,10 +696,25 @@ export class PartySessionService {
     };
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => {
+        const destroyRef = inject(DestroyRef);
+        destroyRef.onDestroy(() => {
             this.roomEpoch += 1;
             this.eventLog.endAttempt();
         });
+        // The name and rank badge are identity too, and the profile that
+        // carries them can change under a live session: a rename, a cloud
+        // save imported after the join read it (owner, 2026-10-20), a
+        // rank-up, another tab. Only those two fields re-announce — the
+        // profile is written for money and story flags far more often than
+        // a teammate needs a presence push.
+        this.save
+            .profileChanges()
+            .pipe(
+                map(profile => `${rankForRp(profile.rankPoints).tier}:${profile.teamName}`),
+                distinctUntilChanged(),
+                takeUntilDestroyed(destroyRef),
+            )
+            .subscribe(() => void this.reannounceIdentity());
         // Evolution mutates the leader in place, so no party-slot change can
         // otherwise tell presence that its identity is stale. Read the save
         // again after the committed row and push immediately. A nonleader's
@@ -2223,9 +2240,11 @@ export class PartySessionService {
      * team name, leader species and coat, rank badge/tier, level, seal.
      *
      * `updateLocalStatus` deliberately cannot carry any of those — they are
-     * read off the roster, never patched by a caller — and `loadLocalIdentity`
-     * runs exactly once, at join. So every later change to WHO leads (the team
-     * desk's Make leader, the in-dungeon switch) has to say so through here,
+     * read off the save, never patched by a caller — and `loadLocalIdentity`
+     * runs at join. The name and rank re-announce themselves (the constructor
+     * follows `SaveService.profileChanges`), but every later change to WHO
+     * leads (the team desk's Make leader, the in-dungeon switch) has to say so
+     * through here,
      * or teammates keep dressing our ghost as the species we joined with.
      * Receivers already rebuild a ghost when `species` changes
      * (`reconcileHubGhosts` and the dungeon mirror), so the re-announce is

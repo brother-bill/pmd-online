@@ -22,7 +22,7 @@ import type { PlacementRect } from '../../hover-detail/hover-detail-placement';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { PlotLoansService } from '../../../../core/services/home/plot-loans.service';
 import { LibGamepadService } from '@singularity/ngx-ui';
-import { Subject } from 'rxjs';
+import { Subject, NEVER } from 'rxjs';
 import { logText } from '../../../../../testing/log-text';
 import { MinecraftTransferService } from '../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../core/services/transfer/minecraft-transfer.service';
@@ -74,6 +74,7 @@ describe('StorageDialogComponent', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         normalizeStorageOverflow: async () => undefined,
                         getBag: async () => BAG,
                         getStorage: async () => STORED,

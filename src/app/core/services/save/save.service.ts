@@ -4,6 +4,7 @@ import { Injectable, inject, isDevMode } from '@angular/core';
 import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
+import { filter, from, map, switchMap, type Observable } from 'rxjs';
 import { tutorialSkipCompletedFlag, tutorialSkipInstanceFlag, tutorialSkipGrantId, tutorialSkipGrantOwner, type TutorialSkipSettlement, DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import type {
@@ -240,6 +241,35 @@ export class SaveService {
         const existing = await collections.pmdProfile.findOne(PROFILE_ID).exec();
         if (existing) return existing.toJSON() as PmdProfile;
         return this.queueProfileWrite(() => this.readOrCreateProfile());
+    }
+
+    /**
+     * The profile as it stands now and after every write to it, from ANY
+     * path: a `mutateProfile` here, a cloud restore (`importBlob`, silent or
+     * chosen at the conflict prompt), `resetSave`, another tab. Anything that
+     * keeps a COPY of a profile field for the session (chat's own name and
+     * rank, party presence) follows this rather than reading once at boot:
+     * a save imported after boot otherwise left chat saying "Rescue Team"
+     * for a renamed team (owner, 2026-10-20).
+     *
+     * Each value waits for the save operation in flight to finish
+     * (`DatabaseService.saveSettled`), because a restore inserts the profile
+     * BEFORE it replaces the roster: a listener that reads the leader on
+     * hearing the new profile would otherwise dress it as the old save's.
+     *
+     * Never emits while the doc is absent (a restore's wipe-then-insert), and
+     * deliberately does not create it the way `getProfile` does — inserting
+     * into that gap would collide with the restore's own insert. A
+     * `DatabaseService.recreate()` reloads the page, so the live query never
+     * has to outlive the database it was opened on.
+     */
+    profileChanges(): Observable<PmdProfile> {
+        return from(this.db.collections()).pipe(
+            switchMap(collections => collections.pmdProfile.findOne(PROFILE_ID).$),
+            filter(doc => doc !== null),
+            map(doc => doc.toJSON() as PmdProfile),
+            switchMap(profile => from(this.db.saveSettled()).pipe(map(() => profile))),
+        );
     }
 
     /**

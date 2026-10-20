@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import { FakeWorldSocket } from '../../../../testing/fake-world-socket';
 import { JOIN_ROOM, PartySessionService, WORLD_ROOM } from './party-session.service';
@@ -62,6 +63,7 @@ describe('Stadium party transport', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [{ provide: SaveService, useValue: {
+                profileChanges: () => NEVER,
                 getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                 getLeader: async () => ({ species: 'Pikachu' }),
             } }],
@@ -207,6 +209,7 @@ describe('Stadium world transport', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: SaveService, useValue: {
+                    profileChanges: () => NEVER,
                     getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
                     getLeader: async () => ({ species: 'Eevee' }),
                 } },

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Subject } from 'rxjs';
+import { Subject, NEVER } from 'rxjs';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdHoverDetailDirective } from '../../hover-detail/pmd-hover-detail.directive';
 import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
@@ -77,6 +77,7 @@ describe('KecleonShopDialogComponent', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ money: 900, rankPoints: 0 }),
                         getLeader: async () => null,
                         getBag: async () => BAG,
@@ -437,6 +438,7 @@ describe('KecleonShopDialogComponent — Wares swatch shelves', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ money, rankPoints: 0 }),
                         getLeader: async () => null,
                         getBag: async () => [],
@@ -634,6 +636,7 @@ describe('KecleonShopDialogComponent — what Kecleon sold stays sold', () => {
     class CounterSave {
         money = 10_000;
         town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getLeader = async () => null;
         getBag = async () => [];
@@ -840,6 +843,7 @@ describe('KecleonShopDialogComponent — the Wardrobe shelf', () => {
     class WardrobeSave {
         money = 5_000;
         town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getLeader = async () => null;
         getBag = async () => [];
@@ -976,6 +980,7 @@ describe('KecleonShopDialogComponent — the Workshop shelf (doc 53 §2.3)', () 
         storage: { itemId: string; qty: number; lockedQty: number }[] = [];
         rooms: Record<string, unknown>[] = [];
         town = { id: 'main' } as PmdTownRecords;
+        profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getLeader = async () => null;
         getBag = async () => this.bag.map(row => ({ stickyQty: 0, ...row }));
@@ -1174,6 +1179,7 @@ describe('KecleonShopDialogComponent — the bag counter (#1580)', () => {
             { itemId: 'power_band', qty: 3, stickyQty: 0 },
         ];
         fits = true;
+        profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getLeader = async () => null;
         getBag = async () => this.bag.map(row => ({ ...row }));

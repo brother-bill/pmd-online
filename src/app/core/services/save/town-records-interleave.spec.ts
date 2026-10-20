@@ -45,6 +45,7 @@ class SlowCollection<T extends Record<string, unknown>> extends FakeCollection<T
     override findOne(id: string) {
         const inner = super.findOne(id);
         return {
+            ...inner,
             exec: async () => {
                 await SlowCollection.yieldTurns();
                 return inner.exec();

@@ -1,4 +1,5 @@
 import { MAX_VOTE_OPTIONS } from '../../../shared/lib/multiplayer/party-vote';
+import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
@@ -31,7 +32,7 @@ const peerIds = Array.from({ length: CAP }, (_, i) => `peer-${String(i).padStart
 describe('party cap (BALANCE.partyMaxPlayers)', () => {
     it('is the session’s admission count', () => {
         TestBed.configureTestingModule({
-            providers: [{ provide: SaveService, useValue: {} }],
+            providers: [{ provide: SaveService, useValue: { profileChanges: () => NEVER } }],
         });
         const session = TestBed.runInInjectionContext(() => new PartySessionService());
         expect(session.maxPlayers).toBe(CAP);

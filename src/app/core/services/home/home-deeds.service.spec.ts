@@ -555,7 +555,7 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
         });
         vi.spyOn(db.collections.pmdHome, 'findOne').mockImplementation(id => {
             const query = find(id);
-            return { exec: async () => {
+            return { ...query, exec: async () => {
                 const document = await query.exec();
                 if (holdNextRead) {
                     holdNextRead = false;

@@ -1,9 +1,6 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { CrashReportService } from '../crash-report/crash-report.service';
-import { PartySessionService } from '../party/party-session.service';
-import { ChatService } from '../chat/chat.service';
 import { HomeService } from '../home/home.service';
 import {
     TEAM_NAMED_FLAG,
@@ -20,13 +17,14 @@ import type { TeamNameCheck } from '../../../shared/lib/team/team-name';
  * The write is a profile field like any other, so it leaves this device the
  * way the rest of the profile does: the save blob at the next sync
  * checkpoint, which is where api-time reads it for the market, the audit and
- * the player card. Four places keep a COPY taken earlier, and each is told
- * here rather than left to notice:
- * - party and world presence (`reannounceIdentity` — read once at join);
- * - Team Talk's own log lines (`ChatService.renameSelf` — read once at boot);
- * - the published home snapshot (`HomeService.markDirty` — the throttled
- *   re-publish the home editor's Done uses; signed out or private, it is a
- *   quiet no-op);
+ * the player card. Four places show the name outside the profile:
+ * - party and world presence, and chat's own log lines, follow
+ *   `SaveService.profileChanges` — so they move on this write, and equally on
+ *   a cloud save imported after boot, which no rename call could reach (the
+ *   "Rescue Team" in chat after a rename, owner 2026-10-20);
+ * - the published home snapshot is told here (`HomeService.markDirty` — the
+ *   throttled re-publish the home editor's Done uses; signed out or private,
+ *   it is a quiet no-op);
  * - the Tab menu re-reads the profile every time it opens, so it needs
  *   nothing.
  *
@@ -34,15 +32,13 @@ import type { TeamNameCheck } from '../../../shared/lib/team/team-name';
  * name it was posted with (api-time stores it on the job), and a peer who
  * muted this team in Team Talk muted the old name's hash.
  *
- * The three listeners are resolved lazily: the party session and chat
- * construct a world of their own, and a spec of this service — or a build
- * whose save fails to open — should not have to.
+ * The home is resolved lazily: it constructs a world of its own, and a spec
+ * of this service — or a build whose save fails to open — should not have to.
  */
 @Injectable({ providedIn: 'root' })
 export class TeamNameService {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
-    private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
 
     /** The team's name as saved. */
@@ -58,7 +54,7 @@ export class TeamNameService {
     /**
      * Name the team. Refuses — and writes nothing — exactly when
      * `checkTeamName` does; otherwise saves the cleaned name, marks the
-     * one-time prompt answered, and tells every holder of a copy.
+     * one-time prompt answered, and re-publishes the home snapshot.
      */
     async rename(raw: string): Promise<TeamNameCheck> {
         const check = checkTeamName(raw);
@@ -74,12 +70,7 @@ export class TeamNameService {
             result: null,
         }));
         this.sync.markDirty();
-        this.injector.get(ChatService).renameSelf(check.name);
         this.injector.get(HomeService).markDirty();
-        this.injector
-            .get(PartySessionService)
-            .reannounceIdentity()
-            .catch(this.crashReports.reportRejection('TeamNameService.reannounce'));
         return check;
     }
 
