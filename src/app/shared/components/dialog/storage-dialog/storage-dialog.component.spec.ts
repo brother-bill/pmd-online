@@ -231,40 +231,43 @@ describe('StorageDialogComponent', () => {
         expect(el.querySelector('.grid.bag')).not.toBeNull();
     });
 
-    describe('the Minecraft tab', () => {
+    /**
+     * One Travelling tab for brobot and Minecraft (owner, 2026-10-20). The
+     * dialog asks about Minecraft as it opens and hands the pane its answer;
+     * the pane's own spec covers the list, the badge and the filter.
+     */
+    describe('Minecraft travel', () => {
         const tabLabels = (el: HTMLElement) =>
             [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
 
-        it('appears once api-time says travel is available, and shows the pane in place of the grid', async () => {
+        async function openTravelling(el: HTMLElement): Promise<Element> {
+            el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!.click();
+            await settle();
+            return el.querySelector('[role="tabpanel"]')!;
+        }
+
+        it('joins the Travelling tab once api-time says it is available, with no tab of its own', async () => {
             minecraftList.mockResolvedValue({ kind: 'unlinked' });
             const el = await render();
-            expect(tabLabels(el)).toEqual([
-                'story.storage.bag',
-                'story.storage.vault',
-                'transfer.pane.tab',
-                'minecraftTravel.pane.tab',
-            ]);
+            expect(tabLabels(el)).toEqual(['story.storage.bag', 'story.storage.vault', 'transfer.pane.tab']);
 
-            el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(4)')!.click();
-            await settle();
-            const panel = el.querySelector('[role="tabpanel"]')!;
+            const panel = await openTravelling(el);
+            const pane = panel.querySelector('app-travelling-pokemon-pane')!;
             // The pane starts from the dialog's answer: no second request.
-            expect(panel.querySelector('app-minecraft-travel-pane')!.textContent).toContain(
-                'minecraftTravel.pane.unlinked',
-            );
+            expect(pane.textContent).toContain('minecraftTravel.pane.unlinked');
+            expect(pane.querySelector('.filters')).not.toBeNull();
             expect(minecraftList).toHaveBeenCalledTimes(1);
-            expect(panel.querySelector('.grid')).toBeNull();
-            expect(el.querySelector('.filter')).toBeNull();
-            expect(el.querySelector('.footer .info')).toBeNull();
         });
 
         it.each<MinecraftListState['kind']>(['not-available', 'signed-out', 'offline', 'unavailable'])(
-            'is hidden when the answer is %s',
+            'leaves the Travelling tab to brobot when the answer is %s',
             async kind => {
                 minecraftList.mockResolvedValue({ kind } as MinecraftListState);
                 const el = await render();
-                expect(tabLabels(el)).not.toContain('minecraftTravel.pane.tab');
                 expect(tabLabels(el)).toHaveLength(3);
+                const pane = (await openTravelling(el)).querySelector('app-travelling-pokemon-pane')!;
+                expect(pane.querySelector('.filters')).toBeNull();
+                expect(pane.textContent).not.toContain('minecraftTravel');
             },
         );
     });

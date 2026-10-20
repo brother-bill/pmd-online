@@ -22,7 +22,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry, RosterOrigin } from '../database/database.service';
 
-/** What the Minecraft tab can show, in the order it checks for them. */
+/** What Minecraft's half of the Travelling tab can show, in the order it checks for them. */
 export type MinecraftListState =
     /** No api-time account on this device. */
     | { kind: 'signed-out' }
