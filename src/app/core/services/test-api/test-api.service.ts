@@ -1519,8 +1519,9 @@ export class TestApiService {
             },
             /**
              * Rename the team — the name a peer's client floats over this
-             * player's head. Presence reads it when it broadcasts, so set it
-             * BEFORE creating or joining a party.
+             * player's head. Presence and chat follow the profile
+             * (`SaveService.profileChanges`), so a rename mid-session reaches
+             * both; setting it before joining still saves a re-announce.
              */
             setTeamName: (name: string) => this.save.updateProfile({ teamName: name }),
             /** The one-time partner pick (doc 13 §13) without the dialog. */
