@@ -629,6 +629,19 @@ export const BALANCE = {
     tutorialRewardTwigs: 4,
     tutorialRewardPlantFiber: 8,
     /**
+     * Tutorial-skip recovery (`TutorialSkipService.recoverPending`). A save
+     * replaced mid-recovery (a boot sync restoring the cloud save) re-reads
+     * the new save up to this many times instead of failing the Play.
+     */
+    tutorialSkipStaleRereads: 3,
+    /**
+     * The pass at which a recovery that keeps stopping on the same step, on
+     * the same save, finishes anyway with what it could credit. Two: the
+     * first failure says so and asks for a retry, and the retry cannot fail
+     * the same way (owner prod 2026-10-20, Play blocked on every press).
+     */
+    tutorialSkipSalvageAfter: 2,
+    /**
      * The lowest recommended level at which a dungeon caps a first-time
      * party (doc 02 §3.1, owner 2026-10-06 from player feedback: a cap on
      * every dungeon was too restrictive). A dungeon recommended below it is

@@ -9,7 +9,9 @@ import { addRxPlugin, createRxDatabase, randomToken, type RxDatabase } from 'rxd
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { DatabaseService, saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId, type TutorialSkipSettlement } from '../database/database.service';
+import { DatabaseService, saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId, TUTORIAL_SKIP_ACTIVITY, type TutorialSkipSettlement } from '../database/database.service';
+import { HomeDeedsService } from '../home/home-deeds.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { SaveService } from '../save/save.service';
 import { PendingGrantStore } from '../grant/pending-grant.store';
 import { ItemGrantService } from '../grant/item-grant.service';
@@ -258,7 +260,9 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
             profile: { id: 'main', updatedAt: '2026-10-15T00:00:00Z', teamName: 'Incoming', money: 800, rankPoints: 0, storyFlags: {} }, roster: [], bag: [], storage: [], missions: [],
             progress: { id: 'main', updatedAt: '2026-10-15T00:00:00Z', highestUnlockedIndex: 1, clearedIds: [] } });
         const replacement = h.save.importBlob(incoming); gate.resolve();
-        expect(await recovery).toBe(false); await replacement;
+        // The old pass writes nothing into the incoming save; it re-reads it,
+        // finds nothing pending there, and lets Play through.
+        expect(await recovery).toBe(true); await replacement;
         expect((await h.save.getProfile()).money).toBe(800);
         expect((await h.save.getProfile()).storyFlags).toEqual({}); expect(await h.save.getBag()).toEqual([]);
         expect(await h.db.getTutorialSkipSettlement()).toBeNull();
@@ -476,4 +480,103 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
         expect(await h.db.getTutorialSkipSettlement()).toBeNull();
     });
 
+});
+
+/**
+ * Owner prod 2026-10-20: after a tutorial skip, every Play on the main menu
+ * said "Your tutorial skip could not finish" and the game never started; it
+ * began after a Back from the wiki. The wiki is a full page load, so the way
+ * back is a new document over the same IndexedDB: `reload()` here. Play is
+ * `recoverPending()` (MainMenuScene.changeScene), pressed after that reload.
+ */
+describe('Play after a skip and a wiki round trip always gets into the game', () => {
+    const play = (core: TutorialSkipService) => core.recoverPending();
+
+    it('a step that fails on every attempt: the first Play says so, the retry finishes with what was credited', async () => {
+        const h = await harness(), value = manifest();
+        const broken = (deeds: HomeDeedsService) => vi.spyOn(deeds, 'grantTutorialPlot').mockRejectedValue(new Error('plot grant keeps failing'));
+        broken(TestBed.inject(HomeDeedsService));
+        expect(await h.core.begin(value)).toBe(false);
+        const next = await h.reload();
+        broken(TestBed.inject(HomeDeedsService));
+        const reports = TestBed.inject(CrashReportService);
+        const degraded = vi.spyOn(reports, 'captureDegradation'), thrown = vi.spyOn(reports, 'captureException');
+        expect(await play(next.core)).toBe(false);
+        expect(thrown).toHaveBeenCalledWith(expect.objectContaining({ message: 'plot grant keeps failing' }),
+            expect.objectContaining({ tags: expect.objectContaining({ where: 'tutorial-skip/recovery' }) }));
+        expect(degraded).toHaveBeenCalledWith('tutorial-skip/recovery', 'Tutorial skip recovery blocked',
+            expect.objectContaining({ 'tutorial_skip.stop': 'error', 'tutorial_skip.pass': '1' }));
+        expect(await next.db.getTutorialSkipSettlement()).not.toBeNull();
+        expect(await play(next.core)).toBe(true);
+        expect(degraded).toHaveBeenCalledWith('tutorial-skip/recovery', 'Tutorial skip recovery salvaged',
+            expect.objectContaining({ 'tutorial_skip.unpaid': 'plot' }));
+        expect(await next.db.getTutorialSkipSettlement()).toBeNull();
+        const profile = await next.save.getProfile();
+        expect(profile.money).toBe(107);
+        expect(profile.storyFlags).toMatchObject({ 'tutorial-skipped': true, 'act1-awakening': true, 'act1-tutorial': true,
+            [tutorialSkipCompletedFlag(value.id)]: true });
+        expect(await next.save.getBag()).toEqual([{ itemId: 'oran_berry', qty: 3, stickyQty: 1 }]);
+        expect(await play(next.core)).toBe(true);
+        expect((await next.save.getProfile()).money).toBe(107);
+    });
+
+    it('a member no longer in the roster is passed over instead of holding every Play shut', async () => {
+        const h = await harness();
+        const value = manifest({ members: [...manifest().members, { id: 'sent-away', level: 7, xp: 400, moves: ['ember'] }] });
+        await h.db.beginTutorialSkipSettlement(value);
+        const next = await h.reload();
+        expect(await play(next.core)).toBe(true);
+        expect(await next.db.getTutorialSkipSettlement()).toBeNull();
+        expect((await next.save.getRoster()).map(row => row.id).sort()).toEqual(['hero', 'partner']);
+        expect((await next.save.getRoster()).find(row => row.id === 'hero')).toMatchObject(value.members[0]);
+        expect((await next.save.getProfile()).money).toBe(107);
+    });
+
+    it('a save generation that moves under the recovery re-reads it instead of failing the Play', async () => {
+        const h = await harness(), value = manifest(); await h.db.beginTutorialSkipSettlement(value);
+        const next = await h.reload();
+        const settle = next.save.settleTutorialSkipGoods.bind(next.save); let once = true;
+        vi.spyOn(next.save, 'settleTutorialSkipGoods').mockImplementation(async (...args) => {
+            // The save is re-stamped (a boot reconciliation) while this pass holds the old generation.
+            if (once) { once = false; next.db['saveEpoch'].update((n: number) => n + 1); }
+            return settle(...args);
+        });
+        expect(await play(next.core)).toBe(true);
+        expect(await next.db.getTutorialSkipSettlement()).toBeNull();
+        expect((await next.save.getProfile()).money).toBe(107);
+    });
+
+    it('a settlement the profile already records as complete is retired without crediting or re-raising the welcome', async () => {
+        const h = await harness(), value = manifest(); await h.db.beginTutorialSkipSettlement(value);
+        // Another tab finished it, and the welcome has already consumed its flag.
+        await h.save.updateProfile({ storyFlags: { ...(await h.save.getProfile()).storyFlags, [tutorialSkipCompletedFlag(value.id)]: true,
+            'tutorial-skipped': true, 'tutorial-skip-home-pending': false } });
+        const next = await h.reload();
+        expect(await play(next.core)).toBe(true);
+        expect(await next.db.getTutorialSkipSettlement()).toBeNull();
+        const profile = await next.save.getProfile();
+        expect(profile.money).toBe(100); expect(profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+        expect(await next.save.getBag()).toEqual([]);
+    });
+
+    it('a row this build cannot read is retired and reported, not thrown on every Play', async () => {
+        const h = await harness();
+        await h.collections.pmdRunState.insert({ id: TUTORIAL_SKIP_ACTIVITY, dungeonId: TUTORIAL_SKIP_ACTIVITY, runSeed: 0, floorNumber: 0, belly: 0,
+            inventory: [], status: 'active', updatedAt: '2026-10-20T06:00:00Z',
+            tutorialSkipSettlement: { id: 'not-a-uuid', money: 7, goods: [], members: [] } });
+        const next = await h.reload();
+        await expect(next.db.getTutorialSkipSettlement()).rejects.toThrow();
+        const thrown = vi.spyOn(TestBed.inject(CrashReportService), 'captureException');
+        expect(await play(next.core)).toBe(true);
+        expect(thrown).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            tags: expect.objectContaining({ 'tutorial_skip.stop': 'unreadable' }), extra: { settlement: expect.objectContaining({ id: 'not-a-uuid' }) } }));
+        expect(await next.db.getTutorialSkipSettlement()).toBeNull();
+        expect((await next.save.getProfile()).money).toBe(100);
+    });
+
+    it('never discards a readable settlement through the unreadable path', async () => {
+        const h = await harness(), value = manifest(); await h.db.beginTutorialSkipSettlement(value);
+        expect(await h.db.discardUnreadableTutorialSkipSettlement(() => true)).toBeNull();
+        expect(await h.db.getTutorialSkipSettlement()).toEqual(value);
+    });
 });
