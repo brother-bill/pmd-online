@@ -1,3 +1,4 @@
+import { isLegalMove } from '../minigame-def';
 import { CHESS, boardMoves } from './chess';
 import type { ChessState } from './chess';
 import type { ChessMove } from './chess-rules';
@@ -5,6 +6,7 @@ import {
     fromFen,
     inCheck,
     initialPosition,
+    INITIAL_FEN,
     insufficientMaterial,
     legalMoves,
     makeMove,
@@ -32,38 +34,81 @@ function move(state: ChessState, from: string, to: string, promo?: string): Ches
     return CHESS.apply(state, state.position.turn, wanted as ChessMove);
 }
 
+/**
+ * The Chess Programming Wiki's standard perft positions
+ * (chessprogramming.org/Perft_Results), with their published node counts by
+ * depth. FENs that CPW prints without clocks carry "0 1" here so the
+ * round-trip test can compare them character for character.
+ */
+const PERFT_POSITIONS: { name: string; fen: string; counts: number[]; depth: 3 | 4 }[] = [
+    {
+        name: 'initial position',
+        fen: INITIAL_FEN,
+        counts: [20, 400, 8902, 197281],
+        depth: 4,
+    },
+    {
+        // Position 2: castling both ways, en passant, pins, promotions.
+        name: 'Kiwipete',
+        fen: 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
+        counts: [48, 2039, 97862, 4085603],
+        depth: 3,
+    },
+    {
+        // Position 3: the en passant that is illegal because it exposes the king on the rank.
+        name: 'position 3',
+        fen: '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1',
+        counts: [14, 191, 2812, 43238],
+        depth: 4,
+    },
+    {
+        // Position 4: under-promotions, black-only castling rights, a pinned queen.
+        name: 'position 4',
+        fen: 'r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1',
+        counts: [6, 264, 9467, 422333],
+        depth: 4,
+    },
+    {
+        // Position 5: promotion with capture on d8, a knight forking from f2.
+        name: 'position 5',
+        fen: 'rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8',
+        counts: [44, 1486, 62379, 2103487],
+        depth: 3,
+    },
+    {
+        // Position 6: a quiet, symmetrical middlegame with both kings castled.
+        name: 'position 6',
+        fen: 'r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10',
+        counts: [46, 2079, 89890, 3894594],
+        depth: 3,
+    },
+];
+
 describe('chess move generation (doc 26 §3)', () => {
     // Perft is the ONLY honest test of a move generator: it exercises every
     // interaction (double check + en passant + pinned rook + castling through
     // an attacked square) that hand-written cases reliably miss. Numbers are
     // the published counts for the standard test positions.
-    it('perft matches published counts to depth 3 from the initial position', () => {
-        const start = initialPosition();
-        expect(perft(start, 1)).toBe(20);
-        expect(perft(start, 2)).toBe(400);
-        expect(perft(start, 3)).toBe(8902);
+    //
+    // Depth 3 on every position, depth 4 where it is cheap. Measured in
+    // vitest (`pnpm run test:dir`, fleet box, 2026-10-20), depth 4 took:
+    // initial 131ms, position 3 25ms and position 4 219ms, so those run here;
+    // Kiwipete 2073ms, position 5 1036ms and position 6 1872ms all matched
+    // the published counts too, but are too slow to pay on every suite run.
+    for (const { name, fen, counts, depth } of PERFT_POSITIONS) {
+        it(`perft matches the published counts to depth ${depth} on the ${name}`, () => {
+            const position = fromFen(fen);
+            const depths = Array.from({ length: depth }, (_, index) => index + 1);
+            expect(depths.map(ply => perft(position, ply))).toEqual(counts.slice(0, depth));
+        });
+    }
+
+    it('FEN round-trips on all six standard positions', () => {
+        for (const { fen } of PERFT_POSITIONS) expect(toFen(fromFen(fen))).toBe(fen);
     });
 
-    it('perft matches published counts to depth 3 on Kiwipete (castling, en passant, pins)', () => {
-        const kiwipete = fromFen(
-            'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
-        );
-        expect(perft(kiwipete, 1)).toBe(48);
-        expect(perft(kiwipete, 2)).toBe(2039);
-        expect(perft(kiwipete, 3)).toBe(97862);
-    });
-
-    it('perft matches published counts on the promotion and en-passant-pin positions', () => {
-        // Position 3: the classic en-passant-is-illegal-because-of-the-pin case.
-        const pinned = fromFen('8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1');
-        expect(perft(pinned, 3)).toBe(2812);
-        // Position 4: under-promotions, castling rights, and a pinned queen.
-        const promos = fromFen('r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1');
-        expect(perft(promos, 3)).toBe(9467);
-    });
-
-    it('FEN round-trips', () => {
-        const fen = 'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1';
+    it('FEN round-trips an en-passant square and partial castling rights', () => {
+        const fen = 'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQK2R w Kkq f6 0 4';
         expect(toFen(fromFen(fen))).toBe(fen);
     });
 
@@ -109,6 +154,59 @@ describe('chess rules the players will actually notice', () => {
         state = move(state, 'd5', 'e6'); // en passant
         expect(state.position.board[squareFromName('e6')]).toBeGreaterThan(0);
         expect(state.position.board[squareFromName('e5')]).toBe(0);
+    });
+
+    // The next two go through what the HOST checks (`isLegalMove`, contract
+    // rule 5) and what a tap produces (`pick`), not through perft: a move the
+    // generator never lists is one no peer can get accepted.
+    it('rejects an en passant that would expose the king along the rank', () => {
+        // After ...d7-d5 the white pawn on e5 may take en passant in
+        // principle, but exd6 lifts both pawns off the fifth rank and the
+        // rook on h5 would see the king on a5.
+        let pinned = stateFromFen('8/3p4/8/K3P2r/8/8/8/7k b - - 0 1');
+        pinned = move(pinned, 'd7', 'd5');
+        expect(pinned.position.ep).toBe(squareFromName('d6'));
+        const enPassant = { from: squareFromName('e5'), to: squareFromName('d6') };
+        expect(isLegalMove(CHESS, pinned, 0, enPassant)).toBe(false);
+        expect(CHESS.pick!(pinned, 0, enPassant.to, enPassant.from)).toEqual({ select: null });
+        // The pawn may still push: only the capture uncovers the rank.
+        expect(
+            isLegalMove(CHESS, pinned, 0, { from: squareFromName('e5'), to: squareFromName('e6') }),
+        ).toBe(true);
+
+        // Control: the same capture with no rook behind it is accepted.
+        let open = stateFromFen('8/3p4/8/K3P3/8/8/8/7k b - - 0 1');
+        open = move(open, 'd7', 'd5');
+        expect(isLegalMove(CHESS, open, 0, enPassant)).toBe(true);
+        expect(CHESS.pick!(open, 0, enPassant.to, enPassant.from)).toEqual({ move: enPassant });
+    });
+
+    it('rejects castling out of, through or into check, and allows an attacked b1', () => {
+        const e1 = squareFromName('e1');
+        const kingside = { from: e1, to: squareFromName('g1') };
+        const queenside = { from: e1, to: squareFromName('c1') };
+        const legal = (fen: string, castle: typeof kingside) =>
+            isLegalMove(CHESS, stateFromFen(fen), 0, castle);
+
+        // Through: the rook on f8 covers f1, which the king crosses.
+        const through = '5rk1/8/8/8/8/8/8/R3K2R w KQ - 0 1';
+        expect(legal(through, kingside)).toBe(false);
+        expect(CHESS.pick!(stateFromFen(through), 0, kingside.to, e1)).toEqual({ select: null });
+        expect(legal(through, queenside)).toBe(true);
+        // Out of: the king is in check from e8.
+        const out = '4r1k1/8/8/8/8/8/8/R3K2R w KQ - 0 1';
+        expect(legal(out, kingside)).toBe(false);
+        expect(legal(out, queenside)).toBe(false);
+        // Into: the rook on g8 covers the kingside destination.
+        const into = '6rk/8/8/8/8/8/8/R3K2R w KQ - 0 1';
+        expect(legal(into, kingside)).toBe(false);
+        expect(legal(into, queenside)).toBe(true);
+        // b1 is crossed by the ROOK, not the king, so an attack there is no bar.
+        expect(legal('1r4k1/8/8/8/8/8/8/R3K2R w KQ - 0 1', queenside)).toBe(true);
+        // Control: unattacked, both castles are accepted.
+        const clear = '6k1/8/8/8/8/8/8/R3K2R w KQ - 0 1';
+        expect(legal(clear, kingside)).toBe(true);
+        expect(legal(clear, queenside)).toBe(true);
     });
 
     it('offers all four promotions and applies the chosen one', () => {
