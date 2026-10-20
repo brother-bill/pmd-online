@@ -16,6 +16,7 @@ import { BuildVersionService } from '../../../../core/services/build-version/bui
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
@@ -25,10 +26,14 @@ import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
-    story: { settings: { interface: Record<string, string>; language: Record<string, string> } };
+    story: { settings: { interface: Record<string, string>; language: Record<string, string>; dev: Record<string, string> } };
 };
 const strings = en.story.settings.interface;
 const languageStrings = en.story.settings.language;
+const devStrings = en.story.settings.dev;
+
+/** The developer-settings gate (`?dev` and an admin) as the dialog sees it. */
+let devSettingsOpen = false;
 
 @Component({ selector: 'app-minecraft-link-row', standalone: true, template: '' })
 class MinecraftLinkRowStubComponent {}
@@ -46,6 +51,7 @@ function configureSettings(
             { provide: TranslationService, useValue: { instant: (key: string, params?: { provider?: string }) => {
                 if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
                 if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
+                if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
                 return key.startsWith('story.settings.interface.') ? strings[key.split('.').at(-1)!] : key;
             }, getCurrentLang: () => activeLanguage } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -58,6 +64,7 @@ function configureSettings(
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
+            { provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettingsOpen } },
         ],
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
@@ -156,6 +163,75 @@ describe('Settings Always daytime', () => {
         expect(box.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
         const css = readFileSync('src/styles.scss', 'utf8');
         expect(css).toMatch(/\.pmd-dialog-pane :focus[^{}]+\{\s*outline: 2px solid var\(--pmd-gold\);\s*outline-offset: -3px;/);
+    });
+});
+
+/**
+ * Settings → Developer → "Native-density square" (owner, 2026-10-20): the
+ * row exists for an admin under `?dev` only, and says so when the repaint is
+ * not on the CDN (`square-painting.service.spec.ts` holds the service).
+ */
+describe('Settings native-density square', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let dialogs: DialogService;
+    let fetchMock: ReturnType<typeof vi.fn>;
+
+    async function open(status: number): Promise<void> {
+        fetchMock = vi.fn(async () => new Response(null, { status }));
+        vi.stubGlobal('fetch', fetchMock);
+        events = new Subject();
+        configureSettings(vi.fn(), events);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+        // The probe's two HEADs, then the render that shows what they said.
+        for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
+        await TestBed.inject(ApplicationRef).whenStable();
+    }
+
+    const toggle = () => document.querySelector<HTMLInputElement>('#square-v2-toggle');
+
+    afterEach(() => {
+        devSettingsOpen = false;
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it('is not there without the gate, and nothing is asked of the CDN', async () => {
+        await open(200);
+        expect(toggle()).toBeNull();
+        expect(document.body.textContent).not.toContain(devStrings['title']);
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('for an admin under ?dev: a native, described checkbox, off by default, remembered when ticked', async () => {
+        devSettingsOpen = true;
+        await open(200);
+        const box = toggle()!;
+        expect(box.type).toBe('checkbox');
+        expect(box.labels?.[0].textContent?.trim()).toBe(devStrings['squareLabel']);
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(devStrings['squareHint']);
+        expect(box.checked).toBe(false);
+        expect(box.disabled).toBe(false);
+        box.click();
+        expect(localStorage.getItem('pmd:square-v2')).toBe('1');
+    });
+
+    it('shows as unavailable when the repaint is not on the CDN', async () => {
+        devSettingsOpen = true;
+        localStorage.setItem('pmd:square-v2', '1');
+        await open(404);
+        const box = toggle()!;
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(box.disabled).toBe(true);
+        expect(box.checked).toBe(false);
+        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
+            .toBe(devStrings['squareMissing']);
     });
 });
 

@@ -6,6 +6,7 @@ import {
     DEBUG_TOOLS_DEV_BUILD,
     DebugToolsService,
     debugToolsAllowed,
+    devSettingsAllowed,
 } from './debug-tools.service';
 
 /**
@@ -182,5 +183,60 @@ describe('DebugToolsService in a dev build', () => {
     it('the real build flag: the spec build is not production', () => {
         TestBed.resetTestingModule();
         expect(TestBed.inject(DEBUG_TOOLS_DEV_BUILD)).toBe(true);
+    });
+});
+
+/**
+ * The developer SETTINGS (owner, 2026-10-20): Settings rows that preview work
+ * not yet the default — the native-density square first. `?dev` AND a
+ * signed-in admin; `?debug` does not open them and they do not open the
+ * debug tools.
+ */
+describe('devSettingsAllowed — the rule', () => {
+    it.each([
+        // devMode, devBuild, admin → allowed
+        [true, false, false, false],
+        [false, false, true, false],
+        [true, false, true, true],
+        [true, true, false, true],
+        [false, true, true, false],
+    ])('devMode=%s devBuild=%s admin=%s → %s', (devMode, devBuild, admin, allowed) => {
+        expect(devSettingsAllowed({ devMode, devBuild, admin })).toBe(allowed);
+    });
+});
+
+describe('DebugToolsService.canUseDevSettings in a production build', () => {
+    it('admin + ?dev → on, and the debug tools stay shut', async () => {
+        const { tools, rbacCalls } = await setup({
+            url: '?dev',
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(rbacCalls()).toHaveLength(1);
+        expect(tools.canUseDevSettings()).toBe(true);
+        expect(tools.canUseDebugTools()).toBe(false);
+    });
+
+    it('signed in, not an admin + ?dev → off', async () => {
+        const { tools } = await setup({ url: '?dev', devBuild: false, signedIn: true, rbac: ['wiki:moderate'] });
+        expect(tools.canUseDevSettings()).toBe(false);
+    });
+
+    it('signed out + ?dev → off, with no request', async () => {
+        const { tools, rbacCalls } = await setup({ url: '?dev', devBuild: false, signedIn: false });
+        expect(tools.canUseDevSettings()).toBe(false);
+        expect(rbacCalls()).toHaveLength(0);
+    });
+
+    it('admin + ?debug alone → off: ?debug is not ?dev', async () => {
+        const { tools } = await setup({
+            url: '?debug',
+            devBuild: false,
+            signedIn: true,
+            rbac: [ADMIN_ACCESS_PERMISSION],
+        });
+        expect(tools.canUseDebugTools()).toBe(true);
+        expect(tools.canUseDevSettings()).toBe(false);
     });
 });

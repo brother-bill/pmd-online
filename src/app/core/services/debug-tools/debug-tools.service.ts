@@ -1,6 +1,6 @@
 import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { debugQuery } from '../../../shared/lib/debug/debug-query';
+import { debugQuery, devQuery } from '../../../shared/lib/debug/debug-query';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
@@ -43,6 +43,26 @@ export function debugToolsAllowed(gate: DebugToolsGate): boolean {
     return gate.debugMode && (gate.devBuild || gate.admin);
 }
 
+/** What the developer settings are decided on: `?dev` instead of `?debug`. */
+export interface DevSettingsGate {
+    /** The page was opened with `?dev` (`devQuery()`). */
+    readonly devMode: boolean;
+    readonly devBuild: boolean;
+    readonly admin: boolean;
+}
+
+/**
+ * THE rule for the developer settings (owner, 2026-10-20): `?dev` in the URL
+ * AND a signed-in admin — the same shape as {@link debugToolsAllowed}, and a
+ * non-production build waives the admin half for the same reason. These are
+ * Settings rows that preview art or layout the owner has not made the
+ * default (the native-density square, doc 42 §13), so a player never sees
+ * one and a stored choice behind a closed gate is ignored.
+ */
+export function devSettingsAllowed(gate: DevSettingsGate): boolean {
+    return gate.devMode && (gate.devBuild || gate.admin);
+}
+
 /** The slice of `GET /admin/rbac/me` this reads. */
 interface RbacMe {
     permissions?: unknown;
@@ -64,7 +84,7 @@ interface RbacMe {
  * user starts one load, and signing out drops the grant at once.
  *
  * It is only asked when it can matter — a production build opened with
- * `?debug` — so a player's boot never makes the request at all.
+ * `?debug` or `?dev` — so a player's boot never makes the request at all.
  *
  * A failed load grants nothing. Nothing here is a security boundary (the
  * tools change only the player's own local game); it keeps them out of a
@@ -84,7 +104,7 @@ export class DebugToolsService {
             const userId = this.auth.user()?.id ?? null;
             untracked(() => {
                 this._admin.set(false);
-                if (userId !== null && !this.devBuild && debugQuery()) {
+                if (userId !== null && !this.devBuild && (debugQuery() || devQuery())) {
                     void this.loadAdmin(userId);
                 }
             });
@@ -99,6 +119,19 @@ export class DebugToolsService {
     canUseDebugTools(): boolean {
         return debugToolsAllowed({
             debugMode: debugQuery(),
+            devBuild: this.devBuild,
+            admin: this._admin(),
+        });
+    }
+
+    /**
+     * May the developer settings be shown right now (`devSettingsAllowed`)?
+     * A signal read, so a template asking it re-renders when
+     * `/admin/rbac/me` lands; the URL half is read on every call.
+     */
+    canUseDevSettings(): boolean {
+        return devSettingsAllowed({
+            devMode: devQuery(),
             devBuild: this.devBuild,
             admin: this._admin(),
         });

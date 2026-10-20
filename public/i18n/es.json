@@ -4372,6 +4372,14 @@
                 "fileCredits": "Créditos registrados en archivos concretos",
                 "fileCreditsHint": "Tomados de las etiquetas de los propios archivos de música y sonido y de los registros del juego, por función.",
                 "done": "Listo"
+            },
+            "dev": {
+                "title": "Desarrollo",
+                "squareLabel": "Plaza a densidad nativa",
+                "squareHint": "Muestra la Plaza Pokémon repintada a 1,5× su tamaño. Solo tú ves la nueva pintura. Se aplica la próxima vez que entres en la plaza y este navegador lo recuerda.",
+                "squareMissing": "No disponible: la plaza repintada aún no está en el servidor de recursos, así que se mantiene la plaza actual.",
+                "squareOn": "Sí",
+                "squareOff": "No"
             }
         },
         "issueReport": {
