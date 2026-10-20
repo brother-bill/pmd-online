@@ -21,3 +21,16 @@ export function debugQuery(search: string = currentSearch()): boolean {
 function currentSearch(): string {
     return typeof window === 'undefined' ? '' : window.location.search;
 }
+
+/**
+ * Whether the page was opened with `?dev` — THE read of that flag.
+ *
+ * `?dev` is narrower than `?debug`: it opens the developer SETTINGS (rows in
+ * Settings that preview work the owner has not made the default, such as the
+ * native-density square, doc 42 §13) without the dungeon hotkeys, collider
+ * markers or F3 menu that `?debug` brings. Like `?debug` it is only the URL
+ * half; `DebugToolsService.canUseDevSettings()` adds the admin half.
+ */
+export function devQuery(search: string = currentSearch()): boolean {
+    return new URLSearchParams(search).has('dev');
+}

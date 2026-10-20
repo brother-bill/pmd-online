@@ -1,10 +1,11 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { SquarePaintingService } from '../../../../core/services/square-painting/square-painting.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/contracts';
@@ -211,6 +212,41 @@ import {
                         {{ t('story.settings.language.restart') }}
                     </button>
                 </div>
+            }
+
+            <!-- Developer settings (owner, 2026-10-20): previews of work that
+                 is not the default yet, for an admin under ?dev only
+                 (DebugToolsService.canUseDevSettings). A player never meets
+                 this section. -->
+            @if (squarePainting.visible()) {
+                <h2 class="title controls-title">{{ t('story.settings.dev.title') }}</h2>
+                <div class="row chat-row">
+                    <label for="square-v2-toggle">{{ t('story.settings.dev.squareLabel') }}</label>
+                    <!-- Disabled, with the hint saying why, once the repaint is
+                         known not to be on the CDN: switching it on would only
+                         ever load the current square. -->
+                    <input
+                        id="square-v2-toggle"
+                        type="checkbox"
+                        aria-describedby="square-v2-hint"
+                        [checked]="squarePainting.enabled() && !squarePainting.unavailable()"
+                        [disabled]="squarePainting.unavailable()"
+                        (change)="onSquareV2Toggle($event)" />
+                    <span class="pct" aria-hidden="true">
+                        {{
+                            squarePainting.enabled() && !squarePainting.unavailable()
+                                ? t('story.settings.dev.squareOn')
+                                : t('story.settings.dev.squareOff')
+                        }}
+                    </span>
+                </div>
+                <p id="square-v2-hint" class="chat-hint">
+                    {{
+                        squarePainting.unavailable()
+                            ? t('story.settings.dev.squareMissing')
+                            : t('story.settings.dev.squareHint')
+                    }}
+                </p>
             }
 
             @if (chat.chatEnabled()) {
@@ -433,6 +469,11 @@ import {
                 cursor: pointer;
             }
 
+            .chat-row input[type='checkbox']:disabled {
+                cursor: not-allowed;
+                opacity: 0.5;
+            }
+
             .chat-hint {
                 margin: -6px 0 12px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
@@ -538,6 +579,7 @@ export class AudioSettingsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly settings = inject(AudioSettingsService);
     protected readonly uiSettings = inject(UiSettingsService);
+    protected readonly squarePainting = inject(SquarePaintingService);
     protected readonly chat = inject(ChatService);
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
@@ -562,7 +604,14 @@ export class AudioSettingsDialogComponent {
             (action.userId === undefined || action.userId === this.auth.user()?.id);
     }
 
-    constructor() { void this.auth.loadAuthProviders(); }
+    constructor() {
+        void this.auth.loadAuthProviders();
+        // Ask the CDN about the repaint once the row can show, so it says
+        // "unavailable" before anybody turns it on (once a session).
+        effect(() => {
+            if (this.squarePainting.visible()) untracked(() => void this.squarePainting.probe());
+        });
+    }
 
     protected providerName(provider: AuthProviderName): string {
         return provider === 'google' ? 'Google' : 'Twitch';
@@ -790,6 +839,10 @@ export class AudioSettingsDialogComponent {
     protected onReduceMotionToggle(event: Event): void {
         this.uiSettings.setReduceMotion((event.target as HTMLInputElement).checked);
         this.blip();
+    }
+
+    protected onSquareV2Toggle(event: Event): void {
+        this.squarePainting.setEnabled((event.target as HTMLInputElement).checked);
     }
 
     protected onAlwaysDaytimeToggle(event: Event): void {

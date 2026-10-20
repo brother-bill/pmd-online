@@ -5257,6 +5257,14 @@
                 "fileCredits": "Credits recorded on individual files",
                 "fileCreditsHint": "Taken from the music and sound files' own tags and the game's hand-kept records, by role.",
                 "done": "Done"
+            },
+            "dev": {
+                "title": "Developer",
+                "squareLabel": "Native-density square",
+                "squareHint": "Previews the repainted Pokémon Square at 1.5× size. Only you see the new painting. Takes effect the next time you enter the square, and this browser remembers it.",
+                "squareMissing": "Unavailable: the repainted square is not on the asset server yet, so you keep the current square.",
+                "squareOn": "On",
+                "squareOff": "Off"
             }
         },
         "issueReport": {

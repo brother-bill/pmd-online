@@ -3,6 +3,7 @@ import type { ChatterConditions } from '../../../shared/config/hub-chatter';
 import { InteractableRegistry } from '../district/district-interactables';
 import type { SquareTownsfolk, TownsfolkLineSet, TownsfolkLook } from './square-pois';
 import { townsfolkInteractable, townsfolkLook } from './square-pois';
+import { SQUARE_LAYOUT } from './square-layout';
 import { HubWorldScene } from './hub-world.scene';
 
 /**
@@ -81,6 +82,7 @@ function stubScene(initial: ChatterConditions) {
     const stood: { id: string; set: TownsfolkLineSet | null }[] = [];
     const scene = {
         hubVisitId: 1,
+        layout: SQUARE_LAYOUT,
         townsfolkRows: ROWS,
         scene: { isActive: () => true },
         chatterService: { conditions: async () => current },

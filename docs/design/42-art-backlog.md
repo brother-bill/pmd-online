@@ -1348,9 +1348,10 @@ Acceptance before upload:
    landmark overlay, colour/alpha counts, close-ups and final SHA-256 hashes.
    Do not ingest these map paintings as `objects/` sheets.
 4. Run `pipeline/bin/serve-staging.sh` and review the staged art beside north.
-   The existing game still requests `5327.png`; an assets-base URL override
-   alone will not select v2. A local preview must explicitly composite the
-   new pair with player markers; app integration is subsequent work.
+   The game still requests `5327.png` for everybody; an assets-base URL
+   override alone will not select v2. Once the pair is published, an admin
+   can walk it in the game (step 6); until then a local preview must
+   composite the pair with player markers.
 5. Use the operator pipeline's supported manual `feature/` publication route
    (`docs/asset-pipeline.md` identifies it as hand-managed). Review a diff and
    dry run restricted to these two exact keys before publishing; do not sync
@@ -1364,3 +1365,13 @@ Acceptance before upload:
    terms only when established. Publish first; downstream work then changes
    the square's images, 24 px map geometry, stations, lighting and water data
    together and adds runtime attribution records. This PR does none of those.
+6. Walk it (owner, 2026-10-20: a preview, NOT the default). Open the game with
+   `?dev`, signed in as an admin, and turn on Settings → Developer →
+   "Native-density square"; it applies the next time you enter the square
+   and is remembered per browser. The layout it walks is derived, not typed:
+   `square-layout.ts` multiplies every authored coordinate by 1.5 (roads,
+   stations, river, POIs, townsfolk, props, lighting, and `square.json`'s
+   colliders at 24 px a cell), and `square-layout.spec.ts` holds it to the
+   §13b table. Until both keys answer, the row reads "unavailable" and the
+   square stays `5327.png`. Presence travels in 944×704 px, so a peer on
+   either painting stands at the same counter.

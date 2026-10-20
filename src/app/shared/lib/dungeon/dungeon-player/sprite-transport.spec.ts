@@ -5,6 +5,7 @@ import type Phaser from 'phaser';
 import { TestBed } from '@angular/core/testing';
 import { PokemonLoaderService } from './pokemon-loader.service';
 import { HubWorldScene } from '../../../../core/scenes/hub-world/hub-world.scene';
+import { SQUARE_LAYOUT } from '../../../../core/scenes/hub-world/square-layout';
 import { fakePhaserScene } from '../../../../../testing/phaser-scene.fake';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { observeResetLifecycle, RESET_LIFECYCLE_PREFIX } from '../../../../core/services/test-api/reset-lifecycle-diagnostics';
@@ -967,7 +968,7 @@ describe('bounded owned sprite transport policy', () => {
         const addInteractable = vi.fn();
         const methods = HubWorldScene.prototype as unknown as Record<string, (...args: any[]) => any>;
         Object.assign(h.scene, {
-            add: rendering.scene.add, pokemonLoader: service, hubVisitId: 1,
+            add: rendering.scene.add, pokemonLoader: service, hubVisitId: 1, layout: SQUARE_LAYOUT,
             townsfolkRows: [
                 { id: 'absent', species: 'Shroomish', dexNo: 285, x: 1, y: 1, facing: 'down', response: { kind: 'talk', sets: [{ lines: ['test'] }] } },
                 { id: 'present', species: 'Kecleon', dexNo: 352, x: 2, y: 2, facing: 'down', response: { kind: 'talk', sets: [{ lines: ['test'] }] } },

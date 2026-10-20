@@ -6,23 +6,18 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictStationNpc } from '../district/district.scene';
-import type { DistrictExit } from '../district/district-descriptor';
-import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
+import { aboveTextureKey, belowTextureKey } from '../district/district-descriptor';
+import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
+import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
 import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/district-plumbing';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
-import {
-    HUB_DESCRIPTOR,
-    ROAD_REARM_DISTANCE,
-    SQUARE_RIVER,
-    SQUARE_ROADS,
-    SQUARE_STATIONS,
-    VISITOR_POINT,
-} from './square-stations';
+import { HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
+import { SQUARE_LAYOUT, pickSquareLayout, scaleTownsfolk, squareMapJson } from './square-layout';
+import type { SquareLayout } from './square-layout';
 import {
     SQUARE_MAILBOX_KEY,
-    SQUARE_POIS,
     SQUARE_TOWNSFOLK,
     poiInteractable,
     sameTownsfolkLook,
@@ -100,7 +95,8 @@ import {
     ensureAnimatedProp,
     playAnimatedProp,
 } from '../../../shared/lib/dungeon/sheets/animated-prop';
-import { HUB_AMBIENT_PROPS, ambientPropDepth } from './hub-ambient-props';
+import { ambientPropDepth } from './hub-ambient-props';
+import { SquarePaintingService } from '../../services/square-painting/square-painting.service';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
@@ -244,11 +240,21 @@ export class HubWorldScene extends DistrictScene {
     private galleryStage: HubGalleryStage | null = null;
 
     /**
-     * The square's stations. `SQUARE_STATIONS` plus, once the daily cycle has
-     * resolved, today's visitor — which is why this is a mutable copy and not
-     * the frozen table itself.
+     * Which square this visit stands in: the shipped one, or the
+     * native-density repaint an admin previews under `?dev` (doc 42 §13,
+     * `square-layout.ts`). Every map coordinate below is read through it.
      */
-    private readonly stations: DistrictStationDef<SquareStationKey>[] = [...SQUARE_STATIONS];
+    private layout: SquareLayout = SQUARE_LAYOUT;
+    private readonly squarePainting = inject(SquarePaintingService);
+    /** Late only on an entry that tries the repaint — see `onPreload`. */
+    protected override resolvesDescriptorLate = false;
+
+    /**
+     * The square's stations. The layout's table plus, once the daily cycle
+     * has resolved, today's visitor — which is why this is a mutable copy and
+     * not the frozen table itself.
+     */
+    private readonly stations: DistrictStationDef<SquareStationKey>[] = [...SQUARE_LAYOUT.stations];
 
     /** Town-feature states, evaluated once per entry (doc 19). */
     private remembered: Partial<Record<TownFeatureId, boolean>> = {};
@@ -316,13 +322,57 @@ export class HubWorldScene extends DistrictScene {
      * The evening hill over town (doc 15 A1-6). First-pass coords near the
      * spring's rise; a "Stations" point named 'hill' overrides them.
      */
-    private hillPoint: StagePoint = { x: 140, y: 150 };
+    private hillPoint: StagePoint = { ...SQUARE_LAYOUT.hillPoint };
 
     constructor() {
         super(HUB_DESCRIPTOR);
     }
 
     // ─── preload / create ───
+
+    /**
+     * Which square, decided before the base queues anything.
+     *
+     * The shipped square rides `preload` exactly as it always has. An entry
+     * that wants the native-density repaint (`SquarePaintingService.wanted`:
+     * `?dev`, an admin, the toggle on, the pair not known missing) is the
+     * plot's shape instead — `resolvesDescriptorLate` — because whether the
+     * pair is on the CDN is only known once the loader has tried it.
+     */
+    override onPreload(): void {
+        this.resolvesDescriptorLate = this.squarePainting.wanted();
+        if (!this.resolvesDescriptorLate) this.adoptLayout(SQUARE_LAYOUT);
+        super.onPreload();
+    }
+
+    /** The repaint if it arrives, the shipped square if it does not (`pickSquareLayout`). */
+    protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
+        const layout = await pickSquareLayout({
+            wanted: this.squarePainting.wanted(),
+            load: async candidate => {
+                await this.ensureDistrictAssets(candidate.descriptor);
+                return (
+                    this.textures.exists(belowTextureKey(candidate.descriptor)) &&
+                    this.textures.exists(aboveTextureKey(candidate.descriptor))
+                );
+            },
+            markAvailability: available => this.squarePainting.markAvailability(available),
+        });
+        this.adoptLayout(layout);
+        return layout.descriptor;
+    }
+
+    private adoptLayout(layout: SquareLayout): void {
+        this.layout = layout;
+        this.descriptor = layout.descriptor;
+        this.stations.splice(0, this.stations.length, ...layout.stations);
+        this.hillPoint = { ...layout.hillPoint };
+    }
+
+    /** `square.json` as this layout draws it: itself, or × the repaint's scale. */
+    protected override prepareMapJson(json: TiledMapJson): TiledMapJson {
+        return squareMapJson(json, this.layout);
+    }
 
     protected override onDistrictPreload(): void {
         // Install the sprite policy at admission, before preload starts. A later
@@ -420,9 +470,10 @@ export class HubWorldScene extends DistrictScene {
         // mountPaintedWater reuses these cuts; the source keeps its base frame.
         // The windows need nothing here: SQUARE_LIGHTING declares them and
         // DistrictLighting.mount lays them on the painting.
-        if (this.textures.exists(SQUARE_RIVER.textureKey)) {
-            const painting = this.textures.get(SQUARE_RIVER.textureKey);
-            for (const [index, rect] of SQUARE_RIVER.above.entries()) {
+        const river = this.layout.river;
+        if (this.textures.exists(river.textureKey)) {
+            const painting = this.textures.get(river.textureKey);
+            for (const [index, rect] of river.above.entries()) {
                 addPaintingFrame(painting, `district:${this.descriptor.key}:water-shimmer-above-${index}`, rect);
             }
         }
@@ -495,7 +546,7 @@ export class HubWorldScene extends DistrictScene {
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
         // The landmarks are painted already, so they answer from the first
         // frame; the townsfolk join them as their sprites arrive.
-        for (const poi of SQUARE_POIS) this.addInteractable(poiInteractable(poi));
+        for (const poi of this.layout.pois) this.addInteractable(poiInteractable(poi));
         this.guildLight = new SquareGuildLight(this, () => this.stationNpcs.get('guild')?.sprite,
             sprite => this.registerLightAnchor(sprite));
 
@@ -929,7 +980,7 @@ export class HubWorldScene extends DistrictScene {
         // anchor pass ran before this row existed, so a "Stations" point named
         // 'visitor' would otherwise be the one anchor in town that silently
         // did nothing.
-        const anchor = this.map.anchors.get('visitor') ?? VISITOR_POINT;
+        const anchor = this.map.anchors.get('visitor') ?? this.layout.visitorPoint;
         const station: DistrictStationDef<SquareStationKey> = {
             key: 'visitor',
             anchor: 'visitor',
@@ -1003,7 +1054,7 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const reducedMotion = prefersReducedMotion();
 
-        for (const [index, prop] of HUB_AMBIENT_PROPS.entries()) {
+        for (const [index, prop] of this.layout.ambientProps.entries()) {
             const ok = await ensureAnimatedProp(this, this.sheetLoader, prop.sheet);
             // The scene instance is reused across transitions: a load that
             // lands after the player has walked into a dungeon must not add
@@ -1050,7 +1101,7 @@ export class HubWorldScene extends DistrictScene {
         // What they say and how they look follow the story (square-pois.ts):
         // the same condition snapshot the ambient chatter is judged on.
         const conditions = await this.chatterService.conditions();
-        for (const row of this.townsfolkRows) {
+        for (const row of scaleTownsfolk(this.townsfolkRows, this.layout.scale)) {
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
             // Nobody to stand up until the story brings them.
             if (!townsfolkPresent(row, conditions)) continue;
@@ -1102,7 +1153,7 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const conditions = await this.chatterService.conditions();
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-        for (const row of this.townsfolkRows) {
+        for (const row of scaleTownsfolk(this.townsfolkRows, this.layout.scale)) {
             const mounted = this.townsfolkLooks.get(row.id);
             if (!mounted || row.response.kind !== 'talk') continue;
             const set = townsfolkLineSet(row, conditions);
@@ -1174,7 +1225,7 @@ export class HubWorldScene extends DistrictScene {
             this,
             this.assetService,
             this.descriptor.key,
-            SQUARE_RIVER,
+            this.layout.river,
             {
                 fps: BALANCE.districtWaterShimmerFps,
                 reducedMotion: prefersReducedMotion(),
@@ -1191,7 +1242,7 @@ export class HubWorldScene extends DistrictScene {
         this.river = mounted;
         if ('play' in mounted.sprite) this.registerLightingArt({ sprite: mounted.sprite, kind: 'surface' });
         // Explicit bridge art only; never include sign text or overhead UI.
-        for (const [index] of SQUARE_RIVER.above.entries()) {
+        for (const [index] of this.layout.river.above.entries()) {
             const bridge = this.children.getByName(`${this.descriptor.key}:water-above-${index}`) as Phaser.GameObjects.Image | null;
             if (bridge) this.registerLightingArt({ sprite: bridge, kind: 'surface' });
         }
@@ -1209,7 +1260,7 @@ export class HubWorldScene extends DistrictScene {
      * signposts that name what is down each one.
      */
     private async createRoads(): Promise<void> {
-        for (const road of SQUARE_ROADS) {
+        for (const road of this.layout.roads) {
             let remembered = !road.beat;
             if (road.beat) {
                 try {
@@ -1255,7 +1306,7 @@ export class HubWorldScene extends DistrictScene {
                 if (!state.closedShown) continue;
                 const cx = state.rect.x + state.rect.w / 2;
                 const cy = state.rect.y + state.rect.h / 2;
-                if (Math.hypot(sprite.x - cx, sprite.y - cy) > ROAD_REARM_DISTANCE) {
+                if (Math.hypot(sprite.x - cx, sprite.y - cy) > this.layout.roadRearmDistance) {
                     state.closedShown = false;
                 }
             }
@@ -1577,6 +1628,19 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * Everyone here, in THIS visit's px. Presence travels in the shipped
+     * square's px (`syncPresence` divides by the layout's scale), so a peer
+     * on the repaint and a peer on 5327.png see each other at the same
+     * counter; at scale 1 this is the base class's list untouched.
+     */
+    protected override peersHere(): PeerPresence[] {
+        const peers = super.peersHere();
+        const scale = this.layout.scale;
+        if (scale === 1) return peers;
+        return peers.map(peer => ({ ...peer, x: peer.x * scale, y: peer.y * scale }));
+    }
+
+    /**
      * Hub presence (doc 10 §2): broadcast our pixel position and mirror party
      * members as walking ghosts.
      *
@@ -1642,8 +1706,10 @@ export class HubWorldScene extends DistrictScene {
         if (sprite) {
             this.session.updateLocalStatus({
                 location: this.descriptor.presence,
-                x: Math.round(sprite.x),
-                y: Math.round(sprite.y),
+                // In the SHIPPED square's px whichever one this is: a peer
+                // on the other painting mirrors us at the same counter.
+                x: Math.round(sprite.x / this.layout.scale),
+                y: Math.round(sprite.y / this.layout.scale),
                 dir: this.player.direction,
                 mv: this.player.isMoving ? 1 : 0,
             });
@@ -2108,7 +2174,8 @@ export class HubWorldScene extends DistrictScene {
             };
         }
         const point = this.stationAt(name);
-        return { x: (point?.x ?? 300) + dx, y: (point?.y ?? 150) + dy };
+        const scale = this.layout.scale;
+        return { x: (point?.x ?? 300 * scale) + dx, y: (point?.y ?? 150 * scale) + dy };
     }
 
     /** Live position of a manned station's NPC (cutscene reaction targets). */

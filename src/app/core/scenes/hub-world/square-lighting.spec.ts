@@ -14,6 +14,7 @@ import {
     OPEN_AIR_SQUARE_STATIONS, SQUARE_BUILDINGS, SQUARE_LIGHTING, SQUARE_WINDOW_SEEDS, SquareGuildLight,
 } from './square-lighting';
 import { HUB_DESCRIPTOR, SQUARE_RIVER, SQUARE_STATIONS } from './square-stations';
+import { SQUARE_LAYOUT } from './square-layout';
 import { castShadowVector, softShadowPixels } from '../../../shared/lib/lighting/soft-shadow';
 import { HubWorldScene } from './hub-world.scene';
 import { newYorkTime } from '../../../../testing/civil-time';
@@ -80,6 +81,7 @@ describe('square lighting art fixtures', () => {
         const painting = textureFixture(belowTextureKey(HUB_DESCRIPTOR), 944, 704);
         const scene = {
             descriptor: HUB_DESCRIPTOR,
+            layout: SQUARE_LAYOUT,
             textures: { exists: (key: string) => key === SQUARE_RIVER.textureKey, get: () => painting },
         };
         expect(SQUARE_RIVER.textureKey).toBe(belowTextureKey(HUB_DESCRIPTOR));
@@ -232,7 +234,7 @@ describe('square local-day integration', () => {
         const getByName = vi.fn((name: string) => names.get(name) ?? overhead);
         // Real mountPaintedWater, with a warm cached atlas: no CDN or module spy.
         const scene = {
-            hubVisitId: 1, descriptor: HUB_DESCRIPTOR, assetService: {},
+            hubVisitId: 1, descriptor: HUB_DESCRIPTOR, layout: SQUARE_LAYOUT, assetService: {},
             scene: { isActive: () => true }, children: { getByName },
             textures: { exists: () => true, get: (key: string) => key === SQUARE_RIVER.textureKey ? painting : water },
             anims: { exists: () => true },
