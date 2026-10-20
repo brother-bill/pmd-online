@@ -1206,6 +1206,22 @@ export class DatabaseService {
         return true;
     }
 
+    /**
+     * Remove a recovery row this build cannot read. `getTutorialSkipSettlement`
+     * throws on it, so nothing can replay it, and while it stays every Play
+     * fails on the same read. Caller holds the save mutation barrier. Refuses
+     * a row that parses, so it can never drop a recoverable settlement.
+     * Returns the raw row it removed, for the report.
+     */
+    async discardUnreadableTutorialSkipSettlement(owned: () => boolean): Promise<unknown> {
+        const collections = await this.collections();
+        const doc = await collections.pmdRunState.findOne(TUTORIAL_SKIP_ACTIVITY).exec();
+        if (!doc || !owned() || TutorialSkipSettlementSchema.safeParse(doc.tutorialSkipSettlement).success) return null;
+        const raw = doc.toJSON().tutorialSkipSettlement ?? null;
+        await doc.remove();
+        return raw ?? {};
+    }
+
     /** The immutable manifest is the authority for skip-owned overflow enqueue. */
     async tutorialSkipGrantCanEnqueue(grant: { id: string; itemId: string; qty: number }): Promise<boolean> {
         const id = tutorialSkipGrantOwner(grant.id);

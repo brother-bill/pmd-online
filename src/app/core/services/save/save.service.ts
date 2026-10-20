@@ -1806,8 +1806,14 @@ export class SaveService {
     }
 
     /** Recover only the captured local manifest, one receipt-bearing mutation at
-     * a time. No visual visit owns goods after admission. */
-    async settleTutorialSkipGoods(settlement: TutorialSkipSettlement, generation: number, active: () => boolean): Promise<boolean> {
+     * a time. No visual visit owns goods after admission.
+     *
+     * `salvage` is the last pass (`TutorialSkipService`): an item that still
+     * cannot be credited is listed in `unpaid` and passed over, so one bad
+     * row can no longer hold Play shut forever (2026-10-20). Losing the save
+     * or the account still stops it, salvage or not. */
+    async settleTutorialSkipGoods(settlement: TutorialSkipSettlement, generation: number, active: () => boolean,
+        opts: { salvage?: boolean; unpaid?: string[] } = {}): Promise<boolean> {
         const durable = await this.db.getTutorialSkipSettlement();
         if (!durable || durable.id !== settlement.id) return false;
         settlement = durable;
@@ -1816,6 +1822,15 @@ export class SaveService {
                 if ((await this.db.getTutorialSkipSettlement())?.id !== settlement.id || !owned()) return null;
                 return write(owned);
             });
+        // A salvaged item step that failed while the save is still ours is
+        // passed over; one that failed because the save went is not.
+        const passOver = async (label: string, write: () => Promise<unknown>): Promise<boolean> => {
+            let done: unknown;
+            try { done = await write(); } catch (error) { if (!opts.salvage) throw error; }
+            if (done || !opts.salvage || !active()) return !!done;
+            opts.unpaid?.push(label);
+            return true;
+        };
         const completed = tutorialSkipCompletedFlag(settlement.id);
         const paid = await step(owned => this.mutateProfile(profile => {
             const flag = `tutorial.skip.money.${settlement.id}`;
@@ -1826,29 +1841,33 @@ export class SaveService {
         }));
         if (!paid) return false;
         for (const member of settlement.members) {
-            const applied = await step(async owned => {
+            const applied = await passOver(`member:${member.id}`, () => step(async owned => {
                 if (await this.getStoryFlag(completed)) return owned();
                 const collections = await this.db.collections();
                 const doc = await collections.pmdRoster.findOne(member.id).exec();
                 // Never manufacture or replace a roster identity from the intent.
-                if (!doc || !owned()) return false;
+                // A member no longer in the roster (released, sent away to
+                // another game) has nothing to bank XP into, and waiting for
+                // it to come back blocked Play for good: pass it over.
+                if (!doc) return owned();
+                if (!owned()) return false;
                 await doc.incrementalModify(current => !owned() || current.xp > member.xp ? current : { ...current, ...member });
                 return owned();
-            });
+            }));
             if (!applied) return false;
         }
         for (const good of settlement.goods) {
             if (good.stickyQty > 0) {
-                const stuck = await step(async owned => {
+                const stuck = await passOver(`sticky:${good.itemId}`, () => step(async owned => {
                     if (await this.getStoryFlag(completed)) return owned();
                     return this.creditTutorialSkipItem('bag', good.itemId, good.stickyQty, good.stickyQty,
                         `${settlement.id}:sticky`, owned);
-                });
+                }));
                 if (!stuck) return false;
             }
             const qty = good.qty - good.stickyQty;
             if (qty <= 0) continue;
-            const loose = await step(async owned => {
+            const loose = await passOver(`loose:${good.itemId}`, () => step(async owned => {
                 if (await this.getStoryFlag(completed)) return owned();
                 const pending = await this.db.getTutorialSkipSettlement();
                 const row = pending?.goods.find(item => item.itemId === good.itemId);
@@ -1868,7 +1887,7 @@ export class SaveService {
                     return owned();
                 }
                 return this.creditTutorialSkipItem(destination, good.itemId, qty, 0, `${settlement.id}:loose`, owned);
-            });
+            }));
             if (!loose) return false;
         }
         return true;
@@ -1927,13 +1946,20 @@ export class SaveService {
     }
 
     /** Complete is durable BEFORE deleting the matching intent or raw receipts.
-     * Stale siblings may clean, but can never credit again after this stamp. */
-    async finishTutorialSkip(settlement: TutorialSkipSettlement, generation: number, active: () => boolean): Promise<boolean> {
+     * Stale siblings may clean, but can never credit again after this stamp.
+     * `verify: false` is the salvage pass's stamp: it completes without the
+     * per-item proof, which is what keeps anything left unpaid from being
+     * credited later. `stamp: false` only retires the row and its receipts,
+     * for a skip the profile already records as complete: re-stamping would
+     * raise `tutorial-skip-home-pending` again after the welcome consumed it. */
+    async finishTutorialSkip(settlement: TutorialSkipSettlement, generation: number, active: () => boolean,
+        opts: { verify?: boolean; stamp?: boolean } = {}): Promise<boolean> {
+        const stamp = opts.stamp !== false;
         return (await this.db.withSaveMutation(generation, active, async owned => {
             const pending = await this.db.getTutorialSkipSettlement();
             if (pending?.id !== settlement.id || !owned()) return false;
             const profile = await this.getProfile();
-            if (!profile.storyFlags[tutorialSkipCompletedFlag(settlement.id)]) {
+            if (stamp && opts.verify !== false && !profile.storyFlags[tutorialSkipCompletedFlag(settlement.id)]) {
                 if (!profile.storyFlags[`tutorial.skip.money.${settlement.id}`]) return false;
                 const collections = await this.db.collections();
                 for (const good of pending.goods) {
@@ -1950,7 +1976,7 @@ export class SaveService {
                 }
             }
             if (!owned()) return false;
-            const stamped = await this.mutateProfile(profile => owned() ? {
+            const stamped = !stamp || await this.mutateProfile(profile => owned() ? {
                 patch: { storyFlags: { ...profile.storyFlags, [tutorialSkipCompletedFlag(settlement.id)]: true,
                     ...(settlement.runInstanceId ? { [tutorialSkipInstanceFlag(settlement.runInstanceId)]: true } : {}),
                     'tutorial-skipped': true, 'tutorial-skip-home-pending': true } }, result: true,
