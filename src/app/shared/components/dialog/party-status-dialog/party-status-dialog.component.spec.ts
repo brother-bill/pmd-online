@@ -135,10 +135,11 @@ async function flushCopyTasks(): Promise<void> {
  */
 function fakePortraits(missing: readonly string[] = []) {
     return {
-        getTraitsForVariant: vi.fn(async (id: string) => ({
-            variantId: '0000',
-            variant: missing.includes(id) ? null : { path: '', traits: ['Normal'] },
-        })),
+        getManifest: vi.fn(async (id: string) =>
+            missing.includes(id)
+                ? null
+                : { id, default_variant: '0000', variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } } },
+        ),
         preloadTraits: vi.fn(async () => undefined),
         buildImageUrl: vi.fn((id: string) => `blob:portrait-${id}`),
     };
@@ -268,7 +269,7 @@ describe('party status dialog', () => {
         session.statusClock.set(1);
         fixture.detectChanges();
         await flushCopyTasks();
-        expect(portraits.getTraitsForVariant).toHaveBeenCalledTimes(2);
+        expect(portraits.getManifest).toHaveBeenCalledTimes(2);
     });
 
     it('says "poor" in words, not just colour, from the warn-state link line', () => {

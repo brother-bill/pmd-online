@@ -84,8 +84,10 @@ const dialogStub = fakeDialogService();
  * species the SERVER named is the species the component asks for.
  */
 const portraitStub = {
-    getTraitsForVariant: vi.fn(async (id: string) => ({
-        variant: { id, traits: ['Normal'] },
+    getManifest: vi.fn(async (id: string) => ({
+        id,
+        default_variant: '0000',
+        variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
     })),
     preloadTraits: vi.fn(async () => undefined),
     buildImageUrl: (id: string, _variant: unknown, trait: string) =>
@@ -278,7 +280,7 @@ describe('WikiCommentsComponent', () => {
         });
 
         it('asks for one portrait per species, however many comments share it', async () => {
-            portraitStub.getTraitsForVariant.mockClear();
+            portraitStub.getManifest.mockClear();
             await render(
                 serviceStub({
                     listComments: vi.fn(async () =>
@@ -297,7 +299,7 @@ describe('WikiCommentsComponent', () => {
                 }),
             );
 
-            expect(portraitStub.getTraitsForVariant).toHaveBeenCalledTimes(2);
+            expect(portraitStub.getManifest).toHaveBeenCalledTimes(2);
         });
     });
 

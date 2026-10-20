@@ -550,6 +550,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   and never widen the capture instead. Scoping only the default action,
   never the dispatch, is deliberate: swallowing the event desynchronises
   `Key.isDown` when a keyup lands after focus moved.
+- Portraits: `loadSpeciesPortraitUrl` / `loadSpeciesArt`
+  (`shared/lib/dungeon/dungeon-player/species-portrait.ts`) for any static
+  species face. They resolve by DEX NUMBER and forme
+  (`portraitVariantsFor`, the generated `PORTRAIT_FORMS`), never through
+  `getPMDSpriteInfo(...).spriteId`: that is '0000' for the 45 sprite-less
+  species, and portrait 0000 is SpriteCollab's placeholder Bulbasaur
+  (Squawkabilly-Blue, 2026-10-20). A Pokémon's art status ("Full art" /
+  "Portrait only" / "No art yet") is `SpeciesArtNoteComponent`, fed by the
+  same lookup (`SpeciesArtCache` for a list).
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`

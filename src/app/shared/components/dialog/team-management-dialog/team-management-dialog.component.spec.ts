@@ -264,8 +264,15 @@ describe('team & guild register — the party as the first cells of one box of i
                 { provide: PartySessionService, useValue: session },
                 {
                     provide: PortraitLoaderService,
+                    // Every species has its base portrait, as on the CDN.
                     useValue: {
-                        getTraitsForVariant: () => Promise.resolve({ variant: null }),
+                        getManifest: async (id: string) => ({
+                            id,
+                            default_variant: '0000',
+                            variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
+                        }),
+                        preloadTraits: async () => undefined,
+                        buildImageUrl: (id: string) => `https://cdn.test/portraits/${id}/0000/Normal.png`,
                     },
                 },
             ],
@@ -650,6 +657,8 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(text).toContain('Static');
         expect(text).toContain('Oran Berry');
         expect(text).toContain('Registered');
+        // What art it has, in words (owner, 2026-10-20).
+        expect(text).toContain('Full art');
         expect(text).not.toContain('Bulbasaur');
         // The cursor cell is marked, alongside the focus ring — and it is
         // the ONLY marked cell, party and storage together.
@@ -785,6 +794,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(dialog.panel()).toBe('details');
         expect(pane().querySelector('.box-grid')).toBeNull();
         expect(pane().querySelector('.panel-title')!.textContent).toContain('details');
+        expect(pane().querySelector('.panel')!.textContent).toContain('Full art');
     });
 
     it('offers Rest, not Join, on a party member', async () => {

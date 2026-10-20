@@ -9166,5 +9166,10 @@
             "apple-woods-entrance": "Entrada del Bosque Manzana",
             "expedition-base-camp": "Campamento de la expedición"
         }
+    },
+    "speciesArt": {
+        "full": "Arte completo",
+        "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
+        "none": "Aún sin arte: faltan el retrato y los sprites"
     }
 }

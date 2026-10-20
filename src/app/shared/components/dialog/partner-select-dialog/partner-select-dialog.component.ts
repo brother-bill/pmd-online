@@ -16,6 +16,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 
@@ -325,20 +326,9 @@ export class PartnerSelectDialogComponent {
     private async loadPortraits(): Promise<void> {
         await Promise.all(
             this.candidates.map(async species => {
-                try {
-                    const id = getPMDSpriteInfo(species).spriteId;
-                    const { variant } = await this.portraits.getTraitsForVariant(id);
-                    if (!variant || variant.traits.length === 0) return;
-                    const trait =
-                        variant.traits.find(t => t.toLowerCase() === 'normal') ??
-                        variant.traits[0];
-                    await this.portraits.preloadTraits(id, variant, [trait]);
-                    this.portraitUrls.update(m =>
-                        new Map(m).set(species, this.portraits.buildImageUrl(id, variant, trait)),
-                    );
-                } catch {
-                    /* placeholder card */
-                }
+                // No portrait: the placeholder card.
+                const url = await loadSpeciesPortraitUrl(this.portraits, species);
+                if (url) this.portraitUrls.update(m => new Map(m).set(species, url));
             }),
         );
     }

@@ -42,7 +42,8 @@ import type { PmdRowMenuItem } from '../../menu/pmd-row-menu/pmd-row-menu.compon
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import type { PendingPrize } from '../../../lib/registry/registry-types';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
+import { SpeciesArtCache } from '../../species-art-note/species-art-cache';
+import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
 import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
@@ -225,6 +226,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
         GridCell,
         GridCellWidget,
         AutoScrollOverflowDirective,
+        SpeciesArtNoteComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -309,6 +311,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                  fixed 48px square the grid measured. -->
             <div class="panel">
                 <h3 class="panel-title">{{ panelTitle() }}</h3>
+                @if (panelMember(); as pm) {
+                <p class="detail-line">
+                    <app-species-art-note [status]="art.status(pm.species, pm.shiny === true)" />
+                </p>
+                }
                 @if (panelDetails(); as d) {
                 <p class="detail-line"><span class="detail-label">Type</span>{{ d.types }}</p>
                 <p class="detail-line"><span class="detail-label">Ability</span>{{ d.ability }}</p>
@@ -524,7 +531,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
                                     <app-pokemon-icon
-                                        [portraitUrl]="portraitUrls().get(member.species)"
+                                        [portraitUrl]="art.url(member.species, member.shiny === true) ?? undefined"
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
@@ -580,7 +587,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @if (cursorMember(); as m) {
                     <div class="detail-head">
                         <span class="detail-portrait" aria-hidden="true">
-                            @if (portraitUrls().get(m.species); as url) {
+                            @if (art.url(m.species, m.shiny === true); as url) {
                             <img [src]="url" alt="" />
                             } @else { ? }
                         </span>
@@ -612,6 +619,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     <p class="detail-row" appAutoScrollLine>
                         <app-registered-seal class="seal" [registered]="m.registered === true" />
                         {{ registerLine(m) }}
+                    </p>
+                    <p class="detail-row" appAutoScrollLine>
+                        <app-species-art-note [status]="art.status(m.species, m.shiny === true)" />
                     </p>
                     <p class="detail-row stats" appAutoScrollLine>{{ statLine(m) }}</p>
                     } @else if (cursorCell(); as open) {
@@ -1324,8 +1334,8 @@ export class TeamManagementDialogComponent {
         () => this.partyCells().length > 0 && this.rows().length === 0,
     );
 
-    /** species → portrait URL; a missing one degrades to a "?" placeholder */
-    protected readonly portraitUrls = signal(new Map<string, string>());
+    /** Each species' portrait (a missing one is a "?") and art status. */
+    protected readonly art = new SpeciesArtCache(this.portraits);
     protected readonly tab = computed(() => this.store.filters().registered);
     protected readonly notice = signal('');
     /**
@@ -1436,7 +1446,7 @@ export class TeamManagementDialogComponent {
                 types: this.typesOf(member),
                 seal: this.sealWord(member),
             }),
-            iconUrl: this.portraitUrls().get(member.species),
+            iconUrl: this.art.url(member.species, member.shiny === true) ?? undefined,
         };
     });
 
@@ -1890,15 +1900,7 @@ export class TeamManagementDialogComponent {
      * fetch a thousand portraits to show fifty rows.
      */
     private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
-        const species = [...new Set(roster.map(m => m.species))].filter(
-            s => !this.portraitUrls().has(s),
-        );
-        await Promise.all(
-            species.map(async name => {
-                const url = await loadSpeciesPortraitUrl(this.portraits, name);
-                if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
-            }),
-        );
+        await this.art.load(roster);
     }
 
     /**

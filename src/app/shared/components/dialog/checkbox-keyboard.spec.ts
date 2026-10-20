@@ -367,7 +367,7 @@ describe('checkbox keyboard operability', () => {
                     {
                         provide: PortraitLoaderService,
                         useValue: {
-                            getTraitsForVariant: () => Promise.resolve({ variant: null }),
+                            getManifest: async () => null,
                         },
                     },
                 ],

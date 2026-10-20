@@ -16,7 +16,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
+import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 
 /**
  * Google sign-in + save sync (doc 09 §2). After a successful INTERACTIVE
@@ -304,17 +304,9 @@ export class SignInDialogComponent {
      * the loader, and a missing variant just leaves the byline unillustrated.
      */
     private async loadPortrait(species: string): Promise<void> {
-        try {
-            const id = getPMDSpriteInfo(species).spriteId;
-            const { variant } = await this.portraits.getTraitsForVariant(id);
-            if (!variant || variant.traits.length === 0) return;
-            const trait =
-                variant.traits.find(t => t.toLowerCase() === 'normal') ?? variant.traits[0];
-            await this.portraits.preloadTraits(id, variant, [trait]);
-            this.portraitUrl.set(this.portraits.buildImageUrl(id, variant, trait));
-        } catch {
-            /* no portrait — the name still reads */
-        }
+        // No portrait: the name still reads.
+        const url = await loadSpeciesPortraitUrl(this.portraits, species);
+        if (url) this.portraitUrl.set(url);
     }
 
     private async resolveSaves(): Promise<void> {

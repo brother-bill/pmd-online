@@ -111,7 +111,7 @@ function render(harness: Partial<Harness> = {}) {
             {
                 provide: PortraitLoaderService,
                 useValue: {
-                    getTraitsForVariant: async () => ({ variant: null }),
+                    getManifest: async () => null,
                     preloadTraits: async () => undefined,
                     buildImageUrl: () => '',
                 },

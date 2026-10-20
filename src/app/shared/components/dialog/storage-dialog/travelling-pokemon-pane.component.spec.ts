@@ -49,7 +49,7 @@ describe('TravellingPokemonPaneComponent — in Minecraft', () => {
                 { provide: DialogService, useValue: { confirm } },
                 {
                     provide: PortraitLoaderService,
-                    useValue: { getTraitsForVariant: async () => ({ variant: null }) },
+                    useValue: { getManifest: async () => null },
                 },
             ],
         }).compileComponents();
@@ -77,5 +77,67 @@ describe('TravellingPokemonPaneComponent — in Minecraft', () => {
         expect(confirm).not.toHaveBeenCalled();
         expect(bring).not.toHaveBeenCalled();
         expect(el.querySelector('.notice')!.textContent!.trim()).toBe('transfer.refusal.inMinecraft');
+    });
+});
+
+/** The art line and the Bring here confirm's note (owner, 2026-10-20). */
+describe('TravellingPokemonPaneComponent — art status', () => {
+    const confirm = vi.fn(async () => false);
+    const IN_BROBOT: TravellingPokemon = {
+        ...IN_MINECRAFT,
+        species: 'Squawkabilly-Blue',
+        dexNo: 931,
+        state: 'in-brobot',
+        canMove: true,
+        blockedReason: null,
+    };
+
+    beforeEach(async () => {
+        confirm.mockClear();
+        await TestBed.configureTestingModule({
+            imports: [TravellingPokemonPaneComponent],
+            providers: [
+                { provide: TranslateService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: BrobotTransferService,
+                    useValue: { list: async () => ({ kind: 'linked', pokemon: [IN_BROBOT] }) },
+                },
+                { provide: DialogService, useValue: { confirm } },
+                {
+                    provide: PortraitLoaderService,
+                    useValue: {
+                        getManifest: async (id: string) =>
+                            id === '0931'
+                                ? {
+                                      id,
+                                      default_variant: '0000',
+                                      variants: { '0001': { id: '0001', path: '0001', traits: ['Normal'] } },
+                                  }
+                                : null,
+                        preloadTraits: async () => undefined,
+                        buildImageUrl: (id: string, variant: { path: string }, trait: string) =>
+                            `https://cdn.test/portraits/${id}/${variant.path}/${trait}.png`,
+                    },
+                },
+            ],
+        }).compileComponents();
+    });
+
+    it('shows the forme portrait, says it plays as a Substitute, and says so on Bring here', async () => {
+        const fixture = TestBed.createComponent(TravellingPokemonPaneComponent);
+        for (let i = 0; i < 4; i++) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+        }
+        const el = fixture.nativeElement as HTMLElement;
+
+        expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+            'https://cdn.test/portraits/0931/0001/Normal.png',
+        );
+        expect(el.querySelector('.art-line')!.textContent!.trim()).toBe('speciesArt.portraitOnly');
+
+        el.querySelector<HTMLButtonElement>('li.row button')!.click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ note: 'speciesArt.portraitOnly' }));
     });
 });
