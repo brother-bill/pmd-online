@@ -85,6 +85,7 @@ class RacyCollection<T extends Record<string, unknown>> extends FakeCollection<T
     override findOne(id: string) {
         const inner = super.findOne(id);
         return {
+            ...inner,
             exec: async () => {
                 await RacyCollection.yieldTurns();
                 return inner.exec();

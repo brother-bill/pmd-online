@@ -83,6 +83,7 @@ function snapshot(c: Collections): string {
 function failWrites(collection: FakeCollection<Row>): void {
     const findOne = collection.findOne.bind(collection);
     collection.findOne = (id: string) => ({
+        ...findOne(id),
         exec: async () => {
             const doc = await findOne(id).exec();
             if (!doc) return doc;
