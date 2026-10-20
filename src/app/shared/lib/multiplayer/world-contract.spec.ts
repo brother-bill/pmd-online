@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import {
     WORLD_ACTIONS,
@@ -108,6 +109,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                     {
                         provide: SaveService,
                         useValue: {
+                            profileChanges: () => NEVER,
                             getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                             getLeader: async () => ({ species: 'Pikachu' }),
                         },

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { Subject, concat, defer, filter, map, of } from 'rxjs';
 /**
  * An in-memory stand-in for the RxDB collections SaveService writes — enough
  * of `DatabaseService` for the Trade Post withdrawal door (bag, storage,
@@ -18,6 +19,8 @@ interface FakeDoc {
 
 class FakeCollection {
     readonly rows = new Map<string, Record<string, unknown>>();
+    /** The id of every row written or removed — what RxDB's live queries hear. */
+    private readonly written = new Subject<string>();
 
     constructor(private readonly primaryKey: string) {}
 
@@ -29,15 +32,29 @@ class FakeCollection {
             toJSON: () => ({ ...this.rows.get(id) }),
             incrementalPatch: async (patch: Record<string, unknown>) => {
                 this.rows.set(id, { ...this.rows.get(id), ...patch });
+                this.written.next(id);
             },
             remove: async () => {
                 this.rows.delete(id);
+                this.written.next(id);
             },
         };
     }
 
     findOne(id: string) {
-        return { exec: async () => this.doc(id) };
+        return {
+            exec: async () => this.doc(id),
+            // RxDB's `$`: the doc now (null when absent), then after every write to it.
+            $: defer(() =>
+                concat(
+                    of(this.doc(id)),
+                    this.written.pipe(
+                        filter(written => written === id),
+                        map(() => this.doc(id)),
+                    ),
+                ),
+            ),
+        };
     }
 
     find() {
@@ -51,7 +68,9 @@ class FakeCollection {
     }
 
     async insert(row: Record<string, unknown>) {
-        this.rows.set(String(row[this.primaryKey]), { ...row });
+        const id = String(row[this.primaryKey]);
+        this.rows.set(id, { ...row });
+        this.written.next(id);
         return row;
     }
 

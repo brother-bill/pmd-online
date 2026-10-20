@@ -862,6 +862,15 @@ export class DatabaseService {
         return operation;
     }
 
+    /**
+     * Resolves once every save operation queued so far has finished — a
+     * restore (`replaceSave`) or a guarded write (`withSaveMutation`). Never
+     * rejects; it says when, not whether.
+     */
+    saveSettled(): Promise<void> {
+        return (this.saveOperations ?? Promise.resolve()).then(() => undefined);
+    }
+
     private readonly DB_NAME = 'pmd_online_db';
     /** One storage for the life of the service: `recreate` removes through the same one. */
     private readonly storage = wrappedValidateAjvStorage({

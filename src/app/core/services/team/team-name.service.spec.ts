@@ -2,9 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { TeamNameService } from './team-name.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { CrashReportService } from '../crash-report/crash-report.service';
-import { PartySessionService } from '../party/party-session.service';
-import { ChatService } from '../chat/chat.service';
 import { HomeService } from '../home/home.service';
 import type { PmdProfile } from '../database/database.service';
 import type { ProfileMutation } from '../save/save.service';
@@ -12,8 +9,9 @@ import { DEFAULT_TEAM_NAME, TEAM_NAMED_FLAG } from '../../../shared/lib/team/tea
 
 /**
  * The one writer of `teamName`: what it refuses, the one write it makes,
- * and every holder of an earlier copy it tells — presence, Team Talk, the
- * published home and the sync checkpoint.
+ * and the two it tells — the published home and the sync checkpoint.
+ * Presence and chat follow the profile document themselves
+ * (`SaveService.profileChanges`; chat.service.spec, party-session-identity.spec).
  */
 function harness(profile: Partial<PmdProfile> = {}) {
     let saved: PmdProfile = {
@@ -40,18 +38,13 @@ function harness(profile: Partial<PmdProfile> = {}) {
         },
     };
     const sync = { markDirty: vi.fn() };
-    const chat = { renameSelf: vi.fn() };
     const homes = { markDirty: vi.fn() };
-    const session = { reannounceIdentity: vi.fn(async () => undefined) };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
             { provide: SaveService, useValue: save },
             { provide: SyncService, useValue: sync },
-            { provide: ChatService, useValue: chat },
             { provide: HomeService, useValue: homes },
-            { provide: PartySessionService, useValue: session },
-            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
         ],
     });
     return {
@@ -59,9 +52,7 @@ function harness(profile: Partial<PmdProfile> = {}) {
         saved: () => saved,
         writes,
         sync,
-        chat,
         homes,
-        session,
     };
 }
 
@@ -77,13 +68,11 @@ describe('TeamNameService', () => {
         expect(await h.service.needsPrompt()).toBe(false);
     });
 
-    it('tells every holder of an earlier copy', async () => {
+    it('tells the sync checkpoint and the published home', async () => {
         const h = harness();
         await h.service.rename('Team Charm');
         expect(h.sync.markDirty).toHaveBeenCalledTimes(1);
-        expect(h.chat.renameSelf).toHaveBeenCalledWith('Team Charm');
         expect(h.homes.markDirty).toHaveBeenCalledTimes(1);
-        expect(h.session.reannounceIdentity).toHaveBeenCalledTimes(1);
     });
 
     it('writes nothing and tells nobody when the name is refused', async () => {
@@ -93,8 +82,7 @@ describe('TeamNameService', () => {
         expect(await h.service.rename('Team Fuck')).toEqual({ ok: false, reason: 'filtered' });
         expect(h.writes).toEqual([]);
         expect(h.sync.markDirty).not.toHaveBeenCalled();
-        expect(h.chat.renameSelf).not.toHaveBeenCalled();
-        expect(h.session.reannounceIdentity).not.toHaveBeenCalled();
+        expect(h.homes.markDirty).not.toHaveBeenCalled();
     });
 
     it('keeping the default answers the prompt and leaves the name alone', async () => {

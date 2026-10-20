@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from './chat.service';
 import { PartySessionService } from '../party/party-session.service';
@@ -116,6 +117,8 @@ async function setup(
         rankPoints: options.rankPoints ?? 0,
         settings: { ...(options.settings ?? {}) } as Record<string, unknown>,
     };
+    // `SaveService.profileChanges`: the doc now, then after every write.
+    const profile$ = new BehaviorSubject({ ...profile });
     const store = {
         townRecords: { id: 'main', ...(options.townRecords ?? {}) } as PmdTownRecords,
         townRecordWrites: 0,
@@ -129,10 +132,12 @@ async function setup(
                 provide: SaveService,
                 useValue: {
                     getProfile: async () => profile,
+                    profileChanges: () => profile$,
                     mutateProfile: async (
                         fn: (current: typeof profile) => { patch: Partial<typeof profile> },
                     ) => {
                         Object.assign(profile, fn(profile).patch);
+                        profile$.next({ ...profile });
                         return null;
                     },
                     getTownRecords: async () => store.townRecords,
@@ -180,6 +185,11 @@ async function setup(
         gates,
         profile,
         store,
+        /** A cloud restore: the whole doc replaced by a write that is not ours. */
+        importProfile: (next: Partial<typeof profile>) => {
+            Object.assign(profile, next);
+            profile$.next({ ...profile });
+        },
         release: () => EventBus.off(AppEvents.CHAT_BUBBLE, onBubble),
     };
 }
@@ -271,6 +281,54 @@ describe('ChatService — Team Talk with nobody else there (doc 23 §7)', () => 
             expect(ui.chat.sendTeamTalk('   ')).toBe(false);
             expect(ui.chat.sendTeamTalk('')).toBe(false);
             expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+        }
+    });
+});
+
+/**
+ * Our own name follows the SAVE, not the boot (owner, 2026-10-20: chat said
+ * "Rescue Team" for a renamed team). The boot read lands before a cloud save
+ * imported after boot — a fresh device, cleared storage, a sign-in — and
+ * `getProfile` creates a default profile when there is none, so a name read
+ * once at construction was the default for the whole session.
+ */
+describe('ChatService — our own lines carry the name the save has now', () => {
+    it('a profile imported after construction names the next own line', async () => {
+        const ui = await setup();
+        try {
+            ui.importProfile({ teamName: 'Team Charm' });
+            const phraseId = baseQuickChatIds()[0];
+            expect(ui.chat.sendQuickChat(phraseId)).toBe(true);
+            expect(ui.chat.entries().map(e => e.name)).toEqual(['Team Charm']);
+        } finally {
+            ui.release();
+        }
+    });
+
+    it('a rename, a rank and the chat settings all follow — and a stale write does not undo a toggle', async () => {
+        const ui = await setup();
+        try {
+            ui.importProfile({
+                teamName: 'Team Gale',
+                rankPoints: RANK_TIERS[2].rpNeeded,
+                settings: { teamTalk: false, chatMutedNameHashes: hashTeamName('Brave Lotad') },
+            });
+            expect(ui.chat.teamTalkOn()).toBe(false);
+            expect(ui.chat.isMuted('Brave Lotad')).toBe(true);
+
+            await ui.chat.setTeamTalkOn(true);
+            // Another write of the profile carrying the settings already seen
+            // (money, a story flag) leaves the switch where the player put it.
+            ui.importProfile({ teamName: 'Team Gale' });
+            expect(ui.chat.teamTalkOn()).toBe(true);
+
+            expect(ui.chat.sendTeamTalk('hello')).toBe(true);
+            const [line] = ui.chat.entries();
+            expect(line.name).toBe('Team Gale');
+            expect(line.rankTier).toBe(RANK_TIERS[2].tier);
+            expect(line.badge).toBe(RANK_TIERS[2].badge.glyph);
         } finally {
             ui.release();
         }

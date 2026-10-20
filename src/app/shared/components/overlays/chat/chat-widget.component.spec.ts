@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { Subject, NEVER } from 'rxjs';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatService } from '../../../../core/services/chat/chat.service';
@@ -59,6 +59,10 @@ class FakeSave {
         rankPoints: 0,
         settings: {} as Record<string, unknown>,
     };
+
+    profileChanges() {
+        return NEVER;
+    }
 
     async getProfile() {
         return this.profile as never;

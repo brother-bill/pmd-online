@@ -1,4 +1,4 @@
-import { Subject } from 'rxjs';
+import { Subject, NEVER } from 'rxjs';
 
 /**
  * The home editor's test doubles, shared by every spec that mounts the real
@@ -12,6 +12,10 @@ export class FakeHomeSave {
     home: Record<string, unknown> = { id: 'main', tier: 1 };
     storage: { itemId: string; qty: number; lockedQty: number }[] = [];
     bag: { itemId: string; qty: number }[] = [];
+
+    profileChanges() {
+        return NEVER;
+    }
 
     async getHome() {
         return this.home as never;

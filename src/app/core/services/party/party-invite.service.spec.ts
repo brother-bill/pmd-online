@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { Subject, NEVER } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import type { joinRoom } from 'trystero';
@@ -133,6 +133,7 @@ function harness() {
             {
                 provide: SaveService,
                 useValue: {
+                    profileChanges: () => NEVER,
                     getProfile: async () => ({ teamName: 'Team Me', rankPoints: 0 }),
                     getLeader: async () => ({ species: 'Eevee' }),
                 },

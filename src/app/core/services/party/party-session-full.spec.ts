@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
@@ -104,6 +105,7 @@ describe('party cap (MAX_PEERS)', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                         getLeader: async () => ({ species: 'Pikachu' }),
                     },

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { SaveService } from '../save/save.service';
@@ -155,6 +156,7 @@ describe('party chat round trip', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                         getLeader: async () => ({ species: 'Pikachu' }),
                         getMissions: async () =>

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from './database.service';
 /**
  * In-memory stand-in for the RxDB collections SaveService talks to.
@@ -93,6 +94,9 @@ export class FakeCollection<T extends Row> {
 
     rows: T[];
 
+    /** Every write through this double — what RxDB's live queries (`$`) hear. */
+    private readonly written = new Subject<void>();
+
     /**
      * An RxDocument-ish handle. A Proxy (rather than a plain object) so field
      * reads like `doc.itemId` work alongside the document methods, which is
@@ -101,6 +105,7 @@ export class FakeCollection<T extends Row> {
     private wrap(row: T): FakeDoc<T> & T {
         const remove = async (): Promise<void> => {
             this.rows = this.rows.filter(r => r !== row);
+            this.written.next();
         };
         return new Proxy({} as FakeDoc<T> & T, {
             get: (_target, prop: string) => {
@@ -109,11 +114,15 @@ export class FakeCollection<T extends Row> {
                 if (prop === 'incrementalModify') {
                     return async (modify: (current: T) => T) => {
                         Object.assign(row, modify({ ...row }));
+                        this.written.next();
                         return this.wrap(row);
                     };
                 }
                 if (prop === 'incrementalPatch') {
-                    return async (patch: Partial<T>) => Object.assign(row, patch);
+                    return async (patch: Partial<T>) => {
+                        Object.assign(row, patch);
+                        this.written.next();
+                    };
                 }
                 return row[prop];
             },
@@ -121,11 +130,16 @@ export class FakeCollection<T extends Row> {
     }
 
     findOne(id: string) {
+        const read = () => {
+            const row = this.rows.find(r => r[this.primaryKey] === id);
+            return row ? this.wrap(row) : null;
+        };
         return {
-            exec: async () => {
-                const row = this.rows.find(r => r[this.primaryKey] === id);
-                return row ? this.wrap(row) : null;
-            },
+            exec: async () => read(),
+            // RxDB's `$`: the doc now (null when absent), then after writes.
+            // Any write re-reads, not only this doc's — a live query may
+            // repeat itself, and a reader of one has to cope with that anyway.
+            $: defer(() => concat(of(read()), this.written.pipe(map(read)))),
         };
     }
 
@@ -152,12 +166,14 @@ export class FakeCollection<T extends Row> {
             throw new Error(`FakeCollection: duplicate primary key ${String(row[this.primaryKey])}`);
         }
         this.rows.push({ ...row });
+        this.written.next();
     }
 
     async upsert(row: T): Promise<void> {
         const index = this.rows.findIndex(r => r[this.primaryKey] === row[this.primaryKey]);
         if (index >= 0) this.rows[index] = { ...row };
         else this.rows.push({ ...row });
+        this.written.next();
     }
 }
 

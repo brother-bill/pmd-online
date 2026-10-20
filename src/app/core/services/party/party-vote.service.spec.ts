@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { createEnvironmentInjector, EnvironmentInjector, runInInjectionContext } from '@angular/core';
 import type { joinRoom } from 'trystero';
 import type { Mock } from 'vitest';
@@ -81,6 +82,7 @@ describe('PartyVoteService broadcast mesh', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         TestBed.configureTestingModule({ providers: [{ provide: SaveService, useValue: {
+            profileChanges: () => NEVER,
             getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
             getLeader: async () => ({ species: 'Pikachu' }),
         } }] });

@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
+import { NEVER } from 'rxjs';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
 import type { joinRoom } from 'trystero';
@@ -93,6 +94,7 @@ describe('party session — signaling relays and connection diagnostics', () => 
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                         getLeader: async () => null,
                     },

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NEVER } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import type { JoinRoomConfig, joinRoom } from 'trystero';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
@@ -78,6 +79,7 @@ describe('party session — TURN credentials into joinRoom (doc 52 §2.4)', () =
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => ({ teamName: 'Team', rankPoints: 0 }),
                         getLeader: async () => null,
                     },

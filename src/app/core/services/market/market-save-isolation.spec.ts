@@ -175,6 +175,11 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
         const blobSenders = FILES.filter(f => /buildSaveBlob\s*\(/.test(f.source)).map(
             f => f.name,
         );
-        expect(blobSenders).toEqual(['core/services/sync/sync.service.ts']);
+        // The test API's `exportSave` hands the blob back to the page that
+        // asked for it (an e2e arranging a restore) and sends it nowhere.
+        expect(blobSenders).toEqual([
+            'core/services/sync/sync.service.ts',
+            'core/services/test-api/test-api.service.ts',
+        ]);
     });
 });

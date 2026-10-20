@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { Subject, NEVER } from 'rxjs';
 import { HubWorldScene } from '../../../../core/scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../events';
 import { BALANCE } from '../../../config/balance.config';
@@ -63,6 +63,7 @@ describe('BulletinBoardDialogComponent', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        profileChanges: () => NEVER,
                         getProfile: async () => PROFILE,
                         getMissions: async () => missionDocs,
                         setStoryFlag: async () => undefined,
@@ -436,7 +437,7 @@ describe('BulletinBoardDialogComponent', () => {
         h.complete.mockResolvedValue({ kind: 'refused', code });
         const abandonMission = vi.fn();
         const setMissionStatus = vi.fn();
-        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, getMissions: async () => missionDocs,
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
             abandonMission, setMissionStatus } });
         missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' })), progress: {} }];
         const el = await render();

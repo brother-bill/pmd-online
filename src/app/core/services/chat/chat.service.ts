@@ -1,9 +1,11 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WORLD_CHAT_KINDS_DEFAULT } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../party/party-session.service';
 import type { ArrivedVia, PeerPresence } from '../party/party-session.service';
 import { SaveService } from '../save/save.service';
+import type { PmdProfile } from '../database/database.service';
 import { FeatureGateService } from '../town/feature-gate.service';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -219,16 +221,23 @@ export class ChatService {
     /**
      * Free-text Team Talk, on unless the player turned it off in the audio
      * settings' Chat section. Starts `true` (not "unknown") so free text that
-     * lands in the gap before `loadSettings()` resolves still renders —
+     * lands in the gap before the profile is first read still renders —
      * `ChatLog.teamTalkEnabled` gates RECEIVING as well as sending.
      */
     readonly teamTalkOn = signal(true);
     private readonly mutedHashes = signal<ReadonlySet<string>>(new Set());
     readonly unlockedPhraseIds = signal<ReadonlySet<string>>(new Set());
 
-    /** Our own name/rank for local log lines (mirrors presence identity). */
+    /**
+     * Our own name/rank for local log lines (mirrors presence identity).
+     * Follows `SaveService.profileChanges`, never a read at boot: the boot
+     * read could land before the cloud save was imported, and then every
+     * own line said "Rescue Team" for the session (owner, 2026-10-20).
+     */
     private selfName = DEFAULT_TEAM_NAME;
     private selfRank = RANK_TIERS[0];
+    /** The chat settings the profile stream last carried (see `applyProfile`). */
+    private seenSettings: { teamTalk: boolean; mutes: string } | null = null;
 
     private readonly _inputFocused = signal(false);
     private inputReleasedAt = 0;
@@ -258,7 +267,16 @@ export class ChatService {
         // Evaluates the Charter, which is what `chatEnabled` follows. Total:
         // an unreadable save leaves chat shut, never throws.
         void this.gates.isRemembered('chat');
-        void this.loadSettings();
+        void this.refreshUnlocks();
+        this.save
+            .profileChanges()
+            .pipe(takeUntilDestroyed())
+            .subscribe({
+                next: profile => this.applyProfile(profile),
+                error: () => {
+                    /* defaults hold — chat still works with Quick Chat basics */
+                },
+            });
 
         // Session log only (doc 23, doc 50 §7a.4): a world change wipes the
         // log, a party change drops the party's own lines — there is
@@ -635,14 +653,6 @@ export class ChatService {
         this._unread.set(0);
     }
 
-    /**
-     * The team was renamed (`TeamNameService`): our own log lines carry the
-     * new name from here on. `selfName` is otherwise read once, at boot.
-     */
-    renameSelf(name: string): void {
-        this.selfName = name;
-    }
-
     // ─── mutes (stored by team-name hash — selfId is per page load) ───
 
     isMuted(name: string): boolean {
@@ -719,26 +729,41 @@ export class ChatService {
 
     // ─── settings/profile plumbing ───
 
-    private async loadSettings(): Promise<void> {
-        try {
-            const profile = await this.save.getProfile();
-            const settings = profile.settings ?? {};
-            // Default ON: only an explicit `false` turns Team Talk off
-            this.teamTalkOn.set(settings[SETTING_TEAM_TALK] !== false);
-            this.log.teamTalkEnabled = this.teamTalkOn();
-            const mutes = new Set(
-                String(settings[SETTING_MUTES] ?? '')
-                    .split(',')
-                    .filter(Boolean),
-            );
-            this.mutedHashes.set(mutes);
-            this.log.setMutes(mutes);
-            this.selfName = profile.teamName;
-            this.selfRank = rankForRp(profile.rankPoints);
-        } catch {
-            /* defaults hold — chat still works with Quick Chat basics */
+    /**
+     * One profile from `SaveService.profileChanges`: a rename, a cloud
+     * restore, a rank-up, another tab. Name and rank are taken every time.
+     *
+     * The two chat settings are taken only when the STORED value moved since
+     * the last profile seen, not whenever any profile field is written: a
+     * toggle sets its signal before its own write lands, and an unrelated
+     * write in between (money, a story flag) would otherwise flip the switch
+     * back until that write caught up.
+     *
+     * Phrase unlocks follow the rank tier, so a restored save of a higher
+     * rank has its phrases without a reload.
+     */
+    private applyProfile(profile: PmdProfile): void {
+        this.selfName = profile.teamName;
+        const rank = rankForRp(profile.rankPoints);
+        const tierMoved = rank.tier !== this.selfRank.tier;
+        this.selfRank = rank;
+
+        const settings = profile.settings ?? {};
+        // Default ON: only an explicit `false` turns Team Talk off
+        const teamTalk = settings[SETTING_TEAM_TALK] !== false;
+        const mutes = String(settings[SETTING_MUTES] ?? '');
+        if (teamTalk !== this.seenSettings?.teamTalk) {
+            this.teamTalkOn.set(teamTalk);
+            this.log.teamTalkEnabled = teamTalk;
         }
-        await this.refreshUnlocks();
+        if (mutes !== this.seenSettings?.mutes) {
+            const hashes = new Set(mutes.split(',').filter(Boolean));
+            this.mutedHashes.set(hashes);
+            this.log.setMutes(hashes);
+        }
+        this.seenSettings = { teamTalk, mutes };
+
+        if (tierMoved) void this.refreshUnlocks();
     }
 
     private async patchSettings(
