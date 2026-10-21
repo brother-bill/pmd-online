@@ -36,6 +36,17 @@ export function resolveBubbleAnchor(
     }
 }
 
+/**
+ * How long a chat line stays up: a floor plus reading time per character,
+ * capped (`BALANCE.chatBubbleMinMs` / `PerCharMs` / `MaxMs`).
+ */
+export function chatBubbleLifetimeMs(text: string): number {
+    return Math.min(
+        BALANCE.chatBubbleMaxMs,
+        BALANCE.chatBubbleMinMs + text.length * BALANCE.chatBubblePerCharMs,
+    );
+}
+
 export class ChatBubbleManager {
     private bubbles = new Map<string, { bubble: BubbleLike; text: string; token: object; stack?: OverheadStack }>();
 
@@ -67,7 +78,7 @@ export class ChatBubbleManager {
         this.bubbles.set(key, { bubble, text, token, stack });
         const lifetime =
             options?.lifetimeMs ??
-            BALANCE.chatBubbleMinMs + text.length * BALANCE.chatBubblePerCharMs;
+            chatBubbleLifetimeMs(text);
         this.scene.time.delayedCall(lifetime, () => {
             // A replacement message re-keyed this slot — only expire our own
             if (this.bubbles.get(key)?.token === token) this.destroyOne(key);

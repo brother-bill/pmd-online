@@ -65,6 +65,12 @@ export async function startWorldRelay(): Promise<WorldRelayStart> {
             // Any free port; the relay's `listening` line says which.
             PORT: '0',
             LOG_LEVEL: 'info',
+            // Free text between strangers in a room (doc 50 §10.4 B, owner
+            // 2026-10-21), as production runs it. Spelled out rather than
+            // left to the relay's default so the client's half
+            // (`BALANCE.worldTeamTalk`) is tested against a relay that has
+            // it whichever pmd-contracts this checkout has built.
+            WORLD_CHAT_KINDS: 'q,e,t',
         },
         stdio: ['ignore', 'pipe', 'pipe'],
     });

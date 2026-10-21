@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { chatBubbleAnchor, type BubbleAnchorSprite } from './bubble-anchor';
-import { ChatBubbleManager, resolveBubbleAnchor } from './chat-bubbles';
+import { ChatBubbleManager, chatBubbleLifetimeMs, resolveBubbleAnchor } from './chat-bubbles';
 import type { BubbleLike, BubbleTimerScene } from './chat-bubbles';
 
 /** Minimal Phaser scene stub (graypatch-room.spec pattern): timers are
@@ -147,8 +147,26 @@ describe('ChatBubbleManager (doc 23 §2)', () => {
         );
         manager.show('self', 'hi');
         manager.show('peer-1', 'x'.repeat(140));
-        // Was 2580 ms for "hi" — gone before anyone walking past looked up.
-        expect(lifetimes[0]).toBeGreaterThanOrEqual(4500);
+        // Was 2580 ms for "hi", then 4620 — still "too quick" (2026-10-21).
+        expect(lifetimes[0]).toBeGreaterThanOrEqual(6000);
         expect(lifetimes[1]).toBeGreaterThan(lifetimes[0]);
+    });
+
+    it('scales with length, capped (owner 2026-10-21: "give it more time before it goes away")', () => {
+        expect(chatBubbleLifetimeMs('hi')).toBe(6120);
+        expect(chatBubbleLifetimeMs('x'.repeat(40))).toBe(8400);
+        expect(chatBubbleLifetimeMs('x'.repeat(100))).toBe(12000);
+        expect(chatBubbleLifetimeMs('x'.repeat(140))).toBe(12000);
+    });
+
+    it("a newer line from the same speaker restarts the clock — the old timer cannot take it down", () => {
+        const { manager, timers, created } = makeManager();
+        manager.show('peer-1', 'first');
+        manager.show('peer-1', 'second');
+        timers[0]();
+        expect(manager.count()).toBe(1);
+        expect(created[1].bubble.destroy).not.toHaveBeenCalled();
+        timers[1]();
+        expect(manager.count()).toBe(0);
     });
 });

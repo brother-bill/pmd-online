@@ -14,6 +14,15 @@ import { baseQuickChatIds } from '../../../shared/config/quick-chat.config';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { hashTeamName } from '../../../shared/lib/chat/chat-protocol';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
+import { BALANCE } from '../../../shared/config/balance.config';
+
+/** Switch the world-talk flag (doc 50 §10.4 B) for one test; returns the restore. */
+function worldTalk(on: boolean): () => void {
+    const flags = BALANCE as { worldTeamTalk: boolean };
+    const before = flags.worldTeamTalk;
+    flags.worldTeamTalk = on;
+    return () => void (flags.worldTeamTalk = before);
+}
 
 // ChatService lazy-imports the EventBus to float chat bubbles, and that
 // reaches `phaser` — slow under jsdom and needing a canvas. The shared
@@ -424,7 +433,8 @@ describe('ChatService — two rooms', () => {
     const quick = (seq: number, ts = 1000 + seq) => ({ k: 'q', p: phrase(), t: '', ts, seq });
     const talk = (text: string, seq: number) => ({ k: 't', p: '', t: text, ts: 1000 + seq, seq });
 
-    it('drops Team Talk that arrives through the world, whoever sent it', async () => {
+    it('world talk off (§10.4 A): drops Team Talk that arrives through the world, whoever sent it', async () => {
+        const restore = worldTalk(false);
         const ui = await setup();
         try {
             ui.session.enterWorld();
@@ -453,6 +463,7 @@ describe('ChatService — two rooms', () => {
             expect(ui.chat.entries()).toEqual([]);
         } finally {
             ui.release();
+            restore();
         }
     });
 
@@ -563,7 +574,8 @@ describe('ChatService — two rooms', () => {
         }
     });
 
-    it('our own Team Talk is a party line: it goes with the party', async () => {
+    it('world talk off: our own Team Talk is a party line, and it goes with the party', async () => {
+        const restore = worldTalk(false);
         const ui = await setup();
         try {
             ui.session.enterWorld();
@@ -575,6 +587,7 @@ describe('ChatService — two rooms', () => {
             expect(ui.chat.entries()).toEqual([]);
         } finally {
             ui.release();
+            restore();
         }
     });
 
@@ -663,7 +676,8 @@ describe('ChatService — two rooms', () => {
         }
     });
 
-    it('sends: Quick Chat and emotes with any company, Team Talk only in a party', async () => {
+    it('world talk off: sends Quick Chat and emotes with any company, Team Talk only in a party', async () => {
+        const restore = worldTalk(false);
         const ui = await setup();
         try {
             ui.session.enterWorld();
@@ -682,6 +696,61 @@ describe('ChatService — two rooms', () => {
             expect(ui.session.sent.map(p => p['k'])).toEqual(['q', 'e', 't']);
         } finally {
             ui.release();
+            restore();
+        }
+    });
+
+    // ─── world talk on (doc 50 §10.4 B — owner 2026-10-21, "feel like club penguin") ───
+
+    it('world talk: a stranger\'s typed line is logged under their pseudonym and bubbles over their ghost', async () => {
+        const restore = worldTalk(true);
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-stranger', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.session.onChat?.(talk('hello everyone', 0), 'w-stranger', 'world');
+            expect(ui.chat.entries().map(e => [e.peerId, e.name, e.kind, e.text])).toEqual([
+                ['w-stranger', 'Brave Lotad', 't', 'hello everyone'],
+            ]);
+            expect(ui.bubbles.map(b => [b.speakerId, b.text])).toEqual([['w-stranger', 'hello everyone']]);
+        } finally {
+            ui.release();
+            restore();
+        }
+    });
+
+    it('world talk: the Team Talk switch still stops a stranger\'s free text rendering', async () => {
+        const restore = worldTalk(true);
+        const ui = await setup();
+        try {
+            await ui.chat.setTeamTalkOn(false);
+            ui.session.enterWorld();
+            ui.session.worldPeers.set([{ peerId: 'w-stranger', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.session.onChat?.(talk('hello everyone', 0), 'w-stranger', 'world');
+            expect(ui.chat.entries()).toEqual([]);
+            expect(ui.bubbles).toEqual([]);
+        } finally {
+            ui.release();
+            restore();
+        }
+    });
+
+    it('world talk: typing in a world with no party goes on the wire, and survives a party change', async () => {
+        const restore = worldTalk(true);
+        const ui = await setup();
+        try {
+            ui.session.enterWorld();
+            expect(ui.chat.sendTeamTalk('hi all')).toBe(true);
+            expect(ui.session.sent.map(p => [p['k'], p['t']])).toEqual([['t', 'hi all']]);
+            expect(ui.bubbles.map(b => b.speakerId)).toEqual(['self']);
+
+            // Said where the world heard it, so a party change keeps it (§7a.4).
+            ui.session.join('QK7PW3');
+            TestBed.tick();
+            expect(ui.chat.entries().map(e => e.text)).toEqual(['hi all']);
+        } finally {
+            ui.release();
+            restore();
         }
     });
 

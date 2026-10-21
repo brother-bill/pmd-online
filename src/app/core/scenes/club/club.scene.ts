@@ -34,6 +34,10 @@ import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/spr
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { AppEvents } from '../../../shared/events';
+import { mountSceneChat } from '../../../shared/lib/chat/scene-chat-layer';
+import type { SceneChatBody, SceneChatLayer } from '../../../shared/lib/chat/scene-chat-layer';
+import type { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { DialogService } from '../../services/dialog/dialog.service';
 import { StorySayService } from '../../services/dialog/story-say.service';
@@ -481,6 +485,8 @@ export class ClubScene extends BaseScene {
 
     /** Peers on THIS dance floor (doc 26 §10.6; doc 50 §7.1) — see `syncPresence`. */
     private ghostLayer?: PeerGhostLayer;
+    /** Chat bubbles over the walker and every ghost on the floor (doc 23 §2). */
+    private chatLayer?: SceneChatLayer;
     /** Next wall-clock ms at which our own position goes on the wire. */
     private lastPresenceSync = 0;
     /** A ghost's source sprite, so its reflection dies with it. */
@@ -532,6 +538,20 @@ export class ClubScene extends BaseScene {
         this.buildTargets();
         this.buildSparks();
         void this.buildCast();
+        // Chat bubbles over everyone on the floor — the districts' one layer,
+        // mounted once a visit. A speaker's body is looked up per line, so a
+        // walker or ghost still loading simply has no bubble yet. This room
+        // is a painting at zoom 1 with bodies drawn at `CLUB_WALK.scale`, so
+        // the bubble's world sizes scale with them.
+        this.chatLayer = mountSceneChat({
+            scene: this,
+            body: key => this.chatBody(key),
+            textSizeWorldPx: 8 * CLUB_WALK.scale,
+            maxWidthPx: 110 * CLUB_WALK.scale,
+            reducedMotion: prefersReducedMotion(),
+            listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
+            isActive: () => this.scene.isActive(),
+        });
         void this.buildPlayer();
 
         // The FIRST thing on the wire, before the walker's own sheet has even
@@ -659,6 +679,8 @@ export class ClubScene extends BaseScene {
         // whatever scene we hand over to — every world scene broadcasts its
         // own `location` on the first frame, which is exactly the step this
         // room used to skip (see `announceArrival`).
+        this.chatLayer?.destroy();
+        this.chatLayer = undefined;
         this.ghostLayer?.reset();
         this.ghostLayer = undefined;
         this.ghostMirrorSources.clear();
@@ -1706,6 +1728,18 @@ export class ClubScene extends BaseScene {
             dir: this.player!.direction,
             mv: this.player!.isMoving ? 1 : 0,
         });
+    }
+
+    /** 'self' is the walker; anything else a ghost on this floor, or nobody. */
+    private chatBody(key: string): SceneChatBody | null {
+        if (key === 'self') return { sprite: this.player?.sprite, driver: this.player?.driver };
+        const body = this.ghostLayer?.body(key);
+        return body ? (body as unknown as SceneChatBody) : null;
+    }
+
+    /** The bubbles on screen — `__pmdTestApi.chatBubbleCount()` / `chatBubbles()`. */
+    get chatBubbles(): ChatBubbleManager | undefined {
+        return this.chatLayer?.bubbles;
     }
 
     /**

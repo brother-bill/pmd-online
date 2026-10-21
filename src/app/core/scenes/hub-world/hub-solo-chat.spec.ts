@@ -14,9 +14,10 @@ import { enNode } from '../../../../testing/en-pack';
  * geometry), `chat-bubbles.spec` (anchors). What none of them could see is the
  * two facts in between, and those are pinned here:
  *
- * 1. **The hub's wiring.** `HubWorldScene.installChatBubbles` is the one line
- *    that hands the bubble the CAMERA's zoom (the raster rule's whole input)
- *    and hangs it over the local walker. The scene is not constructible under
+ * 1. **The town maps' wiring.** `DistrictScene` mounts the shared
+ *    `SceneChatLayer` (scene-chat-layer.ts), which hands the bubble the
+ *    CAMERA's zoom (the raster rule's whole input) and hangs it over the
+ *    local walker. The scene is not constructible under
  *    jsdom, so this reads the source — the same way ui-scale.config.spec reads
  *    the stylesheets.
  * 2. **The copy the widget points at.** The widget spec asserts KEYS (its
@@ -29,38 +30,40 @@ import { enNode } from '../../../../testing/en-pack';
 const APP_ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
 const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 
-describe('the square hangs a solo line over your own Pokemon, crisply', () => {
-    const scene = read('src/app/core/scenes/hub-world/hub-world.scene.ts');
-    const start = scene.indexOf('private installChatBubbles(): void {');
-    const body = scene.slice(start, scene.indexOf('\n    }\n', start));
+describe('every town map hangs a line over its speaker, crisply', () => {
+    const layer = read('src/app/shared/lib/chat/scene-chat-layer.ts');
+    const district = read('src/app/core/scenes/district/district.scene.ts');
+    const hub = read('src/app/core/scenes/hub-world/hub-world.scene.ts');
 
-    it('finds the installer', () => {
-        expect(start).toBeGreaterThan(-1);
-        expect(body).toContain('new ChatBubbleManager');
+    it('mounts ONE chat layer from the base every town map shares', () => {
+        // The square, Guild Grounds, Landing, plot, home room, zones and café
+        // all extend DistrictScene; until 2026-10-21 only the square had a
+        // layer, so a line said anywhere else stayed in the log.
+        expect(district).toMatch(/this\.chatLayer = mountSceneChat\(\{/);
+        expect(district).toMatch(/listen: handler => this\.onBus\(AppEvents\.CHAT_BUBBLE, handler\)/);
+        expect(hub).not.toContain('new ChatBubbleManager');
     });
 
     it('rasterises at the camera zoom, not the descriptor zoom', () => {
         // The square runs at 4 and a district at 3; the dev zoom keys move
         // the camera and not the descriptor. A bubble rastered for a zoom the
         // camera is not at is exactly the blur worldTextRaster removes.
-        expect(body).toMatch(/zoom:\s*this\.cameras\.main\?\.zoom\b/);
-        expect(body).toMatch(/textSizeWorldPx:\s*8,/);
+        expect(layer).toMatch(/zoom:\s*scene\.cameras\?\.main\?\.zoom\b/);
+        expect(district).toMatch(/textSizeWorldPx:\s*8,/);
     });
 
     it("anchors 'self' to the walker, just over its drawn head", () => {
         // The shared anchor (bubble-anchor.spec.ts owns the geometry), not a
         // fixed pixel: a fixed 26 buried a tall species' head.
-        expect(body).toMatch(/key === 'self' \? this\.player\?\.sprite\b/);
-        expect(body).toMatch(/return sprite\?\.visible \? chatBubbleAnchor\(sprite\) : null;/);
-        expect(body).not.toMatch(/y: \w+(\.sprite)?\.y - \d+/);
+        expect(district).toMatch(/if \(key === 'self'\) return \{ sprite: this\.player\?\.sprite\b/);
+        expect(layer).toMatch(/return sprite \? chatBubbleAnchor\(sprite\) : null;/);
+        expect(layer).not.toMatch(/y: \w+(\.sprite)?\.y - \d+/);
     });
 
     it('shows a CHAT_BUBBLE and glues it to that anchor every frame', () => {
-        expect(body).toMatch(/this\.onBus\(AppEvents\.CHAT_BUBBLE,/);
-        expect(body).toMatch(/this\.chatBubbles\.show\(speakerId, text\)/);
-        expect(body).toMatch(
-            /this\.events\.on\('postupdate', \(\) => this\.chatBubbles\?\.updatePositions\(bubbleAnchor\)\)/,
-        );
+        expect(layer).toMatch(/this\.bubbles\.show\(speakerId, text\)/);
+        expect(layer).toMatch(/scene\.events\.on\('postupdate', follow\)/);
+        expect(layer).toMatch(/scene\.events\.off\('postupdate', follow\)/);
     });
 });
 

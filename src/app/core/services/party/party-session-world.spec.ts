@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
@@ -234,7 +235,14 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
     });
 
     describe('what reaches the world (§6)', () => {
-        it('never carries a party channel, and never Team Talk', async () => {
+        it.each([
+            [false, ['q']],
+            [true, ['t', 'q']],
+        ])('never carries a party channel — and Team Talk only with world talk on (%s)', async (on, kinds) => {
+            const flags = BALANCE as { worldTeamTalk: boolean };
+            const before = flags.worldTeamTalk;
+            flags.worldTeamTalk = on;
+            onTestFinished(() => void (flags.worldTeamTalk = before));
             const h = harness();
             await h.session.joinParty('ABCDEF');
             await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
@@ -253,7 +261,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             const actions = new Set(frames.filter(f => f['t'] === 'msg' || f['t'] === 'state').map(f => f['a']));
             for (const action of actions) expect(['presence', 'chat', 'emote', 'pInvite', 'pInviteRe']).toContain(action);
             const chats = frames.filter(f => f['a'] === 'chat').map(f => f['d'] as { k: string });
-            expect(chats.map(c => c.k)).toEqual(['q']);
+            expect(chats.map(c => c.k)).toEqual(kinds);
             expect(frames.filter(f => f['a'] === 'emote')).toEqual([{ t: 'msg', a: 'emote', d: { move: 'Tackle' } }]);
             // …while the party room still had every one of them.
             expect(h.party.sent.filter(s => s.name === 'chat')).toHaveLength(2);
@@ -321,7 +329,11 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
     });
 
     describe('what the world delivers', () => {
-        it('tags chat and emotes with the room they came by, and drops Team Talk from strangers', async () => {
+        it.each([false, true])('tags chat and emotes with the room they came by — Team Talk from strangers only with world talk on (%s)', async on => {
+            const flags = BALANCE as { worldTeamTalk: boolean };
+            const before = flags.worldTeamTalk;
+            flags.worldTeamTalk = on;
+            onTestFinished(() => void (flags.worldTeamTalk = before));
             const h = harness();
             await h.session.joinParty('ABCDEF');
             await h.enterWorld([{ id: 'w-eve', d: worldRecord('Calm Oddish #0007') }]);
@@ -334,8 +346,10 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             h.socket().frame({ t: 'msg', a: 'chat', d: { k: 't', p: '', t: 'hi', ts: 2, seq: 2 }, from: 'w-eve' });
             h.socket().frame({ t: 'msg', a: 'emote', d: { move: 'Growl' }, from: 'w-eve' });
             h.deliver('chat', quick, 'p-bob');
+            const talk = { k: 't', p: '', t: 'hi', ts: 2, seq: 2 };
             expect(chat.mock.calls).toEqual([
                 [quick, 'w-eve', 'world'],
+                ...(on ? [[talk, 'w-eve', 'world']] : []),
                 [quick, 'p-bob'],
             ]);
             expect(emote.mock.calls).toEqual([['Growl', 'w-eve', 'world']]);

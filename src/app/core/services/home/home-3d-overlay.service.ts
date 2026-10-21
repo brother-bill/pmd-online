@@ -120,6 +120,7 @@ export interface Home3dKeyedActorFrame extends Home3dActorFrame {
  *  - `prompt`: the walk-up prompt's text and the point it anchors to, or
  *    null whenever the 2D prompt is hidden.
  *  - `roomId`: the room as presence names it (`'tent'` for the tent).
+ *  - `chat`: the lines floating over the walker and the ghosts.
  */
 export interface Home3dRoomFrame {
     readonly roomId: string;
@@ -127,6 +128,18 @@ export interface Home3dRoomFrame {
     readonly ghosts: readonly Home3dKeyedActorFrame[];
     readonly residents: readonly Home3dKeyedActorFrame[];
     readonly prompt: { readonly text: string; readonly x: number; readonly y: number } | null;
+    /**
+     * The chat lines the 2D room is floating right now (doc 23 §2): who says
+     * it — 'self' for our walker, else a ghost's id — and what. The 3D view
+     * hangs each over that speaker; a speaker it does not draw is skipped.
+     */
+    readonly chat?: readonly Home3dChatLine[];
+}
+
+/** One chat line over a speaker in the room (`Home3dRoomFrame.chat`). */
+export interface Home3dChatLine {
+    readonly speaker: string;
+    readonly text: string;
 }
 
 /**

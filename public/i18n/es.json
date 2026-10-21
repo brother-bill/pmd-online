@@ -3967,7 +3967,7 @@
             "on": "Activado",
             "off": "Desactivado",
             "settingsTitle": "Chat",
-            "settingsHint": "Charla del equipo es el chat de texto libre. En un grupo llega a todos los de la sala; a solas, tus palabras siguen flotando sobre tu Pokémon y nada sale de este dispositivo. Nunca se guarda y no hay sistema de denuncias: silencia a quien quieras con un toque o desactívalo aquí.",
+            "settingsHint": "Charla del equipo es el chat de texto libre. En un grupo llega a todos los de la sala, y en Zosma a todos los que están donde tú; a solas, tus palabras siguen flotando sobre tu Pokémon y nada sale de este dispositivo. Nunca se guarda y no hay sistema de denuncias: silencia a quien quieras con un toque o desactívalo aquí.",
             "groups": {
                 "context": "Ahora mismo",
                 "navigation": "Movimiento",
@@ -3979,6 +3979,7 @@
                 "label": "Charla del equipo (texto libre)",
                 "placeholder": "Escribe a tu grupo…",
                 "placeholderSolo": "Di algo…",
+                "placeholderWorld": "Di algo a todos los de aquí…",
                 "send": "Enviar",
                 "offNotice": "La charla del equipo está desactivada: vuelve a activarla en Ajustes ▸ Chat."
             },
@@ -3992,6 +3993,10 @@
             "openNoParty": "Abrir el chat: estás hablando solo",
             "world": "El chat rápido llega a todos los que están aquí; la charla del equipo necesita un grupo.",
             "openWorld": "Abrir el chat: el chat rápido llega a todos los que están aquí",
+            "worldTalk": "Todos los que están aquí ven lo que dices. Toca una línea para silenciar a quien la envió.",
+            "emptyWorldTalk": "Aún no hay mensajes. Todos los que están aquí ven lo que dices.",
+            "emptyWorldPartyTalk": "Aún no hay mensajes. Todos los que están aquí y tu grupo ven lo que dices.",
+            "openWorldTalk": "Abrir el chat: todos los que están aquí ven lo que dices",
             "startParty": "Jugar juntos…",
             "move": {
                 "label": "Mover el panel de chat",

@@ -102,6 +102,9 @@ import type { ChatterHost } from './district-chatter';
 import { DistrictChatter, castWithinEarshot } from './district-chatter';
 import type { BubbleLike } from '../../../shared/lib/chat/chat-bubbles';
 import { AppEvents } from '../../../shared/events';
+import { mountSceneChat } from '../../../shared/lib/chat/scene-chat-layer';
+import type { SceneChatBody, SceneChatLayer } from '../../../shared/lib/chat/scene-chat-layer';
+import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
 import {
@@ -230,6 +233,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly storyState = inject(StoryStateService);
     protected readonly storyDirector = inject(StoryDirectorService);
     private readonly chatCapture = inject(ChatService);
+    /** Emote particles over a speaker (doc 23 §11.3); the manifest is game-wide. */
+    private readonly chatParticles = inject(ParticleLoaderService);
     protected readonly chatterService = inject(HubChatterService);
     protected readonly beamRenderer = inject(BeamRenderer);
     protected readonly run = inject(DungeonRunService);
@@ -355,6 +360,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * a subclass's constructor runs before this field would initialise.
      */
     private ghostLayer?: PeerGhostLayer;
+    /**
+     * Chat bubbles and emotes over everyone standing on this map — the walker
+     * and every ghost (doc 23 §2). One layer for every town map, the square
+     * included: until 2026-10-21 only the square mounted one, so a line said
+     * at home, north or south never left the log.
+     */
+    private chatLayer?: SceneChatLayer;
     private lastPresenceSync = 0;
     /** The save-level evolution prompt for the currently mounted walker. */
     private rosterIdentitySubscription?: Subscription;
@@ -741,6 +753,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     this.nearestTarget = null;
                 },
             });
+            this.mountChatLayer();
             // Presence: peers see us HERE, never as a ghost on another map.
             const syncPresence = () => this.syncPresence();
             this.events.on('update', syncPresence);
@@ -2083,6 +2096,43 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.ghostLayer?.destroyAll();
     }
 
+    // ─── chat bubbles (doc 23 §2, §11.3) ───
+
+    /** This map's chat layer, mounted per visit; torn down by its own shutdown hook. */
+    private mountChatLayer(): void {
+        this.chatLayer = mountSceneChat({
+            scene: this,
+            body: key => this.chatBody(key),
+            textSizeWorldPx: 8,
+            reducedMotion: prefersReducedMotion(),
+            portraits: this.portraits,
+            particles: this.chatParticles,
+            listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
+            isActive: () => this.scene.isActive(),
+        });
+    }
+
+    /**
+     * A speaker key's body on THIS map: 'self' is the walker, anything else a
+     * peer's ghost — so a peer's bubble can only ever hang over their own
+     * ghost (MP-1). The square overrides it for its interpolated ghosts.
+     */
+    protected chatBody(key: string): SceneChatBody | null {
+        if (key === 'self') return { sprite: this.player?.sprite, driver: this.player?.driver };
+        const body = this.ghostLayer?.body(key);
+        return body ? (body as unknown as SceneChatBody) : null;
+    }
+
+    /** The bubbles on screen — `__pmdTestApi.chatBubbleCount()` / `chatBubbles()`. */
+    get chatBubbles(): ChatBubbleManager | undefined {
+        return this.chatLayer?.bubbles;
+    }
+
+    /** The emote stage over this map's speakers, for a subclass's own emote hooks. */
+    protected get chatEmotes(): SceneChatLayer['emotes'] | undefined {
+        return this.chatLayer?.emotes;
+    }
+
     /**
      * Who this client sees standing on this map — `__pmdTestApi.worldGhosts()`.
      * The two-client harness's only way to ask a district what it renders;
@@ -2442,6 +2492,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.poiNpcs = [];
         this.swappableKeepers.clear();
         this.keeperSwapping = false;
+        // Bubbles must never leak across visits (doc 23 §2). The layer's own
+        // shutdown hook runs after this and finds nothing left.
+        this.chatLayer?.destroy();
+        this.chatLayer = undefined;
         this.ghostLayer?.reset();
         this.player?.destroy();
         this.obstacles?.destroy(true, true);

@@ -16,6 +16,12 @@ export const HOME_3D = {
      * as it is 16 px in the 2D room.
      */
     worldPerTexel: 0.5 / 16,
+    /**
+     * How high over an actor's feet a chat line hangs in walk mode (doc 23
+     * §2): about a standing Pokémon's head, 28 texels. The 2D room's bubble
+     * reads the drawn head; a billboard's is this, near enough.
+     */
+    chatHeadWorld: 28 * (0.5 / 16),
     /** The back wall's extrusion behind its face. */
     wallThickness: 0.12,
     /** The side walls: low, so a peek to either side never looks over a cliff. */

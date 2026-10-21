@@ -31,6 +31,15 @@ import { ChatWidgetComponent } from './chat-widget.component';
 // the box busy (2026-10-06), and 2.6 s the day before.
 import '../../dialog/party-dialog/party-dialog.component';
 
+/** Switch the world-talk flag (doc 50 §10.4 B) for one test — read at widget construction. */
+function worldTalk(on: boolean): void {
+    const flags = BALANCE as { worldTeamTalk: boolean };
+    const before = flags.worldTeamTalk;
+    flags.worldTeamTalk = on;
+    onTestFinished(() => void (flags.worldTeamTalk = before));
+}
+
+
 // ChatService lazy-imports the EventBus to float chat bubbles, and that
 // reaches `phaser` — slow under jsdom and needing a canvas. The shared
 // module mock is the repo's one answer (src/testing/phaser.mock).
@@ -463,7 +472,8 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.root.querySelector('.world-notice')).toBeNull();
     });
 
-    it('world, no party: no Team Talk field, and a line saying what does reach', async () => {
+    it('world talk off, no party: no Team Talk field, and a line saying what does reach', async () => {
+        worldTalk(false);
         const ui = await openIn('world');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorld');
         expect(ui.pill()?.getAttribute('title')).toContain('story.chat.world');
@@ -479,7 +489,8 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.startParty()).not.toBeNull();
     });
 
-    it('world, no party: Team Talk switched off still shows the world line, not the settings one', async () => {
+    it('world talk off, no party: Team Talk switched off still shows the world line, not the settings one', async () => {
+        worldTalk(false);
         const ui = await openIn('world');
         await ui.chat.setTeamTalkOn(false);
         ui.pill()?.click();
@@ -500,7 +511,8 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.startParty()).toBeNull();
     });
 
-    it('world and party: the field is back, and the empty log says who hears which', async () => {
+    it('world talk off, world and party: the field is back, and the empty log says who hears which', async () => {
+        worldTalk(false);
         const ui = await openIn('worldParty');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
         ui.pill()?.click();
@@ -510,6 +522,31 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         expect(ui.root.querySelector('.world-notice')).toBeNull();
         expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe(
             'story.chat.emptyWorldParty',
+        );
+    });
+
+    it('world talk, no party: the field is up and says everyone here reads it (owner 2026-10-21)', async () => {
+        worldTalk(true);
+        const ui = await openIn('world');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openWorldTalk');
+        expect(ui.pill()?.getAttribute('title')).toContain('story.chat.worldTalk');
+        ui.pill()?.click();
+        ui.detect();
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholderWorld');
+        expect(ui.input()?.getAttribute('aria-label')).toBe('story.chat.teamtalk.placeholderWorld');
+        expect(ui.root.querySelector('.world-notice')).toBeNull();
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe('story.chat.emptyWorldTalk');
+        expect(ui.startParty()).not.toBeNull();
+    });
+
+    it('world talk, world and party: the field reaches everyone here, and says so', async () => {
+        worldTalk(true);
+        const ui = await openIn('worldParty');
+        ui.pill()?.click();
+        ui.detect();
+        expect(ui.input()?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholderWorld');
+        expect(ui.root.querySelector('.empty')?.textContent?.trim()).toBe(
+            'story.chat.emptyWorldPartyTalk',
         );
     });
 });

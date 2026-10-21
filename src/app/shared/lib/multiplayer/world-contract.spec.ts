@@ -28,6 +28,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
 import { PRESENCE_LOCATIONS } from '../../config/scene-registry';
 import type { ChatKind } from '../chat/chat-protocol';
+import { worldChatKinds } from '../chat/chat-protocol';
 import type { WorldRoom } from './world-room';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
 
@@ -387,11 +388,14 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
         });
     });
 
-    describe('chat kinds (§10.4, decided 2026-09-29: A)', () => {
-        it('keeps free text out of phase 1', () => {
+    describe('chat kinds (§10.4; B, phase 2b, owner 2026-10-21)', () => {
+        it('the relay carries Quick Chat and emotes, and nothing the client would not send', () => {
+            // The relay's default went q,e → q,e,t with world talk (pmd-world,
+            // `WORLD_CHAT_KINDS`); either one is a world this client handles,
+            // because the client's own flag is the other half of the gate.
             const kinds: readonly string[] = WORLD_CHAT_KINDS_DEFAULT;
-            expect(kinds).not.toContain('t');
-            expect([...kinds].sort()).toEqual(['e', 'q']);
+            expect(kinds).toEqual(expect.arrayContaining(['q', 'e']));
+            expect(worldChatKinds()).toEqual(expect.arrayContaining([...kinds]));
         });
 
         it('names exactly the kinds the client’s chat protocol has', () => {

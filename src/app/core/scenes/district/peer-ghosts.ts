@@ -415,6 +415,15 @@ export class PeerGhostLayer {
         ghost.label.destroy();
     }
 
+    /**
+     * One peer's body and its driver, or undefined when they are not standing
+     * here — what the room's chat layer hangs their bubble over (doc 23 §2).
+     */
+    body(peerId: string): { sprite: GhostSprite; driver: PMDAnimationDriver } | undefined {
+        const ghost = this.ghosts.get(peerId);
+        return ghost ? { sprite: ghost.sprite, driver: ghost.driver } : undefined;
+    }
+
     /** Every body gone — a session that ended, or a room that is closing. */
     destroyAll(): void {
         for (const [peerId, ghost] of this.ghosts) this.destroyGhost(peerId, ghost);
