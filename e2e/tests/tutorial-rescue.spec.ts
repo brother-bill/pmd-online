@@ -192,24 +192,23 @@ test('at home the family thanks the team and pays the reward, then the Partner w
     await expect(dialog).toBeVisible();
     // The reunion (three lines) and the thanks to the team (four) come before
     // any of the five paid rewards.
-    for (let line = 0; line < 7; line++) {
-        expect(await rescueRecorded(page)).toBe(false);
-        await advanceReadyLine(page);
-    }
+    for (let line = 0; line < 7; line++) await advanceReadyLine(page);
     const handouts = [
         `${TUTORIAL_REWARD.money} Poké`, `${TUTORIAL_REWARD.rp} rank points`,
         ...TUTORIAL_REWARD.materials.map(material => `${getItemDef(material.itemId)!.name} x${material.qty}`),
     ];
     for (const reward of handouts) {
         await expect(dialog).toContainText(reward);
-        expect(await rescueRecorded(page)).toBe(false);
         await advanceReadyLine(page);
     }
-    // The goodbyes; the beat is recorded once the family has walked off.
-    for (let line = 0; line < 2; line++) {
-        expect(await rescueRecorded(page)).toBe(false);
-        await advanceReadyLine(page);
-    }
+    // The goodbyes; the beat is recorded once the family has walked off. It is
+    // read once, before the last line: nothing unsets it, so unset there is
+    // unset at every line before. Reading it before each of the fourteen
+    // lines was a save query a line, on a page already short of frames
+    // (build-sites run 39570418331 ran this test out of its 90s).
+    await advanceReadyLine(page);
+    expect(await rescueRecorded(page)).toBe(false);
+    await advanceReadyLine(page);
     await expect.poll(() => rescueRecorded(page)).toBe(true);
     const result = await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;

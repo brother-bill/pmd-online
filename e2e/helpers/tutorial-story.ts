@@ -2,6 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { nextFrame } from './walk';
 import { takeTurn } from './dungeon-turn';
 import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
+import { lineState, type LineOwner, type LineRead } from './story-line-state';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -14,6 +15,26 @@ import EN from '../../public/i18n/en.json';
 export const JOURNAL_TIP_TEXT = EN.story.act1.tutorial.tips.journal;
 
 /**
+ * How long one in-page wait for a story box runs before `advanceReadyLine`
+ * asks the caller's `settled` and the test's clock again. `settled` is a save
+ * read (`getStoryRecord`), so asking it every frame put an RxDB query on
+ * every frame of a cutscene walk.
+ */
+const BOX_WAIT_SLICE_MS = 1_000;
+
+/**
+ * How long a captured line may take to answer a press: the config's expect
+ * timeout, which bounded the `expect.poll` this replaced.
+ */
+const LINE_ANSWER_MS = 10_000;
+
+/** `ms`, or what the test has left before its report when that is less. */
+function boundedByBudget(ms: number): number {
+    const budget = waitBudget();
+    return budget === 0 ? ms : Math.min(ms, budget);
+}
+
+/**
  * Use the current Continue to finish its typewriter, then acknowledge that
  * same rendered line. Observe its replacement or the next typing generation.
  *
@@ -21,29 +42,38 @@ export const JOURNAL_TIP_TEXT = EN.story.act1.tutorial.tips.journal;
  * then wait for some later dialog's Continue, and Enter on a visible choice
  * picks its default reply. So the box, line and button are captured once, and
  * a choice, a retired box or a changed line returns without any input.
+ *
+ * Every wait here runs IN the page (`waitForFunction`, checked each frame)
+ * and returns on the first frame that answers. Until 2026-10-21 they were
+ * `expect.poll`s and a read-then-`nextFrame` loop: a CDP round trip a probe,
+ * and after a press the poll's 100/250/500/1000ms backoff, twice a line. A
+ * frame on a software-rendered runner is 166ms or more, so a probe that just
+ * missed its frame waited out the next backoff step. build-sites run
+ * 39570418331's two red tutorial tests, `tutorial-rescue`'s home test (19
+ * lines) and `tutorial-skip`'s floor-one skip, both ran out their 90s here.
  */
 export async function advanceReadyLine(page: Page, settled?: () => Promise<boolean>): Promise<void> {
     const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
     // The beach cutscene can close its story box while actors are staged. Wait
-    // on the rendered owner or scene transition, yielding a frame each time;
-    // the test's existing 90s case budget remains the outer bound. `settled`
-    // is the caller's "the scene is over": with no box left to come back,
-    // nothing else here would ever end the wait.
+    // on the rendered owner or scene transition; the test's existing 90s case
+    // budget remains the outer bound. `settled` is the caller's "the scene is
+    // over": with no box left to come back, nothing else here would ever end
+    // the wait.
     while (true) {
-        const state = await page.evaluate(previous => {
+        const next = await page.waitForFunction(previous => {
             if ((window as any).__pmdTestApi.currentScene() !== previous) return 'scene';
             const box = document.querySelector('app-story-text-dialog');
-            if (!box) return 'waiting';
+            if (!box) return false;
             if (box.querySelector('.choice-option')) return 'choice';
-            return box.querySelector('button.advance-hint') ? 'input' : 'waiting';
-        }, scene);
-        if (state === 'scene' || state === 'choice') return;
-        if (state === 'input') break;
+            return box.querySelector('button.advance-hint') ? 'input' : false;
+        }, scene, { timeout: boundedByBudget(BOX_WAIT_SLICE_MS) })
+            .then(found => found.jsonValue(), () => 'waiting' as const);
+        if (next === 'scene' || next === 'choice') return;
+        if (next === 'input') break;
         if (settled && await settled()) return;
         await throwIfOutOfTime(page, 'waiting for the next story line');
-        await nextFrame(page);
     }
-    const owner = await page.evaluateHandle(() => {
+    const owner = await page.evaluateHandle((): LineOwner => {
         const box = document.querySelector('app-story-text-dialog');
         const line = box?.querySelector('.story-line-sizer') ?? null;
         return { box, line, before: line?.getAttribute('data-text') ?? null,
@@ -51,17 +81,17 @@ export async function advanceReadyLine(page: Page, settled?: () => Promise<boole
     });
     const buttonHandle = await owner.getProperty('button');
     const button = buttonHandle.asElement();
-    // progressed: this Continue no longer owns this line (choice, new line,
-    // retired or idle box). ready: it owns it and the line finished typing.
-    const state = () => owner.evaluate(({ box, line, before, button: input }) => {
-        const progressed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
-            !line?.isConnected || box.querySelector('.story-line-sizer') !== line ||
-            line.getAttribute('data-text') !== before || !!box.querySelector('.choice-option') ||
-            !input?.isConnected || box.querySelector('button.advance-hint') !== input;
-        return { progressed, ready: !progressed && input!.classList.contains('ready'), before };
-    });
+    const state = () => page.evaluate(lineState, { owner, want: 'read' as const }) as Promise<LineRead>;
+    const answer = async (want: 'typed' | 'answered', what: string) => {
+        const met = await page.waitForFunction(lineState, { owner, want }, { timeout: boundedByBudget(LINE_ANSWER_MS) })
+            .then(() => true, () => false);
+        if (met) return;
+        await throwIfOutOfTime(page, what);
+        throw new Error(`${what}: ` + JSON.stringify(await floorReport(page), null, 1));
+    };
     try {
-        expect((await state()).before).not.toBeNull();
+        const first = await state();
+        expect(first.before).not.toBeNull();
         const pressOwned = async () => {
             try {
                 // An ElementHandle never retargets a later Continue.
@@ -73,26 +103,19 @@ export async function advanceReadyLine(page: Page, settled?: () => Promise<boole
                 throw error;
             }
         };
-        const first = await state();
         if (first.progressed) return;
+        let current = first;
         if (!first.ready) {
             // The product's first interaction completes the crawl. If typing
             // completed just before the key arrived, progression owns the result.
             await pressOwned();
-            await expect.poll(async () => {
-                const current = await state();
-                return current.progressed || current.ready;
-            }).toBe(true);
+            await answer('typed', 'the story line never finished typing after a press');
+            current = await state();
         }
-        if ((await state()).progressed) return;
-        expect((await state()).ready).toBe(true);
+        if (current.progressed) return;
+        expect(current.ready).toBe(true);
         await pressOwned();
-        await expect.poll(async () => {
-            const current = await state();
-            // Consecutive identical lines can reuse every DOM node and text;
-            // a ready line restarting its typewriter is a new generation too.
-            return current.progressed || !current.ready;
-        }).toBe(true);
+        await answer('answered', 'the story line was never acknowledged after a press');
     } finally {
         await buttonHandle.dispose();
         await owner.dispose();
@@ -131,6 +154,18 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
         // tip and the spec waited on a floor that never came).
         await throwIfOutOfTime(page, 'reading the floor\'s story');
         await nextFrame(page);
+        // The same condition, waited for in the page first so it returns on the
+        // frame that meets it, not on `expect.poll`'s next backoff step (100,
+        // 250, 500, 1000ms), once a turn for every walk that reads through
+        // here. A box counts once it exists; the poll below still asks for it
+        // VISIBLE, and passes on its first probe when it already is.
+        await page.waitForFunction(() => {
+            if (document.querySelector('app-story-text-dialog')) return true;
+            const api = (window as any).__pmdTestApi;
+            const player = api.shopCheckoutDiagnostics()?.scene?.player;
+            return !!player && !player.uiCaptured && api.playerPromptOpen() &&
+                api.dungeonState().phase === 'player';
+        }, undefined, { timeout: boundedByBudget(LINE_ANSWER_MS) }).catch(() => undefined);
         await expect.poll(async () => {
             if (await box.isVisible()) return true;
             return page.evaluate(() => {
