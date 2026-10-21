@@ -1299,21 +1299,33 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * out, the sleeping pond), declared per row rather than branched on here.
      */
     protected async createStations(): Promise<void> {
-        const currentVisit = this.lightingVisit.current();
-        for (const station of this.districtStations()) {
-            await this.createStation(station);
-            if (!currentVisit() || !this.scene.isActive()) return;
-        }
+        // Every counter is staged AT ONCE, not one after another. Each one is
+        // a CDN sprite sheet (a keeper, a sitter, or both), and the map sits
+        // at camera alpha 0 — no chat layer, no presence, no `[E]` — until
+        // the last of them settles. Awaited in a row, the Guild Grounds'
+        // twelve sheets (nine keepers, three sitters) cost their SUM: 6–8s
+        // on CI's 2-core runner between walker control and joining the room
+        // (run 39651760110). Together they cost the slowest one.
+        //
+        // Nothing here depends on its neighbour: `createStation` runs its
+        // synchronous half (point, decoration) in row order before its first
+        // await, every sprite sorts by its own feet (W8) rather than by when
+        // it arrived, and a keeper's or a sitter's failure is already caught
+        // inside — so one sheet that never comes cannot hold the rest. A
+        // station that THROWS (a decoration bug, not a sprite) still fails
+        // the visit, as it did, but only after its neighbours have settled.
+        const staged = await Promise.allSettled(this.districtStations().map(station => this.createStation(station)));
+        const failed = staged.find(result => result.status === 'rejected');
+        if (failed) throw failed.reason;
     }
 
     /**
-     * Stage ONE counter. Factored out of the loop above for the square's
+     * Stage ONE counter. Factored out of `createStations` for the square's
      * daily visitor (doc 20 §8), which cannot exist until the day has
      * resolved — it arrives a network round-trip after the map is built and
      * has to be staged exactly the way every other station was.
      */
     protected async createStation(station: DistrictStationDef): Promise<void> {
-        const currentVisit = this.lightingVisit.current();
         const point = this.stationPoint(station);
         // Runtime-added stations (the visitor) were never anchored, so record
         // the point here — `__pmdTestApi.districtStations()` reads this map,
@@ -1326,12 +1338,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // A shut gate that renders `hidden` draws no cast at all — the
         // keeper the square's closed dojo never had, and a sitter with it.
         const castHidden = forgotten && (station.forgottenAs ?? 'hidden') === 'hidden';
-        if (!castHidden) {
-            await this.createStationSitter(station, point);
-            if (!currentVisit() || !this.scene.isActive()) return;
-        }
+        if (castHidden) return;
+        // The sitter and the keeper are two separate sheets with nothing in
+        // common but the row: fetched together, like the rows themselves.
+        await Promise.all([
+            this.createStationSitter(station, point),
+            this.createStationKeeper(station, point, forgotten),
+        ]);
+    }
 
-        if (!station.npcId || castHidden) return;
+    /** The counter's keeper, if the row names one — silent on failure. */
+    private async createStationKeeper(station: DistrictStationDef, point: MapPoint, forgotten: boolean): Promise<void> {
+        if (!station.npcId) return;
+        const currentVisit = this.lightingVisit.current();
         try {
             // Counter NPCs only idle — one atlas group, not the ~35 a full
             // variant load would fetch and not the Walk they never play.
