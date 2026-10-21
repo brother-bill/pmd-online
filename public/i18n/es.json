@@ -5377,7 +5377,29 @@
                 "drinkPoured": "¡Salud! El {{item}} va a tu mochila.",
                 "drinkBroke": "No te llega el Poké para eso.",
                 "drinkNoRoom": "Tu mochila está demasiado llena.",
-                "leaveHint": "Ve a la puerta para salir · [Esc]"
+                "leaveHint": "Ve a la puerta para salir · [Esc]",
+                "psyduck": {
+                    "1": "Hacerse el cerdo para comerse al tigre. ...¿Psy? ¿Quién de los dos es el cerdo?",
+                    "2": "¡Tienes ojos y no ves el monte Tai! ...¿El monte Tai es ese altavoz enorme?",
+                    "3": "¡Buscas la muerte! ...Perdón. Shuckle dice que debo decir «disculpa».",
+                    "4": "Este discípulo ha sido grosero. ...El discípulo soy yo. Me duele la cabeza.",
+                    "5": "La voluntad del cielo no se puede desafiar... me duele la cabeza.",
+                    "6": "Una rana en el fondo del pozo solo ve un círculo de cielo. Yo solo veo el fondo de mi vaso.",
+                    "7": "Diez mil años son demasiado; ¡aprovecha el día! ...Después de esta bebida.",
+                    "8": "Un viaje de mil li empieza con un solo paso. Di uno. Luego me senté.",
+                    "9": "Más allá del cielo hay más cielos. Más allá de la pista hay... la barra.",
+                    "10": "Mi qi está desordenado. Los graves suenan muy fuerte.",
+                    "11": "Tres mil Daos, y sigo atascado en el primero: ¿a qué vine aquí?",
+                    "12": "La venganza de un caballero no llega tarde ni en diez años. ...¿Por qué estaba enfadado?",
+                    "13": "Devuelve la bondad cien veces. Shuckle me dio una pajita. Le debo cien pajitas.",
+                    "14": "El débil es carne y el fuerte come. Yo pedí el zumo.",
+                    "15": "¡Entraré en cultivo aislado durante cien años! ...O hasta la próxima canción.",
+                    "16": "Mi dantian rebosa de poder. O de zumo.",
+                    "17": "¿Sabes quién es mi maestro? ...Yo tampoco. Psy-yi-yi.",
+                    "18": "¡Un avance al siguiente reino! ...No. Era un hipo.",
+                    "19": "El cielo envidia el talento. Por eso siempre me duele la cabeza.",
+                    "20": "¡Traed el tesoro celestial! ...Oh. Es una chapa."
+                }
             },
             "party": {
                 "title": "Pista de baile",

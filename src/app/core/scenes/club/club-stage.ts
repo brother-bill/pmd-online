@@ -275,6 +275,20 @@ export interface StoolSpot {
 }
 
 /**
+ * Which of `count` lines the Dream Bar's Psyduck says next: any but the one he
+ * said last (`previous`, or -1 for none yet), from a `roll` in [0, 1). Pure,
+ * so the no-repeat rule is a table test rather than a coin flip.
+ */
+export function pickBarflyLine(count: number, previous: number, roll: number): number {
+    if (count <= 0) return -1;
+    if (count === 1) return 0;
+    const r = Math.min(Math.max(roll, 0), 1 - Number.EPSILON);
+    const hasPrevious = previous >= 0 && previous < count;
+    const index = Math.floor(r * (hasPrevious ? count - 1 : count));
+    return hasPrevious && index >= previous ? index + 1 : index;
+}
+
+/**
  * Stools along the front of the counter, left to right.
  *
  * Clamped INTO the counter rather than allowed to march past its right edge:

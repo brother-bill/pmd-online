@@ -47,7 +47,7 @@ describe('Guild Grounds authored lighting', () => {
         bounds(RESTAURANT_FACADE_LIGHTING.windows, RESTAURANT_FACADE_TEXTURE.width, RESTAURANT_FACADE_TEXTURE.height);
         expect(RESTAURANT_FACADE_LIGHTING.pool.x).toBe(0);
         expect(CLUB_MARQUEE_LIGHTING.baseY).toBe(0);
-        expect(CLUB_MARQUEE_LIGHTING.heads.map(p => p.x)).toEqual([-26, 0, 26]);
+        expect(CLUB_MARQUEE_LIGHTING.heads.map(p => p.x)).toEqual([-9, 0, 9]);
         // The static pools are the painting's own doors (tree house, Voltorb's
         // dome, Kecleon's stall); the club and the café light themselves.
         expect(GUILD_GROUNDS_LIGHTING.pools).toHaveLength(3);

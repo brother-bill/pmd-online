@@ -6,7 +6,9 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { Scenes } from '../../../shared/enums/scenes';
 import {
     CLUB_BAR,
+    CLUB_BARFLY_TALK,
     CLUB_CAST,
+    CLUB_CONTROLS_CARD,
     CLUB_DANCER_ANIMATIONS,
     CLUB_FLOOR,
     CLUB_PLAYER_ANIMATIONS,
@@ -23,6 +25,8 @@ import { CLUB_BGM } from '../../../shared/config/music-registry';
 import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
+import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
+import { canvasTextScaleOf, cssPxPerGamePx, screenTextSize } from '../../../shared/lib/canvas-text/screen-text-size';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { hasLiveTextureFrame } from '../../../shared/lib/dungeon/dungeon-player/animation-lifetime';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
@@ -32,6 +36,8 @@ import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { DialogService } from '../../services/dialog/dialog.service';
+import { StorySayService } from '../../services/dialog/story-say.service';
+import { StoryStateService } from '../../services/story/story-state.service';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { MusicService } from '../../services/music/music.service';
 import { RhythmService } from '../../services/rhythm/rhythm.service';
@@ -60,6 +66,7 @@ import {
     dancerSpots,
     floorRingStep,
     floorTileColour,
+    pickBarflyLine,
     floorTiles,
     sortClubActor,
     spotlightAngleDeg,
@@ -189,7 +196,7 @@ const DOOR = { x: 210, y: 1000, halfWidth: 110 } as const;
  * so that positioning the label allocates nothing, sixty times a second.
  */
 interface ClubTarget extends MapPoint {
-    id: 'dance' | 'bar' | 'leave';
+    id: 'dance' | 'bar' | 'barfly' | 'leave';
     labelX: number;
     labelY: number;
     /** i18n key for the prompt's label, WITHOUT the `[E]`. */
@@ -389,6 +396,8 @@ export class ClubScene extends BaseScene {
     private readonly rhythm = inject(RhythmService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
+    private readonly storySay = inject(StorySayService);
+    private readonly storyState = inject(StoryStateService);
     private readonly save = inject(SaveService);
     private readonly appearance = inject(AppearanceService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -445,8 +454,11 @@ export class ClubScene extends BaseScene {
     private targets: ClubTarget[] = [];
     private nearestTarget: ClubTarget | null = null;
     private interactPrompt: Phaser.GameObjects.Text | null = null;
-    private hint: Phaser.GameObjects.Text | null = null;
-    private leaveHint: Phaser.GameObjects.Text | null = null;
+    /** The controls card at the foot of the room: its text, its backing, and what they were drawn for. */
+    private controlsText: Phaser.GameObjects.Text | null = null;
+    private controlsPanel: Phaser.GameObjects.Graphics | null = null;
+    private controlsSizeWorldPx = 0;
+    private controlsShown = '';
     /** Transient line under the bar ("Cheers!", "You are short…"). */
     private notice: Phaser.GameObjects.Text | null = null;
     private noticeTimer: Phaser.Time.TimerEvent | null = null;
@@ -457,13 +469,15 @@ export class ClubScene extends BaseScene {
     /** Hold-to-zoom: the key, and where the camera has got to. */
     private zoomKey: Phaser.Input.Keyboard.Key | null = null;
     private cameraZoom = 1;
-    private zoomHint: Phaser.GameObjects.Text | null = null;
     /** Last rhythm phase seen, so the scene reacts to transitions only. */
     private lastPhase = 'idle';
     /** Next wall-clock ms at which the dance animations get re-kicked. */
     private nextDanceRefresh = 0;
     /** One bar purchase at a time — the dialog is awaited, the pad is not. */
     private ordering = false;
+    /** The Dream Bar Psyduck: talking now, and the line he said last (-1: none yet). */
+    private barflyTalking = false;
+    private barflyLastLine = -1;
 
     /** Peers on THIS dance floor (doc 26 §10.6; doc 50 §7.1) — see `syncPresence`. */
     private ghostLayer?: PeerGhostLayer;
@@ -661,9 +675,13 @@ export class ClubScene extends BaseScene {
         this.targets = [];
         this.nearestTarget = null;
         this.interactPrompt = null;
-        this.hint = null;
-        this.leaveHint = null;
-        this.zoomHint = null;
+        this.controlsText = null;
+        this.controlsPanel = null;
+        this.controlsSizeWorldPx = 0;
+        this.controlsShown = '';
+        // `barflyLastLine` is NOT reset: he remembers his last saying across
+        // visits, so leaving and coming straight back never repeats it.
+        this.barflyTalking = false;
         this.notice = null;
         this.zoomKey = null;
         this.cameraZoom = 1;
@@ -1829,7 +1847,6 @@ export class ClubScene extends BaseScene {
      * - `leave` sits on the doorway at the front-left.
      */
     private buildTargets(): void {
-        const { width } = this.scale;
         this.targets = [
             {
                 id: 'dance',
@@ -1852,6 +1869,7 @@ export class ClubScene extends BaseScene {
                 params: { item: this.drinkName(), price: CLUB_BAR.price },
                 act: () => this.orderDrink(),
             },
+            ...this.barflyTarget(),
             {
                 id: 'leave',
                 x: DOOR.x,
@@ -1882,42 +1900,10 @@ export class ClubScene extends BaseScene {
             // target" (`sceneObjectKeys` matches on it).
             .setName('club-prompt');
 
-        // Three lines, primary verb first: walk, then zoom, then leave.
-        this.hint = addWorldText(
-            this,
-            1,
-            width / 2,
-            970,
-            this.trans.instant('story.rhythm.club.floorHint'),
-            18,
-            { color: '#cfc8ff', align: 'center' },
-        )
-            .setOrigin(0.5)
-            .setDepth(DEPTH.text);
-
-        this.leaveHint = addWorldText(
-            this,
-            1,
-            width / 2,
-            1042,
-            this.trans.instant('story.rhythm.club.leaveHint'),
-            18,
-            { color: '#8f86c8', align: 'center' },
-        )
-            .setOrigin(0.5)
-            .setDepth(DEPTH.text);
-
-        // Only when the feature exists: under the reduced-motion opt-out the
-        // zoom is off, and a hint for a key that does nothing is worse than
-        // no hint (WCAG 3.2.4 — consistent identification).
-        if (!this.reducedMotion) {
-            this.zoomHint = addWorldText(this, 1, width / 2, 1006, '', 18, {
-                color: '#8f86c8',
-                align: 'center',
-            })
-                .setOrigin(0.5)
-                .setDepth(DEPTH.text);
-        }
+        // The controls card: walk, then zoom, then leave. Built (and rebuilt
+        // when the screen or the text size changes) by `updateControlsCard`.
+        this.controlsPanel = this.add.graphics().setDepth(DEPTH.text - 0.01);
+        this.updateControlsCard(false);
 
         this.notice = addWorldText(this, 1, CLUB_BAR.x + CLUB_BAR.width / 2, CLUB_BAR.y - 382, '', 20, {
             color: '#ffd76a',
@@ -1928,6 +1914,82 @@ export class ClubScene extends BaseScene {
             .setVisible(false);
 
         this.updatePrompts();
+    }
+
+    /**
+     * The controls card (`CLUB_CONTROLS_CARD`): three lines on a dark
+     * backing at the foot of the room, at a size this screen can read.
+     *
+     * Called every frame, and cheap when nothing moved: the size is one
+     * `screenTextSize` sum, the text one string join, and the label is only
+     * rebuilt when the size changes (a resize, a phone turned, the player's
+     * text-size setting) and only re-set when the text does (a pad picked up
+     * swaps `[Z]` for the trigger's glyph).
+     */
+    private updateControlsCard(hidden: boolean): void {
+        const panel = this.controlsPanel;
+        if (!panel) return;
+        const card = CLUB_CONTROLS_CARD;
+        const game = this.game as unknown;
+        const size = screenTextSize({
+            requestedWorldPx: card.sizeWorldPx,
+            cssPxPerWorldPx: cssPxPerGamePx(game),
+            textScale: canvasTextScaleOf(game),
+            minCssPx: card.minCssPx,
+            devicePxPerWorldPx: renderScaleOf(game).x,
+        }).sizeWorldPx;
+        const lines = [this.trans.instant('story.rhythm.club.floorHint')];
+        // Only when the feature exists: under the reduced-motion opt-out the
+        // zoom is off, and a hint for a key that does nothing is worse than
+        // no hint (WCAG 3.2.4 — consistent identification).
+        if (!this.reducedMotion) {
+            lines.push(this.inputDevice.prompt(
+                this.trans.instant('story.rhythm.club.zoomHint'),
+                ['Z'],
+                [LibGamepadButton.RT],
+            ));
+        }
+        lines.push(this.trans.instant('story.rhythm.club.leaveHint'));
+        const text = lines.join('\n');
+
+        let label = this.controlsText;
+        const rebuilt = !label || Math.abs(size - this.controlsSizeWorldPx) > 1e-6;
+        if (rebuilt) {
+            label?.destroy();
+            label = addWorldText(this, 1, 0, 0, text, size, {
+                color: card.textColour,
+                align: 'center',
+                // In the raster's 16px grid, like every world label's font size.
+                lineSpacing: Math.round(16 * card.lineSpacing),
+            })
+                .setOrigin(0.5, 1)
+                .setDepth(DEPTH.text)
+                .setName('club-controls');
+            this.controlsText = label;
+            this.controlsSizeWorldPx = size;
+        } else if (text !== this.controlsShown) {
+            label!.setText(text);
+        }
+        label!.setVisible(!hidden);
+        panel.setVisible(!hidden);
+        if (!rebuilt && text === this.controlsShown) return;
+        this.controlsShown = text;
+
+        // Lay the card on the room's bottom edge, centred, and draw its
+        // backing to the text's own size.
+        const { width, height } = this.scale;
+        const padX = card.padX + size * 0.4;
+        const padY = card.padY + size * 0.2;
+        const w = Math.ceil(label!.displayWidth + padX * 2);
+        const h = Math.ceil(label!.displayHeight + padY * 2);
+        const x = Math.round(width / 2 - w / 2);
+        const y = Math.round(height - card.bottomGap - h);
+        label!.setPosition(width / 2, y + h - padY);
+        panel.clear()
+            .fillStyle(card.panelColour, card.panelAlpha)
+            .fillRoundedRect(x, y, w, h, 8)
+            .lineStyle(2, card.borderColour, 0.9)
+            .strokeRoundedRect(x, y, w, h, 8);
     }
 
     /**
@@ -1945,21 +2007,9 @@ export class ClubScene extends BaseScene {
         const prompt = this.interactPrompt;
         if (!prompt) return;
         const active = this.rhythm.active();
-        this.hint?.setVisible(!active);
-        this.leaveHint?.setVisible(!active);
-        // The zoom is suppressed while the highway is up, so its hint goes
-        // with it rather than advertising a key that is being ignored.
-        if (this.zoomHint) {
-            this.zoomHint
-                .setText(
-                    this.inputDevice.prompt(
-                        this.trans.instant('story.rhythm.club.zoomHint'),
-                        ['Z'],
-                        [LibGamepadButton.RT],
-                    ),
-                )
-                .setVisible(!active);
-        }
+        // The card goes while the highway is up: its zoom line advertises a
+        // key that is ignored then, and the floor is the highway's.
+        this.updateControlsCard(active);
         if (active) this.notice?.setVisible(false);
 
         const sprite = this.player?.sprite;
@@ -2069,6 +2119,48 @@ export class ClubScene extends BaseScene {
             this.pourVfx();
         } finally {
             this.ordering = false;
+        }
+    }
+
+    /**
+     * The Dream Bar's talking barfly (`CLUB_BARFLY_TALK`): a walk-up target in
+     * front of his stool, named like every townsfolk ("Talk to Psyduck").
+     */
+    private barflyTarget(): ClubTarget[] {
+        const member = CLUB_CAST.barflies[CLUB_BARFLY_TALK.seat];
+        const seat = stoolSpots(CLUB_BAR, CLUB_BAR.stools, CLUB_BAR.stoolStepPx, CLUB_BAR.stoolInsetPx)[CLUB_BARFLY_TALK.seat];
+        if (!member || !seat) return [];
+        return [{
+            id: 'barfly',
+            // In front of the stool: as close as the floor lets a body stand.
+            x: seat.x,
+            y: seat.y + 40,
+            labelX: seat.x,
+            labelY: seat.y - 96,
+            key: 'story.town.talkTo',
+            params: { name: this.storyState.speciesName(member.name) },
+            act: () => this.talkToBarfly(),
+        }];
+    }
+
+    /** One saying, with his own face, never the one he said last. */
+    private async talkToBarfly(): Promise<void> {
+        const member = CLUB_CAST.barflies[CLUB_BARFLY_TALK.seat];
+        if (this.barflyTalking || !member) return;
+        const lines = CLUB_BARFLY_TALK.lines;
+        const index = pickBarflyLine(lines.length, this.barflyLastLine, Math.random());
+        const key = lines[index];
+        if (!key) return;
+        this.barflyLastLine = index;
+        this.barflyTalking = true;
+        try {
+            await this.storySay.say([{
+                text: this.trans.instant(key),
+                speaker: { dexNo: Number(member.dexNo), name: this.storyState.speciesName(member.name),
+                    emotion: CLUB_BARFLY_TALK.emotion },
+            }], { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' });
+        } finally {
+            this.barflyTalking = false;
         }
     }
 

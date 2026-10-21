@@ -172,7 +172,7 @@ export function gradeKey(grade: RhythmGrade): string {
  */
 export const DEFAULT_CHART_ID = 'stadium-rave';
 
-/** One body on the club's floor. Species may repeat — see `CLUB_CAST`. */
+/** One body on the club's floor. No species appears twice — see `CLUB_CAST`. */
 export interface ClubCastMember {
     dexNo: string;
     name: string;
@@ -192,15 +192,18 @@ export interface ClubCastMember {
  * The chain degrades on its own (`resolveEmoteAnimation`), so a species whose
  * sheet lacks `Dance` still moves — it spins instead.
  *
- * ## Why the same species appears twice
+ * ## Every body is a different species
  *
- * The owner asked for "more Pokémon" (playtest 2026-09-20) and the honest
- * cost of a body on the floor is a SPRITE SHEET, not a draw call.
- * `PokemonLoaderService.loadPokemon` memoizes per species+animation-set, so a
- * second Plusle is a second `PMDAnimationDriver` over the manager the first
- * one already loaded: free bytes, free requests, one more dancer. Fourteen
- * bodies here cost ten sheets, and dropping `Walk` from the animation set
- * (nobody walks in this room) pays for most of the three new species.
+ * The floor once repeated Plusle, Minun and Pikachu (a second body on an
+ * already-loaded sheet is free: `PokemonLoaderService.loadPokemon` memoizes
+ * per species+animation-set), and Skitty both danced and sat at the bar. The
+ * owner's verdict on 2026-10-21 was "too many duplicate sprites in the
+ * stadium dance floor", so every body in the room is now its own species.
+ * The three that replaced the repeats were picked for the floor: Buneary's
+ * sheet carries a real `Dance`, and Smoochum and Hitmontop a `Twirl`. That
+ * is three more sheets on the narrow dancer set (no `Walk`), and the second
+ * barfly is Delcatty, whose sheet has `Sit`. `club-stage.spec.ts` holds the
+ * no-repeat rule.
  */
 export const CLUB_CAST: {
     star: ClubCastMember;
@@ -226,17 +229,58 @@ export const CLUB_CAST: {
         { dexNo: '0175', name: 'Togepi' },
         { dexNo: '0039', name: 'Jigglypuff' },
         { dexNo: '0192', name: 'Sunflora' },
-        // Repeats: a second body on an already-loaded sheet. See above.
-        { dexNo: '0311', name: 'Plusle' },
-        { dexNo: '0312', name: 'Minun' },
-        { dexNo: '0025', name: 'Pikachu' },
+        { dexNo: '0427', name: 'Buneary' },
+        { dexNo: '0238', name: 'Smoochum' },
+        { dexNo: '0237', name: 'Hitmontop' },
     ],
-    /** On the stools, facing the bar. Sit, not dance. */
+    /**
+     * On the stools, facing the bar. Sit, not dance. The Psyduck is the one
+     * at the Dream Bar who talks (`CLUB_BARFLY_TALK`).
+     */
     barflies: [
         { dexNo: '0054', name: 'Psyduck' },
-        { dexNo: '0300', name: 'Skitty' },
+        { dexNo: '0301', name: 'Delcatty' },
     ],
 };
+
+/**
+ * The Psyduck on the first stool at the Dream Bar, and what he says.
+ *
+ * Owner 2026-10-21: "the psyduck by the dream bar, is the perfect candidate
+ * for cultivation quotes" — the xianxia-novel sayings ("Playing the pig to
+ * eat the tiger", "Those with eyes but cannot see Mount Tai"), each with a
+ * dazed Psyduck's own ending. One line per talk, never the one he said last
+ * (`pickBarflyLine`). The square's cultivator Psyduck (`square-pois.ts`)
+ * keeps his own, original aphorisms; these are the genre's stock phrases.
+ */
+export const CLUB_BARFLY_TALK = {
+    /** Which barfly talks: an index into `CLUB_CAST.barflies`. */
+    seat: 0,
+    /** His portrait: CDN 0054 carries `Dizzy`, which is the whole character. */
+    emotion: 'Dizzy',
+    lines: [
+        'story.rhythm.club.psyduck.1',
+        'story.rhythm.club.psyduck.2',
+        'story.rhythm.club.psyduck.3',
+        'story.rhythm.club.psyduck.4',
+        'story.rhythm.club.psyduck.5',
+        'story.rhythm.club.psyduck.6',
+        'story.rhythm.club.psyduck.7',
+        'story.rhythm.club.psyduck.8',
+        'story.rhythm.club.psyduck.9',
+        'story.rhythm.club.psyduck.10',
+        'story.rhythm.club.psyduck.11',
+        'story.rhythm.club.psyduck.12',
+        'story.rhythm.club.psyduck.13',
+        'story.rhythm.club.psyduck.14',
+        'story.rhythm.club.psyduck.15',
+        'story.rhythm.club.psyduck.16',
+        'story.rhythm.club.psyduck.17',
+        'story.rhythm.club.psyduck.18',
+        'story.rhythm.club.psyduck.19',
+        'story.rhythm.club.psyduck.20',
+    ] as readonly string[],
+} as const;
 
 /**
  * Animations the club loads per dancer — the `dance` emote chain plus idle.
@@ -480,6 +524,42 @@ export const CLUB_ZOOM = {
     rateHz: 14,
     /** Closer than this to the target and it simply lands — no crawl. */
     epsilon: 0.002,
+} as const;
+
+/**
+ * The controls card at the foot of the room: walk, zoom, leave.
+ *
+ * It was three bare lines at 18 world px, which a 1280-wide window drew at
+ * ~12 CSS px and a landscape phone at ~8 (owner 2026-10-21: "The info help
+ * button text in the stadium is way too small. hard to see those controls").
+ * It is one card now, on a dark backing so it reads over the lit floor, sized
+ * by `screenTextSize` like the speech bubbles: `sizeWorldPx` where the screen
+ * shows that big enough, raised to `minCssPx` where it does not, and both
+ * multiplied by the player's Settings → Interface text size.
+ *
+ * Text is rastered in 16-device-px steps (`worldTextRaster`), so on screen
+ * the card comes out in coarse steps, never in between. 48 world px is
+ * chosen for where it lands, measured on screen: the large step in a
+ * 1280-wide window (requests of 28, 32 and 36 all came out at the small one,
+ * no bigger than the old lines), and
+ * 16 CSS px on a landscape phone, where the stage is FIT into ~390 CSS px of
+ * height. `minCssPx` keeps the phone at that step: a floor over 16 jumps to
+ * 32, which buried a third of the dance floor and the touch [!] button under
+ * the card (checked on 844×390).
+ */
+export const CLUB_CONTROLS_CARD = {
+    sizeWorldPx: 48,
+    minCssPx: 14,
+    /** Room left under the card, world px. */
+    bottomGap: 10,
+    padX: 16,
+    padY: 8,
+    /** Extra space between lines, as a share of the text size. */
+    lineSpacing: 0.35,
+    textColour: '#e4ddff',
+    panelColour: 0x0b0620,
+    panelAlpha: 0.82,
+    borderColour: 0x6a58c0,
 } as const;
 
 /**

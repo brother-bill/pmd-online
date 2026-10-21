@@ -267,8 +267,11 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // hand-checked at the time: "the lane north from the road at this x is
         // clear, so walking up to the club is a straight line rather than a
         // detour around the mission board's invisible collider". `N` is that
-        // sentence, and it is now checked by the thing that files it.
-        stadium: ['N', 'S'],
+        // sentence, and it is now checked by the thing that files it. The
+        // 2026-10-21 move to x=106 (the lawn's middle, under the new hall)
+        // gave up the straight walk-in from the south gate, which now ends in
+        // the south tree line; that arrival comes round along the road.
+        stadium: ['N'],
         // Spinda's Café (doc 45 §5.1): a straight walk DOWN from the north
         // gate. From the south gate and the west gate the walk-in ends in the
         // picnic ground's stump table and the guildhall's east side, so those

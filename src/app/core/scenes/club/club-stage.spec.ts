@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import STADIUM_RAVE from '../../../../../public/beatmaps/stadium-rave.json';
+import EN from '../../../../../public/i18n/en.json';
+import ES from '../../../../../public/i18n/es.json';
+import JA from '../../../../../public/i18n/ja.json';
 import {
     CLUB_BAR,
+    CLUB_BARFLY_TALK,
     CLUB_CAST,
+    CLUB_CONTROLS_CARD,
     CLUB_DANCER_ANIMATIONS,
     CLUB_FLOOR,
     CLUB_PULSE,
@@ -24,6 +29,7 @@ import {
     WALKER_FEET_DY,
 } from '../district/district-plumbing';
 import {
+    pickBarflyLine,
     approachZoom,
     beatPulse,
     clubFeetY,
@@ -380,7 +386,7 @@ describe('stoolSpots', () => {
 });
 
 describe('the club cast', () => {
-    it('fills the room without paying for a sheet per body', () => {
+    it('fills the room with no species twice (owner 2026-10-21: "too many duplicate sprites")', () => {
         const bodies = [
             CLUB_CAST.star,
             CLUB_CAST.dj,
@@ -389,9 +395,9 @@ describe('the club cast', () => {
             ...CLUB_CAST.barflies,
         ];
         expect(bodies.length).toBeGreaterThanOrEqual(14);
-        // Species repeat on purpose: a second body on a loaded sheet is free.
         const species = new Set(bodies.map(member => member.dexNo));
-        expect(species.size).toBeLessThan(bodies.length);
+        expect(species.size).toBe(bodies.length);
+        expect(new Set(bodies.map(member => member.name)).size).toBe(bodies.length);
     });
 
     it('asks for four-digit dex ids, which is what the loader pads to', () => {
@@ -666,5 +672,51 @@ describe('resolveClubVisit', () => {
         });
         expect(resolveClubVisit(undefined).missingFrom).toBe(true);
         expect(resolveClubVisit({ from: Scenes.HubWorld, chartId: 'x' }).chartId).toBe('x');
+    });
+});
+
+describe("the Dream Bar's Psyduck (owner 2026-10-21: cultivation quotes)", () => {
+    const lookup = (pack: unknown, key: string): unknown =>
+        key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
+
+    it('says one of twenty sayings, each in all three packs and none twice', () => {
+        expect(CLUB_BARFLY_TALK.lines.length).toBe(20);
+        expect(new Set(CLUB_BARFLY_TALK.lines).size).toBe(CLUB_BARFLY_TALK.lines.length);
+        for (const pack of [EN, ES, JA]) {
+            const said = CLUB_BARFLY_TALK.lines.map(key => lookup(pack, key));
+            for (const [index, line] of said.entries()) {
+                expect(typeof line, CLUB_BARFLY_TALK.lines[index]).toBe('string');
+            }
+            expect(new Set(said).size).toBe(said.length);
+        }
+        expect(CLUB_CAST.barflies[CLUB_BARFLY_TALK.seat]?.name).toBe('Psyduck');
+    });
+
+    it('never repeats the line he said last', () => {
+        const count = CLUB_BARFLY_TALK.lines.length;
+        for (let previous = -1; previous < count; previous++) {
+            const seen = new Set<number>();
+            for (let i = 0; i <= 200; i++) {
+                const next = pickBarflyLine(count, previous, i / 200);
+                expect(next).toBeGreaterThanOrEqual(0);
+                expect(next).toBeLessThan(count);
+                expect(next).not.toBe(previous);
+                seen.add(next);
+            }
+            // …and every other line is still reachable.
+            expect(seen.size).toBe(previous < 0 ? count : count - 1);
+        }
+        expect(pickBarflyLine(0, -1, 0.5)).toBe(-1);
+        expect(pickBarflyLine(1, 0, 0.5)).toBe(0);
+        expect(pickBarflyLine(2, 0, 0.99)).toBe(1);
+        expect(pickBarflyLine(2, 1, 0)).toBe(0);
+    });
+});
+
+describe('the controls card (owner 2026-10-21: "way too small")', () => {
+    it('asks for at least 14 CSS px on any screen (16+ on desktop), scaled by the player text size', () => {
+        expect(CLUB_CONTROLS_CARD.minCssPx).toBeGreaterThanOrEqual(14);
+        // Bigger than the 18 world px the three bare lines were.
+        expect(CLUB_CONTROLS_CARD.sizeWorldPx).toBeGreaterThan(18);
     });
 });
