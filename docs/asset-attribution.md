@@ -210,6 +210,7 @@ third-party work, and the records below are the project's own.
 | Rank badges | 6 | PixelLab, 16x16 | `rank.config.ts` (the `RankBadge` doc) |
 | Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labelled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
 | Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
+| Pokémon Square native-density pair (`feature/hub-world/square-v2.png`, `square-v2-above.png`) and its animated lamp post and flower bed (`feature/hub-world/decor/`) | 2 + 2 | PixelLab Pro Flash `edit-image-pro-flash` (text method, palette correction off), 35 tiles over a 1.5× nearest enlargement of `5327.png`, stitched and quantised by script; decor bases `create-object-pro-flash`, frames `animate-image`. The cloud-shadow mask and the decor manifest beside them are script-drawn and hand-written, not generated | `manual.json` (hashes, 2026-10-20 batch record in `pokemon-assets/custom/maps/square-v2-20261020/batch-record.json`); published 2026-10-21 behind the `?dev` Settings toggle (#2215) |
 
 Shipped by the operator with **no tool recorded either way**, and so not in
 the notices' generated-art table: the 31 front-on redraws
@@ -232,16 +233,16 @@ use restrictions (§4). Re-read them when the art is next published.
 
 | Planned asset | Status and provenance | Evidence required before marking published |
 |---|---|---|
-| Pokémon Square native-density pair: `feature/hub-world/square-v2.png`, `feature/hub-world/square-v2-above.png` | **Work order only; neither produced nor shipped by this change.** [Doc 42 §13](design/42-art-backlog.md#13-pokémon-square-native-density) specifies two 1416×1056 layers, the current square layout at ×1.5 world size, and a final-resolution redraw in the style of `feature/district/north-v3.png`. Geometry reference: `feature/hub-world/5327.png`, the Red Rescue Team crop identified above. Style reference: the PMDO north painting; that reference does not establish authorship or licence of the planned output. | Actual author/editor and tool/model/settings if generated; source and edit records; shared palette and geometry/layer acceptance; final per-file hashes and upload date. Contributors, production method and reuse terms remain unverified until those records exist. |
+| Pokémon Square native-density pair: `feature/hub-world/square-v2.png`, `feature/hub-world/square-v2-above.png` | **Published 2026-10-21** to the CDN with the cloud-shadow mask, the decor manifest and the two decor sprites, behind the `?dev` Settings toggle (owner decision 2026-10-20, #2215). Painted 2026-10-20 with PixelLab Pro Flash from a 1.5× nearest enlargement of `5327.png`; the per-file records in `manual.json` carry the method, the hashes and the terms. The square's layout and landmarks remain the original game's (the `5327.png` record), the pixels are generator output under PixelLab's terms. | Recorded: author (the operator), tool and settings, source and edit records (`batch-record.json`, `tiles/jobs.tsv`, `tiles/rejected/`), per-file hashes, upload date. Still open: no individual artist credit exists for generator output, so `missingRoles` keeps `artist` and `editor`. |
 
 The source PNGs were downloaded and measured on 2026-10-14; doc 42 records
 hashes, dimensions, colour counts and block-uniformity evidence. The square
 is not a simple 2× nearest-neighbour enlargement on those measurements.
 Resizing it to 1416×1056 alone would not create new native art. Keep the
 original game's provenance and the PMDO reference provenance distinct from
-any subsequently established redraw credit. Do not add these planned paths
-to runtime `manual.json` or the player-facing generated-art notices until
-publication and integration establish what actually ships.
+any subsequently established redraw credit. The published pair is in
+runtime `manual.json` and the player-facing generated-art notices since
+2026-10-21; the original's record and the repaint's stay separate rows.
 
 ## Updating and publishing
 
