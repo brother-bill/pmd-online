@@ -210,10 +210,10 @@ test('at home the family thanks the team and pays the reward, then the Partner w
         `${TUTORIAL_REWARD.money} Poké`, `${TUTORIAL_REWARD.rp} rank points`,
         ...TUTORIAL_REWARD.materials.map(material => `${getItemDef(material.itemId)!.name} x${material.qty}`),
     ];
-    for (const reward of handouts) {
-        await expect(dialog).toContainText(reward);
-        await advanceReadyLine(page);
-    }
+    // Each handout is the line read: asserted on the finished line, before
+    // the press that acknowledges it (a `toContainText` on the box waited
+    // out the typewriter instead of pressing through it, as a player can).
+    for (const reward of handouts) expect(await advanceReadyLine(page, { shows: reward })).toBe('read');
     // The goodbyes; the beat is recorded once the family has walked off. It is
     // read once, before the last line: nothing unsets it, so unset there is
     // unset at every line before. Reading it before each of the fourteen

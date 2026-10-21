@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { nextFrame } from './walk';
 import { takeTurn } from './dungeon-turn';
 import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
-import { lineState, type LineOwner, type LineRead } from './story-line-state';
+import { awaitStoryLine, lineState, storyTurnState } from './story-line-state';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -14,9 +14,12 @@ import EN from '../../public/i18n/en.json';
  */
 export const JOURNAL_TIP_TEXT = EN.story.act1.tutorial.tips.journal;
 
+/** The Journal tip's reply that opens the Journal. */
+const READ_JOURNAL = 'Read Journal';
+
 /**
  * How long one in-page wait for a story box runs before `advanceReadyLine`
- * asks the caller's `settled` and the test's clock again. `settled` is a save
+ * asks the caller's `beat` and the test's clock again. The beat is a save
  * read (`getStoryRecord`), so asking it every frame put an RxDB query on
  * every frame of a cutscene walk.
  */
@@ -34,6 +37,9 @@ function boundedByBudget(ms: number): number {
     return budget === 0 ? ms : Math.min(ms, budget);
 }
 
+/** What `advanceReadyLine` did: read a line, or returned without input. */
+export type LineOutcome = 'read' | 'scene' | 'choice' | 'settled';
+
 /**
  * Use the current Continue to finish its typewriter, then acknowledge that
  * same rendered line. Observe its replacement or the next typing generation.
@@ -43,83 +49,81 @@ function boundedByBudget(ms: number): number {
  * picks its default reply. So the box, line and button are captured once, and
  * a choice, a retired box or a changed line returns without any input.
  *
- * Every wait here runs IN the page (`waitForFunction`, checked each frame)
- * and returns on the first frame that answers. Until 2026-10-21 they were
- * `expect.poll`s and a read-then-`nextFrame` loop: a CDP round trip a probe,
- * and after a press the poll's 100/250/500/1000ms backoff, twice a line. A
- * frame on a software-rendered runner is 166ms or more, so a probe that just
- * missed its frame waited out the next backoff step. build-sites run
- * 39570418331's two red tutorial tests, `tutorial-rescue`'s home test (19
- * lines) and `tutorial-skip`'s floor-one skip, both ran out their 90s here.
+ * Every wait here runs IN the page and returns on the first frame that
+ * answers. Until 2026-10-21 they were `expect.poll`s and a read-then-
+ * `nextFrame` loop: a CDP round trip a probe, and after a press the poll's
+ * 100/250/500/1000ms backoff, twice a line. A frame on a software-rendered
+ * runner is 166ms or more, so a probe that just missed its frame waited out
+ * the next backoff step. build-sites run 39570418331's two red tutorial
+ * tests, `tutorial-rescue`'s home test (19 lines) and `tutorial-skip`'s
+ * floor-one skip, both ran out their 90s here.
+ *
+ * …and a line costs three trips to the page when it is already typed, five
+ * when it is still typing (2026-10-21). It cost eight and ten: the scene
+ * read, the box wait, the capture, its button handle, the state read, then
+ * an `ElementHandle.press` (a focus trip of its own, then the key) and the
+ * answer. On a CI runner every trip is a frame of ~200ms and the press ~0.8s,
+ * so a line was ~2.5s of round trips, and run 39670517283 ran the rescue's
+ * home test (19 lines) and `tutorial-skip`'s floor-one skip out of their 90s
+ * on the Partner's welcome. Now `awaitStoryLine` waits, captures, focuses
+ * Continue (as `ElementHandle.press` did) and reads in one call, the press
+ * is the keyboard's, and each answer is one in-page wait.
+ *
+ * `beat`: stop without reading once this spine beat is recorded, asked
+ * before the wait and again each time a slice passes with no box (see
+ * `readUntilBeat`). `shows`: text the line must show once finished typing,
+ * asserted before the press that acknowledges it, i.e. on the rendered line
+ * the player reads (the box holds only typed text).
  */
-export async function advanceReadyLine(page: Page, settled?: () => Promise<boolean>): Promise<void> {
-    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene());
+export async function advanceReadyLine(page: Page, options: { beat?: string; shows?: string } = {}): Promise<LineOutcome> {
     // The beach cutscene can close its story box while actors are staged. Wait
     // on the rendered owner or scene transition; the test's existing 90s case
-    // budget remains the outer bound. `settled` is the caller's "the scene is
+    // budget remains the outer bound. `beat` is the caller's "the scene is
     // over": with no box left to come back, nothing else here would ever end
     // the wait.
+    const token = `${Date.now()}:${Math.random()}`;
+    let found: string;
     while (true) {
-        const next = await page.waitForFunction(previous => {
-            if ((window as any).__pmdTestApi.currentScene() !== previous) return 'scene';
-            const box = document.querySelector('app-story-text-dialog');
-            if (!box) return false;
-            if (box.querySelector('.choice-option')) return 'choice';
-            return box.querySelector('button.advance-hint') ? 'input' : false;
-        }, scene, { timeout: boundedByBudget(BOX_WAIT_SLICE_MS) })
-            .then(found => found.jsonValue(), () => 'waiting' as const);
-        if (next === 'scene' || next === 'choice') return;
-        if (next === 'input') break;
-        if (settled && await settled()) return;
+        found = await page.evaluate(awaitStoryLine, { token, beat: options.beat ?? null,
+            sliceMs: boundedByBudget(BOX_WAIT_SLICE_MS), shows: options.shows ?? null });
+        if (found !== 'waiting') break;
         await throwIfOutOfTime(page, 'waiting for the next story line');
     }
-    const owner = await page.evaluateHandle((): LineOwner => {
-        const box = document.querySelector('app-story-text-dialog');
-        const line = box?.querySelector('.story-line-sizer') ?? null;
-        return { box, line, before: line?.getAttribute('data-text') ?? null,
-            button: box?.querySelector('button.advance-hint') ?? null };
-    });
-    const buttonHandle = await owner.getProperty('button');
-    const button = buttonHandle.asElement();
-    const state = () => page.evaluate(lineState, { owner, want: 'read' as const }) as Promise<LineRead>;
-    const answer = async (want: 'typed' | 'answered', what: string) => {
-        const met = await page.waitForFunction(lineState, { owner, want }, { timeout: boundedByBudget(LINE_ANSWER_MS) })
-            .then(() => true, () => false);
-        if (met) return;
+    if (found === 'scene' || found === 'choice' || found === 'settled') return found;
+    expect(found, 'the story line under Continue carries its text').not.toBe('lineless');
+    return pressCapturedLine(page, found, options.shows ?? null);
+}
+
+/**
+ * The presses for a line `awaitStoryLine` or `storyTurnState` captured and
+ * focused: 'typing' takes one to finish the crawl, then both one to
+ * acknowledge it. The press is the keyboard's, onto the focused Continue (the
+ * box takes Enter on the document); a line that progresses before the press
+ * that finishes its crawl lands is progression, and returns.
+ */
+async function pressCapturedLine(page: Page, captured: string, shows: string | null): Promise<LineOutcome> {
+    const answer = async (want: 'typed' | 'answered', what: string): Promise<string | boolean> => {
+        const met = await page.waitForFunction(lineState, { want, shows }, { timeout: boundedByBudget(LINE_ANSWER_MS) })
+            .then(handle => handle.jsonValue() as Promise<string | boolean>, () => null);
+        if (met !== null) return met;
         await throwIfOutOfTime(page, what);
         throw new Error(`${what}: ` + JSON.stringify(await floorReport(page), null, 1));
     };
-    try {
-        const first = await state();
-        expect(first.before).not.toBeNull();
-        const pressOwned = async () => {
-            try {
-                // An ElementHandle never retargets a later Continue.
-                await button!.press('Enter');
-            } catch (error) {
-                // A replacement can detach it during focus; that is progression.
-                if (error instanceof Error && /not attached to the DOM/i.test(error.message) &&
-                    (await state()).progressed) return;
-                throw error;
-            }
-        };
-        if (first.progressed) return;
-        let current = first;
-        if (!first.ready) {
-            // The product's first interaction completes the crawl. If typing
-            // completed just before the key arrived, progression owns the result.
-            await pressOwned();
-            await answer('typed', 'the story line never finished typing after a press');
-            current = await state();
-        }
-        if (current.progressed) return;
-        expect(current.ready).toBe(true);
-        await pressOwned();
-        await answer('answered', 'the story line was never acknowledged after a press');
-    } finally {
-        await buttonHandle.dispose();
-        await owner.dispose();
+    let current = captured;
+    if (current === 'typing') {
+        // The product's first interaction completes the crawl. If typing
+        // completed just before the key arrived, progression owns the result.
+        await page.keyboard.press('Enter');
+        current = await answer('typed', 'the story line never finished typing after a press') as string;
+        if (current === 'progressed') return 'read';
     }
+    if (current.startsWith('shows:')) {
+        expect(current.slice('shows:'.length), 'the finished story line').toContain(shows);
+    }
+    expect(current).toBe('ready');
+    await page.keyboard.press('Enter');
+    await answer('answered', 'the story line was never acknowledged after a press');
+    return 'read';
 }
 
 /**
@@ -130,85 +134,81 @@ export async function advanceReadyLine(page: Page, settled?: () => Promise<boole
  * unset. Checking the beat once and then asking `advanceReadyLine` for
  * another line waited for a box that never came back: on a loaded box
  * (load ~10, 2026-10-17) that hung `tutorial-skip` to its 90s timeout about
- * half the time. So the wait for the next line also ends on the beat.
+ * half the time. So the wait for the next line also ends on the beat, and
+ * asks it in the page, in the same call as the wait (a save read a line).
  */
 export async function readUntilBeat(page: Page, beat: string, maxLines = 8): Promise<void> {
     const recorded = () => page.evaluate(async id =>
         (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.[`spine.${id}`] === true, beat);
-    for (let line = 0; line < maxLines && !(await recorded()); line++) await advanceReadyLine(page, recorded);
+    for (let line = 0; line < maxLines; line++) {
+        if (await advanceReadyLine(page, { beat }) === 'settled') break;
+    }
     await expect.poll(recorded).toBe(true);
 }
 
+/**
+ * Read the story a floor has to say this turn, until it is quiet.
+ *
+ * A turn can queue a coach line before its asynchronous script opens the
+ * dialog. So each pass observes a real rendered frame and its actual input
+ * owner. Quiet means the leader's prompt is OPEN with input free: a coach tip
+ * claims input as its player phase begins, before that prompt opens, so an
+ * open, uncaptured prompt has no tip still to come this turn.
+ * `playerPromptReady()` is not that: it stays true between prompts and
+ * through the leader's own action, and a read that passed there let the next
+ * turn's tip open under the caller's following press (2026-10-17: the stairs
+ * step went into the Journal tip and the spec waited on a floor that never
+ * came).
+ *
+ * A pass is ONE in-page wait (`storyTurnState`), from the next frame: a
+ * VISIBLE box (its line captured for `advanceReadyLine`'s presses, or its
+ * Read Journal reply showing), or quiet with no box visible. It was a
+ * `nextFrame`, a wait, an `expect.poll` and four locator reads a pass, each a
+ * frame's round trip on a CI runner, once a turn for every walk that reads
+ * through here (2026-10-21). Its bound is the two it replaces, the wait's and
+ * the poll's.
+ */
 export async function readStory(page: Page, journalRead: { value: boolean }): Promise<void> {
     const box = page.locator('app-story-text-dialog');
     for (let line = 0; line < 100; line++) {
-        // A turn can queue a coach line before its asynchronous script opens
-        // the dialog. Observe a real rendered frame and its actual input owner.
-        // Quiet means the leader's prompt is OPEN with input free: a coach
-        // tip claims input as its player phase begins, before that prompt
-        // opens, so an open, uncaptured prompt has no tip still to come this
-        // turn. `playerPromptReady()` is not that: it stays true between
-        // prompts and through the leader's own action, and a read that
-        // passed there let the next turn's tip open under the caller's
-        // following press (2026-10-17: the stairs step went into the Journal
-        // tip and the spec waited on a floor that never came).
         await throwIfOutOfTime(page, 'reading the floor\'s story');
-        await nextFrame(page);
-        // The same condition, waited for in the page first so it returns on the
-        // frame that meets it, not on `expect.poll`'s next backoff step (100,
-        // 250, 500, 1000ms), once a turn for every walk that reads through
-        // here. A box counts once it exists; the poll below still asks for it
-        // VISIBLE, and passes on its first probe when it already is.
-        await page.waitForFunction(() => {
-            if (document.querySelector('app-story-text-dialog')) return true;
-            const api = (window as any).__pmdTestApi;
-            const player = api.shopCheckoutDiagnostics()?.scene?.player;
-            return !!player && !player.uiCaptured && api.playerPromptOpen() &&
-                api.dungeonState().phase === 'player';
-        }, undefined, { timeout: boundedByBudget(LINE_ANSWER_MS) }).catch(() => undefined);
-        await expect.poll(async () => {
-            if (await box.isVisible()) return true;
-            return page.evaluate(() => {
-                const api = (window as any).__pmdTestApi;
-                const player = api.shopCheckoutDiagnostics()?.scene?.player;
-                return !!player && !player.uiCaptured && api.playerPromptOpen() &&
-                    api.dungeonState().phase === 'player';
-            });
-        }).toBe(true);
-        if (!(await box.isVisible())) {
-            await expect(box).toBeHidden();
-            return;
+        const state = await page.waitForFunction(storyTurnState,
+            { journalLine: JOURNAL_TIP_TEXT, readLabel: READ_JOURNAL },
+            { timeout: boundedByBudget(2 * LINE_ANSWER_MS) })
+            .then(handle => handle.jsonValue() as Promise<string>, () => null);
+        if (state === null) {
+            await throwIfOutOfTime(page, 'reading the floor\'s story');
+            throw new Error('neither a story box nor a quiet prompt: ' + JSON.stringify(await floorReport(page), null, 1));
         }
-        const read = box.getByRole('button', { name: 'Read Journal', exact: true });
-        const advance = box.getByRole('button', { name: 'Continue', exact: true });
-        // Continue is already usable during the crawl: its first real Enter
-        // finishes typing. advanceReadyLine retains the captured owner and
-        // returns if that reveals choices instead of advancing another line.
-        // Not on the Journal tip: a press that lands as its replies appear
-        // picks Keep going (see JOURNAL_TIP_TEXT), so that line is left to
-        // type out and its replies are waited for.
-        const journalLine = await box.locator('.story-line-sizer').getAttribute('data-text').catch(() => null) === JOURNAL_TIP_TEXT;
-        if (journalLine) await expect(read).toBeVisible();
-        await expect.poll(async () => await read.isVisible() || await advance.isVisible()).toBe(true);
-        if (await read.isVisible()) {
-            await expect(box.getByRole('button', { name: 'Keep going', exact: true })).toBeVisible();
-            if (journalRead.value) {
-                await box.getByRole('button', { name: 'Keep going', exact: true }).click();
-            } else {
-                const originalUrl = page.url();
-                await read.click();
-                await expect(box).toBeHidden();
-                const journal = page.locator('app-journal-dialog');
-                await expect(journal).toBeVisible();
-                await expect(journal.locator('#recruitment')).toBeInViewport();
-                await expect(journal.getByRole('heading', { name: 'Recruitment & IQ', exact: true })).toBeVisible();
-                expect(page.url()).toBe(originalUrl);
-                expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
-                await journal.getByRole('button', { name: 'Close Journal', exact: true }).click();
-                await expect(journal).toBeHidden();
-                journalRead.value = true;
-            }
-        } else await advanceReadyLine(page);
+        if (state === 'quiet') return;
+        if (state !== 'journal') {
+            // Continue is already usable during the crawl: its first real Enter
+            // finishes typing. The captured owner returns if that reveals
+            // choices instead of advancing another line. Not on the Journal
+            // tip: a press that lands as its replies appear picks Keep going
+            // (see JOURNAL_TIP_TEXT), so `storyTurnState` leaves that line to
+            // type out and waits for its replies.
+            await pressCapturedLine(page, state, null);
+            continue;
+        }
+        const read = box.getByRole('button', { name: READ_JOURNAL, exact: true });
+        await expect(box.getByRole('button', { name: 'Keep going', exact: true })).toBeVisible();
+        if (journalRead.value) {
+            await box.getByRole('button', { name: 'Keep going', exact: true }).click();
+        } else {
+            const originalUrl = page.url();
+            await read.click();
+            await expect(box).toBeHidden();
+            const journal = page.locator('app-journal-dialog');
+            await expect(journal).toBeVisible();
+            await expect(journal.locator('#recruitment')).toBeInViewport();
+            await expect(journal.getByRole('heading', { name: 'Recruitment & IQ', exact: true })).toBeVisible();
+            expect(page.url()).toBe(originalUrl);
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
+            await journal.getByRole('button', { name: 'Close Journal', exact: true }).click();
+            await expect(journal).toBeHidden();
+            journalRead.value = true;
+        }
     }
     await expect(box).toBeHidden();
 }
@@ -564,7 +564,11 @@ export async function enterBeachPlea(page: Page): Promise<Locator> {
     expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
     await waitInPage(page, 'waiting for BeachIntroScene', () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
     const go = page.getByRole('button', { name: "Let's go.", exact: true });
-    for (let line = 0; line < 6 && !(await go.isVisible()); line++) await advanceReadyLine(page);
+    // `advanceReadyLine` returns on the first frame the plea's replies show,
+    // without a press, so a 'choice' ends the reading.
+    for (let line = 0; line < 6; line++) {
+        if (await advanceReadyLine(page) === 'choice') break;
+    }
     await expect(go).toBeVisible();
     return go;
 }
