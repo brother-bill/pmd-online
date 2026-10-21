@@ -60,3 +60,32 @@ export function virtualGamepad(): Gamepad | null {
         buttons,
     } as unknown as Gamepad;
 }
+
+/**
+ * Who owns a touch on the bare game canvas. In landscape the floating stick
+ * claims canvas touches in the bottom-left of the screen (see
+ * TouchControlsComponent), which is right for walking but wrong wherever the
+ * canvas itself is the control: "tap to start", the home editor's cell taps,
+ * the kitchen board's chop swipes. Such a place registers a predicate that
+ * says "the canvas is mine right now"; while any says so, the stick leaves
+ * canvas touches alone and only its resting base still steers.
+ */
+const canvasTouchOwners = new Set<() => boolean>();
+
+/** Register a "the canvas taps are mine" predicate; returns its release. */
+export function claimCanvasTouches(owns: () => boolean = () => true): () => void {
+    canvasTouchOwners.add(owns);
+    return () => canvasTouchOwners.delete(owns);
+}
+
+/** True while some scene wants its own canvas touches (the stick then stays put). */
+export function canvasTouchesClaimed(): boolean {
+    for (const owns of canvasTouchOwners) {
+        try {
+            if (owns()) return true;
+        } catch {
+            /* a torn-down owner that forgot to release: it owns nothing */
+        }
+    }
+    return false;
+}

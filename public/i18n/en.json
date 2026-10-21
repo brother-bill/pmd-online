@@ -8875,6 +8875,18 @@
             "keyboard": "Press Enter",
             "gamepad": "Press START",
             "touch": "Tap to start"
+        },
+        "graphics": {
+            "hint": "For smooth play, turn on hardware (graphics) acceleration in your browser settings",
+            "dialog": {
+                "title": "Turn on graphics acceleration",
+                "body": "PMD Online is drawn by your graphics card. If hardware (graphics) acceleration is turned off in your browser, the game can stutter or run slowly.",
+                "bodySoftware": "Your browser seems to be drawing the game without your graphics card, so it will likely run slowly. Turning on hardware (graphics) acceleration should fix that.",
+                "howTo": "How to turn it on:",
+                "chrome": "Chrome or Edge: Settings → System → \"Use graphics acceleration when available\", then relaunch the browser.",
+                "firefox": "Firefox: Settings → General → Performance → \"Use recommended performance settings\" (or \"Use hardware acceleration when available\"), then restart Firefox.",
+                "ok": "Got it"
+            }
         }
     },
     "transfer": {

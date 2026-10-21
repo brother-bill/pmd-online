@@ -8873,6 +8873,18 @@
             "keyboard": "Press Enter",
             "gamepad": "Press START",
             "touch": "Tap to start"
+        },
+        "graphics": {
+            "hint": "Para jugar con fluidez, activa la aceleración por hardware (gráfica) en los ajustes de tu navegador",
+            "dialog": {
+                "title": "Activa la aceleración gráfica",
+                "body": "PMD Online se dibuja con tu tarjeta gráfica. Si la aceleración por hardware (gráfica) está desactivada en tu navegador, el juego puede ir a tirones o lento.",
+                "bodySoftware": "Parece que tu navegador está dibujando el juego sin tu tarjeta gráfica, así que probablemente irá lento. Activar la aceleración por hardware (gráfica) debería solucionarlo.",
+                "howTo": "Cómo activarla:",
+                "chrome": "Chrome o Edge: Configuración → Sistema → «Usar aceleración gráfica cuando esté disponible» y reinicia el navegador.",
+                "firefox": "Firefox: Ajustes → General → Rendimiento → «Usar la configuración de rendimiento recomendada» (o «Usar aceleración por hardware cuando esté disponible») y reinicia Firefox.",
+                "ok": "Entendido"
+            }
         }
     },
     "transfer": {

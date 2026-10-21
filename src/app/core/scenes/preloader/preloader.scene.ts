@@ -44,6 +44,7 @@ import type { BootProgress, BootStep } from '../../boot/boot-sequence';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 
 /**
  * Design-space layout — the game renders 1920×1080 and FITs it to the page.
@@ -506,6 +507,9 @@ export class PreloaderScene extends Scene {
         this.awaitingGesture = fire;
         this.input.keyboard?.on('keydown', fire);
         this.input.on('pointerdown', fire);
+        // The tap that starts the sound is anywhere: the touch stick leaves it be
+        const release = claimCanvasTouches(() => this.awaitingGesture !== null && this.sys.isActive());
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, release);
         // A pad is polled in update() — Phaser's gamepad plugin never sees
         // one on this boot path (see gamepad-poll.ts).
     }
