@@ -2488,6 +2488,63 @@ export const BALANCE = {
      */
     fishStrikeWindowMs: 1_500,
     /**
+     * The reel after the strike (`shared/lib/fishing/reel-sim.ts`, owner ask
+     * 2026-10-21: "more like our FriendSlop fishing"): hold to lift a catch
+     * band, keep the darting fish inside it until the meter fills. Ported
+     * from FriendSlop's `FReelSim` (HangoutFoodData.cpp) — its numbers where
+     * named so — and tuned on a 60 Hz sim against three controllers: a
+     * look-ahead "perfect" one (catches every tier), no input at all (always
+     * escapes, ~2.5s), and a player who sees the fish 200ms late (lands every
+     * common/uncommon, most rares, about half the very rares and a fifth of
+     * legendaries; Easy reel lands all of them).
+     */
+    fishReel: {
+        /** How hard each rarity fights, 0..1 (FriendSlop: old boot 0.05 … the legend 0.95). */
+        tierDiff: { junk: 0.05, common: 0.14, uncommon: 0.32, rare: 0.5, veryRare: 0.6, legendary: 0.74 },
+        /** A species' fixed nudge either side of its tier. */
+        speciesSpread: 0.05,
+        /** Band height = base - perDiff × diff, + the rod's bonus (FriendSlop 0.30 - 0.14 D, hook +0.03). */
+        zoneBase: 0.3,
+        zonePerDiff: 0.14,
+        zoneMin: 0.08,
+        zoneMax: 0.5,
+        rodZone: { old: 0, good: 0.02, super: 0.04 },
+        /** Band acceleration held / released, and its top speed, in columns/s (FriendSlop 2.7, -2.3, 1.5). */
+        lift: 2.7,
+        gravity: -2.3,
+        zoneMaxVel: 1.5,
+        /** Hitting the bottom faster than this bounces back at `bounce` of the speed. */
+        bounceMinVel: 0.3,
+        bounce: 0.3,
+        /** The meter starts here; the first `graceSteps` (1s) never drain. */
+        startProgress: 0.3,
+        graceSteps: 60,
+        /**
+         * Fill and drain per second. FriendSlop's fill (0.30 × (1 - 0.45 D));
+         * drain is steeper than its 0.13 × (0.7 + 0.7 D), so a band left on
+         * the bottom never lands an easy fish by itself.
+         */
+        fillRate: 0.3,
+        fillPerDiff: 0.45,
+        drainRate: 0.2,
+        drainPerDiff: 0.4,
+        /** Steps between darts: lerp(easy, hard, D) × 0.5..1.5 (FriendSlop 80 → 34). */
+        dartStepsEasy: 80,
+        dartStepsHard: 34,
+        /** Fish top speed lerp(0.30, 1.15, D) and its turn rate lerp(3, 9, D), as FriendSlop. */
+        fishSpeedEasy: 0.3,
+        fishSpeedHard: 1.15,
+        fishTurnEasy: 3,
+        fishTurnHard: 9,
+        /**
+         * Easy reel (the lake's Controls panel): a wider band, a calmer fish,
+         * a meter that fills faster and drains slower. Same fish, same odds.
+         */
+        assist: { zone: 0.12, speed: 0.6, fill: 1.25, drain: 0.5 },
+        /** A backgrounded tab pauses the reel: a frame gap past this is not played through. */
+        maxCatchUpMs: 250,
+    },
+    /**
      * Tier weights for the bite roll, before rod multipliers. Legendary is
      * additionally gated on the Super Rod + that Keeper's dungeon being
      * cleared — the weight alone never opens the tier.

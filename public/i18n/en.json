@@ -4553,7 +4553,8 @@
                     "stop": "Timing: stop {{n}} of {{total}}.",
                     "hit": "Hit.",
                     "miss": "Missed."
-                }
+                },
+                "hooked": "Hooked! Keep it inside the green band until the meter fills."
             },
             "junk": {
                 "pearl": "A pearl! Whiscash trades it for {{n}} Poké on the spot.",
@@ -4696,9 +4697,9 @@
                     },
                     "recentre": "Recentre",
                     "controls": {
-                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to catch — wait too long and it gets away. Camera: arrows or WASD turn it, Q and E zoom, and R recentres. You can also drag with the mouse and scroll to zoom.",
-                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to catch — wait too long and it gets away. Camera: either stick turns it, LT and RT zoom, and R3 recentres.",
-                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to catch — wait too long and it gets away. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
+                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: arrows or WASD turn it, Q and E zoom, and R recentres. You can also drag with the mouse and scroll to zoom.",
+                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: either stick turns it, LT and RT zoom, and R3 recentres.",
+                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
                         "button": "Controls",
                         "title": "Controls",
                         "close": "Close"
@@ -4707,7 +4708,8 @@
                         "cast": "Cast",
                         "waiting": "Waiting for a bite…",
                         "reeling": "Reeling in…",
-                        "strike": "Catch it!"
+                        "strike": "Catch it!",
+                        "reel": "Hold to reel"
                     },
                     "pull": {
                         "left": "Pull left",
@@ -4723,15 +4725,31 @@
                         "landed": "{{catch}} leapt out of the water onto the jetty.",
                         "escaped": "The line has gone slack, and the wake heads out into the lake.",
                         "missed": "The bobber has bobbed back up. Nothing is on the line.",
-                        "starting": "The line flies out over the lake."
+                        "starting": "The line flies out over the lake.",
+                        "reel": "A fish is fighting on the line. Keep it inside the catch band."
                     },
-                    "missedTip": "Too quick? Turn on “{{patient}}” under {{controls}} and the bite waits for you."
+                    "missedTip": "Too quick? Turn on “{{patient}}” under {{controls}} and the bite waits for you.",
+                    "escapedTip": "Too hard? Turn on “{{easy}}” under {{controls}} for a wider band and a calmer fish.",
+                    "reel": {
+                        "label": "Reel",
+                        "big": "It's a big one!",
+                        "meter": "Catch meter",
+                        "on": "On the fish",
+                        "off": "Slipping",
+                        "prompt": {
+                            "keyboard": "Hold {{strike}} to lift the band, let go to drop it.",
+                            "gamepad": "Hold {{strike}} to lift the band, let go to drop it.",
+                            "touch": "Hold the button (or anywhere on the lake) to lift the band, let go to drop it."
+                        }
+                    }
                 },
                 "button": {
                     "log": "Log",
                     "rods": "Rods & Prizes"
                 },
-                "panelClose": "Close"
+                "panelClose": "Close",
+                "easyReel": "Easy reel",
+                "easyReelHint": "A wider band and a calmer fish when you reel — same fish, same rewards."
             }
         },
         "quickchat": {

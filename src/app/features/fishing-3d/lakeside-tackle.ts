@@ -178,7 +178,7 @@ export class LakesideTackle {
         // started then), and splashes down in update().
         if (phase === 'wait') this.castSplashed = false;
         if (phase === 'landed') {
-            const from = was === 'bite' ? this.fishPoint(nowMs) : this.restPoint(nowMs);
+            const from = was === 'bite' || was === 'reel' ? this.fishPoint(nowMs) : this.restPoint(nowMs);
             this.ring(from, nowMs, 1);
             this.leapFrom = { x: from.x, y: from.y, z: from.z };
             this.fishAlpha = 0;
@@ -217,8 +217,8 @@ export class LakesideTackle {
         this.rod.scale.set(1, length, 1);
         this.rod.quaternion.setFromUnitVectors(this.up, this.scratch.normalize());
 
-        // ── a still shadow and wake make the bite visible without a reel game ──
-        const fishShown = this.fishAlpha > 0 && this.phase === 'bite';
+        // ── a shadow and wake under the bobber while the fish is on: bite and reel ──
+        const fishShown = this.fishAlpha > 0 && (this.phase === 'bite' || this.phase === 'reel');
         this.fish.visible = this.wake.visible = fishShown;
         if (fishShown) this.drawFish(nowMs, waveAmp);
 
@@ -300,6 +300,7 @@ export class LakesideTackle {
                 return { x, y: surface - dip, z };
             }
             case 'bite':
+            case 'reel':
                 return { x, y: surface - R.biteDepth, z };
             default:
                 return { x, y: surface, z };

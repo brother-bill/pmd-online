@@ -14,7 +14,7 @@ export interface Vec3 {
 }
 
 /** The phases the lake can reach. */
-export type LakePhase = 'idle' | 'starting' | 'wait' | 'bite' | 'landed' | 'missed';
+export type LakePhase = 'idle' | 'starting' | 'wait' | 'bite' | 'reel' | 'landed' | 'missed';
 
 /**
  * A point on a parabolic hop from `from` to `to`, `t` in [0, 1], peaking
@@ -64,6 +64,7 @@ export function tackleOnPhase(state: TackleState, phase: LakePhase, nowMs: numbe
             return state.pose === 'stowed' ? state : { pose: 'stowed', sinceMs: nowMs };
         case 'wait':
         case 'bite':
+        case 'reel':
             return state.pose === 'out' ? state : { pose: 'out', sinceMs: nowMs };
         case 'landed':
         case 'missed':
@@ -88,16 +89,19 @@ export function reelInProgress(state: TackleState, nowMs: number): number {
 /**
  * The lake's one button, by phase. The player casts (owner playtest
  * 2026-09-27: nothing casts on its own), waits while the line is out, and
- * strikes on the bite; after a catch or a miss the lake is back at Cast once
+ * strikes on the bite, then HOLDS the same button to reel (owner ask
+ * 2026-10-21: FriendSlop's hold-to-lift band); after a catch or a miss the lake is back at Cast once
  * the line has been reeled in — never while the bobber is still on its way
  * back, so the next cast always leaves from the rod.
  */
-export type LakeAction = 'cast' | 'waiting' | 'reeling' | 'strike';
+export type LakeAction = 'cast' | 'waiting' | 'reeling' | 'strike' | 'reel';
 
 export function lakeActionFor(phase: LakePhase, tackle: TacklePose = 'stowed'): LakeAction {
     switch (phase) {
         case 'bite':
             return 'strike';
+        case 'reel':
+            return 'reel';
         case 'starting':
         case 'wait':
             return 'waiting';
@@ -118,6 +122,7 @@ export const LAKE_ACTION_KEYS: Readonly<Record<LakeAction, string>> = {
     waiting: 'story.fishing.ui.lake.action.waiting',
     reeling: 'story.fishing.ui.lake.action.reeling',
     strike: 'story.fishing.ui.lake.action.strike',
+    reel: 'story.fishing.ui.lake.action.reel',
 };
 
 /**
@@ -129,6 +134,7 @@ export const LAKE_PHASE_SCENE_KEYS: Readonly<Partial<Record<LakePhase, string>>>
     starting: 'story.fishing.ui.lake.phase.starting',
     wait: 'story.fishing.ui.lake.phase.wait',
     bite: 'story.fishing.ui.lake.phase.bite',
+    reel: 'story.fishing.ui.lake.phase.reel',
     landed: 'story.fishing.ui.lake.phase.landed',
     missed: 'story.fishing.ui.lake.phase.missed',
 };

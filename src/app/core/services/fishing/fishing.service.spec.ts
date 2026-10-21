@@ -415,15 +415,16 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             await service.start();
             clock.mockReturnValue(BALANCE.fishWaitMaxMs + 1);
             service.press();
-            expect(service.phase()).toBe('landed');
+            expect(service.phase()).toBe('reel');
             expect(service.messages()).toContain('story.fishing.msg.bite');
+            expect(service.messages()).toContain('story.fishing.msg.hooked');
         } finally {
             service.end();
             vi.restoreAllMocks();
         }
     });
-    /** A lake cast has one bite window, one configured strike, and shared rewards. */
-    describe('a Lakeside single-strike cast', () => {
+    /** A lake cast has one bite window, one strike, a reel, and shared rewards. */
+    describe('a Lakeside cast: strike, then reel', () => {
         async function cast3d(pinned: FishingCatch) {
             const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
             vi.spyOn(TestBed.inject(StoryStateService), 'hasBeat').mockResolvedValue(true);
@@ -438,16 +439,36 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             return clock;
         }
 
+        /**
+         * Play the reel on 60 Hz frames until it ends: `hold` is the player
+         * (null leaves it to the reference controller, `autoReelForTest`).
+         */
+        function reelOut(clock: ReturnType<typeof vi.spyOn>, hold: boolean | null): void {
+            let t = performance.now();
+            for (let i = 0; i < 60 * 120 && service.phase() === 'reel'; i++) {
+                t += 1000 / 60;
+                clock.mockReturnValue(t);
+                if (hold === null) service.advance();
+                else service.setReelHold(hold);
+            }
+        }
+
         afterEach(() => {
             service.end();
             vi.restoreAllMocks();
         });
 
-        it('starts the lake machine and lands the shared Pokémon reward on one strike', async () => {
+        it('the strike hooks the shared roll, and a reel that is played lands the Pokémon reward', async () => {
             const clock = await cast3d(pokemonCatch({ tier: 'rare' }));
             expect(service.phase()).toBe('bite');
             expect(service.snapshot3d()?.tier).toBe('rare');
             service.press();
+            expect(service.phase()).toBe('reel');
+            expect(service.snapshot3d()?.reel?.progress).toBe(BALANCE.fishReel.startProgress);
+            // Nothing is landed while the fish is still fighting.
+            expect(addToRoster).not.toHaveBeenCalled();
+            service.autoReelForTest(true);
+            reelOut(clock, null);
             expect(service.phase()).toBe('landed');
             await service.settled();
             expect(addToRoster).toHaveBeenCalledWith(
@@ -460,8 +481,10 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
         });
 
         it('lands a junk item through the existing grant ledger', async () => {
-            await cast3d({ kind: 'junk', junk: FISHING_JUNK.find(j => j.kind === 'berry')!, berryItemId: 'oran_berry' });
+            service.autoReelForTest(true);
+            const clock = await cast3d({ kind: 'junk', junk: FISHING_JUNK.find(j => j.kind === 'berry')!, berryItemId: 'oran_berry' });
             service.press();
+            reelOut(clock, null);
             expect(service.phase()).toBe('landed');
             await service.settled();
             expect(grant).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'oran_berry', source: 'fishing' }));
@@ -526,6 +549,8 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             service.advance();
             expect(service.phase()).toBe('bite');
             service.press();
+            service.autoReelForTest(true);
+            reelOut(clock, null);
             expect(service.phase()).toBe('landed');
             await service.settled();
             expect(service.lastCatch()?.tier).toBe('rare');
@@ -541,6 +566,67 @@ describe('FishingService landing resolution (doc 27 §5)', () => {
             await service.setPatientFishing(true);
             expect(service.patientFishing()).toBe(true);
             expect(written).toEqual({ chatMutes: ['x'], patientFishing: true });
+        });
+
+        it('a hooked fish nobody reels gets away: no reward, and the log says it escaped', async () => {
+            const clock = await cast3d(pokemonCatch({ tier: 'common' }));
+            service.press();
+            expect(service.phase()).toBe('reel');
+            reelOut(clock, false);
+            expect(service.phase()).toBe('missed');
+            expect(service.snapshot3d()?.escaped).toBe(true);
+            expect(service.messages()).toContain('story.fishing.msg.escaped');
+            expect(service.messages()).not.toContain('story.fishing.msg.missed');
+            await service.settled();
+            expect(addToRoster).not.toHaveBeenCalled();
+            expect(grant).not.toHaveBeenCalled();
+        });
+
+        it('the hold reaches the reel: holding lifts the band, letting go drops it', async () => {
+            const clock = await cast3d(pokemonCatch({ tier: 'common' }));
+            service.press();
+            let t = performance.now();
+            for (let i = 0; i < 30; i++) {
+                clock.mockReturnValue((t += 1000 / 60));
+                service.setReelHold(true);
+            }
+            const lifted = service.snapshot3d()!.reel!;
+            expect(lifted.holding).toBe(true);
+            expect(lifted.zonePos).toBeGreaterThan(0);
+            // The band carries its lift for a moment, then sinks (FriendSlop's momentum).
+            for (let i = 0; i < 150; i++) {
+                clock.mockReturnValue((t += 1000 / 60));
+                service.setReelHold(false);
+            }
+            expect(service.snapshot3d()!.reel!.zonePos).toBeLessThan(lifted.zonePos);
+        });
+
+        it('a timed-out bite is a plain miss, not an escape', async () => {
+            const clock = await cast3d(pokemonCatch());
+            clock.mockReturnValue(BALANCE.fishWaitMaxMs + BALANCE.fishStrikeWindowMs + 2);
+            service.advance();
+            expect(service.phase()).toBe('missed');
+            expect(service.snapshot3d()?.escaped).toBe(false);
+            expect(service.messages()).toContain('story.fishing.msg.missed');
+        });
+
+        it('Easy reel is read from and saved into the profile settings, keeping the keys already there', async () => {
+            const profile = vi.spyOn(TestBed.inject(SaveService), 'getProfile').mockResolvedValue({
+                rankPoints: 0,
+                settings: { easyReel: true },
+            } as unknown as Awaited<ReturnType<SaveService['getProfile']>>);
+            await service.loadSettings();
+            expect(service.easyReel()).toBe(true);
+            profile.mockRestore();
+            let written: Record<string, unknown> | undefined;
+            vi.spyOn(TestBed.inject(SaveService), 'mutateProfile').mockImplementation(async mutate => {
+                const { patch } = mutate({ settings: { patientFishing: true } } as never);
+                written = patch.settings as Record<string, unknown>;
+                return null as never;
+            });
+            await service.setEasyReel(false);
+            expect(service.easyReel()).toBe(false);
+            expect(written).toEqual({ patientFishing: true, easyReel: false });
         });
 
         it('clears the 3D state when the lake session ends', async () => {

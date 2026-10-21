@@ -16,15 +16,23 @@ import {
     FishingService,
     type FishingUiPhase,
 } from '../../core/services/fishing/fishing.service';
+import type { FishingSnapshot3d } from '../../shared/lib/fishing/fishing-machine-3d';
+import type { ReelView } from '../../shared/lib/fishing/reel-sim';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { LakeQualitySettingService } from './lake-quality-setting.service';
 import { LakesideViewComponent } from './lakeside-view.component';
 
 function fakeFishing() {
     const phase = signal<FishingUiPhase>('idle');
     const patientFishing = signal(false);
+    const easyReel = signal(false);
     return {
         phase,
         patientFishing,
+        easyReel,
+        snapshot3d: signal<FishingSnapshot3d | null>(null),
+        setEasyReel: vi.fn(async (on: boolean) => easyReel.set(on)),
+        setReelHold: vi.fn(),
         active: computed(() => phase() !== 'idle'),
         messages: signal<readonly string[]>([]),
         lastCatch: signal<FishingCatchView | null>(null),
@@ -99,6 +107,22 @@ function pointer(type: string, init: { id?: number; x?: number; y?: number; kind
 }
 
 const action = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('button.lake-action')!;
+
+const REEL_AT_REST: ReelView = {
+    zonePos: 0,
+    zoneSize: 0.28,
+    fish: 0.5,
+    progress: 0.3,
+    inZone: false,
+    holding: false,
+    diff: 0.14,
+};
+
+/** Put a fish on the line: the service's phase and snapshot, as the machine publishes them. */
+function hook(reel: Partial<ReelView> = {}, escaped = false): void {
+    fishing.snapshot3d.set({ phase: 'reel', tier: 'common', reel: { ...REEL_AT_REST, ...reel }, escaped });
+    fishing.phase.set('reel');
+}
 
 /** Space / Enter on a focused button, with the browser's own click for Enter unless the keydown was cancelled. */
 function pressKeyOn(target: HTMLElement, key: string): void {
@@ -462,7 +486,7 @@ describe('LakesideViewComponent — fishing feedback', () => {
  * physical press each, at the bite: the strike lands once, nothing casts,
  * and the catch card stays up.
  */
-describe('LakesideViewComponent — one press at the bite lands the catch, once', () => {
+describe('LakesideViewComponent — one press at the bite hooks the fish, once', () => {
     interface Lake {
         frame(dtSec: number): unknown;
         interrupted: { set(v: boolean): void };
@@ -484,9 +508,9 @@ describe('LakesideViewComponent — one press at the bite lands the catch, once'
         const { fixture, el } = render();
         const lake = fixture.componentInstance as unknown as Lake;
         lake.interrupted.set(false);
-        // The machine's rule: a strike during the bite lands it.
+        // The machine's rule: a strike during the bite hooks it, and the reel begins.
         fishing.press.mockImplementation(() => {
-            if (fishing.phase() === 'bite') fishing.phase.set('landed');
+            if (fishing.phase() === 'bite') hook();
         });
         // The pond's full view claims the pad for the surface the lake is in,
         // with the confirm grace its result card needs (full-view.component.ts).
@@ -541,8 +565,16 @@ describe('LakesideViewComponent — one press at the bite lands the catch, once'
     function expectLandedOnce(fixture: { detectChanges(): void }, el: HTMLElement, lake: Lake): void {
         expect(fishing.press).toHaveBeenCalledOnce();
         expect(fishing.cast).not.toHaveBeenCalled();
-        expect(fishing.phase()).toBe('landed');
-        // …and the next frames leave the catch card up for the player to read.
+        expect(fishing.phase()).toBe('reel');
+        fixture.detectChanges();
+        // The reel is up and the button is its hold, not a Cast.
+        expect(el.querySelector('.reel')).not.toBeNull();
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.reel');
+        // The press has come back up: whatever held the reel has let go.
+        expect(fishing.setReelHold.mock.calls.at(-1)?.[0] ?? false).toBe(false);
+        // The reel lands it; the next frames leave the catch card up for the player to read.
+        fishing.phase.set('landed');
+        fixture.detectChanges();
         lake.frame(FRAME);
         lake.frame(FRAME);
         fixture.detectChanges();
@@ -621,5 +653,216 @@ describe('LakesideViewComponent — one press at the bite lands the catch, once'
         expect(fishing.press).not.toHaveBeenCalled();
         expect(fishing.cast).not.toHaveBeenCalled();
         expect(fishing.phase()).toBe('bite');
+    });
+});
+
+/**
+ * The reel (owner ask 2026-10-21: "more like our FriendSlop fishing… hold
+ * down to move the fish to line up with a moving bar"). The sim is the
+ * machine's; this is the seam — every way of holding reaches
+ * `setReelHold`, the HUD draws the machine's frame, and it says in words
+ * what the colours say.
+ */
+describe('LakesideViewComponent — the reel: hold to lift the band', () => {
+    interface Lake {
+        frame(dtSec: number): unknown;
+        interrupted: { set(v: boolean): void };
+        checkStrikeButtons(pad: Gamepad | null, mayAct?: boolean): void;
+    }
+
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    function onTheReel(reel: Partial<ReelView> = {}) {
+        const { fixture, el } = render();
+        const lake = fixture.componentInstance as unknown as Lake;
+        lake.interrupted.set(false);
+        hook(reel);
+        fixture.detectChanges();
+        return { fixture, el, lake };
+    }
+
+    const holds = () => fishing.setReelHold.mock.calls.map(call => call[0]);
+
+    it('draws the column, the band, the fish and the meter from the machine\'s frame', () => {
+        const { fixture, el } = onTheReel({ zonePos: 0.25, zoneSize: 0.3, fish: 0.6, progress: 0.45, inZone: false });
+        const reel = el.querySelector<HTMLElement>('.reel')!;
+        expect(reel.getAttribute('role')).toBe('group');
+        expect(reel.getAttribute('aria-label')).toBe('story.fishing.ui.lake.reel.label');
+        const band = reel.querySelector<HTMLElement>('.reel-band')!;
+        expect(band.style.bottom).toBe('25%');
+        expect(band.style.height).toBe('30%');
+        expect(reel.querySelector<HTMLElement>('.reel-fish')!.style.bottom).toBe('60%');
+        const meter = reel.querySelector<HTMLElement>('[role="progressbar"]')!;
+        expect(meter.getAttribute('aria-label')).toBe('story.fishing.ui.lake.reel.meter');
+        // In tens, so a reader is not told every frame.
+        expect(meter.getAttribute('aria-valuenow')).toBe('50');
+        expect(reel.querySelector<HTMLElement>('.reel-meter-fill')!.style.height).toBe('45%');
+        // Off the fish: said in words, not colour alone (1.4.1).
+        expect(reel.querySelector('.reel-state')?.textContent).toContain('story.fishing.ui.lake.reel.off');
+        expect(band.classList).not.toContain('reel-band--on');
+        hook({ fish: 0.4, inZone: true });
+        fixture.detectChanges();
+        expect(reel.querySelector('.reel-state')?.textContent).toContain('story.fishing.ui.lake.reel.on');
+        expect(reel.querySelector('.reel-band')!.classList).toContain('reel-band--on');
+        // The same panel, updated in place (the pointer holding it keeps its capture).
+        expect(el.querySelector('.reel')).toBe(reel);
+    });
+
+    it('names the button to hold, and calls a hard fighter a big one', () => {
+        const { fixture, el } = onTheReel({ diff: 0.14 });
+        expect(el.querySelector('.reel-title')?.textContent).toContain('story.fishing.ui.phase.reel');
+        expect(el.querySelector('.reel-prompt')?.textContent).toMatch(/story\.fishing\.ui\.lake\.reel\.prompt\.(keyboard|gamepad|touch)/);
+        expect(action(el).textContent).toContain('story.fishing.ui.lake.action.reel');
+        hook({ diff: 0.74 });
+        fixture.detectChanges();
+        expect(el.querySelector('.reel-title')?.textContent).toContain('story.fishing.ui.lake.reel.big');
+    });
+
+    it('stills the fish\'s wiggle under reduced motion; the positions are the game and still move', () => {
+        const { fixture, el } = onTheReel();
+        const settings = TestBed.inject(UiSettingsService);
+        settings.setReduceMotion(false);
+        fixture.detectChanges();
+        expect(el.querySelector('.reel')!.classList).not.toContain('reel--still');
+        settings.setReduceMotion(true);
+        fixture.detectChanges();
+        expect(el.querySelector('.reel')!.classList).toContain('reel--still');
+        hook({ fish: 0.9 });
+        fixture.detectChanges();
+        expect(el.querySelector<HTMLElement>('.reel-fish')!.style.bottom).toBe('90%');
+    });
+
+    it('the strike key, held, holds the reel until it comes up — from the bite onwards', () => {
+        const { fixture, el } = render();
+        (fixture.componentInstance as unknown as Lake).interrupted.set(false);
+        fishing.press.mockImplementation(() => hook());
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        const down = new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true, cancelable: true });
+        action(el).dispatchEvent(down);
+        expect(fishing.press).toHaveBeenCalledOnce();
+        expect(holds()).toEqual([true]);
+        // Auto-repeat is neither a strike nor a second hold.
+        action(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', repeat: true, bubbles: true, cancelable: true }));
+        expect(fishing.press).toHaveBeenCalledOnce();
+        expect(holds()).toEqual([true]);
+        // The key comes up wherever focus is.
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', code: 'KeyE' }));
+        expect(holds()).toEqual([true, false]);
+        // A fresh press on the reel holds again; Space too, and both must come up.
+        fixture.detectChanges();
+        action(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true, cancelable: true }));
+        el.querySelector('canvas')!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', code: 'KeyE' }));
+        expect(holds()).toEqual([true, false, true]);
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space' }));
+        expect(holds()).toEqual([true, false, true, false]);
+        expect(fishing.press).toHaveBeenCalledOnce();
+    });
+
+    it('a finger or the mouse holds on the button, the reel panel, or anywhere on the lake', () => {
+        const { fixture, el } = onTheReel();
+        const layer = el.querySelector<HTMLElement>('.hold-layer')!;
+        expect(layer.getAttribute('aria-hidden')).toBe('true');
+        for (const target of [action(el), el.querySelector<HTMLElement>('.reel')!, layer]) {
+            fishing.setReelHold.mockClear();
+            target.dispatchEvent(pointer('pointerdown', { id: 7, kind: 'touch' }));
+            expect(holds()).toEqual([true]);
+            target.dispatchEvent(pointer('pointerup', { id: 7, kind: 'touch' }));
+            expect(holds()).toEqual([true, false]);
+        }
+        // Two fingers: the hold lasts until the last one lifts.
+        fishing.setReelHold.mockClear();
+        layer.dispatchEvent(pointer('pointerdown', { id: 1 }));
+        action(el).dispatchEvent(pointer('pointerdown', { id: 2 }));
+        layer.dispatchEvent(pointer('pointerup', { id: 1 }));
+        expect(holds()).toEqual([true]);
+        action(el).dispatchEvent(pointer('pointercancel', { id: 2 }));
+        expect(holds()).toEqual([true, false]);
+        // A mouse's right button is not a hold.
+        layer.dispatchEvent(pointer('pointerdown', { id: 3, kind: 'mouse', button: 2 }));
+        expect(holds()).toEqual([true, false]);
+        // While the reel runs, the camera does not orbit under the finger.
+        expect(fixture.componentInstance.camera.goal.az).toBe(FISHING_3D.orbit.startAzimuth);
+    });
+
+    it('the pad\'s strike button holds for as long as it is down', () => {
+        const { lake } = onTheReel();
+        lake.checkStrikeButtons(strikePad(false));
+        lake.checkStrikeButtons(strikePad(true));
+        lake.checkStrikeButtons(strikePad(true));
+        expect(holds()).toEqual([true]);
+        lake.checkStrikeButtons(strikePad(false));
+        expect(holds()).toEqual([true, false]);
+        // A pad that is unplugged mid-hold lets go.
+        lake.checkStrikeButtons(strikePad(true));
+        lake.checkStrikeButtons(null);
+        expect(holds()).toEqual([true, false, true, false]);
+        // A strike on the reel is never a second strike.
+        expect(fishing.press).not.toHaveBeenCalled();
+    });
+
+    it('a screen reader\'s activation (detail 0) toggles the hold, since it cannot hold', () => {
+        const { el } = onTheReel();
+        action(el).click();
+        expect(holds()).toEqual([true]);
+        expect(action(el).getAttribute('aria-pressed')).toBe('false');
+        action(el).click();
+        expect(holds()).toEqual([true, false]);
+    });
+
+    it('the button says when it is held (aria-pressed), and only on the reel', () => {
+        const { fixture, el } = onTheReel();
+        expect(action(el).getAttribute('aria-pressed')).toBe('false');
+        action(el).dispatchEvent(pointer('pointerdown', { id: 4 }));
+        fixture.detectChanges();
+        expect(action(el).getAttribute('aria-pressed')).toBe('true');
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        expect(action(el).getAttribute('aria-pressed')).toBeNull();
+    });
+
+    it('the reel ending lets go of every hold, and a key still down is not a hold on the next one', () => {
+        const { fixture, el } = onTheReel();
+        action(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'e', code: 'KeyE', bubbles: true, cancelable: true }));
+        el.querySelector('.hold-layer')!.dispatchEvent(pointer('pointerdown', { id: 9 }));
+        expect(holds()).toEqual([true]);
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(holds()).toEqual([true, false]);
+        expect(el.querySelector('.reel')).toBeNull();
+        expect(el.querySelector('.hold-layer')).toBeNull();
+        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'e', code: 'KeyE' }));
+        expect(holds()).toEqual([true, false]);
+    });
+
+    it('a fish that got away off the reel says so, and points at Easy reel', () => {
+        const { fixture, el } = render();
+        fishing.snapshot3d.set({ phase: 'missed', tier: 'rare', reel: { ...REEL_AT_REST, progress: 0 }, escaped: true });
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.escaped');
+        expect(el.querySelector('.result-tip')?.textContent).toContain('story.fishing.ui.lake.escapedTip');
+        // Once Easy reel is on, the tip goes.
+        fishing.easyReel.set(true);
+        fixture.detectChanges();
+        expect(el.querySelector('.result-tip')).toBeNull();
+    });
+
+    it('Easy reel is a labelled, described checkbox in the Controls panel', () => {
+        const { fixture, el } = render();
+        const box = el.querySelector<HTMLInputElement>('#lake-controls-panel input.easy-reel')!;
+        expect(box.closest('label')?.textContent).toContain('story.fishing.ui.easyReel');
+        expect(el.querySelector(`#${box.getAttribute('aria-describedby')}`)?.textContent).toContain(
+            'story.fishing.ui.easyReelHint',
+        );
+        box.checked = true;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        fixture.detectChanges();
+        expect(fishing.setEasyReel).toHaveBeenCalledWith(true);
+        expect(box.checked).toBe(true);
     });
 });

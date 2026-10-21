@@ -83,8 +83,20 @@ const RESULTS: Partial<Record<LakePhase, { glyph: string; key: string }>> = {
     landed: { glyph: '★', key: 'story.fishing.ui.phase.landed' },
     missed: { glyph: '○', key: 'story.fishing.ui.phase.missed' },
 };
+/** A miss that came off the reel: hooked, then lost. */
+const ESCAPED_RESULT = { glyph: '○', key: 'story.fishing.ui.phase.escaped' };
 
-const LAKE_PHASES = new Set<LakePhase>(['idle', 'starting', 'wait', 'bite', 'landed', 'missed']);
+/** The reel's hold prompt follows the device in the player's hands, naming the button. */
+const REEL_PROMPT_KEYS: Record<InputDevice, string> = {
+    keyboard: 'story.fishing.ui.lake.reel.prompt.keyboard',
+    gamepad: 'story.fishing.ui.lake.reel.prompt.gamepad',
+    touch: 'story.fishing.ui.lake.reel.prompt.touch',
+};
+
+/** From this difficulty up the reel says it is a big one. */
+const BIG_FISH_DIFF = 0.55;
+
+const LAKE_PHASES = new Set<LakePhase>(['idle', 'starting', 'wait', 'bite', 'reel', 'landed', 'missed']);
 
 /** The catch card's rarity words, spelled out for validate:story-keys. */
 const TIER_KEYS: Record<FishTier, string> = {
@@ -164,6 +176,15 @@ const SCENE_KEYS = {
  * after a bite. Nothing casts on its own — opening the pond does not, and a
  * catch or a miss hands the lake back to the player. The bite roll, landing,
  * inventory delivery and reward ledger are owned by `FishingService`.
+ * - **The reel** (owner ask 2026-10-21, FriendSlop's hold-to-lift band): the
+ *   strike hooks the fish and the same button, HELD, lifts the catch band
+ *   (`reel-sim.ts`). Every hold source is merged into one edge for the
+ *   service: the strike keys (until their keyup, wherever focus is), a
+ *   pointer on the button, the reel panel or anywhere on the lake (a hold
+ *   layer over the canvas, so the camera rests), the pad's strike buttons
+ *   while down, and — for a screen reader, which cannot hold — a detail-0
+ *   click that toggles it. The reel is local; peers only see the pose.
+ *   Easy reel (Controls panel) widens the band and calms the fish.
  * - The action button supports the configured keyboard/gamepad binding,
  *   native keyboard activation, and touch pointerdown.
  * - Every frame advances the shared fishing session while a line is out.
@@ -189,6 +210,21 @@ const SCENE_KEYS = {
                 role="img"
                 [attr.aria-label]="description()"
                 aria-describedby="lake-controls-hint"></canvas>
+            @if (reel()) {
+                <!-- Hold anywhere on the lake to reel (touch and mouse): the
+                     whole scene is the reel's button while a fish is on, so
+                     the camera rests. The named control is the action
+                     button; this is the big target beside it. -->
+                <div
+                    class="hold-layer"
+                    aria-hidden="true"
+                    (pointerdown)="holdPointerDown($event)"
+                    (pointerup)="holdPointerUp($event)"
+                    (pointercancel)="holdPointerUp($event)"
+                    (lostpointercapture)="holdPointerUp($event)"
+                    (mousedown)="$event.preventDefault()"
+                    (contextmenu)="$event.preventDefault()"></div>
+            }
             <div class="stage-tools">
                 <!-- The controls help (and the settings that change how the
                      lake plays), one press away rather than under the fold
@@ -240,6 +276,17 @@ const SCENE_KEYS = {
                     {{ t('story.fishing.ui.patient') }}
                 </label>
                 <p id="lake-patient-hint" class="controls-text hint">{{ t('story.fishing.ui.patientHint') }}</p>
+                <!-- The reel's assist: a wider band and a calmer fish. -->
+                <label class="setting">
+                    <input
+                        type="checkbox"
+                        class="easy-reel"
+                        aria-describedby="lake-easy-reel-hint"
+                        [checked]="fishing.easyReel()"
+                        (change)="onEasyReelChange($event)" />
+                    {{ t('story.fishing.ui.easyReel') }}
+                </label>
+                <p id="lake-easy-reel-hint" class="controls-text hint">{{ t('story.fishing.ui.easyReelHint') }}</p>
                 <!-- D9's quality step (F3D-7): Auto measures, Full and Light pin. -->
                 <div class="time" role="group" [attr.aria-label]="t('story.fishing.ui.lake.quality.label')" aria-describedby="lake-quality-hint">
                     <span class="time-label" aria-hidden="true">{{ t('story.fishing.ui.lake.quality.label') }}</span>
@@ -265,6 +312,58 @@ const SCENE_KEYS = {
             </div>
             <!-- The one time-critical moment, said at once (§3.4). -->
             <p class="sr-only" aria-live="assertive">{{ biteAlert() }}</p>
+            @if (reel(); as reel) {
+                <!-- The reel (owner ask 2026-10-21, FriendSlop's band): the
+                     water column with the catch band and the fish, the catch
+                     meter beside it, and what to hold. Positions are the
+                     game itself, so they move under reduced motion too; only
+                     the fish's wiggle stops. -->
+                <div
+                    class="reel"
+                    role="group"
+                    [class.reel--still]="reduceMotion()"
+                    [attr.aria-label]="t('story.fishing.ui.lake.reel.label')"
+                    (pointerdown)="holdPointerDown($event)"
+                    (pointerup)="holdPointerUp($event)"
+                    (pointercancel)="holdPointerUp($event)"
+                    (lostpointercapture)="holdPointerUp($event)"
+                    (mousedown)="$event.preventDefault()"
+                    (contextmenu)="$event.preventDefault()">
+                    <p class="reel-title">{{ reelTitle() }}</p>
+                    <div class="reel-body">
+                        <div class="reel-column" aria-hidden="true">
+                            <div
+                                class="reel-band"
+                                [class.reel-band--on]="reel.inZone"
+                                [style.bottom.%]="reel.zonePos * 100"
+                                [style.height.%]="reel.zoneSize * 100"></div>
+                            <div class="reel-fish" [style.bottom.%]="reel.fish * 100">
+                                <svg viewBox="0 0 32 20" width="30" height="19" focusable="false">
+                                    <path d="M2 10 C8 1 20 1 25 10 C20 19 8 19 2 10 Z M25 10 L31 3 L31 17 Z" />
+                                    <circle cx="8" cy="8.5" r="1.6" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div
+                            class="reel-meter"
+                            role="progressbar"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            [attr.aria-valuenow]="reelMeterPercent()"
+                            [attr.aria-label]="t('story.fishing.ui.lake.reel.meter')">
+                            <div
+                                class="reel-meter-fill"
+                                [style.height.%]="reel.progress * 100"
+                                [style.background]="reelMeterColour()"></div>
+                        </div>
+                    </div>
+                    <p class="reel-state" [class.reel-state--on]="reel.inZone">
+                        <span aria-hidden="true">{{ reel.inZone ? '●' : '○' }}</span>
+                        {{ t(reel.inZone ? 'story.fishing.ui.lake.reel.on' : 'story.fishing.ui.lake.reel.off') }}
+                    </p>
+                    <p class="reel-prompt">{{ reelPrompt() }}</p>
+                </div>
+            }
             @if (result(); as result) {
                 <div class="result" [attr.data-phase]="phase()">
                     <p class="result-head">
@@ -288,7 +387,9 @@ const SCENE_KEYS = {
                             <p class="result-where">{{ t(landedInKeys[caught.landedIn]) }}</p>
                         }
                     }
-                    @if (phase() === 'missed' && !fishing.patientFishing()) {
+                    @if (phase() === 'missed' && escaped() && !fishing.easyReel()) {
+                        <p class="result-tip">{{ escapedTip() }}</p>
+                    } @else if (phase() === 'missed' && !escaped() && !fishing.patientFishing()) {
                         <p class="result-tip">{{ missedTip() }}</p>
                     }
                 </div>
@@ -297,8 +398,14 @@ const SCENE_KEYS = {
                 #actionButton
                 type="button"
                 class="pmd-button pmd-button--primary lake-action"
+                [class.lake-action--reel]="action() === 'reel'"
                 [attr.aria-disabled]="actionIdle() ? 'true' : null"
+                [attr.aria-pressed]="action() === 'reel' ? (holding() ? 'true' : 'false') : null"
                 (pointerdown)="actionPointer($event)"
+                (pointerup)="holdPointerUp($event)"
+                (pointercancel)="holdPointerUp($event)"
+                (lostpointercapture)="holdPointerUp($event)"
+                (contextmenu)="$event.preventDefault()"
                 (keydown)="actionKey($event)"
                 (click)="actionClick($event)">
                 {{ t(actionKeys[action()]) }}
@@ -509,6 +616,153 @@ const SCENE_KEYS = {
             .lake-action[aria-disabled='true'] {
                 opacity: 0.6;
             }
+            /* The reel's hold surface: over the scene, under every control. */
+            .hold-layer {
+                position: absolute;
+                inset: 0;
+                touch-action: none;
+                cursor: pointer;
+                -webkit-user-select: none;
+                user-select: none;
+                -webkit-touch-callout: none;
+            }
+            .reel {
+                position: absolute;
+                right: 8px;
+                top: calc(12px + max(24px, 44px * var(--ui-dialog-zoom-inv, 1)));
+                bottom: calc(16px + max(24px, 52px * var(--ui-dialog-zoom-inv, 1)));
+                width: 132px;
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+                padding: 6px 8px;
+                background: rgba(8, 14, 28, 0.82);
+                /* White at 0.5 over this panel is >= 4.4:1 (1.4.11), as the controls panel. */
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                border-radius: 8px;
+                touch-action: none;
+                -webkit-user-select: none;
+                user-select: none;
+                -webkit-touch-callout: none;
+                cursor: pointer;
+            }
+            .reel-title,
+            .reel-state,
+            .reel-prompt {
+                margin: 0;
+                text-align: center;
+                line-height: 1.35;
+            }
+            .reel-title {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold, #ffd54a);
+            }
+            .reel-state,
+            .reel-prompt {
+                font-size: calc(9px * var(--ui-font-scale, 1));
+            }
+            .reel-state {
+                color: #ffb4a8;
+            }
+            .reel-state--on {
+                color: #a8f0a0;
+            }
+            .reel-body {
+                flex: 1 1 auto;
+                min-height: 80px;
+                display: flex;
+                gap: 8px;
+                align-self: stretch;
+                justify-content: center;
+            }
+            /* The water column (FriendSlop: a deep blue bar with depth lines). */
+            .reel-column {
+                position: relative;
+                width: 52px;
+                border-radius: 8px;
+                border: 2px solid rgb(110, 170, 220);
+                background:
+                    repeating-linear-gradient(to top, transparent 0 calc(12.5% - 1px), rgba(255, 255, 255, 0.08) calc(12.5% - 1px) 12.5%),
+                    linear-gradient(to top, rgb(10, 36, 64), rgb(22, 74, 118));
+                overflow: hidden;
+            }
+            /* The catch band: bright with a solid edge while on the fish,
+               dim with a dashed one while off it (the state line says it in
+               words too, 1.4.1). */
+            .reel-band {
+                position: absolute;
+                left: 3px;
+                right: 3px;
+                box-sizing: border-box;
+                border-radius: 6px;
+                background: rgba(115, 255, 90, 0.3);
+                border: 2px dashed rgba(170, 255, 160, 0.75);
+            }
+            .reel-band--on {
+                background: rgba(115, 255, 90, 0.6);
+                border: 2px solid #d4ff3a;
+            }
+            .reel-fish {
+                position: absolute;
+                left: 50%;
+                width: 30px;
+                height: 19px;
+                margin-left: -15px;
+                transform: translateY(50%);
+            }
+            .reel-fish svg {
+                display: block;
+                fill: rgb(13, 20, 31);
+                stroke: #fff6dc;
+                stroke-width: 1.5;
+                animation: reel-wiggle 0.45s ease-in-out infinite alternate;
+            }
+            .reel-fish circle {
+                fill: #fff6dc;
+                stroke: none;
+            }
+            .reel--still .reel-fish svg {
+                animation: none;
+            }
+            @keyframes reel-wiggle {
+                from {
+                    transform: translateX(-3px) rotate(-6deg);
+                }
+                to {
+                    transform: translateX(3px) rotate(6deg);
+                }
+            }
+            /* The catch meter: red when nearly lost, green when nearly landed. */
+            .reel-meter {
+                position: relative;
+                width: 14px;
+                border-radius: 7px;
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                background: rgb(40, 44, 52);
+                overflow: hidden;
+            }
+            .reel-meter-fill {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgb(255, 90, 64);
+            }
+            /* While reeling the button is the big hold target: wider and taller. */
+            .lake-action--reel {
+                min-width: calc(132px * var(--ui-dialog-zoom-inv, 1));
+                min-height: calc(52px * var(--ui-dialog-zoom-inv, 1));
+                touch-action: none;
+                -webkit-user-select: none;
+                user-select: none;
+                -webkit-touch-callout: none;
+            }
+            .lake-action--reel[aria-pressed='true'] {
+                filter: brightness(1.2);
+                outline: 2px solid var(--pmd-gold, #ffd54a);
+            }
             .time {
                 display: flex;
                 align-items: center;
@@ -576,7 +830,32 @@ export class LakesideViewComponent {
     private readonly tacklePose = signal<TacklePose>('stowed');
     protected readonly action = computed(() => lakeActionFor(this.phase(), this.tacklePose()));
     protected readonly actionIdle = computed(() => lakeActionIdle(this.phase(), this.tacklePose()));
-    protected readonly result = computed(() => RESULTS[this.phase()] ?? null);
+    /** The reel's last frame while a fish is on, else null. */
+    protected readonly reel = computed(() => (this.phase() === 'reel' ? (this.fishing.snapshot3d()?.reel ?? null) : null));
+    /** The miss on show came off the reel: hooked, then lost. */
+    protected readonly escaped = computed(() => this.phase() === 'missed' && this.fishing.snapshot3d()?.escaped === true);
+    protected readonly result = computed(() => (this.escaped() ? ESCAPED_RESULT : (RESULTS[this.phase()] ?? null)));
+    protected readonly reduceMotion = computed(() => this.uiSettings.reduceMotion());
+    /** "Reel it in!", or "It's a big one!" for a hard fighter. */
+    protected readonly reelTitle = computed(() =>
+        this.t((this.reel()?.diff ?? 0) >= BIG_FISH_DIFF ? 'story.fishing.ui.lake.reel.big' : 'story.fishing.ui.phase.reel'),
+    );
+    /** What to hold, naming the button on the device in the player's hands. */
+    protected readonly reelPrompt = computed(() =>
+        this.t(REEL_PROMPT_KEYS[this.inputDevice.device()], {
+            strike: this.inputDevice.binding(INPUT_ACTIONS.FISHING_STRIKE),
+        }),
+    );
+    /** The meter's value for a reader, in tens, so it does not churn every frame. */
+    protected readonly reelMeterPercent = computed(() => Math.round((this.reel()?.progress ?? 0) * 10) * 10);
+    /** Red when nearly lost, green when nearly landed (FriendSlop's lerp); the height says it too. */
+    protected readonly reelMeterColour = computed(() => {
+        const k = this.reel()?.progress ?? 0;
+        const mix = (a: number, b: number) => Math.round(a + (b - a) * k);
+        return `rgb(${mix(255, 102)}, ${mix(90, 255)}, ${mix(64, 102)})`;
+    });
+    /** Is the reel being held right now (by anything)? */
+    protected readonly holding = signal(false);
     protected readonly tierKeys = TIER_KEYS;
     /** The bite's assertive line: set on the edge, cleared when it passes. */
     protected readonly biteAlert = computed(() =>
@@ -616,6 +895,13 @@ export class LakesideViewComponent {
     protected readonly controlsOpen = signal(false);
     /** While the panel is open the pad's B shuts it, not the pond. */
     private releaseControlsClaim: (() => void) | null = null;
+    /** The escape card's pointer to Easy reel, naming the setting and where it lives. */
+    protected readonly escapedTip = computed(() =>
+        this.t('story.fishing.ui.lake.escapedTip', {
+            easy: this.t('story.fishing.ui.easyReel'),
+            controls: this.t('story.fishing.ui.lake.controls.button'),
+        }),
+    );
     /** The miss card's pointer to Patient fishing, naming the setting and where it lives. */
     protected readonly missedTip = computed(() =>
         this.t('story.fishing.ui.lake.missedTip', {
@@ -652,6 +938,15 @@ export class LakesideViewComponent {
      * up to the pier is a button that was ALREADY held, not a press.
      */
     private strikePrimed = false;
+    /**
+     * What is holding the reel: keys (by physical code), pointers (by id), the
+     * pad's strike buttons, and a latch a screen reader's activation toggles.
+     * Any one of them holds; the service hears only the merged edge.
+     */
+    private readonly heldKeys = new Set<string>();
+    private readonly heldPointers = new Set<number>();
+    private padHeld = false;
+    private holdLatch = false;
 
     constructor() {
         const destroyRef = inject(DestroyRef);
@@ -779,12 +1074,20 @@ export class LakesideViewComponent {
             case 'strike':
                 this.fishing.press();
                 break;
+            case 'reel':
+                // Held, not pressed: the caller records what is holding it.
+                break;
             case 'cast':
                 if (!this.interrupted()) void this.fishing.cast();
                 break;
             default:
                 break;
         }
+    }
+
+    /** Easy reel, from the Controls panel. Applies from the next strike. */
+    protected onEasyReelChange(event: Event): void {
+        void this.fishing.setEasyReel((event.target as HTMLInputElement).checked);
     }
 
     /** Patient fishing, from the Controls panel. Applies from the next cast. */
@@ -827,6 +1130,27 @@ export class LakesideViewComponent {
     protected actionPointer(event: PointerEvent): void {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         this.act();
+        // The strike that hooked the fish keeps going as the reel's hold.
+        if (this.phase() === 'reel') this.holdPointerDown(event);
+    }
+
+    /** A finger or the mouse on the reel (the button, the panel or the lake behind). */
+    protected holdPointerDown(event: PointerEvent): void {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (this.phase() !== 'reel') return;
+        event.preventDefault();
+        try {
+            (event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId);
+        } catch {
+            // jsdom and some pens cannot capture; the release still lands on the element.
+        }
+        this.heldPointers.add(event.pointerId);
+        this.syncHold();
+    }
+
+    protected holdPointerUp(event: PointerEvent): void {
+        if (!this.heldPointers.delete(event.pointerId)) return;
+        this.syncHold();
     }
 
     /** Space / Enter act on keydown — Space's own click waits for keyup. */
@@ -834,7 +1158,34 @@ export class LakesideViewComponent {
         if (event.key !== ' ' && event.key !== 'Enter') return;
         // Cancelling the keydown also cancels the button's own click for it.
         event.preventDefault();
-        if (!event.repeat) this.act();
+        if (!event.repeat) this.actAndHold(event);
+    }
+
+    /** A key press acts, and — once a fish is on — holds the reel until that key comes up. */
+    private actAndHold(event: KeyboardEvent): void {
+        this.act();
+        if (this.phase() !== 'reel') return;
+        this.heldKeys.add(event.code || event.key);
+        this.syncHold();
+    }
+
+    /** Merge every hold source into one edge for the service. */
+    private syncHold(): void {
+        const on =
+            this.phase() === 'reel' &&
+            (this.heldKeys.size > 0 || this.heldPointers.size > 0 || this.padHeld || this.holdLatch);
+        if (on === this.holding()) return;
+        this.holding.set(on);
+        this.fishing.setReelHold(on);
+    }
+
+    /** Drop every hold (the reel ended, the window lost focus). */
+    private releaseHolds(): void {
+        this.heldKeys.clear();
+        this.heldPointers.clear();
+        this.padHeld = false;
+        this.holdLatch = false;
+        this.syncHold();
     }
 
     /**
@@ -852,6 +1203,13 @@ export class LakesideViewComponent {
      */
     protected actionClick(event: MouseEvent): void {
         if (event.detail !== 0 || this.padStrikeDown()) return;
+        // A screen reader's activation cannot hold: on the reel it toggles
+        // the hold instead (press to lift, press again to let go).
+        if (this.phase() === 'reel') {
+            this.holdLatch = !this.holdLatch;
+            this.syncHold();
+            return;
+        }
         this.act();
     }
 
@@ -890,6 +1248,10 @@ export class LakesideViewComponent {
         if (!pad) {
             this.previousStrikeButtons.clear();
             this.strikePrimed = true;
+            if (this.padHeld) {
+                this.padHeld = false;
+                this.syncHold();
+            }
             return;
         }
         const pressed = new Set(
@@ -903,6 +1265,12 @@ export class LakesideViewComponent {
         const primed = this.strikePrimed;
         this.strikePrimed = true;
         if (risingEdge && primed && mayAct) this.act();
+        // On the reel the same buttons are a hold, for as long as they stay down.
+        const padHeld = this.phase() === 'reel' && primed && mayAct && pressed.size > 0;
+        if (padHeld !== this.padHeld) {
+            this.padHeld = padHeld;
+            this.syncHold();
+        }
     }
 
     /**
@@ -952,6 +1320,8 @@ export class LakesideViewComponent {
 
     private onPhaseEdge(phase: LakePhase): void {
         this.scene?.setReelPhase(phase);
+        // Off the reel nothing holds: a key still down from it is not a hold on the next one.
+        if (phase !== 'reel') this.releaseHolds();
         this.phaseLine.set(this.phaseSceneLine(phase));
         switch (phase) {
             case 'bite':
@@ -1047,7 +1417,7 @@ export class LakesideViewComponent {
                 if (strike || canvasActivation) {
                     event.preventDefault();
                     event.stopPropagation();
-                    if (!event.repeat) this.act();
+                    if (!event.repeat) this.actAndHold(event);
                     return 'done';
                 }
                 // A camera key is stopped on the window's capture phase, so
@@ -1055,6 +1425,16 @@ export class LakesideViewComponent {
                 // InputDeviceService's own window-capture listener was added
                 // first, so the help line still flips to the keyboard's.
                 return 'camera';
+            },
+            // Wherever focus has gone, the key that holds the reel lets go of it.
+            keyup: event => {
+                if (this.heldKeys.delete(event.code || event.key)) this.syncHold();
+            },
+            release: () => {
+                if (this.heldKeys.size > 0) {
+                    this.heldKeys.clear();
+                    this.syncHold();
+                }
             },
         });
     }

@@ -1570,6 +1570,9 @@ export class TestApiService {
                 rod: this.fishing.rod(),
                 messages: [...this.fishing.messages()],
                 patient: this.fishing.patientFishing(),
+                easyReel: this.fishing.easyReel(),
+                /** The reel's band, fish and meter while a fish is on (0..1 up the column). */
+                reel: this.fishing.snapshot3d()?.reel ?? null,
             }),
             /**
              * The pond overlay itself (owner playtest 2026-09-27: full view,
@@ -1625,6 +1628,11 @@ export class TestApiService {
             setPatientFishing: (on: boolean) => this.fishing.setPatientFishing(on),
             startFishing: () => this.fishing.start(),
             fishingPress: () => this.fishing.press(),
+            /** Hold (or let go of) the reel, as the player's key/button/finger does. */
+            fishingHold: (on: boolean) => this.fishing.setReelHold(on),
+            /** The reference controller reels every cast until turned off (a probe's way to a landing). */
+            fishingAutoReel: (on: boolean) => this.fishing.autoReelForTest(on),
+            setEasyReel: (on: boolean) => this.fishing.setEasyReel(on),
             endFishing: () => this.fishing.end(),
             /**
              * Script the next bite from the junk table: `junkId` is a
@@ -1983,6 +1991,7 @@ export class TestApiService {
                     // the close, and that wake must land before the park below
                     // rather than after it.
                     await this.pond.close();
+                    this.fishing.autoReelForTest(false);
                     await this.home3dOverlay.close();
                     this.home3dOverlay.setForced(false);
                     // Walk mode is a separate full-view owner from the editor.

@@ -90,6 +90,7 @@ function setup() {
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },
         gallery: { setOpen: vi.fn() }, homeEditor: { close: vi.fn() },
         pond: { close: vi.fn(async () => { loop.wake(); }) },
+        fishing: { autoReelForTest: vi.fn() },
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
         home3dWalk: { leaveRoom: vi.fn(async () => {}) },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
