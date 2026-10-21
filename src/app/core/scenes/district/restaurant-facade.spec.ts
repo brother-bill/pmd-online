@@ -51,6 +51,51 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
         expect(signText.x + half).toBeLessThanOrEqual(sign.x + sign.w);
     });
 
+    describe('the name over the painting hangs on its own plate (owner 2026-10-21: "hard to read")', () => {
+        const def = RESTAURANT_FACADE;
+        const { namePlate, namePlateSpiral, namePlateText, namePlateTextMaxWidth, sign } = LAYOUT;
+
+        it('covers the painted board, centred on it, and stops short of the awning', () => {
+            expect(namePlate.x).toBeLessThanOrEqual(sign.x);
+            expect(namePlate.x + namePlate.w).toBeGreaterThanOrEqual(sign.x + sign.w);
+            expect(namePlate.y).toBeLessThanOrEqual(sign.y);
+            expect(namePlate.y + namePlate.h).toBeGreaterThanOrEqual(sign.y + sign.h);
+            expect(namePlate.x + namePlate.w / 2).toBe(ANCHOR.x);
+            expect(namePlate.y + namePlate.h / 2).toBe(sign.y + sign.h / 2);
+            // Inside the painting's eaves.
+            expect(namePlate.x).toBeGreaterThan(LAYOUT.roof.eavesLeft);
+            expect(namePlate.x + namePlate.w).toBeLessThan(LAYOUT.roof.eavesRight);
+            expect(namePlate.y + namePlate.h).toBeLessThanOrEqual(LAYOUT.baseY - 40);
+        });
+
+        it('letters bigger than the painted board could hold, with more room than it had', () => {
+            expect(def.namePlateSizeWorldPx).toBeGreaterThan(def.signSizeWorldPx);
+            expect(def.namePlateSizeWorldPx).toBeLessThanOrEqual(namePlate.h - 4);
+            expect(namePlateTextMaxWidth).toBeGreaterThan(def.signTextMaxWidth);
+            // The name right of the spiral, inside the plate.
+            expect(namePlateText.x - namePlateTextMaxWidth / 2)
+                .toBeGreaterThanOrEqual(namePlateSpiral.x + def.spiralRadius);
+            expect(namePlateText.x + namePlateTextMaxWidth / 2).toBeLessThanOrEqual(namePlate.x + namePlate.w);
+            expect(namePlateSpiral.x - def.spiralRadius).toBeGreaterThanOrEqual(namePlate.x);
+        });
+
+        it('wears the style: its board colour on the plate, its cream on the lettering', () => {
+            const f = facadeFixture(true);
+            const facade = new RestaurantFacade(f.host, ANCHOR, { open: true, reducedMotion: true,
+                name: 'Café', special: 'Soup', addText: f.addText });
+            const plate = f.graphics.find(g => g.fillRect.mock.calls.some(([x, y, w, h]) =>
+                x === namePlate.x && y === namePlate.y && w === namePlate.w && h === namePlate.h))!;
+            expect(plate).toBeDefined();
+            expect(plate.fillStyle).toHaveBeenCalledWith(def.signColour, 1);
+            expect(f.texts[0].colour).toBe(def.signTextColour);
+            facade.restyle({ awning: [0, 0], sign: [0x2f3b33, 0xf2f2e8] });
+            expect(plate.fillStyle).toHaveBeenLastCalledWith(0x2f3b33, 1);
+            expect(f.texts[0].colour).toBe('#f2f2e8');
+            facade.destroy();
+            expect(plate.destroy).toHaveBeenCalledOnce();
+        });
+    });
+
     it('sits the painting’s own features where the painting drew them (facade-v1, #873)', () => {
         const x = (p: { x: number }) => p.x - ANCHOR.x;
         const dy = (p: { y: number }) => p.y - LAYOUT.baseY;
@@ -225,15 +270,14 @@ describe('café business lighting', () => {
         expect(smoke.fillCircle).toHaveBeenCalledTimes(smokeDraws);
         expect(smokeDraws).toBe(stillWisp(LAYOUT.flue).length);
         expect(f.texts.map(t => t.colour)).toEqual([
-            painted ? RESTAURANT_FACADE.paintedSignTextColour : RESTAURANT_FACADE.signTextColour,
-            RESTAURANT_FACADE.boardTextColour, RESTAURANT_FACADE.busyTextColour,
+            RESTAURANT_FACADE.signTextColour, RESTAURANT_FACADE.boardTextColour, RESTAURANT_FACADE.busyTextColour,
         ]);
         expect(register).toHaveBeenCalledTimes(painted ? 1 : 0);
         if (painted) {
-            expect(f.images).toHaveLength(3);
+            // The painting and the chalkboard's ungraded crop; the name has its own plate.
+            expect(f.images).toHaveLength(2);
             expect(register).toHaveBeenCalledWith(f.images[0]);
-            expect(f.images[1].setCrop).toHaveBeenCalledWith(30, 25, 60, 10);
-            expect(f.images[2].setCrop).toHaveBeenCalledWith(30, 57, 20, 6);
+            expect(f.images[1].setCrop).toHaveBeenCalledWith(30, 57, 20, 6);
         }
         inside = 0; facade.update(21000); expect(f.texts[2].visible).toBe(false);
         open = false; facade.update(22000);
@@ -253,7 +297,7 @@ describe('café business lighting', () => {
         facade.update(0);
         expect(f.images[0].alpha).toBe(RESTAURANT_FACADE.occludedAlpha);
         expect(f.graphics[0].alpha).toBe(RESTAURANT_FACADE.occludedAlpha);
-        expect(f.texts[0].colour).toBe(RESTAURANT_FACADE.paintedSignTextColour);
+        expect(f.texts[0].colour).toBe(RESTAURANT_FACADE.signTextColour);
         walker = { x: ANCHOR.x, y: LAYOUT.baseY + 10 }; facade.update(1);
         expect(f.images[0].alpha).toBe(1);
         expect(f.images[0].depth).toBeLessThan(f.texts[0].depth);

@@ -104,6 +104,22 @@ export const RESTAURANT_FACADE = {
     signTextMaxWidth: 46,
     /** Spinda's spiral, painted on the sign's left end. */
     spiralRadius: 4,
+    /**
+     * Over the PAINTING the name hangs on its own plate (owner 2026-10-21:
+     * "Spinda's café sign is hard to read"). The painted board is 60×10, so
+     * 8px lettering was all it could hold, dark on cream under the crisp
+     * text's navy outline. The plate is a wider board nailed over it — the
+     * style's board colour with a cream rim, the same pair the stand-in
+     * sign wears — and the name letters at 13px in the style's cream, so
+     * the outline reads as an outline. Centred on the painted board, it
+     * covers it and the gable trim round it and stops short of the awning.
+     */
+    namePlateWidth: 84,
+    namePlateHeight: 18,
+    namePlateSizeWorldPx: 13,
+    /** Room for the spiral at the plate's left end, and a margin at its right. */
+    namePlateSpiralInset: 4,
+    namePlatePadding: 3,
     /** The chalk menu board on the wall, under the awning's lip and over the door. */
     boardInset: 4,
     boardGap: 3,
@@ -147,8 +163,6 @@ export const RESTAURANT_FACADE = {
     redColour: 0xc8423a,
     signColour: 0x5a3521,
     signTextColour: '#fff3d6',
-    /** The name on the PAINTED board, which is cream: `sign_painted`'s board colour, dark on light. */
-    paintedSignTextColour: '#5a3521',
     doorColour: 0x4a2c1c,
     doorwayLitColour: 0xffcf7a,
     windowLitColour: 0xffd98a,
@@ -217,6 +231,11 @@ export interface FacadeLayout {
     sign: Rect;
     signText: MapPoint;
     spiral: MapPoint;
+    /** Over the painting: the name's own plate, its spiral, and where (and how wide) the name letters. */
+    namePlate: Rect;
+    namePlateSpiral: MapPoint;
+    namePlateText: MapPoint;
+    namePlateTextMaxWidth: number;
     board: Rect;
     boardText: MapPoint;
     /** The painting's chalkboard, where the special goes when the painting is drawn. */
@@ -270,6 +289,18 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         h: def.signHeight,
     };
     const spiral = { x: sign.x + def.spiralRadius + 3, y: sign.y + sign.h / 2 };
+    const namePlate = {
+        x: anchor.x - def.namePlateWidth / 2,
+        y: sign.y + sign.h / 2 - def.namePlateHeight / 2,
+        w: def.namePlateWidth,
+        h: def.namePlateHeight,
+    };
+    const namePlateSpiral = {
+        x: namePlate.x + def.namePlateSpiralInset + def.spiralRadius,
+        y: namePlate.y + namePlate.h / 2,
+    };
+    const nameLeft = namePlateSpiral.x + def.spiralRadius + def.namePlatePadding;
+    const nameRight = namePlate.x + namePlate.w - def.namePlatePadding;
     const doorwayAt = (dx: number): Rect => ({
         x: anchor.x + dx,
         y: baseY - def.doorwayTopDy,
@@ -311,6 +342,10 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         // Centred on the board right of the spiral.
         signText: { x: (spiral.x + def.spiralRadius + sign.x + sign.w) / 2, y: sign.y + sign.h / 2 },
         spiral,
+        namePlate,
+        namePlateSpiral,
+        namePlateText: { x: (nameLeft + nameRight) / 2, y: namePlate.y + namePlate.h / 2 },
+        namePlateTextMaxWidth: nameRight - nameLeft,
         board,
         boardText: { x: board.x + board.w / 2, y: board.y + board.h / 2 },
         chalkText: { x: anchor.x + def.chalkDx, y: baseY - def.chalkDy },
@@ -456,8 +491,10 @@ export class RestaurantFacade {
     private readonly front: Phaser.GameObjects.Graphics;
     /** The painting, when its texture landed; absent = the shapes are the building. */
     private readonly painting?: Phaser.GameObjects.Image;
-    /** Keep the cream name-board behind its dark lettering readable at night. */
+    /** Keep the chalkboard behind the special readable at night. */
     private readonly readableArt: Phaser.GameObjects.Image[] = [];
+    /** Over the painting: the plate the name hangs on (ungraded, like the chalkboard crop). */
+    private readonly namePlate?: Phaser.GameObjects.Graphics;
     /** Over the painting: the spiral, and the doorways while shut. */
     private readonly marks?: Phaser.GameObjects.Graphics;
     private readonly smoke: Phaser.GameObjects.Graphics;
@@ -492,20 +529,21 @@ export class RestaurantFacade {
                 .setOrigin(0.5, 1)
                 .setDepth(depth + 0.0001);
             this.marks = scene.add.graphics().setDepth(depth + 0.00015);
-            // Only the building joins the grade. Crops preserve the original
-            // backing colours behind the name and chalk text, with no new texture.
+            // Only the building joins the grade. A crop preserves the original
+            // backing colour behind the chalk text, with no new texture; the
+            // name has its own plate, which is never graded either.
             const left = anchor.x - RESTAURANT_FACADE_TEXTURE.width / 2;
             const top = this.layout.baseY - RESTAURANT_FACADE_TEXTURE.height;
-            const sign = this.layout.sign;
-            for (const rect of [sign, {
+            const chalk = {
                 x: this.layout.chalkText.x - def.chalkTextMaxWidth / 2,
                 y: this.layout.chalkText.y - def.boardSizeWorldPx / 2,
                 w: def.chalkTextMaxWidth, h: def.boardSizeWorldPx,
-            }]) {
-                this.readableArt.push(scene.add.image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
-                    .setOrigin(0.5, 1).setCrop(rect.x - left, rect.y - top, rect.w, rect.h)
-                    .setDepth(depth + 0.00012));
-            }
+            };
+            this.readableArt.push(scene.add.image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
+                .setOrigin(0.5, 1).setCrop(chalk.x - left, chalk.y - top, chalk.w, chalk.h)
+                .setDepth(depth + 0.00012));
+            this.namePlate = scene.add.graphics().setDepth(depth + 0.00012);
+            this.drawNamePlate();
             this.artRegistration = opts.registerArt?.(this.painting);
             this.openingLight = opts.lightOpenings?.(this.painting, this.lightingProfile.windows);
             this.drawMarks();
@@ -522,10 +560,10 @@ export class RestaurantFacade {
             return made;
         };
         this.signText = text(
-            this.layout.signText,
+            this.painting ? this.layout.namePlateText : this.layout.signText,
             opts.name,
-            def.signSizeWorldPx,
-            this.painting ? def.paintedSignTextColour : def.signTextColour,
+            this.painting ? def.namePlateSizeWorldPx : def.signSizeWorldPx,
+            def.signTextColour,
         );
         if (this.signText) {
             this.signScale = this.signText.scaleX;
@@ -604,15 +642,18 @@ export class RestaurantFacade {
     }
 
     /**
-     * Wear the café's cosmetics (§16.4). The stand-in is redrawn once and the
-     * sign's lettering recoloured; over the painting only the lettering
-     * changes, to the style's board colour (see `FacadeStyle`).
+     * Wear the café's cosmetics (§16.4). The sign's lettering takes the
+     * style's lettering colour everywhere; the stand-in is redrawn once, and
+     * over the painting only the name plate is (the building stays painted).
      */
     restyle(style: FacadeStyle): void {
         this.style = style;
-        const lettering = this.painting ? style.sign[0] : style.sign[1];
+        const lettering = style.sign[1];
         this.signText?.setColor('#' + lettering.toString(16).padStart(6, '0'));
-        if (this.painting) return;
+        if (this.painting) {
+            this.drawNamePlate();
+            return;
+        }
         this.front.clear();
         this.drawFront();
     }
@@ -626,7 +667,20 @@ export class RestaurantFacade {
 
     /** Squeeze the lettering to the board: its own scale, or narrower for a long name. */
     private fitSign(): void {
-        if (this.signText) fitWidth(this.signText, this.signScale, this.def.signTextMaxWidth);
+        const max = this.painting ? this.layout.namePlateTextMaxWidth : this.def.signTextMaxWidth;
+        if (this.signText) fitWidth(this.signText, this.signScale, max);
+    }
+
+    /** The name's plate over the painted board: the style's board colour, a dark edge, a cream rim. */
+    private drawNamePlate(): void {
+        const g = this.namePlate;
+        if (!g) return;
+        const { x, y, w, h } = this.layout.namePlate;
+        const board = this.style?.sign[0] ?? this.def.signColour;
+        g.clear();
+        g.fillStyle(this.def.roofEdgeColour, 1).fillRect(x, y, w, h);
+        g.fillStyle(board, 1).fillRect(x + 1, y + 1, w - 2, h - 2);
+        g.lineStyle(1, this.def.creamColour, 1).strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
     }
 
     destroy(): void {
@@ -638,6 +692,7 @@ export class RestaurantFacade {
         this.front.destroy();
         this.painting?.destroy();
         for (const art of this.readableArt) art.destroy();
+        this.namePlate?.destroy();
         this.marks?.destroy();
         this.smoke.destroy();
         for (const text of this.texts) text.destroy();
@@ -672,6 +727,7 @@ export class RestaurantFacade {
         this.front.setAlpha(this.frontAlpha);
         this.painting?.setAlpha(this.frontAlpha);
         for (const art of this.readableArt) art.setAlpha(this.frontAlpha);
+        this.namePlate?.setAlpha(this.frontAlpha);
         this.marks?.setAlpha(this.frontAlpha);
         this.smoke.setAlpha(this.frontAlpha);
         for (const text of this.texts) text.setAlpha(this.frontAlpha);
@@ -687,9 +743,9 @@ export class RestaurantFacade {
             .fillEllipse(pool.x + pool.w / 2, pool.y + pool.h / 2, pool.w, pool.h);
     }
 
-    /** Spinda's spiral at the board's left end. */
+    /** Spinda's spiral at the sign's left end — the plate's, over the painting. */
     private drawSpiral(g: Phaser.GameObjects.Graphics): void {
-        const { spiral } = this.layout;
+        const spiral = this.painting ? this.layout.namePlateSpiral : this.layout.spiral;
         const def = this.def;
         g.fillStyle(def.creamColour, 1).fillCircle(spiral.x, spiral.y, def.spiralRadius);
         g.lineStyle(1, def.redColour, 1)

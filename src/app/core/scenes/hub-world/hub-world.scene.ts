@@ -170,6 +170,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { GateStepInLatch, gateStepInZone } from './gate-step-in';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
 const MISSION_BOARD_KEY = 'Mission_Board.None';
@@ -587,6 +588,7 @@ export class HubWorldScene extends DistrictScene {
         );
 
         this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
+        this.installGateStepIn();
         // The gate's world map waits for its painting before it shows
         // anything (doc 41), so fetch it now, while the player walks over —
         // ~64 KB, once a session; every later call is a no-op.
@@ -2801,6 +2803,32 @@ export class HubWorldScene extends DistrictScene {
      * or nothing — so everything below the await is the launch path the
      * gate always had (§7.2).
      */
+    /**
+     * Walking onto the gate opens it (owner 2026-10-21) — `gate-step-in.ts`
+     * holds the latch: once per step in, never again until the walker has
+     * stepped back out, and never over anything else that owns the screen.
+     * Read off the walker's position, so keyboard, pad and touch all reach it.
+     */
+    private installGateStepIn(): void {
+        const gate = this.districtStations().find(station => station.key === 'gate');
+        if (!gate) return;
+        const latch = new GateStepInLatch(gateStepInZone(this.stationPoint(gate)));
+        const onUpdate = (): void => {
+            const sprite = this.player?.sprite;
+            const blocked =
+                this.departing ||
+                this.dialogBusy ||
+                this.cutsceneActive ||
+                this.isUiCaptured() ||
+                this.dialogService.hasOpenDialogs();
+            if (latch.step(sprite ? { x: sprite.x, y: sprite.y } : null, blocked)) {
+                void this.openStation('gate');
+            }
+        };
+        this.events.on('update', onUpdate);
+        this.events.once('shutdown', () => this.events.off('update', onUpdate));
+    }
+
     private async openDungeonSelect(): Promise<void> {
         if (
             this.selectOpen ||

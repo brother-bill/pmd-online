@@ -453,7 +453,8 @@
                 { "height": 24, "id": 430, "visible": true, "width": 16, "x": 144, "y": 680 },
                 { "height": 24, "id": 431, "visible": true, "width": 8, "x": 184, "y": 680 },
                 { "height": 16, "id": 432, "visible": true, "width": 16, "x": 128, "y": 688 },
-                { "height": 16, "id": 433, "visible": true, "width": 8, "x": 192, "y": 688 }
+                { "height": 16, "id": 433, "visible": true, "width": 8, "x": 192, "y": 688 },
+                { "height": 8, "id": 707, "name": "bulletin-board", "visible": true, "width": 28, "x": 836, "y": 284 }
             ],
             "opacity": 1,
             "type": "objectgroup",
@@ -748,7 +749,7 @@
         }
     ],
     "nextlayerid": 6,
-    "nextobjectid": 707,
+    "nextobjectid": 708,
     "orientation": "orthogonal",
     "properties": [
         {
