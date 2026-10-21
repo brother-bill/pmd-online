@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { ColliderSpec } from './district-map';
 import { CELL_PX, propDepth } from '../../../shared/lib/home/furniture-draw';
 import { WALKER_BODY_PX } from '../../../shared/class/walker-body';
+import { centreShortBounds } from './district-letterbox';
 
 /**
  * Crisp world-space text at a fixed camera zoom. The implementation moved to
@@ -285,9 +286,13 @@ export function followWithFixedZoom(
     sprite: Phaser.GameObjects.Sprite | undefined,
     zoom: number,
     bounds: { width: number; height: number },
+    options: { centreShortAxes?: boolean } = {},
 ): void {
     const camera = scene.cameras.main;
     camera.setBounds(0, 0, bounds.width, bounds.height);
+    // A map narrower (or shorter) than the view sits in its middle rather
+    // than against its left (or top) edge — `district-letterbox.ts`.
+    if (options.centreShortAxes) centreShortBounds(camera);
     scene.physics.world.fixedStep = false;
     if (!sprite) return;
     camera.startFollow(sprite, true, 0.1, 0.1);
@@ -339,19 +344,23 @@ export function districtFitZoom(authoredZoom: number, viewWidth: number, mapWidt
  * Fit a narrow native painting without scaling its sprites, bodies or HUD.
  * Runs only on scene entry and ScaleManager resize; a story camera keeps its
  * multiplier over the base zoom. The visit owns and retires this listener.
+ * `fit` picks the base zoom for a camera size: the Landing's width cover by
+ * default, `letterboxFitZoom` for every other outdoor map.
  */
 export function installDistrictViewportFit(
     scene: Phaser.Scene,
     authoredZoom: number,
     mapWidth: number,
     onBaseZoom: (zoom: number) => void,
+    fit: (view: { width: number; height: number }) => number =
+        view => districtFitZoom(authoredZoom, view.width, mapWidth),
 ): () => void {
     const camera = scene.cameras.main;
     let baseZoom = authoredZoom;
     let retired = false;
     const resize = (): void => {
         if (retired || mapWidth <= 0) return;
-        const next = districtFitZoom(authoredZoom, camera.width, mapWidth);
+        const next = fit({ width: camera.width, height: camera.height });
         if (next === baseZoom) return;
         const multiplier = camera.zoom / baseZoom;
         baseZoom = next;

@@ -331,6 +331,11 @@ const DOORMAT_COLOUR = 0x3a2c20;
 export class RestaurantScene extends DistrictScene {
     protected override readonly resolvesDescriptorLate = true;
 
+    /** An interior: `frameRoom` centres the room at its own zoom. */
+    protected override letterboxesSmallMap(): boolean {
+        return false;
+    }
+
     private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly hud = inject(RestaurantHudStore);

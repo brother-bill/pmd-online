@@ -1390,8 +1390,8 @@ function stagingHarness(hooks: {
         destroy: vi.fn(),
     } as unknown as DistrictLighting);
     const camera = {
-        width: 1920, zoom: 1,
-        setAlpha: vi.fn(), fadeIn: vi.fn(), setZoom: vi.fn((zoom: number) => { camera.zoom = zoom; }),
+        width: 1920, height: 1080, zoom: 1,
+        setAlpha: vi.fn(), fadeIn: vi.fn(), setBackgroundColor: vi.fn(), setZoom: vi.fn((zoom: number) => { camera.zoom = zoom; }),
     };
     const resizeListeners = new Set<() => void>();
     const descriptor = { ...(hooks.district?.descriptor ?? NORTH_DESCRIPTOR), ambience: {} } as DistrictDescriptor;

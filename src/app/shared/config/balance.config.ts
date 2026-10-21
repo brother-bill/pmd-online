@@ -117,6 +117,17 @@ export const BALANCE = {
     spriteRequestMaxRetries: 0,
     /** Native zone paintings use an integer camera zoom, including homes. */
     zoneZoom: 4,
+    /**
+     * An outdoor map smaller than the camera on an axis (owner, 2026-10-21:
+     * "a black bar on the right" on some homes) zooms in to the next WHOLE
+     * zoom that covers the view, but never past this many times the
+     * authored zoom: 1.25 lets a zoom-4 home step to 5 (exactly +25%) and
+     * keeps a zoom-3 camp at 3 (4 would be +33%). Whatever the capped zoom
+     * still leaves uncovered is centred, and the margin gets a backdrop
+     * (`district-letterbox.ts`). Whole zooms only: a fractional one samples
+     * texels 4 and 5 screen px wide and shimmers as the camera moves.
+     */
+    outdoorFitMaxZoomBoost: 1.25,
     /** Zone sidecars and both ambience renderers; all lengths are native painting pixels. */
     zoneAmbience: {
         limits: {

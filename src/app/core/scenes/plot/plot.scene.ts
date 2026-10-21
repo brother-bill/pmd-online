@@ -562,6 +562,11 @@ export class PlotScene extends DistrictScene {
         this.promptDepth = roomScene ? INTERIOR_DEPTHS.label : DISTRICT_DEPTHS.ghostLabel;
     }
 
+    /** The yard letterboxes like any outdoor map; a room frames itself. */
+    protected override letterboxesSmallMap(): boolean {
+        return !this.roomScene;
+    }
+
     /**
      * Which camp the base is on, this visit (doc 33 §3, W5a).
      *
