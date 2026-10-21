@@ -101,9 +101,31 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
 });
 
 /**
+ * The tutorial run both floor tests play, pinned (`pinNextRunSeed`, consumed
+ * by the run "Let's go." starts). A run seed fixes its floors and every
+ * gameplay roll on them (`rng.ts`, doc 10 §2), so the walks below take the
+ * same turns and meet the same wildlife every time.
+ *
+ * Unpinned, each run rolled a fresh seed, and the walks were whatever that
+ * floor dealt. On the CI runner (2 CPUs, a turn costing seconds of round
+ * trips) that was the whole flake: build-sites run 39651760110's solo test
+ * drew a six-turn pickup walk through a fight and ran its 90s out waiting
+ * for the plot after the skip, and run 39639098537's second-floor walk lost
+ * Pikachu at turn 20 with a picked-up Reviver Seed in the bag, so the floor
+ * sat (correctly) on "Use a Reviver Seed to revive Pikachu?", which no step
+ * of this walk answers. Unpinned, a local floor-one walk took thirty-one
+ * turns where seed 1's takes five; pinned, seeds 1-3 each replayed turn for
+ * turn and hit point for hit point across runs. Seed 1 is a two-turn pickup
+ * and a five-turn floor one in which nobody faints, the same on every run,
+ * on one core (`taskset -c 0`) or many.
+ */
+const TUTORIAL_RUN_SEED = 1;
+
+/**
  * The two floor tests start from the plea-stage save: every hub-entry beat
  * but the rescue's, and no Partner yet. It is their warm reset
- * (`resetOptions`), not a second reset of their own.
+ * (`resetOptions`), not a second reset of their own. Their run is
+ * `TUTORIAL_RUN_SEED`'s.
  */
 test.describe('from the plea-stage save', () => {
     test.use({ resetOptions: { beats: HUB_ENTRY_BEATS.filter(beat => beat !== 'act1.tutorial') } });
@@ -123,6 +145,7 @@ test.describe('from the plea-stage save', () => {
             return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
         });
         const story = page.locator('app-story-text-dialog');
+        await page.evaluate(seed => (window as any).__pmdTestApi.pinNextRunSeed(seed), TUTORIAL_RUN_SEED);
         // The square sends this save on to the beach for the plea.
         const go = await enterBeachPlea(page);
         await go.click();
@@ -220,6 +243,7 @@ test.describe('from the plea-stage save', () => {
             return { profile: await api.getProfile(), bag: await api.bagContents(), storage: await api.storageContents() };
         });
         const story = page.locator('app-story-text-dialog');
+        await page.evaluate(seed => (window as any).__pmdTestApi.pinNextRunSeed(seed), TUTORIAL_RUN_SEED);
         // The square sends this save on to the beach for the plea.
         const go = await enterBeachPlea(page);
         await go.click();
