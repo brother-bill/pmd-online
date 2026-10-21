@@ -358,10 +358,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   spec's header first.
   - **…and a `waitForTimeout` is a wall-clock assertion with the assertion
     left out.** Thirty-four became nine, then six when the walks became
-    warps (2026-09-22), and THREE today (2026-10-16: `turn-pacing-probe`'s
+    warps (2026-09-22), and THREE on 2026-10-16 (`turn-pacing-probe`'s
     press cadence and `base-terrain`'s 220ms hold). Every survivor is a COMMAND
     ("hold this key for 220ms") with a comment saying so; nothing waits FOR
-    anything on a timer. The replacements are the vocabulary to reuse:
+    anything on a timer. `base-terrain`'s hold went on 2026-10-21: a timed
+    hold walked ~95px on a runner whose round trips stretched it, and its
+    walk now lets go of the key on the walker's position, polled each frame
+    in the page (`walkAxis`), measuring and leading the carry past it. The replacements are the vocabulary to reuse:
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
     (two equal position reads, which a moving body cannot produce),
     `nextFrame`, `waitForFloor`, `waitForPlayerControl`,

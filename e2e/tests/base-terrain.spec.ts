@@ -1,6 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { walkerRested } from '../helpers/walk';
+import { type Point, walkerRested, waitForPlayerControl } from '../helpers/walk';
 import { friendPlotKey, friendPlotSigns } from '../../src/app/shared/config/friend-plots';
 
 /**
@@ -57,42 +57,130 @@ function plotBase(page: Page): Promise<BaseReport> {
     return page.evaluate(() => (window as any).__pmdTestApi.plotBase());
 }
 
+type Axis = 'x' | 'y';
+
 /**
- * Walk toward a point in bursts until it is within `within` px, or the bursts
- * run out. Bursts rather than one long hold: the walker is frame-rate driven
- * and a single timed press overshoots on a fast box and stops short on a busy
- * one. One axis per burst, the larger error first — a diagonal into a tree
- * band wedges, and every camp has one.
+ * Rendered frames the walker may stand still, key down, before a hold gives
+ * up on its line. A runaway guard in the walker's own unit, not a budget: a
+ * body that is moving at all changes its rounded position well inside this
+ * on any clock (a frame at `simSecondsPerSecond: 0.19` and 4fps still moves
+ * it ~8px), so only a collider or a stolen input ever reaches it.
  */
-async function approach(
-    page: Page,
-    target: { x: number; y: number },
-    within = 20,
-    bursts = 24,
-): Promise<{ x: number; y: number }> {
-    let pos = (await playerPos(page)) ?? { x: 0, y: 0 };
-    for (let i = 0; i < bursts; i++) {
-        const dx = target.x - pos.x;
-        const dy = target.y - pos.y;
-        if (Math.hypot(dx, dy) <= within) break;
-        const key =
-            Math.abs(dx) > Math.abs(dy)
-                ? dx > 0
-                    ? 'ArrowRight'
-                    : 'ArrowLeft'
-                : dy > 0
-                  ? 'ArrowDown'
-                  : 'ArrowUp';
-        await page.keyboard.down(key);
-        // The hold is a COMMAND — 220ms of walking — not a wait on state.
-        await page.waitForTimeout(220);
+const STILL_FRAMES = 30;
+
+/** Holds one leg may take before it is called stuck — again a guard, not a budget. */
+const MAX_HOLDS = 8;
+
+interface Hold {
+    /** Where the walker came to REST after the key went up. */
+    rest: Point;
+    /** True when it stood still against something before reaching the line. */
+    blocked: boolean;
+}
+
+/**
+ * Hold one arrow key until the walker crosses `line` on `axis` (heading
+ * `dir`), then let go, and say where it came to rest.
+ *
+ * The release is decided IN the page, on every rendered frame
+ * (`waitForFunction`'s `raf` polling), against the real body position — not
+ * after a duration. The key is still a real, trusted press, and it goes up
+ * before anything else is asked of the page.
+ */
+async function holdPast(page: Page, axis: Axis, line: number, dir: 1 | -1): Promise<Hold> {
+    const key = axis === 'x' ? (dir > 0 ? 'ArrowRight' : 'ArrowLeft') : dir > 0 ? 'ArrowDown' : 'ArrowUp';
+    await page.evaluate(() => {
+        (window as any).__baseTerrainHold = { last: null, still: 0, blocked: false };
+    });
+    await page.keyboard.down(key);
+    try {
+        await page.waitForFunction(
+            (arg) => {
+                const at = (window as any).__pmdTestApi.playerPos();
+                if (at && arg.dir * (at[arg.axis] - arg.line) >= 0) return true;
+                const hold = (window as any).__baseTerrainHold;
+                const here = at ? `${at.x},${at.y}` : null;
+                hold.still = here !== null && here === hold.last ? hold.still + 1 : 0;
+                hold.last = here;
+                hold.blocked = hold.still >= arg.stillFrames;
+                return hold.blocked;
+            },
+            { axis, line, dir, stillFrames: STILL_FRAMES },
+            { polling: 'raf', timeout: 0 },
+        );
+    } finally {
         await page.keyboard.up(key);
-        // Read the body once it has come to REST, never after a fixed pause:
-        // a pause is a guess about the host, and in the slow motion a
-        // software renderer produces it reads a walker that is still moving.
-        pos = (await walkerRested(page)) ?? pos;
     }
-    return pos;
+    const blocked = await page.evaluate(() => (window as any).__baseTerrainHold.blocked as boolean);
+    const rest = (await walkerRested(page)) ?? (await playerPos(page));
+    if (!rest) throw new Error(`the walker vanished holding ${key} toward ${axis}=${line}`);
+    return { rest, blocked };
+}
+
+/**
+ * Walk one axis to within `tolerance` of `target`, approaching from the
+ * `home` side, in condition-released holds that measure — and then lead —
+ * the walker's carry.
+ *
+ * This replaced timed 220ms bursts (CI run 39670517283). A timed hold is not
+ * 220ms of walking: `keyboard.down` → `waitForTimeout` → `keyboard.up` are
+ * three client round trips, and on the loaded 2-CPU runner each took
+ * ~150ms, so the key was really down ~550ms and every burst walked ~95px.
+ * That loop aimed at a 40px window (`within = 20` either side), so it stepped
+ * clean over it — 296 → 200 → 296 → 198… — for all 24 of its bursts, and the
+ * test read whichever side the last one landed on: "stopped at 294,211, door
+ * at 228,204". How far a press carries the walker is a property of the
+ * host, and on that host the shortest press was wider than the window.
+ *
+ * Releasing on the position does not make that go away by itself: the
+ * release is seen up to a frame late and the key-up is one more round trip,
+ * and the walker keeps walking through both. So:
+ *
+ * - every APPROACH measures its carry — how far past its release line the
+ *   walker came to rest — on this host, this run. Only approaches count:
+ *   they head into the open yard, while a back-off can run into the map's
+ *   edge and read short (the yard's south edge stopped one 60px into a
+ *   100px carry under injected latency), and a hold that stalled before its
+ *   line says nothing about carry at all;
+ * - the next approach lets go the middle of the carries seen so far EARLY,
+ *   so it comes to rest inside the window for any of them;
+ * - and an approach is only made from beyond that release point on the
+ *   home side. Closer than that, or past the target, no press is short
+ *   enough to stop in the window, so the walker first backs off — toward
+ *   home, the side it arrived on — rather than bouncing over the target at
+ *   its shortest step, which is exactly what the old loop did.
+ *
+ * Bounded by holds (`MAX_HOLDS`) and, inside a hold, by frames
+ * (`STILL_FRAMES`) — never by a clock. Fails loud, with the trail.
+ */
+async function walkAxis(
+    page: Page,
+    axis: Axis,
+    target: number,
+    home: 1 | -1,
+    tolerance: number,
+): Promise<Point> {
+    let at = (await walkerRested(page)) ?? (await playerPos(page));
+    if (!at) throw new Error(`no walker to walk ${axis}=${target} with`);
+    const trail: string[] = [`(${at.x},${at.y})`];
+    const carries: number[] = [];
+    for (let hold = 0; hold < MAX_HOLDS; hold++) {
+        if (Math.abs(target - at[axis]) <= tolerance) return at;
+        // How far out on the home side to let go of an approach.
+        const lead = carries.length ? (Math.min(...carries) + Math.max(...carries)) / 2 : 0;
+        const out = home * (at[axis] - target);
+        const backOff = out <= lead;
+        const dir: 1 | -1 = backOff ? home : home > 0 ? -1 : 1;
+        const line = target + home * (backOff ? lead + tolerance : lead);
+        const { rest, blocked } = await holdPast(page, axis, line, dir);
+        if (!backOff && !blocked) carries.push(Math.max(0, dir * (rest[axis] - line)));
+        at = rest;
+        trail.push(`${backOff ? 'back' : 'in'} (${at.x},${at.y})${blocked ? ' blocked' : ''}`);
+    }
+    throw new Error(
+        `never settled within ${tolerance}px of ${axis}=${target} in ${MAX_HOLDS} holds: ` +
+            `${trail.join(' → ')}; carries ${carries.join(', ')}`,
+    );
 }
 
 async function openPlot(page: Page): Promise<void> {
@@ -176,10 +264,17 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
         expect(base.yard.origin.y + 2 * 16 + 8).toBe(base.door!.y);
 
         // ─── walk to the door ───
+        // One axis at a time — a diagonal into a tree band wedges, and every
+        // camp has one: along the arrival row to the door's column, then up
+        // the yard to the door. Each leg comes to rest inside its own window
+        // (see `walkAxis`): 20px of the door's column, then 44px of its row,
+        // so the walker stops at most hypot(20, 44) = 48px from the door. The
+        // home side of each leg is the side the walker arrived on.
         const door = base.door!;
-        const spawn = (await playerPos(page))!;
-        await approach(page, { x: door.x, y: spawn.y });
-        const at = await approach(page, { x: door.x, y: door.y + 24 });
+        await waitForPlayerControl(page);
+        const spawn = (await walkerRested(page))!;
+        await walkAxis(page, 'x', door.x, spawn.x >= door.x ? 1 : -1, 20);
+        const at = await walkAxis(page, 'y', door.y, spawn.y >= door.y ? 1 : -1, 44);
         expect(
             Math.hypot(at.x - door.x, at.y - door.y),
             `stopped at ${Math.round(at.x)},${Math.round(at.y)}, door at ${door.x},${door.y}`,
