@@ -122,6 +122,10 @@ const UNMEASURED_POSITION: ConnectedPosition = {
  *   come back to the cell with the card still up. Right from the last column
  *   is NOT a way in: it already means "next row" and, on the last cell, "next
  *   page" (`PmdIconGridDirective`), and a third meaning would break both.
+ * - **Keyboard, Tab** — the same way in, the one a keyboard player tries
+ *   first (`onTabIntoCard`): while the card is up for the focused cell, Tab
+ *   enters it, Tab and Shift+Tab cycle its buttons, and Shift+Tab from its
+ *   first button (or Escape) comes back to the cell. Arrows stay on the grid.
  * - **Touch** — nothing here; see "Coarse pointers" below. A tap activates
  *   the cell, and every adopter's tap opens its own action menu, which
  *   carries the same moves (and the quantity picker a card has no room for).
@@ -449,6 +453,7 @@ export class PmdHoverDetailDirective {
      */
     protected onKeydown(event: KeyboardEvent): void {
         if (this.onShortcut(event)) return;
+        if (this.onTabIntoCard(event)) return;
         if (event.key !== 'Escape' || !this.isOpen()) return;
         event.preventDefault();
         event.stopPropagation();
@@ -475,6 +480,38 @@ export class PmdHoverDetailDirective {
         return true;
     }
 
+    /**
+     * Tab from a focused cell whose card is up (or on its way up) goes INTO
+     * the card, onto its first enabled button (owner, 2026-10-21):
+     *
+     * > "if I press arrow key it should move me to the next item, but if i
+     * > press tab, it should allow me to reach the panel button."
+     *
+     * Before this, Tab did what the browser does — moved to the next tab
+     * stop in the DIALOG, the footer's Close — and that focus leaving the
+     * grid for somewhere other than the card is exactly what closes the card
+     * (`onFocusOut`). So the card vanished under the press meant to reach it.
+     *
+     * Inside, Tab and Shift+Tab cycle the card's buttons, and Shift+Tab from
+     * the first (or Escape) comes back to the cell (`onCardKeydown`).
+     * Arrows never enter it: the card can sit ABOVE a cell, and an Up that
+     * reached it and a Down that left it for another cell's card would loop.
+     *
+     * Only while the card is showing for this cell. After Escape has put it
+     * away, Tab is the browser's again — the way out of the grid — so the
+     * card is never a stop a keyboard player cannot get past.
+     */
+    private onTabIntoCard(event: KeyboardEvent): boolean {
+        if (event.key !== 'Tab' || event.shiftKey || event.defaultPrevented) return false;
+        if (event.altKey || event.ctrlKey || event.metaKey) return false;
+        const cell = this.cellFor(event.target);
+        if (!cell || cell !== this.anchor) return false;
+        if (!this.isOpen() && this.openTimer === null) return false;
+        if (!this.enterActions(cell)) return false;
+        event.preventDefault();
+        return true;
+    }
+
     // ─── Actions ───
 
     /**
@@ -489,27 +526,30 @@ export class PmdHoverDetailDirective {
     }
 
     /**
-     * X / R: into the card, on its first enabled button. The card opens
+     * X / R (and Tab, `onTabIntoCard`): into the card, on its first enabled
+     * button. True when focus landed there. The card opens
      * NOW if it is not up yet — the open delay is for a pointer sweeping
      * past, and this is a request. Nothing happens where the card cannot
      * show at all (a coarse pointer, a disabled grid), which leaves the
      * cell's own menu as the way to the same moves.
      */
-    enterActions(cell: HTMLElement): void {
-        if (this.hoverDetailDisabled()) return;
+    enterActions(cell: HTMLElement): boolean {
+        if (this.hoverDetailDisabled()) return false;
         const actions = this.detail()?.actions ?? [];
-        if (!actions.some(action => !action.disabled)) return;
+        if (!actions.some(action => !action.disabled)) return false;
         this.cancelDismiss();
         if (this.anchor !== cell || !this.isOpen()) {
             this.clearTimer('openTimer');
             this.anchor = cell;
             this.show(cell);
         }
-        if (!this.isOpen() || !this.panel) return;
+        if (!this.isOpen() || !this.panel) return false;
         // Rendered NOW: a button the card has not drawn yet cannot be focused.
         this.panel.changeDetectorRef.detectChanges();
-        const card = this.panel.location.nativeElement as HTMLElement;
-        card.querySelector<HTMLElement>('.actions button:not([disabled])')?.focus();
+        const first = this.cardButtons()[0];
+        if (!first) return false;
+        first.focus();
+        return this.cardHoldsFocus();
     }
 
     /**
@@ -631,8 +671,15 @@ export class PmdHoverDetailDirective {
     /**
      * The card's own keys while focus is in it. Escape is "back to the cell"
      * and is stopped here, so neither the card's overlay nor the dialog under
-     * it sees it. Tab wraps inside the card: it is a claimed panel, and a Tab
-     * that walked off the end of the document would strand the player.
+     * it sees it.
+     *
+     * Tab is placed by hand, never left to the browser: the card is a
+     * portaled popover at the end of the document, so the browser's "next"
+     * from its last button is nowhere near the grid. Tab cycles the card's
+     * buttons (last wraps to first, owner 2026-10-21: "Tab/Shift+Tab cycle
+     * within the panel"); Shift+Tab from the first button is the cell again.
+     * Not a trap (WCAG 2.1.2): Shift+Tab and Escape both always lead out, to
+     * the cell, and from there Tab after Escape is the browser's own.
      */
     private onCardKeydown(event: KeyboardEvent): void {
         if (event.key === 'Escape') {
@@ -641,14 +688,21 @@ export class PmdHoverDetailDirective {
             this.returnToCell();
             return;
         }
-        if (event.key !== 'Tab') return;
-        const card = this.panel?.location.nativeElement as HTMLElement | undefined;
-        const buttons = [...(card?.querySelectorAll<HTMLElement>('.actions button:not([disabled])') ?? [])];
+        if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+        const buttons = this.cardButtons();
         if (buttons.length === 0) return;
         event.preventDefault();
+        event.stopPropagation();
         const at = buttons.indexOf(this.documentRef.activeElement as HTMLElement);
-        const step = event.shiftKey ? -1 : 1;
-        buttons[(at + step + buttons.length) % buttons.length].focus();
+        const next = at + (event.shiftKey ? -1 : 1);
+        if (next < 0) this.returnToCell();
+        else buttons[next % buttons.length].focus();
+    }
+
+    /** The card's buttons a press can land on, in order. */
+    private cardButtons(): HTMLElement[] {
+        const card = this.panel?.location.nativeElement as HTMLElement | undefined;
+        return [...(card?.querySelectorAll<HTMLElement>('.actions button:not([disabled])') ?? [])];
     }
 
     private releaseInput(): void {

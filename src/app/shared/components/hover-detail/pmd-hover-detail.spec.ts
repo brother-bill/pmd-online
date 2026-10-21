@@ -65,6 +65,8 @@ const COLUMNS = 4;
             </li>
             }
         </ul>
+        <!-- The dialog's next tab stop after the grid — a footer's Close. -->
+        <button type="button" class="after-grid">Close</button>
     `,
 })
 class HoverHostComponent {
@@ -847,7 +849,7 @@ describe('PmdHoverDetailDirective', () => {
             expect(cardText()).toContain('Reviver Seed');
         });
 
-        it('does the same from the keyboard: R in, Tab wraps, Escape out', async () => {
+        it('does the same from the keyboard: R in, Tab along, Escape out', async () => {
             const el = await renderWithActions();
             widget(el, 0).focus();
             flush();
@@ -858,7 +860,7 @@ describe('PmdHoverDetailDirective', () => {
 
             key(one, 'Tab');
             expect(document.activeElement).toBe(all);
-            key(all, 'Tab');
+            key(all, 'Tab', { shiftKey: true });
             expect(document.activeElement).toBe(one);
 
             const reachedDocument = vi.fn();
@@ -870,6 +872,124 @@ describe('PmdHoverDetailDirective', () => {
             expect(reachedDocument).not.toHaveBeenCalled();
             expect(document.activeElement).toBe(widget(el, 0));
             expect(cardText()).toContain('Oran Berry');
+        });
+
+        /**
+         * Owner, 2026-10-21: "if I press arrow key it should move me to the
+         * next item, but if i press tab, it should allow me to reach the
+         * panel button". Tab used to go to the dialog's next stop (the
+         * footer), and focus leaving the grid closed the card under it.
+         */
+        describe('Tab', () => {
+            /** Focus cell `index` and let its card come up, as a keyboard does. */
+            async function focusWithCard(index: number): Promise<HTMLElement> {
+                const el = await renderWithActions();
+                widget(el, index).focus();
+                flush();
+                vi.advanceTimersByTime(BALANCE.hoverDetailOpenDelayMs);
+                flush();
+                return el;
+            }
+
+            /** What a Tab the directive declines does: the next stop takes focus. */
+            function browserTab(from: HTMLElement, to: HTMLElement): void {
+                from.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: to }));
+                to.focus();
+                flush();
+            }
+
+            it('goes from the focused cell into its card, on the first button, and keeps it up', async () => {
+                const el = await focusWithCard(4);
+                expect(cardText()).toContain('Max Elixir');
+
+                const tab = key(widget(el, 4), 'Tab');
+                expect(tab.defaultPrevented).toBe(true);
+                const [one] = cardButtons();
+                expect(document.activeElement).toBe(one);
+                // The press meant to reach the card does not close it.
+                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs * 4);
+                flush();
+                expect(cardText()).toContain('Max Elixir');
+                // …and the card has the pad, as X gives it.
+                expect(claims.at(-1)?.held).toBe(true);
+
+                one.click();
+                await Promise.resolve();
+                await Promise.resolve();
+                flush();
+                expect(moves()).toEqual(['one Max Elixir']);
+            });
+
+            it('enters a card that is still on its way up', async () => {
+                const el = await renderWithActions();
+                widget(el, 2).focus();
+                flush();
+                expect(cardText()).toBeNull();
+
+                key(widget(el, 2), 'Tab');
+                expect(document.activeElement).toBe(cardButtons()[0]);
+                expect(cardText()).toContain('Blast Seed');
+            });
+
+            it('comes back to the cell on Shift+Tab from the first button', async () => {
+                const el = await focusWithCard(1);
+                key(widget(el, 1), 'Tab');
+                const [one] = cardButtons();
+
+                const back = key(one, 'Tab', { shiftKey: true });
+                expect(back.defaultPrevented).toBe(true);
+                expect(document.activeElement).toBe(widget(el, 1));
+                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs);
+                flush();
+                expect(cardText()).toContain('Reviver Seed');
+            });
+
+            it('cycles the card on Tab from the last button, keeping the card up, and Escape leads out — no trap', async () => {
+                const el = await focusWithCard(0);
+                key(widget(el, 0), 'Tab');
+                const [one, all] = cardButtons();
+                key(one, 'Tab');
+                expect(document.activeElement).toBe(all);
+
+                const wrap = key(all, 'Tab');
+                expect(wrap.defaultPrevented).toBe(true);
+                expect(document.activeElement).toBe(one);
+                vi.advanceTimersByTime(BALANCE.hoverDetailDismissGraceMs * 4);
+                flush();
+                expect(cardText()).toContain('Oran Berry');
+
+                key(one, 'Escape');
+                expect(document.activeElement).toBe(widget(el, 0));
+            });
+
+            it('is the browser’s again once Escape has put the card away', async () => {
+                const el = await focusWithCard(3);
+                key(widget(el, 3), 'Escape');
+                expect(cardText()).toBeNull();
+
+                const tab = key(widget(el, 3), 'Tab');
+                expect(tab.defaultPrevented).toBe(false);
+                browserTab(widget(el, 3), el.querySelector<HTMLElement>('.after-grid')!);
+                expect(cardText()).toBeNull();
+            });
+
+            it('leaves Shift+Tab on a cell, and a card with nothing to press, to the browser', async () => {
+                const el = await focusWithCard(5);
+                expect(key(widget(el, 5), 'Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+
+                fixture.componentInstance.withActions.set(false);
+                flush();
+                const tab = key(widget(el, 5), 'Tab');
+                expect(tab.defaultPrevented).toBe(false);
+                expect(el.contains(document.activeElement)).toBe(true);
+            });
+
+            it('never takes Tab while the grid is disabled', async () => {
+                const el = await focusWithCard(6);
+                fixture.componentInstance.disabled.set(true);
+                flush();
+                expect(key(widget(el, 6), 'Tab').defaultPrevented).toBe(false);
+            });
         });
 
         it('prints the shortcuts in the current device’s words, only from a focused cell', async () => {

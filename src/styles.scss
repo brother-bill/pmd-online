@@ -93,6 +93,16 @@
     // 0.9 is the floor for AA: composited over pure white it is still dark
     // enough for every text colour the menus use (menu-panel.layout.spec).
     --pmd-menu-panel-bg: rgba(16, 24, 48, 0.9);
+    // A native <select>'s open list (see "Native select popups" below). It
+    // has to be OPAQUE: the popup is drawn by the browser outside the page,
+    // over nothing, so a translucent value shows whatever the OS puts there.
+    // The menu panel's navy, solid; white on it is ~17:1, the disabled grey ~7:1.
+    --pmd-option-bg: #101830;
+    --pmd-option-fg: #ffffff;
+    // The chosen row: a lighter navy, so it reads as picked without the
+    // browser's pale highlight (white on it is ~9:1).
+    --pmd-option-checked-bg: #2c3f73;
+    --pmd-option-disabled-fg: #9aa3b5;
 
     // The one .pmd-button text colour. It used to be `color: inherit`, and
     // this page never gets ngx-ui's `look-retro` root class, so wherever no
@@ -523,6 +533,39 @@ select,
 textarea {
     line-height: 1.4;
     min-height: calc(1.4em + 10px);
+}
+
+// Native select popups (owner, 2026-10-21, Kangaskhan's "Show" filter: "the
+// options text are white and the background is white so i can't see
+// anything"). Every select in the game sits on a dark panel and sets
+// `color: inherit` (white) over a translucent fill — but the page declares no
+// colour scheme, so the browser drew the OPEN list in its light default:
+// white options, white text. Two halves, both needed:
+// - `color-scheme: dark` tells the browser the control is dark, so the
+//   popup, its scrollbar and its highlight are drawn dark wherever the
+//   browser draws them itself (Chrome on Windows and Linux, Edge, Firefox).
+// - An explicit option background and colour, from the tokens above, so
+//   the list never depends on the OS scheme or on the select's own
+//   inherited colour — light or dark mode, the text stays readable.
+// Global and type-only (no class), so a select added to any dialog later
+// gets it without remembering to.
+select {
+    color-scheme: dark;
+}
+
+select option,
+select optgroup {
+    background-color: var(--pmd-option-bg);
+    color: var(--pmd-option-fg);
+}
+
+select option:checked {
+    background-color: var(--pmd-option-checked-bg);
+    color: var(--pmd-option-fg);
+}
+
+select option:disabled {
+    color: var(--pmd-option-disabled-fg);
 }
 
 // ─────────────────────────────────────────────────────────────────────────
