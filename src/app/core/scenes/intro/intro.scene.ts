@@ -56,6 +56,7 @@ export class IntroScene extends BaseScene {
         // The video layer is `pointer-events: none`, so a tap on the picture
         // reaches the canvas underneath and arrives here.
         this.input.on('pointerdown', () => this.finish.fire('skip'));
+        this.holdCanvasTouches();
 
         this.time.delayedCall(BALANCE.titleSequence.skipHintDelayMs, () => {
             if (this.finish.fired) return;

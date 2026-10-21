@@ -4,6 +4,7 @@ import type { StrokeDir } from '../../../../../shared/lib/kitchen/kitchen-work';
 import { ROOM_CELL_PX } from '../../restaurant-map';
 import { KITCHEN_KEYS, kitchenPadButtons } from '../kitchen-bindings';
 import { PadStrokeEdges, SwipeStrokes } from './stroke-edges';
+import { claimCanvasTouches } from '../../../../../shared/lib/input/virtual-pad';
 
 export { moveWhileGripping } from './work-input';
 export type { WorkMode } from './work-mode';
@@ -31,6 +32,8 @@ export class WorkInputReader {
     private strokes: StrokeDir[] = [];
     private readonly pad = new PadStrokeEdges();
     private readonly swipe = new SwipeStrokes();
+    /** A chop swipe starts on the gripped board: the touch stick leaves the canvas alone while gripping. */
+    private readonly releaseCanvas = claimCanvasTouches(() => this.gripCell() >= 0);
 
     private readonly onWork = (event?: KeyboardEvent) => {
         if (!event?.repeat) this.presses += 1;
@@ -113,5 +116,6 @@ export class WorkInputReader {
         this.scene.input.off('pointerdown', this.onPointerDown);
         this.scene.input.off('pointermove', this.onPointerMove);
         this.scene.input.off('pointerup', this.onPointerUp);
+        this.releaseCanvas();
     }
 }

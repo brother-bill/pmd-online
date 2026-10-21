@@ -8,6 +8,7 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
 import { EventBus } from '../../../shared/events';
+import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,
@@ -203,6 +204,7 @@ export class BaseScene extends Scene {
         // (2026-09-20): the ambience's `anims.stop()` threw, four lines of
         // teardown below it never ran, and the orphaned Angular effect
         // outlived the scene to flush against dead physics on the next visit.
+        for (const release of this.canvasTouchHolds?.splice(0) ?? []) release();
         this.onShutdown();
         this.cleanupScene();
         // Hand-maintained cleanup lists drift as listeners get added (the
@@ -398,6 +400,19 @@ export class BaseScene extends Scene {
             timer?.remove(false);
             visit.close();
         }
+    }
+
+    /** Lazy: some specs build scenes without running field initialisers. */
+    private canvasTouchHolds?: (() => void)[];
+
+    /**
+     * This scene takes its own taps on the canvas (tap to start, a cell
+     * editor, a swipe), so the touch deck's floating stick must not claim
+     * them; held while `owns()` says so and the scene runs, released at
+     * shutdown. See `claimCanvasTouches` in virtual-pad.ts.
+     */
+    protected holdCanvasTouches(owns: () => boolean = () => true): void {
+        (this.canvasTouchHolds ??= []).push(claimCanvasTouches(() => !!this.sys?.isActive() && owns()));
     }
 
     // Protected methods for child scenes - updated to match parent signatures

@@ -1334,6 +1334,8 @@ export class PlotScene extends DistrictScene {
         // click looked like a placement, did not place, and said nothing.
         // The verdict comes back through `placeAt`, which announces its own
         // refusals, so the one thing that can no longer happen is silence.
+        // The editor's cells are tapped on the canvas: the touch stick leaves them be
+        this.holdCanvasTouches(() => this.houseOpen && this.editor.open());
         this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
             if (!this.houseOpen || !this.editor.open() || this.visits.readOnly()) return;
             this.editor.previewAt(worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY));

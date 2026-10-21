@@ -30,6 +30,8 @@ import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
  */
 const BYLINE_Y = 398;
 const PROMPT_Y = 760;
+/** The graphics acceleration hint: quiet, between the prompt and the legal line. */
+const GRAPHICS_HINT_Y = 972;
 const FOOTER_Y = 1020;
 
 /** What the preloader or the intro says this screen should open from. */
@@ -120,6 +122,21 @@ export class TitleScene extends BaseScene {
         }).setOrigin(0.5);
         this.blinkPrompt(still);
 
+        // Owner playtest 2026-10-21: a browser with hardware acceleration off
+        // draws every frame on the CPU and the game stutters, and nothing
+        // in the game can switch it back on. Said here on every load, in the
+        // footer's quiet register; the main menu says it once as a dialog
+        // (GraphicsNoticeService) with the how-to.
+        addWorldText(
+            this,
+            1,
+            camera.centerX,
+            GRAPHICS_HINT_Y,
+            String(this.trans.instant('title.graphics.hint')),
+            26,
+            { color: '#fff4dc', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
+        ).setOrigin(0.5);
+
         addWorldText(
             this,
             1,
@@ -144,6 +161,8 @@ export class TitleScene extends BaseScene {
             if (['Enter', ' ', 'Spacebar'].includes(event.key)) this.confirm.fire();
         });
         this.input.on('pointerdown', () => this.confirm.fire());
+        // Tap anywhere is the start: the touch stick must not take a tap in its corner
+        this.holdCanvasTouches();
     }
 
     override onUpdate(): void {

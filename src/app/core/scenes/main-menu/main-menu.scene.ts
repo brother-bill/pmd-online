@@ -23,6 +23,8 @@ import { DialogService } from '../../services/dialog/dialog.service';
 import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { MusicService } from '../../services/music/music.service';
+import { GraphicsNoticeService } from '../../services/graphics-notice/graphics-notice.service';
+import { phaserRendererInfo } from '../../../shared/lib/rendering/software-renderer';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MENU_BGM } from '../../../shared/config/music-registry';
 import {
@@ -40,6 +42,7 @@ export class MainMenuScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly storyState = inject(StoryStateService);
     private readonly homeArrival = inject(HomeArrivalService);
+    private readonly graphicsNotice = inject(GraphicsNoticeService);
 
     private readonly skipRecovery = inject(TutorialSkipService);
     private readonly recoveryDb = inject(DatabaseService);
@@ -125,6 +128,10 @@ export class MainMenuScene extends BaseScene {
         // §2) and the title loop is 400ms into its own fade-out, so these
         // two cross rather than stack.
         this.music.play(MENU_BGM, { fadeInMs: BALANCE.titleSequence.fadeMs });
+
+        // First visit in this browser: the graphics acceleration notice
+        // (stronger wording when the renderer looks CPU-drawn).
+        this.graphicsNotice.showOnce(phaserRendererInfo(this.game.renderer));
     }
 
     // shutdown is not guaranteed. onDestroy isnt either
