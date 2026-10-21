@@ -41,9 +41,9 @@ import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkTo } 
  */
 
 /** Bellossom's post — the station anchor the walk-up radius is measured from. */
-const STADIUM = { x: 76, y: 512 };
+const STADIUM = { x: 106, y: 512 };
 /** `stadium-door` on `north.json` — where leaving the club lands. */
-const STADIUM_DOOR = { x: 76, y: 572 };
+const STADIUM_DOOR = { x: 106, y: 572 };
 /** `BALANCE.walkUpPromptRadiusPx`. */
 const PROMPT_RADIUS = 56;
 /** The club's `leave` target is its doorway at (210,1000); the walker's floor stops at y 984. */

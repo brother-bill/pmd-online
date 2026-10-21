@@ -366,13 +366,19 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
     // `pnpm run emit:map-obstacles north` was re-run, so the fixture the reach
     // specs flood carries the moved marker.
     //
+    // 2026-10-21: (76,512) → (106,512), the middle of that lawn (x 66…148).
+    // The lit arch became a whole building (`club-marquee.ts`), and at 76 its
+    // roof stood half inside the tree crowns ("not aligned that well with the
+    // map", owner). Centred, the 80px roof fills the lawn from 66 to 146 and
+    // touches neither the trees nor the path; the door marker moved with it.
+    //
     // Bellossom is the star dancer rather than a pick of taste: hers is one of
     // the few sheets that actually carries a `Dance` animation, which is what
     // the floor plays (see `club-stage.ts`).
     {
         key: 'stadium',
         anchor: 'stadium',
-        x: 76,
+        x: 106,
         y: 512,
         // The BARE NAME, not the club's own `prompt` key: `DistrictScene`
         // renders `[E] <label>` itself, and `club.prompt` already carries an
@@ -471,7 +477,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // tent retake ended in the square's road mouth.
         //
         // `stadium-door` is ON the map (id 278, `north.json`'s Stations
-        // layer): (76,572), 60px due south of Bellossom's post, on the town
+        // layer): (106,572), 60px due south of Bellossom's post, on the town
         // road below the lawn and facing away down it. OUTSIDE the 56px
         // walk-up radius, deliberately — it used to be a fallback at
         // (76,544), 32px from the post and inside the radius "so the door

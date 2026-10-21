@@ -252,7 +252,7 @@ describe("The Stadium's marquee (doc 32 §7)", () => {
     const WORST_STACK = WIDEST_ALPHA * CLUB_MARQUEE.maxStackedWashes;
 
     it('stands where the club station stands, not at a typed coordinate', () => {
-        expect(ANCHOR).toEqual({ x: 76, y: 512 });
+        expect(ANCHOR).toEqual({ x: 106, y: 512 });
         // Move the station and the door moves with it.
         const moved = marqueeLayout({ x: 500, y: 300 });
         expect(moved.board.x - moved.baseY).not.toBe(LAYOUT.board.x - LAYOUT.baseY);
@@ -400,9 +400,12 @@ describe("The Stadium's marquee (doc 32 §7)", () => {
         expect(standsBehindMarquee(inTheDoor, LAYOUT, WALKER_FEET_DY)).toBe(true);
         // …and the keeper herself never triggers it: she stands in FRONT.
         expect(standsBehindMarquee(ANCHOR, LAYOUT, WALKER_FEET_DY)).toBe(false);
-        // Nor does anyone walking past on either side of the board.
+        // Nor does anyone walking past on either side of the hall.
         expect(
-            standsBehindMarquee({ x: LAYOUT.board.x - 2, y: inTheDoor.y }, LAYOUT, WALKER_FEET_DY),
+            standsBehindMarquee({ x: LAYOUT.roof.x - 2, y: inTheDoor.y }, LAYOUT, WALKER_FEET_DY),
+        ).toBe(false);
+        expect(
+            standsBehindMarquee({ x: LAYOUT.roof.x + LAYOUT.roof.w + 2, y: inTheDoor.y }, LAYOUT, WALKER_FEET_DY),
         ).toBe(false);
         expect(standsBehindMarquee(null, LAYOUT, WALKER_FEET_DY)).toBe(false);
         // Faded, not hidden: the club is still a building while you are in it.
@@ -412,9 +415,8 @@ describe("The Stadium's marquee (doc 32 §7)", () => {
 
     it('does not cover one of the map s 29 painted townsfolk', () => {
         // The prop layer silently DROPS a townsfolk a keeper stands on, and
-        // the structure is the widest thing at this station — the Clefairy
-        // PMDO paints at (160,616) is 8px from the board's west end.
-        const structure = [LAYOUT.board, LAYOUT.leftPost, LAYOUT.rightPost];
+        // the hall is the widest thing at this station.
+        const structure = [LAYOUT.roof, LAYOUT.wall, LAYOUT.board, LAYOUT.canopy, LAYOUT.step];
         for (const npc of MAP.npcs) {
             const box = { x: npc.x - 16, y: npc.y - 16, w: 32, h: 32 };
             for (const part of structure) {
@@ -458,9 +460,9 @@ describe("The Stadium's marquee (doc 32 §7)", () => {
         expect(lowest).toBeLessThanOrEqual(LAYOUT.pool.y);
         expect(CLUB_MARQUEE.maxStackedWashes).toBe(2);
         // …and the whole rig, lights included, stays on the map AND inside
-        // the lawn's two live edges. The west one is deliberately not here:
-        // the board's shoulder tucks into the tree crowns on purpose.
-        expect(LAYOUT.bounds.x).toBeGreaterThan(0);
+        // the lawn: clear of the tree crowns (x≈66) as well as the path and
+        // the road (owner 2026-10-21: "not aligned that well with the map").
+        expect(LAYOUT.bounds.x).toBeGreaterThanOrEqual(66);
         expect(LAYOUT.bounds.y).toBeGreaterThan(0);
         expect(LAYOUT.bounds.x + LAYOUT.bounds.w).toBeLessThan(150);
         expect(LAYOUT.bounds.y + LAYOUT.bounds.h).toBeLessThan(561);
