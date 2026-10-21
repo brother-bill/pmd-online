@@ -372,7 +372,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`helpers/tutorial-story.ts`), which waits in the page
     (`waitForFunction`) rather than with an `expect.poll` a line, whose
     backoff (100/250/500/1000ms) a press could wait out twice a line. Two
-    tutorial tests ran out their 90s in that wait in run 39570418331.
+    tutorial tests ran out their 90s in that wait in run 39570418331. A
+    story line is also a count of round trips, each about a frame on a
+    runner: three a typed line, five a typing one (one in-page wait that
+    captures and focuses Continue, keyboard presses, one in-page answer
+    each). It was eight and ten, with an `ElementHandle.press` at ~0.8s, and
+    the same two tests ran out their 90s on that in run 39670517283.
     A sleep added back will pass on this box and fail on a runner at `simSecondsPerSecond: 0.19`, which is the only box
     whose opinion matters.
 - **Specs share module singletons.** `@angular/build:unit-test` runs vitest

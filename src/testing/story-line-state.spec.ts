@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { lineState, type LineOwner, type LineRead } from '../../e2e/helpers/story-line-state';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { awaitStoryLine, lineState, type LineOwner, type LineRead } from '../../e2e/helpers/story-line-state';
 
 /** The story box as `StoryTextDialogComponent` renders a line: sizer and Continue. */
 function renderBox(text: string, ready: boolean): HTMLElement {
@@ -14,7 +14,7 @@ function renderBox(text: string, ready: boolean): HTMLElement {
     return box;
 }
 
-/** What `advanceReadyLine` captures with `evaluateHandle`. */
+/** What `awaitStoryLine` captures onto the window. */
 function capture(): LineOwner {
     const box = document.querySelector('app-story-text-dialog');
     const line = box?.querySelector('.story-line-sizer') ?? null;
@@ -23,7 +23,7 @@ function capture(): LineOwner {
 }
 
 const read = (owner: LineOwner) => lineState({ owner, want: 'read' }) as LineRead;
-const typed = (owner: LineOwner) => lineState({ owner, want: 'typed' });
+const typed = (owner: LineOwner, shows?: string) => lineState({ owner, want: 'typed', shows });
 const answered = (owner: LineOwner) => lineState({ owner, want: 'answered' });
 
 describe('lineState (the page side of advanceReadyLine)', () => {
@@ -37,11 +37,21 @@ describe('lineState (the page side of advanceReadyLine)', () => {
         expect(answered(owner)).toBe(true);
     });
 
+    it('focuses Continue for the acknowledging press once typed, and checks what the finished line shows', () => {
+        const box = renderBox('Thank you! 500 Poké', false);
+        box.append(Object.assign(document.createElement('span'), { textContent: 'Thank you!\n  500   Poké' }));
+        const owner = capture();
+        owner.button!.classList.add('ready');
+        expect(typed(owner, '500 Poké')).toBe('ready');
+        expect(document.activeElement).toBe(owner.button);
+        expect(typed(owner, '30 rank points')).toBe('shows:Thank you! 500 Poké');
+    });
+
     it('is typed once Continue turns ready, and answered only once it stops being ready', () => {
         renderBox('Thank you!', false);
         const owner = capture();
         owner.button!.classList.add('ready');
-        expect(typed(owner)).toBe(true);
+        expect(typed(owner)).toBe('ready');
         expect(answered(owner)).toBe(false);
         // The same text typing again (consecutive identical lines reuse every node).
         owner.button!.classList.remove('ready');
@@ -62,9 +72,63 @@ describe('lineState (the page side of advanceReadyLine)', () => {
             expect(read(owner).progressed).toBe(false);
             change(box);
             expect(read(owner)).toMatchObject({ progressed: true, ready: false });
-            expect(typed(owner)).toBe(true);
+            expect(typed(owner)).toBe('progressed');
             expect(answered(owner)).toBe(true);
             document.body.replaceChildren();
         }
+    });
+
+    it('reads the window\'s captured line when no owner is passed', () => {
+        renderBox('Thank you!', true);
+        (window as any).__pmdStoryLine = capture();
+        expect(lineState({ want: 'read' })).toEqual({ progressed: false, ready: true, before: 'Thank you!' });
+        delete (window as any).__pmdStoryLine;
+    });
+});
+
+describe('awaitStoryLine (one call: wait, capture, focus, read)', () => {
+    const api = { scene: 'PlotScene', beats: {} as Record<string, boolean> };
+    const wait = (beat: string | null = null, shows: string | null = null) =>
+        awaitStoryLine({ token: 't', beat, sliceMs: 0, shows });
+    beforeEach(() => {
+        api.scene = 'PlotScene';
+        api.beats = {};
+        (window as any).__pmdTestApi = { currentScene: () => api.scene, getStoryRecord: async () => ({ beats: api.beats }) };
+    });
+    afterEach(() => {
+        document.body.replaceChildren();
+        delete (window as any).__pmdTestApi;
+        delete (window as any).__pmdStoryLine;
+        delete (window as any).__pmdStoryWait;
+    });
+
+    it('captures a typing or finished line onto the window and focuses its Continue', async () => {
+        renderBox('Thank you!', false);
+        expect(await wait()).toBe('typing');
+        const owner = (window as any).__pmdStoryLine as LineOwner;
+        expect(owner.before).toBe('Thank you!');
+        expect(document.activeElement).toBe(owner.button);
+        owner.button!.classList.add('ready');
+        expect(await wait()).toBe('ready');
+    });
+
+    it('answers a choice, a recorded beat and a changed scene without capturing', async () => {
+        const box = renderBox('Shall we?', true);
+        box.append(Object.assign(document.createElement('button'), { className: 'choice-option' }));
+        expect(await wait()).toBe('choice');
+        api.beats['spine.home.arrival'] = true;
+        expect(await wait('home.arrival')).toBe('settled');
+        document.body.replaceChildren();
+        expect(await wait()).toBe('waiting');
+        api.scene = 'HubWorldScene';
+        expect(await wait()).toBe('scene');
+        expect((window as any).__pmdStoryLine).toBeUndefined();
+    });
+
+    it('reports a finished line that lacks the text it must show', async () => {
+        const box = renderBox('Thanks!', true);
+        box.append(Object.assign(document.createElement('span'), { textContent: 'Thanks!' }));
+        expect(await wait(null, 'Thanks!')).toBe('ready');
+        expect(await wait(null, '500 Poké')).toBe('shows:Thanks!');
     });
 });
