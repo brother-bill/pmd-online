@@ -239,7 +239,9 @@ export function mountDistrictMap(
         }
         // A painting whose JSON names art the descriptor does not load would
         // otherwise be an invisible map — say so rather than draw nothing.
-        if (data.belowImage && data.belowImage !== descriptor.image) {
+        // (A preview loading the same key from a local base is the same art.)
+        if (data.belowImage && data.belowImage !== descriptor.image
+            && !descriptor.image?.endsWith(`/${data.belowImage}`)) {
             console.warn(
                 `[District] ${descriptor.key}: map draws '${data.belowImage}' but the ` +
                     `descriptor loads '${descriptor.image ?? 'nothing'}'`,

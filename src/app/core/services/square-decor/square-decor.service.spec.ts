@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { AssetService } from '../asset.service';
+import { SquarePaintingService } from '../square-painting/square-painting.service';
 import { SquareDecorService } from './square-decor.service';
 import {
-    SQUARE_V2_CLOUD_SHADOW,
-    SQUARE_V2_DECOR_MANIFEST,
+    SQUARE_CLOUD_SHADOW,
+    SQUARE_V3_DECOR_MANIFEST,
 } from '../../../shared/config/square-painting.config';
 
 /**
- * The repaint's decor manifest, once a session (owner 2026-10-20). Until the
+ * The v3 square's decor manifest, once a session (owner 2026-10-20). Until the
  * operator publishes it every request is a 404, and a 404 has to be nothing
  * at all: no decor, no error, no second request.
  */
@@ -16,7 +16,10 @@ import {
 function make(): SquareDecorService {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-        providers: [{ provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } }],
+        providers: [{
+            provide: SquarePaintingService,
+            useValue: { url: (path: string) => (path.startsWith('data:') ? path : `https://cdn.test/${path}`) },
+        }],
     });
     return TestBed.inject(SquareDecorService);
 }
@@ -44,11 +47,11 @@ afterEach(() => {
 });
 
 describe('SquareDecorService.manifest', () => {
-    it('asks the CDN for square-v2-decor.json and parses it', async () => {
+    it('asks the CDN for square-v3-decor.json and parses it', async () => {
         const fetch = vi.fn(async () => answer(200, MANIFEST));
         vi.stubGlobal('fetch', fetch);
         const manifest = await make().manifest();
-        expect(fetch).toHaveBeenCalledWith(`https://cdn.test/${SQUARE_V2_DECOR_MANIFEST}`);
+        expect(fetch).toHaveBeenCalledWith(`https://cdn.test/${SQUARE_V3_DECOR_MANIFEST}`);
         expect(manifest?.placements).toEqual([{ id: 'lamp-post', x: 600, y: 480 }]);
         expect(manifest?.sprites[0].glow).toBeDefined();
     });
@@ -104,7 +107,7 @@ describe('SquareDecorService: URLs', () => {
 
     it('the cloud shadow until it is known missing, then never again this session', () => {
         const service = make();
-        expect(service.cloudShadowUrl()).toBe(`https://cdn.test/${SQUARE_V2_CLOUD_SHADOW}`);
+        expect(service.cloudShadowUrl()).toBe(`https://cdn.test/${SQUARE_CLOUD_SHADOW}`);
         service.markCloudMissing();
         expect(service.cloudShadowUrl()).toBeNull();
     });

@@ -222,7 +222,7 @@ import {
                 <h2 class="title controls-title">{{ t('story.settings.dev.title') }}</h2>
                 <div class="row chat-row">
                     <label for="square-v2-toggle">{{ t('story.settings.dev.squareLabel') }}</label>
-                    <!-- Disabled, with the hint saying why, once the repaint is
+                    <!-- Disabled, with the hint saying why, once the v3 square is
                          known not to be on the CDN: switching it on would only
                          ever load the current square. -->
                     <input
@@ -606,7 +606,7 @@ export class AudioSettingsDialogComponent {
 
     constructor() {
         void this.auth.loadAuthProviders();
-        // Ask the CDN about the repaint once the row can show, so it says
+        // Ask the CDN about the v3 square once the row can show, so it says
         // "unavailable" before anybody turns it on (once a session).
         effect(() => {
             if (this.squarePainting.visible()) untracked(() => void this.squarePainting.probe());

@@ -121,8 +121,13 @@ export class AssetService {
      * Get the full URL for any asset
      * @param path The relative path to the asset (e.g., 'sprites/0001/Walk-Anim.png')
      * @returns The complete URL to the asset
+     *
+     * An absolute http(s) URL is returned as it is: a caller that already
+     * resolved one (the square preview's local base, `SquarePaintingService.url`)
+     * hands it through code that joins every path onto the base.
      */
     getAssetUrl(path: string): string {
+        if (/^https?:\/\//i.test(path)) return path;
         // Remove any leading slashes to ensure consistent path joining
         const clean = path.replace(/^\/+/, '');
         // For R2/CDN - just join the base URL with the path

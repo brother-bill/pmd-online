@@ -196,6 +196,15 @@ describe('what each knob is actually doing', () => {
         expect(raw.regions[0].bounds.x).toBe(CORE.from);
     });
 
+    it('a region keeps only the water inside it, and its box shrinks to match', () => {
+        const left = strict.regions[0].bounds;
+        const clipped = extractWaterMask(CROP, { ...SQUARE_LIKE, region: { x: 0, y: 0, w: left.x + 2, h: CROP.height } });
+        expect(at(clipped, left.x + 2, 10)).toBe(0);
+        expect(clipped.bounds === null || clipped.bounds.x + clipped.bounds.w <= left.x + 2).toBe(true);
+        const whole = extractWaterMask(CROP, { ...SQUARE_LIKE, region: { x: 0, y: 0, w: CROP.width, h: CROP.height } });
+        expect(whole.data).toEqual(strict.data);
+    });
+
     it('reports nothing at all for a painting with no water in it', () => {
         const dry = extractWaterMask(CROP, { ...SQUARE_LIKE, hue: [280, 320] });
         expect(dry.regions).toEqual([]);

@@ -1,18 +1,18 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { SQUARE_V2_SCALE, SQUARE_V2_SIZE } from '../../../shared/config/square-painting.config';
+import { SQUARE_V3_SIZE } from '../../../shared/config/square-painting.config';
 import { clamp01 } from '../../../shared/lib/util/clamp';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
 import { ambientPropDepth } from './hub-ambient-props';
 
 /**
- * The native-density square's animated decor, as data (owner 2026-10-20:
+ * The v3 square's animated decor, as data (owner 2026-10-20:
  * "animated light posts, lamps, animated flowers, and details like cloud
  * shadows").
  *
  * The paintings stay static layers. What moves is a runtime pass over them,
  * from a manifest the operator publishes beside the pair
- * (`SQUARE_V2_DECOR_MANIFEST`):
+ * (`SQUARE_V3_DECOR_MANIFEST`):
  *
  *   { "cell": 24,
  *     "sprites": [ { "id": "lamp-post", "sheet": "feature/hub-world/decor/lamp-post.png",
@@ -20,8 +20,10 @@ import { ambientPropDepth } from './hub-ambient-props';
  *                    "layer": "below" | "above", "anchor": [ax, ay] } ],
  *     "placements": [ { "id": "lamp-post", "x": px, "y": py } ] }
  *
- * Placements are in square-v2 NATIVE pixels (1416×1056), which on the
- * repaint are world pixels, since it is drawn 1:1. Presence never sees them:
+ * Placements are v3 world pixels (960×704): the square is drawn 1:1, and
+ * the sheets are drawn at the sprites' density, so nothing is scaled.
+ * (The v2 repaint's manifest was in its own 1416×1056 px; v3's replaces it.)
+ * Presence never sees them:
  * it stays in the shipped square's 944×704 space, and nothing here touches
  * it. A sheet is a horizontal strip of `frames` cells of `frame` size (doc
  * 42 §2: PNG, binary alpha, 32 colours at most).
@@ -29,7 +31,7 @@ import { ambientPropDepth } from './hub-ambient-props';
  * Two optional fields the operator may add to a sprite, both for lamps:
  * `"light": true | false` overrides the `lamp`/`lantern` id rule that
  * decides which sprites glow, and `"glow": [dx, dy, radius]` places the
- * glow relative to the placement point (native px; by default at the head
+ * glow relative to the placement point (world px; by default at the head
  * of the frame, as wide as it).
  *
  * Phaser-free, so a spec reads every rule here whole; the mounting is
@@ -39,7 +41,7 @@ import { ambientPropDepth } from './hub-ambient-props';
 export type SquareDecorLayer = 'below' | 'above';
 
 export interface SquareDecorGlow {
-    /** From the placement point to the light's centre, native px. */
+    /** From the placement point to the light's centre, world px. */
     readonly dx: number;
     readonly dy: number;
     readonly radius: number;
@@ -63,7 +65,7 @@ export interface SquareDecorSprite {
 
 export interface SquareDecorPlacement {
     readonly id: string;
-    /** Native square-v2 pixels. */
+    /** World px on the v3 square (960×704). */
     readonly x: number;
     readonly y: number;
 }
@@ -203,8 +205,8 @@ export function parseSquareDecorManifest(raw: unknown): SquareDecorParse {
             problems.push(`${where}: no sprite "${id}"`);
             continue;
         }
-        if (x < 0 || y < 0 || x > SQUARE_V2_SIZE.width || y > SQUARE_V2_SIZE.height) {
-            problems.push(`${where} (${id}): (${x}, ${y}) is off the ${SQUARE_V2_SIZE.width}×${SQUARE_V2_SIZE.height} painting`);
+        if (x < 0 || y < 0 || x > SQUARE_V3_SIZE.width || y > SQUARE_V3_SIZE.height) {
+            problems.push(`${where} (${id}): (${x}, ${y}) is off the ${SQUARE_V3_SIZE.width}×${SQUARE_V3_SIZE.height} painting`);
             continue;
         }
         placements.push({ id, x, y });
@@ -236,22 +238,15 @@ export const SQUARE_DECOR_DEPTHS = {
     aboveGlow: DISTRICT_DEPTHS.above + 0.75,
 } as const;
 
-/** How big a native pixel is on this square: 1 on the repaint. */
-export function decorScale(layoutScale: number): number {
-    return layoutScale / SQUARE_V2_SCALE;
-}
-
-/** A placement's world point on a square drawn at `layoutScale`. */
-export function decorWorldPoint(placement: SquareDecorPlacement, layoutScale: number): { x: number; y: number } {
-    const scale = decorScale(layoutScale);
-    return { x: placement.x * scale, y: placement.y * scale };
+/** A placement's world point: the placement itself, v3 being drawn 1:1. */
+export function decorWorldPoint(placement: SquareDecorPlacement): { x: number; y: number } {
+    return { x: placement.x, y: placement.y };
 }
 
 /** The depth a placement draws at (see `SQUARE_DECOR_DEPTHS`). */
-export function decorDepth(sprite: SquareDecorSprite, placement: SquareDecorPlacement, layoutScale: number): number {
+export function decorDepth(sprite: SquareDecorSprite, placement: SquareDecorPlacement): number {
     if (sprite.layer === 'above') return SQUARE_DECOR_DEPTHS.above;
-    const scale = decorScale(layoutScale);
-    const feetY = (placement.y + (1 - sprite.anchorY) * sprite.frameHeight) * scale;
+    const feetY = placement.y + (1 - sprite.anchorY) * sprite.frameHeight;
     return ambientPropDepth(feetY);
 }
 
@@ -305,15 +300,13 @@ export function lampGlowAlpha(emissiveStrength: number, timeMs: number, seed: nu
 export function decorGlowWorld(
     glow: SquareDecorGlow,
     placement: SquareDecorPlacement,
-    layoutScale: number,
 ): { x: number; y: number; radius: number } {
-    const scale = decorScale(layoutScale);
-    return { x: (placement.x + glow.dx) * scale, y: (placement.y + glow.dy) * scale, radius: glow.radius * scale };
+    return { x: placement.x + glow.dx, y: placement.y + glow.dy, radius: glow.radius };
 }
 
 // ─── cloud shadows ───
 
-/** The cloud shadow's drift, native px a second. */
+/** The cloud shadow's drift, world px a second. */
 export interface CloudDrift {
     readonly vx: number;
     readonly vy: number;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HubWorldScene } from './hub-world.scene';
-import { SQUARE_LAYOUT, SQUARE_V2_LAYOUT } from './square-layout';
+import { SQUARE_LAYOUT, SQUARE_V3_LAYOUT } from './square-layout';
 import type { SquareLayout } from './square-layout';
 import { FIXTURE_CLOUD_SHADOW_KEY, SQUARE_CLOUD_SHADOW_KEY, SquareDecorLayer } from './square-decor-layer';
 import type { SquareDecorMountOptions, SquareDecorReport } from './square-decor-layer';
@@ -11,7 +11,7 @@ import type { CanvasFactory } from '../../../shared/lib/lighting/lighting-textur
 
 /**
  * The square's half of the decor pass (owner 2026-10-20): it runs on the
- * native-density repaint ONLY, it is a no-op until the operator publishes
+ * v3 square ONLY, it is a no-op until the operator publishes
  * the manifest, and a visit that moved on never gets it. What the layer
  * itself stands up is `square-decor-layer.spec.ts`.
  */
@@ -46,7 +46,7 @@ function scene(opts: { layout: SquareLayout; manifest: SquareDecorManifest | nul
         layout: opts.layout,
         hubVisitId: 1,
         scene: { isActive: () => true },
-        map: { widthPx: 1416, heightPx: 1056 },
+        map: { widthPx: 960, heightPx: 704 },
         squareDecor: {
             manifest,
             url: (path: string) => `https://cdn.test/${path}`,
@@ -67,7 +67,7 @@ function scene(opts: { layout: SquareLayout; manifest: SquareDecorManifest | nul
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('HubWorldScene: the decor pass is the repaint\'s', () => {
+describe('HubWorldScene: the decor pass is v3\'s', () => {
     it('on the shipped 5327.png square nothing is asked for and nothing mounts', async () => {
         const { double, manifest, mount } = scene({ layout: SQUARE_LAYOUT, manifest: MANIFEST });
         await double.createDecor();
@@ -76,24 +76,23 @@ describe('HubWorldScene: the decor pass is the repaint\'s', () => {
         expect(double.decorReport()).toBeNull();
     });
 
-    it('on the repaint with no manifest on the CDN (every square until the operator publishes one): a no-op', async () => {
-        const { double, manifest, mount } = scene({ layout: SQUARE_V2_LAYOUT, manifest: null });
+    it('on v3 with no manifest on the CDN (every square until the operator publishes one): a no-op', async () => {
+        const { double, manifest, mount } = scene({ layout: SQUARE_V3_LAYOUT, manifest: null });
         await double.createDecor();
         expect(manifest).toHaveBeenCalledOnce();
         expect(mount).not.toHaveBeenCalled();
         expect(double.decorReport()).toBeNull();
     });
 
-    it('on the repaint with a manifest: mounted in native px over the whole painting, with its cloud', async () => {
-        const { double, mount, markCloudMissing } = scene({ layout: SQUARE_V2_LAYOUT, manifest: MANIFEST });
+    it('on v3 with a manifest: mounted in native px over the whole painting, with its cloud', async () => {
+        const { double, mount, markCloudMissing } = scene({ layout: SQUARE_V3_LAYOUT, manifest: MANIFEST });
         await double.createDecor();
         expect(mount).toHaveBeenCalledOnce();
         const opts = mount.mock.calls[0][1] as SquareDecorMountOptions;
         expect(opts).toMatchObject({
             manifest: MANIFEST,
-            layoutScale: 1.5,
-            worldWidth: 1416,
-            worldHeight: 1056,
+            worldWidth: 960,
+            worldHeight: 704,
             cloudShadow: { key: SQUARE_CLOUD_SHADOW_KEY, url: 'https://cdn.test/cloud.png' },
         });
         expect(opts.url('feature/x.png')).toBe('https://cdn.test/feature/x.png');
@@ -103,13 +102,13 @@ describe('HubWorldScene: the decor pass is the repaint\'s', () => {
     });
 
     it('a cloud known missing this session is not asked for', async () => {
-        const { double, mount } = scene({ layout: SQUARE_V2_LAYOUT, manifest: MANIFEST, cloudUrl: null });
+        const { double, mount } = scene({ layout: SQUARE_V3_LAYOUT, manifest: MANIFEST, cloudUrl: null });
         await double.createDecor();
         expect((mount.mock.calls[0][1] as SquareDecorMountOptions).cloudShadow).toBeNull();
     });
 
     it('a visit that moved on while the manifest was out gets no decor', async () => {
-        const { double, manifest, mount } = scene({ layout: SQUARE_V2_LAYOUT, manifest: MANIFEST });
+        const { double, manifest, mount } = scene({ layout: SQUARE_V3_LAYOUT, manifest: MANIFEST });
         manifest.mockImplementation(async () => {
             double.hubVisitId++;
             return MANIFEST;
@@ -119,7 +118,7 @@ describe('HubWorldScene: the decor pass is the repaint\'s', () => {
     });
 
     it('the visit check the layer is handed is this visit\'s', async () => {
-        const { double, mount } = scene({ layout: SQUARE_V2_LAYOUT, manifest: MANIFEST });
+        const { double, mount } = scene({ layout: SQUARE_V3_LAYOUT, manifest: MANIFEST });
         await double.createDecor();
         const opts = mount.mock.calls[0][1] as SquareDecorMountOptions;
         expect(opts.current()).toBe(true);
@@ -128,7 +127,7 @@ describe('HubWorldScene: the decor pass is the repaint\'s', () => {
     });
 
     it('the next visit takes the decor down', async () => {
-        const { double, destroy } = scene({ layout: SQUARE_V2_LAYOUT, manifest: MANIFEST });
+        const { double, destroy } = scene({ layout: SQUARE_V3_LAYOUT, manifest: MANIFEST });
         await double.createDecor();
         double.resetVisitState();
         expect(destroy).toHaveBeenCalledOnce();
@@ -170,7 +169,6 @@ describe('the test API fixture (`__pmdTestApi.squareDecorFixture`)', () => {
         const previous = double.decor;
         await expect(double.mountDecorFixture()).resolves.toBe(REPORT);
         const opts = mount.mock.calls[0][1] as SquareDecorMountOptions;
-        expect(opts.layoutScale).toBe(1);
         expect(opts.manifest.placements).toHaveLength(2);
         expect(opts.cloudShadow?.key).toBe(FIXTURE_CLOUD_SHADOW_KEY);
         expect(opts.onCloudMissing).toBeUndefined();

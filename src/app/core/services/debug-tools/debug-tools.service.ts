@@ -56,7 +56,7 @@ export interface DevSettingsGate {
  * AND a signed-in admin — the same shape as {@link debugToolsAllowed}, and a
  * non-production build waives the admin half for the same reason. These are
  * Settings rows that preview art or layout the owner has not made the
- * default (the native-density square, doc 42 §13), so a player never sees
+ * default (the square v3 preview), so a player never sees
  * one and a stored choice behind a closed gate is ignored.
  */
 export function devSettingsAllowed(gate: DevSettingsGate): boolean {

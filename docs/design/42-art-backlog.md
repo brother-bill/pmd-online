@@ -1422,3 +1422,36 @@ A probe can see the pass before any of this is published:
 `__pmdTestApi.squareDecorFixture()` mounts a two-placement fixture (a lamp
 post and a flower, drawn in the page) on the live square, and
 `__pmdTestApi.squareDecor()` reports what stands.
+
+### 13f. Square v3 replaces v2 behind the toggle (owner, 2026-10-21)
+
+The owner approved concept "style A" (faithful PMD Explorers / PMDO, matching
+the north), so v2's 1.5× repaint is retired from the preview and v3 takes its
+place behind the **same** Settings → Developer toggle (admin + `?dev`, off by
+default; storage key still `pmd:square-v2`). The live square stays
+`5327.png`. v3 is a new square, not a repaint: 960×704 (60×44 cells of
+16 px), drawn 1:1 in world px from PixelLab Wang tilesets and separately
+generated buildings and props, composed by script. Its layout is authored for
+it (`hub-world/square-v3-layout.ts`, from the batch's `layout-v3.json`).
+
+- **Keys** (unpublished until the owner approves; the game falls back to
+  `5327.png` while they 404): `feature/hub-world/square-v3.png`,
+  `square-v3-above.png`, `square-v3-decor.json`. The lamp and flower sheets
+  and `square-v2-cloud-shadow.png` are reused from v2, already published.
+- **Batch**: `~/pokemon-assets/custom/maps/square-v3-20261021/`
+  (`batch-record.json`: prompts, job ids, sha256, generations;
+  `staging/feature/hub-world/` is exactly what to upload).
+- **Walk it before upload**: `serve.sh 8790` in the batch folder, then open
+  the game with `?dev&square-v3-base=http://localhost:8790` and turn the
+  toggle on. The base param is honoured only while the toggle is visible.
+- **Presence** stays in 5327.png's 944×704 px on the wire. v3's counters stand
+  elsewhere, so `square-presence.ts` maps through an anchored
+  inverse-distance displacement field (every station, the road mouths and
+  their landings, the four corners): exact at every anchor, continuous, and
+  a translation near a counter. A v3 client sends `toWire` and draws
+  `fromWire`; a 5327 client draws the wire as is.
+- **The gate is a walk-in**: v3 has no `[E]` gate prompt; stepping into
+  `V3_GATE_TRIGGER` opens the world map once per entry.
+- **Water**: only the west river shimmers (`WaterMaskSpec.region`); baking the
+  north-east moat into the same strip made it 9864 px wide, past a GPU's
+  texture limit, and it drew as a black rectangle over the whole map.

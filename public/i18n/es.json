@@ -4398,9 +4398,9 @@
             },
             "dev": {
                 "title": "Desarrollo",
-                "squareLabel": "Plaza a densidad nativa",
-                "squareHint": "Muestra la Plaza Pokémon repintada a 1,5× su tamaño. Solo tú ves la nueva pintura. Se aplica la próxima vez que entres en la plaza y este navegador lo recuerda.",
-                "squareMissing": "No disponible: la plaza repintada aún no está en el servidor de recursos, así que se mantiene la plaza actual.",
+                "squareLabel": "Vista previa de la Plaza v3",
+                "squareHint": "Muestra la nueva Plaza Pokémon (v3): calles nuevas, las mismas tiendas y vecinos. Solo tú la ves; quienes estén en la plaza actual te siguen viendo en los mismos mostradores. Se aplica la próxima vez que entres en la plaza y este navegador lo recuerda.",
+                "squareMissing": "No disponible: la Plaza v3 aún no está en el servidor de recursos, así que se mantiene la plaza actual.",
                 "squareOn": "Sí",
                 "squareOff": "No"
             }
@@ -5011,6 +5011,7 @@
                 "sign": {
                     "title": "↑ Recinto del Gremio",
                     "body": "Dojo · Patio · Gremio",
+                    "bodyV3": "Dojo · Café de Spinda · Gremio",
                     "locked": "Las puertas del dojo siguen cerradas."
                 },
                 "poi": {

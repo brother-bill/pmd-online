@@ -3358,11 +3358,11 @@ export const BALANCE = {
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,
     /**
-     * The native-density square's runtime decor (owner 2026-10-20,
+     * The v3 square's runtime decor (owner 2026-10-20,
      * `square-decor.ts`): the operator's lamps and flowers, and the cloud
      * shadows over the ground.
      *
-     * The cloud speed is in square-v2 NATIVE pixels a second, and one speed
+     * The cloud speed is in world pixels a second, and one speed
      * in that range is drawn per session with the direction (a fixed wind,
      * not a gust). Its alpha is the daytime value: the shadow fades with the
      * night as the sun shadows do, since a square lit by windows has no sun

@@ -2,17 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DebugToolsService } from '../debug-tools/debug-tools.service';
 import { AssetService } from '../asset.service';
-import { SquarePaintingService } from './square-painting.service';
+import { SQUARE_ART_BASE_KEY, SquarePaintingService, readArtBase } from './square-painting.service';
 import {
-    SQUARE_V2_PAINTING,
-    SQUARE_V2_PAINTING_ABOVE,
+    SQUARE_V3_PAINTING,
+    SQUARE_V3_PAINTING_ABOVE,
 } from '../../../shared/config/square-painting.config';
 
 /**
- * Settings → Developer → "Native-density square" (owner, 2026-10-20): off by
- * default, shown only behind the developer-settings gate (`?dev` and an
- * admin — `debug-tools.service.spec.ts` holds that rule), remembered per
- * browser, and shown as unavailable once the repaint is known to be missing.
+ * Settings → Developer → "Square v3 preview" (owner, 2026-10-20 / 2026-10-21):
+ * off by default, shown only behind the developer-settings gate (`?dev` and
+ * an admin — `debug-tools.service.spec.ts` holds that rule), remembered per
+ * browser, shown as unavailable once v3 is known to be missing, and able to
+ * take v3's art from a local base before it is on the CDN.
  */
 
 let gateOpen = false;
@@ -89,7 +90,7 @@ describe('the choice, per browser', () => {
     });
 });
 
-describe('the fallback when the repaint is not on the CDN', () => {
+describe('the fallback when v3 is not on the CDN', () => {
     it('a square entry that could not load it marks it missing: unavailable, and not wanted again', () => {
         gateOpen = true;
         const service = make();
@@ -111,7 +112,7 @@ describe('the fallback when the repaint is not on the CDN', () => {
         const service = make();
         await service.probe();
         expect(fetchMock.mock.calls.map(([input]) => String(input)).sort()).toEqual(
-            [`https://cdn.test/${SQUARE_V2_PAINTING}`, `https://cdn.test/${SQUARE_V2_PAINTING_ABOVE}`].sort(),
+            [`https://cdn.test/${SQUARE_V3_PAINTING}`, `https://cdn.test/${SQUARE_V3_PAINTING_ABOVE}`].sort(),
         );
         expect(service.availability()).toBe('missing');
         expect(service.unavailable()).toBe(true);
@@ -135,5 +136,40 @@ describe('the fallback when the repaint is not on the CDN', () => {
         await service.probe();
         expect(service.availability()).toBe('unknown');
         expect(service.unavailable()).toBe(false);
+    });
+});
+
+describe('the local art base (?square-v3-base=)', () => {
+    it('a URL param is remembered; an empty one clears it; junk is not a base', () => {
+        expect(readArtBase('?dev&square-v3-base=http://localhost:8790/')).toBe('http://localhost:8790');
+        expect(localStorage.getItem(SQUARE_ART_BASE_KEY)).toBe('http://localhost:8790');
+        expect(readArtBase('?dev')).toBe('http://localhost:8790');
+        expect(readArtBase('?square-v3-base=')).toBeNull();
+        expect(localStorage.getItem(SQUARE_ART_BASE_KEY)).toBeNull();
+        expect(readArtBase('?square-v3-base=javascript:alert(1)')).toBeNull();
+        localStorage.setItem(SQUARE_ART_BASE_KEY, 'file:///etc');
+        expect(readArtBase('')).toBeNull();
+    });
+
+    it('moves only the preview files, and only behind the gate', () => {
+        localStorage.setItem(SQUARE_ART_BASE_KEY, 'http://localhost:8790');
+        const service = make();
+        expect(service.artBase()).toBeNull();
+        expect(service.url(SQUARE_V3_PAINTING)).toBe(`https://cdn.test/${SQUARE_V3_PAINTING}`);
+        gateOpen = true;
+        expect(service.artBase()).toBe('http://localhost:8790');
+        expect(service.url(SQUARE_V3_PAINTING)).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING}`);
+        expect(service.url('data:image/png;base64,AA')).toBe('data:image/png;base64,AA');
+    });
+
+    it('the probe asks the local base when there is one', async () => {
+        localStorage.setItem(SQUARE_ART_BASE_KEY, 'http://localhost:8790');
+        gateOpen = true;
+        const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(null, { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        await make().probe();
+        expect(fetchMock.mock.calls.map(([input]) => String(input)).sort()).toEqual(
+            [`http://localhost:8790/${SQUARE_V3_PAINTING}`, `http://localhost:8790/${SQUARE_V3_PAINTING_ABOVE}`].sort(),
+        );
     });
 });

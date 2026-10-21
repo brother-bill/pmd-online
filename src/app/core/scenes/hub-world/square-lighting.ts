@@ -8,7 +8,7 @@ import type { SquareStationKey } from './square-stations';
 
 /** Pixel-selection palette from town-r3/core.js windowBlobs/litCanvas. This is
  * source-art metadata: two dim rings catch the light without painting bright walls. */
-const SQUARE_WINDOW_PALETTE = {
+export const SQUARE_WINDOW_PALETTE = {
     darkLuminance: 0.2,
     rims: [
         { luminance: 0.42, colour: 0xd9853c, alpha: 0.78 },

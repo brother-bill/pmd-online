@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { SQUARE_V2_SCALE } from '../../../shared/config/square-painting.config';
 import { DISTRICT_DEPTHS, districtActorDepth } from '../district/district-plumbing';
 import { ambientPropDepth } from './hub-ambient-props';
 import {
@@ -20,7 +19,7 @@ import {
 import type { SquareDecorManifest, SquareDecorSprite } from './square-decor';
 
 /**
- * The repaint's decor manifest and where its sprites draw (owner
+ * The v3 square's decor manifest and where its sprites draw (owner
  * 2026-10-20). The operator writes the file by hand, so the parser is held
  * to the published contract row by row; the mounting is
  * `square-decor-layer.spec.ts`.
@@ -103,24 +102,24 @@ describe('parseSquareDecorManifest: the published contract', () => {
         expect(problems[0]).toMatch(/duplicate/);
     });
 
-    it('drops a placement that names no sprite, is not numeric, or is off the 1416×1056 painting', () => {
+    it('drops a placement that names no sprite, is not numeric, or is off the 960×704 square', () => {
         const { manifest, problems } = parseSquareDecorManifest({
             cell: 24,
             sprites: [FLOWER],
             placements: [
                 { id: 'flower-red', x: 0, y: 0 },
-                { id: 'flower-red', x: 1416, y: 1056 },
+                { id: 'flower-red', x: 960, y: 704 },
                 { id: 'tulip', x: 10, y: 10 },
                 { id: 'flower-red', x: '10', y: 10 },
-                { id: 'flower-red', x: 1417, y: 10 },
+                { id: 'flower-red', x: 961, y: 10 },
                 { id: 'flower-red', x: 10, y: -1 },
             ],
         });
-        expect(manifest?.placements).toEqual([{ id: 'flower-red', x: 0, y: 0 }, { id: 'flower-red', x: 1416, y: 1056 }]);
+        expect(manifest?.placements).toEqual([{ id: 'flower-red', x: 0, y: 0 }, { id: 'flower-red', x: 960, y: 704 }]);
         expect(problems).toHaveLength(4);
     });
 
-    it('an absent anchor is the feet, an absent cell is the repaint grid', () => {
+    it('an absent anchor is the feet, an absent cell is the 24 px grid', () => {
         const { anchor: _anchor, ...noAnchor } = FLOWER;
         const manifest = parsed({ sprites: [noAnchor], placements: [] });
         expect(manifest.cell).toBe(24);
@@ -161,37 +160,35 @@ describe('where the decor draws', () => {
     const lamp = sprite(manifest, 'lamp-post');
     const lantern = sprite(manifest, 'eave-lantern');
 
-    it('on the repaint a native pixel is a world pixel; presence space is never involved', () => {
-        expect(decorWorldPoint({ id: 'lamp-post', x: 600, y: 480 }, SQUARE_V2_SCALE)).toEqual({ x: 600, y: 480 });
-        // On the shipped square (the test API's fixture only) it is ÷ 1.5.
-        expect(decorWorldPoint({ id: 'lamp-post', x: 600, y: 480 }, 1)).toEqual({ x: 400, y: 320 });
+    it('a placement is a world pixel on v3 (drawn 1:1); presence space is never involved', () => {
+        expect(decorWorldPoint({ id: 'lamp-post', x: 600, y: 480 })).toEqual({ x: 600, y: 480 });
     });
 
     it('below decor y-sorts by its FEET in the actor band, like the flower beds', () => {
         const placement = { id: 'lamp-post', x: 600, y: 480 };
-        expect(decorDepth(lamp, placement, SQUARE_V2_SCALE)).toBe(ambientPropDepth(480));
+        expect(decorDepth(lamp, placement)).toBe(ambientPropDepth(480));
         // An anchor above the feet sorts by where the frame meets the ground.
         const centred = { ...lamp, anchorY: 0.5 };
-        expect(decorDepth(centred, placement, SQUARE_V2_SCALE)).toBe(ambientPropDepth(510));
+        expect(decorDepth(centred, placement)).toBe(ambientPropDepth(510));
     });
 
     it('a walker in front of a lamp post draws over it, one behind it under it', () => {
-        const depth = decorDepth(lamp, { id: 'lamp-post', x: 600, y: 480 }, SQUARE_V2_SCALE);
+        const depth = decorDepth(lamp, { id: 'lamp-post', x: 600, y: 480 });
         expect(districtActorDepth(490)).toBeGreaterThan(depth);
         expect(districtActorDepth(470)).toBeLessThan(depth);
     });
 
     it('above decor is over the above painting and under the signposts', () => {
-        const depth = decorDepth(lantern, { id: 'eave-lantern', x: 600, y: 480 }, SQUARE_V2_SCALE);
+        const depth = decorDepth(lantern, { id: 'eave-lantern', x: 600, y: 480 });
         expect(depth).toBe(SQUARE_DECOR_DEPTHS.above);
         expect(depth).toBeGreaterThan(DISTRICT_DEPTHS.above);
         expect(depth).toBeLessThan(DISTRICT_DEPTHS.stationLabel);
     });
 
-    it('the cloud shadow is over every standing thing on the 1056px painting and under the above layer', () => {
-        const lowest = decorDepth(lamp, { id: 'lamp-post', x: 0, y: 1056 }, SQUARE_V2_SCALE);
+    it('the cloud shadow is over every standing thing on the 704px square and under the above layer', () => {
+        const lowest = decorDepth(lamp, { id: 'lamp-post', x: 0, y: 704 });
         expect(SQUARE_DECOR_DEPTHS.cloudShadow).toBeGreaterThan(lowest);
-        expect(SQUARE_DECOR_DEPTHS.cloudShadow).toBeGreaterThan(districtActorDepth(1056));
+        expect(SQUARE_DECOR_DEPTHS.cloudShadow).toBeGreaterThan(districtActorDepth(704));
         expect(SQUARE_DECOR_DEPTHS.cloudShadow).toBeGreaterThan(DISTRICT_DEPTHS.below);
         expect(SQUARE_DECOR_DEPTHS.cloudShadow).toBeLessThan(DISTRICT_DEPTHS.above);
     });
@@ -204,7 +201,7 @@ describe('where the decor draws', () => {
     });
 
     it('the glow sits where the lamp says, in world px', () => {
-        expect(decorGlowWorld(lamp.glow!, { id: 'lamp-post', x: 600, y: 480 }, SQUARE_V2_SCALE))
+        expect(decorGlowWorld(lamp.glow!, { id: 'lamp-post', x: 600, y: 480 }))
             .toEqual({ x: 600, y: 429, radius: 24 });
     });
 });
@@ -290,7 +287,7 @@ describe('cloud shadows', () => {
         expect(cloudShadowAlpha(0.5)).toBeCloseTo(0.125);
     });
 
-    it('drifts at 6–10 native px a second, any way the wind blows', () => {
+    it('drifts at 6–10 world px a second, any way the wind blows', () => {
         expect(cloudShadowSpeedPx).toEqual({ min: 6, max: 10 });
         for (const [angle, speed] of [[0, 0], [0.25, 1], [0.6, 0.5], [0.99, 0.2]]) {
             const drift = cloudDriftFrom(angle, speed);

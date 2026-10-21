@@ -641,8 +641,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.cameras.main.setZoom(this.baseWorldZoom);
             this.musicService.play(this.descriptor.bgm, { crossfadeMs: 600, fadeInMs: 600 });
 
-            const raw = this.mapJson();
-            const json = raw && this.prepareMapJson(raw);
+            const json = this.mapJson();
             if (!json) {
                 console.error(`[District] ${this.descriptor.key}: map JSON missing from the cache`);
                 await this.onDistrictUnavailable(alive);
@@ -1000,16 +999,6 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             | { data?: TiledMapJson }
             | undefined;
         return entry?.data;
-    }
-
-    /**
-     * The map JSON this visit mounts, from the one the loader cached. Every
-     * map mounts its own as it is; the square's native-density preview
-     * (`square-layout.ts`) mounts `square.json` scaled, rather than keeping a
-     * second copy of it.
-     */
-    protected prepareMapJson(json: TiledMapJson): TiledMapJson {
-        return json;
     }
 
     /** Take the mounted map's numbers, then let the subclass read its own. */
