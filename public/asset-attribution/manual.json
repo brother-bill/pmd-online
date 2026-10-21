@@ -143,6 +143,66 @@
       "sourceUrl": "https://www.spriters-resource.com/game_boy_advance/pokemonmysterydungeonredrescueteam/asset/5327/"
     },
     {
+      "path": "feature/hub-world/square-v2.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "Below-the-player layer of the native-density Pokémon Square (1416x1056). Made for this project on 2026-10-20 by the project's operator with PixelLab Pro Flash (edit-image-pro-flash, text method, palette correction off): 35 tiles of 256x256 on a 224 px stride over a 1.5x nearest-neighbour enlargement of feature/hub-world/5327.png (the Red Rescue Team square, see that record), stitched with hard cuts at the overlap midpoints and quantised to 256 colours; prompts, seeds and rejected tiles are kept beside the source (pokemon-assets/custom/maps/square-v2-20261020). The layout and every landmark are the original game's; the pixels are generator output. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "9376c6ce6fe85b9efa0ad83262697979b58d021f860c48c237e54a651c14649b"
+    },
+    {
+      "path": "feature/hub-world/square-v2-above.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "Above-the-player layer (tree crowns, roofs, eaves) of the native-density Pokémon Square, cut from the same painting by the canopy rectangles of public/maps/square.json at 1.5x; transparent elsewhere. Made for this project on 2026-10-20 by the project's operator with PixelLab Pro Flash (edit-image-pro-flash, text method, palette correction off): 35 tiles of 256x256 on a 224 px stride over a 1.5x nearest-neighbour enlargement of feature/hub-world/5327.png (the Red Rescue Team square, see that record), stitched with hard cuts at the overlap midpoints and quantised to 256 colours; prompts, seeds and rejected tiles are kept beside the source (pokemon-assets/custom/maps/square-v2-20261020). The layout and every landmark are the original game's; the pixels are generator output. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "e0ffc7a0244517ab4a6b2bd29668557f80c54ee7697061ee089938a45cebd0b9"
+    },
+    {
+      "path": "feature/hub-world/square-v2-cloud-shadow.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [],
+      "provenance": "512x512 tiling cloud-shadow mask (alpha at most 36) drawn on 2026-10-20 by an operator script as a sum of sines; no generator, no third-party source.",
+      "sha256": "0a91ce1d403c5b3f1f140b91b8ccea3c25779e91c93c24369eeb8e352fa9918d"
+    },
+    {
+      "path": "feature/hub-world/square-v2-decor.json",
+      "kind": "data",
+      "contributors": [],
+      "missingRoles": [],
+      "provenance": "Decor manifest for the native-density square (6 lamp posts, 31 flower beds on a 24 px cell), written by the operator on 2026-10-20; data, not art.",
+      "sha256": "4afe9bf58b98ca5c946ac6cf12e013449746c915f7c99e08054fe3b617f99dce"
+    },
+    {
+      "path": "feature/hub-world/decor/lamp-post.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "Animated lamp post, 8 frames of 24x48, made on 2026-10-20 by the project's operator with PixelLab (create-object-pro-flash for the base, animate-image for the frames) in the square's palette. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "c5b650f76157568a733f66f1383c200c31dacf9958b74a15910ebf23a435ff5c"
+    },
+    {
+      "path": "feature/hub-world/decor/flowers.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "Animated flower bed, 8 frames of 24x24, made on 2026-10-20 by the project's operator with PixelLab (create-object-pro-flash for the base, animate-image for the frames) in the square's palette. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "dbd1edf85c711cc34e719eff8ebdaf2659ec782b99120619c89351d5b57c53e5"
+    },
+    {
       "path": "feature/district/north-v3.png",
       "kind": "art",
       "contributors": [],

@@ -1587,6 +1587,39 @@ export const CREDITS: CreditsData = {
                                     ]
                                 }
                             ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Pokémon Square at native density (a dev-mode preview, not the square everyone walks on) and its animated lamp posts and flower beds"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "PixelLab Pro Flash, painting tile by tile over an enlargement of the Red Rescue Team square above, so the layout and landmarks stay the original game's; the lamp and flowers with PixelLab's object and animation tools. Its cloud shadows are drawn by a script"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "2 + 2"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "feature/hub-world/square-v2.png, square-v2-above.png, feature/hub-world/decor/"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 },
