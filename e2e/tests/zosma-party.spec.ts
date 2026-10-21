@@ -514,6 +514,33 @@ async function joinWorld(player: Player): Promise<void> {
 }
 
 /**
+ * Wait until this player's town map is staged: the moment it starts to say
+ * where the player stands and to float bubbles over who stands there.
+ *
+ * `waitForPlayerControl` is not that moment. `DistrictScene` (the square
+ * included) hands the walker its input as soon as the walker is built, but it
+ * mounts the chat layer and starts `syncPresence` (the `location`, then the
+ * relay's `room` join) only once `onDistrictCreate` has staged the map, which
+ * awaits a CDN sheet per station keeper: seconds, on a cold cache after a
+ * reload. Until then the client still reports the room it came from, a line
+ * it says gets no bubble, and the map is held invisible, so a real player is
+ * not "here" yet either. The `[E]` prompt (`districtStations().promptReady`)
+ * is built in the same synchronous step, so it is the readable signal.
+ *
+ * CI run 39651760110 caught it on the Guild Grounds: both players had control
+ * at once, but neither sent `room: north` for another 6.5-8.5s, and D's 10s
+ * look for C ran out while C's ghost was still loading its sheet. The 30s is
+ * the arrival bound `waitForPlayerControl` already gives a map.
+ */
+async function waitForMapStaged(player: Player): Promise<void> {
+    await player.page.waitForFunction(
+        () => (window as any).__pmdTestApi.districtStations()?.promptReady === true,
+        undefined,
+        { timeout: 30_000 },
+    );
+}
+
+/**
  * Back to the square from any town map: a reload and Play, which starts on
  * the square, then the world again. The Landing cannot launch a run, and its
  * road home is a walk (`landing-round-trip`'s subject), so this is the warp.
@@ -584,6 +611,7 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
         }
         await joinWorld(c);
         await joinWorld(d);
+        await Promise.all([waitForMapStaged(c), waitForMapStaged(d)]);
         const cId = await worldId(c);
         await expect.poll(() => seesHere(d, cId), { message: 'D never saw C in the square' }).toBe(true);
 
@@ -597,6 +625,7 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
         const cId = await worldId(c);
         await enterSouth(c.page);
         await waitForPlayerControl(c.page, 30_000);
+        await waitForMapStaged(c);
         await expect.poll(() => seesHere(d, cId), { message: "C's ghost stayed in D's square" }).toBe(false);
 
         await say(c, 'only the landing hears this');
@@ -612,6 +641,7 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
         const dId = await worldId(d);
         await enterSouth(d.page);
         await waitForPlayerControl(d.page, 30_000);
+        await waitForMapStaged(d);
         await expect.poll(() => seesHere(d, cId), { message: 'D never saw C on the Landing' }).toBe(true);
         await expect.poll(() => seesHere(c, dId), { message: 'C never saw D on the Landing' }).toBe(true);
 
@@ -640,6 +670,7 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
         const dId = await worldId(d);
         await Promise.all([enterNorth(c.page), enterNorth(d.page)]);
         await Promise.all([waitForPlayerControl(c.page, 30_000), waitForPlayerControl(d.page, 30_000)]);
+        await Promise.all([waitForMapStaged(c), waitForMapStaged(d)]);
         await expect.poll(() => seesHere(d, cId), { message: 'D never saw C on the Guild Grounds' }).toBe(true);
         await expect.poll(() => seesHere(c, dId), { message: 'C never saw D on the Guild Grounds' }).toBe(true);
 
