@@ -1,6 +1,6 @@
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
-import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu } from '../helpers/boot';
+import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
 import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import { registrySigner, type LeaderRow, type RegistrySigner } from '../helpers/registry-signer';
 import EN from '../../public/i18n/en.json';
@@ -229,13 +229,18 @@ test('an unfiled seat holds up Start; once filed, both seal and fight as declare
             [a.selfId]: (await saveLeader(a.page))!,
             [b.selfId]: (await saveLeader(b.page))!,
         };
+        // The scene key flips to DungeonScene before the arena exists: the
+        // floor is generated, the leader and turn engine built and the floor
+        // sync started after it. That build is seconds on a 2-core runner
+        // (5.5s for both clients on CI run 39651760110), and it is not what
+        // the fighter poll below measures, so both floors go live first.
+        for (const player of [a, b]) {
+            await waitForFloor(player.page);
+            expect(await player.page.evaluate(() => (window as any).__pmdTestApi.currentScene()), `${player.teamName} never entered the arena`)
+                .toBe('DungeonScene');
+        }
         const arenas: ArenaReadout[] = [];
         for (const player of [a, b]) {
-            await expect
-                .poll(() => player.page.evaluate(() => (window as any).__pmdTestApi.currentScene()), {
-                    message: `${player.teamName} never entered the arena`,
-                })
-                .toBe('DungeonScene');
             const other = player === a ? b : a;
             // The other seat's fighter is built once its presence places it.
             await expect
