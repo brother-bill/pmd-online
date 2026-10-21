@@ -1292,6 +1292,44 @@ export class TestApiService {
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,
 
             /**
+             * The main camera's framing in screen px: where the map's bounds
+             * land on the canvas, so a probe can read a letterbox (the void
+             * left / right / above / below the map) without counting pixels.
+             */
+            cameraFrame: () => {
+                const scene = this.scenes.getCurrentScene();
+                const cam = scene?.cameras.main;
+                if (!cam) return null;
+                const pointer = scene.input?.activePointer;
+                const bounds = cam.getBounds();
+                const view = cam.worldView;
+                const zoom = cam.zoom;
+                return {
+                    zoom,
+                    width: cam.width,
+                    height: cam.height,
+                    bounds: { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height },
+                    worldView: { x: view.x, y: view.y, width: view.width, height: view.height },
+                    // Screen px of void on each side (0 when the map covers it).
+                    bars: {
+                        left: Math.max(0, (bounds.x - view.x) * zoom),
+                        right: Math.max(0, (view.right - bounds.right) * zoom),
+                        top: Math.max(0, (bounds.y - view.y) * zoom),
+                        bottom: Math.max(0, (view.bottom - bounds.bottom) * zoom),
+                    },
+                    // The last real pointer in game px, and the world point
+                    // Phaser's hit test gives it (`InputManager.hitTest` sets
+                    // `worldX/Y` from this same call): a tap lands where drawn.
+                    pointer: pointer
+                        ? (() => {
+                            const world = cam.getWorldPoint(pointer.x, pointer.y);
+                            return { x: pointer.x, y: pointer.y, worldX: world.x, worldY: world.y };
+                        })()
+                        : null,
+                };
+            },
+
+            /**
              * The hub's station table and the station its walk-up prompt is
              * currently offering (doc 08) — the REACHABILITY surface.
              *

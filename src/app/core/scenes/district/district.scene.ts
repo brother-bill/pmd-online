@@ -122,6 +122,7 @@ import {
     sortMonByFeet,
 } from './district-plumbing';
 import { refreshWorldTextZoom, gameOf } from '../../../shared/lib/canvas-text/canvas-text';
+import { letterboxFitZoom, mountLetterboxBackdrop } from './district-letterbox';
 import { installDistrictPhysics } from './district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
@@ -653,11 +654,23 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 return;
             }
             this.adoptMap(mounted);
+            const onBaseZoom = (zoom: number): void => {
+                this.baseWorldZoom = zoom;
+                for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
+            };
             if (this.descriptor.fitViewportWidth) {
-                this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, zoom => {
-                    this.baseWorldZoom = zoom;
-                    for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
-                });
+                this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, onBaseZoom);
+            } else if (this.letterboxesSmallMap()) {
+                // A map smaller than the camera: a little more zoom if a
+                // little covers it, else centred over a backdrop
+                // (district-letterbox.ts, owner 2026-10-21).
+                const authored = this.descriptor.zoom;
+                const map = { width: this.map.widthPx, height: this.map.heightPx };
+                this.releaseViewportFit = installDistrictViewportFit(this, authored, map.width, onBaseZoom,
+                    view => letterboxFitZoom(authored, view, map, BALANCE.outdoorFitMaxZoomBoost));
+            }
+            if (this.letterboxesSmallMap()) {
+                mountLetterboxBackdrop(this, mounted.art.below, { width: this.map.widthPx, height: this.map.heightPx });
             }
             lighting?.mount(mounted.art);
             if (this.descriptor.ambience) this.mountDistrictAmbience(this.descriptor.ambience);
@@ -692,7 +705,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             followWithFixedZoom(this, this.player.sprite, this.baseWorldZoom ?? this.descriptor.zoom, {
                 width: this.map.widthPx,
                 height: this.map.heightPx,
-            });
+            }, { centreShortAxes: this.letterboxesSmallMap() });
 
             // Any open dialog / the Tab menu owns input: the walker stops (Phaser
             // reads key STATE, so only a shared gate can stop it).
@@ -2353,6 +2366,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return typeof value === 'string' ? value : key;
     }
 
+    /**
+     * Whether this scene's camera treats a map smaller than the view as
+     * `district-letterbox.ts` says: zoom a step if a step covers it, else
+     * centre it over a backdrop. Every outdoor map does; the home ROOM
+     * (an interior on the same scene class) frames itself and says no.
+     */
+    protected letterboxesSmallMap(): boolean {
+        return true;
+    }
+
     /** Crisp world text at this map's fixed zoom. */
     protected addDistrictText(
         x: number,
@@ -2362,10 +2385,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
     ): Phaser.GameObjects.Text {
         const label = addWorldText(this, this.baseWorldZoom ?? this.descriptor.zoom, x, y, text, sizeWorldPx, overrides);
-        if (this.descriptor.fitViewportWidth) {
-            this.districtLabels.add(label);
-            label.once('destroy', () => this.districtLabels.delete(label));
-        }
+        // Any outdoor map's base zoom can move with the viewport now, so
+        // every label re-rasters with it (`installDistrictViewportFit`).
+        this.districtLabels.add(label);
+        label.once('destroy', () => this.districtLabels.delete(label));
         return label;
     }
 
