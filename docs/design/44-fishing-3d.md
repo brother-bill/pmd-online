@@ -917,3 +917,31 @@ of logic (F3D-4), one L of wiring, then art and verification.
 
 Not a decision, but worth knowing: the ticket's bundle budget (3 / 6 MB)
 is not what `angular.json` enforces (4 / 7 MB). See §8.5.
+
+## §12 The reel as shipped (2026-10-21)
+
+Owner ask: make the catch "more like our FriendSlop fishing" — hold to move
+a band onto a moving fish, not one reaction press. The shipped lake now runs
+cast → wait → bite → **reel** → landed / missed:
+
+- The strike on the bite hooks the fish; the same button, HELD, lifts a
+  catch band up a vertical water column and letting go lets it sink
+  (gravity, a soft bounce off the bottom). The fish darts to seeded depths;
+  a catch meter fills while it is inside the band and drains outside. Full
+  lands the bite's roll, empty loses it.
+- The sim is `shared/lib/fishing/reel-sim.ts`, a port of FriendSlop's
+  `FReelSim` (HangoutFoodData.cpp) on fixed 60 Hz steps with a hashed seed,
+  so it is deterministic and unit-tested (a look-ahead controller catches
+  every tier, no input always escapes). Numbers live in
+  `BALANCE.fishReel`: rarer tiers fight harder (narrower band, faster
+  darts, slower fill), each species nudges its tier, a better rod widens
+  the band.
+- Hold sources: the strike key(s), mouse or finger on the button, the reel
+  panel or anywhere on the lake, the pad's strike button; a screen reader's
+  activation toggles the hold. The prompt names the button for the device
+  in use. Reduced motion stops only the fish's wiggle.
+- **Easy reel** (Controls panel, profile setting `easyReel`) replaces the
+  older "Simple reel" idea above: a wider band, a calmer fish, a gentler
+  meter. Same roll, same rewards.
+- Multiplayer is unchanged: the reel is local, peers see only the presence
+  pose (`fs`) and the outcome.

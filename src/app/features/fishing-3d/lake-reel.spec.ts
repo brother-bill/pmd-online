@@ -48,10 +48,13 @@ describe('lake fishing presentation rules', () => {
         }
         expect(lakeActionFor('bite')).toBe('strike');
         expect(lakeActionIdle('bite')).toBe(false);
+        // The reel: the same button, held (owner ask 2026-10-21).
+        expect(lakeActionFor('reel')).toBe('reel');
+        expect(lakeActionIdle('reel')).toBe(false);
     });
 
     it('gives every fishing phase an accessible canvas name, the resting lake included', () => {
-        for (const phase of ['idle', 'starting', 'wait', 'bite', 'landed', 'missed'] as const) {
+        for (const phase of ['idle', 'starting', 'wait', 'bite', 'reel', 'landed', 'missed'] as const) {
             expect(LAKE_PHASE_SCENE_KEYS[phase], phase).toMatch(/^story\.fishing\.ui\.lake\.phase\./);
         }
     });
@@ -67,6 +70,7 @@ describe('lake fishing presentation rules', () => {
             ['starting', 100],
             ['wait', 200],
             ['bite', 3_000],
+            ['reel', 3_200],
         ];
 
         for (const result of ['landed', 'missed'] as const) {
