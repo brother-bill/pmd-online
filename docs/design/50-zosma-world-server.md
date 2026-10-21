@@ -807,7 +807,21 @@ Two more rules come with parties (#1114):
   Accepting their invite is a choice to hear them. Hiding never applies to
   a member of your own party.
 
-### §10.4 Free text to strangers: **decided 2026-09-29: A**
+### §10.4 Free text to strangers: **decided 2026-09-29: A — B since 2026-10-21**
+
+> **Amended 2026-10-21 (owner):** "chat should be visible to other players
+> in the same room when using Zosma world. needs to feel like club penguin."
+> Phase 2b (**B**) is built: the relay's `WORLD_CHAT_KINDS` default is
+> `q,e,t` and rejects a `t` over `WORLD_CHAT_TEXT_MAX_CHARS` (140), and the
+> client's `BALANCE.worldTeamTalk` is on, so typed lines reach everyone in
+> the same world room (square, north, south, club, restaurant) and float as
+> bubbles over the speaker there. Either flag off returns the world to A.
+> The filter, mute & hide, the Team Talk switch (which gates receiving too)
+> and the `chat` bucket apply unchanged. Not built: the separate "Team Talk
+> with strangers" opt-in below — the owner asked for the open room, and the
+> Team Talk switch already turns all free text off. Homes and plots have no
+> world room (§5.1); a visitor there is a party-mate, heard over the party.
+
 
 > **Decision (operator for the owner, 2026-09-29, under the owner's
 > 2026-09-28 "stability first" delegation):** **A** for phase 1. Strangers

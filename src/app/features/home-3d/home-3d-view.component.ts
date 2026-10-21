@@ -214,6 +214,14 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
                      the prompt; this visual twin must not announce it again. -->
                 <span class="prompt-chip" aria-hidden="true" [style.left.px]="prompt.x" [style.top.px]="prompt.y">{{ prompt.text }}</span>
             }
+            @if (walk()) {
+                @for (line of chatChips(); track line.speaker) {
+                    <!-- A chat line over its speaker, as the 2D room floats
+                         it (doc 23 §2). The chat log already carries it to
+                         assistive tech; this is its visual twin. -->
+                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">{{ line.text }}</span>
+                }
+            }
             @if (walk() && signChip(); as sign) {
                 <!-- The slot's sign, its words over it as the 2D road paints
                      them. The canvas's name already reads them; this is
@@ -264,6 +272,8 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
         .stage-tools .pmd-button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 6px 10px; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); line-height: 1.35; }
         .sign-chip { color: var(--pmd-info); }
+        /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
+        .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
         .walk-toggle { position: absolute; right: 8px; bottom: 8px; min-width: 44px; min-height: 44px; line-height: 1.35; }
         /* The stage-tools fill, at the same specificity so the hover wash
            cannot replace it: the default translucent wash sits over the room
@@ -402,6 +412,9 @@ export class Home3dViewComponent {
     protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** The editor's twin of the prompt chip: the name of the piece the cursor is on, empty-handed. Set as sparingly. */
     protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
+    /** Chat lines over their speakers, walk mode only (doc 23 §2). Set only when one moves or changes. */
+    protected readonly chatChips = signal<readonly { speaker: string; text: string; x: number; y: number }[]>([]);
+    private readonly chatPoint = new THREE.Vector3();
     /** The slot sign's words over it, walk mode only. Set as sparingly. */
     protected readonly signChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** What `nameChip` was last worded from, so a still frame does not word it again. */
@@ -807,6 +820,7 @@ export class Home3dViewComponent {
             this.walkSaid = null;
             this.walkPosition.set('');
             this.promptChip.set(null);
+            if (this.chatChips().length) this.chatChips.set([]);
             return;
         }
         const cellPx = HOME_3D.cellWorld / HOME_3D_WORLD_PER_PX;
@@ -823,8 +837,9 @@ export class Home3dViewComponent {
         }
         const prompt = frame.prompt;
         const at = this.scene?.cameraState();
-        if (!prompt || !at) {
+        if (!at) {
             this.promptChip.set(null);
+            if (this.chatChips().length) this.chatChips.set([]);
             return;
         }
         const canvas = this.canvas().nativeElement;
@@ -834,6 +849,11 @@ export class Home3dViewComponent {
         this.promptCamera.lookAt(this.camera.followX, centre.y, centre.z);
         this.promptCamera.updateProjectionMatrix();
         this.promptCamera.updateMatrixWorld();
+        this.updateChatChips(frame, room, canvas);
+        if (!prompt) {
+            this.promptChip.set(null);
+            return;
+        }
         this.promptPoint.set(prompt.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
             0, prompt.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2).project(this.promptCamera);
         // CSS px inside the stage, including when an ancestor applies zoom.
@@ -844,6 +864,34 @@ export class Home3dViewComponent {
         const chip = this.promptChip();
         if (chip?.text === prompt.text && chip.x === chipX && chip.y === chipY) return;
         this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
+    }
+
+    /**
+     * Each chat line over its speaker's head — the walker for 'self', else
+     * that ghost — through the prompt's camera. Whole px, and set only when
+     * a line or a spot changes, as the prompt chip is.
+     */
+    private updateChatChips(frame: Home3dRoomFrame, room: { w: number; h: number }, canvas: HTMLCanvasElement): void {
+        const chips: { speaker: string; text: string; x: number; y: number }[] = [];
+        for (const line of frame.chat ?? []) {
+            const body = line.speaker === 'self' ? frame.leader : frame.ghosts.find(ghost => ghost.id === line.speaker);
+            if (!body) continue;
+            this.chatPoint.set(
+                body.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
+                HOME_3D.chatHeadWorld,
+                body.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
+            ).project(this.promptCamera);
+            chips.push({
+                speaker: line.speaker,
+                text: line.text,
+                x: Math.round((this.chatPoint.x + 1) / 2 * canvas.clientWidth),
+                y: Math.round((1 - this.chatPoint.y) / 2 * canvas.clientHeight),
+            });
+        }
+        const now = this.chatChips();
+        const same = now.length === chips.length && now.every((chip, i) =>
+            chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
+        if (!same) this.chatChips.set(chips);
     }
 
     /**

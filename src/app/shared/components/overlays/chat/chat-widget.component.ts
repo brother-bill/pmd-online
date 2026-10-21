@@ -32,7 +32,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { ChatTranscript, type TranscriptLine } from '../../../lib/chat/chat-transcript';
 import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../lib/dungeon/turn-system/entity-types';
-import { CHAT_SELF } from '../../../lib/chat/chat-protocol';
+import { CHAT_SELF, worldCarriesChatKind } from '../../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
 import {
@@ -309,11 +309,11 @@ const LOG_STICK_EPSILON_PX = 24;
                 <button type="button" class="pmd-button" (click)="openQuick()">
                     {{ t('story.chat.quick') }}
                 </button>
-                @if (reach() === 'world') {
-                <!-- In the world with no party: strangers hear Quick Chat and
-                     emotes, and free text needs a party (doc 50 §10.4 A), so
-                     there is no field to type into — and saying why beats a
-                     row that silently lost its input. -->
+                @if (reach() === 'world' && !worldTalk) {
+                <!-- In the world with no party and world talk off: strangers
+                     hear Quick Chat and emotes, and free text needs a party
+                     (doc 50 §10.4 A), so there is no field to type into — and
+                     saying why beats a row that silently lost its input. -->
                 <p class="notice world-notice">{{ t('story.chat.world') }}</p>
                 } @else if (chat.teamTalkOn()) {
                 <input
@@ -367,7 +367,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
                     @if (!inParty()) {
                     @if (reach() === 'world') {
-                    <p class="notice">{{ t('story.chat.world') }}</p>
+                    <p class="notice">{{ t(worldNoticeKey) }}</p>
                     } @else {
                     <p class="notice" [attr.id]="noPartyReasonId">
                         {{ t('story.chat.soloHint') }}
@@ -1274,9 +1274,19 @@ export class ChatWidgetComponent {
         () => this.reach() === 'party' || this.reach() === 'worldParty',
     );
 
-    /** The Team Talk field is up: switched on, and not in a world without a party. */
+    /**
+     * Free text reaches everyone standing here in a world (doc 50 §10.4 B,
+     * `BALANCE.worldTeamTalk`; owner 2026-10-21: "needs to feel like club
+     * penguin").
+     */
+    protected readonly worldTalk = worldCarriesChatKind('t');
+
+    /** What the world notice says: who hears a line typed here. */
+    protected readonly worldNoticeKey = this.worldTalk ? 'story.chat.worldTalk' : 'story.chat.world';
+
+    /** The Team Talk field is up: switched on, and not in a world that carries no free text. */
     protected readonly canTalk = computed(
-        () => this.chat.teamTalkOn() && this.reach() !== 'world',
+        () => this.chat.teamTalkOn() && (this.reach() !== 'world' || this.worldTalk),
     );
 
     /** The empty log's line: what a first line would reach. */
@@ -1284,9 +1294,11 @@ export class ChatWidgetComponent {
         () =>
             ({
                 solo: 'story.chat.emptySolo',
-                world: 'story.chat.emptyWorld',
+                world: this.worldTalk ? 'story.chat.emptyWorldTalk' : 'story.chat.emptyWorld',
                 party: 'story.chat.empty',
-                worldParty: 'story.chat.emptyWorldParty',
+                worldParty: this.worldTalk
+                    ? 'story.chat.emptyWorldPartyTalk'
+                    : 'story.chat.emptyWorldParty',
             })[this.reach()],
     );
 
@@ -1352,7 +1364,8 @@ export class ChatWidgetComponent {
         // notice does, so "is there anyone to talk to?" is answerable
         // without opening anything.
         if (this.inParty()) return this.t('story.chat.open');
-        return this.t(this.reach() === 'world' ? 'story.chat.openWorld' : 'story.chat.openNoParty');
+        if (this.reach() !== 'world') return this.t('story.chat.openNoParty');
+        return this.t(this.worldTalk ? 'story.chat.openWorldTalk' : 'story.chat.openWorld');
     });
 
     /**
@@ -1362,7 +1375,7 @@ export class ChatWidgetComponent {
      */
     protected readonly pillTitle = computed(() => {
         if (this.inParty()) return this.hintText();
-        const reach = this.t(this.reach() === 'world' ? 'story.chat.world' : 'story.chat.solo');
+        const reach = this.t(this.reach() === 'world' ? this.worldNoticeKey : 'story.chat.solo');
         return `${reach} ${this.hintText()}`;
     });
 
@@ -1371,11 +1384,13 @@ export class ChatWidgetComponent {
      * own), which is the difference the player has to know BEFORE typing —
      * the `aria-describedby` notice under it carries the rest.
      */
-    protected readonly talkPlaceholder = computed(() =>
-        this.inParty()
+    protected readonly talkPlaceholder = computed(() => {
+        // In a world with world talk on, everyone standing here reads it.
+        if (this.worldTalk && this.session.inWorld()) return this.t('story.chat.teamtalk.placeholderWorld');
+        return this.inParty()
             ? this.t('story.chat.teamtalk.placeholder')
-            : this.t('story.chat.teamtalk.placeholderSolo'),
-    );
+            : this.t('story.chat.teamtalk.placeholderSolo');
+    });
 
     /**
      * The one line that teaches the shortcut. Touch has no key to press and

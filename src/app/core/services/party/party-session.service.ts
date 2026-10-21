@@ -11,7 +11,7 @@ import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged, map } from 'rxjs';
-import { WORLD_CHAT_KINDS_DEFAULT, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
+import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
 import { getRelaySockets, joinRoom, selfId } from 'trystero';
 import type { DataPayload, JoinRoomConfig, MessageAction, Room, TurnServerConfig } from 'trystero';
@@ -196,6 +196,7 @@ import type {
 import type { SparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import { parseSparBetMessage } from '../../../shared/lib/multiplayer/spar-betting';
 import type { ChatPayload } from '../../../shared/lib/chat/chat-protocol';
+import { worldCarriesChatKind } from '../../../shared/lib/chat/chat-protocol';
 import type { DungeonMissionOffer } from '../../../shared/lib/missions/run-missions';
 import { everyMemberCleared } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -1880,10 +1881,11 @@ export class PartySessionService {
         };
         chat.onMessage = (payload, context) => {
             if (!isCurrentWorld()) return;
-            // Free text never reaches us from strangers (§10.4 A), even if a
-            // relay let it through; the party room is where Team Talk lives.
+            // Only what the world carries (`worldChatKinds`): free text from
+            // strangers only while the world-talk flag is on (§10.4 B), even
+            // if a relay let it through.
             const kind: unknown = (payload as { k?: unknown }).k;
-            if (!(WORLD_CHAT_KINDS_DEFAULT as readonly unknown[]).includes(kind)) return;
+            if (!worldCarriesChatKind(kind)) return;
             this.onChat?.(payload, context.peerId, 'world');
         };
         emote.onMessage = (payload, context) => {
@@ -2312,9 +2314,9 @@ export class PartySessionService {
      * but nobody is reachable yet, and a send into that gap is silent loss.
      */
     sendChat(payload: ChatPayload): void {
-        // Strangers standing here hear Quick Chat and emotes; Team Talk rides
-        // the party room only (§10.4 A), whatever the relay would allow.
-        if ((WORLD_CHAT_KINDS_DEFAULT as readonly string[]).includes(payload.k)) {
+        // Strangers standing here hear what the world carries — Quick Chat,
+        // emotes and, with the world-talk flag on, Team Talk (§10.4 B).
+        if (worldCarriesChatKind(payload.k)) {
             this.sendWorldChatAction?.(payload);
         }
         if (!this.sendChatAction) return;

@@ -1,6 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { WORLD_CHAT_KINDS_DEFAULT } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../party/party-session.service';
 import type { ArrivedVia, PeerPresence } from '../party/party-session.service';
@@ -23,6 +22,7 @@ import {
     CHAT_SELF,
     ChatSendThrottle,
     hashTeamName,
+    worldCarriesChatKind,
 } from '../../../shared/lib/chat/chat-protocol';
 import type { ChatEntry, ChatPayload } from '../../../shared/lib/chat/chat-protocol';
 import type { EventMap, TypedEventEmitter } from '../../../shared/events/event-types';
@@ -116,8 +116,10 @@ function senderInfo(peer: PeerPresence): ChatSenderInfo {
  * local-only and always allowed — see `sendTeamTalk`.
  *
  * Two rooms (doc 50 §7a.4): Quick Chat and emotes reach the world room
- * (strangers standing here) AND the party room; Team Talk reaches the party
- * room only, and a `t` the world carries is dropped on receive. A party-mate
+ * (strangers standing here) AND the party room. Team Talk does too while
+ * `BALANCE.worldTeamTalk` is on (doc 50 §10.4 B, owner 2026-10-21); with it
+ * off, Team Talk is party-only and a `t` the world carries is dropped on
+ * receive. A party-mate
  * standing here is heard through both, and the log keeps one line — see
  * `resolveSender`.
  */
@@ -183,9 +185,9 @@ export class ChatService {
     >();
     /**
      * Lines the world could hear: every one the world room carried to us,
-     * and our own Quick Chat and emotes said while we held a world. A party
-     * change keeps exactly these (doc 50 §7a.4) — Team Talk is never one,
-     * and neither is a party-mate's line heard only through the party room.
+     * and our own lines of a kind the world carries (`worldChatKinds`) said
+     * while we held a world. A party change keeps exactly these (doc 50
+     * §7a.4) — never a party-mate's line heard only through the party room.
      */
     private readonly worldLines = new WeakSet<ChatEntry>();
     /** The scope the log currently belongs to — see `applyScope`. */
@@ -397,10 +399,12 @@ export class ChatService {
             seq,
         );
         if (!entry) return false;
-        // No party → no peers → nothing goes on the wire. A world is not a
-        // party: free text never reaches strangers (doc 50 §10.4 A), and the
-        // session would drop a `t` bound for the world room anyway.
-        if (this.session.isActive()) {
+        // Nobody to hear it → nothing goes on the wire. In a world with the
+        // world-talk flag on (doc 50 §10.4 B, owner 2026-10-21: "needs to
+        // feel like club penguin") the session sends it to everyone standing
+        // here as well as the party; with the flag off it is party-only and
+        // the session keeps it off the world room.
+        if (this.session.isActive() || (this.session.inWorld() && worldCarriesChatKind('t'))) {
             this.session.sendChat({ k: 't', p: '', t: entry.text, ts: now, seq });
         }
         this.onLocalEntry(entry);
@@ -500,10 +504,9 @@ export class ChatService {
         this.deliver(payload, sender, via);
     }
 
-    /** Only Quick Chat and emotes ride the world room (`WORLD_CHAT_KINDS_DEFAULT`). */
+    /** Only what the world room carries (`worldChatKinds`) is heard through it. */
     private worldCarries(payload: ChatPayload): boolean {
-        const kind: unknown = (payload as { k?: unknown }).k;
-        return (WORLD_CHAT_KINDS_DEFAULT as readonly unknown[]).includes(kind);
+        return worldCarriesChatKind((payload as { k?: unknown }).k);
     }
 
     /**
@@ -628,9 +631,9 @@ export class ChatService {
         this._unread.update(n => Math.min(n, kept.length));
     }
 
-    /** Our own line: a world line when it is Quick Chat or an emote said in a world. */
+    /** Our own line: a world line when the world could hear it (`worldChatKinds`). */
     private onLocalEntry(entry: ChatEntry): void {
-        if (entry.kind !== 't' && this.session.inWorld()) this.worldLines.add(entry);
+        if (this.session.inWorld() && worldCarriesChatKind(entry.kind)) this.worldLines.add(entry);
         this.onEntryAdded(entry, CHAT_SELF);
     }
 

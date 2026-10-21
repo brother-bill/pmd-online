@@ -2,7 +2,7 @@ import { DIR_ORDER } from '../../../shared/lib/dungeon/grid-util';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { peerSpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import type { Home3dKeyedActorFrame, Home3dRoomFrame } from '../../services/home/home-3d-overlay.service';
+import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../../services/home/home-3d-overlay.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { ROOM_ORIGIN } from './room-map';
 
@@ -55,6 +55,8 @@ export interface RoomFrameInput extends RoomPeerFilter {
         readonly visible: boolean;
         readonly anchor: { readonly x: number; readonly y: number } | null;
     } | null;
+    /** The room's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
+    readonly chat?: readonly Home3dChatLine[];
 }
 
 /** World px → cell-space px (doc 58 §1.2). */
@@ -98,5 +100,6 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
         prompt: prompt?.visible && prompt.text.trim()
             ? { text: prompt.text, x: anchor.x, y: anchor.y }
             : null,
+        chat: input.chat ?? [],
     };
 }

@@ -1,6 +1,5 @@
 import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
@@ -103,12 +102,7 @@ import type { SquareDecorReport } from './square-decor-layer';
 import type { SquareDecorManifest } from './square-decor';
 import { squareDecorFixture } from './square-decor-fixture';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
-import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
-import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
-import { getEmoteDef } from '../../../shared/config/emote-registry';
-import type { EmoteStage } from '../../../shared/lib/chat/emote-stage';
-import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
-import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
+import type { SceneChatBody } from '../../../shared/lib/chat/scene-chat-layer';
 import { ChatService } from '../../services/chat/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
 import { WorldMapArtService } from '../../services/world-map/world-map-art.service';
@@ -230,7 +224,6 @@ export class HubWorldScene extends DistrictScene {
     private readonly rescueCodes = inject(RescueCodeService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
-    private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly gallery = inject(AssetGalleryService);
     private readonly guildRegistry = inject(RegistryService);
@@ -311,10 +304,6 @@ export class HubWorldScene extends DistrictScene {
     /** Latest row per peer, so a late pre-evolution atlas cannot mount. */
     private hubGhostsWanted = new Map<string, PeerPresence>();
     private lastHubPresenceSync = 0;
-    /** Chat bubbles over the leader + hub ghosts (doc 23 §2). */
-    private chatBubbles?: ChatBubbleManager;
-    /** Performs the three emote kinds over the same speakers (doc 23 §11). */
-    private emoteStage?: EmoteStage;
 
     /** The river's moving surface (W6), so a visit takes its water with it. */
     private river?: MountedAnimLayer;
@@ -575,7 +564,6 @@ export class HubWorldScene extends DistrictScene {
         this.installStationInput();
         this.installColumnChannel();
         this.installVfxChannels();
-        this.installChatBubbles();
         this.mountChatter(this.stationChatterHost(), text =>
             createSpeechBubble(this, text, {
                 zoom: this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
@@ -1584,92 +1572,15 @@ export class HubWorldScene extends DistrictScene {
     // ─── chat bubbles (doc 23 §2) ───
 
     /**
-     * One bubble per speaker, its tail just over the speaker's head, glued on
-     * postupdate like the interact prompt. A SECOND layer from the ambient
-     * chatter above: the two have different anchors and different lifetimes,
-     * and a teammate's message must never be evicted by Kecleon having an
-     * opinion.
+     * The square's speakers for the shared chat layer (`DistrictScene`): the
+     * walker, or a ghost from the square's OWN interpolated map rather than
+     * the base class's layer. A peer's line can only ever reach their ghost —
+     * MP-1 and §11.5's 2.2.2 in one lookup.
      */
-    private installChatBubbles(): void {
-        const reducedMotion = prefersReducedMotion();
-        this.chatBubbles = new ChatBubbleManager(this, (text, iconKey) =>
-            createSpeechBubble(this, text, {
-                // The zoom is the whole raster rule (worldTextRaster), and it
-                // is read from the CAMERA, not the descriptor: they are the
-                // same number in play, but the dev zoom keys move one of them
-                // and a bubble rastered for a zoom the camera is not at is
-                // precisely the blur this rule removes.
-                zoom: this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
-                textSizeWorldPx: 8,
-                depth: 61,
-                reducedMotion,
-                // Portrait reactions (doc 23 §11.1). A key the scene has not
-                // loaded simply falls back to the text.
-                ...(iconKey
-                    ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
-                    : {}),
-            }),
-            key => {
-                const sprite = key === 'self' ? this.player?.sprite : this.hubGhosts.get(key)?.sprite;
-                return sprite?.visible ? overheadStackFor(sprite) : null;
-            },
-        );
-        // Just over the speaker's own drawn head, whatever its species —
-        // see bubble-anchor.ts for why not a fixed offset.
-        const bubbleAnchor = (key: string): { x: number; y: number } | null => {
-            const sprite = key === 'self' ? this.player?.sprite : this.hubGhosts.get(key)?.sprite;
-            return sprite?.visible ? chatBubbleAnchor(sprite) : null;
-        };
-        this.emoteStage = this.buildEmoteStage(bubbleAnchor, reducedMotion);
-        this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
-            if (!text || !this.chatBubbles || !this.scene.isActive()) return;
-            // Speaker not mirrored in the square (e.g. mid-dungeon) — log only
-            if (!bubbleAnchor(speakerId)) return;
-            const def = emoteId ? getEmoteDef(emoteId) : undefined;
-            // An emote is PERFORMED (doc 23 §11.3); everything else bubbles.
-            if (def) this.emoteStage?.perform(speakerId, def, text);
-            else this.chatBubbles.show(speakerId, text);
-            this.chatBubbles.updatePositions(bubbleAnchor);
-        });
-        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
-    }
-
-    /**
-     * The square's emote stage (doc 23 §11.3). Four facts are all this scene
-     * has to supply — everything else is written once in
-     * `createSceneEmoteStage`.
-     *
-     * The local player and a ghost are resolved separately because only one
-     * of them is ours: a peer's emote plays on THEIR ghost and can never
-     * reach our sprite, which is MP-1 and §11.5's 2.2.2 at the same time.
-     */
-    private buildEmoteStage(
-        anchor: (key: string) => { x: number; y: number } | null,
-        reducedMotion: boolean,
-    ): EmoteStage | undefined {
-        if (!this.chatBubbles) return undefined;
-        return createSceneEmoteStage({
-            scene: this,
-            bubbles: this.chatBubbles,
-            portraits: this.portraitLoader,
-            particles: this.particleLoader,
-            reducedMotion,
-            speaker: key => {
-                // 'self' is the local walker; anything else is a ghost. A
-                // peer's emote can only ever reach THEIR ghost, which is
-                // MP-1 and §11.5's 2.2.2 in the same line of code.
-                const driver =
-                    key === 'self' ? this.player?.driver : this.hubGhosts.get(key)?.driver;
-                return {
-                    driver: driver ?? null,
-                    head: anchor(key),
-                    spriteId: driver?.spriteId ?? null,
-                    // The MANIFEST, not what has loaded — see the accessor's
-                    // own comment in pmd-animation-driver.ts.
-                    hasAnimation: name => driver?.hasAnimationInManifest(name) ?? false,
-                };
-            },
-        });
+    protected override chatBody(key: string): SceneChatBody | null {
+        if (key === 'self') return super.chatBody(key);
+        const ghost = this.hubGhosts.get(key);
+        return ghost ? { sprite: ghost.sprite, driver: ghost.driver } : null;
     }
 
     // ─── presence and ghosts (doc 10 §2) ───
@@ -3117,12 +3028,6 @@ export class HubWorldScene extends DistrictScene {
         this.hubVisitId++;
         this.guildLight?.destroy();
         this.guildLight = undefined;
-        // Bubbles must never leak across scene visits (doc 23 §2)
-        this.chatBubbles?.destroyAll();
-        this.chatBubbles = undefined;
-        // Holds the bubble manager and resolves speakers against the ghost
-        // map this teardown empties — it must not outlive either.
-        this.emoteStage = undefined;
         this.river?.destroy();
         this.river = undefined;
         this.session.onEmote = undefined;

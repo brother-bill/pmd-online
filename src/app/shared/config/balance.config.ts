@@ -3039,6 +3039,18 @@ export const BALANCE = {
     // ─── Party chat (doc 23) ───
     /** Team Talk hard length cap — enforced on send AND on receive. */
     chatMaxChars: 140,
+    /**
+     * Free text in the world (doc 50 §10.4 B, phase 2b): typed Team Talk
+     * reaches every player standing in the same Zosma room, not just the
+     * party — owner 2026-10-21, "chat should be visible to other players in
+     * the same room when using Zosma world. needs to feel like club
+     * penguin." The client half of the two flags §10.4 B names; the relay's
+     * `WORLD_CHAT_KINDS` must list `t` as well, and with either one off the
+     * world is back to Quick Chat and emotes only. The receive-side word
+     * filter, the 140-char cap, mute & hide, the Team Talk switch (which
+     * gates RECEIVING too) and the relay's chat bucket all still apply.
+     */
+    worldTeamTalk: true,
     /** Deliberate stick deflection for the on-screen text picker. */
     chatKeyboardStickThreshold: 0.6,
     /** Minimum ms between two local sends (Quick Chat and Team Talk share it). */
@@ -3046,7 +3058,7 @@ export const BALANCE = {
     /** Session log line cap — chat is never persisted, this bounds memory. */
     chatLogCap: 200,
     /**
-     * Bubble lifetime = chatBubbleMinMs + chars × chatBubblePerCharMs.
+     * Bubble lifetime = min(chatBubbleMaxMs, chatBubbleMinMs + chars × chatBubblePerCharMs).
      * Was 2500 + 40 (owner 2026-09-29: "chat bubble shouldn't disappear so
      * quick"): a two-word line was gone in under three seconds, before
      * anyone walking past had looked up. 60 per char is ~16 chars a second,
@@ -3055,8 +3067,17 @@ export const BALANCE = {
      * (`chatterLineDelay`, capped by `hubChatterLineMaxMs`), so the two
      * still read at one speed.
      */
-    chatBubbleMinMs: 4500,
+    chatBubbleMinMs: 6000,
     chatBubblePerCharMs: 60,
+    /**
+     * …capped here, so the longest line still clears in a sensible time.
+     * Owner 2026-10-21 ("the chat bubbles fade away too quick. give it more
+     * time before it goes away"): the floor went 4500 → 6000, so a short
+     * "hi" holds 6.1 s, a 40-char line 8.4 s, and anything past 100 chars
+     * stops at this 12 s cap. The per-char rate is unchanged because the
+     * ambient chatter shares it.
+     */
+    chatBubbleMaxMs: 12000,
     /**
      * World px from the speaker's topmost drawn pixel up to a chat bubble's
      * tail tip (`chatBubbleAnchor`). The anchor used to be a fixed 26 px in

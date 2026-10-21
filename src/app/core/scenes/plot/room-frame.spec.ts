@@ -138,4 +138,10 @@ describe('roomFrame (doc 58 §1.2)', () => {
         expect(roomFrame(input({ prompt: { ...shown, text: '  ' } })).prompt).toBeNull();
         expect(roomFrame(input({ prompt: null })).prompt).toBeNull();
     });
+
+    it('carries the 2D room\'s chat lines through for walk mode to hang (doc 23 §2)', () => {
+        const chat = [{ speaker: 'self', text: 'welcome in!' }, { speaker: 'p-bob', text: 'nice rug' }];
+        expect(roomFrame(input({ chat })).chat).toEqual(chat);
+        expect(roomFrame(input()).chat).toEqual([]);
+    });
 });

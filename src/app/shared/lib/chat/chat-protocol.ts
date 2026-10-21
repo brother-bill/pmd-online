@@ -18,6 +18,21 @@ import { isEmoteId } from '../../config/emote-registry';
  */
 export type ChatKind = 'q' | 't' | 'e';
 
+/**
+ * The chat kinds the WORLD room carries (doc 50 §7a.4, §10.4): Quick Chat and
+ * emotes always; free text (`t`) too while `BALANCE.worldTeamTalk` is on.
+ * The one answer the session's send and receive gates and `ChatService` ask,
+ * so the three walls cannot disagree.
+ */
+export function worldChatKinds(): readonly ChatKind[] {
+    return BALANCE.worldTeamTalk ? ['q', 'e', 't'] : ['q', 'e'];
+}
+
+/** Does the world room carry this kind (`worldChatKinds`)? */
+export function worldCarriesChatKind(kind: unknown): boolean {
+    return (worldChatKinds() as readonly unknown[]).includes(kind);
+}
+
 /** Wire payload — flat scalars only (same index-signature rule as presence). */
 export interface ChatPayload {
     [key: string]: string | number;

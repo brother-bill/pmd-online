@@ -4628,6 +4628,8 @@ export class PlotScene extends DistrictScene {
             prompt: prompt
                 ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor }
                 : null,
+            // The 2D room's bubbles, so walk mode hangs the same lines (doc 23 §2).
+            chat: (this.chatBubbles?.describe() ?? []).map(line => ({ speaker: line.speakerId, text: line.text })),
         });
     }
 

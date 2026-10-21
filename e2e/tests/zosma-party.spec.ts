@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
 import {
@@ -5,6 +7,7 @@ import {
     assetsReachable,
     enterDungeon,
     enterNorth,
+    enterSouth,
     openApp,
     playFromMenu,
     waitForHub,
@@ -53,8 +56,6 @@ import type { WorldRelay } from '../helpers/world-relay';
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
-
-test.describe.configure({ mode: 'serial' });
 
 /** `devices['Desktop Chrome']`'s viewport, as the shared page uses. */
 const VIEWPORT = { width: 1280, height: 720 } as const;
@@ -230,6 +231,8 @@ async function seesGhost(viewer: Player, peerId: string): Promise<boolean> {
 }
 
 test.describe('Zosma: two players meet, party up, and one goes away and back', () => {
+    test.describe.configure({ mode: 'serial' });
+
     test.beforeAll(async ({ browser }) => {
         const started = await startWorldRelay();
         if ('unavailable' in started) {
@@ -436,5 +439,235 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
             const rows = (await rhythmSession(player.page)).participants;
             expect(rows.map(row => row.peerId).sort(), `${player.alias}'s board`).toEqual([aId, bId].sort());
         }
+    });
+});
+
+/** `__pmdTestApi.chatBubbles()`: one row per bubble the active scene floats. */
+interface BubbleReadout {
+    speakerId: string;
+    text: string;
+}
+
+const bubbles = (page: Page) =>
+    page.evaluate(() => (window as any).__pmdTestApi.chatBubbles() as BubbleReadout[]);
+const chatLines = (page: Page) =>
+    page.evaluate(() => (window as any).__pmdTestApi.chatLog() as { peerId: string; text: string }[]);
+const sceneKey = (page: Page) => page.evaluate(() => (window as any).__pmdTestApi.currentScene() as string | null);
+
+/** Is `peerId` drawn where the viewer stands — the square's own ghosts, or any other room's? */
+async function seesHere(viewer: Player, peerId: string): Promise<boolean> {
+    const hub = (await sceneKey(viewer.page)) === 'HubWorldScene';
+    const drawn = await viewer.page.evaluate(
+        (inHub: boolean) =>
+            ((inHub
+                ? (window as any).__pmdTestApi.hubGhosts()
+                : (window as any).__pmdTestApi.worldGhosts()) as { peerId: string }[]),
+        hub,
+    );
+    return drawn.some(ghost => ghost.peerId === peerId);
+}
+
+/** Free text, typed as Team Talk (`sendChat`); waits out the send throttle first. */
+async function say(player: Player, text: string): Promise<void> {
+    await player.page.waitForFunction(() => (window as any).__pmdTestApi.chatReady() === true);
+    const sent = await player.page.evaluate((line: string) => (window as any).__pmdTestApi.sendChat(line), text);
+    expect(sent, `${player.alias} could not say "${text}"`).toBe(true);
+}
+
+/**
+ * The bubble a viewer floats over `speakerId` — the remote player's ghost, or
+ * 'self' for the viewer's own walker — once it says `text`.
+ */
+async function expectBubble(viewer: Player, speakerId: string, text: string, where: string): Promise<void> {
+    await expect
+        .poll(async () => (await bubbles(viewer.page)).map(b => ({ speakerId: b.speakerId, text: b.text })), {
+            message: `${viewer.alias} never floated "${text}" over ${speakerId} in ${where}`,
+            timeout: 15_000,
+        })
+        .toContainEqual({ speakerId, text });
+}
+
+/**
+ * Evidence for the owner: the viewer's screen with the bubble up. Attached to
+ * the report, and also written to `PMD_CHAT_SHOT_DIR` when that is set.
+ */
+async function shoot(viewer: Player, name: string): Promise<void> {
+    const body = await viewer.page.screenshot();
+    await test.info().attach(name, { body, contentType: 'image/png' });
+    const dir = process.env['PMD_CHAT_SHOT_DIR'];
+    if (dir) {
+        mkdirSync(dir, { recursive: true });
+        await viewer.page.screenshot({ path: path.join(dir, `${name}.png`) });
+    }
+}
+
+/** Into the world from the roster, as a player does. */
+async function joinWorld(player: Player): Promise<void> {
+    const roster = await openRoster(player.page);
+    await roster.getByRole('button', { name: /^join$/i }).click();
+    await expect
+        .poll(async () => (await world(player.page)).state.state, {
+            message: `${player.alias} never got into the world`,
+        })
+        .toBe('in');
+    await closeRoster(roster);
+}
+
+/**
+ * Back to the square from any town map: a reload and Play, which starts on
+ * the square, then the world again. The Landing cannot launch a run, and its
+ * road home is a walk (`landing-round-trip`'s subject), so this is the warp.
+ */
+async function backToSquare(player: Player, to: WorldRelay): Promise<void> {
+    await openApp(player.page);
+    await player.page.evaluate((url: string) => (window as any).__pmdTestApi.useWorldRelay(url), to.url);
+    await playFromMenu(player.page, { starter: null });
+    await joinWorld(player);
+}
+
+/**
+ * Chat in Zosma reaches everyone in the same room and floats over the speaker
+ * there (owner 2026-10-21: "needs to feel like club penguin"; doc 50 §10.4 B).
+ * A room is a town map — the square, the Landing, the Guild Grounds, the
+ * Stadium — and a line said in one is never heard in another (§5.1).
+ *
+ * Two strangers on a real relay, no party and no P2P (see the story above):
+ * every line below crossed the world room. Bubbles are canvas text, so the
+ * assert is `__pmdTestApi.chatBubbles()`, the scene's own bubble layer.
+ */
+test.describe('Zosma chat: a line said in a room floats over the speaker on every screen in it', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    let chatRelay: WorldRelay | undefined;
+    let c: Player;
+    let d: Player;
+
+    test.beforeAll(async ({ browser }) => {
+        const started = await startWorldRelay();
+        if ('unavailable' in started) {
+            test.skip(true, `no local Zosma relay: ${started.unavailable}`);
+            return;
+        }
+        chatRelay = started.relay;
+        const [first, second] = await Promise.all([
+            bootPlayer(
+                browser,
+                { sub: '9101', alias: 'Bold Squirtle #9101', starter: { nature: 'Docile', species: 'Squirtle' } },
+                chatRelay,
+            ),
+            bootPlayer(
+                browser,
+                { sub: '9102', alias: 'Quiet Pikachu #9102', starter: { nature: 'Docile', species: 'Pikachu' } },
+                chatRelay,
+            ),
+        ]);
+        if (!first || !second) {
+            await first?.context.close();
+            await second?.context.close();
+            test.skip(true, 'game asset CDN unreachable here (the square and Tiny Woods)');
+            return;
+        }
+        c = first;
+        d = second;
+    });
+
+    test.afterAll(async () => {
+        await c?.context.close();
+        await d?.context.close();
+        await chatRelay?.stop();
+    });
+
+    test('in the square: a typed line floats over the speaker on both screens, and logs', async () => {
+        // The north road opens with the awakening (as `enterStadium` above).
+        for (const player of [c, d]) {
+            await player.page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
+        }
+        await joinWorld(c);
+        await joinWorld(d);
+        const cId = await worldId(c);
+        await expect.poll(() => seesHere(d, cId), { message: 'D never saw C in the square' }).toBe(true);
+
+        await say(c, 'hello square');
+        await expectBubble(c, 'self', 'hello square', 'the square');
+        await expectBubble(d, cId, 'hello square', 'the square');
+        expect((await chatLines(d.page)).some(l => l.peerId === cId && l.text === 'hello square')).toBe(true);
+    });
+
+    test('a line said on the Landing never reaches the square', async () => {
+        const cId = await worldId(c);
+        await enterSouth(c.page);
+        await waitForPlayerControl(c.page, 30_000);
+        await expect.poll(() => seesHere(d, cId), { message: "C's ghost stayed in D's square" }).toBe(false);
+
+        await say(c, 'only the landing hears this');
+        await expectBubble(c, 'self', 'only the landing hears this', 'the Landing');
+        // Give the relay every chance to (wrongly) deliver it.
+        await d.page.waitForTimeout(2_000);
+        expect((await chatLines(d.page)).some(l => l.text === 'only the landing hears this')).toBe(false);
+        expect((await bubbles(d.page)).some(b => b.speakerId === cId)).toBe(false);
+    });
+
+    test('on the Landing (south): the other player sees the bubble over the speaker', async () => {
+        const cId = await worldId(c);
+        const dId = await worldId(d);
+        await enterSouth(d.page);
+        await waitForPlayerControl(d.page, 30_000);
+        await expect.poll(() => seesHere(d, cId), { message: 'D never saw C on the Landing' }).toBe(true);
+        await expect.poll(() => seesHere(c, dId), { message: 'C never saw D on the Landing' }).toBe(true);
+
+        // The Landing's arrival point is its north edge, where a bubble
+        // would hang off the top of the view: both step down the path first,
+        // side by side, so the screenshot shows the line over its speaker.
+        const spawn = await c.page.evaluate(() => (window as any).__pmdTestApi.playerPos() as { x: number; y: number });
+        for (const [player, dx] of [[c, -20], [d, 20]] as const) {
+            await player.page.evaluate(
+                ([x, y]: [number, number]) => (window as any).__pmdTestApi.placeWalker(x, y),
+                [spawn.x + dx, spawn.y + 96] as [number, number],
+            );
+        }
+        await say(c, 'hi from the landing!');
+        await expectBubble(d, cId, 'hi from the landing!', 'the Landing');
+        await shoot(d, 'south-landing-remote-bubble');
+        await say(d, 'hey :)');
+        await expectBubble(c, dId, 'hey :)', 'the Landing');
+    });
+
+    test('on the Guild Grounds (north): both ways, over each ghost', async () => {
+        // Two reloads, two Plays and two joins before the room is reached.
+        test.slow();
+        await Promise.all([backToSquare(c, chatRelay!), backToSquare(d, chatRelay!)]);
+        const cId = await worldId(c);
+        const dId = await worldId(d);
+        await Promise.all([enterNorth(c.page), enterNorth(d.page)]);
+        await Promise.all([waitForPlayerControl(c.page, 30_000), waitForPlayerControl(d.page, 30_000)]);
+        await expect.poll(() => seesHere(d, cId), { message: 'D never saw C on the Guild Grounds' }).toBe(true);
+        await expect.poll(() => seesHere(c, dId), { message: 'C never saw D on the Guild Grounds' }).toBe(true);
+
+        await say(c, 'meet me at the stadium');
+        await expectBubble(d, cId, 'meet me at the stadium', 'the Guild Grounds');
+        await say(d, 'on my way');
+        await expectBubble(c, dId, 'on my way', 'the Guild Grounds');
+        await shoot(c, 'north-guild-grounds-remote-bubble');
+    });
+
+    test('in the Stadium: the dance floor carries it too', async () => {
+        const cId = await worldId(c);
+        const dId = await worldId(d);
+        for (const player of [c, d]) {
+            await player.page.evaluate(() => {
+                void (window as any).__pmdTestApi.openDistrictStation('stadium');
+            });
+        }
+        for (const player of [c, d]) {
+            await player.page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'ClubScene');
+            await waitForPlayerControl(player.page, 30_000);
+        }
+        await expect.poll(() => seesOnFloor(d, cId), { message: 'D never saw C on the Stadium floor' }).toBe(true);
+        await expect.poll(() => seesOnFloor(c, dId), { message: 'C never saw D on the Stadium floor' }).toBe(true);
+
+        await say(c, 'lets dance');
+        await expectBubble(c, 'self', 'lets dance', 'the Stadium');
+        await expectBubble(d, cId, 'lets dance', 'the Stadium');
+        await shoot(d, 'north-stadium-remote-bubble');
     });
 });

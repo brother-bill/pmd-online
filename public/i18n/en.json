@@ -4834,7 +4834,7 @@
             "on": "On",
             "off": "Off",
             "settingsTitle": "Chat",
-            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, no report system — mute anyone with one tap, or switch it off here.",
+            "settingsHint": "Team Talk is free-text chat. In a party it reaches everyone in the room, and in Zosma everyone standing where you are; alone it still floats your words over your Pokémon and nothing leaves this machine. Never saved, no report system — mute anyone with one tap, or switch it off here.",
             "groups": {
                 "context": "Right now",
                 "navigation": "Navigation",
@@ -4846,6 +4846,7 @@
                 "label": "Team Talk (free text)",
                 "placeholder": "Message your party…",
                 "placeholderSolo": "Say something…",
+                "placeholderWorld": "Say something to everyone here…",
                 "send": "Send",
                 "offNotice": "Team Talk is off — turn it back on in Settings ▸ Chat."
             },
@@ -4859,6 +4860,10 @@
             "openNoParty": "Open chat — you are talking to yourself",
             "world": "Quick Chat reaches everyone here; Team Talk needs a party.",
             "openWorld": "Open chat — Quick Chat reaches everyone here",
+            "worldTalk": "Everyone standing here sees what you say. Tap a line to mute its sender.",
+            "emptyWorldTalk": "No messages yet. Everyone standing here sees what you say.",
+            "emptyWorldPartyTalk": "No messages yet. Everyone standing here and your party see what you say.",
+            "openWorldTalk": "Open chat — everyone here can see what you say",
             "startParty": "Play Together…",
             "move": {
                 "label": "Move chat panel",
