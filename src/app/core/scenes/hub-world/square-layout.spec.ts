@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import SQUARE from '../../../../../public/maps/square.json';
-import { readDistrictMap } from '../district/district-map';
-import type { MapPoint, MapRect, TiledMapJson } from '../district/district-map';
 import { HUB_AMBIENT_PROPS } from './hub-ambient-props';
-import { SQUARE_LIGHTING } from './square-lighting';
 import { SQUARE_POIS, SQUARE_TOWNSFOLK } from './square-pois';
 import {
+    DARK_BOARD_FACE,
     HUB_DESCRIPTOR,
     ROAD_REARM_DISTANCE,
     SQUARE_RIVER,
@@ -16,47 +13,42 @@ import {
 import {
     SQUARE_HILL_POINT,
     SQUARE_LAYOUT,
-    SQUARE_V2_CACHE_KEY,
-    SQUARE_V2_LAYOUT,
+    SQUARE_V3_LAYOUT,
+    SQUARE_WIRE_SIZE,
+    gateTriggerHolds,
     pickSquareLayout,
-    scalePixelRect,
-    scaleTownsfolk,
-    squareMapJson,
+    withArtUrls,
 } from './square-layout';
+import { IDENTITY_PRESENCE } from './square-presence';
 import {
-    SQUARE_V2_PAINTING,
-    SQUARE_V2_PAINTING_ABOVE,
-    SQUARE_V2_SCALE,
+    SQUARE_V3_CACHE_KEY,
+    V3_SIGN_FACE,
+    V3_SIGN_FACES,
+    V3_STATION_POINTS,
+    V3_TOWNSFOLK_POINTS,
+    v3PresenceAnchors,
+} from './square-v3-layout';
+import {
+    SQUARE_V3_PAINTING,
+    SQUARE_V3_PAINTING_ABOVE,
+    SQUARE_V3_SIZE,
 } from '../../../shared/config/square-painting.config';
 
 /**
- * The native-density square's geometry (doc 42 §13b, owner 2026-10-20).
+ * Which square a visit stands in (owner 2026-10-20; v3 2026-10-21).
  *
- * The repaint is the shipped square's layout at exactly 1.5×, and the layout
- * the game walks on it is DERIVED from the authored tables rather than typed
- * a second time. So this holds two things: the derivation is a pure ×1.5 of
- * every row (nothing dropped, nothing left at 1×), and it lands on §13b's own
- * landmark table, which is what the operator's painting is checked against.
+ * The shipped square is its authored tables, untouched. v3 is its own
+ * square: the same keepers, roads, landmarks and neighbours, re-stood on its
+ * own streets (`square-v3-layout.ts`), whose walkability
+ * `square-v3-layout.spec.ts` holds. This file holds what the two share and
+ * how presence crosses between them.
  */
 
-const json = SQUARE as unknown as TiledMapJson;
-const V2 = SQUARE_V2_LAYOUT;
-
-function station(key: string): MapPoint {
-    const row = V2.stations.find(candidate => candidate.key === key);
-    if (!row) throw new Error(`no station ${key}`);
-    return { x: row.x, y: row.y };
-}
-
-function road(name: string) {
-    const row = V2.roads.find(candidate => candidate.name === name);
-    if (!row) throw new Error(`no road ${name}`);
-    return row;
-}
+const V3 = SQUARE_V3_LAYOUT;
 
 describe('the shipped square is the authored tables, untouched', () => {
-    it('scale 1, and every field is the table itself', () => {
-        expect(SQUARE_LAYOUT.scale).toBe(1);
+    it('every field is the table itself', () => {
+        expect(SQUARE_LAYOUT.id).toBe('shipped');
         expect(SQUARE_LAYOUT.descriptor).toBe(HUB_DESCRIPTOR);
         expect(SQUARE_LAYOUT.stations).toBe(SQUARE_STATIONS);
         expect(SQUARE_LAYOUT.roads).toBe(SQUARE_ROADS);
@@ -66,163 +58,195 @@ describe('the shipped square is the authored tables, untouched', () => {
         expect(SQUARE_LAYOUT.visitorPoint).toBe(VISITOR_POINT);
         expect(SQUARE_LAYOUT.hillPoint).toBe(SQUARE_HILL_POINT);
         expect(SQUARE_LAYOUT.roadRearmDistance).toBe(ROAD_REARM_DISTANCE);
+        expect(SQUARE_LAYOUT.townsfolk(SQUARE_TOWNSFOLK)).toBe(SQUARE_TOWNSFOLK);
+        expect(SQUARE_LAYOUT.presence).toBe(IDENTITY_PRESENCE);
     });
 
-    it('its map JSON is the parsed square.json object, not a copy', () => {
-        expect(squareMapJson(json, SQUARE_LAYOUT)).toBe(json);
-        expect(scaleTownsfolk(SQUARE_TOWNSFOLK, 1)).toBe(SQUARE_TOWNSFOLK);
-    });
-});
-
-describe('the repaint: doc 42 §13b landmark table', () => {
-    it('is 1.5×', () => {
-        expect(V2.scale).toBe(1.5);
-        expect(SQUARE_V2_SCALE).toBe(1.5);
-    });
-
-    it.each([
-        ['plot', { x: 0, y: 438, w: 18, h: 66 }, { x: 30, y: 459 }],
-        ['north', { x: 708, y: 0, w: 102, h: 24 }, { x: 759, y: 144 }],
-        ['south', { x: 756, y: 1032, w: 60, h: 24 }, { x: 786, y: 984 }],
-    ])('the %s road: trigger and return spawn', (name, rect, spawn) => {
-        expect(road(name).exit.rect).toEqual(rect);
-        expect(road(name).returnSpawn).toEqual(spawn);
-        // The descriptor carries the same rect and fallback the scene mounts.
-        expect(V2.descriptor.exits[name].rect).toEqual(rect);
-        expect(V2.descriptor.spawnFallbacks?.[name]).toEqual(spawn);
-    });
-
-    it.each([
-        ['gate', { x: 1321.5, y: 477 }],
-        ['shop', { x: 420, y: 355.5 }],
-        ['tmshop', { x: 456, y: 355.5 }],
-        ['party', { x: 582, y: 396 }],
-        ['storage', { x: 486, y: 726 }],
-        ['bank', { x: 979.5, y: 388.5 }],
-        ['team', { x: 1159.5, y: 390 }],
-        ['appraisal', { x: 979.5, y: 714 }],
-    ])('the %s keeper', (key, point) => {
-        expect(station(key)).toEqual(point);
-    });
-
-    it('the bridge crop: exact target (160.5,444,126,97.5), cut on whole pixels within 0.5', () => {
-        const [bridge] = V2.river.above;
-        expect(bridge).toEqual(scalePixelRect({ x: 107, y: 296, w: 84, h: 65 }, 1.5));
-        const exact = { x: 160.5, y: 444, w: 126, h: 97.5 };
-        for (const [got, want] of [
-            [bridge.x, exact.x],
-            [bridge.y, exact.y],
-            [bridge.x + bridge.w, exact.x + exact.w],
-            [bridge.y + bridge.h, exact.y + exact.h],
-        ]) {
-            expect(Number.isInteger(got)).toBe(true);
-            expect(Math.abs(got - want)).toBeLessThanOrEqual(0.5);
-        }
-    });
-
-    it('the map: 59×44 cells of 24 px, 1416×1056, every collider ×1.5 and none lost', () => {
-        const shipped = readDistrictMap(json);
-        const scaled = readDistrictMap(squareMapJson(json, V2));
-        expect([shipped.widthPx, shipped.heightPx]).toEqual([944, 704]);
-        expect([scaled.widthPx, scaled.heightPx]).toEqual([1416, 1056]);
-        expect(scaled.tileWidth).toBe(24);
-        expect(scaled.colliders).toHaveLength(shipped.colliders.length);
-        expect(scaled.colliders.length).toBeGreaterThan(400);
-        shipped.colliders.forEach((collider, index) => {
-            const got = scaled.colliders[index];
-            if (collider.kind === 'rect' && got.kind === 'rect') {
-                expect(got).toEqual({
-                    kind: 'rect',
-                    x: collider.x * 1.5,
-                    y: collider.y * 1.5,
-                    w: collider.w * 1.5,
-                    h: collider.h * 1.5,
-                });
-            } else {
-                expect(got).toEqual(collider.kind === 'circle'
-                    ? { kind: 'circle', cx: collider.cx * 1.5, cy: collider.cy * 1.5, r: collider.r * 1.5 }
-                    : collider);
-            }
-        });
-        // It draws the repaint, so the mount's "map draws X" check agrees.
-        expect(scaled.belowImage).toBe(SQUARE_V2_PAINTING);
-        // …and the shipped JSON is never written to.
-        expect(readDistrictMap(json).belowImage).toBe(HUB_DESCRIPTOR.image);
-    });
-
-    it('the scaled map is built once per parsed JSON', () => {
-        expect(squareMapJson(json, V2)).toBe(squareMapJson(json, V2));
+    it('keeps its gate a station, its board a prop, and no decor pass', () => {
+        expect(SQUARE_LAYOUT.gateTrigger).toBeUndefined();
+        expect(SQUARE_LAYOUT.stageGate).toBeUndefined();
+        expect(SQUARE_LAYOUT.boardPainted).toBe(false);
+        expect(SQUARE_LAYOUT.decor).toBe(false);
+        // Its signposts keep the dark board's gold-and-white text.
+        for (const road of SQUARE_ROADS) expect(road.signpost?.face).toBeUndefined();
     });
 });
 
-describe('the repaint: every authored row, ×1.5', () => {
-    const times = (point: MapPoint) => ({ x: point.x * 1.5, y: point.y * 1.5 });
-    const xy = (point: MapPoint) => ({ x: point.x, y: point.y });
-
-    it('stations, landmarks, props, townsfolk and the fixed points', () => {
-        expect(V2.stations.map(xy)).toEqual(SQUARE_STATIONS.map(times));
-        expect(V2.stations.map(row => row.key)).toEqual(SQUARE_STATIONS.map(row => row.key));
-        expect(V2.pois.map(xy)).toEqual(SQUARE_POIS.map(times));
-        expect(V2.ambientProps.map(xy)).toEqual(HUB_AMBIENT_PROPS.map(times));
-        expect(scaleTownsfolk(SQUARE_TOWNSFOLK, 1.5).map(xy)).toEqual(SQUARE_TOWNSFOLK.map(times));
-        expect(V2.visitorPoint).toEqual(times(VISITOR_POINT));
-        expect(V2.hillPoint).toEqual(times(SQUARE_HILL_POINT));
-        expect(V2.descriptor.spawnDefault).toEqual(times(HUB_DESCRIPTOR.spawnDefault));
-        expect(V2.roadRearmDistance).toBe(ROAD_REARM_DISTANCE * 1.5);
-    });
-
-    it('signposts and the gray sign offset move with their roads', () => {
-        SQUARE_ROADS.forEach((authored, index) => {
-            const scaled = V2.roads[index];
-            if (authored.signpost) expect(xy(scaled.signpost!)).toEqual(times(authored.signpost));
-            if (authored.forgottenSignOffsetX !== undefined) {
-                expect(scaled.forgottenSignOffsetX).toBe(authored.forgottenSignOffsetX * 1.5);
-            }
-            // The gate on a sign is the same live function, never a copy.
-            expect(scaled.signpost?.isLocked).toBe(authored.signpost?.isLocked);
-        });
-    });
-
-    it('the evening: pools, shadow footprints and window seeds', () => {
-        const lighting = V2.descriptor.lighting!;
-        expect(lighting.pools!.map(pool => [pool.x, pool.y, pool.width, pool.height])).toEqual(
-            SQUARE_LIGHTING.pools!.map(pool => [pool.x * 1.5, pool.y * 1.5, pool.width! * 1.5, pool.height! * 1.5]),
-        );
-        expect(lighting.buildingShadows!.map(shadow => shadow.points.map(xy))).toEqual(
-            SQUARE_LIGHTING.buildingShadows!.map(shadow => shadow.points.map(times)),
-        );
-        // Window seeds name painting PIXELS: whole numbers, within half a
-        // pixel of the exact ×1.5, the opening still containing its seed.
-        expect(lighting.windows).toHaveLength(SQUARE_LIGHTING.windows!.length);
-        lighting.windows!.forEach((seed, index) => {
-            const authored = SQUARE_LIGHTING.windows![index];
-            expect(Math.abs(seed.x - authored.x * 1.5)).toBeLessThanOrEqual(0.5);
-            expect(Math.abs(seed.y - authored.y * 1.5)).toBeLessThanOrEqual(0.5);
-            const { x, y, width, height } = seed.opening;
-            expect([x, y, width, height].every(Number.isInteger)).toBe(true);
-            expect(seed.x).toBeGreaterThanOrEqual(x);
-            expect(seed.x).toBeLessThan(x + width);
-            expect(seed.y).toBeGreaterThanOrEqual(y);
-            expect(seed.y).toBeLessThan(y + height);
-        });
-    });
-
-    it('new art under its own loader key; the same scene, zoom and music', () => {
-        const d = V2.descriptor;
+describe('square v3: the same town, re-stood', () => {
+    it('new art under its own loader key; the same scene, zoom, music and presence channel', () => {
+        const d = V3.descriptor;
+        expect(V3.id).toBe('v3');
         expect(d.key).toBe(HUB_DESCRIPTOR.key);
-        expect(d.cacheKey).toBe(SQUARE_V2_CACHE_KEY);
+        expect(d.cacheKey).toBe(SQUARE_V3_CACHE_KEY);
         expect(d.cacheKey).not.toBe(HUB_DESCRIPTOR.key);
-        expect(d.image).toBe(SQUARE_V2_PAINTING);
-        expect(d.imageAbove).toBe(SQUARE_V2_PAINTING_ABOVE);
-        expect(d.mapJson).toBe(HUB_DESCRIPTOR.mapJson);
-        // Drawn 1:1 like every painting: the Pokémon are smaller against it.
+        expect(d.image).toBe(SQUARE_V3_PAINTING);
+        expect(d.imageAbove).toBe(SQUARE_V3_PAINTING_ABOVE);
+        expect(d.mapJson).toBe('maps/square-v3.json');
         expect(d.zoom).toBe(HUB_DESCRIPTOR.zoom);
         expect(d.bgm).toBe(HUB_DESCRIPTOR.bgm);
         expect(d.presence).toBe(HUB_DESCRIPTOR.presence);
-        // The river is cut out of the repaint, not the shipped painting.
-        expect(V2.river.textureKey).toBe(`${SQUARE_V2_CACHE_KEY}-below`);
-        expect(V2.river.imageUrl).toBe(SQUARE_V2_PAINTING);
-        expect(V2.river.mask.minRegionPx).toBe(SQUARE_RIVER.mask.minRegionPx * 2.25);
+        expect(V3.river.textureKey).toBe(`${SQUARE_V3_CACHE_KEY}-below`);
+        expect(V3.river.imageUrl).toBe(SQUARE_V3_PAINTING);
+    });
+
+    it('every keeper, cast and label comes along; only the post moves', () => {
+        expect(V3.stations.map(row => row.key)).toEqual(SQUARE_STATIONS.map(row => row.key));
+        for (const [index, station] of V3.stations.entries()) {
+            const shipped = SQUARE_STATIONS[index];
+            const { x: _x, y: _y, swappable: _s, ...same } = shipped;
+            expect(station, station.key).toMatchObject(same);
+            expect({ x: station.x, y: station.y }).toEqual(V3_STATION_POINTS[station.key]);
+        }
+    });
+
+    it('every road keeps its destination, beat and line; north and south sign on the painted planks', () => {
+        for (const [index, road] of V3.roads.entries()) {
+            const shipped = SQUARE_ROADS[index];
+            expect(road.name).toBe(shipped.name);
+            expect(road.exit.to).toBe(shipped.exit.to);
+            expect(road.exit.intent).toBe(shipped.exit.intent);
+            expect(road.beat).toBe(shipped.beat);
+            expect(road.closedLineKey).toBe(shipped.closedLineKey);
+            if (shipped.signpost) {
+                expect(road.signpost?.face, road.name).toBe(V3_SIGN_FACE);
+                expect(road.signpost?.titleKey).toBe(shipped.signpost.titleKey);
+                expect(road.signpost?.lockedKey).toBe(shipped.signpost.lockedKey);
+            }
+        }
+        const north = V3.roads.find(road => road.name === 'north')!;
+        expect(north.signpost?.bodyKey).toBe('story.district.north.sign.bodyV3');
+        expect(V3.descriptor.exits['north']).toBe(north.exit);
+        expect(V3.descriptor.spawnFallbacks?.['north']).toBe(north.returnSpawn);
+    });
+
+    it('the painted sign faces hold all three lines, centred (composer meta: 42 px planks)', () => {
+        // The title's top and the locked line's baseline both inside the plank.
+        for (const road of V3.roads) {
+            const sign = road.signpost;
+            if (!sign) continue;
+            const face = V3_SIGN_FACES[road.name as 'north' | 'south'];
+            expect(sign.y - V3_SIGN_FACE.titlePx, road.name).toBeGreaterThanOrEqual(face.y);
+            expect(sign.y + 2 * V3_SIGN_FACE.lineStepPx, road.name).toBeLessThanOrEqual(face.y + face.h);
+            expect(sign.x, road.name).toBe(face.x + face.w / 2);
+        }
+        expect(DARK_BOARD_FACE.lineStepPx).toBe(12);
+    });
+
+    it('every landmark and every neighbour has a spot; nothing else about them changes', () => {
+        expect(V3.pois.map(poi => poi.id)).toEqual(SQUARE_POIS.map(poi => poi.id));
+        for (const [index, poi] of V3.pois.entries()) {
+            expect(poi.lines).toBe(SQUARE_POIS[index].lines);
+            expect(poi.nameKey).toBe(SQUARE_POIS[index].nameKey);
+        }
+        const rows = V3.townsfolk(SQUARE_TOWNSFOLK);
+        for (const [index, row] of rows.entries()) {
+            const shipped = SQUARE_TOWNSFOLK[index];
+            expect(V3_TOWNSFOLK_POINTS[row.id], row.id).toBeDefined();
+            expect(row.response).toBe(shipped.response);
+            expect(row.species).toBe(shipped.species);
+        }
+        // A row it does not know (a spec's own) stays where it was.
+        const stranger = { ...SQUARE_TOWNSFOLK[0], id: 'stranger', x: 1, y: 2 };
+        expect(V3.townsfolk([stranger])[0]).toBe(stranger);
+    });
+
+    it('has a touch gate, a stage for the act-1 arrival, a painted board and the decor pass', () => {
+        expect(V3.gateTrigger).toBeDefined();
+        expect(V3.stageGate).toBeDefined();
+        expect(V3.boardPainted).toBe(true);
+        expect(V3.decor).toBe(true);
+    });
+});
+
+describe('gateTriggerHolds: a body against the strip, the way an exit overlaps', () => {
+    const rect = { x: 944, y: 320, w: 16, h: 48 };
+    const body = (left: number, top: number) => ({ left, top, right: left + 16, bottom: top + 16 });
+
+    it('holds when the body overlaps or touches, not when it is a pixel short', () => {
+        expect(gateTriggerHolds(rect, body(930, 330))).toBe(true);
+        expect(gateTriggerHolds(rect, body(928, 330))).toBe(true);
+        expect(gateTriggerHolds(rect, body(927, 330))).toBe(false);
+        expect(gateTriggerHolds(rect, body(940, 300))).toBe(false);
+        expect(gateTriggerHolds(rect, body(940, 368))).toBe(true);
+        expect(gateTriggerHolds(rect, body(940, 369))).toBe(false);
+    });
+});
+
+describe('presence across the two squares', () => {
+    const anchors = v3PresenceAnchors({
+        stations: SQUARE_STATIONS,
+        visitor: VISITOR_POINT,
+        roads: SQUARE_ROADS,
+        wireSize: SQUARE_WIRE_SIZE,
+    });
+
+    it('the shipped square sends and draws the wire as it is', () => {
+        const point = { x: 506, y: 268 };
+        expect(SQUARE_LAYOUT.presence.toWire(point)).toEqual(point);
+        expect(SQUARE_LAYOUT.presence.fromWire(point)).toEqual(point);
+    });
+
+    it('anchors every station, the visitor, each road mouth and landing, and the corners', () => {
+        const names = anchors.map(anchor => anchor.name);
+        for (const station of SQUARE_STATIONS) expect(names).toContain(station.key);
+        for (const road of SQUARE_ROADS) expect(names).toEqual(expect.arrayContaining([`${road.name}-mouth`, `${road.name}-landing`]));
+        expect(names).toEqual(expect.arrayContaining(['visitor', 'nw', 'ne', 'sw', 'se']));
+        expect(names).not.toContain('spawn');
+    });
+
+    it('is exact at every anchor, both ways: a v3 player at a counter is at that counter on 5327.png', () => {
+        for (const anchor of anchors) {
+            const wire = V3.presence.toWire(anchor.here);
+            expect(wire.x, anchor.name).toBeCloseTo(anchor.wire.x, 6);
+            expect(wire.y, anchor.name).toBeCloseTo(anchor.wire.y, 6);
+            const here = V3.presence.fromWire(anchor.wire);
+            expect(here.x, anchor.name).toBeCloseTo(anchor.here.x, 6);
+            expect(here.y, anchor.name).toBeCloseTo(anchor.here.y, 6);
+        }
+    });
+
+    it('near a counter it is a translation: pacing in front of it paces in front of the other', () => {
+        // 16 px in front of each keeper, on both squares: within 5 px of the
+        // anchor's own move, so a ghost stands where its player does. (The
+        // worst is the notice board, 4.6 px: it crossed the map, from the
+        // crossroads on 5327.png to the east road on v3.)
+        // Not the plot's sign: on v3 it stands 12 px from the west road's
+        // landing (the strip west of the river is 40 px wide), on 5327.png
+        // 40 px, so a step off it is pulled by the landing's own move. It is
+        // exact AT the sign, which is what the toggle promises.
+        for (const station of SQUARE_STATIONS.filter(row => row.key !== 'plot')) {
+            const here = V3_STATION_POINTS[station.key];
+            const wire = V3.presence.toWire({ x: here.x, y: here.y + 16 });
+            expect(Math.hypot(wire.x - station.x, wire.y - (station.y + 16)), station.key).toBeLessThanOrEqual(5);
+        }
+    });
+
+    it('is continuous: a step on one square is never a jump on the other', () => {
+        let worst = 0;
+        for (let y = 0; y <= SQUARE_V3_SIZE.height; y += 8) {
+            for (let x = 0; x < SQUARE_V3_SIZE.width; x += 8) {
+                const a = V3.presence.toWire({ x, y });
+                const b = V3.presence.toWire({ x: x + 2, y });
+                worst = Math.max(worst, Math.hypot(a.x - b.x, a.y - b.y));
+            }
+        }
+        // A 2 px step anywhere on v3 moves the wire point under two tiles
+        // (measured 22.6 px: between Chansey's register and the notice board,
+        // 80 px apart on v3 and 250 px apart on 5327.png, the field has to
+        // stretch). A ghost there walks fast, never teleports.
+        expect(worst).toBeLessThan(32);
+    });
+
+    it('never leaves the other square', () => {
+        for (let y = 0; y <= 704; y += 32) {
+            for (let x = 0; x <= 960; x += 32) {
+                const wire = V3.presence.toWire({ x, y });
+                expect(wire.x).toBeGreaterThanOrEqual(0);
+                expect(wire.x).toBeLessThanOrEqual(SQUARE_WIRE_SIZE.width);
+                const here = V3.presence.fromWire({ x: Math.min(x, 944), y });
+                expect(here.y).toBeLessThanOrEqual(SQUARE_V3_SIZE.height);
+            }
+        }
     });
 });
 
@@ -235,11 +259,11 @@ describe('pickSquareLayout — the fallback', () => {
         expect(markAvailability).not.toHaveBeenCalled();
     });
 
-    it('wanted, and both layers arrived: the repaint', async () => {
+    it('wanted, and both layers arrived: v3', async () => {
         const load = vi.fn(async () => true);
         const markAvailability = vi.fn();
-        await expect(pickSquareLayout({ wanted: true, load, markAvailability })).resolves.toBe(V2);
-        expect(load).toHaveBeenCalledWith(V2);
+        await expect(pickSquareLayout({ wanted: true, load, markAvailability })).resolves.toBe(V3);
+        expect(load).toHaveBeenCalledWith(V3);
         expect(markAvailability).toHaveBeenCalledWith(true);
     });
 
@@ -249,12 +273,18 @@ describe('pickSquareLayout — the fallback', () => {
         expect(layout).toBe(SQUARE_LAYOUT);
         expect(markAvailability).toHaveBeenCalledWith(false);
     });
-});
 
-describe('scalePixelRect', () => {
-    it('rounds each EDGE half upward, so the width follows the edges', () => {
-        const rect: MapRect = scalePixelRect({ x: 1, y: 3, w: 1, h: 1 }, 1.5);
-        // x edges 1.5→2 and 3→3; y edges 4.5→5 and 6→6
-        expect(rect).toEqual({ x: 2, y: 5, w: 1, h: 1 });
+    it('from a local base: the paintings and the river load from it, everything else is v3', async () => {
+        const art = (path: string) => `http://localhost:8790/${path}`;
+        const load = vi.fn(async () => true);
+        const layout = await pickSquareLayout({ wanted: true, art, load, markAvailability: vi.fn() });
+        expect(layout.descriptor.image).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING}`);
+        expect(layout.descriptor.imageAbove).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING_ABOVE}`);
+        expect(layout.river.imageUrl).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING}`);
+        expect(layout.descriptor.mapJson).toBe(V3.descriptor.mapJson);
+        expect(layout.descriptor.cacheKey).toBe(SQUARE_V3_CACHE_KEY);
+        expect(layout.stations).toBe(V3.stations);
+        expect(load).toHaveBeenCalledWith(layout);
+        expect(withArtUrls(V3, art)).toEqual(layout);
     });
 });

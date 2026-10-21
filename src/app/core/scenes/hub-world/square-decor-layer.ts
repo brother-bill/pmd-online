@@ -10,7 +10,6 @@ import {
     decorGlowDepth,
     decorGlowWorld,
     decorPhaseFrame,
-    decorScale,
     decorWorldPoint,
     lampGlowAlpha,
     sessionCloudDrift,
@@ -29,8 +28,6 @@ export function decorTextureKey(sprite: Pick<SquareDecorSprite, 'id'>): string {
 
 export interface SquareDecorMountOptions {
     readonly manifest: SquareDecorManifest;
-    /** `SquareLayout.scale`: 1.5 on the repaint, where a native px is a world px. */
-    readonly layoutScale: number;
     /** The painting's world size: what the cloud shadow covers. */
     readonly worldWidth: number;
     readonly worldHeight: number;
@@ -135,17 +132,15 @@ export class SquareDecorLayer {
     ) {
         this.glowLease = glowLease;
         const byId = new Map(opts.manifest.sprites.map(sprite => [sprite.id, sprite]));
-        const scale = decorScale(opts.layoutScale);
         for (const [index, placement] of opts.manifest.placements.entries()) {
             const def = byId.get(placement.id);
             const key = def && decorTextureKey(def);
             if (!def || !key || !scene.textures.exists(key)) continue;
-            const point = decorWorldPoint(placement, opts.layoutScale);
+            const point = decorWorldPoint(placement);
             const phase = decorPhaseFrame(index, def.frames);
             const sprite = scene.add.sprite(point.x, point.y, key, phase)
                 .setOrigin(def.anchorX, def.anchorY)
-                .setScale(scale)
-                .setDepth(decorDepth(def, placement, opts.layoutScale));
+                .setDepth(decorDepth(def, placement));
             if (!opts.reducedMotion && def.frames > 1 && def.fps > 0) {
                 if (!scene.anims.exists(key)) {
                     scene.anims.create({
@@ -160,7 +155,7 @@ export class SquareDecorLayer {
             opts.registerLighting(sprite);
             this.sprites.push({ sprite, def });
             if (def.glow && glow) {
-                const at = decorGlowWorld(def.glow, placement, opts.layoutScale);
+                const at = decorGlowWorld(def.glow, placement);
                 const image = scene.add.image(at.x, at.y, glow.texture.key)
                     .setBlendMode(Phaser.BlendModes.ADD)
                     .setDisplaySize(at.radius * 2, at.radius * 2)
@@ -173,7 +168,6 @@ export class SquareDecorLayer {
         if (opts.cloudShadow && scene.textures.exists(opts.cloudShadow.key)) {
             this.cloud = scene.add.tileSprite(0, 0, opts.worldWidth, opts.worldHeight, opts.cloudShadow.key)
                 .setOrigin(0, 0)
-                .setTileScale(scale)
                 .setBlendMode(Phaser.BlendModes.MULTIPLY)
                 .setDepth(SQUARE_DECOR_DEPTHS.cloudShadow)
                 .setAlpha(0);

@@ -61,6 +61,15 @@ export interface WaterMaskSpec {
     erode: number;
     /** A kept region smaller than this is a speck of sky, not a river. */
     minRegionPx: number;
+    /**
+     * Only water inside this rect animates. The shimmer is baked as one
+     * strip of frames the size of the kept water's bounding box, so two far
+     * apart pools make one huge, mostly empty box: square v3's river (west
+     * edge) and its moat (north-east) would be a 9864 px strip, past a
+     * mobile GPU's texture limit, which draws it as a black rectangle over
+     * the map. Absent: the whole painting.
+     */
+    region?: MapRect;
 }
 
 /** One connected run of water, in painting coordinates. */
@@ -211,7 +220,13 @@ function keptRegions(
 export function extractWaterMask(image: PixelBuffer, spec: WaterMaskSpec): WaterMask {
     const { width, height } = image;
     let mask: Uint8Array = new Uint8Array(width * height);
+    const region = spec.region;
     for (let p = 0, i = 0; p < mask.length; p++, i += 4) {
+        if (region) {
+            const x = p % width;
+            const y = (p - x) / width;
+            if (x < region.x || y < region.y || x >= region.x + region.w || y >= region.y + region.h) continue;
+        }
         if (isWaterPixel(image.data[i], image.data[i + 1], image.data[i + 2], spec)) mask[p] = 1;
     }
     for (let pass = 0; pass < spec.erode; pass++) mask = erodeOnce(mask, width, height);

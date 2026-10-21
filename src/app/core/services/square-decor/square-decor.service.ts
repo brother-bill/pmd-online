@@ -1,14 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { AssetService } from '../asset.service';
+import { SquarePaintingService } from '../square-painting/square-painting.service';
 import {
-    SQUARE_V2_CLOUD_SHADOW,
-    SQUARE_V2_DECOR_MANIFEST,
+    SQUARE_CLOUD_SHADOW,
+    SQUARE_V3_DECOR_MANIFEST,
 } from '../../../shared/config/square-painting.config';
 import { parseSquareDecorManifest } from '../../scenes/hub-world/square-decor';
 import type { SquareDecorManifest } from '../../scenes/hub-world/square-decor';
 
 /**
- * The native-density square's decor manifest, fetched once a session (owner
+ * The v3 square's decor manifest, fetched once a session (owner
  * 2026-10-20, `square-decor.ts`).
  *
  * The operator publishes it by hand beside the paintings, after them, so for
@@ -24,7 +24,8 @@ import type { SquareDecorManifest } from '../../scenes/hub-world/square-decor';
  */
 @Injectable({ providedIn: 'root' })
 export class SquareDecorService {
-    private readonly assets = inject(AssetService);
+    /** Every decor URL resolves like the preview's art: the local base when one is set. */
+    private readonly art = inject(SquarePaintingService);
 
     private answer?: Promise<SquareDecorManifest | null>;
     private cloudMissing = false;
@@ -35,14 +36,14 @@ export class SquareDecorService {
         return this.answer;
     }
 
-    /** A sheet path's URL: on the CDN, or a `data:` URL as it stands. */
+    /** A sheet path's URL: on the CDN (or the preview's local base), or a `data:` URL as it stands. */
     url(path: string): string {
-        return path.startsWith('data:') ? path : this.assets.getAssetUrl(path);
+        return this.art.url(path);
     }
 
     /** The cloud shadow's URL, or null once it is known to be absent. */
     cloudShadowUrl(): string | null {
-        return this.cloudMissing ? null : this.assets.getAssetUrl(SQUARE_V2_CLOUD_SHADOW);
+        return this.cloudMissing ? null : this.art.url(SQUARE_CLOUD_SHADOW);
     }
 
     markCloudMissing(): void {
@@ -52,7 +53,7 @@ export class SquareDecorService {
     private async fetchManifest(): Promise<SquareDecorManifest | null> {
         let res: Response;
         try {
-            res = await fetch(this.assets.getAssetUrl(SQUARE_V2_DECOR_MANIFEST));
+            res = await fetch(this.art.url(SQUARE_V3_DECOR_MANIFEST));
         } catch {
             // No answer proves nothing: the next entry asks again.
             this.answer = undefined;
@@ -63,11 +64,11 @@ export class SquareDecorService {
         try {
             body = await res.json();
         } catch {
-            console.warn('[SquareDecor] square-v2-decor.json is not JSON — no decor this session');
+            console.warn('[SquareDecor] square-v3-decor.json is not JSON — no decor this session');
             return null;
         }
         const { manifest, problems } = parseSquareDecorManifest(body);
-        if (problems.length) console.warn(`[SquareDecor] square-v2-decor.json: ${problems.join('; ')}`);
+        if (problems.length) console.warn(`[SquareDecor] square-v3-decor.json: ${problems.join('; ')}`);
         return manifest;
     }
 }

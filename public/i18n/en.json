@@ -5260,9 +5260,9 @@
             },
             "dev": {
                 "title": "Developer",
-                "squareLabel": "Native-density square",
-                "squareHint": "Previews the repainted Pokémon Square at 1.5× size. Only you see the new painting. Takes effect the next time you enter the square, and this browser remembers it.",
-                "squareMissing": "Unavailable: the repainted square is not on the asset server yet, so you keep the current square.",
+                "squareLabel": "Square v3 preview",
+                "squareHint": "Previews the new Pokémon Square (v3): new streets, the same shops and neighbours. Only you see it; party members on the current square still see you at the same counters. Takes effect the next time you enter the square, and this browser remembers it.",
+                "squareMissing": "Unavailable: the v3 square is not on the asset server yet, so you keep the current square.",
                 "squareOn": "On",
                 "squareOff": "Off"
             }
@@ -5873,6 +5873,7 @@
                 "sign": {
                     "title": "↑ Guild Grounds",
                     "body": "Dojo · Yard · Guild",
+                    "bodyV3": "Dojo · Spinda's Café · Guild",
                     "locked": "The dojo doors are still shut."
                 },
                 "poi": {

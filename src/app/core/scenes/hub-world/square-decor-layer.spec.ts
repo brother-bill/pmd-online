@@ -1,7 +1,6 @@
 import type Phaser from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { SQUARE_V2_SCALE } from '../../../shared/config/square-painting.config';
 import { PHASER_BLEND_MODES, TestEventEmitter } from '../../../../testing/phaser.mock';
 import { SQUARE_DECOR_DEPTHS, decorDepth, decorPhaseFrame, parseSquareDecorManifest, sessionCloudDrift } from './square-decor';
 import type { SquareDecorManifest } from './square-decor';
@@ -130,9 +129,8 @@ function options(overrides: Partial<SquareDecorMountOptions> = {}) {
     const onCloudMissing = vi.fn();
     const opts: SquareDecorMountOptions = {
         manifest: MANIFEST,
-        layoutScale: SQUARE_V2_SCALE,
-        worldWidth: 1416,
-        worldHeight: 1056,
+        worldWidth: 960,
+        worldHeight: 704,
         url: path => `https://cdn.test/${path}`,
         cloudShadow: { key: SQUARE_CLOUD_SHADOW_KEY, url: 'https://cdn.test/feature/hub-world/square-v2-cloud-shadow.png' },
         reducedMotion: false,
@@ -159,7 +157,7 @@ describe('SquareDecorLayer.mount: the manifest stood up', () => {
         expect(load.image).toHaveBeenCalledWith(SQUARE_CLOUD_SHADOW_KEY, 'https://cdn.test/feature/hub-world/square-v2-cloud-shadow.png');
     });
 
-    it('places every placement at its native px, on its declared band, lit as an actor', async () => {
+    it('places every placement at its world px, on its declared band, lit as an actor', async () => {
         const { scene, objects } = fakeScene();
         const { opts, registerLighting } = options();
         await SquareDecorLayer.mount(scene, opts);
@@ -167,7 +165,7 @@ describe('SquareDecorLayer.mount: the manifest stood up', () => {
         expect(sprites.map(sprite => [sprite.x, sprite.y])).toEqual([[600, 480], [612, 500], [636, 500], [300, 200]]);
         for (const [index, placement] of MANIFEST.placements.entries()) {
             const def = MANIFEST.sprites.find(row => row.id === placement.id)!;
-            expect(sprites[index].depth).toBe(decorDepth(def, placement, SQUARE_V2_SCALE));
+            expect(sprites[index].depth).toBe(decorDepth(def, placement));
             expect([sprites[index].originX, sprites[index].originY]).toEqual([def.anchorX, def.anchorY]);
             expect(sprites[index].scale).toBe(1);
         }

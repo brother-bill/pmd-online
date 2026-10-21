@@ -5,16 +5,17 @@ import Phaser from 'phaser';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene } from '../district/district.scene';
-import type { DistrictStationNpc } from '../district/district.scene';
-import { aboveTextureKey, belowTextureKey } from '../district/district-descriptor';
+import type { DistrictPromptTarget, DistrictStationNpc } from '../district/district.scene';
+import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../district/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
-import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
+import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
 import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/district-plumbing';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
-import { HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
-import { SQUARE_LAYOUT, SQUARE_V2_LAYOUT, pickSquareLayout, scaleTownsfolk, squareMapJson } from './square-layout';
+import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
+import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout } from './square-layout';
+import { IDENTITY_PRESENCE } from './square-presence';
 import type { SquareLayout } from './square-layout';
 import {
     SQUARE_MAILBOX_KEY,
@@ -245,13 +246,15 @@ export class HubWorldScene extends DistrictScene {
     private galleryStage: HubGalleryStage | null = null;
 
     /**
-     * Which square this visit stands in: the shipped one, or the
-     * native-density repaint an admin previews under `?dev` (doc 42 §13,
-     * `square-layout.ts`). Every map coordinate below is read through it.
+     * Which square this visit stands in: the shipped one, or the v3 square
+     * an admin previews under `?dev` (`square-layout.ts`). Every map
+     * coordinate below is read through it.
      */
     private layout: SquareLayout = SQUARE_LAYOUT;
+    /** v3's gate fires on the next step into its strip (`watchGateTrigger`). */
+    private gateArmed = true;
     private readonly squarePainting = inject(SquarePaintingService);
-    /** Late only on an entry that tries the repaint — see `onPreload`. */
+    /** Late only on an entry that tries the preview — see `onPreload`. */
     protected override resolvesDescriptorLate = false;
 
     /**
@@ -319,7 +322,7 @@ export class HubWorldScene extends DistrictScene {
     /** The river's moving surface (W6), so a visit takes its water with it. */
     private river?: MountedAnimLayer;
 
-    /** The repaint's lamps, flowers and cloud shadow (owner 2026-10-20), this visit's. */
+    /** v3's lamps, flowers and cloud shadow (owner 2026-10-20), this visit's. */
     private decor?: SquareDecorLayer;
     private readonly squareDecor = inject(SquareDecorService);
 
@@ -343,7 +346,7 @@ export class HubWorldScene extends DistrictScene {
      * Which square, decided before the base queues anything.
      *
      * The shipped square rides `preload` exactly as it always has. An entry
-     * that wants the native-density repaint (`SquarePaintingService.wanted`:
+     * that wants the v3 preview (`SquarePaintingService.wanted`:
      * `?dev`, an admin, the toggle on, the pair not known missing) is the
      * plot's shape instead — `resolvesDescriptorLate` — because whether the
      * pair is on the CDN is only known once the loader has tried it.
@@ -354,10 +357,12 @@ export class HubWorldScene extends DistrictScene {
         super.onPreload();
     }
 
-    /** The repaint if it arrives, the shipped square if it does not (`pickSquareLayout`). */
+    /** v3 if it arrives, the shipped square if it does not (`pickSquareLayout`). */
     protected override async resolveDescriptor(): Promise<DistrictDescriptor> {
         const layout = await pickSquareLayout({
             wanted: this.squarePainting.wanted(),
+            // The preview's art from a local base, before it is on the CDN.
+            art: this.squarePainting.artBase() ? path => this.squarePainting.url(path) : undefined,
             load: async candidate => {
                 await this.ensureDistrictAssets(candidate.descriptor);
                 return (
@@ -376,11 +381,6 @@ export class HubWorldScene extends DistrictScene {
         this.descriptor = layout.descriptor;
         this.stations.splice(0, this.stations.length, ...layout.stations);
         this.hillPoint = { ...layout.hillPoint };
-    }
-
-    /** `square.json` as this layout draws it: itself, or × the repaint's scale. */
-    protected override prepareMapJson(json: TiledMapJson): TiledMapJson {
-        return squareMapJson(json, this.layout);
     }
 
     protected override onDistrictPreload(): void {
@@ -485,7 +485,7 @@ export class HubWorldScene extends DistrictScene {
         if (this.textures.exists(river.textureKey)) {
             const painting = this.textures.get(river.textureKey);
             for (const [index, rect] of river.above.entries()) {
-                addPaintingFrame(painting, `district:${this.descriptor.key}:water-shimmer-above-${index}`, rect);
+                addPaintingFrame(painting, `district:${districtCacheKey(this.descriptor)}:water-shimmer-above-${index}`, rect);
             }
         }
         const hill = map.anchors.get('hill');
@@ -569,6 +569,7 @@ export class HubWorldScene extends DistrictScene {
         void this.trackDebugLifecycle(this.createDailyVisitor(), false, 'daily visitor');
 
         await this.createRoads();
+        this.watchGateTrigger();
     }
 
     protected override async onDistrictReady(): Promise<void> {
@@ -640,7 +641,7 @@ export class HubWorldScene extends DistrictScene {
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
         void this.trackDebugLifecycle(this.createRiver(), false, 'river');
-        // …and the repaint's decor (owner 2026-10-20), on the same terms: the
+        // …and v3's decor (owner 2026-10-20), on the same terms: the
         // paintings are the whole square, and the lamps, flowers and clouds
         // are a pass over them that may not exist yet.
         void this.trackDebugLifecycle(this.createDecor(), false, 'decor');
@@ -685,7 +686,8 @@ export class HubWorldScene extends DistrictScene {
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
         if (station.key === 'board') {
-            this.createMissionBoard(point);
+            // v3 paints its notice board; a prop on it would be a second one.
+            if (!this.layout.boardPainted) this.createMissionBoard(point);
             return;
         }
         if (!station.feature) return;
@@ -1116,7 +1118,7 @@ export class HubWorldScene extends DistrictScene {
         // What they say and how they look follow the story (square-pois.ts):
         // the same condition snapshot the ambient chatter is judged on.
         const conditions = await this.chatterService.conditions();
-        for (const row of scaleTownsfolk(this.townsfolkRows, this.layout.scale)) {
+        for (const row of this.layout.townsfolk(this.townsfolkRows)) {
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
             // Nobody to stand up until the story brings them.
             if (!townsfolkPresent(row, conditions)) continue;
@@ -1168,7 +1170,7 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const conditions = await this.chatterService.conditions();
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
-        for (const row of scaleTownsfolk(this.townsfolkRows, this.layout.scale)) {
+        for (const row of this.layout.townsfolk(this.townsfolkRows)) {
             const mounted = this.townsfolkLooks.get(row.id);
             if (!mounted || row.response.kind !== 'talk') continue;
             const set = townsfolkLineSet(row, conditions);
@@ -1236,10 +1238,13 @@ export class HubWorldScene extends DistrictScene {
      */
     private async createRiver(): Promise<void> {
         const visitId = this.hubVisitId;
+        // Keyed by the map's cache key, not the scene's: the shimmer strip is
+        // cached per game, and v3's must never be 5327.png's (or back).
+        const waterKey = districtCacheKey(this.descriptor);
         const mounted = await mountPaintedWater(
             this,
             this.assetService,
-            this.descriptor.key,
+            waterKey,
             this.layout.river,
             {
                 fps: BALANCE.districtWaterShimmerFps,
@@ -1258,22 +1263,22 @@ export class HubWorldScene extends DistrictScene {
         if ('play' in mounted.sprite) this.registerLightingArt({ sprite: mounted.sprite, kind: 'surface' });
         // Explicit bridge art only; never include sign text or overhead UI.
         for (const [index] of this.layout.river.above.entries()) {
-            const bridge = this.children.getByName(`${this.descriptor.key}:water-above-${index}`) as Phaser.GameObjects.Image | null;
+            const bridge = this.children.getByName(`${waterKey}:water-above-${index}`) as Phaser.GameObjects.Image | null;
             if (bridge) this.registerLightingArt({ sprite: bridge, kind: 'surface' });
         }
     }
 
-    // ─── the repaint's decor (owner 2026-10-20, square-decor.ts) ───
+    // ─── v3's decor (owner 2026-10-20, square-decor.ts) ───
 
     /**
      * The operator's animated decor and the cloud shadows, over the
-     * native-density square ONLY: the shipped `5327.png` has neither, and an
-     * entry that asked for the repaint but fell back to it (the pair not on
+     * v3 square ONLY: the shipped `5327.png` has neither, and an
+     * entry that asked for v3 but fell back to it (the pair not on
      * the CDN) is the shipped square too. No manifest on the CDN — which is
      * every square until the operator publishes one — is no decor, quietly.
      */
     private async createDecor(): Promise<void> {
-        if (this.layout !== SQUARE_V2_LAYOUT) return;
+        if (!this.layout.decor) return;
         const visitId = this.hubVisitId;
         const manifest = await this.squareDecor.manifest();
         if (!manifest || !this.scene.isActive() || visitId !== this.hubVisitId) return;
@@ -1293,7 +1298,6 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const layer = await SquareDecorLayer.mount(this, {
             manifest,
-            layoutScale: this.layout.scale,
             worldWidth: this.map.widthPx,
             worldHeight: this.map.heightPx,
             url: path => this.squareDecor.url(path),
@@ -1320,8 +1324,8 @@ export class HubWorldScene extends DistrictScene {
      * `__pmdTestApi.squareDecorFixture`: the two-placement fixture
      * (`square-decor-fixture.ts`) mounted on the live square in place of this
      * visit's decor, on whichever painting is up. The one way past the
-     * repaint-only gate, so a probe can watch the pass before the operator's
-     * sheets (or the repaint itself) are on the CDN.
+     * v3-only gate, so a probe can watch the pass before the operator's
+     * sheets (or v3 itself) are on the CDN.
      */
     async mountDecorFixture(): Promise<SquareDecorReport | null> {
         const fixture = squareDecorFixture();
@@ -1392,6 +1396,54 @@ export class HubWorldScene extends DistrictScene {
                 }
             }
         });
+    }
+
+    // ─── v3's gate: walk into it (owner 2026-10-21) ───
+
+    /**
+     * On a square with a `gateTrigger` (v3) the Dungeon Gate has no walk-up
+     * prompt: the east road's mouth IS the gate, so walking into it opens
+     * the dialog. Once per step in — `gateArmed` drops when it fires and only
+     * comes back once the walker has left the strip, so closing the dialog
+     * while still standing in it does not reopen it, and nor does standing
+     * there through a cutscene or another dialog. An entry that lands the
+     * walker inside the strip starts disarmed for the same reason.
+     */
+    private watchGateTrigger(): void {
+        const rect = this.layout.gateTrigger;
+        if (!rect) return;
+        const inside = (): boolean => {
+            const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
+            return !!body && gateTriggerHolds(rect, body);
+        };
+        this.gateArmed = !inside();
+        this.events.on('update', () => {
+            if (!inside()) {
+                this.gateArmed = true;
+                return;
+            }
+            if (!this.gateArmed) return;
+            this.gateArmed = false;
+            if (this.gateTouchBlocked()) return;
+            void this.openStation('gate');
+        });
+    }
+
+    /** Is something else holding the screen, so a touch must not open the gate? */
+    private gateTouchBlocked(): boolean {
+        return this.dialogBusy || this.cutsceneActive || this.isUiCaptured() || this.hubMenu.open()
+            || this.dialogService.hasOpenDialogs();
+    }
+
+    /** `__pmdTestApi`: whether the v3 gate's touch would fire on the next step in. */
+    gateTriggerArmed(): boolean | null {
+        return this.layout.gateTrigger ? this.gateArmed : null;
+    }
+
+    /** The gate opens on touch where it has a trigger, so it offers no prompt. */
+    protected override promptTargets(): DistrictPromptTarget[] {
+        const targets = super.promptTargets();
+        return this.layout.gateTrigger ? targets.filter(target => target.key !== 'gate') : targets;
     }
 
     /**
@@ -1503,22 +1555,27 @@ export class HubWorldScene extends DistrictScene {
      * sign is for.
      */
     private createRoadSignpost(sign: RoadSignpost): void {
+        const face = sign.face ?? DARK_BOARD_FACE;
+        const step = face.lineStepPx;
+        const outline = face.stroke ? { stroke: face.stroke.colour, strokeThickness: face.stroke.thickness } : {};
         this.keepOnMap(
-            this.addDistrictText(sign.x, sign.y, this.storyText(sign.titleKey), 12, {
-                color: '#ffd54f',
+            this.addDistrictText(sign.x, sign.y, this.storyText(sign.titleKey), face.titlePx, {
+                color: face.titleColour,
+                ...outline,
             })
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.stationLabel),
         );
         this.keepOnMap(
-            this.addDistrictText(sign.x, sign.y + 12, this.storyText(sign.bodyKey), 8, {
-                color: '#ffffff',
+            this.addDistrictText(sign.x, sign.y + step, this.storyText(sign.bodyKey), face.linePx, {
+                color: face.lineColour,
+                ...outline,
             })
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.stationLabel),
         );
         if (!sign.lockedKey || !sign.isLocked) return;
-        const locked = this.addDistrictText(sign.x, sign.y + 24, '', 8, { color: '#8892a8' })
+        const locked = this.addDistrictText(sign.x, sign.y + step * 2, '', face.linePx, { color: face.lockedColour, ...outline })
             .setOrigin(0.5, 1)
             .setDepth(DISTRICT_DEPTHS.stationLabel)
             .setVisible(false);
@@ -1710,15 +1767,15 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * Everyone here, in THIS visit's px. Presence travels in the shipped
-     * square's px (`syncPresence` divides by the layout's scale), so a peer
-     * on the repaint and a peer on 5327.png see each other at the same
-     * counter; at scale 1 this is the base class's list untouched.
+     * square's px (`syncPresence` sends `presence.toWire`), so a peer on v3
+     * and a peer on 5327.png see each other at the same counter
+     * (`square-presence.ts`); on the shipped square this is the base
+     * class's list untouched.
      */
     protected override peersHere(): PeerPresence[] {
         const peers = super.peersHere();
-        const scale = this.layout.scale;
-        if (scale === 1) return peers;
-        return peers.map(peer => ({ ...peer, x: peer.x * scale, y: peer.y * scale }));
+        if (this.layout.presence === IDENTITY_PRESENCE) return peers;
+        return peers.map(peer => ({ ...peer, ...this.layout.presence.fromWire(peer) }));
     }
 
     /**
@@ -1785,12 +1842,13 @@ export class HubWorldScene extends DistrictScene {
 
         const sprite = this.player?.sprite;
         if (sprite) {
+            // In the SHIPPED square's px whichever one this is: a peer on
+            // the other square mirrors us at the same counter.
+            const wire = this.layout.presence.toWire(sprite);
             this.session.updateLocalStatus({
                 location: this.descriptor.presence,
-                // In the SHIPPED square's px whichever one this is: a peer
-                // on the other painting mirrors us at the same counter.
-                x: Math.round(sprite.x / this.layout.scale),
-                y: Math.round(sprite.y / this.layout.scale),
+                x: Math.round(wire.x),
+                y: Math.round(wire.y),
                 dir: this.player.direction,
                 mv: this.player.isMoving ? 1 : 0,
             });
@@ -2254,9 +2312,8 @@ export class HubWorldScene extends DistrictScene {
                 y: this.descriptor.spawnDefault.y + dy,
             };
         }
-        const point = this.stationAt(name);
-        const scale = this.layout.scale;
-        return { x: (point?.x ?? 300 * scale) + dx, y: (point?.y ?? 150 * scale) + dy };
+        const point = this.layout.stageGate ?? this.stationAt(name);
+        return { x: (point?.x ?? 300) + dx, y: (point?.y ?? 150) + dy };
     }
 
     /** Live position of a manned station's NPC (cutscene reaction targets). */

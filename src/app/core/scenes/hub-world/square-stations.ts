@@ -324,7 +324,36 @@ export interface RoadSignpost {
     lockedKey?: string;
     /** The live gate, asked of the scene — never a cached flag. */
     isLocked?(gates: SquareRoadGates): Promise<boolean>;
+    /**
+     * How the lines are set, when not the shipped square's (gold 12 px
+     * title, white 8 px lines, 12 px apart, over its dark board). v3 paints
+     * a pale plank 25 px tall, so its text is smaller and dark.
+     */
+    face?: SignpostFace;
 }
+
+/** Text sizes (world px) and colours for a signpost's lines. */
+export interface SignpostFace {
+    titlePx: number;
+    linePx: number;
+    /** From one line's baseline to the next's. */
+    lineStepPx: number;
+    titleColour: string;
+    lineColour: string;
+    lockedColour: string;
+    /** The outline round each glyph; absent: world text's own dark one. */
+    stroke?: { colour: string; thickness: number };
+}
+
+/** The shipped square's signpost text: on its dark painted board. */
+export const DARK_BOARD_FACE: SignpostFace = {
+    titlePx: 12,
+    linePx: 8,
+    lineStepPx: 12,
+    titleColour: '#ffd54f',
+    lineColour: '#ffffff',
+    lockedColour: '#8892a8',
+};
 
 /** What a signpost may ask the square about the districts behind it. */
 export interface SquareRoadGates {

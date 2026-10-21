@@ -1341,12 +1341,11 @@ export class TestApiService {
                 this.districtStationsOf(this.scenes.getCurrentScene()),
 
             /**
-             * The native-density square's decor pass (owner 2026-10-20,
-             * `square-decor.ts`): every placement stood up this visit with its
-             * depth and frame, each lamp glow's alpha, and the cloud shadow.
-             * Null outside the square, and on any square with no decor —
-             * which is the shipped one always, and the repaint until the
-             * operator publishes `square-v2-decor.json`.
+             * The v3 square's decor pass (owner 2026-10-20, `square-decor.ts`):
+             * every placement stood up this visit with its depth and frame,
+             * each lamp glow's alpha, and the cloud shadow. Null outside the
+             * square, and on any square with no decor — which is the shipped
+             * one always, and v3 until `square-v3-decor.json` is published.
              */
             squareDecor: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {

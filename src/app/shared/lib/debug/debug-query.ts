@@ -27,7 +27,7 @@ function currentSearch(): string {
  *
  * `?dev` is narrower than `?debug`: it opens the developer SETTINGS (rows in
  * Settings that preview work the owner has not made the default, such as the
- * native-density square, doc 42 §13) without the dungeon hotkeys, collider
+ * square v3 preview) without the dungeon hotkeys, collider
  * markers or F3 menu that `?debug` brings. Like `?debug` it is only the URL
  * half; `DebugToolsService.canUseDevSettings()` adds the admin half.
  */

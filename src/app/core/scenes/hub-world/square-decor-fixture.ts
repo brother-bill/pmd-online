@@ -19,10 +19,14 @@ export interface SquareDecorFixture {
     readonly cloudShadowUrl: string;
 }
 
-/** Native square-v2 px: beside the spawn (300, 300 on the shipped square, × 1.5). */
+/**
+ * World px, drawn 1:1 on whichever square is up: beside the shipped
+ * square's spawn (300, 300), and on v3 on the grass west of the guild's
+ * plaza, near its spawn (480, 420).
+ */
 export const FIXTURE_PLACEMENTS = [
-    { id: 'fixture-lamp-post', x: 420, y: 440 },
-    { id: 'fixture-flower', x: 480, y: 470 },
+    { id: 'fixture-lamp-post', x: 400, y: 440 },
+    { id: 'fixture-flower', x: 420, y: 452 },
 ] as const;
 
 function strip(

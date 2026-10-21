@@ -167,11 +167,11 @@ describe('Settings Always daytime', () => {
 });
 
 /**
- * Settings → Developer → "Native-density square" (owner, 2026-10-20): the
- * row exists for an admin under `?dev` only, and says so when the repaint is
+ * Settings → Developer → "Square v3 preview" (owner, 2026-10-20): the
+ * row exists for an admin under `?dev` only, and says so when the v3 square is
  * not on the CDN (`square-painting.service.spec.ts` holds the service).
  */
-describe('Settings native-density square', () => {
+describe('Settings square v3 preview', () => {
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
     let fetchMock: ReturnType<typeof vi.fn>;
@@ -222,7 +222,7 @@ describe('Settings native-density square', () => {
         expect(localStorage.getItem('pmd:square-v2')).toBe('1');
     });
 
-    it('shows as unavailable when the repaint is not on the CDN', async () => {
+    it('shows as unavailable when the v3 square is not on the CDN', async () => {
         devSettingsOpen = true;
         localStorage.setItem('pmd:square-v2', '1');
         await open(404);
