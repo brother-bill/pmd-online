@@ -94,7 +94,8 @@ async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void
         // Mounted: one visible, unscaled sprite per authored region, on its own native bounds over the painting.
         await expect.poll(async () => (await sprites(page, prefix)).length, `${zone.slug} water mounted in PlotScene`)
             .toBe(regions.length);
-        const [painting] = await sprites(page, `plot-${zone.slug}-below`);
+        // The letterbox backdrop mirrors slices of the same texture; the painting is the whole frame.
+        const painting = (await sprites(page, `plot-${zone.slug}-below`)).find(sprite => !sprite.frame.startsWith('letterbox:'))!;
         expect(painting, 'the native painting is on the display list').toBeDefined();
         const left = painting.x - painting.originX * painting.w, top = painting.y - painting.originY * painting.h;
         const mounted = await sprites(page, prefix);

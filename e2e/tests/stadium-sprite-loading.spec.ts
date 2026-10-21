@@ -134,10 +134,10 @@ async function heldFrames(page: Page, barrier: AtlasBarrier, expectColdAtlas = t
 const REVEALED = ['club-peer', 'club-actor-Plusle', 'club-avatar', 'club-reflection-club-peer', 'club-reflection-club-avatar', 'club-worn-reflection-club-avatar'];
 
 async function revealed(page: Page): Promise<Report> {
-    await until(page, `both cast Plusles, and ${REVEALED.join(', ')}, rendered on live registered frames`,
+    await until(page, `the cast Plusle, and ${REVEALED.join(', ')}, rendered on live registered frames`,
         () => page.evaluate(names => {
             const actors = (window as any).__pmdTestApi.stadiumSprites().actors as StadiumSpriteSnapshot[];
-            return actors.filter(actor => actor.name === 'club-actor-Plusle').length === 2 && names.every(name => actors.some(actor => actor.name === name && actor.rendered && actor.visible && actor.liveFrame && actor.registeredFrame));
+            return actors.filter(actor => actor.name === 'club-actor-Plusle').length === 1 && names.every(name => actors.some(actor => actor.name === name && actor.rendered && actor.visible && actor.liveFrame && actor.registeredFrame));
         }, REVEALED));
     const state = await report(page);
     for (const mirror of state.actors.filter(actor => actor.sourceId !== null && actor.visible)) {
@@ -147,7 +147,7 @@ async function revealed(page: Page): Promise<Report> {
     }
     expect(state.actors.find(actor => actor.name === 'club-peer')?.texture).toMatch(/_Anim_0311_/);
     expect(state.actors.find(actor => actor.name === 'club-actor-Plusle')?.texture).toMatch(/_Anim_0311_/);
-    for (const [name, count] of [['club-peer', 1], ['club-avatar', 1], ['club-actor-Plusle', 2]] as const) {
+    for (const [name, count] of [['club-peer', 1], ['club-avatar', 1], ['club-actor-Plusle', 1]] as const) {
         expect(state.actors.filter(actor => actor.name === name)).toHaveLength(count);
     }
     expect(state.actors.filter(actor => actor.visible && /^(club-peer|club-avatar|club-actor-)/.test(actor.name) && !actor.name.endsWith('-shadow')).every(actor => actor.intendedFrame)).toBe(true);
