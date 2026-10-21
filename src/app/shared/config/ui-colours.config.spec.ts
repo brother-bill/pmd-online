@@ -92,6 +92,30 @@ describe('border tokens used as what they are (UI audit #6)', () => {
     });
 });
 
+// ─── Contrast arithmetic (WCAG 2.x relative luminance) ───
+
+type Rgb = [number, number, number];
+
+function rgb(value: string): Rgb {
+    const digits = value.trim().replace('#', '');
+    const full = digits.length === 3 ? [...digits].map(d => d + d).join('') : digits;
+    expect(full, `${value} is a hex colour`).toMatch(/^[0-9a-f]{6}$/i);
+    return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) as Rgb;
+}
+
+function luminance([r, g, b]: Rgb): number {
+    const linear = (channel: number) => {
+        const c = channel / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+}
+
 /**
  * `.pmd-button` text on every fill it ships with (WCAG 1.4.3, 4.5:1). The
  * button used to say `color: inherit`, and this page sets no root text colour
@@ -100,34 +124,12 @@ describe('border tokens used as what they are (UI audit #6)', () => {
  * #game-container — drew the browser's black on a #0a0c14 stage.
  */
 describe('.pmd-button text contrast', () => {
-    type Rgb = [number, number, number];
-
-    function rgb(value: string): Rgb {
-        const digits = value.trim().replace('#', '');
-        const full = digits.length === 3 ? [...digits].map(d => d + d).join('') : digits;
-        expect(full, `${value} is a hex colour`).toMatch(/^[0-9a-f]{6}$/i);
-        return [0, 2, 4].map(i => parseInt(full.slice(i, i + 2), 16)) as Rgb;
-    }
-
     /** `rgba(r, g, b, a)` composited over an opaque `under`, per channel. */
     function over(fill: string, under: Rgb): Rgb {
         const parts = /rgba\(([^)]+)\)/.exec(fill)?.[1].split(',').map(Number);
         expect(parts, `${fill} is an rgba() fill`).toHaveLength(4);
         const [r, g, b, a] = parts!;
         return [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a)) as Rgb;
-    }
-
-    function luminance([r, g, b]: Rgb): number {
-        const linear = (channel: number) => {
-            const c = channel / 255;
-            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-        };
-        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
-    }
-
-    function contrast(a: Rgb, b: Rgb): number {
-        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-        return (hi + 0.05) / (lo + 0.05);
     }
 
     /** A top-level rule's body; nested rules end at a column-0 brace. */
@@ -189,5 +191,51 @@ describe('.pmd-button text contrast', () => {
         const colour = /(?:^|[;\s])color:\s*(#[0-9a-f]{3,6})\s*;/i.exec(host ?? '')?.[1];
         expect(colour, 'the walk host :host declares color').toBeDefined();
         expect(contrast(rgb(colour!), rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
+    });
+});
+
+/**
+ * Native select popups (owner, 2026-10-21: Kangaskhan's "Show" filter opened
+ * white text on a white list in dark mode). Every select in the game sets
+ * `color: inherit` — white — over a dark panel, and the browser draws the
+ * OPEN list itself, outside the page, in whatever scheme it is told. So the
+ * global stylesheet tells it: the control is dark, and each option carries
+ * an opaque background and a foreground from tokens. Held here because the
+ * popup is the one surface no screenshot of the page can show.
+ */
+describe('native select popups', () => {
+    const plain = withoutComments(STYLES);
+
+    function ruleBody(selector: string): string {
+        const escaped = selector.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+        const body = new RegExp(`^${escaped} \\{([^}]*)\\}`, 'm').exec(plain)?.[1];
+        expect(body, `styles.scss declares ${selector}`).toBeDefined();
+        return body!;
+    }
+
+    it('tells the browser every select is a dark control', () => {
+        expect(ruleBody('select')).toMatch(/color-scheme:\s*dark;/);
+    });
+
+    it('gives every option an opaque background and a foreground from the tokens', () => {
+        const option = ruleBody('select option,\nselect optgroup');
+        expect(option).toMatch(/background-color:\s*var\(--pmd-option-bg\);/);
+        expect(option).toMatch(/(?:^|\s)color:\s*var\(--pmd-option-fg\);/);
+        expect(ruleBody('select option:checked')).toMatch(/background-color:\s*var\(--pmd-option-checked-bg\);/);
+        expect(ruleBody('select option:disabled')).toMatch(/color:\s*var\(--pmd-option-disabled-fg\);/);
+    });
+
+    it('holds 4.5:1 for an option, the chosen one and a disabled one', () => {
+        const fg = rgb(token('pmd-option-fg'));
+        expect(contrast(fg, rgb(token('pmd-option-bg')))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(fg, rgb(token('pmd-option-checked-bg')))).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(rgb(token('pmd-option-disabled-fg')), rgb(token('pmd-option-bg')))).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('lets no component put a control back in the light scheme', () => {
+        const offenders = FILES.filter(
+            file => file.path !== 'styles.scss' && /color-scheme:\s*(?:light|normal)/.test(withoutComments(file.text)),
+        ).map(file => file.path);
+        expect(offenders).toEqual([]);
     });
 });
