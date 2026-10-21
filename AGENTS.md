@@ -730,11 +730,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     third is ~17 minutes.
   - **…and the deploy runs it in three parts** (staged 2026-10-19 in the
     superproject's `deploy/github/README.md`, "pmd-online's suite in
-    parts", which also carries the timing table). It is not live until
-    `build-sites.yml` and `build-sites-site.yml` are installed together.
-    Job 3702 wrote it on 2026-10-18, but its commit never left its
-    machine, so this bullet described a change main did not have until
-    then. Runs 39088928612, 39111310747 and 39254168907 each stopped at
+    parts", which also carries the timing table). Live since 2026-10-21
+    (singularity #1171). The first run in parts, 39570418331, took 17m10s,
+    22m46s and 21m59s a job, setup included. Runs 39088928612, 39111310747 and 39254168907 each stopped at
     the 45-minute CI stop, with 20, 16 and 10 tests unrun, on a runner
     about twice as slow as the operator's box. So `deploy/registry.yaml`
     gives pmd-online `e2e_shards: 3`, and build-sites runs one job per
@@ -831,8 +829,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
     (two equal position reads, which a moving body cannot produce),
     `nextFrame`, `waitForFloor`, `waitForPlayerControl`,
-    `__pmdTestApi.chatReady()`. A sleep added back will pass on this box and
-    fail on a runner at `simSecondsPerSecond: 0.19`, which is the only box
+    `__pmdTestApi.chatReady()`, and for a story box `advanceReadyLine`
+    (`helpers/tutorial-story.ts`), which waits in the page
+    (`waitForFunction`) rather than with an `expect.poll` a line, whose
+    backoff (100/250/500/1000ms) a press could wait out twice a line. Two
+    tutorial tests ran out their 90s in that wait in run 39570418331.
+    A sleep added back will pass on this box and fail on a runner at `simSecondsPerSecond: 0.19`, which is the only box
     whose opinion matters.
 - **Specs share module singletons.** `@angular/build:unit-test` runs vitest
   with `isolate: false` by default, and the builder bundles specs over shared
