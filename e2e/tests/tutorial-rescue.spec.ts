@@ -36,6 +36,18 @@ test.describe.configure({ mode: 'serial' });
 const RESCUE_OWED_BEATS = HUB_ENTRY_BEATS.filter(beat => beat !== 'act1.tutorial');
 test.use({ resetOptions: { beats: RESCUE_OWED_BEATS } });
 
+/**
+ * The rescue walk's tutorial run, pinned (`pinNextRunSeed`, consumed by the
+ * run "Let's go." starts), as `tutorial-skip`'s floor tests pin theirs. The
+ * wildlife is cleared below, but the floor itself was still a fresh roll
+ * every run: two local runs of this walk took 46 and 19 turns to reach floor
+ * two. Pinned, it is the same floor every time: seed 1 stands beside the
+ * stairs after one step, spends two turns there until the coach's
+ * Journal tip comes (so it is read before the stairs), and is on floor two
+ * at turn 3, on every run.
+ */
+const TUTORIAL_RUN_SEED = 1;
+
 /** Whether the rescue is recorded: the family has thanked the team and walked off. */
 const rescueRecorded = (page: Page) => page.evaluate(async () =>
     (await (window as any).__pmdTestApi.getStoryRecord())?.beats?.['spine.act1.tutorial'] === true);
@@ -52,6 +64,7 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     // The reset has no Partner, so the plea stays due until we return with one.
     await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
     const dialog = page.locator('app-story-text-dialog');
+    await page.evaluate(seed => (window as any).__pmdTestApi.pinNextRunSeed(seed), TUTORIAL_RUN_SEED);
     // The square sends this save on to the beach, where the plea is asked;
     // "Let's go" runs the team off the beach straight onto the first floor.
     const go = await enterBeachPlea(page);
