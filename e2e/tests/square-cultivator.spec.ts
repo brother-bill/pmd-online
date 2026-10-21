@@ -7,11 +7,13 @@ import EN from '../../public/i18n/en.json';
 const COPY = EN.story.square.townsfolk;
 const NORMAL = '0000';
 const SHINY = '0000/0001';
-const TEACHER = { id: 'cultivator', x: 424, y: 536, facing: 'left', variant: NORMAL };
+// Along the west road's south hedge since the owner's 2026-10-21 report
+// (they stood in front of Kangaskhan's storage) — `square-pois.ts`.
+const TEACHER = { id: 'cultivator', x: 284, y: 350, facing: 'up', variant: NORMAL };
 const STUDENTS = [
-    { id: 'cultivator-student-a', x: 448, y: 528, facing: 'left', variant: NORMAL },
-    { id: 'cultivator-student-b', x: 352, y: 552, facing: 'right', variant: NORMAL },
-    { id: 'cultivator-student-shiny', x: 376, y: 552, facing: 'right', variant: SHINY },
+    { id: 'cultivator-student-a', x: 260, y: 350, facing: 'right', variant: NORMAL },
+    { id: 'cultivator-student-b', x: 312, y: 350, facing: 'left', variant: NORMAL },
+    { id: 'cultivator-student-shiny', x: 236, y: 356, facing: 'right', variant: SHINY },
 ];
 interface Sprite {
     texture: string;
@@ -97,11 +99,11 @@ for (const stage of ['initial', 'induction', 'complete'] as const) {
             }
             expect(bodies.filter(body => body.texture.endsWith(SHINY))).toHaveLength(stage === 'complete' ? 1 : 0);
 
-            // Existing real camera diagnostic frames the southwest corner. It
+            // Existing real camera diagnostic frames the west road's hedge. It
             // does not teleport actors or claim that this proves walking paths.
             expect(await page.evaluate(() => (window as unknown as {
                 __pmdTestApi: CultivatorApi;
-            }).__pmdTestApi.cameraFly({ fromX: 400, fromY: 540, toX: 400, toY: 540,
+            }).__pmdTestApi.cameraFly({ fromX: 280, fromY: 350, toX: 280, toY: 350,
                 ms: 0, refollow: false }))).toBe(true);
             const frame = await page.evaluate(() => (window as unknown as {
                 __pmdTestApi: CultivatorApi;

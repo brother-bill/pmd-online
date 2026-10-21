@@ -52,6 +52,8 @@ function pointOf(x: number, y: number): { x: number; y: number } {
 
 /** The pair served across one painted stall — see their own describe below. */
 const BROTHERS: ReadonlySet<string> = new Set(['shop', 'tmshop']);
+/** The bulletin board and the gate, 40px apart by the owner's placement (2026-10-21). */
+const BOARD_AND_GATE: ReadonlySet<string> = new Set(['board', 'gate']);
 
 describe('hub stations are reachable on foot (doc 08)', () => {
     it('reads its hitboxes out of the repo, not off the CDN', () => {
@@ -142,8 +144,13 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // counter (owner 2026-10-13): he stands at the end of the hedge row
         // south of the east road, passing for one more tree, and is served
         // from the road. Behind him is the fenced lawn nobody can walk into.
+        //
+        // The bulletin board is the eighth (owner 2026-10-21): it left the
+        // crossroads for the grass in front of the tree between Chansey's
+        // register and the gate, with its back to the trunk, so it is read
+        // from the east road and the grass beside it, not from behind.
         const acrossACounter = new Set([
-            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'wareshop',
+            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'wareshop', 'board',
         ]);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);
@@ -288,15 +295,19 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // walk-up radius that is what stops two prompts fighting — which is
         // the bug §1 measured (four Kecleon radii 17px apart).
         //
-        // ONE declared exception, and the test below is what earns it: the
-        // two Kecleon brothers are served across the same painted stall, so
-        // the rule they are held to is not distance but that the alcove in
-        // front of the counter splits cleanly between them.
+        // TWO declared exceptions, and the tests below are what earn them:
+        // the two Kecleon brothers are served across the same painted stall,
+        // so the rule they are held to is not distance but that the alcove in
+        // front of the counter splits cleanly between them; and the bulletin
+        // board stands where the owner put it (2026-10-21), on the grass
+        // "a bit more to the left of the dungeon gate", 40px from the gate's
+        // point, where the road splits between the two.
         for (let i = 0; i < ALL_STATIONS.length; i++) {
             for (let j = i + 1; j < ALL_STATIONS.length; j++) {
                 const a = ALL_STATIONS[i];
                 const b = ALL_STATIONS[j];
                 if (BROTHERS.has(a.key) && BROTHERS.has(b.key)) continue;
+                if (BOARD_AND_GATE.has(a.key) && BOARD_AND_GATE.has(b.key)) continue;
                 const distance = Math.hypot(a.x - b.x, a.y - b.y);
                 expect(
                     distance,
@@ -304,6 +315,39 @@ describe('hub stations are reachable on foot (doc 08)', () => {
                 ).toBeGreaterThanOrEqual(64);
             }
         }
+    });
+
+    describe('the bulletin board stands beside the gate (owner 2026-10-21)', () => {
+        // "move the bulletin board somewhere else in the plaza. not in the
+        // middle area, but closer to the dungeon gate on the right … to the
+        // right of blissey … not in the way of the path. More on the grass in
+        // front of the tree is fine."
+        const board = ALL_STATIONS.find(station => station.key === 'board')!;
+        const gate = ALL_STATIONS.find(station => station.key === 'gate')!;
+        const team = ALL_STATIONS.find(station => station.key === 'team')!;
+        const targets: PromptTarget[] = ALL_STATIONS.map(({ key, x, y }) => ({ key, x, y }));
+
+        it('stands between the register and the gate, off the crossroads', () => {
+            expect(board.x).toBeGreaterThan(team.x);
+            expect(board.x).toBeLessThan(gate.x);
+            // North of the east road, on the tree's grass rather than the road.
+            expect(board.y).toBeLessThan(gate.y);
+            expect(REACH.standable(board), 'the board is a collider, not a spot on the road').toBe(false);
+        });
+
+        it('leaves the road past it open', () => {
+            // The east road at the board's own x, from its north verge to its
+            // south one: the walker can still pass in front of the board.
+            for (let y = 300; y <= 316; y += 2) {
+                expect(REACH.standable({ x: board.x, y }), `(${board.x},${y})`).toBe(true);
+            }
+        });
+
+        it('splits the road with the gate: the board in front of it, the gate on its updraft', () => {
+            expect(REACH.promptAt({ x: board.x, y: 304 }, targets)).toBe('board');
+            expect(REACH.promptAt(gate, targets)).toBe('gate');
+            expect(REACH.promptAt({ x: gate.x + 24, y: gate.y }, targets)).toBe('gate');
+        });
     });
 
     describe('the two Kecleons share one stall (owner playtest 2026-09-15)', () => {

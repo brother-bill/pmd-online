@@ -473,6 +473,20 @@ describe('square townsfolk and points of interest (#1887)', () => {
             expect(after.get('shop')).toBe(before.get('shop'));
             expect(after.get('tmshop')).toBe(before.get('tmshop'));
         });
+
+        it("never answers for Kangaskhan's storage, the bulletin board or the gate", () => {
+            // Owner 2026-10-21: "the psyducks are too close to the kangaskhan
+            // storage so often times i talk to them by mistake instead of the
+            // storage". The strip in front of the counter is the only ground
+            // that reaches the storage, so a townsfolk taking ANY of it is a
+            // walk-up that names the wrong thing. The same holds for the
+            // board and the gate, the other two stops on every run's loop.
+            const before = offeredGround(STATIONS);
+            const after = offeredGround(ALL);
+            for (const key of ['storage', 'board', 'gate']) {
+                expect(after.get(key), key).toBe(before.get(key));
+            }
+        });
     });
 });
 

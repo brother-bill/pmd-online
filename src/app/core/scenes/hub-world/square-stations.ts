@@ -107,7 +107,20 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
     // arm — open plaza, clear of both hedge rows, 8 approach octants, 67px
     // from the guild — and `HubWorldScene.decorateStation` stands the
     // `Mission_Board.None` art on it.
-    { key: 'board', anchor: 'board', x: 520, y: 390, labelKey: 'story.square.station.board' },
+    //
+    // Then out of the middle altogether (owner 2026-10-21): "move the bulletin
+    // board somewhere else in the plaza. not in the middle area, but closer to
+    // the dungeon gate on the right … to the right of blissey … not in the way
+    // of the path. More on the grass in front of the tree is fine." So it
+    // stands on the grass strip between the east road and the big tree east
+    // of Chansey's register, its back to the trunk, feet on the verge: 83px
+    // from the register, 67px from Sudowoodo, and 40px up and left of the
+    // gate's point — the one pair under 64px, declared in
+    // `hub-station-reach.spec.ts`, where the road in front of the board names
+    // the board and the updraft names the gate. Its legs are a collider
+    // (`bulletin-board` in the map's obstacles), so it is read from the road
+    // like a counter rather than walked through.
+    { key: 'board', anchor: 'board', x: 850, y: 292, labelKey: 'story.square.station.board' },
     // The loop's middle, and TWO brothers behind the north-west stall again
     // (owner playtest 2026-09-15): "The TM Kecleon store should also be next
     // to the Kecleon shop in its old position."

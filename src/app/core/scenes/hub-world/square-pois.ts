@@ -167,22 +167,31 @@ const CULTIVATOR_TEACHING = [
 ] as const;
 
 export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
-    // The south-west corner's fence-side verge. The students arrive on later
-    // visits through the same saved-beat matcher as every other townsfolk.
-    { id: 'cultivator', species: 'Psyduck', dexNo: 54, x: 424, y: 536, facing: 'left',
+    // Along the hedge row on the west road's south verge, down the bank from
+    // the bridge: Psyduck by the river. The students arrive on later visits
+    // through the same saved-beat matcher as every other townsfolk.
+    //
+    // They stood in the south-west corner's fence-side verge until the
+    // owner's 2026-10-21 report ("the psyducks are too close to the
+    // kangaskhan storage so often times i talk to them by mistake"): the only
+    // ground that reached them there was the strip in front of Kangaskhan's
+    // counter, so four of them took most of it. Here they are offered from
+    // the west road, 120px and more from every counter, and the storage
+    // keeps every spot it is offered (`square-pois.spec.ts`).
+    { id: 'cultivator', species: 'Psyduck', dexNo: 54, x: 284, y: 350, facing: 'up',
         response: { kind: 'talk', sets: [
             { requires: { beats: ['act1.complete'] }, lines: CULTIVATOR_TEACHING, pick: 'cycle' },
             { requires: { beats: ['act1.guild-induction'] }, lines: CULTIVATOR_SAYINGS, pick: 'cycle' },
             { lines: CULTIVATOR_SAYINGS, pick: 'cycle' },
         ] } },
-    { id: 'cultivator-student-a', species: 'Psyduck', dexNo: 54, x: 448, y: 528, facing: 'left',
+    { id: 'cultivator-student-a', species: 'Psyduck', dexNo: 54, x: 260, y: 350, facing: 'right',
         response: { kind: 'talk', sets: [
             { requires: { beats: ['act1.complete'] }, lines: [
                 'story.square.townsfolk.cultivator-student-a.3', 'story.square.townsfolk.cultivator-student-a.4'] },
             { requires: { beats: ['act1.guild-induction'] }, lines: [
                 'story.square.townsfolk.cultivator-student-a.1', 'story.square.townsfolk.cultivator-student-a.2'] },
         ] } },
-    { id: 'cultivator-student-b', species: 'Psyduck', dexNo: 54, x: 352, y: 552, facing: 'right',
+    { id: 'cultivator-student-b', species: 'Psyduck', dexNo: 54, x: 312, y: 350, facing: 'left',
         response: { kind: 'talk', sets: [
             { requires: { beats: ['act1.complete'] }, lines: [
                 'story.square.townsfolk.cultivator-student-b.3', 'story.square.townsfolk.cultivator-student-b.4'] },
@@ -191,7 +200,7 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         ] } },
     // CDN 0054 manifest names 0000/0001 Shiny, with actual Idle/Walk atlases.
     // Its Cutscene variant 0001 also claims is_shiny: never select by that flag.
-    { id: 'cultivator-student-shiny', species: 'Psyduck', dexNo: 54, x: 376, y: 552, facing: 'right',
+    { id: 'cultivator-student-shiny', species: 'Psyduck', dexNo: 54, x: 236, y: 356, facing: 'right',
         response: { kind: 'talk', sets: [
             { requires: { beats: ['act1.complete'] }, sprite: { variant: { shiny: true, variantId: '0000/0001' } },
                 lines: ['story.square.townsfolk.cultivator-student-shiny.1', 'story.square.townsfolk.cultivator-student-shiny.2'] },
@@ -365,7 +374,7 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         id: 'shroomish',
         species: 'Shroomish',
         dexNo: 285,
-        x: 402,
+        x: 424,
         y: 548,
         facing: 'up',
         response: {
