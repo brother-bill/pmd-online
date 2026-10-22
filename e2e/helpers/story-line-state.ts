@@ -80,7 +80,8 @@ export function lineState({ owner, want, shows }: { owner?: LineOwner; want: Lin
  * Wait IN the page, frame by frame, for the next story line a press can own,
  * for at most `sliceMs`. Answers:
  *  - 'scene': the scene changed since this wait (`token`) began;
- *  - 'choice': the box is showing replies, which no press here may pick;
+ *  - 'choice': the box is showing replies, which no press here may pick
+ *    (a prompt line still typing, `data-prompt`, is waited on until then);
  *  - 'settled': `beat` is recorded (asked first, then once a slice);
  *  - 'waiting': the slice ran out with none of these;
  *  - 'lineless': a Continue with no line text, which a reader must not press;
@@ -118,7 +119,12 @@ export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = 
         const box = document.querySelector('app-story-text-dialog');
         if (box?.querySelector('.choice-option')) return 'choice';
         const button = box?.querySelector('button.advance-hint');
-        if (box && button) {
+        // A prompt line (a question, `data-prompt`) is never pressed: its
+        // replies replace Continue the frame its crawl ends, and a press
+        // sent to finish the crawl that lands after it picks the first reply
+        // (story-act1's plea went to Tiny Woods that way under four workers).
+        // So it is waited out here until it answers 'choice'.
+        if (box && button && !button.hasAttribute('data-prompt')) {
             const line = box.querySelector('.story-line-sizer');
             const before = line?.getAttribute('data-text') ?? null;
             if (before === null) return 'lineless';
@@ -171,6 +177,8 @@ export function storyTurnState(seen: { frames?: number; journalLine: string; rea
         if (text === seen.journalLine) return false;
         const button = box!.querySelector('button.advance-hint');
         if (!visible(button) || text === null) return false;
+        // A prompt line types out untouched, as `awaitStoryLine` leaves it.
+        if (button!.hasAttribute('data-prompt')) return false;
         (window as any).__pmdStoryLine = { box, line, before: text, button };
         if (document.activeElement !== button) (button as HTMLElement).focus();
         return button!.classList.contains('ready') ? 'ready' : 'typing';

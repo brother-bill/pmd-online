@@ -302,10 +302,16 @@ const EMOTION_ALIASES: Record<string, string[]> = {
                             }
                         }
                     } @else if (!idle()) {
+                        <!-- data-prompt: this line is a question whose replies
+                             replace this button once it has typed. The e2e
+                             reader waits for them instead of pressing to
+                             finish the crawl, because a press that lands
+                             just after the crawl ends picks the first reply. -->
                         <button
                             type="button"
                             class="advance-hint"
                             [class.ready]="typingDone()"
+                            [attr.data-prompt]="currentChoice() ? '' : null"
                             [attr.aria-label]="t('story.box.advance')"
                             (click)="advance(); $event.stopPropagation()">
                             <span aria-hidden="true">▼</span>

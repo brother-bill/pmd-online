@@ -128,6 +128,19 @@ describe('awaitStoryLine (one call: wait, capture, focus, read)', () => {
         expect((window as any).__pmdStoryLine).toBeUndefined();
     });
 
+    it('never captures a prompt line: it waits out the crawl until the replies show', async () => {
+        // A press sent to finish a question's crawl that lands just after the
+        // crawl ends picks the first reply (story-act1's plea, 4 workers).
+        const box = renderBox('Will you help?', false);
+        box.querySelector('button.advance-hint')!.setAttribute('data-prompt', '');
+        expect(await wait()).toBe('waiting');
+        expect((window as any).__pmdStoryLine).toBeUndefined();
+        expect(document.activeElement).not.toBe(box.querySelector('button.advance-hint'));
+        box.querySelector('button.advance-hint')!.replaceWith(
+            Object.assign(document.createElement('button'), { className: 'choice-option' }));
+        expect(await wait()).toBe('choice');
+    });
+
     it('reports a finished line that lacks the text it must show', async () => {
         const box = renderBox('Thanks!', true);
         box.append(Object.assign(document.createElement('span'), { textContent: 'Thanks!' }));
