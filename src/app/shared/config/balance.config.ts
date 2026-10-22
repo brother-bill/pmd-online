@@ -3296,6 +3296,16 @@ export const BALANCE = {
      */
     walkUpPromptRadiusPx: 56,
     /**
+     * The Stadium's controls card (`club-controls-card.ts`): how long it
+     * stays fully up after you walk in (or call it back with `?` / Ⓨ), and
+     * how long it then takes to fade. Owner 2026-10-21: it "takes up a lot
+     * of the screen/dance floor ... maybe have it be dismissable/fade away
+     * after a bit". Any key, or a tap on it, takes it down sooner. Under
+     * reduced motion there is no fade: it just goes.
+     */
+    stadiumControlsHoldMs: 6_000,
+    stadiumControlsFadeMs: 800,
+    /**
      * How long the world map (doc 41) holds its loading panel for the
      * painting before it opens on the CSS placeholder instead. The art is
      * ~64 KB and `WorldMapArtService` starts it when the square comes up, so
