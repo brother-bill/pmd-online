@@ -155,12 +155,16 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
         });
         await waitForScene(page, 'RestaurantScene');
         await requirePlayerPos(page, 'the café floor');
-        await waitForPlayerControl(page, 30_000);
         expect((await cafe(page))?.phase).toBe('lobby');
         // Walking in is the title card (§16.5), and a player looks around first.
+        // The card owns input from the moment it opens, which can be before the
+        // walker's first free frame (the records read that opens it raced the
+        // scene's first frames at four workers), so the walker's control is
+        // asserted once the card is closed, not before it opens.
         const title = page.locator('app-restaurant-title');
         await click(title.getByRole('button', { name: 'Look around', exact: true }));
         await expect(title).toBeHidden();
+        await waitForPlayerControl(page, 30_000);
 
         // ── Spinda's shift ──
         expect(await page.evaluate(
