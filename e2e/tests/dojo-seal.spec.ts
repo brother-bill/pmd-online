@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
-import { test, expect } from '../helpers/fixtures';
+import { test as base, expect } from '../helpers/fixtures';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
 import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import { registrySigner, type LeaderRow, type RegistrySigner } from '../helpers/registry-signer';
@@ -36,11 +36,26 @@ import EN from '../../public/i18n/en.json';
  * process; the seals, the seat list, ready and the start itself all cross a
  * real WebRTC data channel between the two pages.
  *
- * COLD BOOT, twice: two players, each its own context with its own save,
- * account session (read from storage at boot), device key, register answers
- * and party session. The shared `{ game }` page is one signed-out guest with
- * no party. `test.slow()` because one test boots both, pairs them over
- * WebRTC and enters the arena on both.
+ * COLD BOOT, twice, in a BROWSER of its own: two players, each its own
+ * context with its own save, account session (read from storage at boot),
+ * device key, register answers and party session. The shared `{ game }` page
+ * is one signed-out guest with no party. `test.slow()` because one test boots
+ * both, pairs them over WebRTC and enters the arena on both.
+ *
+ * The browser is launched with Chromium's mDNS host candidates off
+ * (`MDNS_OFF`), so the two pages pair host to host on this machine's own
+ * address. With them on, each host candidate is a `<uuid>.local` name the
+ * other page must resolve over multicast DNS, and the e2e runner on
+ * brobot-mc1 resolves none: on runs 39795879533 and 39845957888 every
+ * offer and answer crossed, carrying one `.local` host and one srflx
+ * candidate each, and ICE failed about 19s after the join, on every round
+ * of offers (the WebKit rows of `docs/audit/1406-ios-party.md` §3.1 are the
+ * same failure, measured). What was left to pair on was the srflx pair, the
+ * runner's public address on both sides, which needs its router to hairpin,
+ * or an IPv6 srflx candidate on both sides, which the public STUN servers
+ * returned only now and then. That is the network around the runner, not the
+ * seat seal this test is for; dropping every `.local` candidate in the page
+ * reproduces the failure on any box, and with `MDNS_OFF` it pairs anyway.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -77,6 +92,12 @@ const A_SPEC: PlayerSpec = { user: 6201, teamName: 'Team Ember', starter: { natu
 const B_SPEC: PlayerSpec = { user: 6202, teamName: 'Team Sprout', starter: { nature: 'Docile', species: 'Bulbasaur' } };
 
 const VIEWPORT = { width: 1280, height: 720 } as const;
+/**
+ * Raw host candidates instead of `.local` names (see the header). A launch
+ * flag, not a context option, which is why this spec launches its own browser.
+ */
+const MDNS_OFF = '--disable-features=WebRtcHideLocalIpsWithMdns';
+
 /** How long two pages on one machine may take to pair, signalling included. */
 const LINK_BOUND_MS = 45_000;
 
@@ -168,9 +189,21 @@ function lobby(dialog: Locator) {
     };
 }
 
+/** The suite's fixtures, plus this spec's own browser (`MDNS_OFF`, see the header). */
+const test = base.extend<{ pairingBrowser: Browser }>({
+    pairingBrowser: async ({ playwright, launchOptions }, use) => {
+        const browser = await playwright.chromium.launch({
+            ...launchOptions,
+            args: [...(launchOptions.args ?? []), MDNS_OFF],
+        });
+        await use(browser);
+        await browser.close();
+    },
+});
+
 test.describe.configure({ mode: 'serial' });
 
-test('an unfiled seat holds up Start; once filed, both seal and fight as declared', async ({ browser }) => {
+test('an unfiled seat holds up Start; once filed, both seal and fight as declared', async ({ pairingBrowser: browser }) => {
     test.slow(); // two cold boots, a WebRTC pairing and an arena entry on both, in one test
     const signer = await registrySigner();
     const signalling = localSignalling();
