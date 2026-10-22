@@ -544,12 +544,30 @@ async function waitForMapStaged(player: Player): Promise<void> {
  * Back to the square from any town map: a reload and Play, which starts on
  * the square, then the world again. The Landing cannot launch a run, and its
  * road home is a walk (`landing-round-trip`'s subject), so this is the warp.
+ *
+ * The world comes back on its own, with no Join: the player was in Zosma
+ * when the page went, so the square's `onDistrictReady` reopens the world
+ * `pmd.world.rejoin` remembered (doc 50 §7a.6, `PartyRejoinService.
+ * rejoinWorld`). That runs in the same synchronous step that builds the `[E]`
+ * prompt, so once `waitForMapStaged` returns the rejoin is under way.
+ *
+ * This used to open the roster and click Join, which was a race with that
+ * rejoin: it won only while the square took longer to stage than the Tab
+ * menu took to open. CI run 39694484234 lost it for C (the rejoin fetched
+ * its ticket 0.5s before the click), so the roster showed "You are in Zosma
+ * (2/50)" and Leave, and the click waited out the whole test for a Join
+ * that a player in the world is never offered.
  */
 async function backToSquare(player: Player, to: WorldRelay): Promise<void> {
     await openApp(player.page);
     await player.page.evaluate((url: string) => (window as any).__pmdTestApi.useWorldRelay(url), to.url);
     await playFromMenu(player.page, { starter: null });
-    await joinWorld(player);
+    await waitForMapStaged(player);
+    await expect
+        .poll(async () => (await world(player.page)).state.state, {
+            message: `${player.alias} never got back into the world after the reload`,
+        })
+        .toBe('in');
 }
 
 /**
@@ -663,7 +681,7 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
     });
 
     test('on the Guild Grounds (north): both ways, over each ghost', async () => {
-        // Two reloads, two Plays and two joins before the room is reached.
+        // Two reloads, two Plays and two rejoins before the room is reached.
         test.slow();
         await Promise.all([backToSquare(c, chatRelay!), backToSquare(d, chatRelay!)]);
         const cId = await worldId(c);
