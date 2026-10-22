@@ -87,6 +87,21 @@ describe('PartySessionService.stagePeer', () => {
         expect(session.townPeersIn('hub')).toEqual([]);
     });
 
+    it('drops a staged party on unstageParty, and leaves a real code alone', () => {
+        session.stagePeer(eevee);
+        session.unstageParty();
+        expect(session.isActive()).toBe(false);
+        expect(session.hasCompany()).toBe(false);
+        expect(session.peers()).toEqual([]);
+
+        // A real code (set as `joinParty` sets it, with its room still
+        // opening) is not a staged one: only `leaveParty` ends it.
+        (session as unknown as { _shareCode: { set(code: string): void } })._shareCode.set('REAL-CODE');
+        session.unstageParty();
+        expect(session.shareCode()).toBe('REAL-CODE');
+        expect(join).not.toHaveBeenCalled();
+    });
+
     it('is dropped by leaveParty like any other peer', () => {
         session.stagePeer(eevee);
         session.leaveParty();

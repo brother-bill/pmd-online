@@ -243,6 +243,9 @@ export async function floorReport(page: Page): Promise<unknown> {
             }),
             tutorialFloor: read(() => api.tutorialState()?.floor ?? null),
             promptOpen: read(() => api.playerPromptOpen?.() ?? null),
+            // A party (staged or real) is company: the square then defers the
+            // lost child's plea rather than sending the save to the beach.
+            partyCode: read(() => api.partyState()?.code ?? null),
             storyBox: box ? {
                 line: box.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? null,
                 choices: Array.from(box.querySelectorAll('.choice-option'), option => option.textContent?.trim()),
@@ -565,6 +568,12 @@ export async function walkOntoPickup(page: Page, journal: { value: boolean }, go
  */
 export async function enterBeachPlea(page: Page): Promise<Locator> {
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('HubWorldScene');
+    // The plea is asked of a team on its own. In company the square says
+    // "come find me when you're on your own" and stays put, so a party
+    // leaked from an earlier test fails here, by name, not after the budget
+    // (nightly run 39732264164: a staged Stadium peer).
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.partyState().code),
+        'the team is on its own (no party) when it is sent to the plea').toBeNull();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
     await waitInPage(page, 'waiting for BeachIntroScene', () => (window as any).__pmdTestApi.currentScene() === 'BeachIntroScene');
     const go = page.getByRole('button', { name: "Let's go.", exact: true });

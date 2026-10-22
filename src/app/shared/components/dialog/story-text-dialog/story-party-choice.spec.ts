@@ -98,4 +98,18 @@ describe('party choices in story dialogue', () => {
         box.host.querySelector<HTMLButtonElement>('.choice-option')!.click();
         expect(box.close).toHaveBeenCalledWith({ boss: 'fight' });
     });
+
+    it('marks the Continue of a typing question as a prompt, until its replies replace it', async () => {
+        // The e2e reader (e2e/helpers/story-line-state.ts) never presses a
+        // marked line: a press that lands just after its crawl ends picks
+        // the first reply.
+        const box = render(undefined, false, 'Will you come?');
+        const hint = box.host.querySelector('button.advance-hint');
+        expect(hint?.hasAttribute('data-prompt')).toBe(true);
+        expect(box.host.querySelector('.choice-option')).toBeNull();
+        await vi.advanceTimersByTimeAsync(1000);
+        box.fixture.detectChanges();
+        expect(box.host.querySelector('button.advance-hint')).toBeNull();
+        expect(box.host.querySelectorAll('.choice-option')).toHaveLength(2);
+    });
 });

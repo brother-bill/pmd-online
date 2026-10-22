@@ -120,8 +120,9 @@ async function heldFrames(page: Page, barrier: AtlasBarrier, expectColdAtlas = t
     // The cast reaches the barrier first, so the outgoing visit has real
     // named actors to retire. Then add a peer through the existing harness;
     // its independent loader must respect the same held atlas requests.
-    // (From the second case on the peer is still staged from the first, as
-    // it was when these were three tests: `resetGame` keeps staged peers.)
+    // (From the second case on the peer is still staged from the first: the
+    // three cases share one test, and only the next test's `resetGame` drops
+    // a staged party.)
     await page.evaluate(() => (window as any).__pmdTestApi.stagePeer({
         name: 'Atlas guest', species: 'Plusle', location: 'club', x: 640, y: 750,
     }));

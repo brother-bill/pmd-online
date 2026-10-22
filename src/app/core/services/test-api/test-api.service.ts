@@ -2127,6 +2127,13 @@ export class TestApiService {
                         loop?.wake();
                     }
 
+                    // Staged company goes BEFORE the walk home: the square
+                    // reads `hasCompany()` on entry, and with a staged party
+                    // still `isActive()` it defers the lost child's plea
+                    // instead of sending an owed save to the beach.
+                    this.session.unstageWorld();
+                    this.session.unstageParty();
+
                     phase('return to hub');
                     const returning = scene?.leaveDebugRun ? (scene.leaveDebugRun(), true) :
                         scene?.returnToDebugHub?.();
@@ -2135,7 +2142,6 @@ export class TestApiService {
                     this.bindings.reset();
                     this.serverClock.unpin();
                     this.chat.resetSession();
-                    this.session.unstageWorld();
                     // A scene reads the save once, in `onCreate`. If the LEADER
                     // changed, the square is still drawing the old one — which
                     // matters the moment two tests want different species (see

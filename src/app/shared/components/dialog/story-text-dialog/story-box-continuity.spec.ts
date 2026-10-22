@@ -240,6 +240,8 @@ describe('the story box never rebuilds what it can update', () => {
             // Named, so it is announced and so the pad's single-control
             // branch has something real to click.
             expect(only.getAttribute('aria-label')).toBe('story.box.advance');
+            // Not a question: the e2e reader may press it through.
+            expect(only.hasAttribute('data-prompt')).toBe(false);
         });
 
         it('offers exactly the options while a choice is open — no third stop', () => {
