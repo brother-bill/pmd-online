@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
+import { expectReadableWorldText } from '../helpers/readable-text';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -105,6 +106,9 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         // Districts render at zoom 3 (doc 32 §2) — the square's 4 would mean
         // the descriptor never reached the camera.
         expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
+        // …and at that zoom the walk-up prompt still reads (owner
+        // 2026-10-22); the phone's half of this is `ui-scale-probe`'s.
+        await expectReadableWorldText(page, 'desktop, the Guild Grounds');
 
         // ── the dojo, on the plaza ─────────────────────────────────────────
         // The handler that moved out of `hub-world.scene.ts` verbatim: Marowak

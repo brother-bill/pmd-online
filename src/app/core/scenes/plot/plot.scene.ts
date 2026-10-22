@@ -178,6 +178,7 @@ import type {
     FriendPlotSignData,
     FriendPlotSignResult,
 } from '../../../shared/components/dialog/friend-plot-sign-dialog/friend-plot-sign-dialog.component';
+import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { friendCardName } from '../../../shared/components/dialog/friend-action/friend-action.component';
 import {
     FRIEND_PLOT_SLOTS,
@@ -2628,7 +2629,9 @@ export class PlotScene extends DistrictScene {
                 .setOrigin(0.5, PLOT_SIGN_ART.feetRow / PLOT_SIGN_ART.h)
                 .setDepth(DISTRICT_DEPTHS.prop);
             this.registerLightingArt({ sprite: sign, kind: 'surface' });
-            const label = this.addDistrictText(at.x, at.y - PLOT_SIGN_ART.feetRow - 2, text, 8, { color: PMD_INFO })
+            const label = makeWorldTextReadable(
+                this.addDistrictText(at.x, at.y - PLOT_SIGN_ART.feetRow - 2, text, 8, { color: PMD_INFO }),
+            )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.prop + 0.5);
             this.plotSigns.set(slot, { sign, label });
@@ -3778,7 +3781,7 @@ export class PlotScene extends DistrictScene {
             // A 2px high-contrast OUTLINE, never a tint alone (WCAG 2.4.11)
             .setStrokeStyle(2, 0xffffff)
             .setDepth(INTERIOR_DEPTHS.cursor);
-        this.cursorLabel = this.addDistrictText(0, 0, '', 6, { color: '#ffffff' })
+        this.cursorLabel = makeWorldTextReadable(this.addDistrictText(0, 0, '', 6, { color: '#ffffff' }))
             .setOrigin(0.5, 1)
             .setDepth(INTERIOR_DEPTHS.label);
     }

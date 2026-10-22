@@ -301,6 +301,7 @@ import type { ExpeditionResultsData } from '../../../shared/components/dialog/ex
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { addReadableWorldText, readableGrowth } from '../../../shared/lib/canvas-text/screen-text-size';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../../shared/lib/multiplayer/turn-clock';
@@ -4388,20 +4389,25 @@ export class DungeonScene extends BaseScene {
         const stacked = this.activeDamageLabels.get(entityId) ?? 0;
         this.activeDamageLabels.set(entityId, stacked + 1);
         const x = ghost?.sprite.x ?? tileToWorld(entity!.position.x);
-        const y = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2 - stacked * 8;
         // Red when our side is hurt, white for enemies taking hits
         const friendly = !!ghost || entity!.isPlayer || entity!.isAlly;
-        const label = addCrispText(this, x, y, `-${damage}`, {
-            fontSize: '7px',
+        // Held to the readable floor like every word a player reads on the
+        // canvas (screen-text-size.ts): 7 world px at the base zoom is ~6 CSS
+        // px on a phone held upright. Rastered for the zoom it is born under;
+        // it lives a second, so a pinch meanwhile only resamples it.
+        const label = addReadableWorldText(this, this.cameras.main.zoom, x, 0, `-${damage}`, 7, {
             color: friendly ? '#ff6b6b' : '#ffffff',
             stroke: '#000000',
-            strokeThickness: 2,
+            // 2px at the old 7px font, in the 16px raster grid.
+            strokeThickness: 4,
         })
             .setOrigin(0.5, 1)
             .setDepth(10_001);
-        // NEAREST + whole-pixel float: LINEAR filtering while tweening
-        // sub-pixel positions under the zoomed camera smeared the glyphs
-        label.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+        // The stack and the float grow with the number, so raised numbers
+        // still stack without overlapping.
+        const growth = readableGrowth(label);
+        const y = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2 - stacked * 8 * growth;
+        label.y = Math.round(y);
         const float = { progress: 0 };
         this.tweens.add({
             targets: float,
@@ -4409,7 +4415,7 @@ export class DungeonScene extends BaseScene {
             duration: 1000,
             ease: 'Cubic.Out',
             onUpdate: () => {
-                label.y = Math.round(y - 14 * float.progress);
+                label.y = Math.round(y - 14 * growth * float.progress);
                 label.setAlpha(1 - float.progress);
             },
             onComplete: () => {

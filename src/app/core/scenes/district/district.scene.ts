@@ -125,6 +125,7 @@ import {
     sortMonByFeet,
 } from './district-plumbing';
 import { refreshWorldTextZoom, gameOf } from '../../../shared/lib/canvas-text/canvas-text';
+import { makeWorldTextReadable } from '../../../shared/lib/canvas-text/screen-text-size';
 import { letterboxFitZoom, mountLetterboxBackdrop } from './district-letterbox';
 import { installDistrictPhysics } from './district-physics';
 import { PeerGhostLayer } from './peer-ghosts';
@@ -731,7 +732,10 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // atlas fetch, so nothing waits on them.
             void this.trackDebugLifecycle(this.mountPois(alive), false, 'points of interest');
 
-            this.interactPrompt = this.addDistrictText(0, 0, '', 12, { color: '#ffd54f' })
+            // Held to the on-screen floor: the Landing's width fit draws this
+            // map's 12 world px at zoom 5 on a phone and the Guild Grounds at
+            // 3, and the words have to read in both (screen-text-size.ts).
+            this.interactPrompt = makeWorldTextReadable(this.addDistrictText(0, 0, '', 12, { color: '#ffd54f' }))
                 .setOrigin(0.5, 1)
                 .setDepth(this.promptDepth)
                 .setVisible(false);
@@ -2090,7 +2094,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
             labelDy: 26,
             addLabel: (x, y, view) =>
-                this.addDistrictText(x, y, view.text, 8, { color: view.colour })
+                makeWorldTextReadable(this.addDistrictText(x, y, view.text, 8, { color: view.colour }))
                     .setOrigin(0.5, 1)
                     .setDepth(DISTRICT_DEPTHS.ghostLabel),
             labelFor: peer => this.ghostLabel(peer),

@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import NORTH_MAP from '../../../../../public/maps/north.json';
+import SOUTH_MAP from '../../../../../public/maps/south.json';
+import SQUARE_MAP from '../../../../../public/maps/square.json';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { worldTextRaster } from '../../../shared/lib/canvas-text/canvas-text';
+import { readableWorldTextSize } from '../../../shared/lib/canvas-text/screen-text-size';
+import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
+import type { DistrictDescriptor } from './district-descriptor';
+import { letterboxFitZoom } from './district-letterbox';
+import { districtFitZoom } from './district-plumbing';
+import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
+import { SOUTH_DESCRIPTOR } from './landing-stations';
+
+/**
+ * The owner's report, as a table (2026-10-22, on a phone): the walk-up
+ * prompt over a Pokémon you can talk to was "very hard to read" on the north
+ * side of town and fine on the south.
+ *
+ * Every outdoor map draws that prompt at the same 12 world px
+ * (`DistrictScene`'s `interactPrompt`), so what differed was the camera:
+ * the Landing's width fit (`fitViewportWidth`) takes its 504 px painting to
+ * zoom 5 on a phone's 2338-wide game, while the Guild Grounds' 912 px
+ * painting is covered at its authored 3. Below are the base zooms as
+ * `DistrictScene` picks them, and the prompt's on-screen glyph box before
+ * (the plain raster) and after (the readable rule) on each screen.
+ */
+interface Screen {
+    name: string;
+    gameWidth: number;
+    cssWidth: number;
+    dpr: number;
+}
+
+const SCREENS: Screen[] = [
+    { name: 'iPhone 13 Pro landscape', gameWidth: 2338, cssWidth: 844, dpr: 3 },
+    { name: 'iPhone 13 Pro portrait', gameWidth: 2338, cssWidth: 390, dpr: 3 },
+    { name: 'tablet landscape', gameWidth: 1920, cssWidth: 1180, dpr: 2 },
+    { name: 'desktop 1280x720', gameWidth: 1920, cssWidth: 1280, dpr: 1 },
+    { name: 'desktop 1920x1080', gameWidth: 1920, cssWidth: 1920, dpr: 1 },
+];
+
+interface MapCase {
+    name: string;
+    descriptor: DistrictDescriptor;
+    map: { width: number; height: number };
+}
+
+const size = (json: { width: number; height: number; tilewidth: number; tileheight: number }) => ({
+    width: json.width * json.tilewidth,
+    height: json.height * json.tileheight,
+});
+
+const MAPS: MapCase[] = [
+    { name: 'the square', descriptor: HUB_DESCRIPTOR, map: size(SQUARE_MAP) },
+    { name: 'the Guild Grounds (north)', descriptor: NORTH_DESCRIPTOR, map: size(NORTH_MAP) },
+    { name: 'the Landing (south)', descriptor: SOUTH_DESCRIPTOR, map: size(SOUTH_MAP) },
+];
+
+/** `DistrictScene.onCreate`'s choice: the width fit, else the letterbox fit. */
+function baseZoom(descriptor: DistrictDescriptor, view: { width: number; height: number }, map: MapCase['map']): number {
+    return descriptor.fitViewportWidth
+        ? districtFitZoom(descriptor.zoom, view.width, map.width)
+        : letterboxFitZoom(descriptor.zoom, view, map, BALANCE.outdoorFitMaxZoomBoost);
+}
+
+/** The district prompt's authored size (`DistrictScene`'s `interactPrompt`). */
+const PROMPT_WORLD_PX = 12;
+const MIN = BALANCE.canvasTextMinCssPx;
+
+function promptOn(screen: Screen, entry: MapCase) {
+    const cssPerGame = screen.cssWidth / screen.gameWidth;
+    const renderScale = { x: cssPerGame * screen.dpr, y: cssPerGame * screen.dpr };
+    const game = { scale: { displayScale: { x: 1 / cssPerGame, y: 1 / cssPerGame } } };
+    const zoom = baseZoom(entry.descriptor, { width: screen.gameWidth, height: 1080 }, entry.map);
+    const plain = worldTextRaster(zoom, PROMPT_WORLD_PX, renderScale).sizeWorldPx * zoom * cssPerGame;
+    const readable = readableWorldTextSize(PROMPT_WORLD_PX, zoom, renderScale, game);
+    const drawn = worldTextRaster(zoom, readable, renderScale).sizeWorldPx * zoom * cssPerGame;
+    return { zoom, plain, drawn };
+}
+
+describe('the walk-up prompt reads on both sides of town, on every screen', () => {
+    it('reproduces the report: on a phone the north prompt was the small one', () => {
+        const phone = SCREENS[0];
+        const north = promptOn(phone, MAPS[1]);
+        const south = promptOn(phone, MAPS[2]);
+        expect(north.zoom).toBe(3);
+        expect(south.zoom).toBe(5);
+        expect(north.plain).toBeLessThan(MIN);
+        expect(south.plain).toBeGreaterThan(MIN);
+    });
+
+    for (const screen of SCREENS) {
+        for (const entry of MAPS) {
+            it(`${screen.name}, ${entry.name}: at or above ${MIN} CSS px, and never smaller than before`, () => {
+                const { plain, drawn } = promptOn(screen, entry);
+                expect(drawn).toBeGreaterThanOrEqual(MIN - 1e-6);
+                expect(drawn).toBeGreaterThanOrEqual(plain - 1e-6);
+                // Where it already read, it is exactly what it was.
+                if (plain >= MIN) expect(drawn).toBeCloseTo(plain, 9);
+            });
+        }
+    }
+});

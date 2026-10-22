@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
-import { isWorldText, worldTextRasterOf } from './canvas-text';
+import { BALANCE } from '../../config/balance.config';
+import { isWorldText, requestedWorldTextSizeOf, worldTextRasterOf } from './canvas-text';
 import { renderScaleOf, subPixelOffset } from './device-pixel-canvas';
 import type { RenderScale } from './device-pixel-canvas';
+import { canvasTextScaleOf, cssPxPerGamePx, isReadableWorldText } from './screen-text-size';
 
 /**
  * The R22 probe (`__pmdTestApi.worldTextPixelGrid()`): for every world label
@@ -157,5 +159,62 @@ export async function probeWorldTextGrid(scene: Phaser.Scene): Promise<WorldText
         backing: { width: canvas.width, height: canvas.height },
         renderScale: renderScaleOf(game),
         texts: grids,
+    };
+}
+
+/**
+ * The readable-text probe (`__pmdTestApi.worldTextSizes()`): every world
+ * label the active scene holds, with the height its glyph box reaches the
+ * screen at in CSS px — raster size × the label's own scale over its raster
+ * scale × camera zoom × canvas CSS px per game px — and whether it is held to
+ * the readable floor (`makeWorldTextReadable`).
+ *
+ * Hidden and empty labels are listed too: a walk-up prompt is rastered for
+ * its size whether or not anything is in reach, so a probe can hold it to the
+ * floor without walking to an NPC first.
+ */
+export interface WorldTextSize {
+    text: string;
+    visible: boolean;
+    readable: boolean;
+    /** The size the scene asked for, world px. */
+    requestedWorldPx: number;
+    /** The glyph box's on-screen height, CSS px; null when the canvas cannot be measured. */
+    cssPx: number | null;
+}
+
+export interface WorldTextSizeReport {
+    scene: string;
+    zoom: number;
+    cssPxPerGamePx: number | null;
+    /** `BALANCE.canvasTextMinCssPx` × the player's text size: what a readable label must reach. */
+    minCssPx: number;
+    texts: WorldTextSize[];
+}
+
+export function probeWorldTextSizes(scene: Phaser.Scene): WorldTextSizeReport {
+    const game = scene.game;
+    const zoom = scene.cameras?.main?.zoom ?? 1;
+    const css = cssPxPerGamePx(game);
+    const texts: WorldTextSize[] = [];
+    for (const text of worldTexts(scene.children.list)) {
+        const raster = worldTextRasterOf(text);
+        const requested = requestedWorldTextSizeOf(text);
+        if (!raster || requested === null) continue;
+        const own = worldScale(text).y / raster.scaleY;
+        texts.push({
+            text: text.text,
+            visible: text.visible,
+            readable: isReadableWorldText(text),
+            requestedWorldPx: requested,
+            cssPx: css === null ? null : raster.sizeWorldPx * own * zoom * css,
+        });
+    }
+    return {
+        scene: scene.scene.key,
+        zoom,
+        cssPxPerGamePx: css,
+        minCssPx: BALANCE.canvasTextMinCssPx * canvasTextScaleOf(game),
+        texts,
     };
 }

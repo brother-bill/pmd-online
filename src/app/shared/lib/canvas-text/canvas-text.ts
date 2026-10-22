@@ -129,11 +129,35 @@ interface GameEventsLike {
     };
 }
 
+/**
+ * Decides the world-px size a label is rastered at, from the size its scene
+ * asked for, the zoom it is drawn under and its game's render scale. A label
+ * with none is drawn at the size asked for; `screen-text-size.ts`'s
+ * `makeWorldTextReadable` installs the one that holds it to an on-screen
+ * floor.
+ */
+export type WorldTextSizer = (
+    requestedWorldPx: number,
+    zoom: number,
+    renderScale: RenderScale,
+    game: unknown,
+) => number;
+
+/**
+ * Emitted on a world label whenever its raster SIZE moved (not merely its
+ * density), with the label: whatever is laid out around it — the next line
+ * of a sign, a wrap width — re-measures off `displayHeight` then.
+ */
+export const WORLD_TEXT_RESIZED = 'pmd-world-text-resized';
+
 /** What a world label was asked for, and the raster it is drawn at now. */
 interface WorldTextState {
     zoom: number;
+    /** The size the scene asked for; a sizer may draw it bigger. */
     sizeWorldPx: number;
     raster: WorldTextRaster;
+    game: unknown;
+    sizer?: WorldTextSizer;
 }
 
 /**
@@ -177,13 +201,9 @@ export function noteWorldTextRaster(
  * the new density and rescale, preserving any multiplier the caller applied
  * on top of the raster scale.
  */
-function followRenderScale(
-    label: Phaser.GameObjects.Text,
-    game: unknown,
-    state: WorldTextState,
-): void {
+function followRenderScale(label: Phaser.GameObjects.Text, state: WorldTextState): void {
     worldTextStates.set(label, state);
-    const events = (game as GameEventsLike | undefined)?.events;
+    const events = (state.game as GameEventsLike | undefined)?.events;
     if (!events || typeof label.once !== 'function') return;
     const onScale = (...args: unknown[]): void => {
         if (!label.active) return;
@@ -201,13 +221,57 @@ export function refreshWorldTextZoom(label: Phaser.GameObjects.Text, zoom: numbe
     applyWorldTextRaster(label, state, renderScaleOf(game));
 }
 
+/**
+ * Size a world label by `sizer` from now on (and re-raster it at once). The
+ * sizer is asked again on every render-scale change and base-zoom change,
+ * and by `refreshWorldText` for anything else it reads.
+ */
+export function setWorldTextSizer(label: Phaser.GameObjects.Text, sizer: WorldTextSizer | undefined): void {
+    const state = worldTextStates.get(label);
+    if (!state) return;
+    state.sizer = sizer;
+    applyWorldTextRaster(label, state, renderScaleOf(state.game));
+}
+
+/** Ask a world label's sizer again — something it reads moved that no event here sees. */
+export function refreshWorldText(label: Phaser.GameObjects.Text): void {
+    const state = worldTextStates.get(label);
+    if (!state || !label.active) return;
+    applyWorldTextRaster(label, state, renderScaleOf(state.game));
+}
+
+/** The game a world label was made in (its scene's), or undefined for any other object. */
+export function worldTextGameOf(object: unknown): unknown {
+    if (!object || typeof object !== 'object') return undefined;
+    return worldTextStates.get(object)?.game;
+}
+
+/** The world-px size a label's raster draws at now, or null for any other object. */
+export function worldTextSizeOf(object: unknown): number | null {
+    return worldTextRasterOf(object)?.sizeWorldPx ?? null;
+}
+
+/** The size the scene asked a world label for, before any sizer; null for any other object. */
+export function requestedWorldTextSizeOf(object: unknown): number | null {
+    if (!object || typeof object !== 'object') return null;
+    return worldTextStates.get(object)?.sizeWorldPx ?? null;
+}
+
 function applyWorldTextRaster(label: Phaser.GameObjects.Text, state: WorldTextState, scale: RenderScale): void {
-    const next = worldTextRaster(state.zoom, state.sizeWorldPx, scale);
+    const size = state.sizer ? state.sizer(state.sizeWorldPx, state.zoom, scale, state.game) : state.sizeWorldPx;
+    const next = worldTextRaster(state.zoom, size, scale);
+    const now = state.raster;
+    // Nothing moved (a resize that kept the density, a readable label whose
+    // floor did not bind): leave the label, and whatever scale a caller put
+    // on it, alone.
+    if (next.resolution === now.resolution && next.scale === now.scale && next.scaleY === now.scaleY) return;
     const kx = label.scaleX / state.raster.scale;
     const ky = label.scaleY / state.raster.scaleY;
     if (label.style.resolution !== next.resolution) label.setResolution(next.resolution);
     label.setScale(next.scale * kx, next.scaleY * ky);
+    const resized = Math.abs(next.sizeWorldPx - state.raster.sizeWorldPx) > 1e-9;
     state.raster = next;
+    if (resized && typeof label.emit === 'function') label.emit(WORLD_TEXT_RESIZED, label);
 }
 
 /**
@@ -236,7 +300,7 @@ export function addWorldText(
         strokeThickness: 3,
         ...overrides,
     }).setScale(raster.scale, raster.scaleY);
-    followRenderScale(label, game, { zoom, sizeWorldPx, raster });
+    followRenderScale(label, { zoom, sizeWorldPx, raster, game });
     return label;
 }
 
