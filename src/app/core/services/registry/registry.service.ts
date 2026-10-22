@@ -1278,6 +1278,22 @@ export class RegistryService {
     }
 
     /**
+     * Resolves once nothing about our attestation is still on its way: the
+     * stored session has been validated (`PmdAuthService.sessionReady`), and
+     * every load already out (hub entry's, a save push's) has finished. It
+     * starts no load of its own — so a caller about to change what a load
+     * would see (`useTestAttestationKey`) can let the old work land first
+     * without paying for one more round trip under the old answer.
+     */
+    async attestationSettled(): Promise<void> {
+        await this.auth.sessionReady;
+        for (let pending = this.pushRefresh ?? this.attestationInFlight; pending;
+            pending = this.pushRefresh ?? this.attestationInFlight) {
+            await pending;
+        }
+    }
+
+    /**
      * A save push landed, so the server's mirror moved and the attestation we
      * hold signs the old one. Ask again — after any load already in flight,
      * which started before the push and may answer from the cache.
