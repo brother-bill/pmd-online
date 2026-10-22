@@ -10,7 +10,7 @@ import { signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { StoryTextDialogComponent, type StoryLine, type StoryTextData } from './story-text-dialog.component';
@@ -27,7 +27,7 @@ function render(lines: (string | StoryLine)[] = [CHOICE_LINE], extra: Partial<St
     const unregisterAction = vi.fn();
     TestBed.configureTestingModule({ imports: [StoryTextDialogComponent], providers: [
         { provide: DIALOG_DATA, useValue: { lines, tutorialSkip: { eligible, busy, menuOpen, request, openMenu, closeMenu }, ...extra } },
-        { provide: DialogRef, useValue: { close } },
+        { provide: DialogRef, useValue: { close, keydownEvents: EMPTY } },
         { provide: PortraitLoaderService, useValue: {} },
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         { provide: TranslationService, useValue: { instant: (key: string) => key } },

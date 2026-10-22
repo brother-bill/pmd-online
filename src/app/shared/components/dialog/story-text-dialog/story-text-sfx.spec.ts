@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { EMPTY } from 'rxjs';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -61,7 +62,7 @@ function render(lines: StoryTextData['lines'], cache?: Set<string>) {
         imports: [StoryTextDialogComponent],
         providers: [
             { provide: DIALOG_DATA, useValue: { lines } satisfies StoryTextData },
-            { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: DialogRef, useValue: { close: vi.fn(), keydownEvents: EMPTY } },
             { provide: PortraitLoaderService, useValue: {} },
             // The box keys its own chrome (the ▼ advance control, the choice
             // group's name); this spec is about sound, so a pass-through

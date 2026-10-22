@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { hasModifierKey } from '@angular/cdk/keycodes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -25,6 +26,7 @@ import type { RankBadgeView } from '../../../config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
 import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { StoryTapAdvanceService } from '../../../../core/services/dialog/story-tap-advance.service';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
 export interface StorySpeaker {
@@ -90,7 +92,10 @@ export interface StoryTextData {
      * so it does not offer it again (`StorySayService` sets it per session).
      */
     tutorialSkipOffered?: boolean;
-    /** Dialogue boxes shown one at a time; advance with click/Space/Enter. */
+    /**
+     * Dialogue boxes shown one at a time; advance with Space/Enter, the pad's
+     * A, or a tap or click anywhere on the page that is not a control.
+     */
     lines: (string | StoryLine)[];
     /**
      * Someone else owns this box's lifetime — `StorySayService`. The box
@@ -200,6 +205,21 @@ const EMOTION_ALIASES: Record<string, string[]> = {
  * selecting a value, which is what a button is for anyway. The visible ▶
  * cursor follows real DOM focus, so the walk and the cursor cannot drift
  * apart the way they did while the cursor was a separate index.
+ *
+ * ## A tap anywhere reads on
+ *
+ * Not only a tap on the box (owner, 2026-10-22): the canvas, the letterbox
+ * bars around it on a phone, the page margin on a desktop. The box's own
+ * taps stay the frame's `(click)`; every other tap on the page comes through
+ * `StoryTapAdvanceService`, which hands this box the ones that are not on a
+ * control, and only while this box is the surface input is driving. Both end
+ * in `advance()`, so the typewriter rule is one rule — the first tap finishes
+ * the crawl, the next reads on — and an open choice still waits for a pick.
+ *
+ * Off the box, the page is the CDK's backdrop, and a backdrop click used to
+ * CLOSE a box opened dismissable (incidental flavour), unread lines and an
+ * open choice with it. It reads on instead now (`takeBackdrop`); ESC still
+ * closes such a box.
  */
 @Component({
     selector: 'app-story-text-dialog',
@@ -820,7 +840,29 @@ export class StoryTextDialogComponent {
             untracked(() => this.layoutPortrait());
         });
         this.watchViewport();
+        this.takeBackdrop();
+        const releaseTaps = inject(StoryTapAdvanceService).register({
+            element: this.host.nativeElement,
+            advance: () => this.advance(),
+        });
+        inject(DestroyRef).onDestroy(releaseTaps);
         this.showLine();
+    }
+
+    /**
+     * A backdrop click is a page tap, which reads on (see the class docblock),
+     * so the CDK's own backdrop dismissal comes off. `disableClose` is also
+     * what lets ESC close a box, so a box opened dismissable keeps that here.
+     */
+    private takeBackdrop(): void {
+        const ref = this.dialogRef;
+        if (ref.disableClose) return;
+        ref.disableClose = true;
+        ref.keydownEvents.subscribe(event => {
+            if (event.key !== 'Escape' || hasModifierKey(event)) return;
+            event.preventDefault();
+            ref.close(undefined);
+        });
     }
 
     /**

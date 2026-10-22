@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { EMPTY } from 'rxjs';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -159,7 +160,7 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             imports: [StoryTextDialogComponent],
             providers: [
                 { provide: DIALOG_DATA, useValue: data },
-                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: DialogRef, useValue: { close: vi.fn(), keydownEvents: EMPTY } },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
                 { provide: PortraitLoaderService, useValue: { getPortraitUrl: async () => null } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },

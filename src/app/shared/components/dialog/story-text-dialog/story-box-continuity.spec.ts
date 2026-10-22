@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { EMPTY } from 'rxjs';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
@@ -117,7 +118,7 @@ describe('the story box never rebuilds what it can update', () => {
             imports: [StoryTextDialogComponent],
             providers: [
                 { provide: DIALOG_DATA, useValue: { lines } satisfies StoryTextData },
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, keydownEvents: EMPTY } },
                 { provide: PortraitLoaderService, useValue: portraits.service },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
