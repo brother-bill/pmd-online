@@ -91,10 +91,13 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
 
         // A cabin, because a tent has no grid to put a chair on (tier 0
         // refuses the editor by design), and enough Poké for any shelf.
+        // Written with Phaser's loop asleep (`arrange`), as every write here.
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            await api.setHomeTier(1);
-            await api.earnMoney(50_000);
+            await api.arrange(async () => {
+                await api.setHomeTier(1);
+                await api.earnMoney(50_000);
+            });
         });
 
         // ─── (0) the square has the counter ───
@@ -159,8 +162,10 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         // Alakazam's walk-and-talk behind the counter (`pit-mode.spec.ts`).
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            await api.setStoryFlag('team-alakazam-intro');
-            await api.markCleared('tiny-woods');
+            await api.arrange(async () => {
+                await api.setStoryFlag('team-alakazam-intro');
+                await api.markCleared('tiny-woods');
+            });
         });
         await expect(dialog.locator('.grid [role="gridcell"] button.icon').first()).toBeVisible();
         await expect(dialog.locator('.cell.empty')).toHaveCount(0);
@@ -202,7 +207,10 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
 
         // Granted rather than bought, for the reason in this file's header.
         // The editor is the plot's.
-        await page.evaluate(() => (window as any).__pmdTestApi.addToBag('stump_chair', 1));
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(() => api.addToBag('stump_chair', 1));
+        });
 
         const placed = await page.evaluate(async () => {
             const editor = (window as any).__pmdTestApi.homeEditor;

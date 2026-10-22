@@ -87,13 +87,16 @@ describe('lineState (the page side of advanceReadyLine)', () => {
 });
 
 describe('awaitStoryLine (one call: wait, capture, focus, read)', () => {
-    const api = { scene: 'PlotScene', beats: {} as Record<string, boolean> };
+    const api = { scene: 'PlotScene', beats: {} as Record<string, boolean>,
+        encounter: null as { step: string | null; outcome: string | null } | null };
     const wait = (beat: string | null = null, shows: string | null = null) =>
         awaitStoryLine({ token: 't', beat, sliceMs: 0, shows });
     beforeEach(() => {
         api.scene = 'PlotScene';
         api.beats = {};
-        (window as any).__pmdTestApi = { currentScene: () => api.scene, getStoryRecord: async () => ({ beats: api.beats }) };
+        api.encounter = null;
+        (window as any).__pmdTestApi = { currentScene: () => api.scene, getStoryRecord: async () => ({ beats: api.beats }),
+            bossEncounter: () => api.encounter };
     });
     afterEach(() => {
         document.body.replaceChildren();
@@ -130,5 +133,24 @@ describe('awaitStoryLine (one call: wait, capture, focus, read)', () => {
         box.append(Object.assign(document.createElement('span'), { textContent: 'Thanks!' }));
         expect(await wait(null, 'Thanks!')).toBe('ready');
         expect(await wait(null, '500 Poké')).toBe('shows:Thanks!');
+    });
+
+    it("ends on a boss encounter's step at once, and on its outcome only once the box is gone", async () => {
+        const encounterWait = (encounter: { step: string } | 'outcome') =>
+            awaitStoryLine({ token: 't', beat: null, sliceMs: 0, shows: null, encounter });
+        renderBox('Who goes there?', false);
+        api.encounter = { step: 'articuno.greeting', outcome: null };
+        expect(await encounterWait({ step: 'articuno.leading' })).toBe('typing');
+        api.encounter.step = 'articuno.leading';
+        expect(await encounterWait({ step: 'articuno.leading' })).toBe('settled');
+        // A settled outcome with a line still showing is read first: the
+        // closing batch of an encounter comes after its outcome is decided.
+        api.encounter.outcome = 'pass';
+        expect(await encounterWait('outcome')).toBe('typing');
+        document.body.replaceChildren();
+        expect(await encounterWait('outcome')).toBe('settled');
+        // No outcome yet: a gap between batches is waited through, not an end.
+        api.encounter.outcome = null;
+        expect(await encounterWait('outcome')).toBe('waiting');
     });
 });

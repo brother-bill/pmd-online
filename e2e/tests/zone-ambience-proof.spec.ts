@@ -5,7 +5,7 @@ import { rasterWaterRegions } from '@pmd-app/core/scenes/district/ambience/water
 import { parseZoneAmbienceSpec } from '@pmd-app/shared/lib/zones/zone-ambience-contract';
 
 /**
- * Zone water ambience on the two authored real zones, day and night
+ * Zone water ambience on an authored real zone, day and night
  * (doc 61-zone-ambience-proof).
  *
  * The unit specs hold the sidecars against the decoded paintings and the
@@ -44,8 +44,17 @@ interface ProofApi {
 }
 interface LightingHook { setHour(hour: number): void; clear(): void }
 
+/*
+ * One zone's journey (2026-10-22). Waterfall Lake ran the same journey as its
+ * own test until then (~15s on two pinned CPUs): the renderer, the lighting,
+ * reduced motion and the release on leaving are one code path for every
+ * zone, and what is Waterfall Lake's own is unit-pinned in
+ * `zone-water-real-zones.spec.ts` — its sidecar against the decoded painting
+ * (regions, the island cut-out, owning painted water only), every region
+ * mounted inside the shared visit budget, and the meadow walking west into
+ * its square exit.
+ */
 const ZONES = [
-    { slug: 'waterfall-lake', name: 'Waterfall Lake', width: 456, height: 312, exitKey: 'ArrowLeft', spray: true },
     { slug: 'rub-a-dub-river', name: 'Rub-a-Dub River', width: 480, height: 336, exitKey: 'ArrowRight', spray: true },
 ] as const;
 

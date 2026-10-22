@@ -194,8 +194,11 @@ test('at home the family thanks the team and pays the reward, then the Partner w
     // until the road does.
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        await api.recruitPartner('Pikachu');
-        await api.arrangeTutorialChildFound();
+        // With Phaser's loop asleep (`arrange`), not on the standing square.
+        await api.arrange(async () => {
+            await api.recruitPartner('Pikachu');
+            await api.arrangeTutorialChildFound();
+        });
     });
     const before = await page.evaluate(() => (window as any).__pmdTestApi.getProfile());
     await enterPlot(page);

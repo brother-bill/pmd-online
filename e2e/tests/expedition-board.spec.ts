@@ -40,8 +40,14 @@ test.describe('expedition board (multi-run parking)', () => {
         const { page } = game;
         await game.skipWithoutAssets();
 
-        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
-        await page.evaluate(() => (window as any).__pmdTestApi.setStoryFlag('team-alakazam-intro'));
+        // Written with Phaser's loop asleep (`arrange`): 4s on the standing square.
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(async () => {
+                await api.markCleared('tiny-woods');
+                await api.setStoryFlag('team-alakazam-intro');
+            });
+        });
 
         await enterDungeon(page);
         await waitForDungeonLive(page);

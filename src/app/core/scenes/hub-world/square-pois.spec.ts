@@ -521,6 +521,29 @@ describe('cultivator Psyduck progression (#2010)', () => {
         expect(final?.lines).not.toEqual(initial?.lines);
         expect([initial?.pick, middle?.pick, final?.pick]).toEqual(['cycle', 'cycle', 'cycle']);
     });
+    // What `square-cultivator.spec.ts` read off the live square at the
+    // `initial` and `induction` stages until 2026-10-22: the e2e keeps one
+    // stage (`complete`, every body drawn and spoken to), and which lines the
+    // earlier stages open with is the line table's, not the browser's.
+    it('opens with the first saying before Act 1 ends, the first teaching after, and each student its own pair', () => {
+        const at = (beats: string[]) => conditions({ beats: new Set(beats) });
+        const first = (id: string, beats: string[]) => {
+            const row = group().find(candidate => candidate.id === id)!;
+            const set = townsfolkLineSet(row, at(beats));
+            return set ? pickTalkLine({ kind: 'talk', lines: set.lines, pick: set.pick }, { key: id, talks: 0, day: '2026-10-22' }) : null;
+        };
+        const induction = ['act1.guild-induction', 'square.charter'];
+        expect(first('cultivator', [])).toBe('story.square.townsfolk.cultivator.1');
+        expect(first('cultivator', induction)).toBe('story.square.townsfolk.cultivator.1');
+        expect(first('cultivator', [...induction, 'act1.complete'])).toBe('story.square.townsfolk.cultivator.13');
+        for (const id of ['cultivator-student-a', 'cultivator-student-b']) {
+            const row = group().find(candidate => candidate.id === id)!;
+            expect(townsfolkLineSet(row, at(induction))?.lines, id)
+                .toEqual([`story.square.townsfolk.${id}.1`, `story.square.townsfolk.${id}.2`]);
+            expect(townsfolkLineSet(row, at([...induction, 'act1.complete']))?.lines, id)
+                .toEqual([`story.square.townsfolk.${id}.3`, `story.square.townsfolk.${id}.4`]);
+        }
+    });
     it('uses the verified normal shiny coat, not the manifest’s mislabeled cutscene coat', () => {
         const student = group().find(row => row.id === 'cultivator-student-shiny');
         expect(student).toBeDefined();

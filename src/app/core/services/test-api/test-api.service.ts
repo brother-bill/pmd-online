@@ -1774,6 +1774,30 @@ export class TestApiService {
                 return true;
             },
             /**
+             * Run a spec's arrangement writes with Phaser's loop asleep, as
+             * `resetGame` runs its own (see the park there): one IndexedDB
+             * write costs ~3ms on a parked loop and ~550ms on a standing
+             * square, so a partner, three beats, a flag and five clears
+             * written on the live square cost `board-wrongness` 12s a test on
+             * two pinned CPUs (2026-10-22). `work` runs in the page and must
+             * not wait on a frame (a tween, a timer, a transition): only
+             * writes and reads. The loop wakes whatever `work` does, and the
+             * scene reacts to what it wrote once it does.
+             */
+            arrange: async <T>(work: () => Promise<T>): Promise<T> => {
+                const loop = (
+                    this.scenes.getCurrentScene() as unknown as {
+                        game?: { loop?: { sleep(): void; wake(): void } };
+                    } | undefined
+                )?.game?.loop;
+                loop?.sleep();
+                try {
+                    return await work();
+                } finally {
+                    loop?.wake();
+                }
+            },
+            /**
              * The save a found child leaves behind, without the floor: the
              * `tutorial-child-found` flag the memory room writes, then the
              * tent the run's settlement grants on the Partner's ground

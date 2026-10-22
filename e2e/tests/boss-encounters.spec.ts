@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
-import type { JSHandle, Locator, Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 
 /** The scene owner must expose personal clears through isDungeonCleared. */
 interface EncounterTestApi {
@@ -10,6 +11,7 @@ interface EncounterTestApi {
     bossEncounter(): { step: string | null } | null;
     dungeonState(): { phase: string; bossCount: number; endReason: string | null };
     currentScene(): string | null;
+    arrange(work: () => Promise<void>): Promise<void>;
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -20,27 +22,29 @@ test.describe('first-visit boss encounters', () => {
         // The flag first: a Tiny Woods clear on the live square is what
         // starts Team Alakazam's walk-and-talk (39s, measured in
         // `pit-mode.spec.ts`), which is not this test's.
+        // Written with Phaser's loop asleep (`arrange`): 4s on the standing square.
         await page.evaluate(async () => {
             const api = (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi;
-            await api.setStoryFlag('team-alakazam-intro');
-            await api.markCleared('tiny-woods');
+            await api.arrange(async () => {
+                await api.setStoryFlag('team-alakazam-intro');
+                await api.markCleared('tiny-woods');
+            });
         });
         await enterBossFloor(page, 'frosty-forest', 2960);
-        const dialog = page.locator('app-story-text-dialog');
 
         // Each real key finishes typing or advances a line. The encounter
         // step ends the dialogue loop; no clock is used to advance the script.
-        await expect(async () => {
-            const state = await page.evaluate(() => {
-                const api = (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi;
-                return { encounter: api.bossEncounter(), dungeon: api.dungeonState() };
-            });
-            expect(state.dungeon.bossCount).toBe(0);
-            if (state.encounter?.step === 'articuno.greeting' && await dialog.isVisible()) {
-                await page.keyboard.press('Enter');
-            }
-            expect(state.encounter?.step).toBe('articuno.leading');
-        }).toPass({ timeout: 60_000 });
+        // Read through `advanceReadyLine` (2026-10-22): a press only ever goes
+        // to a captured line, and the greeting ends on the step itself. It was
+        // a `toPass` whose 100/250/500/1000ms backoff ran between presses,
+        // ~12s of the test's ~39s on two pinned CPUs.
+        for (let lines = 0; ; lines++) {
+            expect(lines, "Articuno's greeting reached the lead within 12 lines").toBeLessThan(12);
+            const read = await advanceReadyLine(page, { encounter: { step: 'articuno.leading' } });
+            expect((await dungeonState(page)).bossCount, 'no boss spawned during the greeting').toBe(0);
+            if (read === 'settled') break;
+            expect(read, "Articuno's greeting offers no reply").not.toBe('choice');
+        }
 
         await expect.poll(() => page.evaluate(() => {
             const api = (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi;
@@ -81,31 +85,7 @@ async function dungeonState(page: Page): Promise<{ phase: string; bossCount: num
     return page.evaluate(() => (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi.dungeonState());
 }
 
-/**
- * Input changes the box's signals at once, but the box re-renders at
- * Angular's next change detection, a frame or more later on a busy runner.
- * Every read in `readEncounter` is of the DOM, so after each press or pick
- * the next read waits for that render; read before it, the box is still the
- * one the input left. That failed twice in four runs at `taskset -c 0,1`
- * (2026-10-21): a crawl the press had finished still read as typing, so the
- * next "finish" press advanced the line, and the line that press left read as
- * ready, then changed under the watch; and a ballot just answered still read
- * as open (`ballot q3 opened while reading toward the outcome`).
- */
-async function pressRendered(page: Page, owner: JSHandle<{
-    box: Element | null; line: Element | null; text: string | null; button: HTMLButtonElement | null;
-}>): Promise<void> {
-    // Rendered: the line finished (Continue `ready`) or is gone (a new line,
-    // a ballot, another box or none).
-    await page.waitForFunction(({ box, line, text, button }) =>
-        !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
-        !line?.isConnected || box.querySelector('.story-line-sizer') !== line ||
-        line.getAttribute('data-text') !== text || !!box.querySelector('.choice-option') ||
-        !button?.isConnected || box.querySelector('button.advance-hint') !== button ||
-        button.classList.contains('ready'), owner, { polling: 'raf' });
-}
-
-/** Pick a reply, then wait for the box to render the pick (`pressRendered`). */
+/** Pick a reply, then wait for the box to render the pick. */
 async function answer(page: Page, reply: Locator): Promise<void> {
     const option = await reply.elementHandle();
     const before = await page.evaluate(() => document.querySelector('app-story-text-dialog .story-line-sizer')
@@ -124,114 +104,47 @@ async function answer(page: Page, reply: Locator): Promise<void> {
 }
 
 /**
- * Read an encounter through each line's own Continue button, until the party
- * ballot `step` is open or, for `'outcome'`, until the scene has taken the
- * box away and settled on a fight or a pass.
+ * Read an encounter line by line, until the party ballot `step` is open or,
+ * for `'outcome'`, until the scene has taken the box away and settled on a
+ * fight or a pass. A choice is never pressed here.
  *
- * Each step is ONE read of the box, its line, its controls and the scene's
- * encounter state, and the press goes to the captured button. Separate reads
- * (a reply's visibility, then the hint's `ready` class, then the line, then a
- * re-resolved locator) each saw a different moment of a box that bobs, types
- * and is replaced between batches; an empty gap between two batches is not
- * the end of the dialogue, only the scene's outcome is. A choice is never
- * pressed here. A line still typing gets one press to finish its crawl
- * (2026-10-18: waiting the crawl out cost seconds a line in CI), and the next
- * read waits for that press to render (`pressRendered`). `maxLines`
- * counts the presses that advance a ready line.
+ * Each line is `advanceReadyLine` (2026-10-22): one in-page wait that
+ * captures the line and focuses its Continue, the keyboard's press (one to
+ * finish a crawl, one to acknowledge), and one in-page answer each, which
+ * waits for the box to render the press. An empty gap between two batches is
+ * not the end of the dialogue, only the scene's outcome is (`encounter:
+ * 'outcome'`). It was a handle capture, three evaluates, an
+ * `ElementHandle.press` (~0.8s) and two polls a line. `maxLines` counts the
+ * lines read.
  */
 async function readEncounter(page: Page, until: { step: string } | 'outcome', maxLines: number): Promise<void> {
     const want = until === 'outcome' ? null : until.step;
     for (let lines = 0; ;) {
-        const capture = () => page.evaluateHandle(step => {
-            const state = (window as unknown as {
-                __pmdTestApi: { bossEncounter(): EncounterProbe | null };
-            }).__pmdTestApi.bossEncounter();
-            const box = document.querySelector('app-story-text-dialog');
-            const line = box?.querySelector('.story-line-sizer') ?? null;
-            const text = line?.getAttribute('data-text') ?? null;
-            const button = box?.querySelector<HTMLButtonElement>('button.advance-hint') ?? null;
+        const read = await advanceReadyLine(page, { encounter: 'outcome' });
+        if (read === 'settled') {
+            expect(want, 'the encounter settled its outcome before the ballot opened').toBeNull();
+            return;
+        }
+        if (read === 'choice') {
             // An answered ballot keeps its replies, disabled, until the box closes.
-            const reply = box?.querySelector('.choice-option:not(:disabled)') ?? null;
-            const status = !box
-                ? (state?.outcome ? 'ended' : 'wait')
-                : reply
-                    ? (state?.openChoice && state.step === step ? 'reached' : 'ballot')
-                    : line && text !== null && button && !box.querySelector('.choice-option')
-                        ? (button.classList.contains('ready') ? 'press' : 'typing') : 'wait';
-            return { status, step: state?.step ?? null, box, line, text, button };
-        }, want);
-        let captured: Awaited<ReturnType<typeof capture>> | undefined;
-        let status = 'wait';
-        await expect.poll(async () => {
-            const candidate = await capture();
-            status = await candidate.evaluate(owner => owner.status);
-            if (status === 'wait') { await candidate.dispose(); return false; }
-            captured = candidate;
-            return true;
-        }, `the encounter shows a ready line, ${want ?? 'its outcome'} or the ballot`).toBe(true);
-        const owner = captured!;
-        try {
-            if (status === 'reached') return;
-            if (status === 'typing') {
-                // The first press finishes the crawl (25ms a character on the
-                // wall clock, seconds a line); the next capture reads it ready.
-                // A crawl that finished first takes this press as the advance,
-                // which the next capture reads as the following line.
-                const finish = await owner.getProperty('button');
-                try {
-                    await finish.asElement()?.press('Enter');
-                } catch (error) {
-                    if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message))) throw error;
-                } finally { await finish.dispose(); }
-                await pressRendered(page, owner);
+            const ballot = await page.evaluate(() => {
+                const state = (window as unknown as {
+                    __pmdTestApi: { bossEncounter(): EncounterProbe | null };
+                }).__pmdTestApi.bossEncounter();
+                return { open: !!document.querySelector('app-story-text-dialog .choice-option:not(:disabled)'),
+                    step: state?.step ?? null, openChoice: !!state?.openChoice };
+            });
+            if (!ballot.open) {
+                await page.waitForFunction(() => !document.querySelector('app-story-text-dialog .choice-option') ||
+                    !!document.querySelector('app-story-text-dialog .choice-option:not(:disabled)'), undefined, { polling: 'raf' });
                 continue;
             }
-            if (status === 'ended') {
-                expect(want, 'the encounter settled its outcome before the ballot opened').toBeNull();
-                return;
-            }
-            if (status === 'ballot') {
-                const step = await owner.evaluate(o => o.step);
-                throw new Error(`ballot ${step} opened while reading toward ${want ?? 'the outcome'}`);
-            }
-            expect(lines, `the encounter reached ${want ?? 'its outcome'} within ${maxLines} lines`).toBeLessThan(maxLines);
-            // Watch the captured button BEFORE pressing: the next line may be
-            // identical, and reuse this button and this data-text.
-            const watch = await owner.evaluateHandle(({ box, line, text, button }) => {
-                let progressed = false;
-                const inspect = (records: MutationRecord[]) => {
-                    if (records.some(record => !record.oldValue?.split(/\s+/).includes('ready') ||
-                        !button?.classList.contains('ready'))) progressed = true;
-                };
-                const observer = new MutationObserver(inspect);
-                observer.observe(button!, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
-                const owned = () => !!box?.isConnected && document.querySelector('app-story-text-dialog') === box &&
-                    !!line?.isConnected && box.querySelector('.story-line-sizer') === line &&
-                    line.getAttribute('data-text') === text && !!button?.isConnected &&
-                    box.querySelector('button.advance-hint') === button;
-                return {
-                    owned: () => owned() && !!button?.classList.contains('ready'),
-                    progressed: () => {
-                        inspect(observer.takeRecords());
-                        return progressed || !owned() || !button?.classList.contains('ready');
-                    },
-                    disconnect: () => observer.disconnect(),
-                };
-            });
-            const input = await owner.getProperty('button');
-            try {
-                // Nothing advances a ready line but input, so the capture still owns it.
-                expect(await watch.evaluate(w => w.owned())).toBe(true);
-                await input.asElement()!.press('Enter');
-                lines++;
-                await expect.poll(() => watch.evaluate(w => w.progressed()), 'the pressed line advanced').toBe(true);
-            } finally {
-                await watch.evaluate(w => w.disconnect());
-                await watch.dispose();
-                await input.dispose();
-            }
-        } finally {
-            await owner.dispose();
+            if (want !== null && ballot.openChoice && ballot.step === want) return;
+            throw new Error(`ballot ${ballot.step} opened while reading toward ${want ?? 'the outcome'}`);
+        }
+        if (read === 'read') {
+            lines++;
+            expect(lines, `the encounter reached ${want ?? 'its outcome'} within ${maxLines} lines`).toBeLessThanOrEqual(maxLines);
         }
     }
 }

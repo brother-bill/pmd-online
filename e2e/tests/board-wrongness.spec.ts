@@ -12,19 +12,24 @@ interface BoardApi {
     setStoryFlag(flag: string, value: boolean): Promise<void>;
     openHubStation(station: 'board'): boolean;
     getStoryRecord(): Promise<RecordSnapshot | null>;
+    arrange(work: () => Promise<void>): Promise<void>;
 }
 
 async function arrangeRoad(page: Page): Promise<void> {
     // Arrange through existing real progression APIs, before the unlock can
     // schedule unrelated entry scenes. Leave both wrongness beats untouched.
+    // With Phaser's loop asleep (`arrange`): written on the standing square
+    // these ten writes cost 12s of each test on two pinned CPUs (2026-10-22).
     await page.evaluate(async () => {
         const api = (window as unknown as { __pmdTestApi: BoardApi }).__pmdTestApi;
-        await api.recruitPartner('Pikachu');
-        for (const beat of ['act1.alakazam-sighting', 'act1.guild-induction', 'act1.vignette-bell']) {
-            await api.markStoryBeat(beat);
-        }
-        await api.setStoryFlag('team-alakazam-intro', true);
-        await api.clearDungeonsThrough(5);
+        await api.arrange(async () => {
+            await api.recruitPartner('Pikachu');
+            for (const beat of ['act1.alakazam-sighting', 'act1.guild-induction', 'act1.vignette-bell']) {
+                await api.markStoryBeat(beat);
+            }
+            await api.setStoryFlag('team-alakazam-intro', true);
+            await api.clearDungeonsThrough(5);
+        });
     });
     await waitForPlayerControl(page);
 }

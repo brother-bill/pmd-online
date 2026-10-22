@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page, Route } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 
 interface ArenaObject {
     name: string; x: number; y: number; scaleX: number; scaleY: number; depth: number; visible: boolean;
@@ -72,137 +73,37 @@ async function introComplete(page: Page): Promise<boolean> {
     });
 }
 
-/** The authored dialog disappears before the encounter's real spawn, fade,
- * camera release, and player input prompt. Treat that as a distinct phase so
- * the dialogue poll does not expire while the genuine fight is loading. */
-async function fightStarted(page: Page): Promise<boolean> {
-    if (await page.locator('app-story-text-dialog').isVisible()) return false;
-    return page.evaluate(() =>
-        (window as unknown as { __pmdTestApi: ArenaApi }).__pmdTestApi.bossEncounter()?.outcome === 'fight',
-    );
-}
-
-/** Capture the actual box, line and input; never retarget a replacement choice
- * with a locator's delayed Enter. Each choice selects the option whose label
- * ends with `reply`, or its FIRST option when no reply is named. */
+/**
+ * Read the boss intro to its end: the scene's encounter settled on a fight
+ * or a pass with the box gone, then a live prompt (`introComplete`). Each line
+ * is `advanceReadyLine` (one in-page wait that captures it and focuses
+ * Continue, the keyboard's presses, one in-page answer each; 2026-10-22, it
+ * was a handle capture, half a dozen evaluates, an `ElementHandle.press` and
+ * three polls a line). Each choice gets a real Enter on the option whose
+ * label ends with `reply`, or on its FIRST option when no reply is named.
+ */
 async function advanceBossIntro(page: Page, { reply = null }: { reply?: string | null } = {}): Promise<void> {
-    for (let lines = 0; lines < 48;) {
-        const capture = () => page.evaluateHandle(want => {
+    let settled = false;
+    for (let lines = 0; lines < 48 && !settled; lines++) {
+        const read = await advanceReadyLine(page, { encounter: 'outcome' });
+        settled = read === 'settled';
+        if (read !== 'choice') continue;
+        const open = await page.evaluate(want => {
+            const options = [...document.querySelectorAll('app-story-text-dialog .choice-option')];
+            const index = want === null ? 0 : options.findIndex(option => option.textContent?.trim().endsWith(want));
+            return { index, text: document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text') ?? null };
+        }, reply);
+        expect(open.index, `the open choice offers ${reply}`).toBeGreaterThanOrEqual(0);
+        await page.locator('app-story-text-dialog .choice-option').nth(open.index).press('Enter');
+        // The pick renders as a new line, or as the box going away.
+        await page.waitForFunction(before => {
             const box = document.querySelector('app-story-text-dialog');
-            const line = box?.querySelector('.story-line-sizer') ?? null;
-            const options = [...box?.querySelectorAll<HTMLButtonElement>('.choice-option') ?? []];
-            return { box, line, text: line?.getAttribute('data-text') ?? null,
-                button: box?.querySelector<HTMLButtonElement>('button.advance-hint') ?? null,
-                choice: (want === null ? options[0] : options.find(option => option.textContent?.trim().endsWith(want))) ?? null };
-        }, reply);
-        let owner: Awaited<ReturnType<typeof capture>> | undefined;
-        await expect.poll(async () => {
-            if (await introComplete(page) || await fightStarted(page)) return true;
-            const candidate = await capture();
-            if (await candidate.evaluate(({ box, line, text, button, choice }) =>
-                !!box?.isConnected && !!line?.isConnected && text !== null &&
-                (!!choice?.isConnected || !!button?.isConnected))) {
-                owner = candidate; return true;
-            }
-            await candidate.dispose();
-            return false;
-        }).toBe(true);
-        if (!owner) {
-            if (!(await introComplete(page))) expect(await fightStarted(page)).toBe(true);
-            break;
-        }
-        const captured = owner;
-        const state = () => captured.evaluate(({ box, line, text, button, choice }, want) => {
-            const changed = !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
-                !line?.isConnected || box.querySelector('.story-line-sizer') !== line || line.getAttribute('data-text') !== text;
-            const options = [...box?.querySelectorAll('.choice-option') ?? []];
-            const chosen = (want === null ? options[0] : options.find(option => option.textContent?.trim().endsWith(want))) ?? null;
-            return { changed, choiceAppeared: options.length > 0, replyMissing: options.length > 0 && !chosen,
-                choiceOwned: !!choice?.isConnected && chosen === choice,
-                buttonOwned: !!button?.isConnected && box?.querySelector('button.advance-hint') === button,
-                ready: !!button?.classList.contains('ready') };
-        }, reply);
-        const watchTyping = () => captured.evaluateHandle(({ box, line, button }) => {
-            let restarted = false;
-            const sameOwner = () => !!box?.isConnected && document.querySelector('app-story-text-dialog') === box &&
-                !!line?.isConnected && box.querySelector('.story-line-sizer') === line &&
-                !!button?.isConnected && box.querySelector('button.advance-hint') === button;
-            const inspect = (records: MutationRecord[]) => {
-                if (!sameOwner()) return;
-                // Consecutive identical lines reuse all three nodes and data-text.
-                // Observe the actual ready -> typing cycle before Enter so polling
-                // cannot miss it once the next identical line finishes typing.
-                if (records.some(record => record.target === button && record.attributeName === 'class' &&
-                    (!record.oldValue?.split(/\s+/).includes('ready') || !button?.classList.contains('ready')))) restarted = true;
-            };
-            const observer = new MutationObserver(inspect);
-            if (sameOwner() && button?.classList.contains('ready')) {
-                observer.observe(button, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
-            }
-            return { restarted: () => { inspect(observer.takeRecords()); return restarted; },
-                disconnect: () => observer.disconnect() };
-        });
-        let typing: Awaited<ReturnType<typeof watchTyping>> | undefined;
-        let input: Awaited<ReturnType<typeof captured.getProperty>> | undefined;
-        try {
-            const initial = await state();
-            if (initial.changed) continue;
-            expect(initial.replyMissing, `the open choice offers ${reply}`).toBe(false);
-            if (initial.choiceAppeared) {
-                if (!initial.choiceOwned) continue;
-                input = await captured.getProperty('choice');
-            } else {
-                // The product's first press finishes the crawl (25ms a
-                // character on the wall clock: seconds a line, a whole intro
-                // of them); the press below then advances, as
-                // `advanceReadyLine` reads every other story. A crawl that
-                // finished first takes this press as the advance instead,
-                // which the poll sees as a changed line.
-                if (!initial.ready && initial.buttonOwned) {
-                    const finish = await captured.getProperty('button');
-                    try {
-                        await finish.asElement()?.press('Enter');
-                    } catch (error) {
-                        if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message))) throw error;
-                    } finally { await finish.dispose(); }
-                }
-                await expect.poll(async () => {
-                    const current = await state();
-                    return current.changed || current.choiceAppeared || current.ready;
-                }).toBe(true);
-                const ready = await state();
-                if (ready.changed || ready.choiceAppeared) continue;
-                expect(ready.buttonOwned).toBe(true);
-                input = await captured.getProperty('button');
-            }
-            const element = input.asElement();
-            expect(element).not.toBeNull();
-            if (!initial.choiceAppeared) typing = await watchTyping();
-            const current = await state();
-            if (current.changed || (initial.choiceAppeared ? !current.choiceOwned : current.choiceAppeared)) continue;
-            if (!initial.choiceAppeared && (!current.buttonOwned || !current.ready)) continue;
-            try {
-                await element!.press('Enter');
-                lines++;
-            } catch (error) {
-                const progressed = await state();
-                if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message) &&
-                    (progressed.changed || (initial.choiceAppeared ? !progressed.choiceOwned : progressed.choiceAppeared)))) throw error;
-            }
-            await expect.poll(async () => {
-                const after = await state();
-                return after.changed || (initial.choiceAppeared ? !after.choiceOwned : after.choiceAppeared) ||
-                    (typing ? await typing.evaluate(watch => watch.restarted()) : false) ||
-                    await introComplete(page) || await fightStarted(page);
-            }).toBe(true);
-        } finally {
-            if (typing) { await typing.evaluate(watch => watch.disconnect()); await typing.dispose(); }
-            await input?.dispose(); await captured.dispose();
-        }
-        if (await fightStarted(page)) break;
+            return !box || !box.querySelector('.choice-option') ||
+                box.querySelector('.story-line-sizer')?.getAttribute('data-text') !== before;
+        }, open.text, { polling: 'raf' });
     }
+    expect(settled, 'the authored intro settled within its 48-line input cap').toBe(true);
     await expect.poll(() => introComplete(page), 'the real boss intro handoff reaches a live player prompt').toBe(true);
-    expect(await introComplete(page), 'the authored intro completed within its 48-line input cap').toBe(true);
 }
 
 type ObjectIdentity = Pick<ArenaObservation, 'ownerId' | 'generation'> & { objectId: number };

@@ -20,6 +20,7 @@ interface Api {
     pickTerrain(id: string): Promise<void>;
     markStoryBeat(beat: string): Promise<void>;
     openPlot(): Promise<void>;
+    arrange(work: () => Promise<void>): Promise<void>;
     openPlotHouse(): Promise<boolean>;
     currentScene(): string;
     plotBase(): Base;
@@ -62,8 +63,11 @@ test('an anonymous account-home visit renders native geometry and preserves the 
     // These are transparent rendering preconditions, not an earned plot grant.
     await page.evaluate(async () => {
         const live = (window as unknown as { __pmdTestApi: Api }).__pmdTestApi;
-        await live.setHomeTier(1); await live.pickTerrain('energetic-forest');
-        await live.markStoryBeat('square.plot'); await live.markStoryBeat('home.arrival');
+        // The writes with Phaser's loop asleep (`arrange`); the walk to the plot after.
+        await live.arrange(async () => {
+            await live.setHomeTier(1); await live.pickTerrain('energetic-forest');
+            await live.markStoryBeat('square.plot'); await live.markStoryBeat('home.arrival');
+        });
         await live.openPlot();
     });
     await page.waitForFunction(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.currentScene() === 'PlotScene');

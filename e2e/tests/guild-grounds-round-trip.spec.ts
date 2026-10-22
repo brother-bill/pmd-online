@@ -76,7 +76,7 @@ async function advanceLine(page: Page, box: Locator, press: () => Promise<void>)
 }
 
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
-    test('square → north road → the dojo → back down to spawn-north', async ({ game }) => {
+    test('square → north road → the dojo → back down to spawn-north', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
 

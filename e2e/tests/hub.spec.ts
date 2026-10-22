@@ -27,7 +27,7 @@ test.describe('hub stations (doc 08)', () => {
     // Each test pays a warm reset (~8s on a CI runner), and these are DOM
     // dialogs that leave nothing behind but the save the next reset wipes:
     // two shops, two vaults and two boards are one test each (2026-10-18).
-    test('Kecleon shops: seeded money buys stock, the bag sells back, and the purple brother stocks only TMs', async ({ game }) => {
+    test('Kecleon shops: seeded money buys stock, the bag sells back, and the purple brother stocks only TMs', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
 
         // Seed money (test api) + a known sellable item

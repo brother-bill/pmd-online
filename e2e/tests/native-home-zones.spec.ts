@@ -68,10 +68,13 @@ test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east
     await game.skipWithoutAssets([`feature/zone/${zone}.png`, 'objects/House_Normal.None.png']);
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        await api.setHomeTier(1);
-        await api.earnMoney(50_000);
-        await api.markStoryBeat('square.plot');
-        await api.markStoryBeat('home.arrival');
+        // With Phaser's loop asleep (`arrange`), not on the standing square.
+        await api.arrange(async () => {
+            await api.setHomeTier(1);
+            await api.earnMoney(50_000);
+            await api.markStoryBeat('square.plot');
+            await api.markStoryBeat('home.arrival');
+        });
     });
     expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
     const wares = page.locator('app-kecleon-shop-dialog');
@@ -160,10 +163,13 @@ for (const [part, sweep] of PARTS.entries()) {
         await game.skipWithoutAssets([...sweep.map(zone => `feature/zone/${zone}.png`), 'objects/House_Normal.None.png']);
         await page.evaluate(async first => {
             const api = (window as any).__pmdTestApi;
-            await api.setHomeTier(1);
-            await api.markStoryBeat('square.plot');
-            await api.markStoryBeat('home.arrival');
-            await api.pickTerrain(first);
+            // The writes with Phaser's loop asleep (`arrange`); the walk to the plot after.
+            await api.arrange(async () => {
+                await api.setHomeTier(1);
+                await api.markStoryBeat('square.plot');
+                await api.markStoryBeat('home.arrival');
+                await api.pickTerrain(first);
+            });
             await api.openPlot();
         }, sweep[0]);
         await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');

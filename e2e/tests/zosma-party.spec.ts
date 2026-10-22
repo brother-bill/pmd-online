@@ -622,7 +622,7 @@ test.describe('Zosma chat: a line said in a room floats over the speaker on ever
         await chatRelay?.stop();
     });
 
-    test('in the square: a typed line floats over the speaker on both screens, and logs', async () => {
+    test('in the square: a typed line floats over the speaker on both screens, and logs', { tag: '@smoke' }, async () => {
         // The north road opens with the awakening (as `enterStadium` above).
         for (const player of [c, d]) {
             await player.page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));

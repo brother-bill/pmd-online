@@ -141,7 +141,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     clever: one IndexedDB write costs 3ms while the square is staging and
     ~550ms once it is standing, so a reset split across CDP round trips cost
     ten seconds a test — worse than the page load it replaces. Anything you
-    add to the reset goes INSIDE that one call.
+    add to the reset goes INSIDE that one call. A test's own arrangement
+    on a standing scene (beats, flags, clears, a recruit, money) goes inside
+    `__pmdTestApi.arrange(async () => { ... })`, which sleeps that loop for
+    the writes and wakes it after: `board-wrongness` spent 12–16s a test on
+    five such writes on the live square.
+  - A boss encounter's dialogue is read with `advanceReadyLine(page,
+    { encounter })` (`{ step }` or `'outcome'`): the end is checked in the
+    same in-page wait as the line, not by a poll between lines.
   - **A test that needs other beats or another starter says so up front**:
     `test.use({ resetOptions: { beats, starter, rebuild } })` in the file or
     a `describe`, and the warm reset IS that reset. A `game.reset(...)` as
@@ -279,6 +286,36 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     and a `serial` file stays together. Before adding tests, check the
     slowest part's step-summary total. A part past 25 minutes is the
     point to trim or to raise `e2e_shards`.
+  - **Two tiers: `@smoke` at deploy, the whole suite nightly** (owner,
+    2026-10-22; the superproject's CI audit
+    `ci-audit-2026-10-22.md` §5). A deploy runs the smoke tier, twelve tests
+    tagged `{ tag: '@smoke' }` that walk the journeys a broken build would
+    break for every player: the quiz on a fresh save (`quiz`), the beach
+    cold open into the plea (`story-act1`), Tiny Woods floor 1 by the menus
+    (`dungeon-run`), a reload (`persistence`), the square to a plot and to
+    the Guild Grounds and back (`plot-round-trip`, `guild-grounds-round-trip`),
+    Play into a purchased home (`home-arrival`), the Kecleon shops (`hub`'s
+    first test), two players joining Zosma and chatting in the square
+    (`zosma-party`'s chat room, its first test), an own Quick Chat line
+    (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
+    2560×1440) and the public reader (`wiki-navigation`'s first test). The
+    whole suite runs nightly, on a `ci`-labelled PR, and at a deploy whose
+    last nightly is red or stale; unit tests, lint, typecheck and the
+    content validators still gate every deploy.
+    - Run a tier from `e2e/`: `CI=1 PMD_E2E_WORKERS=1 npx playwright test
+      --grep @smoke` (or `pnpm run test:e2e:smoke` from the app root), and
+      the whole suite without `--grep`. `PMD_E2E_BUDGET_MIN=5` gives the
+      budget reporter the smoke tier's budget.
+    - **The smoke budget is 5 minutes of Playwright on one worker and two
+      CPUs.** Measured 3.8, 4.1 and 4.2 minutes
+      (three runs, 12 passed each, 2026-10-22, `taskset -c 0,1` on a loaded
+      box) against 32 minutes for the whole suite the same way. A new
+      smoke test replaces one, it is not added: the tier is the player's
+      front door, not a second copy of the suite.
+    - Tagging a test in a `serial` file is safe on its own: `--grep` runs
+      only the tagged test, with the file's `beforeAll` (Zosma's relay and
+      two players) when it has one, so a smoke test must not lean on an
+      earlier test of its file having run.
   - **How to measure it.** In CI, `e2e/reporters/suite-budget.ts` does it.
     It prints one live `::warning title=pmd-online e2e budget::` the moment
     the run passes 20 minutes (live because a killed job never reaches

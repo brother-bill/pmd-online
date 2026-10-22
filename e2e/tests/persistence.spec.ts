@@ -27,7 +27,7 @@ import { openApp } from '../helpers/boot';
 // hook via window inside each callback, never via Node-scope helpers.
 
 test.describe('save persistence (RxDB through a real browser)', () => {
-    test('the starter, money, bag and an accepted mission all survive a reload', async ({ game }) => {
+    test('the starter, money, bag and an accepted mission all survive a reload', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
 
         // A fresh install's save, not the fixture's: no starter, no beats.

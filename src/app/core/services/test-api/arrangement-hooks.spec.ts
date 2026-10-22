@@ -10,6 +10,7 @@ interface ArrangementHooks {
     placeWalker(x: number, y: number): boolean;
     restaurantTutorialSeconds(seconds: number): boolean;
     reenterScene(): Promise<boolean>;
+    arrange<T>(work: () => Promise<T>): Promise<T>;
 }
 
 const testWindow = window as unknown as { __pmdTestApi?: ArrangementHooks };
@@ -64,6 +65,24 @@ describe('__pmdTestApi.restaurantTutorialSeconds', () => {
         expect(install({ scenes: scenesOn({ debugTutorialLength }) }).restaurantTutorialSeconds(40)).toBe(true);
         expect(debugTutorialLength).toHaveBeenCalledWith(40);
         expect(install({ scenes: scenesOn({}) }).restaurantTutorialSeconds(40)).toBe(false);
+    });
+});
+
+describe('__pmdTestApi.arrange', () => {
+    it("runs the writes with Phaser's loop asleep, wakes it after, and answers what they return", async () => {
+        const order: string[] = [];
+        const loop = { sleep: vi.fn(() => order.push('sleep')), wake: vi.fn(() => order.push('wake')) };
+        const api = install({ scenes: scenesOn({ game: { loop } }) });
+        expect(await api.arrange(async () => { order.push('write'); return 7; })).toBe(7);
+        expect(order).toEqual(['sleep', 'write', 'wake']);
+    });
+
+    it('wakes the loop when a write fails, and runs with no scene at all', async () => {
+        const loop = { sleep: vi.fn(), wake: vi.fn() };
+        const api = install({ scenes: scenesOn({ game: { loop } }) });
+        await expect(api.arrange(async () => { throw new Error('write refused'); })).rejects.toThrow('write refused');
+        expect(loop.wake).toHaveBeenCalledTimes(1);
+        expect(await install({ scenes: scenesOn(undefined) }).arrange(async () => 'done')).toBe('done');
     });
 });
 
