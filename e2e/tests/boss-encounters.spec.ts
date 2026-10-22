@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page } from '@playwright/test';
+import type { JSHandle, Locator, Page } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
 
 /** The scene owner must expose personal clears through isDungeonCleared. */
@@ -82,6 +82,48 @@ async function dungeonState(page: Page): Promise<{ phase: string; bossCount: num
 }
 
 /**
+ * Input changes the box's signals at once, but the box re-renders at
+ * Angular's next change detection, a frame or more later on a busy runner.
+ * Every read in `readEncounter` is of the DOM, so after each press or pick
+ * the next read waits for that render; read before it, the box is still the
+ * one the input left. That failed twice in four runs at `taskset -c 0,1`
+ * (2026-10-21): a crawl the press had finished still read as typing, so the
+ * next "finish" press advanced the line, and the line that press left read as
+ * ready, then changed under the watch; and a ballot just answered still read
+ * as open (`ballot q3 opened while reading toward the outcome`).
+ */
+async function pressRendered(page: Page, owner: JSHandle<{
+    box: Element | null; line: Element | null; text: string | null; button: HTMLButtonElement | null;
+}>): Promise<void> {
+    // Rendered: the line finished (Continue `ready`) or is gone (a new line,
+    // a ballot, another box or none).
+    await page.waitForFunction(({ box, line, text, button }) =>
+        !box?.isConnected || document.querySelector('app-story-text-dialog') !== box ||
+        !line?.isConnected || box.querySelector('.story-line-sizer') !== line ||
+        line.getAttribute('data-text') !== text || !!box.querySelector('.choice-option') ||
+        !button?.isConnected || box.querySelector('button.advance-hint') !== button ||
+        button.classList.contains('ready'), owner, { polling: 'raf' });
+}
+
+/** Pick a reply, then wait for the box to render the pick (`pressRendered`). */
+async function answer(page: Page, reply: Locator): Promise<void> {
+    const option = await reply.elementHandle();
+    const before = await page.evaluate(() => document.querySelector('app-story-text-dialog .story-line-sizer')
+        ?.getAttribute('data-text') ?? null);
+    try {
+        await option!.click();
+        // A party ballot disables its replies; a solo pick moves to the next
+        // line, which may reuse this very button.
+        await page.waitForFunction(({ option, before }) =>
+            !option.isConnected || (option as HTMLButtonElement).disabled ||
+            document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text') !== before,
+        { option: option!, before }, { polling: 'raf' });
+    } finally {
+        await option?.dispose();
+    }
+}
+
+/**
  * Read an encounter through each line's own Continue button, until the party
  * ballot `step` is open or, for `'outcome'`, until the scene has taken the
  * box away and settled on a fight or a pass.
@@ -93,7 +135,8 @@ async function dungeonState(page: Page): Promise<{ phase: string; bossCount: num
  * and is replaced between batches; an empty gap between two batches is not
  * the end of the dialogue, only the scene's outcome is. A choice is never
  * pressed here. A line still typing gets one press to finish its crawl
- * (2026-10-18: waiting the crawl out cost seconds a line in CI). `maxLines`
+ * (2026-10-18: waiting the crawl out cost seconds a line in CI), and the next
+ * read waits for that press to render (`pressRendered`). `maxLines`
  * counts the presses that advance a ready line.
  */
 async function readEncounter(page: Page, until: { step: string } | 'outcome', maxLines: number): Promise<void> {
@@ -140,6 +183,7 @@ async function readEncounter(page: Page, until: { step: string } | 'outcome', ma
                 } catch (error) {
                     if (!(error instanceof Error && /element is not attached to the DOM/i.test(error.message))) throw error;
                 } finally { await finish.dispose(); }
+                await pressRendered(page, owner);
                 continue;
             }
             if (status === 'ended') {
@@ -201,7 +245,7 @@ test.describe('Mew first visit', () => {
         const page = game.page;
         await enterBossFloor(page, 'buried-relic', 15142);
         await readEncounter(page, { step: 'offer' }, 24);
-        await page.getByRole('button', { name: 'Take the quiz', exact: true }).click();
+        await answer(page, page.getByRole('button', { name: 'Take the quiz', exact: true }));
         for (let i = 1; i <= 3; i++) {
             await readEncounter(page, { step: `q${i}` }, 24);
             const state = await encounter(page);
@@ -209,7 +253,7 @@ test.describe('Mew first visit', () => {
             expect(id, 'active question exposed by bossEncounter()').toBeDefined();
             const correct = CORRECT_OPTIONS[id!];
             expect(correct).toBeDefined();
-            await page.locator('app-story-text-dialog .choice-option').nth(correct).click();
+            await answer(page, page.locator('app-story-text-dialog .choice-option').nth(correct));
         }
         await readEncounter(page, 'outcome', 16);
         expect((await encounter(page))?.outcome).toBe('pass');
