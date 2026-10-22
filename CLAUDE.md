@@ -583,6 +583,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   migration); a failed open is `DatabaseService.openFailure`, which the
   recovery dialog shows — never a bare `logger.error` behind a `ready` that
   never resolves.
+- Canvas text a player READS (a walk-up prompt, a nameplate, a signpost,
+  the title screen's lines, a damage number): `addReadableWorldText` /
+  `makeWorldTextReadable` (`shared/lib/canvas-text/screen-text-size.ts`),
+  never a bare `addWorldText`. It holds the label to the chat bubble's rule
+  — at least `BALANCE.canvasTextMinCssPx` CSS px on screen, times the
+  player's text size — and re-rasters it on every zoom, canvas-size,
+  render-scale and preference change (owner 2026-10-22: the Guild Grounds'
+  prompt was 6 CSS px on a phone held upright). Whatever is laid out around
+  a raised label listens for `WORLD_TEXT_RESIZED` (`stackedLineYs` for a
+  stack of lines, `title-layout.ts` for a screen). Lettering painted onto a
+  piece of art at the art's own size (the café's name plate, the stadium's
+  marquee) stays a plain world label. `__pmdTestApi.worldTextSizes()` and
+  `e2e/helpers/readable-text.ts` measure it in a browser.
 - Tile→pixel: `tileToWorld()/worldToTile()` next to DungeonConfig.
 - Keyboard defaults: Phaser's `KeyboardManager` listens on **window** and
   `preventDefault()`s every captured key — and `createCursorKeys()` /
