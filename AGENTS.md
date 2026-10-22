@@ -163,8 +163,11 @@ initializes a new one):
 git submodule update --init --recursive
 ```
 
-`postinstall` sets the following on every `pnpm install`; without pnpm, run
-them once per clone. They act only on initialized submodules, so a
+`postinstall` sets the following on every `pnpm install`, plus
+`core.hooksPath .githooks` (on GitHub Actions only the last line: a
+self-hosted runner's checkout outlives the job, and the recursion and the
+pre-push hook it left there broke later checkouts and pushes, #1164); without
+pnpm, run them once per clone. They act only on initialized submodules, so a
 partial-access checkout is safe, and you normally run nothing after a pull or
 branch switch.
 
@@ -836,7 +839,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`helpers/tutorial-story.ts`), which waits in the page
     (`waitForFunction`) rather than with an `expect.poll` a line, whose
     backoff (100/250/500/1000ms) a press could wait out twice a line. Two
-    tutorial tests ran out their 90s in that wait in run 39570418331.
+    tutorial tests ran out their 90s in that wait in run 39570418331. A
+    story line is also a count of round trips, each about a frame on a
+    runner: three a typed line, five a typing one (one in-page wait that
+    captures and focuses Continue, keyboard presses, one in-page answer
+    each). It was eight and ten, with an `ElementHandle.press` at ~0.8s, and
+    the same two tests ran out their 90s on that in run 39670517283.
     A sleep added back will pass on this box and fail on a runner at `simSecondsPerSecond: 0.19`, which is the only box
     whose opinion matters.
 - **Specs share module singletons.** `@angular/build:unit-test` runs vitest
