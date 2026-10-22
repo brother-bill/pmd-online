@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page, Route } from '@playwright/test';
+import type { APIResponse, Page, Route } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
 import { nextFrame } from '../helpers/walk';
 import type { StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
@@ -11,7 +11,18 @@ interface Report { frames: number; actors: StadiumSpriteSnapshot[]; violations: 
 const ATLAS = /\/sprites\/0311\/.*-(Anim|Shadow)\.(png|json)(?:\?|$)/;
 
 /** A request barrier, installed before entry. Each generation owns its requests,
- * including ones the loader cancels on shutdown. No timer decides readiness. */
+ * including ones the loader cancels on shutdown. No timer decides readiness.
+ *
+ * A release FULFILS each request with the real CDN response, fetched by the
+ * test's own process (`route.fetch`), rather than `continue()`-ing it. A
+ * continued request is sent by Chromium at the moment of release, and
+ * Chromium fails an in-flight request with `net::ERR_NETWORK_CHANGED`
+ * whenever any of the host's interfaces changes. On the shared CI runner
+ * that failed one released `Idle-Anim.png` with exactly that error
+ * (deploy run 39845957888), the loader rightly hid the
+ * failed atlas, and the reveal below waited out its 10s for a body that was
+ * never coming. The bytes, the loader's timing and every assertion are the
+ * same; a failure of the fetch itself now fails as itself, by URL. */
 class AtlasBarrier {
     private readonly held = new Set<{ route: Route; finish: () => void }>();
     readonly requests: string[] = [];
@@ -28,12 +39,21 @@ class AtlasBarrier {
         });
     };
     private async complete(route: Route): Promise<void> {
+        let response: APIResponse | undefined;
+        if (this.mode === 'release') {
+            const url = route.request().url();
+            response = await route.fetch().catch((error: unknown) => {
+                throw new Error(`Stadium: the barrier's own fetch of ${url} failed: ${String(error)}`);
+            });
+        }
         try {
-            if (this.mode === 'release') await route.continue();
+            if (response) await route.fulfill({ response });
             else await route.abort('failed');
         } catch (error) {
             // Departing can cancel a held XHR before Playwright releases it.
             if (!/already handled|closed|Invalid InterceptionId/i.test(String(error))) throw error;
+        } finally {
+            await response?.dispose();
         }
     }
     async install(): Promise<void> { await this.page.route(ATLAS, this.handler); }
