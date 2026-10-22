@@ -66,6 +66,8 @@ import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dial
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeService } from '../home/home.service';
 import { HomeVisitStore } from '../home/home-visit.store';
@@ -1599,6 +1601,16 @@ export class TestApiService {
             recruitPartner: (species: string) => this.save.recruitPartner(species),
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
+            /**
+             * Put up a story box reading `lines`, opened as incidental flavour
+             * is (dismissable, the default backdrop). For a probe whose subject
+             * is how the box is READ — taps on the page around it
+             * (`story-tap-advance.spec.ts`) — not what a scene says in it.
+             */
+            sayStory: (lines: string[]) => {
+                this.dialogs.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, { data: { lines } });
+                return true;
+            },
             earnMoney: (amount: number) => this.save.earnMoney(amount),
             /** Whiscash Pond probes: drive and read the lake's strike window. */
             fishingState: () => ({

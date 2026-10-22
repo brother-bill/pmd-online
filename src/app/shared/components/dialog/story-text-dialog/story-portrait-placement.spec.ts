@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { EMPTY } from 'rxjs';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -154,7 +155,7 @@ describe('the story box applies the placement', () => {
             imports: [StoryTextDialogComponent],
             providers: [
                 { provide: DIALOG_DATA, useValue: { lines } satisfies StoryTextData },
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, keydownEvents: EMPTY } },
                 {
                     provide: PortraitLoaderService,
                     useValue: {

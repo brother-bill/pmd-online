@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { EMPTY } from 'rxjs';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
@@ -15,7 +16,7 @@ function render(party?: StoryPartyChoice, managed = false, text = '') {
             { provide: DIALOG_DATA, useValue: { managed, lines: [{ text, choice: {
                 id: 'boss', options: [{ key: 'fight', label: 'Fight' }, { key: 'pass', label: 'Pass' }], party,
             } }] } },
-            { provide: DialogRef, useValue: { close } },
+            { provide: DialogRef, useValue: { close, keydownEvents: EMPTY } },
             { provide: PortraitLoaderService, useValue: {} },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             { provide: TranslationService, useValue: {
