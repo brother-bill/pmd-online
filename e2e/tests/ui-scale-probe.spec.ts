@@ -13,7 +13,14 @@ import {
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 import { phoneMoveWheel } from '../helpers/move-wheel';
-import { expectReadableTitleScreen, expectReadableWorldText } from '../helpers/readable-text';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
+import {
+    expectReadableAtZoom,
+    expectReadableTitleScreen,
+    expectReadableWorldText,
+    holdFarsightSpecs,
+    popLeaderDamageNumber,
+} from '../helpers/readable-text';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -79,6 +86,13 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  */
 
 test.describe.configure({ mode: 'serial' });
+
+/**
+ * The most zoomed-out camera a player can reach: the dungeon's wheel and
+ * pinch floor. Readable text is held to its floor there too (owner
+ * 2026-10-22), so the town probes pull their cameras out to it.
+ */
+const MOST_ZOOMED_OUT = BALANCE.dungeonZoom.min;
 
 // NOTE: page.evaluate callbacks serialize into the browser — everything they
 // use is defined inside them, never in Node scope.
@@ -454,6 +468,7 @@ test.describe('world text at every DPR (R22)', () => {
         // on the title screen. Last, since Enter on the title goes on to the
         // main menu, which the next test's reset walks home from.
         await expectReadableWorldText(game.page, 'desktop 1280x720, the square');
+        await expectReadableAtZoom(game.page, 'desktop 1280x720, the square', MOST_ZOOMED_OUT);
         await expectReadableTitleScreen(game.page, 'desktop 1280x720');
     });
 
@@ -624,15 +639,24 @@ test.describe('portrait phone, 390x844', () => {
         await enterNorth(page);
         await waitForPlayerControl(page, 30_000);
         await expectReadableWorldText(page, 'portrait phone, the Guild Grounds');
+        await expectReadableAtZoom(page, 'portrait phone, the Guild Grounds', MOST_ZOOMED_OUT);
         await walkIntoExit(page, 'ArrowDown', 'HubWorldScene');
         await waitForPlayerControl(page, 30_000);
         await enterSouth(page);
         await waitForPlayerControl(page, 30_000);
         await expectReadableWorldText(page, 'portrait phone, the Landing');
+        await expectReadableAtZoom(page, 'portrait phone, the Landing', MOST_ZOOMED_OUT);
         await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
         await waitForHub(page);
 
+        // The dungeon is where the most zoomed-out camera lives (its wheel
+        // and pinch floor), unlocked by holding Farsight Specs: a damage
+        // number drawn out there still reads.
+        await holdFarsightSpecs(page);
         await enterDungeon(page);
+        await expectReadableAtZoom(page, 'portrait phone, a dungeon floor', MOST_ZOOMED_OUT, {
+            afterZoom: () => popLeaderDamageNumber(page),
+        });
 
         const hud = await page.evaluate(() =>
             ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'].map(sel => {

@@ -5,6 +5,7 @@ import {
     RASTER_GRID_PX,
     addWorldText,
     refreshWorldText,
+    refreshWorldTextZoom,
     requestedWorldTextSizeOf,
     setWorldTextSizer,
     worldTextGameOf,
@@ -282,6 +283,17 @@ export function readableWorldTextSize(
     }).sizeWorldPx;
 }
 
+/** `Phaser.Scenes.Events.PRE_RENDER`: a scene's systems emit it before each frame is drawn. */
+const SCENE_PRE_RENDER = 'prerender';
+
+interface ReadableSceneLike {
+    events?: {
+        on?(event: string, fn: () => void): unknown;
+        off?(event: string, fn: () => void): unknown;
+    };
+    cameras?: { main?: { zoom?: number } };
+}
+
 /** A label `makeWorldTextReadable` holds to the floor. */
 const readableLabels = new WeakSet<object>();
 
@@ -292,8 +304,8 @@ export function isReadableWorldText(object: unknown): boolean {
 
 /**
  * Hold an `addWorldText` label to the readable rule from now on: re-rastered
- * (never stretched) whenever the zoom it is drawn under, the canvas's render
- * scale, the canvas's CSS size or the player's text size moves. Its anchor
+ * (never stretched) whenever its scene's live camera zoom, the canvas's
+ * render scale, the canvas's CSS size or the player's text size moves. Its anchor
  * stays where it was put, so a label with origin (0.5, 1) grows upward from
  * the head it hangs over. Anything laid out AROUND it hears
  * `WORLD_TEXT_RESIZED` on the label.
@@ -320,9 +332,23 @@ export function makeWorldTextReadable(
     const refresh = (): void => refreshWorldText(label);
     game.events?.on?.(CANVAS_TEXT_SCALE_CHANGED, refresh);
     game.scale?.on?.('resize', refresh);
+    // …and the LIVE camera zoom, read before every frame is drawn (owner
+    // 2026-10-22: "readable at ANY zoom level"). The zoom a label was made
+    // at is only where it starts: the dungeon's wheel and pinch go down to
+    // `BALANCE.dungeonZoom.min`, a story camera moves over a town map, the
+    // stadium zooms while a button is held. Unchanged, this is one compare.
+    const scene = label.scene as unknown as ReadableSceneLike | undefined;
+    const followZoom = (): void => {
+        const zoom = scene?.cameras?.main?.zoom;
+        if (typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0) {
+            refreshWorldTextZoom(label, zoom, game);
+        }
+    };
+    scene?.events?.on?.(SCENE_PRE_RENDER, followZoom);
     label.once('destroy', () => {
         game.events?.off?.(CANVAS_TEXT_SCALE_CHANGED, refresh);
         game.scale?.off?.('resize', refresh);
+        scene?.events?.off?.(SCENE_PRE_RENDER, followZoom);
     });
     return label;
 }

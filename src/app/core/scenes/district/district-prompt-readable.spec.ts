@@ -11,6 +11,8 @@ import { letterboxFitZoom } from './district-letterbox';
 import { districtFitZoom } from './district-plumbing';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
+import { ZONE_ZOOM } from '../zone/zone-descriptor';
+import { BEACH_STAGE } from '../beach-intro/beach-stage';
 
 /**
  * The owner's report, as a table (2026-10-22, on a phone): the walk-up
@@ -100,5 +102,50 @@ describe('the walk-up prompt reads on both sides of town, on every screen', () =
                 if (plain >= MIN) expect(drawn).toBeCloseTo(plain, 9);
             });
         }
+    }
+});
+
+/**
+ * The owner's rule (2026-10-22): text is readable at ANY zoom — the
+ * district's, the dungeon's, and any zoomed-out area added later. Every
+ * camera zoom the game authors is listed here, and the most zoomed-out of
+ * them is the dungeon wheel's floor. A readable label of every size the
+ * game asks for holds the floor there on every screen; the live-zoom
+ * follow that gets a label made at another zoom to it is
+ * `readable-world-text.spec.ts`'s.
+ */
+describe('readable at the most zoomed-out camera in the game', () => {
+    /** Every authored base zoom, by where it is used. Story and boss cameras move between these. */
+    const CAMERA_ZOOMS: Record<string, number> = {
+        'title, loading screen, stadium (game px)': 1,
+        'dungeon wheel / pinch floor': BALANCE.dungeonZoom.min,
+        'dungeon base': BALANCE.dungeonZoom.base,
+        'dungeon wheel / pinch ceiling': BALANCE.dungeonZoom.max,
+        'town maps (authored)': Math.min(HUB_DESCRIPTOR.zoom, NORTH_DESCRIPTOR.zoom, SOUTH_DESCRIPTOR.zoom),
+        'native zones': ZONE_ZOOM,
+        'home room': BALANCE.homeRoomZoom,
+        'beach cold open': BEACH_STAGE.zoom,
+    };
+    const MOST_ZOOMED_OUT = Math.min(...Object.values(CAMERA_ZOOMS));
+
+    it('is the dungeon wheel floor, and a whole zoom of 1 or less', () => {
+        expect(MOST_ZOOMED_OUT).toBe(BALANCE.dungeonZoom.min);
+        expect(MOST_ZOOMED_OUT).toBeLessThanOrEqual(1);
+    });
+
+    /** Every size a readable label is asked for today, world px. */
+    const SIZES = [6, 7, 8, 10, 12, 16, 18, 20, 22, 24, 26, 30, 32, 48, 56];
+
+    for (const screen of SCREENS) {
+        it(`${screen.name}: every readable size at zoom ${MOST_ZOOMED_OUT} reaches ${MIN} CSS px`, () => {
+            const cssPerGame = screen.cssWidth / screen.gameWidth;
+            const renderScale = { x: cssPerGame * screen.dpr, y: cssPerGame * screen.dpr };
+            const game = { scale: { displayScale: { x: 1 / cssPerGame, y: 1 / cssPerGame } } };
+            for (const requested of SIZES) {
+                const size = readableWorldTextSize(requested, MOST_ZOOMED_OUT, renderScale, game);
+                const drawn = worldTextRaster(MOST_ZOOMED_OUT, size, renderScale).sizeWorldPx;
+                expect(drawn * MOST_ZOOMED_OUT * cssPerGame, `${requested} world px`).toBeGreaterThanOrEqual(MIN - 1e-6);
+            }
+        });
     }
 });

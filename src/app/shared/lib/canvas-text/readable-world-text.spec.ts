@@ -171,6 +171,8 @@ function fakeScene(game: FakeGame) {
     };
     const scene = {
         game,
+        events: emitter(),
+        cameras: { main: { zoom: 1 } },
         add: {
             text: (_x: number, _y: number, text: string, style: { resolution: number }) => {
                 label.text = text;
@@ -180,7 +182,7 @@ function fakeScene(game: FakeGame) {
         },
     };
     label.scene = scene;
-    return { scene: scene as unknown as Phaser.Scene, label };
+    return { scene: scene as unknown as Phaser.Scene, label, camera: scene.cameras.main, sceneEvents: scene.events };
 }
 
 /** The glyph box's on-screen height in CSS px, as the label's raster draws it. */
@@ -191,9 +193,10 @@ function cssGlyphPx(label: unknown, zoom: number, screen: Screen): number {
 /** A readable label made on `screen`. */
 function readableOn(screen: Screen, zoom: number, sizeWorldPx: number) {
     const rig = fakeGame(screen);
-    const { scene, label } = fakeScene(rig.game);
-    addReadableWorldText(scene, zoom, 0, 0, 'Talk', sizeWorldPx);
-    return { ...rig, label };
+    const made = fakeScene(rig.game);
+    made.camera.zoom = zoom;
+    addReadableWorldText(made.scene, zoom, 0, 0, 'Talk', sizeWorldPx);
+    return { ...rig, ...made };
 }
 
 const MIN = BALANCE.canvasTextMinCssPx;
@@ -313,6 +316,40 @@ describe('a readable label follows its screen after it is made', () => {
         refreshWorldTextZoom(label as unknown as Phaser.GameObjects.Text, 5, game);
         expect(label.style.resolution).toBe(worldTextRasterOf(label)!.resolution);
         expect(cssGlyphPx(label, 5, portrait)).toBeGreaterThanOrEqual(MIN - 1e-6);
+    });
+
+    it('follows the LIVE camera zoom, down to the most zoomed-out camera in the game', () => {
+        // Owner 2026-10-22: "readable at ANY zoom level". Made at the Guild
+        // Grounds' 3, then the camera pulls out to the dungeon wheel's floor.
+        for (const screen of SCREENS) {
+            const { label, camera, sceneEvents } = readableOn(screen, 3, 12);
+            camera.zoom = BALANCE.dungeonZoom.min;
+            sceneEvents.emit('prerender');
+            expect(cssGlyphPx(label, BALANCE.dungeonZoom.min, screen), screen.name).toBeGreaterThanOrEqual(MIN - 1e-6);
+            // …and below it, where no shipped camera goes (the dev zoom keys' 0.5).
+            camera.zoom = 0.5;
+            sceneEvents.emit('prerender');
+            expect(cssGlyphPx(label, 0.5, screen), screen.name).toBeGreaterThanOrEqual(MIN - 1e-6);
+            // Back in, it is drawn as a plain label at that zoom would be.
+            camera.zoom = 5;
+            sceneEvents.emit('prerender');
+            expect(cssGlyphPx(label, 5, screen), screen.name).toBeGreaterThanOrEqual(MIN - 1e-6);
+        }
+    });
+
+    it('does nothing on a frame whose zoom did not move', () => {
+        const { label, sceneEvents } = readableOn(SCREENS[0], 3, 12);
+        const calls = label.setScale.mock.calls.length;
+        sceneEvents.emit('prerender');
+        sceneEvents.emit('prerender');
+        expect(label.setScale).toHaveBeenCalledTimes(calls);
+    });
+
+    it('lets go of its scene listener when destroyed', () => {
+        const { label, sceneEvents } = readableOn(SCREENS[0], 3, 12);
+        expect(sceneEvents.count()).toBe(1);
+        label.destroy();
+        expect(sceneEvents.count()).toBe(0);
     });
 
     it('lets go of every game listener when destroyed', () => {

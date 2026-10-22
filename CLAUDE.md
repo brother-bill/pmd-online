@@ -588,9 +588,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `makeWorldTextReadable` (`shared/lib/canvas-text/screen-text-size.ts`),
   never a bare `addWorldText`. It holds the label to the chat bubble's rule
   — at least `BALANCE.canvasTextMinCssPx` CSS px on screen, times the
-  player's text size — and re-rasters it on every zoom, canvas-size,
-  render-scale and preference change (owner 2026-10-22: the Guild Grounds'
-  prompt was 6 CSS px on a phone held upright). Whatever is laid out around
+  player's text size — and re-rasters it on every change of its scene's
+  LIVE camera zoom (read before each frame, down to the dungeon wheel's
+  `BALANCE.dungeonZoom.min`), canvas size, render scale and preference
+  (owner 2026-10-22: the Guild Grounds' prompt was 6 CSS px on a phone held
+  upright, and text must read "at ANY zoom level"). Whatever is laid out around
   a raised label listens for `WORLD_TEXT_RESIZED` (`stackedLineYs` for a
   stack of lines, `title-layout.ts` for a screen). Lettering painted onto a
   piece of art at the art's own size (the café's name plate, the stadium's

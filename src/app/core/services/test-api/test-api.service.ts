@@ -1518,6 +1518,22 @@ export class TestApiService {
             },
 
             /**
+             * Draw one damage number over the dungeon leader through the
+             * scene's own `showDamageNumber` (the visual only: no HP moves, no
+             * event fires), so a probe has a readable dungeon label to
+             * measure at whatever zoom the camera is at. False off a floor.
+             */
+            popLeaderDamageNumber: (damage: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    showDamageNumber?: (entityId: string, damage: number) => void;
+                } | null;
+                if (scene?.scene?.key !== Scenes.Dungeon || typeof scene.showDamageNumber !== 'function') return false;
+                scene.showDamageNumber('player', damage);
+                return true;
+            },
+
+            /**
              * Bring the "Press START" screen up over whatever scene is live —
              * the suite boots with `?title=0`, past it — so a probe can
              * measure its lines. Confirming it (Enter) goes on to the main

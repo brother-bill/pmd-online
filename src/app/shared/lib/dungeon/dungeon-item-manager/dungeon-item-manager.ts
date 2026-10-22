@@ -4,7 +4,8 @@ import type { ItemConfig } from '../../../types/dungeon-item-types';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import { AssetService } from '../../../../core/services/asset.service';
 import { LoggerService } from '../../../../core/services/logger/logger.service';
-import { addCrispText } from '../../canvas-text/canvas-text';
+import { addReadableWorldText } from '../../canvas-text/screen-text-size';
+import { BALANCE } from '../../../config/balance.config';
 import { inject } from '@angular/core';
 
 export interface PlacedItem {
@@ -111,16 +112,20 @@ export class DungeonItemManager {
     }
 
     private updateStackDisplay(item: PlacedItem) {
-        const countText = addCrispText(
+        // Held to the readable floor at whatever zoom the camera is at, down
+        // to the wheel's most zoomed-out (screen-text-size.ts).
+        const countText = addReadableWorldText(
             this.scene,
+            this.scene.cameras?.main?.zoom ?? BALANCE.dungeonZoom.base,
             item.sprite.x + 8,
             item.sprite.y + 8,
             item.count.toString(),
+            12,
             {
-                fontSize: '12px',
                 color: '#ffffff',
                 stroke: '#000000',
-                strokeThickness: 2,
+                // 2px at the old 12px font, in the 16px raster grid.
+                strokeThickness: 3,
             },
         );
         countText.setOrigin(0.5);

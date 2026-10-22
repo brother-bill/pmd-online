@@ -299,7 +299,6 @@ import type { DojoResultsData } from '../../../shared/components/dialog/dojo-dia
 import { ExpeditionResultsDialogComponent } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
-import { addCrispText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { addReadableWorldText, readableGrowth } from '../../../shared/lib/canvas-text/screen-text-size';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
@@ -2928,11 +2927,11 @@ export class DungeonScene extends BaseScene {
             return;
         }
         if (!marker) {
-            marker = addCrispText(this, sprite.x, sprite.y, '…', {
-                fontSize: '10px',
+            marker = addReadableWorldText(this, this.cameras.main.zoom, sprite.x, sprite.y, '…', 10, {
                 color: '#e6f2ff',
                 stroke: '#20242c',
-                strokeThickness: 3,
+                // 3px at the old 10px font, in the 16px raster grid.
+                strokeThickness: 5,
             })
                 .setOrigin(0.5, 1)
                 .setDepth(20)
