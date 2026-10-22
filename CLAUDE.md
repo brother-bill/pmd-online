@@ -216,8 +216,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own
     Node process through `context.routeWebSocket` (no port, no second
     config), so two contexts of one Chromium pair over real WebRTC without
-    touching the public relays. The register is `e2e/helpers/
-    registry-signer.ts`: an Ed25519 pair generated per run, the public half
+    touching the public relays. That Chromium is the spec's own, launched
+    with mDNS host candidates off (`MDNS_OFF`): the e2e runner on
+    brobot-mc1 resolves no `.local` candidate, and with nothing but srflx
+    left ICE failed on every round (runs 39795879533, 39845957888). The
+    register is `e2e/helpers/registry-signer.ts`: an Ed25519 pair generated
+    per run, the public half
     handed over through `__pmdTestApi.useRegistryKey`
     (`RegistryService.useTestAttestationKey`, dev or `debugHooks` only),
     and a `page.route` stub of the attestation POST signing with the
