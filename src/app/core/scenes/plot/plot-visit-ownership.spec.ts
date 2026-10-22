@@ -89,6 +89,7 @@ function plot() {
     const sayGates: ReturnType<typeof deferred<void>>[] = [];
     let active = true;
     const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
+        mapPreview: { active: () => false },
         roomScene: false,
         stagingGeneration: 0,
         visits: store,

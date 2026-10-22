@@ -3,6 +3,7 @@ import { STORY_RECORD_VERSION } from '../../../shared/lib/story/story-record';
 import { TestBed } from '@angular/core/testing';
 import { StoryDirectorService } from './story-director.service';
 import { StoryStateService } from './story-state.service';
+import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
 import { DatabaseService } from '../database/database.service';
@@ -100,6 +101,19 @@ describe('StoryDirectorService (doc 35 §2)', () => {
         // Never pushed: the square is not handed it, and hands out nothing
         // else ahead of it either.
         expect((await director.moment(HUB)).due).toBeNull();
+    });
+
+    it('hands out nothing, and writes nothing, during a developer map preview', async () => {
+        const { director, read } = configure({ rankPoints: 0, storyFlags: {} });
+        const preview = TestBed.inject(MapPreviewStateService);
+        preview.begin('cutscene:beach');
+        const before = JSON.stringify(read());
+        const answer = await director.moment(BEACH);
+        expect(answer).toEqual({ due: null, nudgeKeys: [] });
+        expect(JSON.stringify(read())).toBe(before);
+        // And the beat is still owed once the preview ends.
+        preview.end();
+        expect((await director.moment(BEACH)).due?.beat.id).toBe('act1.awakening');
     });
 
     it('a save that saw the old square cold open is never sent to the beach', async () => {

@@ -172,6 +172,7 @@ import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
+import { MapPreviewStateService } from '../../services/map-preview/map-preview-state.service';
 
 /** The town's notice board — `objects/` key, and how it is drawn (W1). */
 const MISSION_BOARD_KEY = 'Mission_Board.None';
@@ -254,6 +255,7 @@ export class HubWorldScene extends DistrictScene {
     /** v3's gate fires on the next step into its strip (`watchGateTrigger`). */
     private gateArmed = true;
     private readonly squarePainting = inject(SquarePaintingService);
+    private readonly mapPreview = inject(MapPreviewStateService);
     /** Late only on an entry that tries the preview — see `onPreload`. */
     protected override resolvesDescriptorLate = false;
 
@@ -2102,6 +2104,10 @@ export class HubWorldScene extends DistrictScene {
     }
 
     private async performHubEntryFlow(): Promise<void> {
+        // A developer map preview (Settings → Developer → Map browser) shows
+        // the square as a place: no follow, no repairs, no gifts, no grants,
+        // no story and no team-name prompt — nothing that writes the save.
+        if (this.mapPreview.active()) return;
         const visitId = this.hubVisitId;
         const alive = () => visitId === this.hubVisitId && this.scene.isActive();
         // Walked here to follow the party (doc 50 §7a.5): that comes first,

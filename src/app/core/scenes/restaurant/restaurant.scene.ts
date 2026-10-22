@@ -101,6 +101,7 @@ import { KitchenLink } from './kitchen-link';
 import { RestaurantSessionService } from '../../services/restaurant/restaurant-session.service';
 import { framesFlow } from '../../services/restaurant/restaurant-session';
 import { RestaurantLobbyService } from '../../services/restaurant/restaurant-lobby.service';
+import { MapPreviewStateService } from '../../services/map-preview/map-preview-state.service';
 import { keyVector, moveDirFor } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
 import {
@@ -346,6 +347,7 @@ export class RestaurantScene extends DistrictScene {
     private readonly planning = inject(RestaurantPlanningService);
     private readonly kitchenSession = inject(RestaurantSessionService);
     private readonly lobby = inject(RestaurantLobbyService);
+    private readonly mapPreview = inject(MapPreviewStateService);
     private readonly tutorialCoach = inject(RestaurantTutorialCoachStore);
 
     private blueprintId = DEFAULT_BLUEPRINT;
@@ -600,7 +602,10 @@ export class RestaurantScene extends DistrictScene {
         this.pendingWatch = undefined;
         if (pending) await this.startService(pending);
         else if (watch) await this.watchService(watch);
-        else {
+        else if (this.mapPreview.active()) {
+            // A developer map preview (Settings → Developer → Map browser)
+            // shows the dining room only: no title card, no service.
+        } else {
             // Walking in is the title card (§16.5); a room rebuilt for a dealt
             // service went straight to it instead. In a party the room is
             // asked meanwhile whether a service is running — walking in on

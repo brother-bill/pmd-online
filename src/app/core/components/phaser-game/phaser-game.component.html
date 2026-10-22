@@ -51,6 +51,12 @@
 @if (uiOverlayReady()) {
     <app-transfer-notice-banner></app-transfer-notice-banner>
 }
+<!-- The developer map preview (Settings → Developer → Map browser): which
+     map this is, Maps and Return. Renders nothing outside a preview, and a
+     preview only exists behind the developer-settings gate. -->
+@if (uiOverlayReady()) {
+    <app-map-preview-banner></app-map-preview-banner>
+}
 <!-- Whiscash Pond (owner playtest 2026-09-27): the lake in full view, over
      the canvas and everything above it, instead of in a dialog. Screen space
      for the chat's reason — it is sized to the real viewport, not the canvas

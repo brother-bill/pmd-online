@@ -230,6 +230,7 @@ function welcomeFixture(historic = false) {
         const mutation = write(profile); Object.assign(profile, mutation.patch); return mutation.result;
     });
     const scene = Object.assign(Object.create(PlotScene.prototype), {
+        mapPreview: { active: () => false },
         interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
         stagingGeneration: 1, visits: { operation: () => visit.operation, readOnly: () => visit.foreign },
         home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk },
