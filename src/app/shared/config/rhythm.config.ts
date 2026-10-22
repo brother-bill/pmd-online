@@ -248,16 +248,21 @@ export const CLUB_CAST: {
  *
  * Owner 2026-10-21: "the psyduck by the dream bar, is the perfect candidate
  * for cultivation quotes" — the xianxia-novel sayings ("Playing the pig to
- * eat the tiger", "Those with eyes but cannot see Mount Tai"), each with a
- * dazed Psyduck's own ending. One line per talk, never the one he said last
- * (`pickBarflyLine`). The square's cultivator Psyduck (`square-pois.ts`)
- * keeps his own, original aphorisms; these are the genre's stock phrases.
+ * eat the tiger", "Those with eyes but cannot see Mount Tai"). The first
+ * pass gave him a dazed, tipsy punchline on every line; the owner's verdict
+ * the same day was that he "shouldn't sound so drunk/say Psy" and should be
+ * "a more stern silly gentleman ... Just saying Playing the pig to eat the
+ * tiger without much extra fluff is fine". So he is a stern old mentor who
+ * takes himself entirely seriously: the stock phrase said plainly, at most
+ * one dry sentence after it, never a "Psy". One line per talk, never the one
+ * he said last (`pickBarflyLine`). The square's cultivator Psyduck
+ * (`square-pois.ts`) keeps his own, original aphorisms.
  */
 export const CLUB_BARFLY_TALK = {
     /** Which barfly talks: an index into `CLUB_CAST.barflies`. */
     seat: 0,
-    /** His portrait: CDN 0054 carries `Dizzy`, which is the whole character. */
-    emotion: 'Dizzy',
+    /** His portrait: CDN 0054 carries `Determined`, the sternest face it has. */
+    emotion: 'Determined',
     lines: [
         'story.rhythm.club.psyduck.1',
         'story.rhythm.club.psyduck.2',
@@ -275,10 +280,6 @@ export const CLUB_BARFLY_TALK = {
         'story.rhythm.club.psyduck.14',
         'story.rhythm.club.psyduck.15',
         'story.rhythm.club.psyduck.16',
-        'story.rhythm.club.psyduck.17',
-        'story.rhythm.club.psyduck.18',
-        'story.rhythm.club.psyduck.19',
-        'story.rhythm.club.psyduck.20',
     ] as readonly string[],
 } as const;
 
@@ -527,13 +528,26 @@ export const CLUB_ZOOM = {
 } as const;
 
 /**
- * The controls card at the foot of the room: walk, zoom, leave.
+ * The controls card, and the `[?] Controls` chip it leaves behind: what is
+ * particular to this room (dance at the star, hold Z to zoom), in the
+ * top-left corner. Its clock and its lines are `club-controls-card.ts`;
+ * the timings are `BALANCE.stadiumControls*`.
  *
- * It was three bare lines at 18 world px, which a 1280-wide window drew at
- * ~12 CSS px and a landscape phone at ~8 (owner 2026-10-21: "The info help
- * button text in the stadium is way too small. hard to see those controls").
- * It is one card now, on a dark backing so it reads over the lit floor, sized
- * by `screenTextSize` like the speech bubbles: `sizeWorldPx` where the screen
+ * ## Where it sits (owner 2026-10-21)
+ *
+ * It was three lines centred on the room's bottom edge, which is the dance
+ * floor: "the dance stadium dialog controls takes up a lot of the
+ * screen/dance floor. Can't see everyone." The top-left corner is the
+ * ceiling truss and the DJ's spotlight, with no body under it on any screen
+ * (the chat button owns the top-right, the touch deck the two bottom
+ * corners), so the card lives there now and fades out on its own.
+ *
+ * ## How big
+ *
+ * Earlier the same day it was three bare lines at 18 world px, which a
+ * 1280-wide window drew at ~12 CSS px and a landscape phone at ~8 ("The info
+ * help button text in the stadium is way too small"). It is sized by
+ * `screenTextSize` like the speech bubbles: `sizeWorldPx` where the screen
  * shows that big enough, raised to `minCssPx` where it does not, and both
  * multiplied by the player's Settings → Interface text size.
  *
@@ -541,24 +555,23 @@ export const CLUB_ZOOM = {
  * the card comes out in coarse steps, never in between. 48 world px is
  * chosen for where it lands, measured on screen: the large step in a
  * 1280-wide window (requests of 28, 32 and 36 all came out at the small one,
- * no bigger than the old lines), and
- * 16 CSS px on a landscape phone, where the stage is FIT into ~390 CSS px of
- * height. `minCssPx` keeps the phone at that step: a floor over 16 jumps to
- * 32, which buried a third of the dance floor and the touch [!] button under
- * the card (checked on 844×390).
+ * no bigger than the old lines), and 16 CSS px on a landscape phone, where
+ * the stage is FIT into ~390 CSS px of height. `minCssPx` keeps the phone at
+ * that step: a floor over 16 jumps to 32.
  */
 export const CLUB_CONTROLS_CARD = {
     sizeWorldPx: 48,
     minCssPx: 14,
-    /** Room left under the card, world px. */
-    bottomGap: 10,
+    /** The card's top-left corner, world px: clear of the truss, above the DJ's nameplate. */
+    left: 24,
+    top: 64,
     padX: 16,
     padY: 8,
     /** Extra space between lines, as a share of the text size. */
     lineSpacing: 0.35,
     textColour: '#e4ddff',
     panelColour: 0x0b0620,
-    panelAlpha: 0.82,
+    panelAlpha: 0.92,
     borderColour: 0x6a58c0,
 } as const;
 

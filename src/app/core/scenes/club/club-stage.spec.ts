@@ -679,8 +679,8 @@ describe("the Dream Bar's Psyduck (owner 2026-10-21: cultivation quotes)", () =>
     const lookup = (pack: unknown, key: string): unknown =>
         key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
 
-    it('says one of twenty sayings, each in all three packs and none twice', () => {
-        expect(CLUB_BARFLY_TALK.lines.length).toBe(20);
+    it('says one of sixteen sayings, each in all three packs and none twice', () => {
+        expect(CLUB_BARFLY_TALK.lines.length).toBe(16);
         expect(new Set(CLUB_BARFLY_TALK.lines).size).toBe(CLUB_BARFLY_TALK.lines.length);
         for (const pack of [EN, ES, JA]) {
             const said = CLUB_BARFLY_TALK.lines.map(key => lookup(pack, key));
@@ -690,6 +690,21 @@ describe("the Dream Bar's Psyduck (owner 2026-10-21: cultivation quotes)", () =>
             expect(new Set(said).size).toBe(said.length);
         }
         expect(CLUB_CAST.barflies[CLUB_BARFLY_TALK.seat]?.name).toBe('Psyduck');
+    });
+
+    // Owner, same day: "shouldn't sound so drunk/say Psy ... a more stern silly
+    // gentleman ... Just saying Playing the pig to eat the tiger without much
+    // extra fluff is fine".
+    it('talks like a stern old gentleman: no "Psy", no trailing-off, short, and the pig line said plainly', () => {
+        expect(lookup(EN, CLUB_BARFLY_TALK.lines[0] ?? '')).toBe('Playing the pig to eat the tiger.');
+        expect(CLUB_BARFLY_TALK.emotion).not.toBe('Dizzy');
+        for (const pack of [EN, ES, JA]) {
+            for (const key of CLUB_BARFLY_TALK.lines) {
+                const line = lookup(pack, key) as string;
+                expect(line, key).not.toMatch(/psy|コダ|\.\.\.|…|hiccup|head hurts/i);
+                expect(line.length, key).toBeLessThanOrEqual(80);
+            }
+        }
     });
 
     it('never repeats the line he said last', () => {
@@ -713,10 +728,19 @@ describe("the Dream Bar's Psyduck (owner 2026-10-21: cultivation quotes)", () =>
     });
 });
 
-describe('the controls card (owner 2026-10-21: "way too small")', () => {
+describe('the controls card (owner 2026-10-21: "way too small", then "takes up a lot of the dance floor")', () => {
     it('asks for at least 14 CSS px on any screen (16+ on desktop), scaled by the player text size', () => {
         expect(CLUB_CONTROLS_CARD.minCssPx).toBeGreaterThanOrEqual(14);
         // Bigger than the 18 world px the three bare lines were.
         expect(CLUB_CONTROLS_CARD.sizeWorldPx).toBeGreaterThan(18);
+    });
+
+    it('sits in the top-left corner, above the floor band and clear of the DJ', () => {
+        expect(CLUB_CONTROLS_CARD.left).toBeLessThan(100);
+        expect(CLUB_CONTROLS_CARD.top).toBeLessThan(120);
+        // Two lines at the requested size plus padding end well above the
+        // walkable floor's top edge.
+        const bottom = CLUB_CONTROLS_CARD.top + 2 * CLUB_CONTROLS_CARD.sizeWorldPx * 1.6 + 4 * CLUB_CONTROLS_CARD.padY;
+        expect(bottom).toBeLessThan(CLUB_WALK.minY);
     });
 });

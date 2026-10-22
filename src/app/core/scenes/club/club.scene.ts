@@ -29,6 +29,13 @@ import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canv
 import { canvasTextScaleOf, cssPxPerGamePx, screenTextSize } from '../../../shared/lib/canvas-text/screen-text-size';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { hasLiveTextureFrame } from '../../../shared/lib/dungeon/dungeon-player/animation-lifetime';
+import {
+    CONTROLS_CARD_CHIP,
+    CONTROLS_CARD_HELP_BUTTON,
+    CONTROLS_CARD_HELP_KEY,
+    ControlsCardClock,
+    controlsCardLines,
+} from './club-controls-card';
 import { HubWorldPlayer } from '../../../shared/class/HubWorldPlayer';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -189,6 +196,9 @@ const SPARK_TEXTURE = 'pmd-club-spark';
  * also the point the walk-up radius is measured from.
  */
 const DOOR = { x: 210, y: 1000, halfWidth: 110 } as const;
+
+/** Keys that are only half of a chord: pressing Shift to type `?` must not put the card away first. */
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
 
 /**
  * A thing on the floor you can walk up to and press E at.
@@ -458,11 +468,20 @@ export class ClubScene extends BaseScene {
     private targets: ClubTarget[] = [];
     private nearestTarget: ClubTarget | null = null;
     private interactPrompt: Phaser.GameObjects.Text | null = null;
-    /** The controls card at the foot of the room: its text, its backing, and what they were drawn for. */
+    /**
+     * The controls card in the top-left corner (or the `[?] Controls` chip
+     * it leaves behind): its text, its backing, its tap target, what they
+     * were drawn for, and the clock that fades it (`club-controls-card.ts`).
+     */
     private controlsText: Phaser.GameObjects.Text | null = null;
     private controlsPanel: Phaser.GameObjects.Graphics | null = null;
+    private controlsHit: Phaser.GameObjects.Zone | null = null;
     private controlsSizeWorldPx = 0;
     private controlsShown = '';
+    private controlsClock: ControlsCardClock | null = null;
+    /** Pad edges for the card: Ⓨ brings it back, any other button puts it away. */
+    private padHelpDown = true;
+    private padOtherDown = true;
     /** Transient line under the bar ("Cheers!", "You are short…"). */
     private notice: Phaser.GameObjects.Text | null = null;
     private noticeTimer: Phaser.Time.TimerEvent | null = null;
@@ -579,6 +598,9 @@ export class ClubScene extends BaseScene {
         this.input.keyboard?.on('keydown-SPACE', () => void this.activate());
         this.input.keyboard?.on('keydown-ENTER', () => void this.activate());
         this.input.keyboard?.on('keydown-ESC', () => this.leave());
+        // The controls card: `?` brings it back, any other fresh key puts it
+        // away (see `onControlsKey`).
+        this.input.keyboard?.on('keydown', (event: KeyboardEvent) => this.onControlsKey(event));
 
         // The Tab / START menu (doc 08) is town-wide, and the dance floor is
         // town. This room's veto is the highway: START is one of the rhythm
@@ -699,8 +721,10 @@ export class ClubScene extends BaseScene {
         this.interactPrompt = null;
         this.controlsText = null;
         this.controlsPanel = null;
+        this.controlsHit = null;
         this.controlsSizeWorldPx = 0;
         this.controlsShown = '';
+        this.controlsClock = null;
         // `barflyLastLine` is NOT reset: he remembers his last saying across
         // visits, so leaving and coming straight back never repeats it.
         this.barflyTalking = false;
@@ -1934,9 +1958,25 @@ export class ClubScene extends BaseScene {
             // target" (`sceneObjectKeys` matches on it).
             .setName('club-prompt');
 
-        // The controls card: walk, then zoom, then leave. Built (and rebuilt
-        // when the screen or the text size changes) by `updateControlsCard`.
+        // The controls card: up on entry, then it fades on its own. Built
+        // (and rebuilt when the screen or the text size changes) by
+        // `updateControlsCard`. A held button from the doorway is not a
+        // fresh press, so the pad edges start "down".
         this.controlsPanel = this.add.graphics().setDepth(DEPTH.text - 0.01);
+        this.controlsHit = this.add.zone(0, 0, 1, 1).setOrigin(0, 0).setDepth(DEPTH.text)
+            .setInteractive({ useHandCursor: true })
+            .setName('club-controls-hit');
+        this.controlsHit.on('pointerdown', () => {
+            if (!this.rhythm.active()) this.controlsClock?.toggle(this.time.now);
+        });
+        this.controlsClock = new ControlsCardClock({
+            holdMs: BALANCE.stadiumControlsHoldMs,
+            // Reduced motion: no fade, it just goes.
+            fadeMs: this.reducedMotion ? 0 : BALANCE.stadiumControlsFadeMs,
+        });
+        this.controlsClock.show(this.time.now);
+        this.padHelpDown = true;
+        this.padOtherDown = true;
         this.updateControlsCard(false);
 
         this.notice = addWorldText(this, 1, CLUB_BAR.x + CLUB_BAR.width / 2, CLUB_BAR.y - 382, '', 20, {
@@ -1951,18 +1991,30 @@ export class ClubScene extends BaseScene {
     }
 
     /**
-     * The controls card (`CLUB_CONTROLS_CARD`): three lines on a dark
-     * backing at the foot of the room, at a size this screen can read.
+     * The controls card (`CLUB_CONTROLS_CARD`) in the top-left corner, or,
+     * once its clock has run out, the one-line `[?] Controls` chip that
+     * brings it back. Both on a dark backing, at a size this screen can read.
      *
      * Called every frame, and cheap when nothing moved: the size is one
      * `screenTextSize` sum, the text one string join, and the label is only
      * rebuilt when the size changes (a resize, a phone turned, the player's
-     * text-size setting) and only re-set when the text does (a pad picked up
-     * swaps `[Z]` for the trigger's glyph).
+     * text-size setting) and only re-set when the text does (the card going
+     * to the chip, or a pad picked up swapping `[Z]` for the trigger's glyph).
      */
-    private updateControlsCard(hidden: boolean): void {
+    private updateControlsCard(runActive: boolean): void {
         const panel = this.controlsPanel;
-        if (!panel) return;
+        const clock = this.controlsClock;
+        const hit = this.controlsHit;
+        if (!panel || !clock || !hit) return;
+        // The highway owns the screen while a run is up, and a card that
+        // reappeared when it ended would be news nobody asked for.
+        if (runActive) {
+            clock.dismiss();
+            this.controlsText?.setVisible(false);
+            panel.setVisible(false);
+            if (hit.input) hit.input.enabled = false;
+            return;
+        }
         const card = CLUB_CONTROLS_CARD;
         const game = this.game as unknown;
         const size = screenTextSize({
@@ -1972,19 +2024,16 @@ export class ClubScene extends BaseScene {
             minCssPx: card.minCssPx,
             devicePxPerWorldPx: renderScaleOf(game).x,
         }).sizeWorldPx;
-        const lines = [this.trans.instant('story.rhythm.club.floorHint')];
-        // Only when the feature exists: under the reduced-motion opt-out the
-        // zoom is off, and a hint for a key that does nothing is worse than
-        // no hint (WCAG 3.2.4 — consistent identification).
-        if (!this.reducedMotion) {
-            lines.push(this.inputDevice.prompt(
-                this.trans.instant('story.rhythm.club.zoomHint'),
-                ['Z'],
-                [LibGamepadButton.RT],
-            ));
-        }
-        lines.push(this.trans.instant('story.rhythm.club.leaveHint'));
-        const text = lines.join('\n');
+        const alpha = clock.alpha(this.time.now);
+        const lines = alpha > 0 ? controlsCardLines(this.reducedMotion) : [CONTROLS_CARD_CHIP];
+        const touch = this.inputDevice.isTouch();
+        const text = lines
+            .map(line => {
+                const label = this.trans.instant(line.key);
+                const shortcut = touch ? (line.touch ?? '') : this.inputDevice.shortcut(line.keys, line.buttons);
+                return shortcut ? `[${shortcut}] ${label}` : label;
+            })
+            .join('\n');
 
         let label = this.controlsText;
         const rebuilt = !label || Math.abs(size - this.controlsSizeWorldPx) > 1e-6;
@@ -1992,11 +2041,11 @@ export class ClubScene extends BaseScene {
             label?.destroy();
             label = addWorldText(this, 1, 0, 0, text, size, {
                 color: card.textColour,
-                align: 'center',
+                align: 'left',
                 // In the raster's 16px grid, like every world label's font size.
                 lineSpacing: Math.round(16 * card.lineSpacing),
             })
-                .setOrigin(0.5, 1)
+                .setOrigin(0, 0)
                 .setDepth(DEPTH.text)
                 .setName('club-controls');
             this.controlsText = label;
@@ -2004,26 +2053,49 @@ export class ClubScene extends BaseScene {
         } else if (text !== this.controlsShown) {
             label!.setText(text);
         }
-        label!.setVisible(!hidden);
-        panel.setVisible(!hidden);
+        // The chip is never faded: it is the way back, so it is always legible.
+        const shown = alpha > 0 ? alpha : 1;
+        label!.setVisible(true).setAlpha(shown);
+        panel.setVisible(true).setAlpha(shown);
+        if (hit.input) hit.input.enabled = true;
         if (!rebuilt && text === this.controlsShown) return;
         this.controlsShown = text;
 
-        // Lay the card on the room's bottom edge, centred, and draw its
-        // backing to the text's own size.
-        const { width, height } = this.scale;
+        // Lay the card in the top-left corner and draw its backing to the
+        // text's own size; the tap target is the backing.
         const padX = card.padX + size * 0.4;
         const padY = card.padY + size * 0.2;
         const w = Math.ceil(label!.displayWidth + padX * 2);
         const h = Math.ceil(label!.displayHeight + padY * 2);
-        const x = Math.round(width / 2 - w / 2);
-        const y = Math.round(height - card.bottomGap - h);
-        label!.setPosition(width / 2, y + h - padY);
+        const x = card.left;
+        const y = card.top;
+        label!.setPosition(x + padX, y + padY);
+        // `Zone.setSize` resizes its input hit area along with it.
+        hit.setPosition(x, y).setSize(w, h);
         panel.clear()
             .fillStyle(card.panelColour, card.panelAlpha)
             .fillRoundedRect(x, y, w, h, 8)
             .lineStyle(2, card.borderColour, 0.9)
             .strokeRoundedRect(x, y, w, h, 8);
+    }
+
+    /**
+     * The card's keyboard half. `?` toggles it (WCAG 2.1.1: the chip is not
+     * pointer-only); any other fresh key puts the card away, since a player
+     * who is pressing keys is playing, not reading. Auto-repeat, bare
+     * modifiers (the Shift of a `?`) and typing in a text field are ignored.
+     */
+    private onControlsKey(event: KeyboardEvent): void {
+        const clock = this.controlsClock;
+        if (!clock || event.repeat || this.rhythm.active()) return;
+        const target = event.target as { tagName?: string; isContentEditable?: boolean } | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+        if (event.key === CONTROLS_CARD_HELP_KEY) {
+            clock.toggle(this.time.now);
+            return;
+        }
+        if (MODIFIER_KEYS.has(event.key)) return;
+        clock.dismiss();
     }
 
     /**
@@ -2041,8 +2113,8 @@ export class ClubScene extends BaseScene {
         const prompt = this.interactPrompt;
         if (!prompt) return;
         const active = this.rhythm.active();
-        // The card goes while the highway is up: its zoom line advertises a
-        // key that is ignored then, and the floor is the highway's.
+        // The card (and its chip) go while the highway is up: its zoom line
+        // advertises a key that is ignored then, and the screen is the highway's.
         this.updateControlsCard(active);
         if (active) this.notice?.setVisible(false);
 
@@ -2318,8 +2390,21 @@ export class ClubScene extends BaseScene {
      * instead, so a pad can still get out without borrowing a key.
      */
     private pollPad(): void {
-        const interact = padButtonPressed(activeGamepad(), LibGamepadButton.X);
+        const pad = activeGamepad();
+        const interact = padButtonPressed(pad, LibGamepadButton.X);
         if (interact && !this.padInteractDown) void this.activate();
         this.padInteractDown = interact;
+
+        // The controls card: Ⓨ toggles it, any other fresh button puts it away.
+        const help = padButtonPressed(pad, CONTROLS_CARD_HELP_BUTTON);
+        const other = (pad?.buttons ?? []).some(
+            (_, index) => index !== CONTROLS_CARD_HELP_BUTTON && padButtonPressed(pad, index),
+        );
+        if (!this.rhythm.active()) {
+            if (help && !this.padHelpDown) this.controlsClock?.toggle(this.time.now);
+            else if (other && !this.padOtherDown) this.controlsClock?.dismiss();
+        }
+        this.padHelpDown = help;
+        this.padOtherDown = other;
     }
 }
