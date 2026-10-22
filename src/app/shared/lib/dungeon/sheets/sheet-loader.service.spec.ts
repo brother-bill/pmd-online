@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { AssetService } from '../../../../core/services/asset.service';
-import { SheetLoaderService } from './sheet-loader.service';
+import { SheetLoaderService, TRANSIENT_RETRY_MS, sheetLoadFailure } from './sheet-loader.service';
 import {
     fakePhaserScene,
     makeSpriteManifest,
@@ -419,5 +419,103 @@ describe('sheet atlas visit cancellation', () => {
         await expect(pending).resolves.toBe(false);
         expect(fake.loader.isLoaded('icon', 'Arrow_Down_Blue.None')).toBe(false);
         expect(fake.listenerCount()).toBe(0);
+    });
+});
+
+/*
+ * CI run 39694484234: one Cloudflare "Internal Error" (HTTP 500) on
+ * `objects/House_Normal_V2.None.json` during one plot visit was remembered as
+ * a missing sheet, and every later visit to the base drew no house — without
+ * so much as a request — for the rest of the session.
+ */
+describe('sheet atlas transient failures', () => {
+    it('tells a sheet that is not there from a request that failed', () => {
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 404 } })).toBe('missing');
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 403 } })).toBe('missing');
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 500 } })).toBe('transient');
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 503 } })).toBe('transient');
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 429 } })).toBe('transient');
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 408 } })).toBe('transient');
+        // Connection dropped or timed out (after Phaser's own maxRetries).
+        expect(sheetLoadFailure({ key: 'k', xhrLoader: { status: 0 } })).toBe('transient');
+        // No XHR to read: as before, the sheet is treated as missing.
+        expect(sheetLoadFailure({ key: 'k' })).toBe('missing');
+    });
+
+    it('asks again after a 500 within the same call, and draws when it lands', async () => {
+        vi.useFakeTimers();
+        try {
+            const fake = atlasVisit();
+            const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+            expect(fake.queued).toEqual([fake.key]);
+            fake.emitter.emit('loaderror', { key: fake.key, xhrLoader: { status: 500 } });
+            fake.queued.length = 0;
+            fake.emitter.emit('complete');
+            expect(fake.loader.isMissing('icon', 'Arrow_Down_Blue.None')).toBe(false);
+
+            await vi.advanceTimersByTimeAsync(TRANSIENT_RETRY_MS[0]);
+            expect(fake.queued).toEqual([fake.key]);
+            fake.complete();
+            await expect(pending).resolves.toBe(true);
+            expect(fake.loader.isLoaded('icon', 'Arrow_Down_Blue.None')).toBe(true);
+            expect(fake.listenerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('gives up after its retries without remembering the sheet as missing', async () => {
+        vi.useFakeTimers();
+        try {
+            const fake = atlasVisit();
+            const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+            for (let attempt = 0; attempt <= TRANSIENT_RETRY_MS.length; attempt++) {
+                expect(fake.queued).toEqual([fake.key]);
+                fake.queued.length = 0;
+                fake.emitter.emit('loaderror', { key: fake.key, xhrLoader: { status: 0 } });
+                await vi.advanceTimersByTimeAsync(TRANSIENT_RETRY_MS[attempt] ?? 0);
+            }
+            await expect(pending).resolves.toBe(false);
+            expect(fake.queued).toEqual([]);
+            expect(fake.loader.isMissing('icon', 'Arrow_Down_Blue.None')).toBe(false);
+            expect(fake.listenerCount()).toBe(0);
+
+            // The next visit asks again, and gets it.
+            const next = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+            expect(fake.queued).toEqual([fake.key]);
+            fake.complete();
+            await expect(next).resolves.toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('stops waiting to retry when the scene shuts down', async () => {
+        vi.useFakeTimers();
+        try {
+            const fake = atlasVisit();
+            const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+            fake.emitter.emit('loaderror', { key: fake.key, xhrLoader: { status: 502 } });
+            await vi.advanceTimersByTimeAsync(0);
+            fake.shutdown('shutdown');
+            await expect(pending).resolves.toBe(false);
+            await vi.advanceTimersByTimeAsync(TRANSIENT_RETRY_MS[0]);
+            expect(fake.queued).toEqual([]);
+            expect(fake.loader.isMissing('icon', 'Arrow_Down_Blue.None')).toBe(false);
+            expect(fake.listenerCount()).toBe(0);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('still remembers a 404 and never asks for it again', async () => {
+        const fake = atlasVisit();
+        const pending = fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None');
+        fake.emitter.emit('loaderror', { key: fake.key, xhrLoader: { status: 404 } });
+        await expect(pending).resolves.toBe(false);
+        expect(fake.loader.isMissing('icon', 'Arrow_Down_Blue.None')).toBe(true);
+        fake.queued.length = 0;
+        await expect(fake.loader.ensureLoaded(fake.scene, 'icon', 'Arrow_Down_Blue.None')).resolves.toBe(false);
+        expect(fake.queued).toEqual([]);
     });
 });
