@@ -133,6 +133,7 @@ function fakeRegister() {
 
 function setup(roster: PmdRosterEntry[], opts: {
     signedIn?: boolean; attestationKey?: string; deviceKeys?: MemoryDeviceKeyBackend;
+    sessionReady?: Promise<void>;
 } = {}) {
     const deviceKeys = opts.deviceKeys ?? new MemoryDeviceKeyBackend();
     const collections = {
@@ -157,6 +158,7 @@ function setup(roster: PmdRosterEntry[], opts: {
     const auth = {
         user, get accountVersion() { return version(); },
         getValidAccessToken: async () => user() ? 'access-token' : null,
+        sessionReady: opts.sessionReady ?? Promise.resolve(),
     };
     TestBed.configureTestingModule({
         providers: [
@@ -1559,5 +1561,42 @@ describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () =
         // A key the server did not sign with verifies nothing.
         registry.useTestAttestationKey((await registerSigner()).key);
         expect((await registry.checkPeerAttestation(proof.response.payload, proof.response.sig)).ok).toBe(false);
+    });
+
+    it('settles by waiting for the session and a load already out, and starts none of its own', async () => {
+        // `useRegistryKey` lets old-key work land before the handover; it must
+        // not spend a round trip and a save write on an answer the old key refuses.
+        const proof = await signedProof();
+        const session = deferred<void>();
+        const { registry } = setup([], { deviceKeys: proof.deviceKeys, sessionReady: session.promise });
+        const answer = deferred<unknown>();
+        const asked = deferred<void>();
+        const read = vi.fn(async () => { asked.resolve(); return new Response(JSON.stringify(await answer.promise)); });
+        vi.stubGlobal('fetch', read);
+
+        let settled = false;
+        const first = registry.attestationSettled().then(() => { settled = true; });
+        await Promise.resolve();
+        expect(settled).toBe(false);
+        session.resolve();
+        await first;
+        expect(read).not.toHaveBeenCalled();
+
+        const hubEntry = registry.refreshAttestation();
+        await asked.promise;
+        settled = false;
+        const second = registry.attestationSettled().then(() => { settled = true; });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(settled).toBe(false);
+        answer.resolve(proof.response);
+        await second;
+        expect(await hubEntry).toBeNull();
+        expect(read).toHaveBeenCalledTimes(1);
+
+        // Then the handover and ONE load under the new key publish it.
+        registry.useTestAttestationKey(proof.key);
+        await registry.refreshAttestation();
+        expect(registry.attestationPayload()?.user).toBe(42);
+        expect(read).toHaveBeenCalledTimes(2);
     });
 });
