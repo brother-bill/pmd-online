@@ -1,6 +1,7 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
@@ -246,6 +247,21 @@ import {
                             ? t('story.settings.dev.squareMissing')
                             : t('story.settings.dev.squareHint')
                     }}
+                </p>
+                <!-- Developer-only, so English inline (no i18n keys). -->
+                <div class="row chat-row">
+                    <span id="map-browser-label">Map browser</span>
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        data-testid="open-map-browser"
+                        aria-describedby="map-browser-hint"
+                        (click)="openMapBrowser()">
+                        Open
+                    </button>
+                </div>
+                <p id="map-browser-hint" class="chat-hint">
+                    Preview every town, camp, interior, story stage and arena without saving anything.
                 </p>
             }
 
@@ -839,6 +855,12 @@ export class AudioSettingsDialogComponent {
     protected onReduceMotionToggle(event: Event): void {
         this.uiSettings.setReduceMotion((event.target as HTMLInputElement).checked);
         this.blip();
+    }
+
+    /** Settings → Developer → Map browser: closes Settings, so the preview has the screen. */
+    protected openMapBrowser(): void {
+        this.dialogRef.close();
+        this.dialogs.open(MapBrowserDialogComponent);
     }
 
     protected onSquareV2Toggle(event: Event): void {

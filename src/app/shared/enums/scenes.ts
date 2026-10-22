@@ -41,4 +41,10 @@ export enum Scenes {
      * district lineage, reached from its door on the Guild Grounds.
      */
     Restaurant = 'RestaurantScene',
+    /**
+     * A developer map preview of a painting with no walkable map of its own
+     * (a boss arena's backdrop, a story stage): Settings → Developer → Map
+     * browser, behind the developer-settings gate. Never reached in play.
+     */
+    MapPreview = 'MapPreviewScene',
 }

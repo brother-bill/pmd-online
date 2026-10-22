@@ -20,6 +20,7 @@ import { SavePushedEvents } from './save-pushed';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import {
     isSuperseded,
     parkRevisionNotice,
@@ -94,6 +95,7 @@ export class SyncService {
     private readonly pushed = inject(SavePushedEvents);
     private readonly crashReports = inject(CrashReportService);
     private readonly reloadPage = inject(PAGE_RELOAD);
+    private readonly mapPreview = inject(MapPreviewStateService);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -269,6 +271,13 @@ export class SyncService {
      */
     async pushSnapshot(): Promise<boolean> {
         if (this._conflict()) return false;
+        // Never mid-preview (Settings → Developer → Map browser): the save
+        // on disk may be a previewed map's, and it is put back on Return.
+        // The checkpoint is held, not dropped: it runs as the preview ends.
+        if (this.mapPreview.active()) {
+            this.mapPreview.whenInactive(() => this.markDirty());
+            return false;
+        }
         if (this.reconciling) await this.reconciling;
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.

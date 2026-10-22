@@ -3,6 +3,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeService, heroStarterTent } from './home.service';
 import { StoryStateService } from '../story/story-state.service';
+import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import {
     DEFAULT_TERRAIN,
     TERRAINS,
@@ -37,6 +38,7 @@ export class HomeTerrainService {
     private readonly sync = inject(SyncService);
     private readonly homes = inject(HomeService);
     private readonly story = inject(StoryStateService);
+    private readonly mapPreview = inject(MapPreviewStateService);
 
     /**
      * The picked terrain, or the default until the save has been read.
@@ -77,9 +79,14 @@ export class HomeTerrainService {
         return this._terrain();
     }
 
-    /** The descriptor-carrying row, resolved with the default. */
+    /**
+     * The descriptor-carrying row, resolved with the default. A developer
+     * map preview of a camp (Settings → Developer → Map browser) stands the
+     * plot on THAT ground for the preview's length without touching the
+     * save, which still says the player's own pick (`terrain()`).
+     */
     def(): TerrainDef {
-        return terrainFor(this._terrain());
+        return terrainFor(this.mapPreview.terrain() ?? this._terrain());
     }
 
     /** Every camp a player may pick, in the registry's own picker order. */

@@ -37,6 +37,7 @@ import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/ch
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
+import { MapPreviewBannerComponent } from '../../../shared/components/overlays/map-preview/map-preview-banner.component';
 import { PondOverlayComponent } from '../../../shared/components/overlays/pond/pond-overlay.component';
 import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../../shared/components/overlays/home-3d/home-3d-walk-host.component';
@@ -75,6 +76,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         EmoteWheelComponent,
         PartyRejoinBannerComponent,
         TransferNoticeBannerComponent,
+        MapPreviewBannerComponent,
         PondOverlayComponent,
         Home3dOverlayComponent,
         Home3dWalkHostComponent,
