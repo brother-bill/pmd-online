@@ -252,9 +252,13 @@ export const CLUB_CAST: {
  * pass gave him a dazed, tipsy punchline on every line; the owner's verdict
  * the same day was that he "shouldn't sound so drunk/say Psy" and should be
  * "a more stern silly gentleman ... Just saying Playing the pig to eat the
- * tiger without much extra fluff is fine". So he is a stern old mentor who
- * takes himself entirely seriously: the stock phrase said plainly, at most
- * one dry sentence after it, never a "Psy". One line per talk, never the one
+ * tiger without much extra fluff is fine". Then, on the PR: "it should be
+ * more questioning the player ... Provoking the player a little bit. 'Do you
+ * know the difference between heaven and earth?' ... Let the player judge
+ * for themselves in a thought provoking philosophical way." So he is a stern
+ * old mentor who takes himself entirely seriously and ASKS: the stock phrase
+ * turned into a question at the player, no moral, no instruction, never a
+ * "Psy". One line per talk, never the one
  * he said last (`pickBarflyLine`). The square's cultivator Psyduck
  * (`square-pois.ts`) keeps his own, original aphorisms.
  */

@@ -695,14 +695,19 @@ describe("the Dream Bar's Psyduck (owner 2026-10-21: cultivation quotes)", () =>
     // Owner, same day: "shouldn't sound so drunk/say Psy ... a more stern silly
     // gentleman ... Just saying Playing the pig to eat the tiger without much
     // extra fluff is fine".
-    it('talks like a stern old gentleman: no "Psy", no trailing-off, short, and the pig line said plainly', () => {
-        expect(lookup(EN, CLUB_BARFLY_TALK.lines[0] ?? '')).toBe('Playing the pig to eat the tiger.');
+    it('questions the player like a stern old gentleman: no "Psy", no trailing-off, no morals, short, opening on the pig and the tiger', () => {
+        expect(lookup(EN, CLUB_BARFLY_TALK.lines[0] ?? '')).toBe('What do you know about playing the pig to eat the tiger?');
+        expect(lookup(EN, CLUB_BARFLY_TALK.lines[1] ?? '')).toBe('Do you know the difference between heaven and earth?');
         expect(CLUB_BARFLY_TALK.emotion).not.toBe('Dizzy');
         for (const pack of [EN, ES, JA]) {
             for (const key of CLUB_BARFLY_TALK.lines) {
                 const line = lookup(pack, key) as string;
                 expect(line, key).not.toMatch(/psy|コダ|\.\.\.|…|hiccup|head hurts/i);
                 expect(line.length, key).toBeLessThanOrEqual(80);
+                // Owner, on the PR: question the player, let them judge. Every
+                // line ends on a question, never a moral or an instruction.
+                expect(line, key).toMatch(/[?？]$/);
+                expect(line, key).not.toMatch(/\b(do not|don't|remember that|observe)\b/i);
             }
         }
     });
