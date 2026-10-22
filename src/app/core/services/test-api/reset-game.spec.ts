@@ -94,7 +94,8 @@ function setup() {
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
         home3dWalk: { leaveRoom: vi.fn(async () => {}) },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
-        session: { unstageWorld: vi.fn() }, emotes: { refresh: vi.fn(async () => {}) },
+        session: { unstageWorld: vi.fn(() => order.push('unstage world')), unstageParty: vi.fn(() => order.push('unstage party')) },
+        emotes: { refresh: vi.fn(async () => {}) },
         lastStarterSpecies: 'Charmander', installEventLogs: vi.fn(async () => {}),
     });
     service.install();
@@ -375,6 +376,21 @@ describe('installed resetGame lifecycle', () => {
         expect(h.loop.callback).toBe(h.render);
         h.loop.callback(1016, 16);
         expect(h.render).toHaveBeenCalledExactlyOnceWith(1016, 16);
+    });
+
+    it('drops staged company after the wipe and before the walk home reads it', async () => {
+        // A staged party is `isActive()`: one left over put the next test's
+        // square in company, which defers the lost child's plea instead of
+        // sending the save to the beach (nightly e2e run 39732264164).
+        const h = setup();
+        const home = vi.spyOn(h.hub, 'returnToDebugHub').mockImplementation(() => { h.order.push('walk home'); return false; });
+        await h.reset();
+        const at = (step: string) => h.order.indexOf(step);
+        expect(home).toHaveBeenCalledOnce();
+        expect(at('unstage world')).toBeGreaterThan(at('wipe'));
+        expect(at('unstage party')).toBeGreaterThan(at('wipe'));
+        expect(at('walk home')).toBeGreaterThan(at('unstage world'));
+        expect(at('walk home')).toBeGreaterThan(at('unstage party'));
     });
 
     it('refreshes emote records while asleep and restores rendering after a failed refresh', async () => {

@@ -2582,7 +2582,8 @@ export class PartySessionService {
      * real client would put public signalling relays in the middle of a
      * pixel diff. The presence lands in the same map a received one does, so
      * every ghost layer draws it exactly as it would a real teammate; the
-     * next `leaveParty` drops it like any other.
+     * next `leaveParty` drops it like any other, and so does `unstageParty`
+     * (every `__pmdTestApi.resetGame`).
      *
      * Ghost layers only draw while a party is active, so outside one this
      * also marks the session active under `STAGED_PARTY_CODE` WITHOUT
@@ -2596,6 +2597,20 @@ export class PartySessionService {
         const next = new Map(this._peers());
         next.set(presence.peerId, presence);
         this._peers.set(next);
+    }
+
+    /**
+     * Drop a staged party (`stagePeer`) and its teammates; a real room, or a
+     * real code without one yet, is left alone. `__pmdTestApi.resetGame`
+     * calls it: a staged party is `isActive()`, so one left over put the next
+     * test on that page in company, and the square deferred the lost child's
+     * plea ("come find me when you're on your own") instead of sending the
+     * save to the beach (nightly e2e run 39732264164).
+     */
+    unstageParty(): void {
+        if (this.room || this._shareCode() !== STAGED_PARTY_CODE) return;
+        this._peers.set(new Map());
+        this._shareCode.set(null);
     }
 
     /**
