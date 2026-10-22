@@ -3477,15 +3477,20 @@ export class TestApiService {
              * half (doc 62 §9 lane 7, `RegistryService.useTestAttestationKey`).
              * Refused unless dev or `environment.debugHooks`. Then asks for
              * the attestation again, as hub entry does, and says whether one
-             * verified — so call it once the save holds its leader, and
-             * again (it is idempotent) while the session is still restoring.
+             * verified — so call it once the save holds its leader. One call
+             * is the whole answer: it waits for the stored session to be
+             * validated and for any load already out, so a caller awaits it
+             * rather than polling it under a short bound (a load persists
+             * through the save queue, seconds on a busy hub).
              *
              *   __pmdTestApi.useRegistryKey(publicKeyBase64)
              */
             useRegistryKey: async (publicKey: string) => {
                 // A load already out (hub entry's) finishes under the old key
-                // first, so its refusal cannot land after the handover.
-                await this.registry.refreshAttestation();
+                // first, so its refusal cannot land after the handover. Only
+                // waited for: a fresh one here would be a round trip and a
+                // save write spent on an answer the old key must refuse.
+                await this.registry.attestationSettled();
                 this.registry.useTestAttestationKey(publicKey);
                 // What hub entry does: ask for, and verify, our attestation.
                 // A seat already taken re-seals once it lands (the dojo's

@@ -134,11 +134,15 @@ async function bootPlayer(
     }
     await playFromMenu(page, { starter: spec.starter });
     // After Play, so the save already holds the leader the stub signs over.
-    await expect
-        .poll(() => page.evaluate(key => (window as any).__pmdTestApi.useRegistryKey(key), signer.publicKey), {
-            message: `${spec.teamName} never published a verified attestation`,
-        })
-        .toMatchObject({ published: true });
+    // One awaited call, not a poll: the hook waits for the session and for
+    // hub entry's load itself, then asks once under the new key, and that
+    // answer persists through the save queue before it publishes. On a busy
+    // runner that is seconds (11.4s for Team Ember on run 39754840632, which
+    // a 10s expect.poll cut off mid-call although it published), and the
+    // test's own clock bounds it.
+    const attestation = await page.evaluate(key => (window as any).__pmdTestApi.useRegistryKey(key), signer.publicKey);
+    expect(attestation, `${spec.teamName} never published a verified attestation`)
+        .toEqual({ published: true, rejection: null });
     expect(await page.evaluate(() => (window as any).__pmdTestApi.earnDojoTickets())).toBeGreaterThan(0);
     const selfId = await page.evaluate(() => (window as any).__pmdTestApi.partyState().selfId as string);
     return { ...spec, context, page, selfId };
