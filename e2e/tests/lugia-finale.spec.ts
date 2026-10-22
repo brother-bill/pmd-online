@@ -17,6 +17,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { enterBossFloor, HUB_ENTRY_BEATS } from '../helpers/boot';
 import EN from '../../public/i18n/en.json';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 import { ACT1_CAMPAIGN } from '@pmd-app/shared/lib/story/campaigns/act1.campaign';
 
 const COPY = EN.story.act1.lugia;
@@ -40,6 +41,7 @@ interface DungeonState {
 interface Hit { entityId: string; damage: number; remainingHp: number }
 interface LugiaApi {
     assetUrl(path: string): string;
+    arrange<T>(work: () => Promise<T>): Promise<T>;
     getRoster(): Promise<RosterEntry[]>;
     recruitPartner(species: string): Promise<RosterEntry>;
     updateRosterEntry(id: string, patch: { level: number; xp: number; iq: number; moves: string[] }): Promise<void>;
@@ -120,63 +122,88 @@ async function startNativeTimeline(page: Page) {
     }
 }
 
-/** Read a specific real authored line; ordinary Enter reveals typing then advances.
- * A natural typewriter finish between observation and Enter may already advance.
- * In that case acknowledge the changed line, never send a second Enter blindly. */
-async function readLine(page: Page, text: string, speaker?: { name: string; dex: string; trait?: string }): Promise<void> {
-    requestedLine = { text, speaker };
-    const dialog = page.locator('app-story-text-dialog');
-    const full = dialog.locator('.story-line-sizer');
-    await expect(dialog).toBeVisible();
-    await expect(full).toHaveAttribute('data-text', text);
-    await expect.poll(() => page.evaluate(() => (window as unknown as {
-        __pmdTestApi: LugiaApi;
-    }).__pmdTestApi.playerDebugFlags().turnLocked)).toBe(true);
-    if (speaker) {
-        await expect(dialog.locator('.speaker-name')).toHaveText(speaker.name);
-        // The real loader decodes CDN portraits into cached blob URLs. Bind
-        // the rendered image to the selected species/emotion by its actual
-        // bytes, rather than assuming a CDN path survives in the DOM src.
+/**
+ * The page side of `readLine`'s checks, in ONE call: frame by frame for at
+ * most `sliceMs`, does the box show `text` with the turn locked and no reply
+ * offered, under the speaker's name and portrait (the SHA-256 of the bytes
+ * the rendered <img> holds, which the real loader decodes from the CDN into a
+ * blob URL), or with no portrait for narration? Answers 'ok', or the last
+ * check that held out, so a failure names it. Closes over nothing: it is
+ * serialised into the page.
+ */
+async function lineShown({ text, name, digest, sliceMs }:
+    { text: string; name: string | null; digest: string | null; sliceMs: number }): Promise<string> {
+    const w = window as any;
+    const digests: Map<string, string> = w.__pmdPortraitDigests ??= new Map<string, string>();
+    const normalise = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim();
+    const visible = (el: Element | null) => !!el && (el as HTMLElement).checkVisibility() &&
+        el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+    const check = async (): Promise<string> => {
+        const box = document.querySelector('app-story-text-dialog');
+        if (!visible(box)) return 'no story box showing';
+        const shown = box!.querySelector('.story-line-sizer')?.getAttribute('data-text') ?? null;
+        if (shown !== text) return `the box shows ${JSON.stringify(shown)}`;
+        if (w.__pmdTestApi.playerDebugFlags().turnLocked !== true) return 'the turn is not locked under the line';
+        if (box!.querySelector('.choice-option')) return 'the line offers a reply';
+        if (!visible(box!.querySelector('button.advance-hint'))) return 'no Continue showing';
+        if (name === null) return box!.querySelector('.portrait-frame') ? 'narration shows a portrait' : 'ok';
+        const speaker = normalise(box!.querySelector('.speaker-name')?.textContent);
+        if (speaker !== name) return `the speaker reads ${JSON.stringify(speaker)}`;
+        const image = box!.querySelector('.portrait-image') as HTMLImageElement | null;
+        if (!image || !visible(image)) return 'no portrait showing';
+        if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) return 'the portrait has not decoded';
+        let rendered = digests.get(image.currentSrc);
+        if (!rendered) {
+            const response = await fetch(image.currentSrc);
+            if (!response.ok) throw new Error('Rendered portrait cannot be read');
+            const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
+            rendered = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+            digests.set(image.currentSrc, rendered);
+        }
+        return rendered === digest ? 'ok' : `the portrait's bytes are ${rendered}, not ${digest}`;
+    };
+    const deadline = Date.now() + sliceMs;
+    while (true) {
+        const result = await check();
+        if (result === 'ok' || Date.now() >= deadline) return result;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+}
+
+/** The SHA-256 of a speaker's authentic CDN portrait, fetched once per face. */
+async function portraitDigest(page: Page, speaker: { name: string; dex: string; trait?: string }): Promise<string> {
+    const face = `${speaker.dex}/${speaker.trait ?? 'Normal'}`;
+    let expected = portraitDigests.get(face);
+    if (!expected) {
         const url = await page.evaluate(({ dex, trait }) => (window as unknown as {
             __pmdTestApi: LugiaApi;
         }).__pmdTestApi.assetUrl(`portraits/${dex}/0000/${trait}.png`),
         { dex: speaker.dex, trait: speaker.trait ?? 'Normal' });
-        let expected = portraitDigests.get(url);
-        if (!expected) {
-            const source = await page.request.get(url);
-            expect(source.ok(), `${speaker.name}'s authentic portrait is available`).toBe(true);
-            expected = createHash('sha256').update(await source.body()).digest('hex');
-            portraitDigests.set(url, expected);
-        }
-        const portrait = dialog.locator('.portrait-image');
-        await expect(portrait).toBeVisible();
-        await expect.poll(() => portrait.evaluate(async node => {
-            const image = node as HTMLImageElement;
-            if (!image.complete || image.naturalWidth <= 0 || image.naturalHeight <= 0) return null;
-            const response = await fetch(image.currentSrc);
-            if (!response.ok) throw new Error('Rendered portrait cannot be read');
-            const bytes = await response.arrayBuffer();
-            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-            return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-        })).toBe(expected);
-    } else {
-        await expect(dialog.locator('.portrait-frame')).toHaveCount(0);
+        const source = await page.request.get(url);
+        expect(source.ok(), `${speaker.name}'s authentic portrait is available`).toBe(true);
+        expected = createHash('sha256').update(await source.body()).digest('hex');
+        portraitDigests.set(face, expected);
     }
-    await expect(dialog.locator('.choice-option')).toHaveCount(0);
-    const next = dialog.getByRole('button', { name: EN.story.box.advance, exact: true });
-    await expect(next).toBeVisible();
-    const changed = () => full.evaluateAll((nodes, previous) =>
-        nodes.length === 0 || nodes[0].getAttribute('data-text') !== previous, text);
-    if (!(await next.evaluate(node => node.classList.contains('ready')))) {
-        await next.press('Enter');
-        await expect.poll(async () => await changed() ||
-            await next.evaluateAll(nodes => nodes.some(node => node.classList.contains('ready')))).toBe(true);
-        if (await changed()) return;
-    }
-    await expect(dialog.locator('.story-line:not(.story-line-sizer)')).toHaveText(text);
-    await expect(next).toHaveClass(/\bready\b/);
-    await next.press('Enter');
-    await expect.poll(changed).toBe(true);
+    return expected;
+}
+
+/**
+ * Read a specific real authored line: its text, the locked turn, no reply,
+ * and its speaker's name and portrait bytes, checked in one in-page wait
+ * (`lineShown`); then `advanceReadyLine` finishes the crawl if it is still
+ * typing, checks the finished line shows `text`, and acknowledges it. A line
+ * that progresses on its own before a press is acknowledged by that, and no
+ * second Enter goes blind. It was a dozen round trips a line and two
+ * `ElementHandle.press`es (~0.8s each), twelve lines a run (2026-10-22).
+ */
+async function readLine(page: Page, text: string, speaker?: { name: string; dex: string; trait?: string }): Promise<void> {
+    requestedLine = { text, speaker };
+    const digest = speaker ? await portraitDigest(page, speaker) : null;
+    await expect.poll(() => page.evaluate(lineShown, { text, name: speaker?.name ?? null, digest, sliceMs: 2_000 }), {
+        message: `the box shows ${JSON.stringify(text)}${speaker ? ` from ${speaker.name}` : ''}, ready to read`,
+        intervals: [0],
+    }).toBe('ok');
+    expect(await advanceReadyLine(page, { shows: text })).toBe('read');
 }
 
 test('Lugia is defeated through combat, explains the gray sea and completes Act1', async ({ game }) => {
@@ -192,14 +219,17 @@ test('Lugia is defeated through combat, explains the gray sea and completes Act1
     try {
     await game.skipWithoutAssets();
     // A strong roster is a declared precondition too (the beats are the reset's).
+    // Written with Phaser's loop asleep (`arrange`), not on the standing square.
     const arranged = await page.evaluate(async () => {
         const api = (window as unknown as { __pmdTestApi: LugiaApi }).__pmdTestApi;
-        const partner = await api.recruitPartner('Pikachu');
-        const leader = (await api.getRoster()).find(entry => entry.partySlot === 0);
-        if (!leader) throw new Error('Real starter leader is missing');
-        await api.updateRosterEntry(leader.id, { level: 100, xp: 100 ** 3, iq: 0, moves: ['Thunderbolt'] });
-        return { leader: (await api.getRoster()).find(entry => entry.id === leader.id),
-            partner, story: await api.getStoryRecord() };
+        return api.arrange(async () => {
+            const partner = await api.recruitPartner('Pikachu');
+            const leader = (await api.getRoster()).find(entry => entry.partySlot === 0);
+            if (!leader) throw new Error('Real starter leader is missing');
+            await api.updateRosterEntry(leader.id, { level: 100, xp: 100 ** 3, iq: 0, moves: ['Thunderbolt'] });
+            return { leader: (await api.getRoster()).find(entry => entry.id === leader.id),
+                partner, story: await api.getStoryRecord() };
+        });
     });
     expect(arranged.leader).toMatchObject({ level: 100, iq: 0 });
     expect(arranged.partner).toMatchObject({ species: 'Pikachu', partySlot: 1 });

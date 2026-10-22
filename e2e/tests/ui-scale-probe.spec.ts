@@ -249,7 +249,7 @@ const GOLD = 'rgb(255, 215, 106)';
 test.describe('desktop, 2560x1440', () => {
     const VIEWPORT = { width: 2560, height: 1440 };
 
-    test('the page publishes the model, the canvas is the HUD box, and a dialog fits and rings', async ({
+    test('the page publishes the model, the canvas is the HUD box, and a dialog fits and rings', { tag: '@smoke' }, async ({
         game,
     }) => {
         await game.skipWithoutAssets();

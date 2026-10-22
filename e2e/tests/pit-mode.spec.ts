@@ -33,8 +33,14 @@ test.describe('the pit (endless mode)', () => {
         // of its input in `onDistrictReady` (`hub-world.scene.ts:363`), after
         // staging — which is the honest place for it, and leaves the beat
         // first in the queue. Nothing about the pit was under test there.
-        await page.evaluate(() => (window as any).__pmdTestApi.setStoryFlag('team-alakazam-intro'));
-        await page.evaluate(() => (window as any).__pmdTestApi.markCleared('tiny-woods'));
+        // Both with Phaser's loop asleep (`arrange`), in that order.
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(async () => {
+                await api.setStoryFlag('team-alakazam-intro');
+                await api.markCleared('tiny-woods');
+            });
+        });
         const before = await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             const leader = (await api.getRoster()).find(

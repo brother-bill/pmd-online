@@ -41,16 +41,19 @@ async function near(page: Page, expected: { x: number; y: number }): Promise<voi
     }).toPass({ timeout: 30_000 });
 }
 
-test('welcomed Play starts at the purchased home and its east road reaches the square', async ({ game }) => {
+test('welcomed Play starts at the purchased home and its east road reaches the square', { tag: '@smoke' }, async ({ game }) => {
     await game.skipWithoutAssets();
     const { page } = game;
     // The fixture's reset already stamped the starter and spent the entry beats.
     await page.evaluate(async () => {
         const api = (window as any).__pmdTestApi;
-        await api.recruitPartner('Pikachu');
-        await api.setHomeTier(1);
-        await api.markStoryBeat('square.plot');
-        await api.markStoryBeat('home.arrival');
+        // With Phaser's loop asleep (`arrange`), not on the standing square.
+        await api.arrange(async () => {
+            await api.recruitPartner('Pikachu');
+            await api.setHomeTier(1);
+            await api.markStoryBeat('square.plot');
+            await api.markStoryBeat('home.arrival');
+        });
     });
     // Reload without restamping anything: destination and ownership must survive.
     // `openApp` is the fixture's own load (same URL, same waits): this test's one page load.

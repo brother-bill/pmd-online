@@ -29,7 +29,7 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
 test.describe.configure({ mode: 'serial' });
 
 test.describe('act 1 beach cold open', () => {
-    test('Play lands on the beach, the cold open runs into the plea there, and the next Play is the plea alone', async ({
+    test('Play lands on the beach, the cold open runs into the plea there, and the next Play is the plea alone', { tag: '@smoke' }, async ({
         game,
     }) => {
         // Reads the whole scene through the real story box — five subtitles
@@ -62,8 +62,12 @@ test.describe('act 1 beach cold open', () => {
             // first test of tutorial-rescue.spec.ts). Read up to its reply
             // and no further: advanceReadyLine returns on a choice, where
             // Enter would pick one.
+            // No visibility read a line (2026-10-22): `advanceReadyLine`
+            // answers 'choice' itself on the first reply, which is this one.
             const go = page.getByRole('button', { name: "Let's go.", exact: true });
-            while (!(await go.isVisible())) await advanceReadyLine(page);
+            for (let lines = 0; (await advanceReadyLine(page)) !== 'choice'; lines++) {
+                expect(lines, 'the cold open reached the plea\'s reply within 80 lines').toBeLessThan(80);
+            }
             await expect(go).toBeVisible();
             await expect(dialog).toContainText(/Tiny Woods/i);
             expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('BeachIntroScene');
@@ -125,12 +129,15 @@ test.describe('f3 debug menu', () => {
         const { page } = game;
         await game.skipWithoutAssets();
 
-        // Arrange some state to reset
+        // Arrange some state to reset, with Phaser's loop asleep (`arrange`):
+        // 7s on the standing square on two pinned CPUs.
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
-            await api.completeQuiz('Docile', 'Charmander');
-            await api.markStoryBeat('act1.awakening');
-            await api.markCleared('tiny-woods');
+            await api.arrange(async () => {
+                await api.completeQuiz('Docile', 'Charmander');
+                await api.markStoryBeat('act1.awakening');
+                await api.markCleared('tiny-woods');
+            });
         });
 
         // The test API installs before the scene overlay mounts its document

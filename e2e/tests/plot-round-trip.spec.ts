@@ -46,7 +46,7 @@ function currentScene(page: Page): Promise<string | null> {
 }
 
 test.describe('the plot round trip (doc 32 §6 H1)', () => {
-    test('hub → plot → hub, and the square catches the player at spawn-west', async ({ game }) => {
+    test('hub → plot → hub, and the square catches the player at spawn-west', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
 

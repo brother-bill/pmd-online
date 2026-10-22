@@ -21,7 +21,7 @@ import { test, expect } from '../helpers/fixtures';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
 
-test('a save imported after boot names the next own Quick Chat line', async ({ game }) => {
+test('a save imported after boot names the next own Quick Chat line', { tag: '@smoke' }, async ({ game }) => {
     await game.skipWithoutAssets();
     const { page } = game;
 

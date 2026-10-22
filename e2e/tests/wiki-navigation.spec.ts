@@ -33,7 +33,7 @@ async function noStaticRing(page: Page, id: string): Promise<void> {
     expect(await page.locator('#' + id).evaluate(node => getComputedStyle(node).outlineStyle)).toBe('none');
 }
 
-test('direct patch notes and resize keep the full public reader on screen', async ({ page }) => {
+test('direct patch notes and resize keep the full public reader on screen', { tag: '@smoke' }, async ({ page }) => {
     await reader(page, '#patch-notes');
     const tab = page.getByRole('tab', { name: 'Patch notes', exact: true });
     await expect(tab).toHaveAttribute('aria-selected', 'true');

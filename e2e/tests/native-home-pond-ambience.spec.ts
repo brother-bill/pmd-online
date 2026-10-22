@@ -78,10 +78,13 @@ async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void
     try {
         await page.evaluate(async slug => {
             const api = (window as any).__pmdTestApi;
-            await api.setHomeTier(1);
-            await api.markStoryBeat('square.plot');
-            await api.markStoryBeat('home.arrival');
-            await api.pickTerrain(slug);
+            // The writes with Phaser's loop asleep (`arrange`); the walk to the plot after.
+            await api.arrange(async () => {
+                await api.setHomeTier(1);
+                await api.markStoryBeat('square.plot');
+                await api.markStoryBeat('home.arrival');
+                await api.pickTerrain(slug);
+            });
             await api.openPlot();
         }, zone.slug);
         await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');

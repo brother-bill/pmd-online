@@ -75,7 +75,7 @@ async function openStep(page: Page): Promise<string | null> {
 }
 
 test.describe('dungeon run through the real scenes', () => {
-    test('main menu → hub → Tiny Woods, then three turns on floor 1', async ({ game }) => {
+    test('main menu → hub → Tiny Woods, then three turns on floor 1', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(DUNGEON_ASSETS);
 

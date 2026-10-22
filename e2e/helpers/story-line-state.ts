@@ -38,6 +38,9 @@ export interface LineRead {
  */
 export type LineWant = 'read' | 'typed' | 'answered';
 
+/** Where a boss encounter's dialogue ends: a named step, or its outcome. */
+export type EncounterEnd = { step: string } | 'outcome';
+
 /**
  * Read in the page: has this Continue stopped owning its line (a choice, a new
  * line, a retired or idle box), and has the line finished typing? `want`
@@ -85,11 +88,19 @@ export function lineState({ owner, want, shows }: { owner?: LineOwner; want: Lin
  *    text, Continue) and its Continue focused, its crawl running or done;
  *  - 'shows:<text>': as `lineState`'s, for a line already finished.
  *
+ * `encounter` also ends the wait on a boss floor's own state
+ * (`__pmdTestApi.bossEncounter()`), each frame and before any box: 'settled'
+ * once its step is `encounter.step`, or for 'outcome', once the box is gone
+ * and the encounter has settled on a fight or a pass. An encounter's dialogue
+ * has no beat to wait for, and a gap between two of its batches is not its
+ * end (`boss-encounters`, `boss-arena-ambience`).
+ *
  * One call replaces the scene read, the box wait, the capture, the handle
  * read and the state read that each cost a trip of their own a line.
  */
-export async function awaitStoryLine({ token, beat, sliceMs, shows }:
-    { token: string; beat: string | null; sliceMs: number; shows: string | null }): Promise<string> {
+export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = null }:
+    { token: string; beat: string | null; sliceMs: number; shows: string | null;
+        encounter?: EncounterEnd | null }): Promise<string> {
     const w = window as any;
     const api = w.__pmdTestApi;
     if (w.__pmdStoryWait?.token !== token) w.__pmdStoryWait = { token, scene: api.currentScene() };
@@ -97,6 +108,12 @@ export async function awaitStoryLine({ token, beat, sliceMs, shows }:
     if (beat !== null && (await api.getStoryRecord())?.beats?.[`spine.${beat}`] === true) return 'settled';
     const deadline = Date.now() + sliceMs;
     while (true) {
+        if (encounter !== null) {
+            const state = api.bossEncounter();
+            if (encounter === 'outcome'
+                ? !document.querySelector('app-story-text-dialog') && !!state?.outcome
+                : state?.step === encounter.step) return 'settled';
+        }
         if (api.currentScene() !== scene) return 'scene';
         const box = document.querySelector('app-story-text-dialog');
         if (box?.querySelector('.choice-option')) return 'choice';

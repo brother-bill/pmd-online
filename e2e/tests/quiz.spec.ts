@@ -244,7 +244,7 @@ async function expectDockFitsEverywhere(page: Page): Promise<void> {
 }
 
 test.describe('personality quiz through the real scenes', () => {
-    test('fresh profile takes the quiz, gets a starter, and never sees it again', async ({
+    test('fresh profile takes the quiz, gets a starter, and never sees it again', { tag: '@smoke' }, async ({
         game,
     }) => {
         await game.skipWithoutAssets();

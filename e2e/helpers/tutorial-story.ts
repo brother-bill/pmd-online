@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { nextFrame } from './walk';
 import { takeTurn } from './dungeon-turn';
 import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
-import { awaitStoryLine, lineState, storyTurnState } from './story-line-state';
+import { awaitStoryLine, lineState, storyTurnState, type EncounterEnd } from './story-line-state';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -73,9 +73,12 @@ export type LineOutcome = 'read' | 'scene' | 'choice' | 'settled';
  * before the wait and again each time a slice passes with no box (see
  * `readUntilBeat`). `shows`: text the line must show once finished typing,
  * asserted before the press that acknowledges it, i.e. on the rendered line
- * the player reads (the box holds only typed text).
+ * the player reads (the box holds only typed text). `encounter`: stop
+ * without reading once a boss encounter reaches that step or its outcome
+ * (`awaitStoryLine`).
  */
-export async function advanceReadyLine(page: Page, options: { beat?: string; shows?: string } = {}): Promise<LineOutcome> {
+export async function advanceReadyLine(page: Page,
+    options: { beat?: string; shows?: string; encounter?: EncounterEnd } = {}): Promise<LineOutcome> {
     // The beach cutscene can close its story box while actors are staged. Wait
     // on the rendered owner or scene transition; the test's existing 90s case
     // budget remains the outer bound. `beat` is the caller's "the scene is
@@ -85,7 +88,8 @@ export async function advanceReadyLine(page: Page, options: { beat?: string; sho
     let found: string;
     while (true) {
         found = await page.evaluate(awaitStoryLine, { token, beat: options.beat ?? null,
-            sliceMs: boundedByBudget(BOX_WAIT_SLICE_MS), shows: options.shows ?? null });
+            sliceMs: boundedByBudget(BOX_WAIT_SLICE_MS), shows: options.shows ?? null,
+            encounter: options.encounter ?? null });
         if (found !== 'waiting') break;
         await throwIfOutOfTime(page, 'waiting for the next story line');
     }
