@@ -26,6 +26,40 @@ import {
 export const DEFAULT_SHEET_FPS = 12;
 
 /**
+ * How long `ensureLoaded` waits before asking again after a transient
+ * failure, one entry per retry. Two retries over ~4s ride out a CDN blip
+ * without hammering it; past that the call gives up for now, unremembered.
+ */
+export const TRANSIENT_RETRY_MS: readonly number[] = [1_000, 3_000];
+
+type SheetLoadResult = 'loaded' | 'missing' | 'transient' | 'cancelled';
+
+/** The part of a failed `Phaser.Loader.File` this loader reads. */
+interface SheetLoadErrorFile {
+    key?: string;
+    xhrLoader?: { status?: number } | null;
+}
+
+/**
+ * Whether a failed file means "this sheet is not there" (remember it, never
+ * ask again this session) or "the request failed" (ask again).
+ *
+ * Phaser reports both through the same `FILE_LOAD_ERROR`, and does not retry
+ * an HTTP error itself (`loader.maxRetries` only covers `onerror`/timeouts).
+ * The XHR status tells them apart: a 4xx is the CDN's answer about the file,
+ * except 408/429, which are about the request; a 5xx (R2/Cloudflare's
+ * "Internal Error") or status 0 (connection dropped, timed out) is not an
+ * answer at all. With no XHR to read (an `HTMLImageElement` load, or a test
+ * fake), the old behaviour stands: missing.
+ */
+export function sheetLoadFailure(file: SheetLoadErrorFile): 'missing' | 'transient' {
+    const status = file.xhrLoader?.status;
+    if (status === undefined) return 'missing';
+    if (status === 0 || status === 408 || status === 429 || status >= 500) return 'transient';
+    return 'missing';
+}
+
+/**
  * One loader for the flat sheet categories — `icon/`, `objects/`, `bg/`
  * and the per-layer sheets of `beam/` (design doc 30 §3, ticket A1).
  *
@@ -34,7 +68,8 @@ export const DEFAULT_SHEET_FPS = 12;
  * first time something asks for it. Everything here is 404-tolerant — a
  * category whose manifest has not been uploaded yet simply has no sheets,
  * and a sheet whose image is missing is paid for once and then remembered in
- * `missing`. Nothing throws: these are cosmetic layers on fire-and-forget
+ * `missing` (a 4xx; a 5xx or a dropped connection is retried instead, see
+ * `sheetLoadFailure`). Nothing throws: these are cosmetic layers on fire-and-forget
  * paths (a peer's replayed move, a status badge, a weather overlay), and a
  * rejection there surfaces as a page error. The tolerance is kept now that
  * all four manifests are live: it is what lets an upload land in the
@@ -197,8 +232,11 @@ export class SheetLoaderService {
 
     /**
      * Load one sheet's atlas, then register its animations at `fps`.
-     * Resolves false for unknown/missing sheets and cancelled visits. Only
-     * missing assets are remembered; a later active visit retries cancellation.
+     * Resolves false for unknown/missing sheets, cancelled visits and a
+     * transient failure that outlived its retries. Only a sheet that is
+     * really not there is remembered as missing (`sheetLoadFailure`): a
+     * cancelled visit, a 5xx or a dropped connection are retried — here,
+     * after `TRANSIENT_RETRY_MS`, and again by the next caller.
      */
     async ensureLoaded(
         scene: Phaser.Scene,
@@ -207,8 +245,6 @@ export class SheetLoaderService {
         fps: number = DEFAULT_SHEET_FPS,
         repeat = 0,
     ): Promise<boolean> {
-        // A shutdown loader accepts queue entries but will never complete them.
-        if (scene.load.state >= Phaser.Loader.LOADER_SHUTDOWN) return false;
         const texture = this.textureKey(category, key);
         if (this.missing.has(texture)) return false;
 
@@ -218,38 +254,65 @@ export class SheetLoaderService {
             return false;
         }
 
-        if (scene.textures.exists(texture)) {
-            this.loaded.add(texture);
-            this.createAnimations(scene, category, key, fps, repeat);
-            return true;
+        for (let attempt = 0; ; attempt++) {
+            // A shutdown loader accepts queue entries but will never complete them.
+            if (scene.load.state >= Phaser.Loader.LOADER_SHUTDOWN) return false;
+            if (scene.textures.exists(texture)) {
+                this.loaded.add(texture);
+                this.createAnimations(scene, category, key, fps, repeat);
+                return true;
+            }
+            this.loaded.delete(texture);
+            const result = await this.loadAtlas(scene, category, texture, sheet);
+            if (result === 'loaded') {
+                this.loaded.add(texture);
+                this.createAnimations(scene, category, key, fps, repeat);
+                return true;
+            }
+            if (result === 'missing') {
+                this.missing.add(texture);
+                console.debug(`[Sheets] unavailable, skipping "${category}/${key}"`);
+                return false;
+            }
+            if (result === 'cancelled') return false;
+            // Transient: a CDN 5xx or a dropped connection says nothing about
+            // whether the sheet exists. Remembering it as missing would leave
+            // it undrawn for the rest of the session (a base with no house on
+            // it, CI run 39694484234), so wait and ask again.
+            const delay = TRANSIENT_RETRY_MS[attempt];
+            if (delay === undefined || !(await this.waitUnlessShutdown(scene, delay))) {
+                console.debug(`[Sheets] failed to load "${category}/${key}", will retry on next use`);
+                return false;
+            }
         }
-        this.loaded.delete(texture);
+    }
+
+    /** One `load.atlas` round trip for `texture`, classified. */
+    private loadAtlas(
+        scene: Phaser.Scene,
+        category: SheetCategory,
+        texture: string,
+        sheet: SheetEntry,
+    ): Promise<SheetLoadResult> {
         const base = this.assets.getAssetUrl(`${category}/`);
-        return new Promise<boolean>(resolve => {
+        return new Promise<SheetLoadResult>(resolve => {
             let settled = false;
-            const settle = (result: 'loaded' | 'missing' | 'cancelled') => {
+            const settle = (result: SheetLoadResult) => {
                 if (settled) return;
                 settled = true;
                 scene.load.off(Phaser.Loader.Events.COMPLETE, onComplete);
                 scene.load.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
                 scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
                 scene.events.off(Phaser.Scenes.Events.DESTROY, onShutdown);
-                if (result === 'loaded') {
-                    this.loaded.add(texture);
-                    this.createAnimations(scene, category, key, fps, repeat);
-                } else if (result === 'missing') {
-                    this.missing.add(texture);
-                    console.debug(`[Sheets] unavailable, skipping "${category}/${key}"`);
-                }
-                resolve(result === 'loaded');
+                resolve(result);
             };
             const onComplete = () => {
                 if (settled) return;
                 settle(scene.textures.exists(texture) ? 'loaded' : 'missing');
             };
-            const onError = (file?: { key?: string }) => {
+            const onError = (file?: SheetLoadErrorFile) => {
                 // Stay subscribed through unrelated errors in this shared batch.
-                if (file?.key === texture) settle('missing');
+                if (file?.key === texture) settle(sheetLoadFailure(file));
             };
             const onShutdown = () => settle('cancelled');
             scene.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
@@ -258,6 +321,22 @@ export class SheetLoaderService {
             scene.events.on(Phaser.Scenes.Events.DESTROY, onShutdown);
             scene.load.atlas(texture, base + sheet.image, base + sheet.json);
             scene.load.start();
+        });
+    }
+
+    /** Resolves true after `ms`, or false as soon as the scene shuts down. */
+    private waitUnlessShutdown(scene: Phaser.Scene, ms: number): Promise<boolean> {
+        return new Promise<boolean>(resolve => {
+            const done = (ok: boolean) => {
+                clearTimeout(timer);
+                scene.events.off(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+                scene.events.off(Phaser.Scenes.Events.DESTROY, onShutdown);
+                resolve(ok);
+            };
+            const onShutdown = () => done(false);
+            const timer = setTimeout(() => done(true), ms);
+            scene.events.on(Phaser.Scenes.Events.SHUTDOWN, onShutdown);
+            scene.events.on(Phaser.Scenes.Events.DESTROY, onShutdown);
         });
     }
 
