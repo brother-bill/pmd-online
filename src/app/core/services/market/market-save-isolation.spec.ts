@@ -176,8 +176,11 @@ describe('market ↔ save isolation (doc 24 §5)', () => {
             f => f.name,
         );
         // The test API's `exportSave` hands the blob back to the page that
-        // asked for it (an e2e arranging a restore) and sends it nowhere.
+        // asked for it (an e2e arranging a restore) and sends it nowhere; the
+        // developer map preview keeps it in memory, to put the save back on
+        // Return.
         expect(blobSenders).toEqual([
+            'core/services/map-preview/map-preview.service.ts',
             'core/services/sync/sync.service.ts',
             'core/services/test-api/test-api.service.ts',
         ]);

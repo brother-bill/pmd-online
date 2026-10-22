@@ -57,6 +57,7 @@ import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountAnimLayer } from '../district/district-anim-layer';
 import { campScenery } from './camp-scenery';
 import { HomeTerrainService } from '../../services/home/home-terrain.service';
+import { MapPreviewStateService } from '../../services/map-preview/map-preview-state.service';
 import { DEFAULT_TERRAIN, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import { drawableHouse, houseForTier } from '../../../shared/config/house-registry';
@@ -372,6 +373,8 @@ export class PlotScene extends DistrictScene {
     private readonly serverClock = inject(ServerClock);
     private readonly garden = inject(GardenService);
     private readonly terrains = inject(HomeTerrainService);
+    /** A developer map preview: the plot is shown, its day roll and seeding are not run. */
+    private readonly mapPreview = inject(MapPreviewStateService);
     private readonly injector = inject(Injector);
     private readonly friendPlots = inject(FriendPlotsService);
 
@@ -1220,7 +1223,7 @@ export class PlotScene extends DistrictScene {
         // Tracked, as the square's story scenes are (`HubWorldScene.runStoryScene`),
         // so a shared e2e page's reset settles the thanks and the welcome
         // rather than spending its dialog-drain budget on a scene it cannot see.
-        if (!this.roomScene && !this.visits.readOnly()) {
+        if (!this.roomScene && !this.visits.readOnly() && !this.mapPreview.active()) {
             this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_IN_COMPLETE, () => {
                 if (!this.stageOwns(stage)) return;
                 void this.trackDebugLifecycle(this.playHomeStory(stage), false, 'home story');
@@ -1230,7 +1233,7 @@ export class PlotScene extends DistrictScene {
         // plot is how a night passes for a garden, and a yard drawn first and
         // rolled second would show yesterday for a frame. Seeded on the plot
         // and the day, so arriving twice is arriving once.
-        await this.rollGardenDay(report => void this.narrateRoll(report), stage);
+        if (!this.mapPreview.active()) await this.rollGardenDay(report => void this.narrateRoll(report), stage);
         // Three awaits back — two CDN fetches and a save read — and any of
         // them is long enough to leave the plot (or begin a visit) in.
         // Everything below builds scene-owned state (a timer, a watcher, the
@@ -1242,7 +1245,7 @@ export class PlotScene extends DistrictScene {
             delay: BALANCE.gardenDayCheckMs,
             loop: true,
             callback: () => {
-                if (!this.editor.open() && !this.wateringBusy && !this.visitBusy) {
+                if (!this.editor.open() && !this.wateringBusy && !this.visitBusy && !this.mapPreview.active()) {
                     void this.rollGardenDay(report => void this.narrateRoll(report))
                         .catch(error => console.warn('[Garden] daily roll failed', error));
                 }
@@ -1251,7 +1254,7 @@ export class PlotScene extends DistrictScene {
         // The camp's own beds become the owner's BEFORE the first draw, or
         // the yard would paint without them and repaint a frame later.
         if (!this.roomScene) {
-            await this.seedCampFlowers();
+            if (!this.mapPreview.active()) await this.seedCampFlowers();
             if (!this.stillStaging(stage)) return;
             await this.refreshYard(stage);
             if (!this.stillStaging(stage)) return;

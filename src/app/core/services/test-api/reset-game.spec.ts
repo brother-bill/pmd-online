@@ -48,6 +48,7 @@ function setup() {
     const scene = hub as unknown as Record<string, unknown>;
     Object.assign(scene, {
         scene: { key: Scenes.HubWorld, isActive: () => true },
+        mapPreview: { active: () => false },
         lightingVisit: new DistrictLightingVisit(),
         events: new Phaser.Events.EventEmitter(),
         game: { loop, headlessStep: vi.fn() },
@@ -85,6 +86,7 @@ function setup() {
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
+        mapPreview: { end: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },

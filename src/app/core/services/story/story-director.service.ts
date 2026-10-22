@@ -22,6 +22,7 @@ import { isCampaignComplete } from '../../../shared/lib/story/campaign';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../../../shared/lib/story/campaigns';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 
 /** What a moment answered with — the beat to play and what the town may hint. */
 export interface StoryMomentAnswer {
@@ -51,6 +52,7 @@ export class StoryDirectorService {
     private readonly progress = inject(ProgressService);
     private readonly storyState = inject(StoryStateService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly mapPreview = inject(MapPreviewStateService);
 
     /**
      * Raise a moment. Returns the beat to play (or null) and any nudge lines
@@ -66,6 +68,9 @@ export class StoryDirectorService {
     ): Promise<StoryMomentAnswer> {
         try {
             if (!owned()) return { due: null, nudgeKeys: [] };
+            // A developer map preview stands on the map without its story:
+            // no beat is handed out and the counters are not advanced.
+            if (this.mapPreview.active()) return { due: null, nudgeKeys: [] };
             const snapshot = await this.snapshot();
             if (!owned()) return { due: null, nudgeKeys: [] };
             const campaigns = storyCampaigns();

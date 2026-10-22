@@ -43,6 +43,7 @@ function standIn(proto: object, options: { runActive?: boolean } = {}) {
     };
     const scene = Object.assign(Object.create(proto), {
         scene: { isActive: () => true },
+        mapPreview: { active: () => false },
         // Both spellings: the districts inherit `dialogService`, the club has
         // its own `dialogs`.
         dialogService: dialogs,

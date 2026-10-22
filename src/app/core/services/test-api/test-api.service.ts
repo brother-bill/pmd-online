@@ -1,3 +1,4 @@
+import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
@@ -332,6 +333,7 @@ export class TestApiService {
     private readonly home3dOverlay = inject(Home3dOverlayService);
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
+    private readonly mapPreview = inject(MapPreviewStateService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
     private readonly emotes = inject(EmoteService);
@@ -2057,6 +2059,9 @@ export class TestApiService {
                     // otherwise its close can expose the walk view again.
                     // Production's fresh-device preference remains unchanged.
                     this.homeRenderer.setRenderer('2d');
+                    // A map-browser preview left up by a test would keep the
+                    // NEXT test's story quiet (`MapPreviewStateService`).
+                    this.mapPreview.end();
                     this.gallery.setOpen(false);
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
