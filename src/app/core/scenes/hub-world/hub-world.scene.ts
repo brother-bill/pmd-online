@@ -9,7 +9,7 @@ import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../district/
 import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
-import { DISTRICT_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/district-plumbing';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
@@ -99,9 +99,18 @@ import { ambientPropDepth } from './hub-ambient-props';
 import { SquarePaintingService } from '../../services/square-painting/square-painting.service';
 import { SquareDecorService } from '../../services/square-decor/square-decor.service';
 import { FIXTURE_CLOUD_SHADOW_KEY, SQUARE_CLOUD_SHADOW_KEY, SquareDecorLayer } from './square-decor-layer';
+import { SQUARE_DECOR_DEPTHS } from './square-decor';
 import type { SquareDecorReport } from './square-decor-layer';
 import type { SquareDecorManifest } from './square-decor';
 import { squareDecorFixture } from './square-decor-fixture';
+import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
+import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
+import type { SquareSleeperReport } from './square-sleeper';
+import { LampLightLayer } from '../../../shared/lib/lighting/lamp-light-layer';
+import type { LampLightReport } from '../../../shared/lib/lighting/lamp-light-layer';
+import { AmbientAnimLayer } from '../../../shared/lib/ambient/ambient-anim-layer';
+import type { AmbientAnimReport } from '../../../shared/lib/ambient/ambient-anim-layer';
+import type { RustleBody } from '../../../shared/lib/ambient/ambient-anims';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import type { SceneChatBody } from '../../../shared/lib/chat/scene-chat-layer';
 import { ChatService } from '../../services/chat/chat.service';
@@ -318,6 +327,11 @@ export class HubWorldScene extends DistrictScene {
     private decor?: SquareDecorLayer;
     private readonly squareDecor = inject(SquareDecorService);
 
+    /** v4's lamps, ambient animation and sleeper (owner 2026-10-22), this visit's. */
+    private lampLights?: LampLightLayer;
+    private ambientAnims?: AmbientAnimLayer;
+    private sleeper?: SquareSleeper;
+
     // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
     /** Live state per road, keyed by `SquareRoad.name`. */
     private readonly roads = new Map<string, RoadState>();
@@ -338,13 +352,13 @@ export class HubWorldScene extends DistrictScene {
      * Which square, decided before the base queues anything.
      *
      * The shipped square rides `preload` exactly as it always has. An entry
-     * that wants the v3 preview (`SquarePaintingService.wanted`:
-     * `?dev`, an admin, the toggle on, the pair not known missing) is the
-     * plot's shape instead — `resolvesDescriptorLate` — because whether the
-     * pair is on the CDN is only known once the loader has tried it.
+     * that wants a preview square (`SquarePaintingService.wanted`: `?dev`,
+     * an admin, v3 or v4 chosen, not known missing) is the plot's shape
+     * instead — `resolvesDescriptorLate` — because whether its art (and v4's
+     * contract) is on the CDN is only known once the loader has tried it.
      */
     override onPreload(): void {
-        this.resolvesDescriptorLate = this.squarePainting.wanted();
+        this.resolvesDescriptorLate = this.squarePainting.wanted() !== null;
         if (!this.resolvesDescriptorLate) this.adoptLayout(SQUARE_LAYOUT);
         super.onPreload();
     }
@@ -355,17 +369,41 @@ export class HubWorldScene extends DistrictScene {
             wanted: this.squarePainting.wanted(),
             // The preview's art from a local base, before it is on the CDN.
             art: this.squarePainting.artBase() ? path => this.squarePainting.url(path) : undefined,
+            v4: {
+                contract: () => this.squarePainting.v4Contract(),
+                url: path => this.squarePainting.v4Url(path),
+            },
             load: async candidate => {
+                // v4 ships no Tiled file: its map is built from the contract
+                // and handed to the cache the loader would have filled.
+                if (candidate.v4) this.cacheV4Map(candidate);
                 await this.ensureDistrictAssets(candidate.descriptor);
+                // An above layer is optional on v4 (its contract may name none).
                 return (
                     this.textures.exists(belowTextureKey(candidate.descriptor)) &&
-                    this.textures.exists(aboveTextureKey(candidate.descriptor))
+                    (!candidate.descriptor.imageAbove || this.textures.exists(aboveTextureKey(candidate.descriptor)))
                 );
             },
             markAvailability: available => this.squarePainting.markAvailability(available),
         });
         this.adoptLayout(layout);
         return layout.descriptor;
+    }
+
+    /**
+     * Put v4's contract-built map in the tilemap cache under the key the
+     * district reads (`districtCacheKey`), replacing a stale one from an
+     * earlier contract this session.
+     */
+    private cacheV4Map(layout: SquareLayout): void {
+        const v4 = layout.v4;
+        if (!v4) return;
+        const key = districtCacheKey(layout.descriptor);
+        if (this.cache.tilemap.exists(key)) this.cache.tilemap.remove(key);
+        this.cache.tilemap.add(key, {
+            format: Phaser.Tilemaps.Formats.TILED_JSON,
+            data: v4TiledMap(v4.contract, layout.descriptor.image ?? ''),
+        });
     }
 
     private adoptLayout(layout: SquareLayout): void {
@@ -452,6 +490,12 @@ export class HubWorldScene extends DistrictScene {
         this.river = undefined;
         this.decor?.destroy();
         this.decor = undefined;
+        this.lampLights?.destroy();
+        this.lampLights = undefined;
+        this.ambientAnims?.destroy();
+        this.ambientAnims = undefined;
+        this.sleeper?.destroy();
+        this.sleeper = undefined;
         this.roads.clear();
         // Last visit's daily visitor is still in the table (the instance is
         // reused across transitions) — drop it, or the square accumulates
@@ -637,6 +681,9 @@ export class HubWorldScene extends DistrictScene {
         // paintings are the whole square, and the lamps, flowers and clouds
         // are a pass over them that may not exist yet.
         void this.trackDebugLifecycle(this.createDecor(), false, 'decor');
+        // …and v4's lamps, moving water and sleeper (owner 2026-10-22), on
+        // the same terms: the base painting is the whole square without them.
+        void this.trackDebugLifecycle(this.createSquareV4Extras(), false, 'square v4');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
         // map needs it, and every Pokémon now sorts in the same band.)
@@ -924,6 +971,12 @@ export class HubWorldScene extends DistrictScene {
      * gated exactly as every interactable is; anyone else hears its line.
      */
     protected override interactWith(key: string): Promise<boolean> {
+        if (key === SQUARE_SLEEPER_KEY && this.sleeper) {
+            // Asleep: one "zzZ…" bubble, no dialogue, nothing remembered.
+            if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
+            this.sleeper.answer();
+            return Promise.resolve(true);
+        }
         if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
         void this.openGifts({ mode: 'mailbox' });
@@ -1203,6 +1256,7 @@ export class HubWorldScene extends DistrictScene {
      */
     protected override setStationSittersVisible(visible: boolean): void {
         super.setStationSittersVisible(visible);
+        this.sleeper?.setVisible(visible);
         for (const [, body] of this.interactables.bodies()) {
             body.sprite.setVisible(visible);
             body.shadow.setVisible(visible);
@@ -1229,6 +1283,8 @@ export class HubWorldScene extends DistrictScene {
      * trade a visible delay for a ripple.
      */
     private async createRiver(): Promise<void> {
+        // v4's water is its contract's own animation (`createSquareV4Extras`).
+        if (!this.layout.paintedRiver) return;
         const visitId = this.hubVisitId;
         // Keyed by the map's cache key, not the scene's: the shimmer strip is
         // cached per game, and v3's must never be 5327.png's (or back).
@@ -1258,6 +1314,104 @@ export class HubWorldScene extends DistrictScene {
             const bridge = this.children.getByName(`${waterKey}:water-above-${index}`) as Phaser.GameObjects.Image | null;
             if (bridge) this.registerLightingArt({ sprite: bridge, kind: 'surface' });
         }
+    }
+
+    // ─── v4's lamps, ambient animation and sleeper (owner 2026-10-22) ───
+
+    /**
+     * What v4's contract stands up over its painting: the lamps
+     * (`LampLightLayer`, lit by the town's dusk), the ambient animations
+     * (`AmbientAnimLayer`: water, flowers, bushes a walker rustles, trees)
+     * and the sleeper under its tree (`SquareSleeper`). Nothing on any other
+     * square. Each is silent on failure: a missing sheet is a still bush.
+     */
+    private async createSquareV4Extras(): Promise<void> {
+        const v4 = this.layout.v4;
+        if (!v4) return;
+        const visitId = this.hubVisitId;
+        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
+        const reducedMotion = () => this.effectiveReducedMotion();
+        this.lampLights = new LampLightLayer(this, {
+            lamps: v4.contract.lamps,
+            depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: SQUARE_DECOR_DEPTHS.belowGlow },
+            duskMix: () => this.outdoorLightingFrame().duskMix,
+            reducedMotion,
+        });
+        const anims = await AmbientAnimLayer.mount(this, {
+            anims: v4.contract.anims,
+            depths: { ground: DISTRICT_DEPTHS.animLayer, above: DISTRICT_DEPTHS.above + 0.1 },
+            url: path => v4.url(path),
+            keyPrefix: SQUARE_V4_CACHE_KEY,
+            reducedMotion,
+            bodies: () => this.rustleBodies(),
+            registerLighting: sprite => void this.registerLightingArt({ sprite, kind: 'surface' }),
+            current,
+        });
+        if (!current()) {
+            anims?.destroy();
+            return;
+        }
+        this.ambientAnims = anims ?? undefined;
+        const sleeperDef = v4.contract.sleeper;
+        if (!sleeperDef) return;
+        const sleeper = await SquareSleeper.mount(this, sleeperDef, {
+            load: (spriteId, species, animations) =>
+                this.pokemonLoader.loadPokemon(this, spriteId, species, { animations }),
+            current,
+            reducedMotion,
+            zoom: () => this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
+            translate: key => String(this.trans.instant(key)),
+        });
+        if (!sleeper) return;
+        if (!current()) {
+            sleeper.destroy();
+            return;
+        }
+        this.sleeper = sleeper;
+        if (this.cutsceneActive) sleeper.setVisible(false);
+        this.addInteractable(sleeper.interactable());
+    }
+
+    /** Everybody whose feet can rustle a bush: the leader and every ghost. */
+    private rustleBodies(): RustleBody[] {
+        const bodies: RustleBody[] = [];
+        const leader = this.player?.sprite;
+        const feet = leader?.body as Phaser.Physics.Arcade.Body | null | undefined;
+        if (leader?.visible && feet) {
+            // The feet box: a bush is a collider, so the box is what touches it.
+            bodies.push({ id: 'leader', x: feet.center.x, y: feet.center.y, halfW: feet.halfWidth, halfH: feet.halfHeight });
+        } else if (leader?.visible) {
+            bodies.push({ id: 'leader', x: leader.x, y: leader.y });
+        }
+        // A ghost has no body here; it gets the leader's feet box, offset the
+        // same from its sprite (every walker's box sits the same way on y).
+        const dy = leader && feet ? feet.center.y - leader.y : 0;
+        const halfW = feet?.halfWidth ?? 0;
+        const halfH = feet?.halfHeight ?? 0;
+        for (const [id, ghost] of this.hubGhosts) {
+            if (ghost.sprite.visible) bodies.push({ id, x: ghost.sprite.x, y: ghost.sprite.y + dy, halfW, halfH });
+        }
+        return bodies;
+    }
+
+    /** `__pmdTestApi.squareV4`: what v4 stood up this visit; null on any other square. */
+    squareV4Report(): {
+        layout: string;
+        lamps: LampLightReport | null;
+        anims: AmbientAnimReport | null;
+        sleeper: SquareSleeperReport | null;
+        gateTrigger: { x: number; y: number; w: number; h: number } | null;
+        duskMix: number;
+    } | null {
+        if (!this.layout.v4) return null;
+        return {
+            layout: this.layout.id,
+            lamps: this.lampLights?.report() ?? null,
+            anims: this.ambientAnims?.report() ?? null,
+            sleeper: this.sleeper?.report() ?? null,
+            gateTrigger: this.layout.gateTrigger ?? null,
+            duskMix: this.outdoorLightingFrame().duskMix,
+        };
     }
 
     // ─── v3's decor (owner 2026-10-20, square-decor.ts) ───

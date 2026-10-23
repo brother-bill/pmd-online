@@ -98,6 +98,8 @@ import { PartySessionService } from '../party/party-session.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
+import { SquarePaintingService } from '../square-painting/square-painting.service';
+import type { SquarePreviewChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { SyncService } from '../sync/sync.service';
@@ -347,6 +349,7 @@ export class TestApiService {
     private readonly uiSettings = inject(UiSettingsService);
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
+    private readonly squarePainting = inject(SquarePaintingService);
     private readonly registry = inject(RegistryService);
     private readonly dojo = inject(DojoSessionService);
     /**
@@ -1413,6 +1416,30 @@ export class TestApiService {
                 if (scene?.scene?.key !== Scenes.HubWorld) return null;
                 return (await scene.mountDecorFixture?.()) ?? null;
             },
+
+            /**
+             * Square v4 (owner 2026-10-22): its lamps (each one's dusk state
+             * and glow alphas), its ambient animations (frame, rustling) and
+             * the sleeper, plus the gate's touch strip and the town's dusk
+             * now. Null outside the square and on any square but v4.
+             */
+            squareV4: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    squareV4Report?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return scene.squareV4Report?.() ?? null;
+            },
+            /**
+             * Choose the preview square for this session without `?dev` or
+             * an admin ('off' | 'v3' | 'v4'), and for v4 the folder its
+             * export is read from (`?square-v4-base=`'s seam). Debug hooks
+             * only (`SquarePaintingService.useTestPreview`). Applies on the
+             * next square entry: follow it with `reenterScene()`.
+             */
+            useSquarePreview: (choice: SquarePreviewChoice, v4Base?: string) =>
+                this.squarePainting.useTestPreview(choice, v4Base),
 
             // ─── party chat (doc 23) ───
             /**

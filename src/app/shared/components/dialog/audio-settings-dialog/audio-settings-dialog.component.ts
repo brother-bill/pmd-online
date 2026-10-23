@@ -6,7 +6,9 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { SquarePaintingService } from '../../../../core/services/square-painting/square-painting.service';
+import { SQUARE_PREVIEW_CHOICES, SquarePaintingService } from '../../../../core/services/square-painting/square-painting.service';
+import type { SquarePreviewChoice } from '../../../../core/services/square-painting/square-painting.service';
+import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import type { AuthProviderName } from '@singularity/contracts';
@@ -221,25 +223,29 @@ import {
                  this section. -->
             @if (squarePainting.visible()) {
                 <h2 class="title controls-title">{{ t('story.settings.dev.title') }}</h2>
-                <div class="row chat-row">
-                    <label for="square-v2-toggle">{{ t('story.settings.dev.squareLabel') }}</label>
-                    <!-- Disabled, with the hint saying why, once the v3 square is
-                         known not to be on the CDN: switching it on would only
-                         ever load the current square. -->
-                    <input
-                        id="square-v2-toggle"
-                        type="checkbox"
-                        aria-describedby="square-v2-hint"
-                        [checked]="squarePainting.enabled() && !squarePainting.unavailable()"
-                        [disabled]="squarePainting.unavailable()"
-                        (change)="onSquareV2Toggle($event)" />
-                    <span class="pct" aria-hidden="true">
-                        {{
-                            squarePainting.enabled() && !squarePainting.unavailable()
-                                ? t('story.settings.dev.squareOn')
-                                : t('story.settings.dev.squareOff')
-                        }}
-                    </span>
+                <!-- Native radios, one name (the language row's pattern): Tab
+                     lands on the checked one, the arrows move the choice. A
+                     preview known not to be on the CDN says so in the hint. -->
+                <div class="row square-row">
+                    <span id="square-preview-label">{{ t('story.settings.dev.squareLabel') }}</span>
+                    <div
+                        class="square-options"
+                        role="radiogroup"
+                        aria-labelledby="square-preview-label"
+                        aria-describedby="square-v2-hint">
+                        @for (choice of squareChoices; track choice) {
+                            <label class="language-option">
+                                <input
+                                    type="radio"
+                                    name="pmd-square-preview"
+                                    [attr.data-testid]="'square-preview-' + choice"
+                                    [value]="choice"
+                                    [checked]="choice === squarePainting.choice()"
+                                    (change)="onSquarePreview(choice)" />
+                                {{ t(squareChoiceKey(choice)) }}
+                            </label>
+                        }
+                    </div>
                 </div>
                 <p id="square-v2-hint" class="chat-hint">
                     {{
@@ -248,6 +254,32 @@ import {
                             : t('story.settings.dev.squareHint')
                     }}
                 </p>
+                <div class="row">
+                    <label for="dev-time-of-day">{{ t('story.settings.dev.timeLabel') }}</label>
+                    <input
+                        id="dev-time-of-day"
+                        type="range"
+                        min="0"
+                        max="23.5"
+                        step="0.5"
+                        aria-describedby="dev-time-hint"
+                        [attr.aria-valuetext]="devHourClock() ?? t('story.settings.dev.timeLive')"
+                        [value]="lighting.pinnedHour() ?? 12"
+                        (input)="onDevHour($event)" />
+                    <span class="pct" aria-hidden="true">{{ devHourClock() ?? t('story.settings.dev.timeLive') }}</span>
+                </div>
+                <div class="scale-actions">
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        data-testid="dev-time-live"
+                        aria-describedby="dev-time-hint"
+                        [disabled]="lighting.pinnedHour() === undefined"
+                        (click)="onDevHourLive()">
+                        {{ t('story.settings.dev.timeLive') }}
+                    </button>
+                </div>
+                <p id="dev-time-hint" class="chat-hint">{{ t('story.settings.dev.timeHint') }}</p>
                 <!-- Developer-only, so English inline (no i18n keys). -->
                 <div class="row chat-row">
                     <span id="map-browser-label">Map browser</span>
@@ -535,7 +567,8 @@ import {
                 overflow-wrap: anywhere;
             }
 
-            .language-options {
+            .language-options,
+            .square-options {
                 grid-column: 2 / -1;
                 display: flex;
                 flex-wrap: wrap;
@@ -622,8 +655,8 @@ export class AudioSettingsDialogComponent {
 
     constructor() {
         void this.auth.loadAuthProviders();
-        // Ask the CDN about the v3 square once the row can show, so it says
-        // "unavailable" before anybody turns it on (once a session).
+        // Ask the CDN about the chosen preview square once the row can show,
+        // so it says "unavailable" before the square is entered (once a session).
         effect(() => {
             if (this.squarePainting.visible()) untracked(() => void this.squarePainting.probe());
         });
@@ -863,8 +896,32 @@ export class AudioSettingsDialogComponent {
         this.dialogs.open(MapBrowserDialogComponent);
     }
 
-    protected onSquareV2Toggle(event: Event): void {
-        this.squarePainting.setEnabled((event.target as HTMLInputElement).checked);
+    protected readonly squareChoices = SQUARE_PREVIEW_CHOICES;
+    protected readonly lighting = inject(TownLightingService);
+
+    protected squareChoiceKey(choice: SquarePreviewChoice): string {
+        return choice === 'off' ? 'story.settings.dev.squareOff' : choice === 'v3' ? 'story.settings.dev.squareV3' : 'story.settings.dev.squareV4';
+    }
+
+    protected onSquarePreview(choice: SquarePreviewChoice): void {
+        this.squarePainting.setChoice(choice);
+        void this.squarePainting.probe();
+    }
+
+    /** The pinned hour as a clock (19:30); null on the live clock. */
+    protected devHourClock(): string | null {
+        const hour = this.lighting.pinnedHour();
+        if (hour === undefined) return null;
+        const whole = Math.floor(hour);
+        return `${String(whole).padStart(2, '0')}:${hour - whole >= 0.5 ? '30' : '00'}`;
+    }
+
+    protected onDevHour(event: Event): void {
+        this.lighting.setDevHour(Number((event.target as HTMLInputElement).value));
+    }
+
+    protected onDevHourLive(): void {
+        this.lighting.setDevHour(undefined);
     }
 
     protected onAlwaysDaytimeToggle(event: Event): void {

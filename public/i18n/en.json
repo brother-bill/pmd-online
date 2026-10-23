@@ -2238,6 +2238,10 @@
                     "1": "Clear water rushes under the bridge on its way south. Smooth pebbles shine on the riverbed.",
                     "2": "The sound of the water drowns out the square's chatter for a moment."
                 }
+            },
+            "sleeper": {
+                "label": "{{name}} (asleep)",
+                "zzz": "zzZ…"
             }
         },
         "daily": {
@@ -5283,11 +5287,15 @@
             },
             "dev": {
                 "title": "Developer",
-                "squareLabel": "Square v3 preview",
-                "squareHint": "Previews the new Pokémon Square (v3): new streets, the same shops and neighbours. Only you see it; party members on the current square still see you at the same counters. Takes effect the next time you enter the square, and this browser remembers it.",
-                "squareMissing": "Unavailable: the v3 square is not on the asset server yet, so you keep the current square.",
-                "squareOn": "On",
-                "squareOff": "Off"
+                "squareLabel": "Square preview",
+                "squareHint": "Previews a new Pokémon Square: v3 (new streets) or v4 (the lighting test: lamps that light up at dusk, moving water, flowers and bushes). The same shops and neighbours. Only you see it; party members on the current square still see you at the same counters. Takes effect the next time you enter the square, and this browser remembers it.",
+                "squareMissing": "Unavailable: that square is not on the asset server yet, so you keep the current square.",
+                "squareOff": "Current square",
+                "squareV3": "v3",
+                "squareV4": "v4 (lighting)",
+                "timeLabel": "Time of day",
+                "timeLive": "Live clock",
+                "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too."
             }
         },
         "issueReport": {

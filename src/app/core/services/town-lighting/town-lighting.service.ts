@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, effect, inject, isDevMode } from '@angular/core';
+import { DestroyRef, Injectable, effect, inject, isDevMode, signal } from '@angular/core';
 import { gameCivilMinutes } from '@singularity/pmd-contracts';
 import { environment } from '../../../../environments/environment';
 import type { LightingProfile } from '../../../shared/lib/lighting/lighting.types';
@@ -50,7 +50,11 @@ export class TownLightingService {
     private readonly settings = inject(UiSettingsService);
     private readonly clock = inject(ServerClock);
     private readonly debugAllowed = isDevMode() || environment.debugHooks === true;
-    private hour: number | undefined;
+    private readonly pinned = signal<number | undefined>(undefined);
+    /** The pinned New York civil hour, or undefined on the server clock. */
+    readonly pinnedHour = this.pinned.asReadonly();
+    private get hour(): number | undefined { return this.pinned(); }
+    private set hour(value: number | undefined) { this.pinned.set(value); }
     private disposed = false;
     private readonly listeners = new Set<() => void>();
     readonly now = (): Date => {
@@ -77,6 +81,20 @@ export class TownLightingService {
         inject(DestroyRef).onDestroy(() => {
             this.disposed = true; restore(); unsync(); this.hour = undefined; this.listeners.clear();
         });
+    }
+
+    /**
+     * Settings → Developer → "Time of day" (owner 2026-10-22, square v4: test
+     * the lamps at dusk on prod). The caller is the gate: that row exists only
+     * behind `DebugToolsService.canUseDevSettings` (`?dev` and an admin), so
+     * unlike the console hook this works in a production build. Memory only;
+     * `undefined` returns to the server clock.
+     */
+    setDevHour(hour: number | undefined): void {
+        if (this.disposed) return;
+        if (hour !== undefined && (!Number.isFinite(hour) || hour < 0 || hour >= 24)) return;
+        this.hour = hour;
+        this.refresh();
     }
 
     profile(authored: LightingProfile): LightingProfile {

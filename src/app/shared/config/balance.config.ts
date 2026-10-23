@@ -3389,6 +3389,70 @@ export const BALANCE = {
         lampFlickerHz: { low: 2, high: 3 },
     },
 
+    /**
+     * Lamp lights (`shared/lib/lighting/lamp-lights.ts`, square v4, owner
+     * 2026-10-22: "more lamp posts along the paths, so that we can animate
+     * them lighting up/flickering").
+     *
+     * A lamp comes on when the town's dusk (`LightingFrame.duskMix`, 0 day →
+     * 1 dusk) passes its own threshold, seeded per lamp id inside
+     * `onDusk`, so the lamps down a road light one by one over the evening
+     * rather than all at once, and in the same order for every player. It
+     * goes out `offHysteresis` below that (no chatter at the edge), fading
+     * over `fadeOutMs`.
+     *
+     * Lighting up is a short sputter: `ignite` is the pattern, each step a
+     * level held for `ms` (scaled per lamp by up to ±`igniteJitter`), then a
+     * ramp to full over `igniteRampMs`. Lit, a flame wavers by
+     * `flickerAmount` at two rates inside `flickerHz`, and now and then one
+     * dips: in each `dipWindowMs` a lamp dips with chance `dipChance`, by
+     * `dipDepth` for `dipMs`. Under reduced motion none of that runs: a lamp
+     * is simply on or off.
+     *
+     * The glows are drawn 1:1 in world px, quantised into `bands` steps so a
+     * light reads as pixel art rather than an airbrush: `head` round the
+     * lantern, `pool` an ellipse on the ground under it.
+     */
+    lampLights: {
+        onDusk: { from: 0.45, to: 0.85 },
+        offHysteresis: 0.06,
+        fadeOutMs: 600,
+        ignite: [
+            { ms: 70, level: 0.85 },
+            { ms: 90, level: 0.1 },
+            { ms: 60, level: 0.7 },
+            { ms: 150, level: 0.2 },
+        ],
+        igniteJitter: 0.3,
+        igniteRampMs: 420,
+        flickerAmount: 0.05,
+        flickerHz: { low: 1.3, high: 2.9 },
+        dipWindowMs: 7000,
+        dipChance: 0.35,
+        dipDepth: 0.35,
+        dipMs: 160,
+        colour: 0xffd27f,
+        bands: 5,
+        head: { radius: 10, alpha: 0.7 },
+        pool: { radiusX: 30, radiusY: 15, alpha: 0.55, offsetY: 27 },
+    },
+
+    /**
+     * Ambient animation (`shared/lib/ambient/ambient-anims.ts`, square v4):
+     * water, flowers, bushes and trees the art contract animates over a
+     * static painting. `bushIdleSlowdown` stretches a bush's frame time when
+     * nobody is touching it, so it sways rather than shakes; a rustle plays
+     * its frames at the authored pace for `rustleCycles` loops when a walker
+     * enters its rect grown by `rustleBrushPx`, and the same bush will not
+     * rustle again for `rustleCooldownMs`.
+     */
+    ambientAnims: {
+        bushIdleSlowdown: 3,
+        rustleCycles: 2,
+        rustleBrushPx: 4,
+        rustleCooldownMs: 900,
+    },
+
     // ─── Item catalogue pass, 2026-09-20 (doc 06 §2) ───
     // The knobs the second wave of PMD items turns. Appended as a block so
     // the catalogue's tuning reads together; every one of them is consulted

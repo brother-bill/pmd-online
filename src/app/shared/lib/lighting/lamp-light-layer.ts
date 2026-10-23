@@ -1,0 +1,139 @@
+import Phaser from 'phaser';
+import { BALANCE } from '../../config/balance.config';
+import { LampSchedule, bandedGlowAlpha } from './lamp-lights';
+import type { LampLightDef, LampLightState } from './lamp-lights';
+
+/** Where a lamp layer's two glows draw: the caller's bands (a map's depths). */
+export interface LampLightDepths {
+    /** The pool on the ground: over the painting, under anything standing. */
+    readonly pool: number;
+    /** The lantern's own glow: over the walkers and the above painting. */
+    readonly head: number;
+}
+
+export interface LampLightLayerOptions {
+    readonly lamps: readonly LampLightDef[];
+    readonly depths: LampLightDepths;
+    /** The town's dusk now, 0 day → 1 dusk (`LightingFrame.duskMix`). */
+    duskMix(): number;
+    /** Read every frame: a Settings change applies at once. */
+    reducedMotion(): boolean;
+}
+
+/** What a probe reads back (`__pmdTestApi.squareV4`). */
+export interface LampLightReport {
+    readonly lamps: readonly (LampLightState & { x: number; y: number; headAlpha: number; poolAlpha: number })[];
+}
+
+/**
+ * A banded glow texture, drawn once per size and shared by every layer in the
+ * game (keyed by its size and band count, so a re-tune makes a new one).
+ * NEAREST-filtered and drawn 1:1 in world px, so its rings land on the art's
+ * own pixel grid at any integer zoom: the glow is pixel art, not a blur.
+ */
+export function lampGlowTexture(textures: Phaser.Textures.TextureManager, rx: number, ry: number): string {
+    const tuning = BALANCE.lampLights;
+    const key = `lamp-glow:${rx}x${ry}:${tuning.bands}:${tuning.colour.toString(16)}`;
+    if (textures.exists(key)) return key;
+    const width = rx * 2;
+    const height = ry * 2;
+    const canvas = textures.createCanvas(key, width, height);
+    if (!canvas) return key;
+    const ctx = canvas.getContext();
+    const image = ctx.createImageData(width, height);
+    const [r, g, b] = [(tuning.colour >> 16) & 255, (tuning.colour >> 8) & 255, tuning.colour & 255];
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const alpha = bandedGlowAlpha(x + 0.5 - rx, y + 0.5 - ry, rx, ry, tuning.bands);
+            image.data.set([r, g, b, Math.round(alpha * 255)], (y * width + x) * 4);
+        }
+    }
+    ctx.putImageData(image, 0, 0);
+    canvas.refresh();
+    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    return key;
+}
+
+interface MountedLamp {
+    readonly def: LampLightDef;
+    readonly head: Phaser.GameObjects.Image;
+    readonly pool: Phaser.GameObjects.Image;
+}
+
+/**
+ * The lamps of one map visit, lit: an additive pool on the ground and a glow
+ * round each lantern, driven by `LampSchedule` on the scene's update.
+ *
+ * Additive images, not Phaser's Light2D: Light2D lights per-pixel through a
+ * normal-map pipeline every lit sprite has to opt into, which the painted
+ * town (one big image, graded by `TownLighting`) does not have, and its
+ * smooth falloff is exactly the airbrush the art avoids. Two small images a
+ * lamp is a batched draw; the cost is measured in the PR.
+ */
+export class LampLightLayer {
+    private readonly schedule: LampSchedule;
+    private readonly mounted: MountedLamp[] = [];
+    private states: readonly LampLightState[] = [];
+    private dead = false;
+    private readonly tick = (time: number): void => this.update(time);
+
+    constructor(private readonly scene: Phaser.Scene, private readonly opts: LampLightLayerOptions) {
+        const { head, pool } = BALANCE.lampLights;
+        this.schedule = new LampSchedule(opts.lamps);
+        const headKey = lampGlowTexture(scene.textures, head.radius, head.radius);
+        const poolKey = lampGlowTexture(scene.textures, pool.radiusX, pool.radiusY);
+        for (const def of opts.lamps) {
+            const glow = (x: number, y: number, key: string, depth: number) =>
+                scene.add.image(Math.round(x), Math.round(y), key)
+                    .setBlendMode(Phaser.BlendModes.ADD)
+                    .setDepth(depth)
+                    .setAlpha(0)
+                    .setVisible(false);
+            this.mounted.push({
+                def,
+                pool: glow(def.light.x, def.light.y + pool.offsetY, poolKey, opts.depths.pool),
+                head: glow(def.light.x, def.light.y, headKey, opts.depths.head),
+            });
+        }
+        scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick);
+        scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
+        scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy);
+        this.update(scene.time?.now ?? 0);
+    }
+
+    private update(time: number): void {
+        if (this.dead) return;
+        const { head, pool } = BALANCE.lampLights;
+        this.states = this.schedule.update(this.opts.duskMix(), time, this.opts.reducedMotion());
+        for (const [index, lamp] of this.mounted.entries()) {
+            const level = this.states[index]?.level ?? 0;
+            lamp.head.setAlpha(Math.min(1, head.alpha * level)).setVisible(level > 0);
+            lamp.pool.setAlpha(Math.min(1, pool.alpha * level)).setVisible(level > 0);
+        }
+    }
+
+    report(): LampLightReport {
+        return {
+            lamps: this.mounted.map((lamp, index) => ({
+                ...(this.states[index] ?? { id: lamp.def.id, lit: false, igniting: false, level: 0 }),
+                x: lamp.def.light.x,
+                y: lamp.def.light.y,
+                headAlpha: lamp.head.visible ? lamp.head.alpha : 0,
+                poolAlpha: lamp.pool.visible ? lamp.pool.alpha : 0,
+            })),
+        };
+    }
+
+    readonly destroy = (): void => {
+        if (this.dead) return;
+        this.dead = true;
+        this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick);
+        this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
+        this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
+        for (const lamp of this.mounted) {
+            lamp.head.destroy();
+            lamp.pool.destroy();
+        }
+        this.mounted.length = 0;
+    };
+}
