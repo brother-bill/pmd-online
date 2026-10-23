@@ -287,6 +287,39 @@ quality, 4.6 / 4.0 MB), so a re-render produces them directly. The app
 loads only the mp4. 30 fps was tried and rejected: the camera's whole-pixel
 pans judder at half the rate.
 
+## Square v5 title loop (2026-10-23): `v-town-v5-title`
+
+The title loop re-shot on hub-world **square v5** at night, the way the game
+lights it. `variants/town-v5.js` keeps the intro (`town-final.js`) and builds
+the title from `town-v5/core.js`. Output `title-screen-v5.*`.
+
+```bash
+node scripts/title-film/assets.mjs                              # fetches square-v5.json + every sheet it names
+node scripts/title-film/page/variants/town-v5/check-crowd.mjs   # the crowd vs v5 colliders, keepers, the sleeper, occluding objects
+node scripts/title-film/render.mjs v-town-v5-title
+```
+
+- **The square is v5, forced**: `assets.mjs` copies
+  `feature/hub-world/square-v5/` (contract, base, objects, windows, plants,
+  water frames) and fails if any sheet is missing; the page never asks the
+  game which square is current.
+- **The game's night, not a grade**: a native-resolution light-map canvas
+  multiplied over the town (ambient = night tint × actor tint × violet, the
+  game's banded lamp and window stamps, lamp-head glows, lamp flicker and
+  window breath), plus the plants' shear sway and gusts and the river's
+  frames, all from `square-v5.json`.
+- **Depth is the game's y-sort**: objects, windows, plants, shadows and actors
+  share one `footY` z order, so the crowd walks behind the domes and lamps.
+- **The camera** sits at (504, 332) ×3, high enough that the two lamp finials
+  behind the wordmark stay hidden.
+- **Cast**: the round-3 crowd moved onto v5's open ground
+  (`town-v5/crowd-data.js`), the keepers at their v5 stalls, Snorlax asleep
+  under the tree with its Z loop, Pelipper's pass once a loop.
+- **Seamless**: every period is snapped to the loop length, so frame 1859 is
+  frame 0 (probe: no style or canvas differs between t and t + L).
+- Bubbles use the game's own font (`pokemon-mystery-dungeon.otf`, CC BY-SA);
+  the restricted ttf the 2026-10-03 cut used was removed 2026-10-13.
+
 ## Shipped (2026-10-03)
 
 Uploaded to `pmd-online-images/video/` (versions in `title-registry.ts`,
@@ -308,5 +341,10 @@ aws s3 cp title-screen.mp4 s3://pmd-online-images/video/title-screen.mp4 --profi
 aws s3 cp title-screen.jpg s3://pmd-online-images/video/title-screen.jpg --profile r2-prod --content-type image/jpeg --cache-control "$CC"
 ```
 
-A new upload bumps both versions; never purge. The logo PNG is no longer
+A new upload bumps both versions; never purge.
+
+**2026-10-23**: the title loop is replaced by `title-screen-v5.mp4`
+(`-map 0:v -c:v copy -an`, 5.2 MB) and its frame 0 (`-q:v 4`, ~250 KB), same
+two keys; `TITLE_SCREEN_VIDEO_VERSION` = `2026-10-23.1`,
+`TITLE_SCREEN_FILM_CUT` = `v-town-v5-title`. The intro is unchanged. The logo PNG is no longer
 used — the wordmark is in the picture.

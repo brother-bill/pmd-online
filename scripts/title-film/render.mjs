@@ -61,6 +61,7 @@ const MIME = {
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
     '.ttf': 'font/ttf',
+    '.otf': 'font/otf',
     '.woff2': 'font/woff2',
     '.xml': 'text/xml',
 };

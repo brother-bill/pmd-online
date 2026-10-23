@@ -13,7 +13,9 @@
 
 import { DIR, clamp, ease, el, rng, walkTime } from '../../engine.js';
 import { W, H } from '../../kit.js';
-import { APPARITIONS, EMOTES, FLYERS, KEEPERS_EXTRA, LINES, PERIOD, STANDING, WALKERS } from './crowd-data.js';
+import * as SQUARE_CAST from './crowd-data.js';
+
+const { PERIOD } = SQUARE_CAST;
 
 export { PERIOD };
 const K = 3;
@@ -21,22 +23,30 @@ const INK = '#2A1A33';
 const CREAM = '#FFF4DC';
 const SPINDA_NOTES = 8;
 /** The settled wordmark's screen box (x0, y0, x1, y1), which no bubble may cover. */
-const MARK_BOX = [770, 80, 1150, 380];
+const MARK_BOX_DEFAULT = [770, 80, 1150, 380];
 
-const names = [...new Set([...STANDING.map(s => s[0]), ...WALKERS.map(w => w.name), ...FLYERS.map(f => f.name), ...APPARITIONS.map(a => a.name), ...KEEPERS_EXTRA.map(k => k[0])])];
+/**
+ * A crowd from a cast table (crowd-data.js's shape: STANDING, WALKERS,
+ * FLYERS, APPARITIONS, KEEPERS_EXTRA, LINES, EMOTES, PERIOD). The shipped
+ * square's cast is CROWD; square v5 has its own (town-v5/crowd-data.js).
+ */
+export function makeCrowd(cast) {
+    const names = [...new Set([...cast.STANDING.map(s => s[0]), ...cast.WALKERS.map(w => w.name), ...cast.FLYERS.map(f => f.name), ...cast.APPARITIONS.map(a => a.name), ...cast.KEEPERS_EXTRA.map(k => k[0])])];
+    return {
+        period: cast.PERIOD,
+        names,
+        preload(M) {
+            const out = [];
+            for (const n of names) for (const k of ['Idle', 'Walk']) if (M.sprites[n]?.anims?.[k]) out.push(M.sprites[n].anims[k].url);
+            return out;
+        },
+        async build(town, root) {
+            return new Crowd(town, root, cast);
+        },
+    };
+}
 
-export const CROWD = {
-    period: PERIOD,
-    names,
-    preload(M) {
-        const out = [];
-        for (const n of names) for (const k of ['Idle', 'Walk']) if (M.sprites[n]?.anims?.[k]) out.push(M.sprites[n].anims[k].url);
-        return out;
-    },
-    async build(town, root) {
-        return new Crowd(town, root);
-    },
-};
+export const CROWD = makeCrowd(SQUARE_CAST);
 
 const pathLen = path => path.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - path[i][0], p[1] - path[i][1]), 0);
 function along(path, d) {
@@ -68,8 +78,10 @@ function passDist(w, t, len) {
 }
 
 class Crowd {
-    constructor(town, root) {
+    constructor(town, root, cast) {
         this.town = town;
+        this.cast = cast;
+        const { LINES, EMOTES, PERIOD } = cast;
         this.layer = el('div', 'abs', town.sprites, { width: '0', height: '0', zIndex: '100000' });
         // particles (mist, sparkles, trails): one screen canvas over the sprites
         this.fx = document.createElement('canvas');
@@ -139,6 +151,8 @@ class Crowd {
     }
 
     update(lt) {
+        const { APPARITIONS, FLYERS, KEEPERS_EXTRA, PERIOD, STANDING, WALKERS } = this.cast;
+        const MARK_BOX = this.cast.MARK_BOX ?? MARK_BOX_DEFAULT;
         const A = this.town.actors;
         const t = ((lt % PERIOD) + PERIOD) % PERIOD;
         const fx = this.fctx;

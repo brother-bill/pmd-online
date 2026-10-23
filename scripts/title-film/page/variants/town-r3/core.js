@@ -388,7 +388,7 @@ function bloomCanvas(lit, pad) {
  * S). Every animation shares that anchor, so Idle → Walk → Hop never jumps.
  * Standing positions snap to the map's 3 px pixel grid.
  */
-class Actor {
+export class Actor {
     /** `only`: the animations this actor will use — each one is pre-upscaled ×KS, so a crowd must not take all nine. */
     constructor(parent, M, name, only = null) {
         this.name = name;
@@ -455,8 +455,9 @@ class Actor {
         // keep the sprite in the page's own paint (see Town.update): no 3D layer
         const b = this.sprite.box.style;
         b.transform = b.transform.replace(/translate3d\(([^,]+),([^,]+),[^)]*\)/, 'translate($1,$2)');
-        // depth by feet, so a crowd overlaps the right way round
-        b.zIndex = String(10 + Math.round(my));
+        // depth by feet, so a crowd overlaps the right way round (a town
+        // with y-sorted props of its own — square v5 — gives the scale)
+        b.zIndex = String(this.town?.zFor ? this.town.zFor(my) : 10 + Math.round(my));
     }
 }
 
@@ -1491,7 +1492,7 @@ function fontAscent(spec) {
     return { asc: m.fontBoundingBoxAscent, desc: m.fontBoundingBoxDescent };
 }
 
-class Wordmark {
+export class Wordmark {
     constructor(parent, { dx = 0, dy = 0 } = {}) {
         // no transform unless one is needed: a transformed box would isolate
         // the halo's additive blend from the town under it

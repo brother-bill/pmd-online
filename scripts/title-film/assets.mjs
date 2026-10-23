@@ -37,9 +37,14 @@ const TOWNSFOLK = [
     'Chatot', 'Alakazam', 'Lucario', 'Gardevoir', 'Dragonite', 'Gengar', 'Jirachi',
     // the title's fliers (2026-10-03): species whose Walk IS a flight cycle
     'Wingull', 'Butterfree', 'Swablu', 'Togekiss',
+    // the Lati twins' pass over the title (crowd-data.js FLYERS)
+    'Latias', 'Latios',
 ];
 /** Bosses that get a close-up (roar, shout portrait, attack). */
 const STARS = ['Rayquaza', 'Groudon', 'Kyogre', 'Dialga', 'Palkia', 'Giratina', 'Mewtwo', 'Lugia', 'Ho-Oh', 'Arceus', 'Darkrai', 'Zapdos', 'Articuno', 'Moltres', 'Mew', 'Celebi', 'Deoxys', 'Pecharunt'];
+
+/** Square v5's own cast (2026-10-23): the wares-stall keeper and the sleeper under the tree (`sleeper` in the contract). */
+const V5_CAST = ['Sudowoodo', 'Snorlax'];
 
 const BASE_ANIMS = ['Walk', 'Idle'];
 const HERO_ANIMS = ['Walk', 'Idle', 'Attack', 'Hop', 'Pose', 'Shoot', 'Charge', 'Sleep', 'Hurt', 'Strike', 'Swing'];
@@ -73,6 +78,14 @@ const ITEMS = [
     'Medicine_Red', 'Medicine_Yellow', 'Herb_Green', 'Bow_Pink', 'Stone_Purple', 'Stone_Blue', 'Stone_Red',
     'Stone_Yellow', 'Bottle_Purple', 'Thorn_Yellow',
 ];
+
+/**
+ * Square v5 (feature/hub-world/square-v5/, owner 2026-10-23): the contract
+ * and every sheet it names — the ground, the y-sorted objects, the plants
+ * that sway, the lit windows, the water. The title loop (v-town-v5-title)
+ * builds the square from these the way the game does.
+ */
+const SQUARE_V5 = 'feature/hub-world/square-v5';
 
 const UI = ['ui/menu-border/MenuBorder-0.png', 'ui/Cursor.png', 'objects/Stairs_Down.None.png', 'objects/Stairs_Down.None.json'];
 
@@ -209,7 +222,10 @@ async function clips() {
 async function fonts() {
     const dir = join(CACHE_DIR, 'fonts');
     mkdirSync(dir, { recursive: true });
-    copyFileSync(join(APP_DIR, 'public', 'fonts', 'PKMN-Mystery-Dungeon.ttf'), join(dir, 'PKMN-Mystery-Dungeon.ttf'));
+    // The game's own face (CC BY-SA 3.0, public/fonts/README.md): the
+    // restricted PKMN-Mystery-Dungeon.ttf the 2026-10-03 films used was
+    // removed from the repo on 2026-10-13 and must not come back in a frame.
+    copyFileSync(join(APP_DIR, 'public', 'fonts', 'pokemon-mystery-dungeon', 'pokemon-mystery-dungeon.otf'), join(dir, 'pokemon-mystery-dungeon.otf'));
     // Bricolage Grotesque (SIL OFL 1.1) — the display face for the film's
     // headlines. Fetched from the google/fonts repository, never committed.
     // All SIL OFL 1.1, from the google/fonts repository, never committed:
@@ -244,11 +260,11 @@ async function main() {
 
     const bossNames = [...new Set(numbers.dungeonList.map(d => d.boss))];
     const heroes = new Set([...PARTNERS, ...STARS]);
-    const cast = [...new Set([...PARTNERS, ...TOWNSFOLK, ...STARS, ...bossNames])];
+    const cast = [...new Set([...PARTNERS, ...TOWNSFOLK, ...STARS, ...bossNames, ...V5_CAST])];
     console.log(`sprites: ${cast.length} species`);
     const sprites = {};
     await pool(cast, 12, async name => {
-        const s = await species(name, heroes.has(name) ? HERO_ANIMS : BASE_ANIMS);
+        const s = await species(name, heroes.has(name) || V5_CAST.includes(name) ? HERO_ANIMS : BASE_ANIMS);
         if (s) sprites[name] = s;
         else console.warn(`  - no sprite for ${name}`);
     });
@@ -269,6 +285,20 @@ async function main() {
     console.log('paintings, maps, ui, items');
     await pool([...MAPS, ...UI], 8, p => fetchTo(p));
     const items = (await pool(ITEMS, 8, async t => ((await fetchTo(`item/${t}.None.png`)) ? t : null))).filter(Boolean);
+
+    console.log('square v5');
+    const v5 = await fetchTo(`${SQUARE_V5}/square-v5.json`, { json: true, optional: true });
+    if (v5) {
+        const files = [
+            ...Object.values(v5.layers ?? {}),
+            ...(v5.objects ?? []).map(o => o.sheet),
+            ...(v5.windows ?? []).map(w => w.sheet),
+            ...(v5.plants ?? []).map(p => p.sheet),
+            ...(v5.anims ?? []).flatMap(a => [a.sheet, a.mask].filter(Boolean)),
+        ];
+        const missing = (await pool([...new Set(files)], 8, f => fetchTo(`${SQUARE_V5}/${f}`))).filter(f => !f).length;
+        if (missing) throw new Error(`square v5: ${missing} sheets missing on the CDN`);
+    }
 
     console.log('tilesets');
     const tilesets = {};
@@ -343,6 +373,7 @@ async function main() {
         particles,
         objects,
         clips: clipList,
+        squareV5: v5 ? { base: `/cache/cdn/${SQUARE_V5}/`, contract: v5 } : null,
     };
     writeFileSync(join(CACHE_DIR, 'manifest.json'), JSON.stringify(manifest));
     console.log(

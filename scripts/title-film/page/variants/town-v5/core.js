@@ -1,0 +1,607 @@
+/**
+ * The title screen on Pokémon Square v5 (owner 2026-10-23): the same
+ * looping night as v-town-final-title — the wordmark, a crowd going about
+ * its evening, Pelipper's pass — on the square the game now draws.
+ *
+ * v5 is not one painting. It is a contract (`feature/hub-world/square-v5/
+ * square-v5.json`, fetched by assets.mjs) of a ground image, objects cut out
+ * and y-sorted by their foot row, plants that sway one by one, lit windows,
+ * moving water, a sleeper under a tree, and lamps — and its night is a
+ * LIGHT MAP: one multiply over the whole world, the hour's ambient with each
+ * lamp's and window's banded falloff laid over it, so the street under a
+ * lamp and whoever stands there are lit. This file builds the square the way
+ * the game does (hub-world.scene.ts `createSquareV5Objects` /
+ * `createSquareV5Extras`, square-v5-night.ts, light-map(-layer).ts,
+ * lamp-light-layer.ts, plant-sway(-layer).ts, square-sleeper.ts), with the
+ * game's own numbers (copied below from balance.config.ts), so the film is
+ * the game's square at night, not a repaint of it.
+ *
+ * The town-r3 film machinery it reuses: `Actor` (PMDCollab sprites anchored
+ * by their feet, every animation remapped to whole cycles per loop) and
+ * `Wordmark`; town-r3/crowd.js draws the crowd from town-v5/crowd-data.js.
+ *
+ * Loop safety (the title is a seamless loop of exactly 1859 frames): every
+ * periodic thing here — lamp flames, window breath, plant sway and the gust,
+ * the water frames, the sleeper's Z's — is snapped to a whole number of
+ * cycles per loop (`q`), and the lamps' rare dips are placed inside it.
+ */
+
+import { DIR, clamp, el, image, lerp } from '../../engine.js';
+import { W, H } from '../../kit.js';
+import { Actor, Wordmark } from '../town-r3/core.js';
+
+// ---------------------------------------------------------------- framing
+
+const K = 3; // map px → screen px (the game's hub zoom, and the old film's)
+/**
+ * The resting camera's centre, map px: the plaza's N–S road under the
+ * wordmark, the houses' row above the E–W road, the storage, the dome and
+ * the Ampharos-eared house below it. The view is x 184–824, y 152–512:
+ * high enough on the map that the two lamps behind the wordmark stay
+ * wholly behind it (at y 158 their finials peeked over the P and the D).
+ */
+const CAM = { cx: 504, cy: 332 };
+export const REST_CAM = { tx: Math.round(W / 2 - CAM.cx * K), ty: Math.round(H / 2 - CAM.cy * K) };
+const VIEW = { x0: -REST_CAM.tx / K, y0: -REST_CAM.ty / K, x1: (W - REST_CAM.tx) / K, y1: (H - REST_CAM.ty) / K };
+
+const PAPER_INK = '#2A1A33';
+
+// ---------------------------------------------------------------- the game's numbers (balance.config.ts, 2026-10-23)
+
+/** `lighting.keyframes` at night (minute 1260 → 300) and `lighting.grade`: the light map's ambient. */
+const NIGHT_TINT = 0x8588b8;
+const ACTOR_TINT = 0xb0bec9;
+const VIOLET_MULTIPLY = [0.82, 0.72, 0.94];
+/** `lightMap`. */
+const LIGHT_MAP = { bands: 8, falloffPower: 0.85, lampStrength: 0.92, windowStrength: 0.7, levelStep: 1 / 48 };
+/** `lampLights` (the lit flame; the dusk sputter never shows on a night that is already dark). */
+const LAMP = { flickerAmount: 0.05, flickerHz: { low: 1.3, high: 2.9 }, dipWindow: 7, dipChance: 0.35, dipDepth: 0.35, dipMs: 160, colour: 0xffd27f, bands: 5, head: { radius: 10, alpha: 0.7 } };
+/** `windowLights`: lit, and only the faintest slow breath. */
+const WINDOW = { flickerAmount: 0.015, flickerHz: { low: 0.12, high: 0.35 } };
+/** `plantSway`. */
+const SWAY = {
+    flower: { period: [1.7, 3.1], amp: [0.6, 1.4] },
+    tuft: { period: [1.3, 2.3], amp: [0.5, 1.1] },
+    bush: { period: [2.6, 4.2], amp: [0.3, 0.8] },
+    heightPower: 1.4,
+    maxShift: 2,
+    gust: { every: 9, speed: 160, width: 120, extra: 1.2 },
+};
+/** square-sleeper.ts: three letters drifting up from the sleeper's head, one loop each 2.4 s. */
+const SLEEPER_LETTERS = [{ text: 'z', size: 6 }, { text: 'z', size: 7 }, { text: 'Z', size: 9 }];
+const SLEEPER_LOOP = 2.4;
+
+/**
+ * The keepers at v5's stations (square-stations.ts species; the contract's
+ * `stations` points, feet), Idle facing S with seeded phases. Sudowoodo's
+ * stall and the gate are off the right edge of the frame.
+ */
+const KEEPERS = [
+    { name: 'Kecleon', at: 'shop', seed: 11 },
+    { name: 'Kecleon@0001', at: 'tmshop', seed: 18 },
+    { name: 'Chimecho', at: 'party', seed: 12 },
+    { name: 'Persian', at: 'bank', seed: 13 },
+    { name: 'Chansey', at: 'team', seed: 14 },
+    { name: 'Kangaskhan', at: 'storage', seed: 15 },
+    { name: 'Xatu', at: 'appraisal', seed: 16 },
+    { name: 'Ampharos', at: 'guild', seed: 17 },
+];
+
+// ---------------------------------------------------------------- small helpers
+
+function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+function hashString(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+    return h >>> 0;
+}
+const hexNum = h => parseInt(String(h).replace('#', ''), 16);
+const rgbOf = n => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+
+/** A nearest ×k copy of an image or canvas. */
+function crispOf(src, k = K) {
+    const w = src.naturalWidth ?? src.width;
+    const h = src.naturalHeight ?? src.height;
+    const c = document.createElement('canvas');
+    c.width = w * k;
+    c.height = h * k;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0, w * k, h * k);
+    return c;
+}
+
+/** Place a canvas in the world at map (x, y), sized ×K. */
+function place(c, parent, x, y, z) {
+    Object.assign(c.style, { position: 'absolute', left: `${Math.round(x * K)}px`, top: `${Math.round(y * K)}px`, zIndex: String(z) });
+    parent.appendChild(c);
+    return c;
+}
+
+/** light-map.ts `lightFalloff`: banded, 1 at the light, 0 at its radius. */
+function lightFalloff(d, r) {
+    if (!(r > 0) || !(d < r)) return 0;
+    const smooth = (1 - Math.max(0, d) / r) ** LIGHT_MAP.falloffPower;
+    return Math.ceil(smooth * LIGHT_MAP.bands) / LIGHT_MAP.bands;
+}
+
+/** light-map-layer.ts `lightStampTexture`: the light's colour in the texels, its banded cover in the alpha. */
+function lightStamp(radius, colour, strength) {
+    const r = Math.max(1, Math.round(radius));
+    const size = r * 2;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const g = c.getContext('2d');
+    const img = g.createImageData(size, size);
+    const [cr, cg, cb] = rgbOf(colour);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
+            img.data.set([cr, cg, cb, Math.round(k * 255)], (y * size + x) * 4);
+        }
+    }
+    g.putImageData(img, 0, 0);
+    return { canvas: c, r };
+}
+
+/** lamp-lights.ts `bandedGlowAlpha` → lamp-light-layer.ts `lampGlowTexture`. */
+function lampGlow(rx, ry) {
+    const c = document.createElement('canvas');
+    c.width = rx * 2;
+    c.height = ry * 2;
+    const g = c.getContext('2d');
+    const img = g.createImageData(c.width, c.height);
+    const [r, gg, b] = rgbOf(LAMP.colour);
+    for (let y = 0; y < c.height; y++) {
+        for (let x = 0; x < c.width; x++) {
+            const d = Math.hypot((x + 0.5 - rx) / rx, (y + 0.5 - ry) / ry);
+            const a = d >= 1 ? 0 : Math.ceil((1 - d) ** 1.6 * LAMP.bands) / LAMP.bands;
+            img.data.set([r, gg, b, Math.round(a * 255)], (y * c.width + x) * 4);
+        }
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+}
+
+/** light-map.ts `lightMapAmbient` for a frame of full night (tint × actor grade × violet multiply). */
+function nightAmbient() {
+    const tint = rgbOf(NIGHT_TINT);
+    const actor = rgbOf(ACTOR_TINT);
+    return tint.map((t, i) => Math.round(clamp((t / 255) * (actor[i] / 255) * VIOLET_MULTIPLY[i]) * 255));
+}
+
+/** plant-sway.ts `bakeShearFrames`: frame i has its tip at i − max px, each row moved whole by its height over the pivot. */
+function shearFrames(src, pivotY) {
+    const w = src.naturalWidth;
+    const h = src.naturalHeight;
+    const max = SWAY.maxShift;
+    const s = document.createElement('canvas');
+    s.width = w;
+    s.height = h;
+    const sg = s.getContext('2d', { willReadFrequently: true });
+    sg.drawImage(src, 0, 0);
+    const px = sg.getImageData(0, 0, w, h);
+    const frames = [];
+    for (let f = 0; f < max * 2 + 1; f++) {
+        const tip = f - max;
+        const c = document.createElement('canvas');
+        c.width = w + max * 2;
+        c.height = h;
+        const g = c.getContext('2d');
+        const out = g.createImageData(c.width, h);
+        for (let y = 0; y < h; y++) {
+            const weight = pivotY > 0 && y < pivotY ? clamp((pivotY - y) / pivotY) ** SWAY.heightPower : 0;
+            const dx = Math.round(tip * weight) || 0;
+            out.data.set(px.data.subarray(y * w * 4, (y + 1) * w * 4), (y * c.width + max + dx) * 4);
+        }
+        g.putImageData(out, 0, 0);
+        frames.push(crispOf(c));
+    }
+    return frames;
+}
+
+// ---------------------------------------------------------------- the square
+
+/**
+ * Depth, as integers for z-index: four slots a map row. On a row an object
+ * sorts first, then a plant, then a shadow, then the one standing there
+ * (square-v5-layout.ts: objects before plants on a tie, a walker on the
+ * row in front of both).
+ */
+const Z0 = 1000;
+const zRow = y => Z0 + Math.round(y) * 4;
+const Z_LAMP_GLOW = 99000;
+const Z_LIGHT_MAP = 99990;
+const Z_UNLIT = 100100; // over the light map: the sleeper's letters (and the crowd's bubbles, at 100000+)
+
+export class TownV5 {
+    constructor(M) {
+        this.M = M;
+        this.v5 = M.squareV5;
+        if (!this.v5) throw new Error('square v5 is not in the manifest — run assets.mjs');
+        this.C = this.v5.contract;
+        this.restCam = REST_CAM;
+        this.gradeNow = { ty: REST_CAM.ty };
+        this.loop = null;
+    }
+
+    url(path) {
+        return `${this.v5.base}${path}`;
+    }
+
+    /** Actor.draw's depth: in front of the objects and plants on its own row. */
+    zFor(my) {
+        return zRow(my) + 3;
+    }
+
+    /** No grade on a sprite: the light map is the only night (light-map.ts). */
+    setGrade() {
+        return '';
+    }
+
+    async build(root) {
+        const M = this.M;
+        const C = this.C;
+        root.style.background = '#151726';
+        this.root = root;
+
+        // --- the world: everything lit by the light map, in one transformed box
+        this.sprites = el('div', 'abs', root, { width: '0', height: '0', transform: `translate(${REST_CAM.tx}px, ${REST_CAM.ty}px)` });
+        const world = this.sprites;
+
+        // ground
+        const base = await image(this.url(C.layers.base));
+        place(crispOf(base), world, 0, 0, 0);
+
+        // water (anims: a sheet of frames side by side over its rect)
+        this.anims = [];
+        for (const a of C.anims ?? []) {
+            const sheet = await image(this.url(a.sheet));
+            const [ax, ay, aw, ah] = a.rect;
+            const frames = [];
+            for (let f = 0; f < a.frames; f++) {
+                const c = document.createElement('canvas');
+                c.width = aw;
+                c.height = ah;
+                c.getContext('2d').drawImage(sheet, f * aw, 0, aw, ah, 0, 0, aw, ah);
+                frames.push(crispOf(c));
+            }
+            const view = document.createElement('canvas');
+            view.width = aw * K;
+            view.height = ah * K;
+            place(view, world, ax, ay, 1);
+            this.anims.push({ a, frames, view, ctx: view.getContext('2d'), shown: -1 });
+        }
+
+        // objects, y-sorted by their foot row
+        const sizes = new Map();
+        let order = 0;
+        for (const o of C.objects) {
+            const img = await image(this.url(o.sheet));
+            sizes.set(o.id, [img.naturalWidth, img.naturalHeight]);
+            place(crispOf(img), world, Math.round(o.x), Math.round(o.y), zRow(o.footY)).dataset.order = String(order++);
+        }
+
+        // lit windows, on the facade they are cut from (their own footY, else their building's)
+        this.windows = [];
+        for (const [i, wdef] of C.windows.entries()) {
+            const img = await image(this.url(wdef.sheet));
+            const owner = C.objects.find(o => o.id === wdef.building);
+            const foot = wdef.footY ?? owner?.footY ?? wdef.light[1];
+            const c = place(crispOf(img), world, Math.round(wdef.x), Math.round(wdef.y), zRow(foot));
+            const r = mulberry32(hashString(`window:${wdef.id}`));
+            const { low, high } = WINDOW.flickerHz;
+            this.windows.push({ def: wdef, el: c, slow: low + (high - low) * 0.25 * r(), fast: high - (high - low) * 0.25 * r(), phase: r() * Math.PI * 2, level: 1, i });
+        }
+
+        // plants: their own shear frames, swaying one by one
+        this.plants = [];
+        for (const p of C.plants) {
+            const img = await image(this.url(p.sheet));
+            const [pvx, pvy] = p.pivot;
+            const frames = shearFrames(img, pvy);
+            const view = document.createElement('canvas');
+            view.width = frames[0].width;
+            view.height = frames[0].height;
+            place(view, world, Math.round(p.x) - SWAY.maxShift, Math.round(p.y), zRow(p.footY ?? p.y + pvy) + 1);
+            const r = mulberry32((p.seed ^ 0x6a09e667) >>> 0);
+            const rg = SWAY[p.kind] ?? SWAY.tuft;
+            const period = rg.period[0] + (rg.period[1] - rg.period[0]) * r();
+            const amp = rg.amp[0] + (rg.amp[1] - rg.amp[0]) * r();
+            this.plants.push({ p, frames, view, ctx: view.getContext('2d'), period, amp, phase: r() * Math.PI * 2, col: p.x + pvx, shown: -99 });
+        }
+
+        // lamps: each lantern's own glow (ADD, under the light map), and its flame
+        const glow = crispOf(lampGlow(LAMP.head.radius, LAMP.head.radius));
+        this.lamps = C.lamps.map(l => {
+            const seed = hashString(`lamp:${l.id}`);
+            const r = mulberry32(seed ^ 0x27d4eb2d);
+            const { low, high } = LAMP.flickerHz;
+            const c = document.createElement('canvas');
+            c.width = glow.width;
+            c.height = glow.height;
+            c.getContext('2d').drawImage(glow, 0, 0);
+            c.style.mixBlendMode = 'plus-lighter';
+            place(c, world, Math.round(l.light[0]) - LAMP.head.radius, Math.round(l.light[1]) - LAMP.head.radius, Z_LAMP_GLOW);
+            return { def: l, el: c, seed, slow: low + (high - low) * 0.25 * r(), fast: high - (high - low) * 0.25 * r(), phase: r() * Math.PI * 2, level: 1 };
+        });
+
+        // the light map: native map px, shown ×K nearest, MULTIPLY over the world
+        this.ambient = nightAmbient();
+        this.lightMap = document.createElement('canvas');
+        this.lightMap.width = C.size[0];
+        this.lightMap.height = C.size[1];
+        Object.assign(this.lightMap.style, { width: `${C.size[0] * K}px`, height: `${C.size[1] * K}px`, mixBlendMode: 'multiply' });
+        place(this.lightMap, world, 0, 0, Z_LIGHT_MAP);
+        this.lctx = this.lightMap.getContext('2d');
+        this.lctx.imageSmoothingEnabled = false;
+        const stamps = new Map();
+        const stampFor = (radius, colour, strength) => {
+            const key = `${radius}:${colour}:${strength}`;
+            if (!stamps.has(key)) stamps.set(key, lightStamp(radius, colour, strength));
+            return stamps.get(key);
+        };
+        this.lights = [
+            ...C.lamps.map((l, i) => ({ x: l.light[0], y: l.light[1], stamp: stampFor(l.radius, hexNum(l.color), LIGHT_MAP.lampStrength), level: () => this.lamps[i].level })),
+            ...C.windows.map((w, i) => ({ x: w.light[0], y: w.light[1], stamp: stampFor(w.radius, hexNum(w.color), LIGHT_MAP.windowStrength), level: () => this.windows[i].level })),
+        ];
+
+        // --- the cast: keepers, the sleeper, Pelipper's pass, the crowd's actors
+        this.actors = {};
+        this.shadows = {};
+        const shadow = (w = 16, h = 6) =>
+            el('div', 'abs', world, {
+                width: `${w * K}px`,
+                height: `${h * K}px`,
+                borderRadius: '50%',
+                background: 'radial-gradient(closest-side, rgba(22,26,34,0.5), rgba(22,26,34,0.4) 55%, rgba(22,26,34,0) 100%)',
+            });
+        const add = (name, only = null) => {
+            if (this.actors[name]) return;
+            const big = name === 'Kangaskhan' || name === 'Ampharos' || name === 'Snorlax';
+            this.shadows[name] = shadow(big ? 20 : 16, 6);
+            this.actors[name] = new Actor(world, M, name, only);
+            this.actors[name].town = this;
+        };
+        this.keepers = KEEPERS.filter(k => C.stations[k.at]).map(k => ({ ...k, x: C.stations[k.at].x, y: C.stations[k.at].y }));
+        for (const k of this.keepers) add(k.name, ['Idle']);
+        this.sleeper = C.sleeper ? { ...C.sleeper, name: 'Snorlax' } : null;
+        if (this.sleeper) add('Snorlax', ['Sleep', 'Idle']);
+        add('Pelipper', ['Walk', 'Idle']);
+        for (const n of this.extraActors ?? []) add(n, ['Idle', 'Walk']);
+        await Promise.all(Object.values(this.actors).map(a => a.ready()));
+        // a shadow sorts just behind the one who casts it
+        this.castShadow = (name, x, y, op = 1, sc = 1) => {
+            const s = this.shadows[name];
+            const w = parseFloat(s.style.width);
+            const h = parseFloat(s.style.height);
+            s.style.transform = `translate(${Math.round(x * K - w / 2)}px, ${Math.round(y * K - h / 2)}px) scale(${sc})`;
+            s.style.opacity = String(op);
+            s.style.zIndex = String(zRow(y) + 2);
+        };
+
+        // the sleeper's letters: unlit, over the light map (square-sleeper.ts letterDepth on v5)
+        this.zs = SLEEPER_LETTERS.map(l =>
+            el('div', 'pixel abs', world, {
+                fontSize: `${l.size * K}px`,
+                lineHeight: `${l.size * K}px`,
+                color: '#e8ecff',
+                textShadow: [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]].map(([dx, dy]) => `${dx}px ${dy}px 0 #1d1f3e`).join(', '),
+                zIndex: String(Z_UNLIT),
+                opacity: '0',
+            }),
+        );
+        this.zs.forEach((z, i) => (z.textContent = SLEEPER_LETTERS[i].text));
+
+        // the rim the crowd's particles sit under (crowd.js inserts its canvas before it)
+        this.rim = el('div', 'abs', root, { width: '0', height: '0' });
+
+        // --- the film's finish, as the shipped title has it at night: the
+        // warm haze along the top, the side and bottom vignettes, the wash
+        // under the wordmark, the wordmark and its lamp-dot halo
+        const full = (style = {}) => el('div', 'abs', root, { width: `${W}px`, height: `${H}px`, ...style });
+        this.haze = full({ height: '140px', background: 'linear-gradient(180deg, #F6B48A 0%, #F6B48A 20%, rgba(0,0,0,0) 100%)', opacity: '0.08' });
+        const vig = 0.34;
+        this.vigL = full({ width: '200px', background: `linear-gradient(90deg, rgba(42,26,51,${vig}) 0%, rgba(42,26,51,0) 100%)` });
+        this.vigR = full({ width: '200px', left: `${W - 200}px`, background: `linear-gradient(270deg, rgba(42,26,51,${vig}) 0%, rgba(42,26,51,0) 100%)` });
+        this.vigB = full({ height: '160px', top: `${H - 160}px`, background: `linear-gradient(0deg, rgba(42,26,51,${vig * 0.55}) 0%, rgba(42,26,51,0) 100%)` });
+        this.wash = el('div', 'abs', root, {
+            left: `${960 - 560}px`,
+            top: `${250 - 230}px`,
+            width: '1120px',
+            height: '460px',
+            borderRadius: '50%',
+            background: 'radial-gradient(closest-side, rgba(255,200,120,1) 0%, rgba(255,184,110,0.5) 50%, rgba(255,170,90,0) 100%)',
+            mixBlendMode: 'screen',
+            opacity: '0.18',
+        });
+        this.mark = new Wordmark(root);
+        await this.mark.build();
+        for (const n of [this.sprites, this.rim, this.haze, this.vigL, this.vigR, this.vigB, this.wash, this.mark.halo, this.mark.root]) root.appendChild(n);
+    }
+
+    /** Loop time `lt` (0 … loop). */
+    update(lt, { loop = null } = {}) {
+        const L = loop;
+        this.loop = L;
+        const q = p => (L ? L / Math.max(1, Math.round(L / p)) : p);
+        const hz = f => (L ? Math.max(1, Math.round(f * L)) / L : f);
+        this.q = q;
+        this.mark.q = q;
+        const t = lt;
+        const T = 16.5 + lt; // Actor's film clock (its loop remap counts from 16.5)
+
+        // ---- water frames (frameMs per frame, whole cycles per loop)
+        for (const w of this.anims) {
+            const n = w.a.frames;
+            const cyc = q((n * w.a.frameMs) / 1000);
+            const f = Math.floor((((t % cyc) + cyc) % cyc) / (cyc / n)) % n;
+            if (f !== w.shown) {
+                w.ctx.clearRect(0, 0, w.view.width, w.view.height);
+                w.ctx.drawImage(w.frames[f], 0, 0);
+                w.shown = f;
+            }
+        }
+
+        // ---- plants: own sway + the gust front, whole px, ±maxShift
+        const G = q(SWAY.gust.every);
+        const into = ((t % G) + G) % G;
+        const front = into * SWAY.gust.speed - SWAY.gust.width;
+        for (const r of this.plants) {
+            const own = r.amp * Math.sin((2 * Math.PI * t) / q(r.period) + r.phase);
+            const d = Math.abs(r.col - front) / SWAY.gust.width;
+            const gust = SWAY.gust.extra * (d >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * d));
+            const shift = Math.max(-SWAY.maxShift, Math.min(SWAY.maxShift, Math.round(own + gust))) || 0;
+            if (shift !== r.shown) {
+                r.ctx.clearRect(0, 0, r.view.width, r.view.height);
+                r.ctx.drawImage(r.frames[shift + SWAY.maxShift], 0, 0);
+                r.shown = shift;
+            }
+        }
+
+        // ---- lamps: the lit flame (two wavers, the odd dip placed inside the loop)
+        const dipW = q(LAMP.dipWindow);
+        for (const l of this.lamps) {
+            const wave = 0.6 * Math.sin(2 * Math.PI * hz(l.slow) * t + l.phase) + 0.4 * Math.sin(2 * Math.PI * hz(l.fast) * t + l.phase * 1.7);
+            const nWin = Math.max(1, Math.round((L ?? dipW) / dipW));
+            const win = Math.floor(t / dipW);
+            const r = mulberry32((l.seed ^ Math.imul((((win % nWin) + nWin) % nWin) + 1, 0x9e3779b1)) >>> 0);
+            let dip = 0;
+            if (r() < LAMP.dipChance) {
+                const start = win * dipW + r() * (dipW - LAMP.dipMs / 1000);
+                const u = (t - start) / (LAMP.dipMs / 1000);
+                if (u >= 0 && u < 1) dip = 1 - Math.abs(u * 2 - 1);
+            }
+            l.level = (1 + LAMP.flickerAmount * wave) * (1 - LAMP.dipDepth * dip);
+            l.el.style.opacity = String(Math.min(1, LAMP.head.alpha * l.level));
+        }
+        // ---- windows: lit, breathing faintly
+        for (const w of this.windows) {
+            const wave = 0.6 * Math.sin(2 * Math.PI * hz(w.slow) * t + w.phase) + 0.4 * Math.sin(2 * Math.PI * hz(w.fast) * t + w.phase * 1.7);
+            w.level = 1 + WINDOW.flickerAmount * wave;
+            w.el.style.opacity = String(Math.min(1, w.level));
+        }
+
+        // ---- the light map: ambient, then each light laid over it at its quantised level
+        const g = this.lctx;
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = `rgb(${this.ambient.join(',')})`;
+        g.fillRect(0, 0, this.lightMap.width, this.lightMap.height);
+        for (const li of this.lights) {
+            const lv = Math.round(li.level() / LIGHT_MAP.levelStep) * LIGHT_MAP.levelStep;
+            if (!(lv > 0)) continue;
+            g.globalAlpha = Math.min(1, lv);
+            g.drawImage(li.stamp.canvas, Math.round(li.x) - li.stamp.r, Math.round(li.y) - li.stamp.r);
+        }
+        g.globalAlpha = 1;
+
+        // ---- keepers
+        for (const k of this.keepers) {
+            const ph = mulberry32(k.seed)() * 3;
+            this.actors[k.name].draw('Idle', DIR.S, T + ph, k.x, k.y);
+            this.castShadow(k.name, k.x, k.y);
+        }
+
+        // ---- the sleeper: its Sleep pose, frame centre on the contract's point; the Z's drift up
+        if (this.sleeper) {
+            const s = this.sleeper;
+            const A = this.actors.Snorlax;
+            const anim = A.sprite.anim(s.anim ?? 'Sleep');
+            const feetY = s.y + A.feet;
+            A.draw(s.anim ?? 'Sleep', DIR[String(s.facing ?? 'down').toUpperCase()] ?? DIR.S, T, s.x, feetY);
+            this.castShadow('Snorlax', s.x, s.y + Math.round(anim.fh / 2) - 3, 0.9, 1.2);
+            const head = Math.round(s.y - Math.max(16, anim.fh * 0.5));
+            const Lz = q(SLEEPER_LOOP);
+            this.zs.forEach((z, i) => {
+                const u = ((((t / Lz + i / SLEEPER_LETTERS.length) % 1) + 1) % 1);
+                const a = u < 0.2 ? u / 0.2 : u > 0.75 ? Math.max(0, (1 - u) / 0.25) : 1;
+                const dx = Math.round(u * 8 + Math.sin(u * Math.PI * 2) * 2);
+                const dy = -Math.round(u * 14);
+                const size = SLEEPER_LETTERS[i].size;
+                // origin (0.5, 1): centred on x, standing on y
+                z.style.transform = `translate(${Math.round((s.x + 6 + dx) * K - (size * K) / 4)}px, ${Math.round((head + dy - size) * K)}px)`;
+                z.style.opacity = String(a);
+            });
+        }
+
+        // ---- Pelipper's pass, once a loop (the shipped title's)
+        this.drawPelipper(lt);
+
+        // ---- the wordmark, settled (film time from 16.5 on)
+        this.mark.update(T, true);
+    }
+
+    drawPelipper(T) {
+        const P = this.actors.Pelipper;
+        const first = 0.5;
+        const L = this.loop ?? 30;
+        const k = ((((T - first) % L) + L) % L);
+        const dur = 14;
+        if (k > dur) {
+            P.sprite.box.style.opacity = '0';
+            this.shadows.Pelipper.style.opacity = '0';
+            return;
+        }
+        const sx = lerp(2020, -100, k / dur);
+        const sy = lerp(600, 560, k / dur);
+        const lift = 36;
+        const gx = (sx - REST_CAM.tx) / K;
+        const gy = (sy + lift * K - REST_CAM.ty) / K;
+        P.draw('Walk', DIR.W, 16.5 + T + 0.3, gx, gy, { lift, snap: false });
+        P.sprite.box.style.zIndex = '90000'; // in the air
+        this.castShadow('Pelipper', gx, gy, 0.6, 1.15);
+    }
+}
+
+export const TITLE_VIEW = VIEW;
+
+/**
+ * The title screen idling on v5: the square at night, every light on, the
+ * crowd (a makeCrowd() cast) over it. Loop time is the scene's local time.
+ */
+export function makeTitleV5(M, { crowd }) {
+    const town = new TownV5(M);
+    let people;
+    const scenes = [
+        {
+            id: 'square-v5-title',
+            at: 0,
+            dur: 1e6,
+            async build(root) {
+                town.extraActors = crowd.names;
+                await town.build(root);
+                // crowd.js casts shadows through town.shadows; v5 sorts them by row
+                people = await crowd.build(town, root);
+                const shadowOf = people.shadow.bind(people);
+                people.shadow = (name, x, y, op = 1, sc = 1) => {
+                    shadowOf(name, x, y, op, sc);
+                    const s = town.shadows[name];
+                    if (s) s.style.zIndex = String(zRow(y) + 2);
+                };
+            },
+            update(lt) {
+                town.update(lt, { loop: crowd.period });
+                people?.update(lt);
+            },
+        },
+    ];
+    const v5 = M.squareV5;
+    const files = v5 ? [v5.contract.layers.base, ...v5.contract.objects.map(o => o.sheet), ...v5.contract.windows.map(w => w.sheet)].map(f => `${v5.base}${f}`) : [];
+    const names = [...KEEPERS.map(k => k.name), 'Snorlax', 'Pelipper'];
+    const sprites = names.flatMap(n => Object.values(M.sprites[n]?.anims ?? {}).map(a => a.url));
+    return { scenes, impacts: [], preload: [...files, ...sprites, ...crowd.preload(M)], vignette: false, town };
+}
+
+/** Clear of the wordmark's settled box, in screen px (crowd.js keeps bubbles out of it). */
+export const MARK_BOX = [770, 80, 1150, 380];
+void PAPER_INK;
