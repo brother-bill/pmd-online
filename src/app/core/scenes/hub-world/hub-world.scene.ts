@@ -126,6 +126,12 @@ import { AmbientAnimLayer } from '../../../shared/lib/ambient/ambient-anim-layer
 import type { AmbientAnimReport } from '../../../shared/lib/ambient/ambient-anim-layer';
 import type { RustleBody } from '../../../shared/lib/ambient/ambient-anims';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
+import { WORLD_TEXT_RESIZED } from '../../../shared/lib/canvas-text/canvas-text';
+import {
+    makeWorldTextReadable,
+    readableGrowth,
+    stackedLineYs,
+} from '../../../shared/lib/canvas-text/screen-text-size';
 import type { SceneChatBody } from '../../../shared/lib/chat/scene-chat-layer';
 import { ChatService } from '../../services/chat/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
@@ -1893,33 +1899,39 @@ export class HubWorldScene extends DistrictScene {
      */
     private createRoadSignpost(sign: RoadSignpost): void {
         const face = sign.face ?? DARK_BOARD_FACE;
-        const step = face.lineStepPx;
         const outline = face.stroke ? { stroke: face.stroke.colour, strokeThickness: face.stroke.thickness } : {};
-        this.keepOnMap(
-            this.addDistrictText(sign.x, sign.y, this.storyText(sign.titleKey), face.titlePx, {
-                color: face.titleColour,
-                ...outline,
-            })
+        // Each line is held to the readable floor, so on a phone it can draw
+        // bigger than the board's authored size; the lines then stack by
+        // their DRAWN size (`stackedLineYs`), never over one another.
+        const line = (text: string, sizePx: number, color: string): Phaser.GameObjects.Text =>
+            makeWorldTextReadable(this.addDistrictText(sign.x, sign.y, text, sizePx, { color, ...outline }))
                 .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.stationLabel),
-        );
-        this.keepOnMap(
-            this.addDistrictText(sign.x, sign.y + step, this.storyText(sign.bodyKey), face.linePx, {
-                color: face.lineColour,
-                ...outline,
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(DISTRICT_DEPTHS.stationLabel),
-        );
+                .setDepth(DISTRICT_DEPTHS.stationLabel);
+        const lines = [
+            line(this.storyText(sign.titleKey), face.titlePx, face.titleColour),
+            line(this.storyText(sign.bodyKey), face.linePx, face.lineColour),
+        ];
+        const layout = (): void => {
+            const ys = stackedLineYs(sign.y, face.lineStepPx, lines.map(readableGrowth));
+            lines.forEach((label, i) => {
+                if (!label.active) return;
+                label.setPosition(sign.x, ys[i]);
+                this.keepOnMap(label);
+            });
+        };
+        const relayOn = (label: Phaser.GameObjects.Text): void => {
+            label.on(WORLD_TEXT_RESIZED, layout);
+        };
+        lines.forEach(relayOn);
+        layout();
         if (!sign.lockedKey || !sign.isLocked) return;
-        const locked = this.addDistrictText(sign.x, sign.y + step * 2, '', face.linePx, { color: face.lockedColour, ...outline })
-            .setOrigin(0.5, 1)
-            .setDepth(DISTRICT_DEPTHS.stationLabel)
-            .setVisible(false);
+        const locked = line('', face.linePx, face.lockedColour).setVisible(false);
         void sign.isLocked(this).then(shut => {
             if (!shut || !this.scene.isActive() || !locked.scene) return;
             locked.setText(this.storyText(sign.lockedKey!)).setVisible(true);
-            this.keepOnMap(locked);
+            lines.push(locked);
+            relayOn(locked);
+            layout();
         });
     }
 
@@ -2249,12 +2261,8 @@ export class HubWorldScene extends DistrictScene {
             sortMonByFeet(sprites.sprite, sprites.shadow);
             sprites.shadow.setAlpha(0.4);
             const labelView = this.hubGhostLabel(latest);
-            const label = this.addDistrictText(
-                latest.x,
-                latest.y - 26,
-                labelView.text,
-                8,
-                { color: labelView.colour },
+            const label = makeWorldTextReadable(
+                this.addDistrictText(latest.x, latest.y - 26, labelView.text, 8, { color: labelView.colour }),
             )
                 .setOrigin(0.5, 1)
                 .setDepth(DISTRICT_DEPTHS.ghostLabel);

@@ -4,12 +4,24 @@ import { computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config
 import {
     assetsReachable,
     enterDungeon,
+    enterNorth,
+    enterSouth,
     openApp,
     playFromMenu,
     waitForChatLayer,
+    waitForHub,
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 import { phoneMoveWheel } from '../helpers/move-wheel';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
+import {
+    expectReadableAtZoom,
+    expectReadableTitleScreen,
+    expectReadableWorldText,
+    holdFarsightSpecs,
+    popLeaderDamageNumber,
+} from '../helpers/readable-text';
+import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
  * The UI magnification model, in a real layout engine: one desktop, one
@@ -61,12 +73,26 @@ import { phoneMoveWheel } from '../helpers/move-wheel';
  *   canvas into a device-aspect strip — the shared page is a desktop context
  *   and cannot become one. The menu and a station dialog need no CDN; the
  *   dungeon HUD it measures next does, and only that half skips without it.
+ *   Before the dungeon it holds the readable floor for canvas text
+ *   (`helpers/readable-text.ts`, owner 2026-10-22): the title screen's lines
+ *   first, from the menu, then every readable label — the walk-up prompt
+ *   included — in the square, the Guild Grounds and the Landing, the two
+ *   halves of town whose zooms (3 and 5 here) made the same prompt 6 and
+ *   10 CSS px tall. The desktop's half is the DPR 1 case, plus one line
+ *   each in `guild-grounds-round-trip` and `landing-round-trip`.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
  */
 
 test.describe.configure({ mode: 'serial' });
+
+/**
+ * The most zoomed-out camera a player can reach: the dungeon's wheel and
+ * pinch floor. Readable text is held to its floor there too (owner
+ * 2026-10-22), so the town probes pull their cameras out to it.
+ */
+const MOST_ZOOMED_OUT = BALANCE.dungeonZoom.min;
 
 // NOTE: page.evaluate callbacks serialize into the browser — everything they
 // use is defined inside them, never in Node scope.
@@ -437,6 +463,13 @@ test.describe('world text at every DPR (R22)', () => {
         expect(game.page.viewportSize()).toEqual(VIEWPORT);
         await waitForChatLayer(game.page);
         await measureWorldText(game.page, VIEWPORT, 1, LINE);
+        // The readable floor, at desktop size: every label a player reads
+        // (the walk-up prompt, a nameplate) at or above it in the square, and
+        // on the title screen. Last, since Enter on the title goes on to the
+        // main menu, which the next test's reset walks home from.
+        await expectReadableWorldText(game.page, 'desktop 1280x720, the square');
+        await expectReadableAtZoom(game.page, 'desktop 1280x720, the square', MOST_ZOOMED_OUT);
+        await expectReadableTitleScreen(game.page, 'desktop 1280x720');
     });
 
     for (const dpr of [1.25, 1.5]) {
@@ -485,6 +518,12 @@ test.describe('portrait phone, 390x844', () => {
         // The main menu is up from boot — no quiz, no CDN — and its options
         // render once i18n has loaded.
         await expect(page.locator('lib-game-menu')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
+
+        // The title screen's lines on a phone held upright (owner 2026-10-22:
+        // "by brotherbill and friends" too small to read): every one at or
+        // above the readable floor, then Enter back to the main menu.
+        await expectReadableTitleScreen(page, 'portrait phone');
         await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
 
         const layout = await settledLayout(page, VIEWPORT);
@@ -589,7 +628,35 @@ test.describe('portrait phone, 390x844', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('app-pmd-dialog-frame')).toBeHidden();
         await playFromMenu(page);
+
+        // ─── readable canvas text, on both sides of town ───
+        // Owner 2026-10-22: the walk-up prompts were unreadable on a phone in
+        // the Guild Grounds (zoom 3) and fine on the Landing (its width fit
+        // takes it to 5). Every readable label — the prompt is one, hidden
+        // or not — at or above the floor on each map, then back to the
+        // square by each road's own exit (arrivals stand inside it).
+        await expectReadableWorldText(page, 'portrait phone, the square');
+        await enterNorth(page);
+        await waitForPlayerControl(page, 30_000);
+        await expectReadableWorldText(page, 'portrait phone, the Guild Grounds');
+        await expectReadableAtZoom(page, 'portrait phone, the Guild Grounds', MOST_ZOOMED_OUT);
+        await walkIntoExit(page, 'ArrowDown', 'HubWorldScene');
+        await waitForPlayerControl(page, 30_000);
+        await enterSouth(page);
+        await waitForPlayerControl(page, 30_000);
+        await expectReadableWorldText(page, 'portrait phone, the Landing');
+        await expectReadableAtZoom(page, 'portrait phone, the Landing', MOST_ZOOMED_OUT);
+        await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
+        await waitForHub(page);
+
+        // The dungeon is where the most zoomed-out camera lives (its wheel
+        // and pinch floor), unlocked by holding Farsight Specs: a damage
+        // number drawn out there still reads.
+        await holdFarsightSpecs(page);
         await enterDungeon(page);
+        await expectReadableAtZoom(page, 'portrait phone, a dungeon floor', MOST_ZOOMED_OUT, {
+            afterZoom: () => popLeaderDamageNumber(page),
+        });
 
         const hud = await page.evaluate(() =>
             ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'].map(sel => {

@@ -26,7 +26,12 @@ import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emote
 import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
-import { canvasTextScaleOf, cssPxPerGamePx, screenTextSize } from '../../../shared/lib/canvas-text/screen-text-size';
+import {
+    addReadableWorldText,
+    canvasTextScaleOf,
+    cssPxPerGamePx,
+    screenTextSize,
+} from '../../../shared/lib/canvas-text/screen-text-size';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { hasLiveTextureFrame } from '../../../shared/lib/dungeon/dungeon-player/animation-lifetime';
 import {
@@ -1152,7 +1157,7 @@ export class ClubScene extends BaseScene {
             this.star = star.driver;
             this.playDance(star.driver, danceRow);
             this.nameplate(STAGE_CX, FLOOR_Y - 210, 'story.rhythm.club.star');
-            this.starLobbyLabel = addWorldText(this, 1, STAGE_CX, FLOOR_Y - 182, '', 18, {
+            this.starLobbyLabel = addReadableWorldText(this, 1, STAGE_CX, FLOOR_Y - 182, '', 18, {
                 color: '#ffd76a',
                 align: 'center',
             })
@@ -1797,7 +1802,7 @@ export class ClubScene extends BaseScene {
             // in front of them, over whoever is dancing in between.
             accessoryDepthOffset: BALANCE.accessoryDepthOffsetSorted,
             addLabel: (x, y, view) =>
-                addWorldText(this, 1, x, y, view.text, ClubScene.GHOST_LABEL_PX, {
+                addReadableWorldText(this, 1, x, y, view.text, ClubScene.GHOST_LABEL_PX, {
                     color: view.colour,
                     align: 'center',
                 })
@@ -1853,7 +1858,7 @@ export class ClubScene extends BaseScene {
     }
 
     private nameplate(x: number, y: number, key: string): void {
-        addWorldText(this, 1, x, y, this.trans.instant(key), 22, {
+        addReadableWorldText(this, 1, x, y, this.trans.instant(key), 22, {
             color: '#ffffff',
             align: 'center',
         })
@@ -1945,7 +1950,7 @@ export class ClubScene extends BaseScene {
         // ONE label, moved to whichever target is nearest — never scaled (see
         // `addWorldText`: its scale IS the raster factor, and overwriting it
         // renders the prompt at the raster's own 64px).
-        this.interactPrompt = addWorldText(this, 1, 0, 0, '', 26, {
+        this.interactPrompt = addReadableWorldText(this, 1, 0, 0, '', 26, {
             color: '#ffd76a',
             align: 'center',
         })
@@ -1979,7 +1984,7 @@ export class ClubScene extends BaseScene {
         this.padOtherDown = true;
         this.updateControlsCard(false);
 
-        this.notice = addWorldText(this, 1, CLUB_BAR.x + CLUB_BAR.width / 2, CLUB_BAR.y - 382, '', 20, {
+        this.notice = addReadableWorldText(this, 1, CLUB_BAR.x + CLUB_BAR.width / 2, CLUB_BAR.y - 382, '', 20, {
             color: '#ffd76a',
             align: 'center',
         })

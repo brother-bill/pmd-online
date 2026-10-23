@@ -47,10 +47,10 @@ describe('screenTextSize — a minimum on-screen size for bubble text', () => {
 
             const size = sizeOn(PHONE, zoom);
             expect(size.floored).toBe(true);
-            expect(size.cssPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+            expect(size.cssPx!).toBeGreaterThanOrEqual(BALANCE.canvasTextMinCssPx);
             // Rounded UP to a whole raster, never past one more step.
             const step = (RASTER_GRID_PX / (zoom * PHONE.devicePerGame)) * zoom * PHONE.cssPerGame;
-            expect(size.cssPx!).toBeLessThan(BALANCE.chatBubbleMinTextCssPx + step + 1e-9);
+            expect(size.cssPx!).toBeLessThan(BALANCE.canvasTextMinCssPx + step + 1e-9);
             // …and that raster is what worldTextRaster then uses, unchanged:
             // the floor survives its round-to-nearest.
             const raster = worldTextRaster(zoom, size.sizeWorldPx, {
@@ -59,7 +59,7 @@ describe('screenTextSize — a minimum on-screen size for bubble text', () => {
             });
             expect(raster.sizeWorldPx).toBeCloseTo(size.sizeWorldPx, 9);
             expect(raster.sizeWorldPx * zoom * PHONE.cssPerGame).toBeGreaterThanOrEqual(
-                BALANCE.chatBubbleMinTextCssPx - 1e-9,
+                BALANCE.canvasTextMinCssPx - 1e-9,
             );
             // The frame grows on a whole-number grid.
             expect(Number.isInteger(size.unit)).toBe(true);
@@ -78,7 +78,7 @@ describe('screenTextSize — a minimum on-screen size for bubble text', () => {
             // 16 CSS px at both zooms once the raster has snapped it (a DPR 1
             // glyph box is a whole multiple of 16 px) — above the floor.
             expect(size.cssPx!).toBeCloseTo(16, 9);
-            expect(size.cssPx!).toBeGreaterThan(BALANCE.chatBubbleMinTextCssPx);
+            expect(size.cssPx!).toBeGreaterThan(BALANCE.canvasTextMinCssPx);
         }
     });
 
@@ -91,7 +91,7 @@ describe('screenTextSize — a minimum on-screen size for bubble text', () => {
         expect(asked.floored).toBe(false);
         const size = screenTextSize({ requestedWorldPx: 8, cssPxPerWorldPx, devicePxPerWorldPx });
         expect(size.floored).toBe(true);
-        expect(size.cssPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+        expect(size.cssPx!).toBeGreaterThanOrEqual(BALANCE.canvasTextMinCssPx);
         const raster = worldTextRaster(1, size.sizeWorldPx, { x: devicePxPerWorldPx, y: devicePxPerWorldPx });
         expect(raster.sizeWorldPx * cssPxPerWorldPx).toBeCloseTo(size.cssPx!, 9);
     });
@@ -102,10 +102,10 @@ describe('screenTextSize — a minimum on-screen size for bubble text', () => {
         expect(sizeOn(DESKTOP, SQUARE_ZOOM, 0.75).sizeWorldPx).toBe(6);
         // …and on the phone it multiplies the floor.
         const big = sizeOn(PHONE, SQUARE_ZOOM, 2);
-        expect(big.cssPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx * 2);
+        expect(big.cssPx!).toBeGreaterThanOrEqual(BALANCE.canvasTextMinCssPx * 2);
         expect(big.sizeWorldPx).toBeGreaterThan(sizeOn(PHONE, SQUARE_ZOOM).sizeWorldPx);
         const small = sizeOn(PHONE, SQUARE_ZOOM, 0.75);
-        expect(small.cssPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx * 0.75);
+        expect(small.cssPx!).toBeGreaterThanOrEqual(BALANCE.canvasTextMinCssPx * 0.75);
         expect(small.sizeWorldPx).toBeLessThanOrEqual(sizeOn(PHONE, SQUARE_ZOOM).sizeWorldPx);
     });
 

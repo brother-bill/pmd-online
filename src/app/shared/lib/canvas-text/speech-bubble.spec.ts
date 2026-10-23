@@ -937,7 +937,7 @@ describe('createSpeechBubble — readable on a small phone (owner 2026-10-05)', 
         bubble.setPosition(100, 100);
         const metrics = bubble.metrics();
 
-        expect(metrics.cssGlyphPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+        expect(metrics.cssGlyphPx!).toBeGreaterThanOrEqual(BALANCE.canvasTextMinCssPx);
         // A bigger RASTER, not a stretched one.
         expect(metrics.screenScale).toBeCloseTo(1, 9);
         expect(metrics.rasterGlyphPx).toBeCloseTo(metrics.canvasGlyphPx, 9);
@@ -965,7 +965,7 @@ describe('createSpeechBubble — readable on a small phone (owner 2026-10-05)', 
         bubble.setPosition(100, 100);
         const after = bubble.metrics();
         expect(after.textScale).toBe(2);
-        expect(after.cssGlyphPx!).toBeGreaterThanOrEqual(2 * BALANCE.chatBubbleMinTextCssPx);
+        expect(after.cssGlyphPx!).toBeGreaterThanOrEqual(2 * BALANCE.canvasTextMinCssPx);
         expect(after.screenScale).toBeCloseTo(1, 9);
         expect(phone.created[0].text.setResolution).toHaveBeenLastCalledWith(after.resolution);
         expect(after.boxW).toBeGreaterThan(before.boxW);
@@ -981,7 +981,7 @@ describe('createSpeechBubble — readable on a small phone (owner 2026-10-05)', 
         bubble.setPosition(100, 100);
         const landscape = bubble.metrics();
         expect(landscape.textWorldPx).toBeLessThan(portrait.textWorldPx);
-        expect(landscape.cssGlyphPx!).toBeGreaterThanOrEqual(BALANCE.chatBubbleMinTextCssPx);
+        expect(landscape.cssGlyphPx!).toBeGreaterThanOrEqual(BALANCE.canvasTextMinCssPx);
         phone.game.scale.displayScale.x = PHONE_DISPLAY_SCALE;
         bubble.setPosition(100, 100);
         expect(bubble.metrics()).toEqual(portrait);

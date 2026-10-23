@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import type { Leg } from '../helpers/walk';
 import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
 import { enterSouth } from '../helpers/boot';
+import { expectReadableWorldText } from '../helpers/readable-text';
 
 /**
  * The south road goes both ways, and the pier is down it (doc 32 §2–§4, H3).
@@ -208,6 +209,9 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         // `district-plumbing.spec.ts`, and the walker standing still across
         // one is `district.scene.spec.ts`, driving the scene's own handler.
         await expectSouthViewportFit(page, 'entry');
+        // The walk-up prompt reads at the fitted zoom (owner 2026-10-22); the
+        // phone's half of this is `ui-scale-probe`'s.
+        await expectReadableWorldText(page, 'desktop, the Landing');
 
         // The map's own anchors reached the scene — station points off
         // `south.json`, not the table's fallbacks.

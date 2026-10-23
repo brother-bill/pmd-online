@@ -1,5 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { enterDungeon } from '../helpers/boot';
+import { expectReadableAtZoom, holdFarsightSpecs, popLeaderDamageNumber } from '../helpers/readable-text';
 
 /**
  * Presentation probes for doc 30 §1.7 — the two halves of "no swing is
@@ -21,7 +23,9 @@ import { enterDungeon } from '../helpers/boot';
  *
  *  2. The floor-entry card appears on a floor advance and then goes away on
  *     its own. It is not a dialog, so there is nothing to dismiss — the
- *     whole contract is "shows, then stops showing".
+ *     whole contract is "shows, then stops showing". On the same floor, the
+ *     canvas's damage number still reads with the camera wheeled all the
+ *     way out (`helpers/readable-text.ts`).
  *
  * Both live in one file on purpose: each needs a real dungeon entry (tileset
  * + sprite loads off the CDN), and that is the expensive part.
@@ -118,6 +122,9 @@ test.describe('doc 30 §1.7 presentation', () => {
     test('the floor-entry card shows on arrival, then goes away', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
+        // Farsight Specs unlock the dungeon zoom, for the readable-text check
+        // at the end; nothing about the card depends on the held item.
+        await holdFarsightSpecs(page);
         await enterDungeon(page);
 
         const card = page.locator('app-dungeon-floor-card .floor-card');
@@ -157,5 +164,13 @@ test.describe('doc 30 §1.7 presentation', () => {
             () => (window as any).__pmdTestApi.dungeonState().messages,
         );
         expect(messages.some((m: string) => /B2F/.test(m))).toBe(true);
+
+        // Canvas text on a floor at the most zoomed-out camera in the game
+        // (owner 2026-10-22): a damage number drawn with the wheel all the way
+        // out still reaches the readable floor. The phone's half is
+        // `ui-scale-probe`'s.
+        await expectReadableAtZoom(page, 'desktop, a dungeon floor', BALANCE.dungeonZoom.min, {
+            afterZoom: () => popLeaderDamageNumber(page),
+        });
     });
 });

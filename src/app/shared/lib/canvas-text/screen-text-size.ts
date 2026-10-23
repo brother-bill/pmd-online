@@ -1,6 +1,17 @@
+import type Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
 import { UI_SCALE_PREF_DEFAULT, clampUiScalePref } from '../../config/ui-scale.config';
-import { RASTER_GRID_PX } from './canvas-text';
+import {
+    RASTER_GRID_PX,
+    addWorldText,
+    refreshWorldText,
+    refreshWorldTextZoom,
+    requestedWorldTextSizeOf,
+    setWorldTextSizer,
+    worldTextGameOf,
+    worldTextSizeOf,
+} from './canvas-text';
+import type { RenderScale } from './device-pixel-canvas';
 
 /**
  * Canvas text that stays readable on a small screen (owner 2026-10-05: "chat
@@ -27,7 +38,7 @@ import { RASTER_GRID_PX } from './canvas-text';
  * **The rule.** The text is measured where it lands, and
  *
  * ```
- * on-screen size = textScale × max(today's size, BALANCE.chatBubbleMinTextCssPx)
+ * on-screen size = textScale × max(today's size, BALANCE.canvasTextMinCssPx)
  * ```
  *
  * where `textScale` is the player's Settings → Interface text size, the same
@@ -49,9 +60,35 @@ import { RASTER_GRID_PX } from './canvas-text';
  * signal: a bubble reads it every time it is positioned, so a change in the
  * settings dialog lands on the next frame without a scene knowing the setting
  * exists.
+ *
+ * **Not just bubbles** (owner 2026-10-22: "the text over things I can talk to
+ * is tiny on the north side, fine on the south"). Every outdoor map draws its
+ * walk-up prompt at 12 world px, and the Landing's width fit takes its zoom
+ * to 5 on a phone while the Guild Grounds stays at 3, so the same prompt was
+ * 22 CSS px in one and 13 in the other on a landscape iPhone, and 6 in
+ * portrait. The same rule now holds every label a player reads:
+ * `addReadableWorldText` / `makeWorldTextReadable` below, which re-raster on
+ * every zoom, canvas-size, render-scale and preference change. A map's zoom
+ * still decides how big the WORLD looks; it no longer decides whether its
+ * words can be read.
  */
 
 const textScales = new WeakMap<object, number>();
+
+/** Emitted on `game.events` with the new preference whenever it changes. */
+export const CANVAS_TEXT_SCALE_CHANGED = 'pmd-canvas-text-scale-changed';
+
+interface ReadableGameLike {
+    events?: {
+        emit?(event: string, ...args: unknown[]): unknown;
+        on?(event: string, fn: (...args: unknown[]) => void): unknown;
+        off?(event: string, fn: (...args: unknown[]) => void): unknown;
+    };
+    scale?: {
+        on?(event: string, fn: (...args: unknown[]) => void): unknown;
+        off?(event: string, fn: (...args: unknown[]) => void): unknown;
+    };
+}
 
 /** The player's text-size preference for `game`'s canvas text; 1 by default. */
 export function canvasTextScaleOf(game: unknown): number {
@@ -61,7 +98,10 @@ export function canvasTextScaleOf(game: unknown): number {
 
 /** Called by the component that owns the game whenever the setting moves. */
 export function setCanvasTextScale(game: object, textScale: number): void {
-    textScales.set(game, clampUiScalePref(textScale));
+    const next = clampUiScalePref(textScale);
+    const previous = textScales.get(game) ?? UI_SCALE_PREF_DEFAULT;
+    textScales.set(game, next);
+    if (next !== previous) (game as ReadableGameLike).events?.emit?.(CANVAS_TEXT_SCALE_CHANGED, next);
 }
 
 /**
@@ -121,7 +161,7 @@ function positive(value: number | null | undefined): value is number {
 export function screenTextSize(input: ScreenTextSizeInput): ScreenTextSize {
     const requested = input.requestedWorldPx;
     const textScale = clampUiScalePref(input.textScale ?? UI_SCALE_PREF_DEFAULT);
-    const minCssPx = input.minCssPx ?? BALANCE.chatBubbleMinTextCssPx;
+    const minCssPx = input.minCssPx ?? BALANCE.canvasTextMinCssPx;
     const css = positive(input.cssPxPerWorldPx) ? input.cssPxPerWorldPx : null;
 
     const device = positive(input.devicePxPerWorldPx) ? input.devicePxPerWorldPx : null;
@@ -130,6 +170,19 @@ export function screenTextSize(input: ScreenTextSizeInput): ScreenTextSize {
     const step = device === null ? null : RASTER_GRID_PX / device;
 
     let size = requested * textScale;
+    if (step !== null && textScale !== UI_SCALE_PREF_DEFAULT) {
+        // The preference also moves what the label DRAWS at preference 1 by
+        // at least one step, the way it points. Rounded to the nearest step
+        // alone, 12 world px at 1.5x on a 1280-wide desktop (zoom 3, 8 world
+        // px a step) came out at 16, exactly what 1x draws: the setting did
+        // nothing to a walk-up prompt.
+        const base = Math.max(1, Math.round(requested / step)) * step;
+        const wanted = base * textScale;
+        size =
+            textScale > UI_SCALE_PREF_DEFAULT
+                ? Math.max(size, Math.ceil(wanted / step - 1e-9) * step)
+                : Math.min(size, Math.max(1, Math.floor(wanted / step + 1e-9)) * step);
+    }
     let floored = false;
     if (css !== null) {
         const floorWorldPx = (minCssPx * textScale) / css;
@@ -203,4 +256,140 @@ export function bubbleShift(
     const whole = Math.sign(shift) * Math.ceil(Math.abs(shift) / step - 1e-9) * step;
     const limit = Math.floor(maxShift / step) * step;
     return Math.max(-limit, Math.min(limit, whole)) || 0;
+}
+
+/**
+ * The readable rule as a `WorldTextSizer`: the world-px size a label asked
+ * for `requestedWorldPx` must be rastered at under `zoom` on `game`'s canvas
+ * so its glyph box reaches the screen at `minCssPx` or more, times the
+ * player's text size. Exactly the bubble's sum (`screenTextSize`), so a
+ * prompt and the speech bubble beside it can never disagree about what
+ * "readable" means.
+ */
+export function readableWorldTextSize(
+    requestedWorldPx: number,
+    zoom: number,
+    renderScale: RenderScale,
+    game: unknown,
+    minCssPx: number = BALANCE.canvasTextMinCssPx,
+): number {
+    const css = cssPxPerGamePx(game);
+    return screenTextSize({
+        requestedWorldPx,
+        cssPxPerWorldPx: css === null ? null : zoom * css,
+        textScale: canvasTextScaleOf(game),
+        minCssPx,
+        devicePxPerWorldPx: zoom * renderScale.x,
+    }).sizeWorldPx;
+}
+
+/** `Phaser.Scenes.Events.PRE_RENDER`: a scene's systems emit it before each frame is drawn. */
+const SCENE_PRE_RENDER = 'prerender';
+
+interface ReadableSceneLike {
+    events?: {
+        on?(event: string, fn: () => void): unknown;
+        off?(event: string, fn: () => void): unknown;
+    };
+    cameras?: { main?: { zoom?: number } };
+}
+
+/** A label `makeWorldTextReadable` holds to the floor. */
+const readableLabels = new WeakSet<object>();
+
+/** Whether `object` is a world label held to the readable floor. */
+export function isReadableWorldText(object: unknown): boolean {
+    return !!object && typeof object === 'object' && readableLabels.has(object);
+}
+
+/**
+ * Hold an `addWorldText` label to the readable rule from now on: re-rastered
+ * (never stretched) whenever its scene's live camera zoom, the canvas's
+ * render scale, the canvas's CSS size or the player's text size moves. Its anchor
+ * stays where it was put, so a label with origin (0.5, 1) grows upward from
+ * the head it hangs over. Anything laid out AROUND it hears
+ * `WORLD_TEXT_RESIZED` on the label.
+ *
+ * For text a player READS — a walk-up prompt, a nameplate, the title's
+ * lines. Not for words painted into a piece of art at the art's own size (a
+ * shop's fascia, the stadium's marquee): those stay where the painter put
+ * them, and their meaning is said again by the prompt the player walks up to.
+ */
+export function makeWorldTextReadable(
+    label: Phaser.GameObjects.Text,
+    minCssPx: number = BALANCE.canvasTextMinCssPx,
+): Phaser.GameObjects.Text {
+    if (readableLabels.has(label)) return label;
+    readableLabels.add(label);
+    setWorldTextSizer(label, (requested, zoom, renderScale, game) =>
+        readableWorldTextSize(requested, zoom, renderScale, game, minCssPx),
+    );
+    // The canvas's CSS box (Phaser's `displayScale`) and the preference are
+    // not the render scale, so neither reaches the label through
+    // `RENDER_SCALE_CHANGED` on its own.
+    const game = worldTextGameOf(label) as ReadableGameLike | undefined;
+    if (!game || typeof label.once !== 'function') return label;
+    const refresh = (): void => refreshWorldText(label);
+    game.events?.on?.(CANVAS_TEXT_SCALE_CHANGED, refresh);
+    game.scale?.on?.('resize', refresh);
+    // …and the LIVE camera zoom, read before every frame is drawn (owner
+    // 2026-10-22: "readable at ANY zoom level"). The zoom a label was made
+    // at is only where it starts: the dungeon's wheel and pinch go down to
+    // `BALANCE.dungeonZoom.min`, a story camera moves over a town map, the
+    // stadium zooms while a button is held. Unchanged, this is one compare.
+    const scene = label.scene as unknown as ReadableSceneLike | undefined;
+    const followZoom = (): void => {
+        const zoom = scene?.cameras?.main?.zoom;
+        if (typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0) {
+            refreshWorldTextZoom(label, zoom, game);
+        }
+    };
+    scene?.events?.on?.(SCENE_PRE_RENDER, followZoom);
+    label.once('destroy', () => {
+        game.events?.off?.(CANVAS_TEXT_SCALE_CHANGED, refresh);
+        game.scale?.off?.('resize', refresh);
+        scene?.events?.off?.(SCENE_PRE_RENDER, followZoom);
+    });
+    return label;
+}
+
+/** `addWorldText`, held to the readable rule (`makeWorldTextReadable`). */
+export function addReadableWorldText(
+    scene: Phaser.Scene,
+    zoom: number,
+    x: number,
+    y: number,
+    text: string,
+    sizeWorldPx: number,
+    overrides: Phaser.Types.GameObjects.Text.TextStyle = {},
+): Phaser.GameObjects.Text {
+    return makeWorldTextReadable(addWorldText(scene, zoom, x, y, text, sizeWorldPx, overrides));
+}
+
+/**
+ * How much bigger than asked a world label draws now: its raster size over
+ * the size its scene asked for. 1 for a label no sizer raised (and for
+ * anything that is not a world label).
+ */
+export function readableGrowth(label: unknown): number {
+    const drawn = worldTextSizeOf(label);
+    const asked = requestedWorldTextSizeOf(label);
+    return drawn !== null && asked !== null && asked > 0 ? drawn / asked : 1;
+}
+
+/**
+ * The y of each line of a bottom-anchored stack of labels (origin y 1), the
+ * first at `firstY` and each next one `stepPx` lower at its authored size.
+ * A line the readable rule drew `growth` times bigger takes `stepPx × growth`
+ * — its own height and the gap above it grow together — so raised lines
+ * never overlap and an unraised stack is exactly where it was authored.
+ */
+export function stackedLineYs(firstY: number, stepPx: number, growths: readonly number[]): number[] {
+    const ys: number[] = [];
+    let y = firstY;
+    growths.forEach((growth, i) => {
+        if (i > 0) y += stepPx * Math.max(1, growth);
+        ys.push(y);
+    });
+    return ys;
 }

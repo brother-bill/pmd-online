@@ -42,6 +42,7 @@ import {
 } from '../../boot/boot-sequence';
 import type { BootProgress, BootStep } from '../../boot/boot-sequence';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
+import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
@@ -211,7 +212,7 @@ export class PreloaderScene extends Scene {
         // re-rasterised once the font is in. Spanish and Japanese lines use
         // glyphs the face lacks, which come from the fallback face as they
         // do in every dialog.
-        this.status = addWorldText(
+        this.status = addReadableWorldText(
             this,
             1,
             cx,
@@ -476,7 +477,7 @@ export class PreloaderScene extends Scene {
         // words wait a moment: where autoplay is allowed (desktop) playback
         // starts within a frame or two and the prompt is cleared before it
         // would ever have been seen, instead of flashing "press anything".
-        const prompt = addWorldText(this, 1, this.cameras.main.centerX, GATE_Y, this.gateText(), 48, {
+        const prompt = addReadableWorldText(this, 1, this.cameras.main.centerX, GATE_Y, this.gateText(), 48, {
             color: '#ffffff',
             align: 'center',
         })

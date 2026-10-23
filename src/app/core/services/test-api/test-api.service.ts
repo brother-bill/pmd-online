@@ -1561,6 +1561,51 @@ export class TestApiService {
             },
 
             /**
+             * Every world label the current scene holds, with the CSS px its
+             * glyph box reaches the screen at and whether it is held to the
+             * readable floor (owner 2026-10-22: prompts unreadable on a phone
+             * in the Guild Grounds). See `probeWorldTextSizes`; null before a
+             * scene exists.
+             */
+            worldTextSizes: async () => {
+                const scene = this.scenes.getCurrentScene() as unknown as Scene | null;
+                if (!scene?.game) return null;
+                const { probeWorldTextSizes } = await import(
+                    '../../../shared/lib/canvas-text/world-text-probe'
+                );
+                return probeWorldTextSizes(scene);
+            },
+
+            /**
+             * Draw one damage number over the dungeon leader through the
+             * scene's own `showDamageNumber` (the visual only: no HP moves, no
+             * event fires), so a probe has a readable dungeon label to
+             * measure at whatever zoom the camera is at. False off a floor.
+             */
+            popLeaderDamageNumber: (damage: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    showDamageNumber?: (entityId: string, damage: number) => void;
+                } | null;
+                if (scene?.scene?.key !== Scenes.Dungeon || typeof scene.showDamageNumber !== 'function') return false;
+                scene.showDamageNumber('player', damage);
+                return true;
+            },
+
+            /**
+             * Bring the "Press START" screen up over whatever scene is live —
+             * the suite boots with `?title=0`, past it — so a probe can
+             * measure its lines. Confirming it (Enter) goes on to the main
+             * menu as on a real load; poll `currentScene()` for 'TitleScene'.
+             */
+            showTitleScreen: () => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return false;
+                scene.scene.start(Scenes.Title, { fadeFrom: 'black' });
+                return true;
+            },
+
+            /**
              * Doc 47 P4-7: the NEXT frame's Phaser render-node tree, as
              * `renderNodes.debugToString()` prints it — which node ran under
              * which, one per line. For renderer work (R22 would have wanted

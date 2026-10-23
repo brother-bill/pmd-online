@@ -117,7 +117,7 @@ import {
  *
  * 8. *A minimum on-screen size.* `screen-text-size.ts` measures where the text
  *    lands (zoom × the canvas's CSS px per game px) and raises the world-px
- *    size until the glyph box is at least `BALANCE.chatBubbleMinTextCssPx`,
+ *    size until the glyph box is at least `BALANCE.canvasTextMinCssPx`,
  *    times the player's text-size preference. It is a bigger RASTER, not a
  *    stretched one, so (1)–(7) hold unchanged. Padding, tail and corners grow
  *    by the whole part of that factor (`unit`) — the silhouette is drawn on a

@@ -15,24 +15,22 @@ import { AssetService } from '../../services/asset.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { GAME_AUTHOR } from '../../../shared/config/credits.config';
 import { OneShot } from '../../boot/boot-sequence';
-import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
+import { WORLD_TEXT_RESIZED } from '../../../shared/lib/canvas-text/canvas-text';
+import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
+import {
+    BYLINE_Y,
+    FOOTER_Y,
+    GRAPHICS_HINT_Y,
+    PROMPT_Y,
+    TITLE_TEXT_PX,
+    TITLE_WRAP_FRACTION,
+    titleLineYs,
+} from './title-layout';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { fadeCameraOut } from '../base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
-
-/**
- * Design-space layout (the game renders 1920×1080 and FITs it). The film's
- * wordmark sits at the top centre of the picture (its "Online" baseline at
- * y 356, scripts/title-film town-r3/core.js `WM`), so the byline goes just
- * under it and the prompt low, between the Job Board and the footer.
- */
-const BYLINE_Y = 398;
-const PROMPT_Y = 760;
-/** The graphics acceleration hint: quiet, between the prompt and the legal line. */
-const GRAPHICS_HINT_Y = 972;
-const FOOTER_Y = 1020;
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -104,7 +102,7 @@ export class TitleScene extends BaseScene {
         // name is GAME_AUTHOR in every language; the full credits stay in
         // Settings → Credits (owner, 2026-10-13).
         const byline = this.trans.instant('title.byline', { author: GAME_AUTHOR });
-        addWorldText(this, 1, camera.centerX, BYLINE_Y, String(byline), 30, {
+        const bylineText = addReadableWorldText(this, 1, camera.centerX, BYLINE_Y, String(byline), TITLE_TEXT_PX.byline, {
             color: '#fff4dc',
             align: 'center',
             stroke: '#2a1a33',
@@ -114,7 +112,7 @@ export class TitleScene extends BaseScene {
         // White on a heavy dark outline, not white on the painting: the
         // stroke is what carries the contrast wherever the scrim above is
         // not enough on its own.
-        this.prompt = addWorldText(this, 1, camera.centerX, PROMPT_Y, this.promptText(), 56, {
+        this.prompt = addReadableWorldText(this, 1, camera.centerX, PROMPT_Y, this.promptText(), TITLE_TEXT_PX.prompt, {
             color: '#ffffff',
             align: 'center',
             stroke: '#1d1f3e',
@@ -127,25 +125,50 @@ export class TitleScene extends BaseScene {
         // in the game can switch it back on. Said here on every load, in the
         // footer's quiet register; the main menu says it once as a dialog
         // (GraphicsNoticeService) with the how-to.
-        addWorldText(
+        const hint = addReadableWorldText(
             this,
             1,
             camera.centerX,
             GRAPHICS_HINT_Y,
             String(this.trans.instant('title.graphics.hint')),
-            26,
+            TITLE_TEXT_PX.hint,
             { color: '#fff4dc', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
         ).setOrigin(0.5);
 
-        addWorldText(
+        const footer = addReadableWorldText(
             this,
             1,
             camera.centerX,
             FOOTER_Y,
             String(this.trans.instant('title.footer')),
-            24,
+            TITLE_TEXT_PX.footer,
             { color: '#d8d8e4', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
         ).setOrigin(0.5);
+
+        // Every line is held to the readable floor, so on a phone it draws
+        // bigger than authored: wrap it to the screen and keep it off its
+        // neighbours (`title-layout.ts`) whenever any of them is re-sized.
+        const prompt = this.prompt;
+        const layout = (): void => {
+            const wrap = camera.width * TITLE_WRAP_FRACTION;
+            for (const line of [bylineText, prompt, hint, footer]) {
+                if (line.active && line.scaleX > 0) line.setWordWrapWidth(wrap / line.scaleX, true);
+            }
+            const at = titleLineYs({
+                byline: bylineText.displayHeight,
+                prompt: prompt.displayHeight,
+                hint: hint.displayHeight,
+                footer: footer.displayHeight,
+            });
+            bylineText.setPosition(camera.centerX, at.byline);
+            prompt.setPosition(camera.centerX, at.prompt);
+            hint.setPosition(camera.centerX, at.hint).setVisible(at.hintShown);
+            footer.setPosition(camera.centerX, at.footer);
+        };
+        for (const line of [bylineText, prompt, hint, footer]) line.on(WORLD_TEXT_RESIZED, layout);
+        this.scale.on('resize', layout);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', layout));
+        layout();
 
         this.music.play(TITLE_BGM, { loop: true, fadeInMs: BALANCE.titleSequence.fadeMs });
 
