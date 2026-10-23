@@ -9,15 +9,19 @@ import {
 import { parseSquareV4Contract } from '../../scenes/hub-world/square-v4-contract';
 import type { SquareV4Contract } from '../../scenes/hub-world/square-v4-contract';
 import { SQUARE_V4_CONTRACT, SQUARE_V4_PREFIX } from '../../scenes/hub-world/square-v4-layout';
+import { parseSquareV5Contract } from '../../scenes/hub-world/square-v5-contract';
+import type { SquareV5Contract } from '../../scenes/hub-world/square-v5-contract';
+import { SQUARE_V5_CONTRACT, SQUARE_V5_PREFIX } from '../../scenes/hub-world/square-v5-layout';
 
 /** Which square the Developer row asks for. */
-export type SquarePreviewChoice = 'off' | 'v3' | 'v4';
-export const SQUARE_PREVIEW_CHOICES: readonly SquarePreviewChoice[] = ['off', 'v3', 'v4'];
+export type SquarePreviewChoice = 'off' | 'v3' | 'v4' | 'v5';
+export const SQUARE_PREVIEW_CHOICES: readonly SquarePreviewChoice[] = ['off', 'v3', 'v4', 'v5'];
+type Preview = Exclude<SquarePreviewChoice, 'off'>;
 
 /**
  * The row's stored choice. Still the key the v2 row wrote ("1" was "the
  * preview square", which is v3 today), so an admin who had it on keeps v3;
- * v4 stores "v4".
+ * v4 stores "v4", v5 "v5".
  */
 const STORAGE_KEY = 'pmd:square-v2';
 
@@ -27,6 +31,9 @@ const SQUARE_ART_BASE_PARAM = 'square-v3-base';
 /** `?square-v4-base=<url>`, persisted: a folder holding v4's export (`square-v4.json` and its files). */
 export const SQUARE_V4_BASE_KEY = 'pmd:square-v4-base';
 const SQUARE_V4_BASE_PARAM = 'square-v4-base';
+/** `?square-v5-base=<url>`, persisted: a folder holding v5's export (`square-v5.json` and its files). */
+export const SQUARE_V5_BASE_KEY = 'pmd:square-v5-base';
+const SQUARE_V5_BASE_PARAM = 'square-v5-base';
 
 /**
  * Whether a preview square is on the CDN, as far as this session knows.
@@ -64,10 +71,12 @@ export class SquarePaintingService {
     /** The previews' local bases, if given (see `artBase` / `v4Base`). */
     private readonly storedBase = readArtBase(locationSearch());
     private storedV4Base = readBaseParam(locationSearch(), SQUARE_V4_BASE_PARAM, SQUARE_V4_BASE_KEY);
-    private readonly _availability = signal<Record<'v3' | 'v4', SquarePaintingAvailability>>({ v3: 'unknown', v4: 'unknown' });
+    private storedV5Base = readBaseParam(locationSearch(), SQUARE_V5_BASE_PARAM, SQUARE_V5_BASE_KEY);
+    private readonly _availability = signal<Record<Preview, SquarePaintingAvailability>>(unknownAll());
     private probing?: Promise<void>;
     private testGate = false;
     private v4Answer?: Promise<SquareV4Contract | null>;
+    private v5Answer?: Promise<SquareV5Contract | null>;
 
     /** The stored choice, whether or not the gate is open. */
     readonly choice = this._choice.asReadonly();
@@ -87,7 +96,7 @@ export class SquarePaintingService {
     }
 
     /** Which preview the square should try on this entry, if any. */
-    wanted(): 'v3' | 'v4' | null {
+    wanted(): Preview | null {
         const choice = this._choice();
         if (!this.visible() || choice === 'off') return null;
         return this._availability()[choice] === 'missing' ? null : choice;
@@ -110,6 +119,11 @@ export class SquarePaintingService {
         return this.visible() ? this.storedV4Base : null;
     }
 
+    /** v5's local folder (`?square-v5-base=`), as v4's. */
+    v5Base(): string | null {
+        return this.visible() ? this.storedV5Base : null;
+    }
+
     /** A v3 preview file's URL: under the local base when there is one, else the CDN. */
     url(path: string): string {
         if (path.startsWith('data:')) return path;
@@ -122,10 +136,18 @@ export class SquarePaintingService {
      * folder when there is one, else the CDN prefix `feature/hub-world/square-v4/`.
      */
     v4Url(path: string): string {
+        return this.contractUrl(path, this.v4Base(), SQUARE_V4_PREFIX);
+    }
+
+    /** A v5 file's URL: the local folder, else the CDN prefix `feature/hub-world/square-v5/`. */
+    v5Url(path: string): string {
+        return this.contractUrl(path, this.v5Base(), SQUARE_V5_PREFIX);
+    }
+
+    private contractUrl(path: string, base: string | null, prefix: string): string {
         if (path.startsWith('data:')) return path;
         const relative = path.replace(/^\/+/, '');
-        const base = this.v4Base();
-        return base ? `${base}/${relative}` : this.assets.getAssetUrl(`${SQUARE_V4_PREFIX}/${relative}`);
+        return base ? `${base}/${relative}` : this.assets.getAssetUrl(`${prefix}/${relative}`);
     }
 
     /**
@@ -134,17 +156,29 @@ export class SquarePaintingService {
      * the console, since only an admin previewing it can get here.
      */
     v4Contract(): Promise<SquareV4Contract | null> {
-        this.v4Answer ??= this.fetchV4Contract();
+        this.v4Answer ??= this.fetchContract(this.v4Url(SQUARE_V4_CONTRACT), 'SquareV4', parseSquareV4Contract, () => (this.v4Answer = undefined));
         return this.v4Answer;
     }
 
-    private async fetchV4Contract(): Promise<SquareV4Contract | null> {
+    /** v5's contract, as v4's. */
+    v5Contract(): Promise<SquareV5Contract | null> {
+        this.v5Answer ??= this.fetchContract(this.v5Url(SQUARE_V5_CONTRACT), 'SquareV5', parseSquareV5Contract, () => (this.v5Answer = undefined));
+        return this.v5Answer;
+    }
+
+    private async fetchContract<T>(
+        url: string,
+        tag: string,
+        parse: (raw: unknown) => { contract: T | null; problems: readonly string[] },
+        forget: () => void,
+    ): Promise<T | null> {
+        const file = url.split('/').pop()?.split('?')[0] ?? url;
         let res: Response;
         try {
-            res = await fetch(this.v4Url(SQUARE_V4_CONTRACT));
+            res = await fetch(url);
         } catch {
             // No answer proves nothing: the next entry asks again.
-            this.v4Answer = undefined;
+            forget();
             return null;
         }
         if (!res.ok) return null;
@@ -152,11 +186,11 @@ export class SquarePaintingService {
         try {
             body = await res.json();
         } catch {
-            console.warn('[SquareV4] square-v4.json is not JSON');
+            console.warn(`[${tag}] ${file} is not JSON`);
             return null;
         }
-        const { contract, problems } = parseSquareV4Contract(body);
-        if (problems.length) console.warn(`[SquareV4] square-v4.json: ${problems.join('; ')}`);
+        const { contract, problems } = parse(body);
+        if (problems.length) console.warn(`[${tag}] ${file}: ${problems.join('; ')}`);
         return contract;
     }
 
@@ -191,10 +225,10 @@ export class SquarePaintingService {
         return this.probing;
     }
 
-    private async head(choice: 'v3' | 'v4'): Promise<void> {
+    private async head(choice: Preview): Promise<void> {
         const urls = choice === 'v3'
             ? [SQUARE_V3_PAINTING, SQUARE_V3_PAINTING_ABOVE].map(path => this.url(path))
-            : [this.v4Url(SQUARE_V4_CONTRACT)];
+            : choice === 'v4' ? [this.v4Url(SQUARE_V4_CONTRACT)] : [this.v5Url(SQUARE_V5_CONTRACT)];
         try {
             const answers = await Promise.all(urls.map(url => fetch(url, { method: 'HEAD' })));
             // A square entry may have answered while the probe was out.
@@ -207,28 +241,35 @@ export class SquarePaintingService {
 
     /**
      * `__pmdTestApi.useSquarePreview`: open the gate for this session, pick a
-     * preview and (for v4) its folder, without `?dev` or an admin. Debug
-     * hooks only, like `WorldConfigService.useTestRelay`; memory only.
+     * preview and (for v4 or v5) its folder, without `?dev` or an admin.
+     * Debug hooks only, like `WorldConfigService.useTestRelay`; memory only.
      */
-    useTestPreview(choice: SquarePreviewChoice, v4Base?: string): void {
+    useTestPreview(choice: SquarePreviewChoice, base?: string): void {
         if (!isDevMode() && !environment.debugHooks) {
             throw new Error('SquarePaintingService.useTestPreview: debug hooks only');
         }
         this.testGate = choice !== 'off';
         this._choice.set(choice);
-        if (v4Base !== undefined) this.storedV4Base = v4Base.replace(/\/+$/, '') || null;
+        const folder = base === undefined ? undefined : base.replace(/\/+$/, '') || null;
+        if (folder !== undefined && choice === 'v5') this.storedV5Base = folder;
+        else if (folder !== undefined) this.storedV4Base = folder;
         this.v4Answer = undefined;
-        this._availability.set({ v3: 'unknown', v4: 'unknown' });
+        this.v5Answer = undefined;
+        this._availability.set(unknownAll());
     }
 }
 
 function readStored(): SquarePreviewChoice {
     try {
         const stored = localStorage.getItem(STORAGE_KEY);
-        return stored === '1' ? 'v3' : stored === 'v4' ? 'v4' : 'off';
+        return stored === '1' ? 'v3' : stored === 'v4' || stored === 'v5' ? stored : 'off';
     } catch {
         return 'off';
     }
+}
+
+function unknownAll(): Record<Preview, SquarePaintingAvailability> {
+    return { v3: 'unknown', v4: 'unknown', v5: 'unknown' };
 }
 
 function locationSearch(): string {
@@ -271,4 +312,9 @@ export function readArtBase(search: string): string | null {
 /** `?square-v4-base=` (see `readBaseParam`). */
 export function readV4Base(search: string): string | null {
     return readBaseParam(search, SQUARE_V4_BASE_PARAM, SQUARE_V4_BASE_KEY);
+}
+
+/** `?square-v5-base=` (see `readBaseParam`). */
+export function readV5Base(search: string): string | null {
+    return readBaseParam(search, SQUARE_V5_BASE_PARAM, SQUARE_V5_BASE_KEY);
 }

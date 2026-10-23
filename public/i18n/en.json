@@ -5293,6 +5293,7 @@
                 "squareOff": "Current square",
                 "squareV3": "v3",
                 "squareV4": "v4 (lighting)",
+                "squareV5": "v5 (light map)",
                 "timeLabel": "Time of day",
                 "timeLive": "Live clock",
                 "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too."

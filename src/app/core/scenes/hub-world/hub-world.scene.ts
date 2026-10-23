@@ -9,7 +9,13 @@ import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../district/
 import type { DistrictDescriptor, DistrictExit } from '../district/district-descriptor';
 import type { DistrictMapData, MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
-import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, addPaintingFrame, sortMonByFeet } from '../district/district-plumbing';
+import {
+    DISTRICT_DEPTHS,
+    DISTRICT_LIGHTING_DEPTHS,
+    WALKER_FEET_DY,
+    addPaintingFrame,
+    sortMonByFeet,
+} from '../district/district-plumbing';
 import type { MountedAnimLayer } from '../district/district-anim-layer';
 import { mountPaintedWater } from '../district/district-painted-water';
 import { DARK_BOARD_FACE, HUB_DESCRIPTOR, SQUARE_ROADS } from './square-stations';
@@ -104,6 +110,14 @@ import type { SquareDecorReport } from './square-decor-layer';
 import type { SquareDecorManifest } from './square-decor';
 import { squareDecorFixture } from './square-decor-fixture';
 import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
+import { SQUARE_V5_CACHE_KEY, v5ObjectDepth, v5PlantDepth } from './square-v5-layout';
+import { SquareV5Night } from './square-v5-night';
+import { interactableKey } from '../district/district-interactables';
+import type { SquareV5NightReport } from './square-v5-night';
+import { PlantSwayLayer } from '../../../shared/lib/ambient/plant-sway-layer';
+import type { PlantSwayReport } from '../../../shared/lib/ambient/plant-sway-layer';
+import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
+import type { Rgb } from '../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import type { SquareSleeperReport } from './square-sleeper';
 import { LampLightLayer } from '../../../shared/lib/lighting/lamp-light-layer';
@@ -332,6 +346,14 @@ export class HubWorldScene extends DistrictScene {
     private ambientAnims?: AmbientAnimLayer;
     private sleeper?: SquareSleeper;
 
+    /** The townsfolk the story stands up this visit (`townsfolkReport`). */
+    private townsfolkExpected: string[] = [];
+
+    /** v5's objects, plants, windows and light map (owner 2026-10-23), this visit's. */
+    private v5Objects: Phaser.GameObjects.Image[] = [];
+    private plants?: PlantSwayLayer;
+    private v5Night?: SquareV5Night;
+
     // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
     /** Live state per road, keyed by `SquareRoad.name`. */
     private readonly roads = new Map<string, RoadState>();
@@ -373,11 +395,18 @@ export class HubWorldScene extends DistrictScene {
                 contract: () => this.squarePainting.v4Contract(),
                 url: path => this.squarePainting.v4Url(path),
             },
+            v5: {
+                contract: () => this.squarePainting.v5Contract(),
+                url: path => this.squarePainting.v5Url(path),
+            },
             load: async candidate => {
                 // v4 ships no Tiled file: its map is built from the contract
                 // and handed to the cache the loader would have filled.
                 if (candidate.v4) this.cacheV4Map(candidate);
                 await this.ensureDistrictAssets(candidate.descriptor);
+                // v5's buildings and trees are its objects: in before the
+                // fade, so the square never shows without its houses.
+                await this.loadV5Objects(candidate);
                 // An above layer is optional on v4 (its contract may name none).
                 return (
                     this.textures.exists(belowTextureKey(candidate.descriptor)) &&
@@ -404,6 +433,24 @@ export class HubWorldScene extends DistrictScene {
             format: Phaser.Tilemaps.Formats.TILED_JSON,
             data: v4TiledMap(v4.contract, layout.descriptor.image ?? ''),
         });
+    }
+
+    /** v5's object sheets, through the loader; one that fails is one fewer object. */
+    private async loadV5Objects(layout: SquareLayout): Promise<void> {
+        const v5 = layout.v5;
+        if (!v5) return;
+        const visit = new SceneLoadVisit(this);
+        try {
+            for (const object of v5.contract.objects) {
+                const key = `${SQUARE_V5_CACHE_KEY}:object:${object.id}`;
+                if (!this.textures.exists(key)) this.load.image(key, v5.url(object.sheet));
+            }
+            if (this.load.list.size > 0) await visit.start();
+        } catch (error) {
+            if (!(error instanceof SceneLoadCancelled)) throw error;
+        } finally {
+            visit.close();
+        }
     }
 
     private adoptLayout(layout: SquareLayout): void {
@@ -487,6 +534,7 @@ export class HubWorldScene extends DistrictScene {
         this.guildLight = undefined;
         this.hubVisitId++;
         this.townsfolkLooks.clear();
+        this.townsfolkExpected = [];
         this.river = undefined;
         this.decor?.destroy();
         this.decor = undefined;
@@ -496,6 +544,13 @@ export class HubWorldScene extends DistrictScene {
         this.ambientAnims = undefined;
         this.sleeper?.destroy();
         this.sleeper = undefined;
+        // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
+        for (const object of this.v5Objects ?? []) object.destroy();
+        this.v5Objects = [];
+        this.plants?.destroy();
+        this.plants = undefined;
+        this.v5Night?.destroy();
+        this.v5Night = undefined;
         this.roads.clear();
         // Last visit's daily visitor is still in the table (the instance is
         // reused across transitions) — drop it, or the square accumulates
@@ -683,6 +738,7 @@ export class HubWorldScene extends DistrictScene {
         void this.trackDebugLifecycle(this.createDecor(), false, 'decor');
         // …and v4's lamps, moving water and sleeper (owner 2026-10-22), on
         // the same terms: the base painting is the whole square without them.
+        this.createSquareV5Objects();
         void this.trackDebugLifecycle(this.createSquareV4Extras(), false, 'square v4');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
@@ -1165,7 +1221,10 @@ export class HubWorldScene extends DistrictScene {
         // What they say and how they look follow the story (square-pois.ts):
         // the same condition snapshot the ambient chatter is judged on.
         const conditions = await this.chatterService.conditions();
-        for (const row of this.layout.townsfolk(this.townsfolkRows)) {
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
+        const rows = this.layout.townsfolk(this.townsfolkRows);
+        this.townsfolkExpected = rows.filter(row => townsfolkPresent(row, conditions)).map(row => row.id);
+        for (const row of rows) {
             if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
             // Nobody to stand up until the story brings them.
             if (!townsfolkPresent(row, conditions)) continue;
@@ -1333,12 +1392,18 @@ export class HubWorldScene extends DistrictScene {
         const visitId = this.hubVisitId;
         const current = () => this.scene.isActive() && visitId === this.hubVisitId;
         const reducedMotion = () => this.effectiveReducedMotion();
+        const v5 = this.layout.v5;
         this.lampLights = new LampLightLayer(this, {
             lamps: v4.contract.lamps,
             depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: SQUARE_DECOR_DEPTHS.belowGlow },
             duskMix: () => this.outdoorLightingFrame().duskMix,
             reducedMotion,
+            // v5's light map lights the ground under a lamp (and whoever
+            // stands on it); only the lantern's own glow is drawn.
+            pool: !v5,
         });
+        if (v5) await this.createSquareV5Extras(current, reducedMotion);
+        if (!current()) return;
         const anims = await AmbientAnimLayer.mount(this, {
             anims: v4.contract.anims,
             depths: { ground: DISTRICT_DEPTHS.animLayer, above: DISTRICT_DEPTHS.above + 0.1 },
@@ -1363,6 +1428,8 @@ export class HubWorldScene extends DistrictScene {
             reducedMotion,
             zoom: () => this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
             translate: key => String(this.trans.instant(key)),
+            // Over v5's light map, with the world's other text: unlit.
+            ...(v5 ? { letterDepth: DISTRICT_DEPTHS.stationLabel - 1 } : {}),
         });
         if (!sleeper) return;
         if (!current()) {
@@ -1372,6 +1439,128 @@ export class HubWorldScene extends DistrictScene {
         this.sleeper = sleeper;
         if (this.cutsceneActive) sleeper.setVisible(false);
         this.addInteractable(sleeper.interactable());
+    }
+
+    // ─── v5's objects, plants, windows and light map (owner 2026-10-23) ───
+
+    /**
+     * v5's objects, each a sprite y-sorted by its foot row
+     * (`v5ObjectDepth`): the houses, the storage, the trees. Synchronous, at
+     * create: their sheets came in with the painting (`loadV5Objects`).
+     * Lit as surfaces, like the painting they were cut from, so their
+     * evening palette is the painting's.
+     */
+    private createSquareV5Objects(): void {
+        const v5 = this.layout.v5;
+        if (!v5) return;
+        for (const object of v5.contract.objects) {
+            const key = `${SQUARE_V5_CACHE_KEY}:object:${object.id}`;
+            if (!this.textures.exists(key)) continue;
+            const image = this.add
+                .image(Math.round(object.x), Math.round(object.y), key)
+                .setOrigin(0, 0)
+                .setDepth(v5ObjectDepth(object))
+                .setName(`object:${object.id}`);
+            this.registerLightingArt({ sprite: image, kind: 'surface' });
+            this.v5Objects.push(image);
+        }
+    }
+
+    /** The plants that sway one by one, and the night: windows and the light map. */
+    private async createSquareV5Extras(current: () => boolean, reducedMotion: () => boolean): Promise<void> {
+        const v5 = this.layout.v5;
+        if (!v5) return;
+        const sizes = new Map(
+            this.v5Objects.map(image => [image.name.replace(/^object:/, ''), { width: image.width, height: image.height }]),
+        );
+        const night = await SquareV5Night.mount(this, {
+            contract: v5.contract,
+            url: path => v5.url(path),
+            keyPrefix: SQUARE_V5_CACHE_KEY,
+            objectSizes: sizes,
+            lampLevels: () => this.lampLights?.levels() ?? [],
+            frame: () => this.outdoorLightingFrame(),
+            reducedMotion,
+            current,
+        });
+        if (!current()) {
+            night?.destroy();
+            return;
+        }
+        this.v5Night = night ?? undefined;
+        const plants = await PlantSwayLayer.mount(this, {
+            plants: v5.contract.plants,
+            url: path => v5.url(path),
+            keyPrefix: SQUARE_V5_CACHE_KEY,
+            // By the plant's base, as everything with feet sorts.
+            depthFor: plant => v5PlantDepth(plant),
+            reducedMotion,
+            bodies: () => this.rustleBodies(),
+            // Graded as actors, like the shipped square's flower beds.
+            registerLighting: sprite => void this.registerLightingArt({ sprite, kind: 'actor' }),
+            current,
+        });
+        if (!current()) {
+            plants?.destroy();
+            return;
+        }
+        this.plants = plants ?? undefined;
+    }
+
+    /** `__pmdTestApi.squareV5`: what v5 stood up this visit; null on any other square. */
+    squareV5Report(): {
+        layout: string;
+        objects: { id: string; x: number; y: number; width: number; height: number; depth: number }[];
+        night: SquareV5NightReport | null;
+        plants: PlantSwayReport | null;
+        townsfolk: { id: string; x: number; y: number; depth: number; shiny: boolean }[];
+        stations: { key: string; depth: number | null }[];
+        leader: { x: number; y: number; depth: number; light: Rgb | null } | null;
+        duskMix: number;
+        tint: number;
+    } | null {
+        const v5 = this.layout.v5;
+        if (!v5) return null;
+        const leader = this.player?.sprite;
+        const townsfolk = this.townsfolkReport().standing;
+        return {
+            layout: this.layout.id,
+            objects: this.v5Objects.map(image => ({
+                id: image.name.replace(/^object:/, ''), x: image.x, y: image.y, width: image.width, height: image.height, depth: image.depth,
+            })),
+            night: this.v5Night?.report() ?? null,
+            plants: this.plants?.report() ?? null,
+            townsfolk,
+            stations: this.stations.map(station => {
+                const npc = this.stationNpcs.get(station.key);
+                return { key: station.key, depth: npc?.sprite.depth ?? null };
+            }),
+            leader: leader
+                ? { x: leader.x, y: leader.y, depth: leader.depth, light: this.v5Night?.sample(leader.x, leader.y + WALKER_FEET_DY / 2) ?? null }
+                : null,
+            duskMix: this.outdoorLightingFrame().duskMix,
+            tint: this.outdoorLightingFrame().tint,
+        };
+    }
+
+    /**
+     * `__pmdTestApi.squareTownsfolk`, on any square: who the story stands up
+     * this visit (`expected`, by id) and who is standing (with where, their
+     * depth and their coat). Equal once every sprite has loaded.
+     */
+    townsfolkReport(): {
+        layout: string;
+        expected: string[];
+        standing: { id: string; x: number; y: number; depth: number; shiny: boolean }[];
+    } {
+        const standing = this.layout.townsfolk(this.townsfolkRows).flatMap(row => {
+            const look = this.townsfolkLooks.get(row.id);
+            const body = this.interactables.bodyOf(interactableKey('npc', HUB_DESCRIPTOR.key, row.id)) as
+                | { sprite?: { depth: number } }
+                | undefined;
+            return look ? [{ id: row.id, x: row.x, y: row.y, depth: body?.sprite?.depth ?? NaN, shiny: look.variant.shiny === true }] : [];
+        });
+        return { layout: this.layout.id, expected: [...this.townsfolkExpected], standing };
     }
 
     /** Everybody whose feet can rustle a bush: the leader and every ghost. */

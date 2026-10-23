@@ -1,0 +1,199 @@
+import Phaser from 'phaser';
+import { BALANCE } from '../../config/balance.config';
+import { lightFalloff, lightMapAt, lightMapIdle, lightMapKey, lightMapRedrawDue, lightMapStructure, quantiseLevel } from './light-map';
+import type { LightSource, Rgb } from './light-map';
+
+/** How the map is drawn on this renderer (`LightMapLayer.mode`). */
+export type LightMapMode = 'map' | 'flat' | 'off';
+
+export interface LightMapLayerOptions {
+    /** The world the map covers, in world px (the map's own size). */
+    readonly width: number;
+    readonly height: number;
+    /** Over everything lit, under the world's UI (signposts, prompts, names). */
+    readonly depth: number;
+}
+
+/** What a probe reads back (`__pmdTestApi.squareV5`). */
+export interface LightMapReport {
+    readonly mode: LightMapMode;
+    readonly visible: boolean;
+    readonly ambient: number;
+    readonly lit: number;
+    readonly redraws: number;
+    readonly width: number;
+    readonly height: number;
+}
+
+/**
+ * One light's stamp: its colour × banded falloff × strength, baked once per
+ * (radius, colour, strength, bands) and shared by every map in the game.
+ * The colour is IN the texels rather than a stamp tint, because the Canvas
+ * renderer cannot tint a stamp: baked, the map is the same on both.
+ * NEAREST, drawn 1:1 in world px: rings on the art's own pixel grid.
+ */
+export function lightStampTexture(
+    textures: Phaser.Textures.TextureManager,
+    radius: number,
+    colour: number,
+    strength: number,
+): string {
+    const r = Math.max(1, Math.round(radius));
+    const { bands } = BALANCE.lightMap;
+    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:${bands}:${BALANCE.lightMap.falloffPower}`;
+    if (textures.exists(key)) return key;
+    const size = r * 2;
+    const canvas = textures.createCanvas(key, size, size);
+    if (!canvas) return key;
+    const ctx = canvas.getContext();
+    const image = ctx.createImageData(size, size);
+    const [cr, cg, cb] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r, bands) * strength);
+            // Laid over the ambient by its alpha: dst = dst × (1 − a) + rgb × a.
+            image.data.set([cr, cg, cb, Math.round(k * 255)], (y * size + x) * 4);
+        }
+    }
+    ctx.putImageData(image, 0, 0);
+    canvas.refresh();
+    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    return key;
+}
+
+/**
+ * The light map, drawn (`light-map.ts` is the maths).
+ *
+ * A world-space `RenderTexture` the size of the map, MULTIPLY-blended over
+ * the world at `depth`: each redraw clears it to the ambient colour and lays
+ * each lit light's stamp over it at its level. It redraws only when the ambient or a
+ * light's quantised level changes, and hides by day with nothing lit.
+ *
+ * Why a render texture and not a camera filter: a camera filter is
+ * screen-space and WebGL-only, and it would light the world's UI with the
+ * world (a signpost, a name, a bubble), which this must not; the texture is
+ * one more object in the display list, so the depth says what it covers.
+ * Not Light2D either: that lights per pixel through a normal-map pipeline
+ * every sprite must opt into, with a smooth falloff that is exactly the
+ * airbrush the art avoids.
+ *
+ * Fallbacks, each clean: a renderer that cannot make the texture (`flat`)
+ * gets one MULTIPLY rectangle of the ambient — the night as the shipped town
+ * has it, the lamps' and windows' own glows still drawn, nothing lit around
+ * them; no `add` at all (a spec's fake scene) is `off`.
+ */
+export class LightMapLayer {
+    private rt?: Phaser.GameObjects.RenderTexture;
+    private flat?: Phaser.GameObjects.Rectangle;
+    private drawn: { key: string; structure: string; at: number } | null = null;
+    private ambient = 0xffffff;
+    private lights: readonly LightSource[] = [];
+    private redraws = 0;
+    private dead = false;
+    readonly mode: LightMapMode;
+
+    constructor(private readonly scene: Phaser.Scene, private readonly opts: LightMapLayerOptions) {
+        this.mode = this.build();
+        scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
+        scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy);
+    }
+
+    private build(): LightMapMode {
+        const { width, height, depth } = this.opts;
+        try {
+            const rt = this.scene.add?.renderTexture?.(0, 0, Math.ceil(width), Math.ceil(height));
+            if (rt) {
+                rt.setOrigin(0, 0).setDepth(depth).setName('light-map').setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+                rt.texture?.setFilter?.(Phaser.Textures.FilterMode.NEAREST);
+                this.rt = rt;
+                return 'map';
+            }
+        } catch {
+            this.rt?.destroy();
+            this.rt = undefined;
+        }
+        try {
+            const flat = this.scene.add?.rectangle?.(0, 0, width, height, 0xffffff, 1);
+            if (flat) {
+                flat.setOrigin(0, 0).setDepth(depth).setName('light-map:flat').setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+                this.flat = flat;
+                return 'flat';
+            }
+        } catch {
+            this.flat = undefined;
+        }
+        return 'off';
+    }
+
+    /** Draw this frame's map: `ambient` (0xrrggbb) and the lights as they are now, at scene time `now`. */
+    update(ambient: number, lights: readonly LightSource[], now = 0): void {
+        if (this.dead) return;
+        this.ambient = ambient & 0xffffff;
+        this.lights = lights;
+        const idle = lightMapIdle(this.ambient, lights);
+        if (this.flat) {
+            this.flat.setVisible(!idle).setFillStyle(this.ambient, 1);
+            return;
+        }
+        const rt = this.rt;
+        if (!rt) return;
+        rt.setVisible(!idle);
+        if (idle) return;
+        const next = { key: lightMapKey(this.ambient, lights), structure: lightMapStructure(this.ambient, lights) };
+        if (!lightMapRedrawDue(this.drawn, next, now)) return;
+        this.drawn = { ...next, at: now };
+        this.redraws++;
+        rt.clear();
+        rt.fill(this.ambient, 1);
+        for (const light of lights) {
+            const level = quantiseLevel(light.level);
+            if (!(level > 0) || !(light.radius > 0)) continue;
+            const stamp = lightStampTexture(this.scene.textures, light.radius, light.colour, light.strength);
+            rt.stamp(stamp, undefined, Math.round(light.x), Math.round(light.y), {
+                alpha: Math.min(1, level),
+                blendMode: Phaser.BlendModes.NORMAL,
+                originX: 0.5,
+                originY: 0.5,
+            });
+        }
+        rt.render();
+    }
+
+    /** What the map holds at world `x, y` now (the maths, not a GPU read). */
+    sample(x: number, y: number): Rgb {
+        if (this.mode === 'off' || lightMapIdle(this.ambient, this.lights)) return { r: 1, g: 1, b: 1 };
+        return this.mode === 'flat' ? lightMapAt(x, y, this.ambient, []) : lightMapAt(x, y, this.ambient, this.lights);
+    }
+
+    report(): LightMapReport {
+        return {
+            mode: this.mode,
+            visible: Boolean(this.rt?.visible ?? this.flat?.visible),
+            ambient: this.ambient,
+            lit: this.lights.filter(light => light.level > 0).length,
+            redraws: this.redraws,
+            width: this.opts.width,
+            height: this.opts.height,
+        };
+    }
+
+    /** Hide (a cutscene that wants the day art, a suspended scene). */
+    setVisible(visible: boolean): void {
+        if (!visible) {
+            this.rt?.setVisible(false);
+            this.flat?.setVisible(false);
+            this.drawn = null;
+        }
+    }
+
+    readonly destroy = (): void => {
+        if (this.dead) return;
+        this.dead = true;
+        this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
+        this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
+        this.rt?.destroy();
+        this.flat?.destroy();
+        this.rt = undefined;
+        this.flat = undefined;
+    };
+}

@@ -1,0 +1,184 @@
+import { BALANCE } from '../../config/balance.config';
+import { clamp01 } from '../util/clamp';
+import type { LightingFrame } from './lighting.types';
+
+/**
+ * A 2D light map: the night drawn as light, not as a tint per sprite (owner
+ * 2026-10-23, square v5: "the lighting should be post processing where it
+ * illuminates the surrounding area more realistically like my character
+ * getting lit up as I walk near the light").
+ *
+ * One texture the size of the map, in the map's own pixels, cleared to the
+ * AMBIENT colour (the town's tint for the hour, `LightingFrame.tint`) and then
+ * each light laid over it as a banded radial falloff of its colour: at the
+ * light the map IS the light's colour (warm, near full), at its radius it is
+ * the ambient, and between them it mixes (an alpha "over", not an add: an
+ * add of warm onto the night's blue reads white, where lamplight reads warm). The
+ * texture is drawn over the world with a MULTIPLY blend, under the world's UI
+ * (signposts, prompts, names, bubbles) and never over the HUD (which is DOM).
+ * So everything in the world — painting, buildings, plants, the player, the
+ * keepers, a teammate's ghost — is lit by whatever light is where it stands,
+ * and a walker under a lamp brightens because the map there is bright.
+ *
+ * Nothing darkens twice: the map is the ONLY night. `TownLighting` on a map
+ * that uses one (`LightingProfile.lightMap`) darkens nothing — no tint, no
+ * grade, no dusk bake of the painting — so lit ground shows the day art and
+ * unlit ground the ambient over it.
+ *
+ * This file is the Phaser-free half, so a spec pins the maths the GPU does:
+ * `lightMapAt` is exactly what one texel of the map holds. `light-map-layer.ts`
+ * draws it. Reusable by any outdoor map.
+ */
+
+/** One light this frame, in world px. */
+export interface LightSource {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly radius: number;
+    /** 0xrrggbb. */
+    readonly colour: number;
+    /** 0..~1.05: how lit it is now (its schedule's level, flicker included). */
+    readonly level: number;
+    /** How much of the light's colour replaces the ambient where its falloff is 1. */
+    readonly strength: number;
+}
+
+export interface Rgb {
+    readonly r: number;
+    readonly g: number;
+    readonly b: number;
+}
+
+export function rgbOf(colour: number): Rgb {
+    return { r: ((colour >> 16) & 255) / 255, g: ((colour >> 8) & 255) / 255, b: (colour & 255) / 255 };
+}
+
+export function colourOf(rgb: Rgb): number {
+    const byte = (v: number) => Math.round(clamp01(v) * 255);
+    return (byte(rgb.r) << 16) | (byte(rgb.g) << 8) | byte(rgb.b);
+}
+
+/**
+ * The map's ambient for a lighting frame: the town's own tint for the hour
+ * (white by day, the violet dusk, the blue night) times, by the dusk, the
+ * evening grade `TownLighting` gave every actor (`grade.actorTint`) and the
+ * violet multiply its dusk bake gave the painting (`grade.violetMultiply`):
+ * the shipped square's night, as one multiply over everything. (The bake's
+ * desaturation has no multiply; the violet, which pulls green down most, is
+ * what keeps unlit grass reading as night rather than dusk.)
+ */
+export function lightMapAmbient(frame: Pick<LightingFrame, 'tint' | 'duskMix'>): number {
+    const dusk = clamp01(Number.isFinite(frame.duskMix) ? frame.duskMix : 0);
+    const { actorTint, violetMultiply } = BALANCE.lighting.grade;
+    let out = 0;
+    for (const [channel, shift] of [16, 8, 0].entries()) {
+        const tint = ((frame.tint >> shift) & 255) / 255;
+        const actor = ((actorTint >> shift) & 255) / 255;
+        const grade = 1 + (actor * violetMultiply[channel] - 1) * dusk;
+        out |= Math.round(clamp01(tint * grade) * 255) << shift;
+    }
+    return out;
+}
+
+/**
+ * One light's falloff at `distance` px from it, 0..1, in `bands` flat steps:
+ * 1 at the centre, 0 at `radius`. Banded so the pool reads as a few hard
+ * rings on the art's pixel grid, never a blur.
+ */
+export function lightFalloff(distance: number, radius: number, bands = BALANCE.lightMap.bands): number {
+    if (!(radius > 0) || !(distance < radius)) return 0;
+    const smooth = (1 - Math.max(0, distance) / radius) ** BALANCE.lightMap.falloffPower;
+    const steps = Math.max(1, Math.round(bands));
+    return Math.ceil(smooth * steps) / steps;
+}
+
+/**
+ * One light's cover at a texel, 0..1: its falloff × strength (baked into the
+ * stamp's alpha) × its level (the stamp's own alpha), as the GPU multiplies
+ * them.
+ */
+export function lightCover(light: LightSource, distance: number): number {
+    if (!(light.level > 0)) return 0;
+    return clamp01(Math.min(1, lightFalloff(distance, light.radius) * light.strength) * Math.min(1, light.level));
+}
+
+/**
+ * What the light map holds at world `x, y`: the ambient, with each light in
+ * turn laid over it by its cover (`map = map × (1 − a) + colour × a`, the
+ * stamp's alpha blend), each channel held at 1 (a multiply can only take
+ * light away: the brightest the night gets is the day art). The falloff is
+ * taken at the texel's centre, as the texture is baked.
+ */
+export function lightMapAt(x: number, y: number, ambient: number, lights: readonly LightSource[]): Rgb {
+    let { r, g, b } = rgbOf(ambient);
+    const cx = Math.floor(x) + 0.5;
+    const cy = Math.floor(y) + 0.5;
+    for (const light of lights) {
+        const a = lightCover(light, Math.hypot(cx - light.x, cy - light.y));
+        if (a === 0) continue;
+        const c = rgbOf(light.colour);
+        r = r * (1 - a) + c.r * a;
+        g = g * (1 - a) + c.g * a;
+        b = b * (1 - a) + c.b * a;
+    }
+    return { r: clamp01(r), g: clamp01(g), b: clamp01(b) };
+}
+
+/** A light's level on the redraw grid (`BALANCE.lightMap.levelStep`). */
+export function quantiseLevel(level: number, step = BALANCE.lightMap.levelStep): number {
+    if (!(level > 0)) return 0;
+    return Math.round(level / step) * step;
+}
+
+/**
+ * Does the map need drawing at all? Not by day with nothing lit: a white
+ * multiply is the art itself, so the layer hides instead of costing a pass.
+ */
+export function lightMapIdle(ambient: number, lights: readonly Pick<LightSource, 'level'>[]): boolean {
+    return (ambient & 0xffffff) === 0xffffff && lights.every(light => !(light.level > 0));
+}
+
+/**
+ * The map's state as one string: ambient and every light's quantised level.
+ * Equal keys draw equal textures, so a steady night (reduced motion, or the
+ * windows' near-still breath) redraws nothing frame to frame.
+ */
+export function lightMapKey(ambient: number, lights: readonly Pick<LightSource, 'level'>[]): string {
+    let key = (ambient & 0xffffff).toString(16);
+    for (const light of lights) key += `,${quantiseLevel(light.level)}`;
+    return key;
+}
+
+/**
+ * Is a new map due? At once when the ambient or the set of lit lights
+ * changed (`structure`: a lamp coming on is never late); a level that only
+ * flickered waits out `minMs` since the last draw, so a flame does not buy a
+ * map-sized redraw every frame.
+ */
+export function lightMapRedrawDue(
+    last: { readonly key: string; readonly structure: string; readonly at: number } | null,
+    next: { readonly key: string; readonly structure: string },
+    now: number,
+    minMs = BALANCE.lightMap.flickerRedrawMs,
+): boolean {
+    if (!last || last.structure !== next.structure) return true;
+    if (last.key === next.key) return false;
+    return now - last.at >= minMs;
+}
+
+/** The map's ambient and which lights are lit, without their levels: what never waits. */
+export function lightMapStructure(ambient: number, lights: readonly Pick<LightSource, 'level'>[]): string {
+    let key = (ambient & 0xffffff).toString(16) + ':';
+    for (const light of lights) key += quantiseLevel(light.level) > 0 ? '1' : '0';
+    return key;
+}
+
+/**
+ * How bright a point ends up relative to the day art, as one number (the
+ * luma of `lightMapAt`): 1 is fully lit, the ambient's luma is unlit. What a
+ * probe reads to say "the leader is lit".
+ */
+export function lightLuma(rgb: Rgb): number {
+    return 0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b;
+}

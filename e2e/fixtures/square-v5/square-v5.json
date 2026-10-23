@@ -1,0 +1,261 @@
+{
+  "fixture": "pmd-online e2e: square-v5.spec.ts. Cut from the square-v5 export of 2026-10-23: its real stations, exits, the storage building and counter with their windows, three blooms and a bush, the storage colliders; a plaza lamp on a flat lawn.",
+  "size": [
+    944,
+    704
+  ],
+  "layers": {
+    "base": "base.png"
+  },
+  "lamps": [
+    {
+      "id": "plaza",
+      "x": 560,
+      "y": 330,
+      "light": [
+        569,
+        298
+      ],
+      "radius": 54,
+      "color": "#ffc070"
+    },
+    {
+      "id": "gate-n",
+      "x": 920,
+      "y": 286,
+      "light": [
+        929.5,
+        254
+      ],
+      "radius": 54,
+      "color": "#ffc070"
+    }
+  ],
+  "colliders": [
+    [
+      376,
+      384,
+      16,
+      8
+    ],
+    [
+      272,
+      440,
+      112,
+      24
+    ],
+    [
+      288,
+      464,
+      80,
+      8
+    ],
+    [
+      288,
+      472,
+      96,
+      8
+    ],
+    [
+      280,
+      480,
+      112,
+      16
+    ],
+    [
+      392,
+      512,
+      16,
+      16
+    ]
+  ],
+  "objects": [
+    {
+      "id": "storage-body",
+      "kind": "building",
+      "sheet": "objects/storage-body.png",
+      "x": 269,
+      "y": 368,
+      "footY": 474
+    },
+    {
+      "id": "storage-counter",
+      "kind": "counter",
+      "sheet": "objects/storage-counter.png",
+      "x": 291,
+      "y": 488,
+      "footY": 509
+    }
+  ],
+  "windows": [
+    {
+      "id": "storage-body-eyes",
+      "building": "storage-body",
+      "sheet": "windows/storage-body-eyes.png",
+      "x": 317,
+      "y": 390,
+      "color": "#f8b860",
+      "light": [
+        327.5,
+        399.3
+      ],
+      "radius": 41,
+      "footY": 474
+    },
+    {
+      "id": "storage-body-mouth",
+      "building": "storage-body",
+      "sheet": "windows/storage-body-mouth.png",
+      "x": 297,
+      "y": 448,
+      "color": "#f8b860",
+      "light": [
+        327.5,
+        462.9
+      ],
+      "radius": 82,
+      "footY": 474
+    }
+  ],
+  "plants": [
+    {
+      "id": "bloom-yellow-584-432-0",
+      "kind": "flower",
+      "sheet": "plants/bloom-yellow-584-432-0.png",
+      "x": 578,
+      "y": 411,
+      "pivot": [
+        5.0,
+        8
+      ],
+      "seed": 190723389,
+      "footY": 419
+    },
+    {
+      "id": "bloom-yellow-584-432-1",
+      "kind": "flower",
+      "sheet": "plants/bloom-yellow-584-432-1.png",
+      "x": 590,
+      "y": 411,
+      "pivot": [
+        8.0,
+        14
+      ],
+      "seed": 28359564,
+      "footY": 425
+    },
+    {
+      "id": "bloom-yellow-584-432-2",
+      "kind": "flower",
+      "sheet": "plants/bloom-yellow-584-432-2.png",
+      "x": 569,
+      "y": 416,
+      "pivot": [
+        6.8,
+        13
+      ],
+      "seed": 94139632,
+      "footY": 429
+    },
+    {
+      "id": "bush-472-136",
+      "kind": "bush",
+      "sheet": "plants/bush-472-136.png",
+      "x": 463,
+      "y": 112,
+      "pivot": [
+        9.0,
+        24
+      ],
+      "seed": 1864455383,
+      "footY": 136
+    }
+  ],
+  "stations": {
+    "gate": {
+      "x": 920,
+      "y": 316
+    },
+    "board": {
+      "x": 864,
+      "y": 298
+    },
+    "shop": {
+      "x": 283,
+      "y": 237
+    },
+    "tmshop": {
+      "x": 299,
+      "y": 237
+    },
+    "storage": {
+      "x": 328,
+      "y": 484
+    },
+    "bank": {
+      "x": 640,
+      "y": 262
+    },
+    "party": {
+      "x": 392,
+      "y": 266
+    },
+    "team": {
+      "x": 784,
+      "y": 262
+    },
+    "guild": {
+      "x": 476,
+      "y": 340
+    },
+    "appraisal": {
+      "x": 648,
+      "y": 499
+    },
+    "wareshop": {
+      "x": 856,
+      "y": 480
+    },
+    "plot": {
+      "x": 60,
+      "y": 312
+    },
+    "visitor": {
+      "x": 504,
+      "y": 268
+    }
+  },
+  "exits": {
+    "plot": [
+      0,
+      292,
+      12,
+      44
+    ],
+    "north": [
+      484,
+      0,
+      40,
+      16
+    ],
+    "south": [
+      484,
+      688,
+      40,
+      16
+    ],
+    "gate": [
+      908,
+      276,
+      36,
+      56
+    ]
+  },
+  "sleeper": {
+    "species": "0143",
+    "x": 428,
+    "y": 470,
+    "facing": "down",
+    "anim": "Sleep"
+  }
+}

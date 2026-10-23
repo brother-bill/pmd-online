@@ -900,7 +900,13 @@ export class AudioSettingsDialogComponent {
     protected readonly lighting = inject(TownLightingService);
 
     protected squareChoiceKey(choice: SquarePreviewChoice): string {
-        return choice === 'off' ? 'story.settings.dev.squareOff' : choice === 'v3' ? 'story.settings.dev.squareV3' : 'story.settings.dev.squareV4';
+        const keys: Record<SquarePreviewChoice, string> = {
+            off: 'story.settings.dev.squareOff',
+            v3: 'story.settings.dev.squareV3',
+            v4: 'story.settings.dev.squareV4',
+            v5: 'story.settings.dev.squareV5',
+        };
+        return keys[choice];
     }
 
     protected onSquarePreview(choice: SquarePreviewChoice): void {

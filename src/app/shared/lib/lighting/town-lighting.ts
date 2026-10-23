@@ -300,8 +300,14 @@ export class TownLighting implements LightingRenderer {
     update(frame: LightingFrame): void {
         if (this.dead) return;
         // A caller may supply frames directly; profile overrides still apply to that path.
-        this.frame = this.profile.alwaysDaytime ? lightingAtTime(this.now(), this.profile)
+        const timed = this.profile.alwaysDaytime ? lightingAtTime(this.now(), this.profile)
             : this.profile.reducedMotion ? { ...frame, lightModulation: 1 } : frame;
+        // A light map IS the night (its ambient is this frame's tint and
+        // grade, over everything): no tint, no grade, no dusk bake and no
+        // window glow here. Sun shadows still fade out with the evening.
+        this.frame = this.profile.lightMap
+            ? { ...timed, tint: 0xffffff, duskMix: 0, emissiveStrength: 0, nightStrength: Math.max(timed.nightStrength, timed.duskMix) }
+            : timed;
         if (this.sleeping) return;
         for (const state of this.targets) this.renderTarget(state);
         const emission = this.frame.emissiveStrength * this.frame.lightModulation;
@@ -318,7 +324,7 @@ export class TownLighting implements LightingRenderer {
     private renderTarget(state: TargetState): void {
         const { sprite } = state.target;
         if (state.dead || this.sleeping) return;
-        if (state.target.kind === 'surface' && !state.surfacePrepared && !this.profile.alwaysDaytime
+        if (state.target.kind === 'surface' && !state.surfacePrepared && !this.profile.alwaysDaytime && !this.profile.lightMap
             && sprite.texture === state.texture) this.prepareSurface(state);
         const frame = this.frame;
         const grade = mixTint(0xffffff, config.grade.actorTint, frame.duskMix);

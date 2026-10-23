@@ -1,6 +1,6 @@
 import { HUB_DESCRIPTOR } from './square-stations';
 import type { SquareRoad, SquareStationKey } from './square-stations';
-import type { SquarePoi, SquareTownsfolk } from './square-pois';
+import type { SquarePoi } from './square-pois';
 import type { HubAmbientProp } from './hub-ambient-props';
 import { anchoredPresence } from './square-presence';
 import type { PresenceAnchor, SquarePresenceMap } from './square-presence';
@@ -92,14 +92,6 @@ export function v4Pois(contract: SquareV4Contract, shipped: readonly SquarePoi[]
     return shipped.flatMap(poi => {
         const point = contract.stations[poi.id];
         return point ? [{ ...poi, ...point }] : [];
-    });
-}
-
-/** Townsfolk the contract places; a row it does not name stays home. */
-export function v4Townsfolk(contract: SquareV4Contract, rows: readonly SquareTownsfolk[]): readonly SquareTownsfolk[] {
-    return rows.flatMap(row => {
-        const point = contract.stations[row.id];
-        return point ? [{ ...row, x: point.x, y: point.y }] : [];
     });
 }
 

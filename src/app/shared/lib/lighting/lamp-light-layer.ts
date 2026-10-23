@@ -18,6 +18,11 @@ export interface LampLightLayerOptions {
     duskMix(): number;
     /** Read every frame: a Settings change applies at once. */
     reducedMotion(): boolean;
+    /**
+     * Draw the pool on the ground. False on a map whose light map lights the
+     * ground (and everyone on it) itself: only the lantern's glow is drawn.
+     */
+    readonly pool?: boolean;
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV4`). */
@@ -57,7 +62,7 @@ export function lampGlowTexture(textures: Phaser.Textures.TextureManager, rx: nu
 interface MountedLamp {
     readonly def: LampLightDef;
     readonly head: Phaser.GameObjects.Image;
-    readonly pool: Phaser.GameObjects.Image;
+    readonly pool?: Phaser.GameObjects.Image;
 }
 
 /**
@@ -91,7 +96,7 @@ export class LampLightLayer {
                     .setVisible(false);
             this.mounted.push({
                 def,
-                pool: glow(def.light.x, def.light.y + pool.offsetY, poolKey, opts.depths.pool),
+                ...(opts.pool === false ? {} : { pool: glow(def.light.x, def.light.y + pool.offsetY, poolKey, opts.depths.pool) }),
                 head: glow(def.light.x, def.light.y, headKey, opts.depths.head),
             });
         }
@@ -108,8 +113,13 @@ export class LampLightLayer {
         for (const [index, lamp] of this.mounted.entries()) {
             const level = this.states[index]?.level ?? 0;
             lamp.head.setAlpha(Math.min(1, head.alpha * level)).setVisible(level > 0);
-            lamp.pool.setAlpha(Math.min(1, pool.alpha * level)).setVisible(level > 0);
+            lamp.pool?.setAlpha(Math.min(1, pool.alpha * level)).setVisible(level > 0);
         }
+    }
+
+    /** Each lamp's level this frame, in the lamps' order (0 for one unlit). */
+    levels(): readonly number[] {
+        return this.mounted.map((_, index) => this.states[index]?.level ?? 0);
     }
 
     report(): LampLightReport {
@@ -119,7 +129,7 @@ export class LampLightLayer {
                 x: lamp.def.light.x,
                 y: lamp.def.light.y,
                 headAlpha: lamp.head.visible ? lamp.head.alpha : 0,
-                poolAlpha: lamp.pool.visible ? lamp.pool.alpha : 0,
+                poolAlpha: lamp.pool?.visible ? lamp.pool.alpha : 0,
             })),
         };
     }
@@ -132,7 +142,7 @@ export class LampLightLayer {
         this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
         for (const lamp of this.mounted) {
             lamp.head.destroy();
-            lamp.pool.destroy();
+            lamp.pool?.destroy();
         }
         this.mounted.length = 0;
     };

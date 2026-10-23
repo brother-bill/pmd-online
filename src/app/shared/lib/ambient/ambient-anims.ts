@@ -57,7 +57,7 @@ function whole(value: unknown, min: number): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= min;
 }
 
-function parseColour(value: unknown): number | null {
+export function parseColour(value: unknown): number | null {
     if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffff) return value;
     if (typeof value === 'string' && /^#?[0-9a-f]{6}$/i.test(value)) return parseInt(value.replace('#', ''), 16);
     return null;

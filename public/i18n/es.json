@@ -4408,6 +4408,7 @@
                 "squareOff": "Plaza actual",
                 "squareV3": "v3",
                 "squareV4": "v4 (iluminación)",
+                "squareV5": "v5 (mapa de luz)",
                 "timeLabel": "Hora del día",
                 "timeLive": "Reloj real",
                 "timeHint": "Fija la luz del pueblo a una hora (hora de Nueva York) solo en este dispositivo, para revisar el anochecer y la noche. Reloj real vuelve a seguir la hora real; recargar también."

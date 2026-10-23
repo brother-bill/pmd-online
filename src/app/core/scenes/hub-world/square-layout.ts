@@ -38,9 +38,10 @@ import {
     v4Roads,
     v4StageGate,
     v4Stations,
-    v4Townsfolk,
 } from './square-v4-layout';
 import type { SquareV4Contract } from './square-v4-contract';
+import { contractTownsfolk, v5Descriptor } from './square-v5-layout';
+import type { SquareV5Contract } from './square-v5-contract';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
@@ -67,7 +68,7 @@ import type { PaintedWaterSpec } from '../district/district-painted-water';
  * Phaser-free, like the tables it reads, so a spec imports it whole.
  */
 export interface SquareLayout {
-    readonly id: 'shipped' | 'v3' | 'v4';
+    readonly id: 'shipped' | 'v3' | 'v4' | 'v5';
     readonly descriptor: DistrictDescriptor;
     readonly stations: readonly DistrictStationDef<SquareStationKey>[];
     readonly roads: readonly SquareRoad[];
@@ -105,6 +106,11 @@ export interface SquareLayout {
      * lamps, ambient animations and sleeper from it. Absent on the others.
      */
     readonly v4?: { readonly contract: SquareV4Contract; url(path: string): string };
+    /**
+     * v5's contract (the same object as `v4.contract`, which v5 extends): the
+     * scene stands its objects, windows, plants and light map up from it.
+     */
+    readonly v5?: { readonly contract: SquareV5Contract; url(path: string): string };
 }
 
 /** The evening hill's first-pass point, near the spring's rise (A1-6). */
@@ -191,6 +197,16 @@ export const SQUARE_V3_LAYOUT: SquareLayout = v3Layout();
 export function squareV4Layout(contract: SquareV4Contract, url: (path: string) => string): SquareLayout {
     const roads = v4Roads(contract, SQUARE_ROADS);
     const descriptor = v4Descriptor(contract, roads, url);
+    const presence = v4Presence(
+        contract,
+        v4PresenceAnchors(contract, {
+            stations: SQUARE_STATIONS,
+            visitor: VISITOR_POINT,
+            roads: SQUARE_ROADS,
+            wireSize: SQUARE_WIRE_SIZE,
+        }),
+        SQUARE_WIRE_SIZE,
+    );
     return {
         id: 'v4',
         descriptor,
@@ -203,17 +219,10 @@ export function squareV4Layout(contract: SquareV4Contract, url: (path: string) =
         visitorPoint: contract.stations['visitor'],
         hillPoint: contract.stations['hill'] ?? descriptor.spawnDefault,
         roadRearmDistance: ROAD_REARM_DISTANCE,
-        townsfolk: rows => v4Townsfolk(contract, rows),
-        presence: v4Presence(
-            contract,
-            v4PresenceAnchors(contract, {
-                stations: SQUARE_STATIONS,
-                visitor: VISITOR_POINT,
-                roads: SQUARE_ROADS,
-                wireSize: SQUARE_WIRE_SIZE,
-            }),
-            SQUARE_WIRE_SIZE,
-        ),
+        // The shipped square's whole cast (owner 2026-10-23), the contract's
+        // spots where it names them (`contractTownsfolk`).
+        townsfolk: rows => contractTownsfolk(contract, rows, presence),
+        presence,
         gateTrigger: v4GateTrigger(contract),
         stageGate: v4StageGate(contract),
         boardPainted: true,
@@ -222,8 +231,25 @@ export function squareV4Layout(contract: SquareV4Contract, url: (path: string) =
     };
 }
 
+/**
+ * Square v5, from its contract (`square-v5-layout.ts`): v4's square on v5's
+ * points, with no above layer, the light map's lighting profile and v5's
+ * own extras (`v5`).
+ */
+export function squareV5Layout(contract: SquareV5Contract, url: (path: string) => string): SquareLayout {
+    const v4 = squareV4Layout(contract, url);
+    const descriptor = v5Descriptor(contract, v4.roads, url);
+    return {
+        ...v4,
+        id: 'v5',
+        descriptor,
+        hillPoint: contract.stations['hill'] ?? descriptor.spawnDefault,
+        v5: { contract, url },
+    };
+}
+
 /** Which preview square an admin asked for (`SquarePaintingService.wanted`). */
-export type SquarePreview = 'v3' | 'v4';
+export type SquarePreview = 'v3' | 'v4' | 'v5';
 
 /**
  * Which square this entry stands in.
@@ -242,6 +268,8 @@ export async function pickSquareLayout(opts: {
     art?: (path: string) => string;
     /** v4: its contract (null when it is not there) and its paths' resolver. */
     v4?: { contract(): Promise<SquareV4Contract | null>; url(path: string): string };
+    /** v5: the same, for v5's contract. */
+    v5?: { contract(): Promise<SquareV5Contract | null>; url(path: string): string };
     load(layout: SquareLayout): Promise<boolean>;
     markAvailability(available: boolean): void;
 }): Promise<SquareLayout> {
@@ -254,6 +282,13 @@ export async function pickSquareLayout(opts: {
             return SQUARE_LAYOUT;
         }
         candidate = squareV4Layout(contract, opts.v4.url);
+    } else if (opts.wanted === 'v5') {
+        const contract = opts.v5 ? await opts.v5.contract() : null;
+        if (!contract || !opts.v5) {
+            opts.markAvailability(false);
+            return SQUARE_LAYOUT;
+        }
+        candidate = squareV5Layout(contract, opts.v5.url);
     } else {
         candidate = opts.art ? withArtUrls(SQUARE_V3_LAYOUT, opts.art) : SQUARE_V3_LAYOUT;
     }

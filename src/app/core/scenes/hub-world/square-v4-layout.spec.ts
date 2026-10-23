@@ -68,9 +68,10 @@ describe('the square a contract builds', () => {
         expect(v4Spawn(contract(raw => (raw['spawn'] = [500, 320])))).toEqual({ x: 500, y: 320 });
     });
 
-    it('points of interest and townsfolk come only if the contract places them', () => {
+    it('points of interest come only if the contract places them; the whole cast always comes (owner 2026-10-23)', () => {
         expect(layout.pois).toEqual([]);
-        expect(layout.townsfolk(SQUARE_TOWNSFOLK)).toEqual([]);
+        // Every townsfolk row stands on v4 (square-roster.spec.ts pins where).
+        expect(layout.townsfolk(SQUARE_TOWNSFOLK).map(row => row.id)).toEqual(SQUARE_TOWNSFOLK.map(row => row.id));
         const [poi] = SQUARE_POIS;
         const placed = squareV4Layout(contract(raw => ((raw['stations'] as Record<string, unknown>)[poi.id] = { x: 100, y: 100 })), url);
         expect(placed.pois).toEqual([{ ...poi, x: 100, y: 100 }]);

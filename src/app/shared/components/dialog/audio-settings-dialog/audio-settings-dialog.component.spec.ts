@@ -217,18 +217,18 @@ describe('Settings square preview', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('for an admin under ?dev: three native radios in one named group, the current square checked', async () => {
+    it('for an admin under ?dev: four native radios in one named group, the current square checked', async () => {
         devSettingsOpen = true;
         await open(200);
         const group = document.querySelector<HTMLElement>('.square-options')!;
         expect(group.getAttribute('role')).toBe('radiogroup');
         expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(devStrings['squareLabel']);
         expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['squareHint']);
-        const radios = ['off', 'v3', 'v4'].map(choice => radio(choice)!);
-        expect(radios.map(r => r.type)).toEqual(['radio', 'radio', 'radio']);
+        const radios = ['off', 'v3', 'v4', 'v5'].map(choice => radio(choice)!);
+        expect(radios.map(r => r.type)).toEqual(['radio', 'radio', 'radio', 'radio']);
         expect(new Set(radios.map(r => r.name)).size).toBe(1);
-        expect(radios.map(r => r.labels?.[0].textContent?.trim())).toEqual([devStrings['squareOff'], devStrings['squareV3'], devStrings['squareV4']]);
-        expect(radios.map(r => r.checked)).toEqual([true, false, false]);
+        expect(radios.map(r => r.labels?.[0].textContent?.trim())).toEqual([devStrings['squareOff'], devStrings['squareV3'], devStrings['squareV4'], devStrings['squareV5']]);
+        expect(radios.map(r => r.checked)).toEqual([true, false, false, false]);
         // Nothing chosen yet: nothing to ask the CDN.
         expect(fetchMock).not.toHaveBeenCalled();
     });
