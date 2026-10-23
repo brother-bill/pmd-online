@@ -236,6 +236,24 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`RegistryService.useTestAttestationKey`, dev or `debugHooks` only),
     and a `page.route` stub of the attestation POST signing with the
     private half. Never a committed key, never `?debug`.
+  - **The WebRTC network matrix is `e2e/network/` (tag `@network`), not
+    the suite.** `pnpm run test:e2e:network` (config
+    `e2e/network.config.ts`). Each row builds a real topology from
+    unprivileged network namespaces (`network/topology.ts`: `unshare -rUn`,
+    veths, bridges, nftables NAT, `tc netem`), runs each browser inside its
+    own namespace, and puts a real STUN/TURN server (UDP and TCP,
+    `helpers/turn-server.ts`) on the topology's "internet". The app gets
+    those servers through `__pmdTestApi.useIceServers` with policy `all`,
+    so ICE picks the route itself. Each row asserts the selected pair
+    type and that the party works (seats sync). Rows: same LAN, cone NAT,
+    symmetric NAT, UDP blocked (TURN over TCP), 150 ms RTT, 2% and 10%
+    loss, and a link drop. A row the app cannot pass today carries
+    `knownGap` (`test.fail`); today that is `link-drop-cleanup`, because
+    Trystero never closes a connection it gave up on. It needs unprivileged
+    user namespaces and, for the degraded rows, `sch_netem`. Where either
+    is missing a row fails with the reason and never skips. The
+    nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
+    keeps the loopback relay.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
