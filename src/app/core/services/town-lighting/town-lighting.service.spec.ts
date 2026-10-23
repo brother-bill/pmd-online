@@ -107,6 +107,29 @@ describe('town lighting client clock', () => {
     });
 });
 
+describe('the Settings time-of-day slider (setDevHour, square v4 2026-10-22)', () => {
+    it('pins the same New York hour the console hook does, as a signal, and the live clock clears it', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-04T16:00:00Z'));
+        const service = TestBed.inject(TownLightingService);
+        const repaint = vi.fn();
+        service.subscribe(repaint);
+        expect(service.pinnedHour()).toBeUndefined();
+        service.setDevHour(22);
+        expect(service.pinnedHour()).toBe(22);
+        expect(civilHour(service.now())).toBe(22);
+        expect(repaint).toHaveBeenCalled();
+        // Out of range or not a number: ignored, the pin stands.
+        for (const junk of [-1, 24, NaN, Infinity]) service.setDevHour(junk);
+        expect(service.pinnedHour()).toBe(22);
+        host.__pmdLighting!.setHour(6.5);
+        expect(service.pinnedHour()).toBe(6.5);
+        service.setDevHour(undefined);
+        expect(service.pinnedHour()).toBeUndefined();
+        expect(service.now()).toEqual(new Date('2026-10-04T16:00:00Z'));
+    });
+});
+
 describe('Always daytime lighting preference', () => {
     it('repaints active outdoor controllers without a scene frame or reload', () => {
         vi.useFakeTimers();

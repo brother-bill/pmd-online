@@ -1,144 +1,233 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, isDevMode, signal } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { DebugToolsService } from '../debug-tools/debug-tools.service';
 import { AssetService } from '../asset.service';
 import {
     SQUARE_V3_PAINTING,
     SQUARE_V3_PAINTING_ABOVE,
 } from '../../../shared/config/square-painting.config';
+import { parseSquareV4Contract } from '../../scenes/hub-world/square-v4-contract';
+import type { SquareV4Contract } from '../../scenes/hub-world/square-v4-contract';
+import { SQUARE_V4_CONTRACT, SQUARE_V4_PREFIX } from '../../scenes/hub-world/square-v4-layout';
+
+/** Which square the Developer row asks for. */
+export type SquarePreviewChoice = 'off' | 'v3' | 'v4';
+export const SQUARE_PREVIEW_CHOICES: readonly SquarePreviewChoice[] = ['off', 'v3', 'v4'];
 
 /**
- * The toggle's stored choice. Still the key the v2 row wrote: it is the same
- * row and the same preference ("show me the preview square"), so an admin
- * who had v2 on now sees v3.
+ * The row's stored choice. Still the key the v2 row wrote ("1" was "the
+ * preview square", which is v3 today), so an admin who had it on keeps v3;
+ * v4 stores "v4".
  */
 const STORAGE_KEY = 'pmd:square-v2';
 
-/** `?square-v3-base=<url>`, persisted: where the preview's art comes from before it is on the CDN. */
+/** `?square-v3-base=<url>`, persisted: where the v3 preview's art comes from before it is on the CDN. */
 export const SQUARE_ART_BASE_KEY = 'pmd:square-v3-base';
 const SQUARE_ART_BASE_PARAM = 'square-v3-base';
+/** `?square-v4-base=<url>`, persisted: a folder holding v4's export (`square-v4.json` and its files). */
+export const SQUARE_V4_BASE_KEY = 'pmd:square-v4-base';
+const SQUARE_V4_BASE_PARAM = 'square-v4-base';
 
 /**
- * Whether the square-v3 pair is on the CDN, as far as this session knows.
+ * Whether a preview square is on the CDN, as far as this session knows.
  *
  * `unknown` until something asked: the Settings row's probe or a square
  * entry that tried to load it. `missing` sticks for the session, so a square
- * entry never asks for a 404 twice; a reload asks again, which is how a pair
+ * entry never asks for a 404 twice; a reload asks again, which is how art
  * the operator uploads mid-session gets picked up.
  */
 export type SquarePaintingAvailability = 'unknown' | 'available' | 'missing';
 
 /**
- * Settings → Developer → "Square v3 preview" (owner, 2026-10-20; v3 2026-10-21).
+ * Settings → Developer → "Square preview" (owner, 2026-10-20; v3 2026-10-21;
+ * v4 2026-10-22).
  *
- * The choice between the shipped square (`5327.png`, 944×704) and the v3
- * square (`square-v3.png`, 960×704, its own layout: `square-v3-layout.ts`).
- * Off by default, and the row exists only behind the developer-settings gate
- * (`DebugToolsService.canUseDevSettings`: `?dev` and an admin). A stored
- * "on" behind a closed gate is ignored rather than cleared, so an admin who
- * opens the game without `?dev` plays the square everybody plays, and gets
- * their preview back the next time they ask for it.
+ * The choice between the shipped square (`5327.png`), the v3 square
+ * (`square-v3-layout.ts`) and the v4 square, which is built from its art
+ * contract (`square-v4-layout.ts`). Off by default, and the row exists only
+ * behind the developer-settings gate (`DebugToolsService.canUseDevSettings`:
+ * `?dev` and an admin). A stored choice behind a closed gate is ignored
+ * rather than cleared, so an admin who opens the game without `?dev` plays
+ * the square everybody plays, and gets their preview back the next time they
+ * ask for it.
  *
- * Persisted per browser in localStorage, like `UiSettingsService`, under
- * its own key: this is not an interface setting and must never travel with
- * one. The square reads `wanted()` when it is entered, so a change applies
- * on the next entry (`HubWorldScene.resolveDescriptor`).
+ * Persisted per browser in localStorage under its own key: this is not an
+ * interface setting and must never travel with one. The square reads
+ * `wanted()` when it is entered, so a change applies on the next entry.
  */
 @Injectable({ providedIn: 'root' })
 export class SquarePaintingService {
     private readonly tools = inject(DebugToolsService);
     private readonly assets = inject(AssetService);
 
-    private readonly _enabled = signal(readStored());
-    /** The preview art's local base, if one was given (see `artBase`). */
+    private readonly _choice = signal<SquarePreviewChoice>(readStored());
+    /** The previews' local bases, if given (see `artBase` / `v4Base`). */
     private readonly storedBase = readArtBase(locationSearch());
-    private readonly _availability = signal<SquarePaintingAvailability>('unknown');
+    private storedV4Base = readBaseParam(locationSearch(), SQUARE_V4_BASE_PARAM, SQUARE_V4_BASE_KEY);
+    private readonly _availability = signal<Record<'v3' | 'v4', SquarePaintingAvailability>>({ v3: 'unknown', v4: 'unknown' });
     private probing?: Promise<void>;
+    private testGate = false;
+    private v4Answer?: Promise<SquareV4Contract | null>;
 
     /** The stored choice, whether or not the gate is open. */
-    readonly enabled = this._enabled.asReadonly();
-    readonly availability = this._availability.asReadonly();
-    /** The pair is known to be absent: the row shows as unavailable. */
-    readonly unavailable = computed(() => this._availability() === 'missing');
+    readonly choice = this._choice.asReadonly();
+    /** A preview is chosen (either one). */
+    readonly enabled = computed(() => this._choice() !== 'off');
+    /** The chosen preview's availability; `unknown` with nothing chosen. */
+    readonly availability = computed<SquarePaintingAvailability>(() => {
+        const choice = this._choice();
+        return choice === 'off' ? 'unknown' : this._availability()[choice];
+    });
+    /** The chosen preview is known to be absent: the row says so. */
+    readonly unavailable = computed(() => this.availability() === 'missing');
 
     /** Does the Settings row exist? `?dev` and an admin (or a dev build). */
     visible(): boolean {
-        return this.tools.canUseDevSettings();
+        return this.testGate || this.tools.canUseDevSettings();
     }
 
-    /** Should the square try the repaint on this entry? */
-    wanted(): boolean {
-        return this.visible() && this._enabled() && this._availability() !== 'missing';
+    /** Which preview the square should try on this entry, if any. */
+    wanted(): 'v3' | 'v4' | null {
+        const choice = this._choice();
+        if (!this.visible() || choice === 'off') return null;
+        return this._availability()[choice] === 'missing' ? null : choice;
     }
 
     /**
-     * Where the preview's art comes from when it is not the CDN: a local
-     * server (`pipeline/bin/serve-staging.sh`-style, CORS `*`) named by
-     * `?square-v3-base=http://localhost:8790`, remembered in this browser
-     * until `?square-v3-base=` clears it. Only behind the same gate as the
-     * row, so a stale base can never reach a player's square; and it moves
-     * ONLY the preview's own files (`url`), never the rest of the game's
-     * assets the way `?assets=` does.
+     * Where the v3 preview's art comes from when it is not the CDN: a local
+     * server (CORS `*`) named by `?square-v3-base=http://localhost:8790`,
+     * remembered in this browser until `?square-v3-base=` clears it. Only
+     * behind the same gate as the row, so a stale base can never reach a
+     * player's square; and it moves ONLY the preview's own files (`url`),
+     * never the rest of the game's assets the way `?assets=` does.
      */
     artBase(): string | null {
         return this.visible() ? this.storedBase : null;
     }
 
-    /** A preview file's URL: under the local base when there is one, else the CDN. */
+    /** v4's local folder (`?square-v4-base=`): the export dir itself, served with CORS. */
+    v4Base(): string | null {
+        return this.visible() ? this.storedV4Base : null;
+    }
+
+    /** A v3 preview file's URL: under the local base when there is one, else the CDN. */
     url(path: string): string {
         if (path.startsWith('data:')) return path;
         const base = this.artBase();
         return base ? `${base}/${path.replace(/^\/+/, '')}` : this.assets.getAssetUrl(path);
     }
 
-    setEnabled(value: boolean): void {
-        this._enabled.set(value);
+    /**
+     * A v4 file's URL, from its path relative to the contract: the local
+     * folder when there is one, else the CDN prefix `feature/hub-world/square-v4/`.
+     */
+    v4Url(path: string): string {
+        if (path.startsWith('data:')) return path;
+        const relative = path.replace(/^\/+/, '');
+        const base = this.v4Base();
+        return base ? `${base}/${relative}` : this.assets.getAssetUrl(`${SQUARE_V4_PREFIX}/${relative}`);
+    }
+
+    /**
+     * v4's contract, fetched and read once a session (a reload asks again).
+     * Null when it is not there, not JSON, or not a contract — reported on
+     * the console, since only an admin previewing it can get here.
+     */
+    v4Contract(): Promise<SquareV4Contract | null> {
+        this.v4Answer ??= this.fetchV4Contract();
+        return this.v4Answer;
+    }
+
+    private async fetchV4Contract(): Promise<SquareV4Contract | null> {
+        let res: Response;
         try {
-            if (value) localStorage.setItem(STORAGE_KEY, '1');
-            else localStorage.removeItem(STORAGE_KEY);
+            res = await fetch(this.v4Url(SQUARE_V4_CONTRACT));
+        } catch {
+            // No answer proves nothing: the next entry asks again.
+            this.v4Answer = undefined;
+            return null;
+        }
+        if (!res.ok) return null;
+        let body: unknown;
+        try {
+            body = await res.json();
+        } catch {
+            console.warn('[SquareV4] square-v4.json is not JSON');
+            return null;
+        }
+        const { contract, problems } = parseSquareV4Contract(body);
+        if (problems.length) console.warn(`[SquareV4] square-v4.json: ${problems.join('; ')}`);
+        return contract;
+    }
+
+    setChoice(choice: SquarePreviewChoice): void {
+        this._choice.set(choice);
+        try {
+            if (choice === 'off') localStorage.removeItem(STORAGE_KEY);
+            else localStorage.setItem(STORAGE_KEY, choice === 'v3' ? '1' : choice);
         } catch {
             /* storage full/blocked — the choice stays session-only */
         }
     }
 
-    /** What a square entry learned by loading the pair. */
+    /** What a square entry learned by loading the chosen preview. */
     markAvailability(available: boolean): void {
-        this._availability.set(available ? 'available' : 'missing');
+        const choice = this._choice();
+        if (choice === 'off') return;
+        this._availability.update(all => ({ ...all, [choice]: available ? 'available' : 'missing' }));
     }
 
     /**
-     * Ask the CDN whether both layers are there, once a session, so the row
-     * can say "unavailable" before anybody turns it on. A HEAD per layer: a
-     * 404 on either is `missing`. A request that never got an answer (offline,
-     * a CORS refusal of HEAD) proves nothing and leaves `unknown`, and the
-     * square's own load decides.
+     * Ask the CDN whether the chosen preview is there, once a session per
+     * preview, so the row can say "unavailable" before the square is entered.
+     * A HEAD per file (v3's two layers, v4's contract): a 404 on any is
+     * `missing`. A request that never got an answer (offline, a CORS refusal
+     * of HEAD) proves nothing and leaves `unknown`, and the square decides.
      */
     probe(): Promise<void> {
-        if (this._availability() !== 'unknown') return Promise.resolve();
-        this.probing ??= this.headBoth().finally(() => (this.probing = undefined));
+        const choice = this._choice();
+        if (choice === 'off' || this._availability()[choice] !== 'unknown') return Promise.resolve();
+        this.probing ??= this.head(choice).finally(() => (this.probing = undefined));
         return this.probing;
     }
 
-    private async headBoth(): Promise<void> {
+    private async head(choice: 'v3' | 'v4'): Promise<void> {
+        const urls = choice === 'v3'
+            ? [SQUARE_V3_PAINTING, SQUARE_V3_PAINTING_ABOVE].map(path => this.url(path))
+            : [this.v4Url(SQUARE_V4_CONTRACT)];
         try {
-            const answers = await Promise.all(
-                [SQUARE_V3_PAINTING, SQUARE_V3_PAINTING_ABOVE].map(path =>
-                    fetch(this.url(path), { method: 'HEAD' }),
-                ),
-            );
+            const answers = await Promise.all(urls.map(url => fetch(url, { method: 'HEAD' })));
             // A square entry may have answered while the probe was out.
-            if (this._availability() !== 'unknown') return;
-            this.markAvailability(answers.every(res => res.ok));
+            if (this._availability()[choice] !== 'unknown') return;
+            this._availability.update(all => ({ ...all, [choice]: answers.every(res => res.ok) ? 'available' : 'missing' }));
         } catch {
             /* no answer is not a 404 */
         }
     }
+
+    /**
+     * `__pmdTestApi.useSquarePreview`: open the gate for this session, pick a
+     * preview and (for v4) its folder, without `?dev` or an admin. Debug
+     * hooks only, like `WorldConfigService.useTestRelay`; memory only.
+     */
+    useTestPreview(choice: SquarePreviewChoice, v4Base?: string): void {
+        if (!isDevMode() && !environment.debugHooks) {
+            throw new Error('SquarePaintingService.useTestPreview: debug hooks only');
+        }
+        this.testGate = choice !== 'off';
+        this._choice.set(choice);
+        if (v4Base !== undefined) this.storedV4Base = v4Base.replace(/\/+$/, '') || null;
+        this.v4Answer = undefined;
+        this._availability.set({ v3: 'unknown', v4: 'unknown' });
+    }
 }
 
-function readStored(): boolean {
+function readStored(): SquarePreviewChoice {
     try {
-        return localStorage.getItem(STORAGE_KEY) === '1';
+        const stored = localStorage.getItem(STORAGE_KEY);
+        return stored === '1' ? 'v3' : stored === 'v4' ? 'v4' : 'off';
     } catch {
-        return false;
+        return 'off';
     }
 }
 
@@ -151,25 +240,35 @@ function locationSearch(): string {
 }
 
 /**
- * The local base from the URL (persisting it, or clearing it on an empty
+ * A local base from the URL (persisting it, or clearing it on an empty
  * value), else the stored one. Read once, when the service is made; whether
- * it is USED is `artBase()`'s gate, asked on every call.
+ * it is USED is the gate's call, asked on every use.
  */
-export function readArtBase(search: string): string | null {
+function readBaseParam(search: string, param: string, key: string): string | null {
     const params = new URLSearchParams(search);
     try {
-        if (params.has(SQUARE_ART_BASE_PARAM)) {
-            const value = (params.get(SQUARE_ART_BASE_PARAM) ?? '').trim().replace(/\/+$/, '');
+        if (params.has(param)) {
+            const value = (params.get(param) ?? '').trim().replace(/\/+$/, '');
             if (/^https?:\/\//i.test(value)) {
-                localStorage.setItem(SQUARE_ART_BASE_KEY, value);
+                localStorage.setItem(key, value);
                 return value;
             }
-            localStorage.removeItem(SQUARE_ART_BASE_KEY);
+            localStorage.removeItem(key);
             return null;
         }
-        const stored = localStorage.getItem(SQUARE_ART_BASE_KEY);
+        const stored = localStorage.getItem(key);
         return stored && /^https?:\/\//i.test(stored) ? stored : null;
     } catch {
         return null;
     }
+}
+
+/** `?square-v3-base=` (see `readBaseParam`). */
+export function readArtBase(search: string): string | null {
+    return readBaseParam(search, SQUARE_ART_BASE_PARAM, SQUARE_ART_BASE_KEY);
+}
+
+/** `?square-v4-base=` (see `readBaseParam`). */
+export function readV4Base(search: string): string | null {
+    return readBaseParam(search, SQUARE_V4_BASE_PARAM, SQUARE_V4_BASE_KEY);
 }

@@ -1353,6 +1353,10 @@
                     "1": "El agua clara corre bajo el puente camino del sur. En el lecho brillan guijarros lisos.",
                     "2": "Por un momento, el rumor del agua tapa el bullicio de la plaza."
                 }
+            },
+            "sleeper": {
+                "label": "{{name}} (dormido)",
+                "zzz": "zzZ…"
             }
         },
         "daily": {
@@ -4398,11 +4402,15 @@
             },
             "dev": {
                 "title": "Desarrollo",
-                "squareLabel": "Vista previa de la Plaza v3",
-                "squareHint": "Muestra la nueva Plaza Pokémon (v3): calles nuevas, las mismas tiendas y vecinos. Solo tú la ves; quienes estén en la plaza actual te siguen viendo en los mismos mostradores. Se aplica la próxima vez que entres en la plaza y este navegador lo recuerda.",
-                "squareMissing": "No disponible: la Plaza v3 aún no está en el servidor de recursos, así que se mantiene la plaza actual.",
-                "squareOn": "Sí",
-                "squareOff": "No"
+                "squareLabel": "Vista previa de la plaza",
+                "squareHint": "Muestra una nueva Plaza Pokémon: v3 (calles nuevas) o v4 (la prueba de iluminación: faroles que se encienden al anochecer, agua, flores y arbustos que se mueven). Las mismas tiendas y vecinos. Solo tú la ves; quienes estén en la plaza actual te siguen viendo en los mismos mostradores. Se aplica la próxima vez que entres en la plaza y este navegador lo recuerda.",
+                "squareMissing": "No disponible: esa plaza aún no está en el servidor de recursos, así que se mantiene la plaza actual.",
+                "squareOff": "Plaza actual",
+                "squareV3": "v3",
+                "squareV4": "v4 (iluminación)",
+                "timeLabel": "Hora del día",
+                "timeLive": "Reloj real",
+                "timeHint": "Fija la luz del pueblo a una hora (hora de Nueva York) solo en este dispositivo, para revisar el anochecer y la noche. Reloj real vuelve a seguir la hora real; recargar también."
             }
         },
         "issueReport": {

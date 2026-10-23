@@ -1,0 +1,224 @@
+import { HUB_DESCRIPTOR } from './square-stations';
+import type { SquareRoad, SquareStationKey } from './square-stations';
+import type { SquarePoi, SquareTownsfolk } from './square-pois';
+import type { HubAmbientProp } from './hub-ambient-props';
+import { anchoredPresence } from './square-presence';
+import type { PresenceAnchor, SquarePresenceMap } from './square-presence';
+import type { SquareV4Contract } from './square-v4-contract';
+import type { DistrictDescriptor } from '../district/district-descriptor';
+import type { MapPoint, MapRect, TiledMapJson } from '../district/district-map';
+import type { DistrictStationDef } from '../district/district-stations';
+
+/**
+ * Pokémon Square v4 (owner 2026-10-22): the square built from its art
+ * contract (`square-v4-contract.ts`) rather than from tables in the app.
+ *
+ * Everything that is WHERE comes from the contract: stations, exits, the
+ * gate's touch strip, colliders, lamps, ambient animations, the sleeper.
+ * Everything that is WHAT stays the shipped square's: station keepers and
+ * casts, road destinations, beats and lines, POI and townsfolk lines. The
+ * contract is fetched at entry, so the functions here take it as an
+ * argument; Phaser-free, so a spec builds a whole v4 square from a fixture.
+ */
+
+/** Where v4's files live on the CDN; the contract's paths are relative to it. */
+export const SQUARE_V4_PREFIX = 'feature/hub-world/square-v4';
+/** The contract itself, under the prefix. */
+export const SQUARE_V4_CONTRACT = 'square-v4.json';
+/** Loader prefix (see `SQUARE_V3_CACHE_KEY`): v4's art never stands in for 5327.png's. */
+export const SQUARE_V4_CACHE_KEY = `${HUB_DESCRIPTOR.key}-v4`;
+/** v4's map JSON is built from the contract and put in the tilemap cache under this. */
+export const SQUARE_V4_MAP_KEY = 'square-v4:contract-map';
+
+const centre = (rect: MapRect): MapPoint => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+
+/** Keepers standing on ground a player walks over, as on v3. */
+const V4_SWAPPABLE: ReadonlySet<SquareStationKey> = new Set(['guild']);
+
+/** The shipped stations, each stood where the contract says. */
+export function v4Stations(
+    contract: SquareV4Contract,
+    shipped: readonly DistrictStationDef<SquareStationKey>[],
+): DistrictStationDef<SquareStationKey>[] {
+    return shipped.map(station => {
+        const { swappable: _shipped, ...rest } = station;
+        const point = contract.stations[station.key];
+        return {
+            ...rest,
+            x: point.x,
+            y: point.y,
+            ...(V4_SWAPPABLE.has(station.key) ? { swappable: true } : {}),
+        };
+    });
+}
+
+/**
+ * Where coming back down a road lands: `inset` px inside the mouth, along the
+ * road's own direction (a mouth on the west edge lands east of it, …).
+ */
+export function v4ReturnSpawn(rect: MapRect, size: { width: number; height: number }, inset = 24): MapPoint {
+    const c = centre(rect);
+    if (rect.x <= 0) return { x: rect.x + rect.w + inset, y: c.y };
+    if (rect.x + rect.w >= size.width) return { x: rect.x - inset, y: c.y };
+    if (rect.y <= 0) return { x: c.x, y: rect.y + rect.h + inset };
+    return { x: c.x, y: rect.y - inset };
+}
+
+/**
+ * The shipped roads on v4's mouths. No signposts: the contract names no
+ * sign faces, and a sign's text floating over grass would be worse than none.
+ */
+export function v4Roads(contract: SquareV4Contract, shipped: readonly SquareRoad[]): SquareRoad[] {
+    return shipped.map(road => {
+        const rect = contract.exits[road.name as 'plot' | 'north' | 'south'];
+        if (!rect) throw new Error(`square v4: no exit for road ${road.name}`);
+        const { signpost: _sign, ...rest } = road;
+        return { ...rest, exit: { ...road.exit, rect }, returnSpawn: v4ReturnSpawn(rect, contract.size) };
+    });
+}
+
+/** The crossroads: the north/south mouths' x, the west road/gate's y. */
+export function v4Spawn(contract: SquareV4Contract): MapPoint {
+    if (contract.spawn) return contract.spawn;
+    const { north, south, plot, gate } = contract.exits;
+    return {
+        x: Math.round((centre(north).x + centre(south).x) / 2),
+        y: Math.round((centre(plot).y + centre(gate).y) / 2),
+    };
+}
+
+/** POIs the contract places; the rest are not on v4. */
+export function v4Pois(contract: SquareV4Contract, shipped: readonly SquarePoi[]): SquarePoi[] {
+    return shipped.flatMap(poi => {
+        const point = contract.stations[poi.id];
+        return point ? [{ ...poi, ...point }] : [];
+    });
+}
+
+/** Townsfolk the contract places; a row it does not name stays home. */
+export function v4Townsfolk(contract: SquareV4Contract, rows: readonly SquareTownsfolk[]): readonly SquareTownsfolk[] {
+    return rows.flatMap(row => {
+        const point = contract.stations[row.id];
+        return point ? [{ ...row, x: point.x, y: point.y }] : [];
+    });
+}
+
+/**
+ * The gate's touch strip on v4: the contract's `exits.gate`, starting no
+ * further west than the gate itself (`stations.gate`, the line of its
+ * posts). Owner 2026-10-22: the gate opened too early, a step before the
+ * posts; it should open as you pass between them. The r4 export's strip
+ * starts 12 px short of its posts (x 908 against 920), so this is the rule
+ * that keeps it right whatever a later export draws. Never narrower than
+ * `V4_GATE_MIN_W`, so a strip drawn entirely west of the posts still opens.
+ */
+export const V4_GATE_MIN_W = 8;
+export function v4GateTrigger(contract: SquareV4Contract): MapRect {
+    const strip = contract.exits.gate;
+    const right = strip.x + strip.w;
+    const x = Math.min(Math.max(strip.x, Math.round(contract.stations['gate'].x)), right - V4_GATE_MIN_W);
+    return { x, y: strip.y, w: right - x, h: strip.h };
+}
+
+/** The updraft that marks the gate, on v4's gate strip. */
+export function v4AmbientProps(contract: SquareV4Contract): HubAmbientProp[] {
+    const gate = centre(contract.exits.gate);
+    return [{ sheet: 'Updraft.None', x: Math.round(gate.x - 16), y: Math.round(gate.y), over: 'ground', alpha: 0.75, marks: 'gate' }];
+}
+
+/**
+ * The map JSON a district reads, built from the contract: v4 ships no Tiled
+ * file. One image layer (the base) and the colliders as the `obstacles`
+ * object layer, so `readDistrictMap` and the physics read v4 exactly as they
+ * read a converted map.
+ */
+export function v4TiledMap(contract: SquareV4Contract, baseUrl: string): TiledMapJson {
+    const tile = 16;
+    return {
+        width: Math.ceil(contract.size.width / tile),
+        height: Math.ceil(contract.size.height / tile),
+        tilewidth: tile,
+        tileheight: tile,
+        layers: [
+            { name: 'Below Player', type: 'imagelayer', image: baseUrl, x: 0, y: 0, visible: true, opacity: 1 },
+            {
+                name: 'obstacles',
+                type: 'objectgroup',
+                visible: true,
+                objects: contract.colliders.map((r, index) => ({
+                    id: index + 1, x: r.x, y: r.y, width: r.w, height: r.h, visible: true,
+                })),
+            },
+        ],
+        properties: [{ name: 'source', type: 'string', value: 'square-v4 contract' }],
+    } as TiledMapJson;
+}
+
+export function v4Descriptor(
+    contract: SquareV4Contract,
+    roads: readonly SquareRoad[],
+    url: (path: string) => string,
+): DistrictDescriptor {
+    return {
+        ...HUB_DESCRIPTOR,
+        cacheKey: SQUARE_V4_CACHE_KEY,
+        mapJson: SQUARE_V4_MAP_KEY,
+        image: url(contract.layers.base),
+        ...(contract.layers.above ? { imageAbove: url(contract.layers.above) } : { imageAbove: undefined }),
+        // The town's evening on the painting (its dusk bake and the actors'
+        // grade); the lamps add their own light over it.
+        lighting: {},
+        spawnDefault: v4Spawn(contract),
+        spawnFallbacks: Object.fromEntries(roads.map(road => [road.name, road.returnSpawn])),
+        exits: Object.fromEntries(roads.map(road => [road.name, road.exit])),
+    };
+}
+
+/**
+ * The presence field's anchors (`square-presence.ts`): every station, each
+ * road's mouth and landing, and the corners — v3's rule, on v4's points.
+ */
+export function v4PresenceAnchors(
+    contract: SquareV4Contract,
+    shipped: {
+        stations: readonly DistrictStationDef<SquareStationKey>[];
+        visitor: MapPoint;
+        roads: readonly SquareRoad[];
+        wireSize: { width: number; height: number };
+    },
+): PresenceAnchor[] {
+    const anchors: PresenceAnchor[] = [];
+    for (const station of shipped.stations) {
+        anchors.push({ name: station.key, wire: { x: station.x, y: station.y }, here: contract.stations[station.key] });
+    }
+    anchors.push({ name: 'visitor', wire: shipped.visitor, here: contract.stations['visitor'] });
+    for (const road of shipped.roads) {
+        const rect = contract.exits[road.name as 'plot' | 'north' | 'south'];
+        if (!rect) continue;
+        anchors.push({ name: `${road.name}-mouth`, wire: centre(road.exit.rect), here: centre(rect) });
+        anchors.push({ name: `${road.name}-landing`, wire: road.returnSpawn, here: v4ReturnSpawn(rect, contract.size) });
+    }
+    const { width: ww, height: wh } = shipped.wireSize;
+    const { width: hw, height: hh } = contract.size;
+    anchors.push(
+        { name: 'nw', wire: { x: 0, y: 0 }, here: { x: 0, y: 0 } },
+        { name: 'ne', wire: { x: ww, y: 0 }, here: { x: hw, y: 0 } },
+        { name: 'sw', wire: { x: 0, y: wh }, here: { x: 0, y: hh } },
+        { name: 'se', wire: { x: ww, y: wh }, here: { x: hw, y: hh } },
+    );
+    return anchors;
+}
+
+export function v4Presence(
+    contract: SquareV4Contract,
+    anchors: readonly PresenceAnchor[],
+    wireSize: { width: number; height: number },
+): SquarePresenceMap {
+    return anchoredPresence(anchors, { wire: wireSize, here: contract.size });
+}
+
+/** Where Team Alakazam appear in act 1: just inside the gate, on the road. */
+export function v4StageGate(contract: SquareV4Contract): MapPoint {
+    const gate = contract.stations['gate'];
+    return { x: Math.round(gate.x - 48), y: Math.max(16, Math.round(gate.y - 120)) };
+}

@@ -254,7 +254,7 @@ describe('pickSquareLayout — the fallback', () => {
     it('not wanted: the shipped square, and nothing is fetched', async () => {
         const load = vi.fn(async () => true);
         const markAvailability = vi.fn();
-        await expect(pickSquareLayout({ wanted: false, load, markAvailability })).resolves.toBe(SQUARE_LAYOUT);
+        await expect(pickSquareLayout({ wanted: null, load, markAvailability })).resolves.toBe(SQUARE_LAYOUT);
         expect(load).not.toHaveBeenCalled();
         expect(markAvailability).not.toHaveBeenCalled();
     });
@@ -262,14 +262,14 @@ describe('pickSquareLayout — the fallback', () => {
     it('wanted, and both layers arrived: v3', async () => {
         const load = vi.fn(async () => true);
         const markAvailability = vi.fn();
-        await expect(pickSquareLayout({ wanted: true, load, markAvailability })).resolves.toBe(V3);
+        await expect(pickSquareLayout({ wanted: 'v3', load, markAvailability })).resolves.toBe(V3);
         expect(load).toHaveBeenCalledWith(V3);
         expect(markAvailability).toHaveBeenCalledWith(true);
     });
 
     it('wanted, but the pair 404ed: the shipped square, and the row learns it is unavailable', async () => {
         const markAvailability = vi.fn();
-        const layout = await pickSquareLayout({ wanted: true, load: async () => false, markAvailability });
+        const layout = await pickSquareLayout({ wanted: 'v3', load: async () => false, markAvailability });
         expect(layout).toBe(SQUARE_LAYOUT);
         expect(markAvailability).toHaveBeenCalledWith(false);
     });
@@ -277,7 +277,7 @@ describe('pickSquareLayout — the fallback', () => {
     it('from a local base: the paintings and the river load from it, everything else is v3', async () => {
         const art = (path: string) => `http://localhost:8790/${path}`;
         const load = vi.fn(async () => true);
-        const layout = await pickSquareLayout({ wanted: true, art, load, markAvailability: vi.fn() });
+        const layout = await pickSquareLayout({ wanted: 'v3', art, load, markAvailability: vi.fn() });
         expect(layout.descriptor.image).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING}`);
         expect(layout.descriptor.imageAbove).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING_ABOVE}`);
         expect(layout.river.imageUrl).toBe(`http://localhost:8790/${SQUARE_V3_PAINTING}`);

@@ -17,6 +17,7 @@ import { ChatService } from '../../../../core/services/chat/chat.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
@@ -167,11 +168,12 @@ describe('Settings Always daytime', () => {
 });
 
 /**
- * Settings → Developer → "Square v3 preview" (owner, 2026-10-20): the
- * row exists for an admin under `?dev` only, and says so when the v3 square is
- * not on the CDN (`square-painting.service.spec.ts` holds the service).
+ * Settings → Developer → "Square preview" (owner, 2026-10-20; v4 and the
+ * time of day 2026-10-22): the row exists for an admin under `?dev` only,
+ * picks the current square, v3 or v4, and says so when the chosen one is not
+ * on the CDN (`square-painting.service.spec.ts` holds the service).
  */
-describe('Settings square v3 preview', () => {
+describe('Settings square preview', () => {
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
     let fetchMock: ReturnType<typeof vi.fn>;
@@ -183,18 +185,24 @@ describe('Settings square v3 preview', () => {
         configureSettings(vi.fn(), events);
         dialogs = TestBed.inject(DialogService);
         dialogs.open(AudioSettingsDialogComponent);
+        await settle();
+    }
+
+    async function settle(): Promise<void> {
         await TestBed.inject(ApplicationRef).whenStable();
-        // The probe's two HEADs, then the render that shows what they said.
+        // The probe's HEADs, then the render that shows what they said.
         for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
-    const toggle = () => document.querySelector<HTMLInputElement>('#square-v2-toggle');
+    const radio = (choice: string) => document.querySelector<HTMLInputElement>(`[data-testid="square-preview-${choice}"]`);
+    const hint = () => document.getElementById('square-v2-hint')?.textContent?.trim();
 
     afterEach(() => {
         devSettingsOpen = false;
         dialogs.closeAll();
         events.complete();
+        TestBed.inject(TownLightingService).setDevHour(undefined);
         TestBed.resetTestingModule();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         vi.restoreAllMocks();
@@ -203,35 +211,68 @@ describe('Settings square v3 preview', () => {
 
     it('is not there without the gate, and nothing is asked of the CDN', async () => {
         await open(200);
-        expect(toggle()).toBeNull();
+        expect(radio('off')).toBeNull();
+        expect(document.getElementById('dev-time-of-day')).toBeNull();
         expect(document.body.textContent).not.toContain(devStrings['title']);
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('for an admin under ?dev: a native, described checkbox, off by default, remembered when ticked', async () => {
+    it('for an admin under ?dev: three native radios in one named group, the current square checked', async () => {
         devSettingsOpen = true;
         await open(200);
-        const box = toggle()!;
-        expect(box.type).toBe('checkbox');
-        expect(box.labels?.[0].textContent?.trim()).toBe(devStrings['squareLabel']);
-        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
-            .toBe(devStrings['squareHint']);
-        expect(box.checked).toBe(false);
-        expect(box.disabled).toBe(false);
-        box.click();
-        expect(localStorage.getItem('pmd:square-v2')).toBe('1');
+        const group = document.querySelector<HTMLElement>('.square-options')!;
+        expect(group.getAttribute('role')).toBe('radiogroup');
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(devStrings['squareLabel']);
+        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['squareHint']);
+        const radios = ['off', 'v3', 'v4'].map(choice => radio(choice)!);
+        expect(radios.map(r => r.type)).toEqual(['radio', 'radio', 'radio']);
+        expect(new Set(radios.map(r => r.name)).size).toBe(1);
+        expect(radios.map(r => r.labels?.[0].textContent?.trim())).toEqual([devStrings['squareOff'], devStrings['squareV3'], devStrings['squareV4']]);
+        expect(radios.map(r => r.checked)).toEqual([true, false, false]);
+        // Nothing chosen yet: nothing to ask the CDN.
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('shows as unavailable when the v3 square is not on the CDN', async () => {
+    it('choosing v4 remembers it and asks the CDN for its contract', async () => {
+        devSettingsOpen = true;
+        await open(200);
+        radio('v4')!.click();
+        await settle();
+        expect(localStorage.getItem('pmd:square-v2')).toBe('v4');
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(String(fetchMock.mock.calls[0][0])).toContain('square-v4/square-v4.json');
+        radio('off')!.click();
+        expect(localStorage.getItem('pmd:square-v2')).toBeNull();
+    });
+
+    it('says so when the chosen square is not on the CDN', async () => {
         devSettingsOpen = true;
         localStorage.setItem('pmd:square-v2', '1');
         await open(404);
-        const box = toggle()!;
         expect(fetchMock).toHaveBeenCalledTimes(2);
-        expect(box.disabled).toBe(true);
-        expect(box.checked).toBe(false);
-        expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
-            .toBe(devStrings['squareMissing']);
+        expect(radio('v3')!.checked).toBe(true);
+        expect(hint()).toBe(devStrings['squareMissing']);
+    });
+
+    it('the time of day: a described slider that pins the town clock, and a button back to the live clock', async () => {
+        devSettingsOpen = true;
+        await open(200);
+        const lighting = TestBed.inject(TownLightingService);
+        const slider = document.querySelector<HTMLInputElement>('#dev-time-of-day')!;
+        const live = document.querySelector<HTMLButtonElement>('[data-testid="dev-time-live"]')!;
+        expect(slider.labels?.[0].textContent?.trim()).toBe(devStrings['timeLabel']);
+        expect(document.getElementById(slider.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['timeHint']);
+        expect(slider.getAttribute('aria-valuetext')).toBe(devStrings['timeLive']);
+        expect(live.disabled).toBe(true);
+        slider.value = '19.5';
+        slider.dispatchEvent(new Event('input'));
+        await settle();
+        expect(lighting.pinnedHour()).toBe(19.5);
+        expect(slider.getAttribute('aria-valuetext')).toBe('19:30');
+        expect(live.disabled).toBe(false);
+        live.click();
+        await settle();
+        expect(lighting.pinnedHour()).toBeUndefined();
     });
 });
 
