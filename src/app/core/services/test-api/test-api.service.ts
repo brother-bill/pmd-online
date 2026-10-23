@@ -94,7 +94,7 @@ import { CasinoDialogComponent } from '../../../shared/components/dialog/casino-
 import { FloorSyncService } from '../party/floor-sync.service';
 import { DungeonActionService } from '../dungeon-action/dungeon-action.service';
 import { ChatService } from '../chat/chat.service';
-import { PartySessionService } from '../party/party-session.service';
+import { PartySessionService, type TestIceServers } from '../party/party-session.service';
 import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
@@ -3500,6 +3500,19 @@ export class TestApiService {
              *   __pmdTestApi.useWorldRelay('ws://localhost:44647')
              */
             useWorldRelay: (url: string) => this.worldConfig.useTestRelay(url),
+
+            /**
+             * Open every party room after this with these ICE servers in
+             * place of the public STUN list and the account's TURN
+             * credentials (`PartySessionService.useTestIceServers`): the e2e
+             * suite's loopback TURN relay, relay-only
+             * (`e2e/helpers/turn-relay.ts`), or a network-matrix topology's
+             * servers. Refused unless dev or `environment.debugHooks`. Call
+             * it before the party is made.
+             *
+             *   __pmdTestApi.useIceServers({ iceServers: [{ urls: 'turn:127.0.0.1:40123?transport=udp', username, credential }], iceTransportPolicy: 'relay' })
+             */
+            useIceServers: (config: TestIceServers) => this.session.useTestIceServers(config),
 
             /**
              * Verify the Guild Register's attestations under an ephemeral

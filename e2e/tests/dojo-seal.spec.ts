@@ -1,8 +1,11 @@
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
-import { test as base, expect } from '../helpers/fixtures';
+import { expect } from '../helpers/fixtures';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
 import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import { registrySigner, type LeaderRow, type RegistrySigner } from '../helpers/registry-signer';
+import {
+    recordPeerConnections, selectedPairs, test, useTurnRelay, type SelectedPair, type TurnRelay,
+} from '../helpers/turn-relay';
 import EN from '../../public/i18n/en.json';
 
 /**
@@ -42,34 +45,17 @@ import EN from '../../public/i18n/en.json';
  * is one signed-out guest with no party. `test.slow()` because one test boots
  * both, pairs them over WebRTC and enters the arena on both.
  *
- * The two pages pair over LOOPBACK, 127.0.0.1 to 127.0.0.1, and nothing
- * else is needed (`LOOPBACK`). The e2e runner on brobot-mc1 is
- * walled off the home LAN: an nftables table rejects its user's traffic to
- * every private range (`deploy/runners/register-mc1-e2e-runner.sh` in the
- * superproject), so a host candidate on mc1's LAN address is unreachable
- * there even from the same machine (deploy run 39867864014 failed that
- * way). Chromium gathers a loopback candidate only when both
- * `--allow-loopback-in-peer-connection` is passed and the page may enumerate
- * its networks, which a granted microphone permission allows; without the
- * grant it offers the default route's address alone. The app never asks
- * for the microphone, so the grant changes nothing else. `selectedPairs`
- * logs the pair ICE chose on each page.
- *
- * Before that, the browser was launched with Chromium's mDNS host
- * candidates off (`MDNS_OFF`, kept). With them on, each host candidate is a `<uuid>.local` name the
- * other page must resolve over multicast DNS, and the e2e runner on
- * brobot-mc1 resolves none: on runs 39795879533 and 39845957888 every
- * offer and answer crossed, carrying one `.local` host and one srflx
- * candidate each, and ICE failed about 19s after the join, on every round
- * of offers (the WebKit rows of `docs/audit/1406-ios-party.md` §3.1 are the
- * same failure, measured). What was left to pair on was the srflx pair, the
- * runner's public address on both sides, which needs its router to hairpin,
- * or an IPv6 srflx candidate on both sides, which the public STUN servers
- * returned only now and then. That is the network around the runner, not the
- * seat seal this test is for; dropping every `.local` candidate in the page
- * reproduces the failure on any box, and with `MDNS_OFF` it pairs anyway.
- * Run it under `unshare -rn` (loopback and nothing else) to check the
- * runner's case: it must still pair.
+ * The two pages pair through a TURN relay on 127.0.0.1 that this worker
+ * runs (`helpers/turn-relay.ts`), relay candidates only, and the test
+ * asserts ICE selected a relay pair on both. Pairing over whatever the box
+ * offers failed on the brobot-mc1 runner three ways (mDNS `.local` names,
+ * then its LAN address, which the runner's nftables egress table rejects,
+ * then 127.0.0.1 host candidates; deploy runs 39845957888, 39867864014,
+ * 39875566606), and none of that is the seat seal this test is for. A relay
+ * on loopback is real WebRTC through a real TURN server with nothing the
+ * host's network can take away, so no browser flags and no permission
+ * grants. Run it under `unshare -rn` (loopback and nothing else): it must
+ * still pair.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -106,14 +92,6 @@ const A_SPEC: PlayerSpec = { user: 6201, teamName: 'Team Ember', starter: { natu
 const B_SPEC: PlayerSpec = { user: 6202, teamName: 'Team Sprout', starter: { nature: 'Docile', species: 'Bulbasaur' } };
 
 const VIEWPORT = { width: 1280, height: 720 } as const;
-/**
- * Raw host candidates instead of `.local` names (see the header). A launch
- * flag, not a context option, which is why this spec launches its own browser.
- */
-const MDNS_OFF = '--disable-features=WebRtcHideLocalIpsWithMdns';
-/** A 127.0.0.1 host candidate, gathered once the context grants the microphone (see the header). */
-const LOOPBACK = '--allow-loopback-in-peer-connection';
-
 /** How long two pages on one machine may take to pair, signalling included. */
 const LINK_BOUND_MS = 45_000;
 
@@ -135,28 +113,8 @@ const sparArena = (page: Page) =>
 const partyPeers = (page: Page) =>
     page.evaluate(() => (window as any).__pmdTestApi.partyPeers().length as number);
 
-/**
- * The candidate pair ICE selected on each of this page's peer connections,
- * as `type address -> type address`. A diagnostic for the log: which pair a
- * box selects depends on its interfaces, so the pairing itself is what the
- * test asserts.
- */
-const selectedPairs = (page: Page) =>
-    page.evaluate(async () => {
-        const out: string[] = [];
-        for (const pc of (window as any).__dojoSealConnections as RTCPeerConnection[]) {
-            if (pc.connectionState !== 'connected') continue;
-            const stats = [...(await pc.getStats()).values()] as any[];
-            const byId = new Map(stats.map(entry => [entry.id, entry]));
-            const transport = stats.find(entry => entry.type === 'transport' && entry.selectedCandidatePairId);
-            const pair = transport && byId.get(transport.selectedCandidatePairId);
-            if (!pair) continue;
-            const side = (id: string) =>
-                `${byId.get(id)?.candidateType} ${byId.get(id)?.address ?? '(address withheld)'}`;
-            out.push(`${side(pair.localCandidateId)} -> ${side(pair.remoteCandidateId)}`);
-        }
-        return out;
-    });
+const describePair = (pair: SelectedPair) =>
+    `${pair.local.type} ${pair.local.address} -> ${pair.remote.type} ${pair.remote.address}`;
 
 /**
  * A signed-in player standing in the square with the register's key, or null
@@ -169,19 +127,11 @@ async function bootPlayer(
     signer: RegistrySigner,
     signalling: LocalSignalling,
     filed: () => boolean,
+    relay: TurnRelay,
 ): Promise<Player | null> {
     const context = await browser.newContext({ viewport: { ...VIEWPORT } });
-    // Lets the page enumerate its networks, so `LOOPBACK` gathers 127.0.0.1.
-    await context.grantPermissions(['microphone']);
     // Every connection that sets a local description, for `selectedPairs`.
-    await context.addInitScript(() => {
-        const seen: RTCPeerConnection[] = ((window as any).__dojoSealConnections = []);
-        const setLocal = RTCPeerConnection.prototype.setLocalDescription;
-        RTCPeerConnection.prototype.setLocalDescription = function (this: RTCPeerConnection, ...args: unknown[]) {
-            if (!seen.includes(this)) seen.push(this);
-            return (setLocal as (...a: unknown[]) => Promise<void>).apply(this, args);
-        } as typeof setLocal;
-    });
+    await context.addInitScript(recordPeerConnections);
     await signalling.route(context);
     await context.addInitScript(tokens => {
         localStorage.setItem('pmd-auth-tokens', JSON.stringify(tokens));
@@ -204,6 +154,8 @@ async function bootPlayer(
         return null;
     }
     await playFromMenu(page, { starter: spec.starter });
+    // Before any party room exists: every room this page joins pairs through it.
+    await useTurnRelay(page, relay);
     // After Play, so the save already holds the leader the stub signs over.
     // One awaited call, not a poll: the hook waits for the session and for
     // hub entry's load itself, then asks once under the new key, and that
@@ -239,28 +191,16 @@ function lobby(dialog: Locator) {
     };
 }
 
-/** The suite's fixtures, plus this spec's own browser (`MDNS_OFF`, `LOOPBACK`, see the header). */
-const test = base.extend<{ pairingBrowser: Browser }>({
-    pairingBrowser: async ({ playwright, launchOptions }, use) => {
-        const browser = await playwright.chromium.launch({
-            ...launchOptions,
-            args: [...(launchOptions.args ?? []), MDNS_OFF, LOOPBACK],
-        });
-        await use(browser);
-        await browser.close();
-    },
-});
-
 test.describe.configure({ mode: 'serial' });
 
-test('an unfiled seat holds up Start; once filed, both seal and fight as declared', async ({ pairingBrowser: browser }) => {
+test('an unfiled seat holds up Start; once filed, both seal and fight as declared', async ({ browser, turnRelay }) => {
     test.slow(); // two cold boots, a WebRTC pairing and an arena entry on both, in one test
     const signer = await registrySigner();
     const signalling = localSignalling();
     let bFiled = false;
     const [a, b] = await Promise.all([
-        bootPlayer(browser, A_SPEC, signer, signalling, () => true),
-        bootPlayer(browser, B_SPEC, signer, signalling, () => bFiled),
+        bootPlayer(browser, A_SPEC, signer, signalling, () => true, turnRelay),
+        bootPlayer(browser, B_SPEC, signer, signalling, () => bFiled, turnRelay),
     ]);
     try {
         test.skip(!a || !b, 'game asset CDN unreachable here');
@@ -282,8 +222,14 @@ test('an unfiled seat holds up Start; once filed, both seal and fight as declare
         }
         for (const player of [a, b]) {
             const pairs = await selectedPairs(player.page);
-            console.log(`[dojo-seal] ${player.teamName} selected ICE pair: ${pairs.join('; ') || 'none read'}`);
-            test.info().annotations.push({ type: 'ice-pair', description: `${player.teamName}: ${pairs.join('; ')}` });
+            const described = pairs.map(describePair).join('; ');
+            console.log(`[dojo-seal] ${player.teamName} selected ICE pair: ${described || 'none read'}`);
+            test.info().annotations.push({ type: 'ice-pair', description: `${player.teamName}: ${described}` });
+            expect(pairs, `${player.teamName} has no selected candidate pair`).not.toHaveLength(0);
+            for (const pair of pairs) {
+                expect([pair.local.type, pair.remote.type], `${player.teamName} paired off the relay: ${describePair(pair)}`)
+                    .toEqual(['relay', 'relay']);
+            }
         }
 
         // ─── both seated; B's fighter is not on the register ───

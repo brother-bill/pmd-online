@@ -13,10 +13,9 @@ import { PARTY_SIGNALING_RELAYS } from '@pmd-app/shared/config/signaling.config'
  * no second config. The app opens the same six URLs a player's would; only
  * what answers them differs. Every other socket the page opens is untouched.
  * What pairs the pages afterwards is real WebRTC between two contexts of one
- * Chromium, host to host on this machine. That browser is launched with mDNS
- * host candidates off (`dojo-seal.spec.ts`'s `MDNS_OFF`): Chromium resolves
- * Chromium's `.local` names on some boxes (`docs/audit/1406-ios-party.md`
- * §1) and not on the e2e runner, where ICE then failed on every round.
+ * Chromium, through the worker's loopback TURN relay
+ * (`helpers/turn-relay.ts`), so the pair never depends on the host's
+ * network.
  *
  * It is NIP-01 reduced to what Trystero's Nostr strategy sends
  * (`@trystero-p2p/nostr`): `REQ <subId> <filter>` with `kinds` and `#x`,
