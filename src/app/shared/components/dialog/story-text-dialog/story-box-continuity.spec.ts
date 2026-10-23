@@ -9,6 +9,7 @@ import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
 import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { pickPortraitFace } from '../../../lib/dungeon/dungeon-player/portrait-face';
 import { StorySayService } from '../../../../core/services/dialog/story-say.service';
 
 /**
@@ -64,12 +65,14 @@ function fakePortraits() {
             }
         },
         service: {
-            peekTraitsForVariant: () => ({ variantId: '0000', variant }),
+            peekFace: (_id: string, _coat: unknown, emotion?: string) =>
+                pickPortraitFace({ id: '', default_variant: '0000', variants: { '0000': variant } }, undefined, emotion),
             isImageCached: (id: string, _v: PortraitVariant, trait: string) =>
                 cached.has(`${id}:${trait}`),
             buildImageUrl: (id: string, _v: PortraitVariant, trait: string) =>
                 `blob:${id}/${trait}`,
-            getTraitsForVariant: async () => ({ variantId: '0000', variant }),
+            getFace: async (_id: string, _coat: unknown, emotion?: string) =>
+                pickPortraitFace({ id: '', default_variant: '0000', variants: { '0000': variant } }, undefined, emotion),
             preloadTraits: (id: string, _v: PortraitVariant, traits: string[]) =>
                 new Promise<void>(resolve => {
                     const key = `${id}:${traits[0]}`;
@@ -98,10 +101,12 @@ function warmPortraits() {
         traits: ['Normal', 'Happy', 'Angry'],
     };
     return {
-        peekTraitsForVariant: () => ({ variantId: '0000', variant }),
+        peekFace: (_id: string, _coat: unknown, emotion?: string) =>
+                pickPortraitFace({ id: '', default_variant: '0000', variants: { '0000': variant } }, undefined, emotion),
         isImageCached: () => true,
         buildImageUrl: (id: string, _v: PortraitVariant, trait: string) => `blob:${id}/${trait}`,
-        getTraitsForVariant: async () => ({ variantId: '0000', variant }),
+        getFace: async (_id: string, _coat: unknown, emotion?: string) =>
+                pickPortraitFace({ id: '', default_variant: '0000', variants: { '0000': variant } }, undefined, emotion),
         preloadTraits: async () => undefined,
     };
 }

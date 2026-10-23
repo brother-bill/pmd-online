@@ -33,7 +33,7 @@ export { getPMDSpriteInfo, getPMDSpecies, rollGender } from './pmd-species-adapt
 
 // Portraits: the forme's SpriteCollab variant, by dex number
 export type { PortraitVariants } from './pmd-portrait';
-export { portraitVariantsFor } from './pmd-portrait';
+export { portraitShinyOf, portraitVariantsFor } from './pmd-portrait';
 
 // Mega evolution (held-stone mode switch)
 export type { MegaForme } from './pmd-mega';

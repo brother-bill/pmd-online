@@ -1077,6 +1077,8 @@ export class HubWorldScene extends DistrictScene {
             dexNo: day.visitor.dexNo,
             name: this.storyState.speciesName(day.visitor.species),
             emotion: 'Normal',
+            // A shiny visitor is drawn shiny; their face is the shiny one too.
+            ...(day.visitor.shiny ? { variant: { shiny: true } } : {}),
         };
         const lines: StoryLine[] = VISITOR_LINE_SUFFIXES.map(suffix => ({
             text: this.storyText(`${persona.keyBase}.${suffix}`),

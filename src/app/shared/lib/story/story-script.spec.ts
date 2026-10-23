@@ -60,6 +60,19 @@ describe('StoryScript (doc 14 §3 keyed say pipeline)', () => {
         });
     });
 
+    it('a shiny cast member speaks with the shiny face', () => {
+        const shiny: StoryScriptCast = {
+            hero: { ...cast.hero, shiny: true },
+            partner: { ...cast.partner, shiny: true },
+        };
+        const script = new StoryScript(translator({}), shiny);
+        expect(script.hero('story.x.1').speaker?.variant).toEqual({ shiny: true });
+        expect(script.partner('story.x.1', 'Happy').speaker).toEqual({
+            dexNo: 25, name: 'Pikachu', emotion: 'Happy', variant: { shiny: true },
+        });
+        expect(new StoryScript(translator({}), cast).hero('story.x.1').speaker).not.toHaveProperty('variant');
+    });
+
     it('choices pull option labels from the -opt sibling subtree (doc 14 §4)', () => {
         const script = new StoryScript(
             translator({

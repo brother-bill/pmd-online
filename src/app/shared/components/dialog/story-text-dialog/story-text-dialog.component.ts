@@ -18,8 +18,9 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { portraitCoatKey } from '../../../lib/dungeon/dungeon-player/portrait-face';
+import type { PortraitCoat } from '../../../lib/dungeon/dungeon-player/portrait-face';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import type { RankBadgeView } from '../../../config/rank.config';
@@ -35,6 +36,17 @@ export interface StorySpeaker {
     /** Portrait trait/emotion (Normal, Angry, Happy, ...). Missing traits fall back. */
     emotion?: string;
     name?: string;
+    /**
+     * The coat they are drawn in (shiny, a fixed manifest variant), so the
+     * face matches the body: a blue Psyduck speaks with the blue portrait.
+     * Omit for the base coat. See `pickPortraitFace`.
+     */
+    variant?: PortraitCoat;
+}
+
+/** Which face a speaker wears: a shiny after the plain coat is a new speaker. */
+function faceKey(speaker: StorySpeaker): string {
+    return `${speaker.dexNo}${portraitCoatKey(speaker.variant)}`;
 }
 
 /** One selectable option of an inline choice (doc 14 §4). */
@@ -110,14 +122,6 @@ export interface StoryTextData {
 export type StoryTextResult = Record<string, string>;
 
 /** Requested emotions that SpriteCollab portraits name differently. */
-const EMOTION_ALIASES: Record<string, string[]> = {
-    cheerful: ['Joyous', 'Happy', 'Inspired'],
-    happy: ['Happy', 'Joyous'],
-    angry: ['Angry', 'Determined', 'Shouting'],
-    sad: ['Sad', 'Crying', 'Worried'],
-    surprised: ['Surprised', 'Shouting'],
-};
-
 /**
  * PMD-style scripted dialogue box (doc 03 §1 boss interactions, reusable
  * for story quests). Blocks until the last line is advanced. Speaker
@@ -681,8 +685,8 @@ export class StoryTextDialogComponent {
     private readonly lines = signal<(string | StoryLine)[]>(this.data.lines);
     private readonly index = signal(0);
     protected readonly portraitUrl = signal<string | null>(null);
-    /** dexNo whose face is currently painted — "did the speaker change?". */
-    private shownDexNo: number | null = null;
+    /** Dex number + coat whose face is currently painted — "did the speaker change?". */
+    private shownFace: string | null = null;
 
     /** Choices made so far — becomes the dialog's close result. */
     private picks: StoryTextResult = {};
@@ -1187,14 +1191,15 @@ export class StoryTextDialogComponent {
         const speaker = this.speaker();
         if (!speaker) {
             this.portraitUrl.set(null);
-            this.shownDexNo = null;
+            this.shownFace = null;
             return;
         }
+        const face = faceKey(speaker);
         if (!this.applyPortraitSync(speaker)) {
-            if (speaker.dexNo !== this.shownDexNo) this.portraitUrl.set(null);
+            if (face !== this.shownFace) this.portraitUrl.set(null);
             void this.loadPortrait();
         }
-        this.shownDexNo = speaker.dexNo;
+        this.shownFace = face;
         // Prefetch the NEXT line's portrait while this one is on screen, so
         // the swap after it can take the synchronous path above. Fired from
         // here rather than from the async load, or a line that resolved
@@ -1206,11 +1211,10 @@ export class StoryTextDialogComponent {
     private applyPortraitSync(speaker: StorySpeaker): boolean {
         const id = String(speaker.dexNo).padStart(4, '0');
         try {
-            const memo = this.portraits.peekTraitsForVariant(id);
-            if (!memo?.variant) return false;
-            const trait = this.resolveTrait(speaker.emotion, memo.variant.traits);
-            if (!this.portraits.isImageCached(id, memo.variant, trait)) return false;
-            this.portraitUrl.set(this.portraits.buildImageUrl(id, memo.variant, trait));
+            const face = this.portraits.peekFace(id, speaker.variant, speaker.emotion);
+            if (!face) return false;
+            if (!this.portraits.isImageCached(id, face.variant, face.trait)) return false;
+            this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
             return true;
         } catch {
             // A loader that cannot answer synchronously is not an error here;
@@ -1228,16 +1232,15 @@ export class StoryTextDialogComponent {
         const shownIndex = this.index();
         const id = String(speaker.dexNo).padStart(4, '0');
         try {
-            const { variant } = await this.portraits.getTraitsForVariant(id);
-            if (!variant) {
+            const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
+            if (!face) {
                 if (this.index() === shownIndex) this.portraitUrl.set(null);
                 return;
             }
-            const trait = this.resolveTrait(speaker.emotion, variant.traits);
-            await this.portraits.preloadTraits(id, variant, [trait]);
+            await this.portraits.preloadTraits(id, face.variant, [face.trait]);
             // Ignore stale loads if the user already advanced past this line
             if (this.index() === shownIndex) {
-                this.portraitUrl.set(this.portraits.buildImageUrl(id, variant, trait));
+                this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
             }
         } catch {
             if (this.index() === shownIndex) this.portraitUrl.set(null);
@@ -1250,26 +1253,11 @@ export class StoryTextDialogComponent {
         if (!speaker) return;
         const id = String(speaker.dexNo).padStart(4, '0');
         try {
-            const { variant } = await this.portraits.getTraitsForVariant(id);
-            if (!variant) return;
-            const trait = this.resolveTrait(speaker.emotion, variant.traits);
-            await this.portraits.preloadTraits(id, variant, [trait]);
+            const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
+            if (!face) return;
+            await this.portraits.preloadTraits(id, face.variant, [face.trait]);
         } catch {
             // Best-effort prefetch only
         }
-    }
-
-    private resolveTrait(requested: string | undefined, traits: PortraitVariant['traits']): string {
-        if (traits.length === 0) return 'Normal';
-        const find = (name: string) => traits.find(t => t.toLowerCase() === name.toLowerCase());
-        if (requested) {
-            const exact = find(requested);
-            if (exact) return exact;
-            for (const alias of EMOTION_ALIASES[requested.toLowerCase()] ?? []) {
-                const hit = find(alias);
-                if (hit) return hit;
-            }
-        }
-        return find('Normal') ?? traits[0];
     }
 }

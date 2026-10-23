@@ -1579,7 +1579,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 const line = (key: string): StoryLine => ({
                     text: this.storyText(key),
                     ...(speaker ? { speaker: { dexNo: speaker.dexNo,
-                        name: this.storyState.speciesName(speaker.species), emotion: speaker.emotion ?? 'Normal' } } : {}),
+                        name: this.storyState.speciesName(speaker.species), emotion: speaker.emotion ?? 'Normal',
+                        ...(speaker.variant ? { variant: speaker.variant } : {}) } } : {}),
                 });
                 const choice = talk.choice;
                 if (choice && lineKey === choice.prompt) {
@@ -1604,6 +1605,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                                       dexNo: speaker.dexNo,
                                       name: this.storyState.speciesName(speaker.species),
                                       emotion: speaker.emotion ?? 'Normal',
+                                      ...(speaker.variant ? { variant: speaker.variant } : {}),
                                   },
                               }
                             : {}),
@@ -2272,6 +2274,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             species: leader.species,
             dexNo: leader.dexNo,
             name: this.storyState.speciesName(leader.species),
+            shiny: leader.shiny === true,
         };
         return new StoryScript(this.trans, { hero: stand, partner: stand });
     }

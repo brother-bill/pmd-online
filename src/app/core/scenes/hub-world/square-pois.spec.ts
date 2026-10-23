@@ -369,7 +369,7 @@ describe('square townsfolk and points of interest (#1887)', () => {
                 kind: 'talk',
                 lines: ['story.square.townsfolk.psyduck.3', 'story.square.townsfolk.psyduck.4'],
                 pick: 'daily',
-                speaker: { species: 'Psyduck', dexNo: 54 },
+                speaker: { species: 'Psyduck', dexNo: 54, variant: { shiny: true } },
             });
             // With no set named, the fallback: what plays when nothing is known.
             const fallback = townsfolkInteractable(GATED);
@@ -561,6 +561,19 @@ describe('cultivator Psyduck progression (#2010)', () => {
         const late = conditions({ beats: new Set(['act1.complete']) });
         expect(group().filter(row => townsfolkLook(row, townsfolkLineSet(row, late)).variant.shiny)
             .map(row => row.id)).toEqual(['cultivator-student-shiny']);
+    });
+    it('speaks with the face of the coat it is drawn in (owner, 2026-10-23: the blue Psyduck had the yellow face)', () => {
+        const late = conditions({ beats: new Set(['act1.complete']) });
+        const speaker = (id: string) => {
+            const row = group().find(candidate => candidate.id === id)!;
+            const response = townsfolkInteractable(row, townsfolkLineSet(row, late)).response;
+            return response.kind === 'talk' ? response.speaker : undefined;
+        };
+        expect(speaker('cultivator-student-shiny')).toEqual({
+            species: 'Psyduck', dexNo: 54, variant: { shiny: true, variantId: '0000/0001' },
+        });
+        // A plain coat names none, so its talk is the base face as before.
+        expect(speaker('cultivator-student-a')).toEqual({ species: 'Psyduck', dexNo: 54 });
     });
 });
 
