@@ -28,6 +28,14 @@ export interface BuildingShadow {
 }
 export interface LightingProfile {
     readonly alwaysDaytime?: boolean;
+    /**
+     * The map draws its night as a light map (`light-map.ts`), which owns the
+     * whole night: its ambient is the hour's tint and the actors' evening
+     * grade, over everything. The renderer then darkens nothing (no tint, no
+     * grade, no dusk bake, no window glow), so nothing darkens twice; it
+     * keeps only the sun's shadows by day.
+     */
+    readonly lightMap?: boolean;
     readonly reducedMotion?: boolean;
     readonly pools?: readonly GroundPool[];
     readonly buildingShadows?: readonly BuildingShadow[];

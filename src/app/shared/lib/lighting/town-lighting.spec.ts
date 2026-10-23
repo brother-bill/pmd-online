@@ -218,6 +218,26 @@ describe('scene-owned outdoor lighting', () => {
         expect(canvas.read).not.toHaveBeenCalled(); expect(sprite.alpha).toBe(1);
         expect(sprite.tintTopLeft).not.toBe(0xffffff); fallback.destroy();
     });
+    it('leaves the whole night to a light map: no dusk bake, no tint, no window glow (nothing darkens twice)', async () => {
+        const canvas = fakeCanvas(), { scene } = sceneFixture();
+        const surface = new LightingSpriteFixture(), actor = new LightingSpriteFixture();
+        const mapped = new TownLighting(scene, { lightMap: true });
+        mapped.register({ kind: 'surface', sprite: surface.asSprite() });
+        const registration = registerOutdoorPokemon(scene, actor.asSprite());
+        await settled();
+        mapped.update(lightingAtMinute(1380));
+        expect(canvas.read).not.toHaveBeenCalled();
+        expect(surface.tintTopLeft).toBe(0xffffff); expect(surface.alpha).toBe(1);
+        expect(actor.tintTopLeft).toBe(0xffffff);
+        registration.destroy(); mapped.destroy();
+        // The same night without a light map darkens the art itself.
+        const plain = new TownLighting(sceneFixture().scene);
+        const other = new LightingSpriteFixture();
+        plain.register({ kind: 'surface', sprite: other.asSprite() });
+        plain.update(lightingAtMinute(1380));
+        expect(other.tintTopLeft).not.toBe(0xffffff);
+        plain.destroy();
+    });
     it('retains tint-only lighting when canvas access fails' , async () => {
         vi.spyOn(document, 'createElement').mockImplementation(() => { throw new Error('allocation'); });
         const { scene, draws } = sceneFixture(), sprite = new LightingSpriteFixture();

@@ -1432,14 +1432,44 @@ export class TestApiService {
                 return scene.squareV4Report?.() ?? null;
             },
             /**
-             * Choose the preview square for this session without `?dev` or
-             * an admin ('off' | 'v3' | 'v4'), and for v4 the folder its
-             * export is read from (`?square-v4-base=`'s seam). Debug hooks
-             * only (`SquarePaintingService.useTestPreview`). Applies on the
-             * next square entry: follow it with `reenterScene()`.
+             * The square's townsfolk on any square: the ids the story stands
+             * up this visit (`expected`) and who is standing (`standing`,
+             * with their coat). Null outside the square.
              */
-            useSquarePreview: (choice: SquarePreviewChoice, v4Base?: string) =>
-                this.squarePainting.useTestPreview(choice, v4Base),
+            squareTownsfolk: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    townsfolkReport?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return scene.townsfolkReport?.() ?? null;
+            },
+            /**
+             * Square v5 (owner 2026-10-23): its objects (each one's depth),
+             * the night (the light map's mode, ambient and lit count, each
+             * window's level and depth, each lamp's level), the plants'
+             * offsets, the townsfolk standing (with the shiny Psyduck's
+             * coat), the keepers' depths and the leader's light where they
+             * stand. Null outside the square and on any square but v5.
+             */
+            squareV5: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    squareV5Report?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.HubWorld) return null;
+                return scene.squareV5Report?.() ?? null;
+            },
+            /**
+             * Choose the preview square for this session without `?dev` or
+             * an admin ('off' | 'v3' | 'v4' | 'v5'), and for v4 or v5 the
+             * folder its export is read from (`?square-v4-base=` /
+             * `?square-v5-base=`'s seam). Debug hooks only
+             * (`SquarePaintingService.useTestPreview`). Applies on the next
+             * square entry: follow it with `reenterScene()`.
+             */
+            useSquarePreview: (choice: SquarePreviewChoice, base?: string) =>
+                this.squarePainting.useTestPreview(choice, base),
 
             // ─── party chat (doc 23) ───
             /**

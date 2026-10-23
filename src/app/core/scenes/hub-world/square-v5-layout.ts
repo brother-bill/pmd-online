@@ -1,0 +1,168 @@
+import { HUB_DESCRIPTOR } from './square-stations';
+import type { SquareRoad } from './square-stations';
+import type { SquareTownsfolk } from './square-pois';
+import type { SquarePresenceMap } from './square-presence';
+import { rosterTownsfolk } from './square-roster';
+import type { RosterGround } from './square-roster';
+import type { SquareV4Contract } from './square-v4-contract';
+import { v4Descriptor } from './square-v4-layout';
+import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
+import type { DistrictDescriptor } from '../district/district-descriptor';
+import { DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
+import type { MapPoint } from '../district/district-map';
+import { BALANCE } from '../../../shared/config/balance.config';
+import type { LightSource } from '../../../shared/lib/lighting/light-map';
+
+/**
+ * Pokémon Square v5 (owner 2026-10-23): v4's square from its contract, with
+ * what the owner asked v5 to fix — depth, light, lit windows, plants, and
+ * the whole cast standing in it. v4's tables (`square-v4-layout.ts`) do the
+ * stations, roads, exits and presence on the contract's points unchanged;
+ * this file adds v5's own.
+ *
+ * Depth. v4 drew one flat "above" painting at `DISTRICT_DEPTHS.above`, over
+ * every walker, so Kangaskhan standing at the storage's mouth drew BEHIND the
+ * storage roof. v5 has no above layer: each object is a sprite at
+ * `districtPropDepth(footY)`, the rule every standing thing on the shipped
+ * square sorts by, so a walker whose feet are below an object's foot row
+ * draws in front of it and one above draws behind.
+ *
+ * Phaser-free: a spec builds a whole v5 square from a fixture.
+ */
+
+export const SQUARE_V5_PREFIX = 'feature/hub-world/square-v5';
+export const SQUARE_V5_CONTRACT = 'square-v5.json';
+/** Loader prefix: v5's art never stands in for v4's or 5327.png's. */
+export const SQUARE_V5_CACHE_KEY = `${HUB_DESCRIPTOR.key}-v5`;
+/** v5's contract-built map, in the tilemap cache under this. */
+export const SQUARE_V5_MAP_KEY = 'square-v5:contract-map';
+
+/**
+ * The light map's depth: over everything the world draws (every y-sorted
+ * thing tops out near `actor` + 0.5, and v4's tree crowns at `above`), under
+ * the world's UI (`stationLabel`: signposts; prompts and names above that).
+ */
+export const SQUARE_V5_LIGHT_MAP_DEPTH = (DISTRICT_DEPTHS.above + DISTRICT_DEPTHS.stationLabel) / 2;
+
+/** A hair over its building: a window draws on the facade it is cut from. */
+export const SQUARE_V5_WINDOW_LIFT = 0.0005;
+/** A plant on an object's row draws after it, and before a walker on it. */
+export const SQUARE_V5_PLANT_LIFT = 0.0001;
+
+export function v5Descriptor(
+    contract: SquareV5Contract,
+    roads: readonly SquareRoad[],
+    url: (path: string) => string,
+): DistrictDescriptor {
+    return {
+        ...v4Descriptor(contract, roads, url),
+        cacheKey: SQUARE_V5_CACHE_KEY,
+        mapJson: SQUARE_V5_MAP_KEY,
+        imageAbove: undefined,
+        // The town's colour grade stays (the painting's dusk palette, the
+        // actors' evening grade); its tint is the light map's ambient now.
+        lighting: { lightMap: true },
+    };
+}
+
+/** An object's depth: its foot row, as everything with feet sorts. */
+export function v5ObjectDepth(object: Pick<SquareV5Object, 'footY'>): number {
+    return districtPropDepth(object.footY);
+}
+
+/**
+ * The object a window is cut from: the one its `building` names, else the
+ * front-most (largest `footY`) object whose sheet holds the window's corner
+ * (`sizes` are the objects' sheet sizes once loaded; before that, the named
+ * one only).
+ */
+export function v5WindowOwner(
+    window: Pick<SquareV5Window, 'building' | 'x' | 'y'>,
+    objects: readonly SquareV5Object[],
+    sizes: ReadonlyMap<string, { width: number; height: number }> = new Map(),
+): SquareV5Object | null {
+    const named = objects.find(object => object.id === window.building);
+    if (named) return named;
+    let best: SquareV5Object | null = null;
+    for (const object of objects) {
+        const size = sizes.get(object.id);
+        if (!size) continue;
+        const holds = window.x >= object.x && window.y >= object.y && window.x < object.x + size.width && window.y < object.y + size.height;
+        if (holds && (!best || object.footY > best.footY)) best = object;
+    }
+    return best;
+}
+
+/**
+ * A window's depth: on its own `footY` when the art gives one (its
+ * building's row), else its building's; either way lifted a hair over the
+ * facade it is cut from. Alone, its light's row.
+ */
+export function v5WindowDepth(window: SquareV5Window, owner: SquareV5Object | null): number {
+    if (window.footY !== undefined) return districtPropDepth(window.footY) + SQUARE_V5_WINDOW_LIFT;
+    return owner ? v5ObjectDepth(owner) + SQUARE_V5_WINDOW_LIFT : districtPropDepth(window.light.y);
+}
+
+/**
+ * A plant's depth: its `footY` (else its base's row, `y + pivot.y`), a hair
+ * after an object on the same row (the art's tie rule: objects first), and
+ * still under a walker standing on that row.
+ */
+export function v5PlantDepth(plant: Pick<SquareV5Plant, 'y' | 'pivot' | 'footY'>): number {
+    return districtPropDepth(plant.footY ?? plant.y + plant.pivot.y) + SQUARE_V5_PLANT_LIFT;
+}
+
+/** The ground the cast may stand on: v4's or v5's contract alike. */
+export function contractRosterGround(contract: SquareV4Contract): RosterGround {
+    return {
+        size: contract.size,
+        colliders: contract.colliders,
+        stations: Object.values(contract.stations),
+        exits: Object.values(contract.exits),
+    };
+}
+
+/**
+ * The townsfolk on a contract square: v5's `ambient` spots, or v4's
+ * `stations.<id>`, where the art names one; everyone else carried over from
+ * the shipped square (`rosterTownsfolk`).
+ */
+export function contractTownsfolk(
+    contract: SquareV4Contract & { ambient?: SquareV5Contract['ambient'] },
+    rows: readonly SquareTownsfolk[],
+    presence: SquarePresenceMap,
+): SquareTownsfolk[] {
+    const ids = new Set(rows.map(row => row.id));
+    const placed: Record<string, MapPoint & { facing?: SquareTownsfolk['facing'] }> = {};
+    for (const [id, point] of Object.entries(contract.stations)) if (ids.has(id)) placed[id] = point;
+    for (const spot of contract.ambient ?? []) if (ids.has(spot.id)) placed[spot.id] = spot;
+    return rosterTownsfolk(rows, contractRosterGround(contract), presence, placed);
+}
+
+/** The lamps as light sources, at a level each (`LampSchedule`'s). */
+export function v5LampLights(contract: SquareV5Contract, levels: readonly number[]): LightSource[] {
+    const strength = BALANCE.lightMap.lampStrength;
+    return contract.lamps.map((lamp, index) => ({
+        id: lamp.id,
+        x: lamp.light.x,
+        y: lamp.light.y,
+        radius: lamp.radius,
+        colour: lamp.color,
+        level: levels[index] ?? 0,
+        strength,
+    }));
+}
+
+/** The windows as light sources, at a level each (their schedule's). */
+export function v5WindowLights(contract: SquareV5Contract, levels: readonly number[]): LightSource[] {
+    const strength = BALANCE.lightMap.windowStrength;
+    return contract.windows.map((window, index) => ({
+        id: window.id,
+        x: window.light.x,
+        y: window.light.y,
+        radius: window.radius,
+        colour: window.color,
+        level: levels[index] ?? 0,
+        strength,
+    }));
+}

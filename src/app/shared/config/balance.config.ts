@@ -3438,6 +3438,73 @@ export const BALANCE = {
     },
 
     /**
+     * Lit windows (square v5, `LampSchedule` on these numbers): the houses
+     * come on one by one over a wider stretch of the evening than the lamps,
+     * with no sputter (one short half-lit step, then a quick ramp, as a room
+     * light warming), and only the faintest slow breath once lit (no dips).
+     */
+    windowLights: {
+        onDusk: { from: 0.3, to: 0.9 },
+        offHysteresis: 0.06,
+        fadeOutMs: 900,
+        ignite: [{ ms: 120, level: 0.45 }],
+        igniteJitter: 0.4,
+        igniteRampMs: 320,
+        flickerAmount: 0.015,
+        flickerHz: { low: 0.12, high: 0.35 },
+        dipWindowMs: 20000,
+        dipChance: 0,
+        dipDepth: 0,
+        dipMs: 160,
+        colour: 0xffd680,
+    },
+
+    /**
+     * The 2D light map (`shared/lib/lighting/light-map.ts`, square v5): the
+     * night as one multiply pass over the world, ambient (the town's tint)
+     * with each light's banded radial falloff laid over it. `bands` flat
+     * steps per light (pixel art, not an airbrush); `falloffPower` under 1
+     * keeps a wide, even pool that drops off near its edge, as lamplight
+     * does; `lampStrength` / `windowStrength` are how much of a light's
+     * colour replaces the ambient where its falloff is 1; `levelStep`
+     * quantises each light's level so a steady light redraws nothing.
+     */
+    lightMap: {
+        bands: 8,
+        falloffPower: 0.85,
+        lampStrength: 0.92,
+        windowStrength: 0.7,
+        levelStep: 1 / 48,
+        /**
+         * A flame's flicker redraws the map at most this often (a lamp coming
+         * on or off, or the ambient moving, redraws at once). Measured
+         * 2026-10-23: fourteen flickering lamps crossed a level step nearly
+         * every frame, and a map-sized redraw a frame cost the night ~2.5ms a
+         * frame on average under software GL (19.2ms vs 16.7ms); 10 Hz reads
+         * as the same flame.
+         */
+        flickerRedrawMs: 100,
+    },
+
+    /**
+     * Plants that sway on their own (square v5, `shared/lib/ambient/plant-sway.ts`).
+     * Each plant draws its own period, amplitude and phase from its seed
+     * inside these ranges; `gust` is a slow front crossing the map west to
+     * east at `speedPxPerS`, every `everyMs`, lifting each plant it passes by
+     * up to `extraPx`. `maxShiftPx` caps the baked shear frames each way;
+     * `rustle` is a bush shaken by a walker: `cycles` swings over `ms`.
+     */
+    plantSway: {
+        flower: { periodMs: { min: 1700, max: 3100 }, amplitudePx: { min: 0.6, max: 1.4 } },
+        tuft: { periodMs: { min: 1300, max: 2300 }, amplitudePx: { min: 0.5, max: 1.1 } },
+        bush: { periodMs: { min: 2600, max: 4200 }, amplitudePx: { min: 0.3, max: 0.8 } },
+        heightPower: 1.4,
+        maxShiftPx: 2,
+        gust: { everyMs: 9000, speedPxPerS: 160, widthPx: 120, extraPx: 1.2 },
+        rustle: { ms: 520, cycles: 3, amplitudePx: 2 },
+    },
+
+    /**
      * Ambient animation (`shared/lib/ambient/ambient-anims.ts`, square v4):
      * water, flowers, bushes and trees the art contract animates over a
      * static painting. `bushIdleSlowdown` stretches a bush's frame time when

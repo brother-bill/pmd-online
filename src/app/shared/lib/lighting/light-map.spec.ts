@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../config/balance.config';
+import {
+    colourOf,
+    lightFalloff,
+    lightLuma,
+    lightMapAmbient,
+    lightMapAt,
+    lightMapIdle,
+    lightMapKey,
+    lightMapRedrawDue,
+    lightMapStructure,
+    quantiseLevel,
+    rgbOf,
+} from './light-map';
+import type { LightSource } from './light-map';
+import { lightingAtMinute } from './lighting-clock';
+import { composeLightingTint } from './town-lighting';
+
+/**
+ * The light map's maths (square v5, owner 2026-10-23): what one texel holds,
+ * so "my character getting lit up as I walk near the light" is a number a
+ * spec can pin.
+ */
+
+const night = lightingAtMinute(23 * 60);
+const lamp: LightSource = { id: 'lamp', x: 100.5, y: 100.5, radius: 56, colour: 0xffd27f, level: 1, strength: BALANCE.lightMap.lampStrength };
+
+describe('the ambient', () => {
+    it('is the town\'s tint for the hour, its actors\' grade and its painting\'s violet: white by day, the shipped night by night', () => {
+        expect(lightMapAmbient(lightingAtMinute(10 * 60))).toBe(0xffffff);
+        expect(night.duskMix).toBe(1);
+        // What TownLighting multiplied a Pokémon by at this hour, times the
+        // violet its dusk bake laid on the painting.
+        const actor = rgbOf(composeLightingTint(night.tint, BALANCE.lighting.grade.actorTint));
+        const [vr, vg, vb] = BALANCE.lighting.grade.violetMultiply;
+        const ambient = rgbOf(lightMapAmbient(night));
+        expect(ambient.r).toBeCloseTo(actor.r * vr, 2);
+        expect(ambient.g).toBeCloseTo(actor.g * vg, 2);
+        expect(ambient.b).toBeCloseTo(actor.b * vb, 2);
+        // Night reads blue: blue the strongest channel, and well under half lit.
+        expect(ambient.b).toBeGreaterThan(ambient.g);
+        expect(lightLuma(ambient)).toBeLessThan(0.4);
+    });
+
+    it('always-daytime is a white ambient: the map hides', () => {
+        expect(lightMapAmbient(lightingAtMinute(23 * 60, { alwaysDaytime: true }))).toBe(0xffffff);
+        expect(lightMapIdle(0xffffff, [{ level: 0 }])).toBe(true);
+        expect(lightMapIdle(0xffffff, [{ level: 0.4 }])).toBe(false);
+        expect(lightMapIdle(night.tint, [])).toBe(false);
+    });
+});
+
+describe('lightFalloff', () => {
+    it('is 1 at the light, 0 at and past its radius, and never rises with distance', () => {
+        expect(lightFalloff(0, 56)).toBe(1);
+        expect(lightFalloff(56, 56)).toBe(0);
+        expect(lightFalloff(90, 56)).toBe(0);
+        let last = 1;
+        for (let d = 0; d < 56; d += 0.5) {
+            const f = lightFalloff(d, 56);
+            expect(f).toBeLessThanOrEqual(last);
+            last = f;
+        }
+    });
+
+    it('is banded: only `bands` flat values, so the pool is a few hard rings, never a blur', () => {
+        const values = new Set<number>();
+        for (let d = 0; d < 56; d += 0.25) values.add(lightFalloff(d, 56));
+        expect(values.size).toBe(BALANCE.lightMap.bands);
+        for (const v of values) expect(v * BALANCE.lightMap.bands).toBeCloseTo(Math.round(v * BALANCE.lightMap.bands), 9);
+    });
+
+    it('a zero or broken radius lights nothing', () => {
+        expect(lightFalloff(0, 0)).toBe(0);
+        expect(lightFalloff(0, Number.NaN)).toBe(0);
+    });
+});
+
+describe('lightMapAt', () => {
+    it('is the ambient where no light reaches', () => {
+        expect(colourOf(lightMapAt(400, 400, night.tint, [lamp]))).toBe(night.tint);
+    });
+
+    it('under a lamp at night a walker is lit: much brighter than the street, warm, held at the day art', () => {
+        const under = lightMapAt(100, 100, night.tint, [lamp]);
+        const street = lightMapAt(400, 400, night.tint, [lamp]);
+        expect(lightLuma(under)).toBeGreaterThan(lightLuma(street) * 1.4);
+        // Warm: the lamp's colour, not the night's blue washed white.
+        expect(under.r).toBeGreaterThan(0.9);
+        expect(under.r).toBeGreaterThan(under.g);
+        expect(under.g).toBeGreaterThan(under.b);
+        for (const channel of [under.r, under.g, under.b]) expect(channel).toBeLessThanOrEqual(1);
+    });
+
+    it('brightens step by step walking in toward the lamp', () => {
+        const lumas = [60, 45, 30, 15, 0].map(d => lightLuma(lightMapAt(100 + d, 100, night.tint, [lamp])));
+        for (let i = 1; i < lumas.length; i++) expect(lumas[i]).toBeGreaterThanOrEqual(lumas[i - 1]);
+        expect(lumas.at(-1)).toBeGreaterThan(lumas[0]);
+    });
+
+    it('a light at level 0 adds nothing; a second light over the first lights more', () => {
+        expect(lightMapAt(100, 100, night.tint, [{ ...lamp, level: 0 }])).toEqual(rgbOf(night.tint));
+        const one = lightMapAt(130, 100, 0x202020, [lamp]);
+        const two = lightMapAt(130, 100, 0x202020, [lamp, { ...lamp, id: 'b', x: 160.5 }]);
+        expect(two.g).toBeGreaterThan(one.g);
+    });
+});
+
+describe('redraws', () => {
+    it('a steady light keys the same frame to frame; a changed level or ambient does not', () => {
+        const a = lightMapKey(night.tint, [{ level: 1 }, { level: 0.5 }]);
+        expect(lightMapKey(night.tint, [{ level: 1.0001 }, { level: 0.5 }])).toBe(a);
+        expect(lightMapKey(night.tint, [{ level: 0.8 }, { level: 0.5 }])).not.toBe(a);
+        expect(lightMapKey(0xffffff, [{ level: 1 }, { level: 0.5 }])).not.toBe(a);
+    });
+
+    it('quantises a level to the redraw grid', () => {
+        expect(quantiseLevel(0)).toBe(0);
+        expect(quantiseLevel(-1)).toBe(0);
+        expect(quantiseLevel(Number.NaN)).toBe(0);
+        expect(quantiseLevel(0.5)).toBeCloseTo(0.5, 9);
+    });
+
+    it('a flame\'s flicker waits out flickerRedrawMs; a lamp coming on, or the ambient moving, never waits', () => {
+        const state = (levels: number[], ambient = night.tint) => ({
+            key: lightMapKey(ambient, levels.map(level => ({ level }))),
+            structure: lightMapStructure(ambient, levels.map(level => ({ level }))),
+        });
+        const min = BALANCE.lightMap.flickerRedrawMs;
+        const last = { ...state([1, 0]), at: 1000 };
+        expect(lightMapRedrawDue(null, state([1, 0]), 0)).toBe(true);
+        expect(lightMapRedrawDue(last, state([1, 0]), 5000)).toBe(false);
+        // flicker: due only once the interval has passed
+        expect(lightMapRedrawDue(last, state([0.9, 0]), 1000 + min - 1)).toBe(false);
+        expect(lightMapRedrawDue(last, state([0.9, 0]), 1000 + min)).toBe(true);
+        // the second lamp lights, or dusk moves the ambient: at once
+        expect(lightMapRedrawDue(last, state([1, 0.1]), 1001)).toBe(true);
+        expect(lightMapRedrawDue(last, state([1, 0], 0x808080), 1001)).toBe(true);
+    });
+});

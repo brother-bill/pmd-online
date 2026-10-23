@@ -82,6 +82,12 @@ export interface SquareSleeperDeps {
     reducedMotion(): boolean;
     zoom(): number;
     translate(key: string): string;
+    /**
+     * The Z letters' depth: over the walkers by default. A map with a light
+     * map puts them over it too (v5), so the letters stay unlit like the
+     * world's other text.
+     */
+    readonly letterDepth?: number;
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV4`). */
@@ -143,7 +149,7 @@ export class SquareSleeper {
             this.letters.push(
                 addWorldText(scene, deps.zoom(), def.x, def.y, letter.text, letter.size, { color: '#e8ecff' })
                     .setOrigin(0.5, 1)
-                    .setDepth(DISTRICT_DEPTHS.above + 1),
+                    .setDepth(deps.letterDepth ?? DISTRICT_DEPTHS.above + 1),
             );
         }
         scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick);

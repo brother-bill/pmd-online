@@ -163,7 +163,7 @@ export class DistrictLighting {
 
     register(target: LightingTarget): LightingRegistration {
         if (!this.dead) {
-            if (target.kind === 'surface' && !this.profile.alwaysDaytime) {
+            if (target.kind === 'surface' && !this.profile.alwaysDaytime && !this.profile.lightMap) {
                 this.track(acquireDuskTexture(this.scene.textures, target.sprite.texture));
                 if (target.windows?.length) this.track(acquireWindowTexture(this.scene.textures, target.sprite.texture, target.windows));
             }
