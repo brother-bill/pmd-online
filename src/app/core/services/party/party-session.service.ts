@@ -8,8 +8,9 @@ import { TRADE_ACTIONS } from '../../../shared/lib/multiplayer/trade-protocol';
 import type { TradeMessage } from '../../../shared/lib/multiplayer/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../../../shared/lib/multiplayer/connection-diagnostics';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
-import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, Injector, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type { Mission, TurnCredentials, WorldRefuseReason, WorldRosterEntry } from '@singularity/pmd-contracts';
@@ -620,6 +621,13 @@ function fromWorldPresence(raw: unknown): Record<string, unknown> | null {
  * broadcast, and shared-seed run starts; floor-host arbitration and the
  * room combat lock build on top of it.
  */
+/** ICE servers for `PartySessionService.useTestIceServers` (e2e only). */
+export interface TestIceServers {
+    iceServers: { urls: string | string[]; username?: string; credential?: string }[];
+    /** `'relay'` gathers relay candidates only; the default is `'all'`. */
+    iceTransportPolicy?: 'all' | 'relay';
+}
+
 @Injectable({ providedIn: 'root' })
 export class PartySessionService {
     private readonly save = inject(SaveService);
@@ -638,6 +646,11 @@ export class PartySessionService {
     private readonly turnCredentials = inject(TurnCredentialsService);
     /** Stops the open room following refreshed TURN credentials. */
     private stopTurnWatch?: () => void;
+    /**
+     * ICE servers an e2e spec handed over (`useTestIceServers`): every room
+     * opened after that uses them and nothing else.
+     */
+    private testIceServers: RTCConfiguration | null = null;
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
@@ -1080,10 +1093,14 @@ export class PartySessionService {
         // `rtcPolyfill` is the browser's own class, watched into the event
         // log (doc 52 §4): the only way to see a pairing that FAILS.
         const observed = this.eventLog.peerConnectionClass();
+        const testIce = this.testIceServers;
         const config: JoinRoomConfig = {
             appId: APP_ID,
             relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
-            ...(turn ? { turnConfig: [turnServerOf(turn)] } : {}),
+            ...(turn && !testIce ? { turnConfig: [turnServerOf(turn)] } : {}),
+            // Trystero spreads `rtcConfig` over its own, so these iceServers
+            // REPLACE its STUN list: the spec's servers and nothing else.
+            ...(testIce ? { rtcConfig: testIce } : {}),
             ...(observed ? { rtcPolyfill: observed } : {}),
         };
         let room: Room;
@@ -1102,7 +1119,7 @@ export class PartySessionService {
         }
         this.room = room;
         this.stopTurnWatch = this.turnCredentials.watch(fresh => {
-            if (this.room !== room) return;
+            if (this.room !== room || testIce) return;
             applyTurnCredentials(room, config, fresh);
             this.eventLog.noteTurn(true);
         });
@@ -2573,6 +2590,28 @@ export class PartySessionService {
             return this.peers().filter(p => (p.location ?? 'dungeon') === 'dungeon');
         }
         return this.peers().filter(p => p.location === location);
+    }
+
+    /**
+     * Open every room from now on with these ICE servers in place of
+     * Trystero's public STUN list and the account's TURN credentials, for the
+     * e2e suite's two-browser specs: the loopback TURN relay with
+     * `iceTransportPolicy: 'relay'` (`e2e/helpers/turn-relay.ts`), so two
+     * pages on a CI runner depend on nothing about the host's network, or a
+     * network-matrix topology's own STUN and TURN servers. Through
+     * `__pmdTestApi.useIceServers`. Refused outside a dev build or the e2e
+     * build's `environment.debugHooks`: `?debug` installs the test hooks on a
+     * production build too, and a player's party must never be pointed at
+     * somebody else's relay.
+     */
+    useTestIceServers(config: TestIceServers): void {
+        if (!isDevMode() && !environment.debugHooks) {
+            throw new Error('PartySessionService.useTestIceServers: debug hooks only');
+        }
+        this.testIceServers = {
+            iceServers: config.iceServers.map(({ urls, username, credential }) => ({ urls, username, credential })),
+            iceTransportPolicy: config.iceTransportPolicy ?? 'all',
+        };
     }
 
     /**

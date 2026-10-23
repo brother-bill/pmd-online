@@ -230,4 +230,19 @@ describe('party session — TURN credentials into joinRoom (doc 52 §2.4)', () =
         // One request served both.
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+
+    it('a test relay (e2e) replaces every ICE server, forces relay, and the credential refresh leaves it alone', async () => {
+        const relay = { urls: 'turn:127.0.0.1:3478?transport=udp', username: 'e2e', credential: 'secret' };
+        const transport = fakeTransport();
+        const session = newSession();
+        session.useTestIceServers({ iceServers: [relay], iceTransportPolicy: 'relay' });
+        expect(await session.joinParty('ABCDEF')).toBe(true);
+        const [config] = transport.configs;
+        expect(config.rtcConfig).toEqual({ iceServers: [relay], iceTransportPolicy: 'relay' });
+        expect('turnConfig' in config).toBe(false);
+        const connection = fakeConnection([relay]);
+        transport.peers['peer-a'] = connection;
+        await vi.advanceTimersByTimeAsync(SAMPLE_TURN.ttlSeconds * 1000 * 2);
+        expect(connection.setConfiguration).not.toHaveBeenCalled();
+    });
 });

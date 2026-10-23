@@ -216,10 +216,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own
     Node process through `context.routeWebSocket` (no port, no second
     config), so two contexts of one Chromium pair over real WebRTC without
-    touching the public relays. That Chromium is the spec's own, launched
-    with mDNS host candidates off (`MDNS_OFF`): the e2e runner on
-    brobot-mc1 resolves no `.local` candidate, and with nothing but srflx
-    left ICE failed on every round (runs 39795879533, 39845957888). The
+    touching the public relays. The pages pair through a TURN relay on
+    127.0.0.1 (`e2e/helpers/turn-relay.ts`, a small RFC 5766 server the
+    worker starts on an ephemeral port), relay candidates only, through
+    the helper's `useTurnRelay`, which is `__pmdTestApi.useIceServers`
+    (`PartySessionService.useTestIceServers`, dev or `debugHooks` only:
+    Trystero's `rtcConfig` with that one ICE server and
+    `iceTransportPolicy: 'relay'`), and the spec asserts with
+    `selectedPairs` that ICE chose `relay` on both ends. Any other pairing
+    depends on the host's network: the brobot-mc1 runner's egress table
+    rejects every private address, and mDNS, LAN and loopback host pairs
+    all failed there (deploy runs 39845957888, 39867864014, 39875566606).
+    A new two-browser spec imports `test` from `turn-relay.ts`, calls
+    `useTurnRelay(page, turnRelay)` before the party forms and asserts the
+    pair the same way; no browser flags, no permission grants. The
     register is `e2e/helpers/registry-signer.ts`: an Ed25519 pair generated
     per run, the public half
     handed over through `__pmdTestApi.useRegistryKey`

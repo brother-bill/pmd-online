@@ -160,7 +160,7 @@ export interface ResetOptions {
     rebuild?: boolean;
 }
 
-interface WorkerGame extends GameFixture {
+export interface WorkerGame extends GameFixture {
     lifecycle: FixtureLifecycle<BrowserContext, Page, ResetOptions>;
     /** The test being served; a boot or reset stops once it is cancelled. */
     testInfo?: TestInfo;
