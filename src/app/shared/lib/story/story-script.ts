@@ -1,6 +1,7 @@
 import type {
     StoryChoice,
     StoryLine,
+    StorySpeaker,
 } from '../../components/dialog/story-text-dialog/story-text-dialog.component';
 
 /** What the script needs to know about anyone who speaks. */
@@ -13,6 +14,19 @@ export interface StorySpeakerInfo {
     rosterId?: string;
     /** A cast member's coat — staged through `spriteVariantFor`. */
     shiny?: boolean;
+}
+
+/**
+ * A cast member as the box's speaker: a shiny one speaks with the shiny
+ * portrait, the same coat `spriteVariantFor` draws their body in.
+ */
+function speakerOf(who: StorySpeakerInfo, emotion: string): StorySpeaker {
+    return {
+        dexNo: who.dexNo,
+        name: who.name,
+        emotion,
+        ...(who.shiny ? { variant: { shiny: true } } : {}),
+    };
 }
 
 /** The resolved story cast (structural twin of StoryStateService's cast). */
@@ -76,11 +90,7 @@ export class StoryScript {
                 : this.t(key, extra);
         return {
             text,
-            speaker: {
-                dexNo: this.cast.partner.dexNo,
-                name: this.cast.partner.name,
-                emotion,
-            },
+            speaker: speakerOf(this.cast.partner, emotion),
         };
     }
 
@@ -123,7 +133,7 @@ export class StoryScript {
     ): StoryLine {
         return {
             text: this.t(key, extra),
-            speaker: { dexNo: who.dexNo, name: who.name, emotion },
+            speaker: speakerOf(who, emotion),
         };
     }
 

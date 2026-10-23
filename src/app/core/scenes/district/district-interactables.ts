@@ -59,6 +59,11 @@ export interface InteractableSpeaker {
     dexNo: number;
     /** Portrait emotion; the dialog falls back when a species lacks it. */
     emotion?: string;
+    /**
+     * The coat their body wears, so the face matches it (`StorySpeaker.variant`,
+     * `PortraitCoat`). Spelled out here: this file imports nothing it need not.
+     */
+    variant?: { shiny?: boolean; variantId?: string };
 }
 
 /** A choice offered only on its explicit prompt line; never inferred from prose. */

@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
+import { pickPortraitFace } from './portrait-face';
+import type { PortraitCoat, PortraitFace } from './portrait-face';
 
 export interface PortraitVariant {
     id: string;
@@ -143,6 +145,35 @@ export class PortraitLoaderService {
     ): { variantId: string; variant: PortraitVariant | null } | null {
         const id = this.pad4(pokemonId);
         return this.traitsMemo.get(`${id}:${variantId || '0000'}`) ?? null;
+    }
+
+    /**
+     * The face a speaker shows for `emotion` in their own `coat`
+     * (`pickPortraitFace`): the shiny's own portrait, its own Normal when the
+     * emotion is missing, the base coat only when the coat has no faces.
+     * Null when the species has no portrait manifest.
+     */
+    async getFace(
+        pokemonId: string,
+        coat: PortraitCoat | undefined,
+        emotion: string | undefined,
+    ): Promise<PortraitFace | null> {
+        const manifest = await this.getManifest(pokemonId);
+        return manifest ? pickPortraitFace(manifest, coat, emotion) : null;
+    }
+
+    /**
+     * `getFace`, synchronously, once the manifest is cached (undefined
+     * before then). The story box's same-tick swap needs it for the reason
+     * `peekTraitsForVariant` gives.
+     */
+    peekFace(
+        pokemonId: string,
+        coat: PortraitCoat | undefined,
+        emotion: string | undefined,
+    ): PortraitFace | null | undefined {
+        const manifest = this.manifestCache.get(this.pad4(pokemonId));
+        return manifest ? pickPortraitFace(manifest, coat, emotion) : undefined;
     }
 
     /**

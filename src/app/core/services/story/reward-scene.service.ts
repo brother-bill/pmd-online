@@ -211,6 +211,7 @@ export class RewardSceneService {
             species: leader.species,
             dexNo: leader.dexNo,
             name: this.storyState.speciesName(leader.species),
+            shiny: leader.shiny === true,
         };
         return new StoryScript(this.trans, { hero: stand, partner: stand });
     }

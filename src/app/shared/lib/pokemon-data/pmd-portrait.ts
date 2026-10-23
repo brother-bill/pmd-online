@@ -33,12 +33,12 @@ export function portraitVariantsFor(
     if (!species || species.num <= 0) return null;
     const forme = PORTRAIT_FORMS[species.num]?.[species.forme] ?? BASE_VARIANT;
     const plains = forme === BASE_VARIANT ? [forme] : [forme, BASE_VARIANT];
-    const variants = plains.flatMap(plain => (options.shiny ? [shinyOf(plain), plain] : [plain]));
+    const variants = plains.flatMap(plain => (options.shiny ? [portraitShinyOf(plain), plain] : [plain]));
     return { dexId: String(species.num).padStart(4, '0'), variants };
 }
 
 /** '0001' → '0001/0001'; a female '0000/0000/0002' → '0000/0001/0002'. */
-function shinyOf(variant: string): string {
+export function portraitShinyOf(variant: string): string {
     const [form, , ...rest] = variant.split('/');
     return [form, SHINY, ...rest].join('/');
 }

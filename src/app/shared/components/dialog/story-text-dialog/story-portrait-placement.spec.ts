@@ -6,6 +6,7 @@ import { LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PortraitVariant } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { pickPortraitFace } from '../../../lib/dungeon/dungeon-player/portrait-face';
 import { StoryTextDialogComponent } from './story-text-dialog.component';
 import type { StoryTextData } from './story-text-dialog.component';
 import type { StoryPortraitRoom } from './story-portrait-placement';
@@ -159,10 +160,12 @@ describe('the story box applies the placement', () => {
                 {
                     provide: PortraitLoaderService,
                     useValue: {
-                        peekTraitsForVariant: () => ({ variantId: '0000', variant }),
+                        peekFace: (_id: string, _coat: unknown, emotion?: string) =>
+                pickPortraitFace({ id: '', default_variant: '0000', variants: { '0000': variant } }, undefined, emotion),
                         isImageCached: () => true,
                         buildImageUrl: () => 'blob:face',
-                        getTraitsForVariant: async () => ({ variantId: '0000', variant }),
+                        getFace: async (_id: string, _coat: unknown, emotion?: string) =>
+                pickPortraitFace({ id: '', default_variant: '0000', variants: { '0000': variant } }, undefined, emotion),
                         preloadTraits: async () => undefined,
                     },
                 },

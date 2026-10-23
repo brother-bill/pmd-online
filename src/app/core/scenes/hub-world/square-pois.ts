@@ -534,7 +534,17 @@ export function townsfolkInteractable(
             lines: set?.lines ?? [],
             ...(set?.pick ? { pick: set.pick } : {}),
             ...(set?.choice ? { choice: set.choice } : {}),
-            speaker: { species: look.species, dexNo: look.dexNo },
+            // The set's coat speaks too: the blue Psyduck's face is the blue one.
+            speaker: {
+                species: look.species,
+                dexNo: look.dexNo,
+                ...(look.variant.shiny || look.variant.variantId
+                    ? { variant: {
+                        ...(look.variant.shiny ? { shiny: true } : {}),
+                        ...(look.variant.variantId ? { variantId: look.variant.variantId } : {}),
+                    } }
+                    : {}),
+            },
         },
     };
 }
