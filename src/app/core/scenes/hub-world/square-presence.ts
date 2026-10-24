@@ -4,10 +4,11 @@ import type { MapPoint } from '../district/district-map';
  * Where a peer on one Pokémon Square stands on the other (owner 2026-10-21).
  *
  * Presence on the wire is ALWAYS in the shipped square's px (`5327.png`,
- * 944×704). Every client that has ever shipped reads it that way, and the
- * preview square is one admin's choice, so the wire cannot move. v3 is not a
+ * 944×704). Every client that has ever shipped reads it that way, and a
+ * client that could not load square v5 still stands on 5327.png, so the wire
+ * cannot move. v5 (first v3, the square this was written for) is not a
  * scaled copy of that square: its counters stand elsewhere, so no single
- * affine map puts a v3 player at the counter a 5327 player sees them at.
+ * affine map puts a v5 player at the counter a 5327 player sees them at.
  *
  * The mapping is an anchored displacement field instead. Each anchor is one
  * named place on both squares — every station, every road mouth and its
@@ -27,8 +28,8 @@ import type { MapPoint } from '../district/district-map';
  * Both directions are the same rule with the pairs swapped. They are not
  * exact inverses of each other between anchors (nothing that is exact at
  * every anchor and continuous can be, for two layouts that are not
- * homeomorphic street plans), so the wire never round-trips a v3 point: a v3
- * client sends `toWire`, a v3 client draws `fromWire`, and a 5327 client
+ * homeomorphic street plans), so the wire never round-trips a v5 point: a v5
+ * client sends `toWire`, a v5 client draws `fromWire`, and a 5327 client
  * draws the wire as it is.
  */
 export interface SquarePresenceMap {

@@ -12,6 +12,9 @@ import type { DistrictStationDef } from '../district/district-stations';
 /**
  * Pokémon Square v4 (owner 2026-10-22): the square built from its art
  * contract (`square-v4-contract.ts`) rather than from tables in the app.
+ * v4 no longer ships as a square of its own: these tables are the
+ * foundation square v5 (every player's square since 2026-10-23,
+ * `square-v5-layout.ts`) is built on.
  *
  * Everything that is WHERE comes from the contract: stations, exits, the
  * gate's touch strip, colliders, lamps, ambient animations, the sleeper.
@@ -21,18 +24,14 @@ import type { DistrictStationDef } from '../district/district-stations';
  * argument; Phaser-free, so a spec builds a whole v4 square from a fixture.
  */
 
-/** Where v4's files live on the CDN; the contract's paths are relative to it. */
-export const SQUARE_V4_PREFIX = 'feature/hub-world/square-v4';
-/** The contract itself, under the prefix. */
-export const SQUARE_V4_CONTRACT = 'square-v4.json';
-/** Loader prefix (see `SQUARE_V3_CACHE_KEY`): v4's art never stands in for 5327.png's. */
+/** Loader prefix: v4's anims (v5 reads them through this) never stand in for 5327.png's. */
 export const SQUARE_V4_CACHE_KEY = `${HUB_DESCRIPTOR.key}-v4`;
 /** v4's map JSON is built from the contract and put in the tilemap cache under this. */
 export const SQUARE_V4_MAP_KEY = 'square-v4:contract-map';
 
 const centre = (rect: MapRect): MapPoint => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
 
-/** Keepers standing on ground a player walks over, as on v3. */
+/** Keepers standing on ground a player walks over. */
 const V4_SWAPPABLE: ReadonlySet<SquareStationKey> = new Set(['guild']);
 
 /** The shipped stations, each stood where the contract says. */
@@ -168,7 +167,7 @@ export function v4Descriptor(
 
 /**
  * The presence field's anchors (`square-presence.ts`): every station, each
- * road's mouth and landing, and the corners — v3's rule, on v4's points.
+ * road's mouth and landing, and the corners — on v4's points.
  */
 export function v4PresenceAnchors(
     contract: SquareV4Contract,

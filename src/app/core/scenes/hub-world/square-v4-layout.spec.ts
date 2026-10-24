@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { squareV4ContractJson } from '../../../../testing/square-v4-contract.fixture';
 import { SQUARE_POIS, SQUARE_TOWNSFOLK } from './square-pois';
-import { SQUARE_LAYOUT, gateTriggerHolds, pickSquareLayout, squareV4Layout } from './square-layout';
+import { SQUARE_LAYOUT, gateTriggerHolds, squareV4Layout } from './square-layout';
 import { parseSquareV4Contract } from './square-v4-contract';
 import type { SquareV4Contract } from './square-v4-contract';
 import {
@@ -41,7 +41,6 @@ describe('the square a contract builds', () => {
         expect(layout.descriptor.mapJson).toBe(SQUARE_V4_MAP_KEY);
         expect(layout.descriptor.cacheKey).toBe(SQUARE_V4_CACHE_KEY);
         expect(layout.paintedRiver).toBe(false);
-        expect(layout.decor).toBe(false);
         expect(layout.v4?.contract).toEqual(contract());
     });
 
@@ -124,31 +123,5 @@ describe('the map a district reads', () => {
         expect({ width: map.width, height: map.height }).toEqual({ width: 59, height: 44 });
         expect(map.layers[0]).toMatchObject({ type: 'imagelayer', image: 'http://art.test/base.png' });
         expect(map.layers[1].objects?.map(o => [o.x, o.y, o.width, o.height])).toEqual([[32, 0, 56, 160], [104, 0, 376, 56], [223, 337, 51, 23]]);
-    });
-});
-
-describe('pickSquareLayout — v4', () => {
-    it('a contract that arrived and loaded: v4', async () => {
-        const markAvailability = vi.fn();
-        const load = vi.fn(async () => true);
-        const layout = await pickSquareLayout({ wanted: 'v4', v4: { contract: async () => contract(), url }, load, markAvailability });
-        expect(layout.id).toBe('v4');
-        expect(load).toHaveBeenCalledWith(layout);
-        expect(markAvailability).toHaveBeenCalledWith(true);
-    });
-
-    it('no contract: the shipped square, nothing loaded, and the row learns v4 is missing', async () => {
-        const markAvailability = vi.fn();
-        const load = vi.fn(async () => true);
-        await expect(pickSquareLayout({ wanted: 'v4', v4: { contract: async () => null, url }, load, markAvailability })).resolves.toBe(SQUARE_LAYOUT);
-        expect(load).not.toHaveBeenCalled();
-        expect(markAvailability).toHaveBeenCalledWith(false);
-    });
-
-    it('a contract whose paintings 404: the shipped square', async () => {
-        const markAvailability = vi.fn();
-        const layout = await pickSquareLayout({ wanted: 'v4', v4: { contract: async () => contract(), url }, load: async () => false, markAvailability });
-        expect(layout).toBe(SQUARE_LAYOUT);
-        expect(markAvailability).toHaveBeenCalledWith(false);
     });
 });

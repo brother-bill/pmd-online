@@ -64,6 +64,23 @@ describe('the v5 square', () => {
         expect(monDepth({ y: keeper.y })).toBeLessThan(DISTRICT_DEPTHS.above);
     });
 
+    it("Sudowoodo stands between his stall's back and its counter: 2 px from the counter's row is enough", () => {
+        const back = contract().objects.find(object => object.id === 'stall-back')!;
+        const counter = contract().objects.find(object => object.id === 'stall-counter')!;
+        const keeper = layout.stations.find(station => station.key === 'wareshop')!;
+        expect(keeper).toMatchObject({ x: 856, y: 454 });
+        // Feet at 470: over the awning and posts (449), under the counter (472).
+        expect(monDepth({ y: keeper.y })).toBeGreaterThan(v5ObjectDepth(back));
+        expect(v5ObjectDepth(counter)).toBeGreaterThan(monDepth({ y: keeper.y }));
+    });
+
+    it('objects sort against walkers by the pixel: feet on the row or below in front, a pixel above behind', () => {
+        const object = { footY: 300 };
+        expect(monDepth({ y: 300 - 16 })).toBeGreaterThan(v5ObjectDepth(object));
+        expect(monDepth({ y: 301 - 16 })).toBeGreaterThan(v5ObjectDepth(object));
+        expect(monDepth({ y: 299 - 16 })).toBeLessThan(v5ObjectDepth(object));
+    });
+
     it('objects sort among the walkers, and the light map covers them all, under the world UI', () => {
         for (const object of contract().objects) {
             expect(v5ObjectDepth(object)).toBeGreaterThan(DISTRICT_DEPTHS.actor);
@@ -123,7 +140,7 @@ describe('pickSquareLayout and v5', () => {
     it('stands v5 when its contract and art arrive', async () => {
         const markAvailability = vi.fn();
         const picked = await pickSquareLayout({
-            wanted: 'v5',
+            wanted: true,
             v5: { contract: async () => contract(), url },
             load: async () => true,
             markAvailability,
@@ -135,7 +152,7 @@ describe('pickSquareLayout and v5', () => {
     it('falls back to the shipped square with no contract, and says so', async () => {
         const markAvailability = vi.fn();
         const load = vi.fn(async () => true);
-        const picked = await pickSquareLayout({ wanted: 'v5', v5: { contract: async () => null, url }, load, markAvailability });
+        const picked = await pickSquareLayout({ wanted: true, v5: { contract: async () => null, url }, load, markAvailability });
         expect(picked).toBe(SQUARE_LAYOUT);
         expect(load).not.toHaveBeenCalled();
         expect(markAvailability).toHaveBeenCalledWith(false);

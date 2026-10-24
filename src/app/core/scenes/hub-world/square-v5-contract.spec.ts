@@ -19,7 +19,13 @@ describe('parseSquareV5Contract', () => {
         const { contract, problems } = parse();
         expect(problems).toEqual([]);
         expect(contract?.layers).toEqual({ base: 'base.png' });
-        expect(contract?.objects.map(o => [o.id, o.footY])).toEqual([['storage-body', 474], ['storage-counter', 509], ['house-teal', 256]]);
+        expect(contract?.objects.map(o => [o.id, o.footY])).toEqual([
+            ['storage-body', 474], ['storage-counter', 509], ['stall-back', 449], ['stall-counter', 472], ['house-teal', 256],
+        ]);
+        // Sudowoodo's stall since it moved: the keeper behind the counter; the
+        // approach is the art's advisory walk-up spot, not a station point.
+        expect(contract?.stations['wareshop']).toEqual({ x: 856, y: 454 });
+        expect(contract?.colliders).toContainEqual({ x: 832, y: 440, w: 48, h: 32 });
         expect(contract?.objects[0]).toEqual({ id: 'storage-body', sheet: 'objects/storage-body.png', x: 269, y: 368, footY: 474 });
         expect(contract?.windows[0]).toEqual({
             id: 'storage-body-mouth', building: 'storage-body', sheet: 'windows/storage-body-mouth.png', x: 297, y: 448,
@@ -53,12 +59,12 @@ describe('parseSquareV5Contract', () => {
             (raw['plants'] as unknown[]).push({ id: 'bloom-yellow-0', kind: 'flower', sheet: 'plants/f.png', x: 1, y: 1, pivot: [0, 0], seed: 1 });
             (raw['objects'] as unknown[]).push({ id: 'escape', sheet: '../secret.png', x: 1, y: 1, footY: 2 });
         });
-        expect(contract?.objects.map(o => o.id)).toEqual(['storage-body', 'storage-counter', 'house-teal']);
+        expect(contract?.objects.map(o => o.id)).toEqual(['storage-body', 'storage-counter', 'stall-back', 'stall-counter', 'house-teal']);
         expect(contract?.windows.map(w => w.id)).toEqual(['storage-body-mouth', 'house-teal-l']);
         expect(contract?.plants.map(p => p.id)).toEqual(['bloom-yellow-0', 'bush-472-136']);
         expect(problems).toEqual([
-            'objects[3] (no-foot): needs a sheet, an x and y on the painting, and a footY',
-            'objects[4] (escape): needs a sheet, an x and y on the painting, and a footY',
+            'objects[5] (no-foot): needs a sheet, an x and y on the painting, and a footY',
+            'objects[6] (escape): needs a sheet, an x and y on the painting, and a footY',
             'windows[2] (bad-colour): color must be #rrggbb',
             'plants[2] (tree): kind must be flower, bush or tuft',
             'plants[3] (bloom-yellow-0): duplicate id, the first one is kept',
@@ -71,7 +77,7 @@ describe('parseSquareV5Contract', () => {
             (raw['objects'] as unknown[]).push({ id: 'far', sheet: 'objects/g.png', x: -500, y: 367, footY: 443 });
         });
         expect(contract?.objects.map(o => o.id)).toContain('forest-row-451');
-        expect(problems).toEqual(['objects[4] (far): needs a sheet, an x and y on the painting, and a footY']);
+        expect(problems).toEqual(['objects[6] (far): needs a sheet, an x and y on the painting, and a footY']);
     });
 
     it('reads ambient spots when the art names them', () => {

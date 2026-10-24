@@ -33,13 +33,18 @@ import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 // hook via window inside each callback, never via Node-scope helpers.
 
 /**
- * The square's `spawn-west` — the plot-arrival spawn point, in the middle of
- * the fence gap the west road runs out through (W1 moved it down from y 236,
- * which was beside the bush above the upper fence).
+ * Square v5's `spawn-west` (every player's square since 2026-10-23): the
+ * plot-arrival point, 24 px inside the west road's mouth, [0,292,12,44] on
+ * the live contract (`v4ReturnSpawn`).
  */
-const WEST_SPAWN = { x: 20, y: 306 };
-/** The square's own centre spawn, for the "it was NOT a cold start" check. */
-const CENTRE_SPAWN = { x: 300, y: 300 };
+const WEST_SPAWN = { x: 36, y: 314 };
+/** v5's own centre spawn (`v4Spawn`: between the road mouths), for the "it was NOT a cold start" check. */
+const CENTRE_SPAWN = { x: 504, y: 309 };
+
+/** Which square is standing (`__pmdTestApi.squareV5`): 'v5' for every player, null on the shipped fallback. */
+function squareLayout(page: Page): Promise<string | null> {
+    return page.evaluate(() => (window as any).__pmdTestApi.squareV5()?.layout ?? null);
+}
 
 function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
@@ -50,6 +55,10 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
         const { page } = game;
         await game.skipWithoutAssets();
 
+        // The square every player stands in is v5, off the CDN, with no
+        // flag, `?dev` or pin: the deploy tier's check that the default
+        // square loads (owner 2026-10-23).
+        await expect.poll(() => squareLayout(page), { timeout: 30_000 }).toBe('v5');
 
         // Down the west road. The road's own gate is the hub's business and is
         // covered there; what matters here is that the plot comes up.
@@ -111,5 +120,7 @@ test.describe('the plot round trip (doc 32 §6 H1)', () => {
                 Math.hypot(back!.x - CENTRE_SPAWN.x, back!.y - CENTRE_SPAWN.y),
             ).toBeGreaterThan(100);
         }).toPass({ timeout: 30_000 });
+        // …on v5 again: the session learned nothing that sends it back to the old square.
+        expect(await squareLayout(page)).toBe('v5');
     });
 });

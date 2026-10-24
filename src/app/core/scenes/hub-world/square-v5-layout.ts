@@ -8,7 +8,7 @@ import type { SquareV4Contract } from './square-v4-contract';
 import { v4Descriptor } from './square-v4-layout';
 import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
 import type { DistrictDescriptor } from '../district/district-descriptor';
-import { DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
+import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
 import type { MapPoint } from '../district/district-map';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { LightSource } from '../../../shared/lib/lighting/light-map';
@@ -44,8 +44,19 @@ export const SQUARE_V5_MAP_KEY = 'square-v5:contract-map';
  */
 export const SQUARE_V5_LIGHT_MAP_DEPTH = (DISTRICT_DEPTHS.above + DISTRICT_DEPTHS.stationLabel) / 2;
 
+/**
+ * How far under a walker on its own foot row an object sorts. A walker's
+ * depth carries `ACTOR_TIE_BREAK` (0.002, about 3 px of rows), which on the
+ * shipped square's 16 px rows only settled exact ties; v5's objects sort by
+ * the PIXEL, so an object takes the same tie break minus this hair: a walker
+ * whose feet are on its row or below draws in front, and one whose feet are
+ * even a pixel above it draws behind. (Without it Sudowoodo, feet at y 470,
+ * drew over his own stall counter, foot row 472, which the art has hiding
+ * his lower body.) Under one pixel's worth of rows (0.000625).
+ */
+export const SQUARE_V5_OBJECT_TIE = 0.0003;
 /** A hair over its building: a window draws on the facade it is cut from. */
-export const SQUARE_V5_WINDOW_LIFT = 0.0005;
+export const SQUARE_V5_WINDOW_LIFT = 0.0001;
 /** A plant on an object's row draws after it, and before a walker on it. */
 export const SQUARE_V5_PLANT_LIFT = 0.0001;
 
@@ -65,9 +76,9 @@ export function v5Descriptor(
     };
 }
 
-/** An object's depth: its foot row, as everything with feet sorts. */
+/** An object's depth: its foot row, by the pixel, against walkers (`SQUARE_V5_OBJECT_TIE`). */
 export function v5ObjectDepth(object: Pick<SquareV5Object, 'footY'>): number {
-    return districtPropDepth(object.footY);
+    return districtPropDepth(object.footY) + ACTOR_TIE_BREAK - SQUARE_V5_OBJECT_TIE;
 }
 
 /**
@@ -99,7 +110,7 @@ export function v5WindowOwner(
  * facade it is cut from. Alone, its light's row.
  */
 export function v5WindowDepth(window: SquareV5Window, owner: SquareV5Object | null): number {
-    if (window.footY !== undefined) return districtPropDepth(window.footY) + SQUARE_V5_WINDOW_LIFT;
+    if (window.footY !== undefined) return v5ObjectDepth({ footY: window.footY }) + SQUARE_V5_WINDOW_LIFT;
     return owner ? v5ObjectDepth(owner) + SQUARE_V5_WINDOW_LIFT : districtPropDepth(window.light.y);
 }
 
@@ -109,7 +120,7 @@ export function v5WindowDepth(window: SquareV5Window, owner: SquareV5Object | nu
  * still under a walker standing on that row.
  */
 export function v5PlantDepth(plant: Pick<SquareV5Plant, 'y' | 'pivot' | 'footY'>): number {
-    return districtPropDepth(plant.footY ?? plant.y + plant.pivot.y) + SQUARE_V5_PLANT_LIFT;
+    return v5ObjectDepth({ footY: plant.footY ?? plant.y + plant.pivot.y }) + SQUARE_V5_PLANT_LIFT;
 }
 
 /** The ground the cast may stand on: v4's or v5's contract alike. */

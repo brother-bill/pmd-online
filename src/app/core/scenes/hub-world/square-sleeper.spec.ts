@@ -7,6 +7,7 @@ import {
     SQUARE_SLEEPER_KEY,
     sleeperInteractable,
     sleeperLetter,
+    liveDisplayHeight,
     speciesForDexId,
 } from './square-sleeper';
 
@@ -65,5 +66,24 @@ describe('the floating letters', () => {
                 { dx: 10, dy: -10, alpha: 1 },
             ]);
         }
+    });
+});
+
+describe('its height, read every frame for the letters', () => {
+    it('is the drawn height while the atlas is live', () => {
+        expect(liveDisplayHeight({ frame: { texture: {} }, displayHeight: 40 })).toBe(40);
+    });
+
+    it('is null once the next scene evicted its atlas, instead of throwing in the game loop', () => {
+        // A removed texture leaves the sprite holding a destroyed Frame
+        // (`texture` and `data` null), and Phaser's `displayHeight` getter then throws.
+        const evicted = {
+            frame: { texture: null },
+            get displayHeight(): number {
+                throw new TypeError("Cannot read properties of null (reading 'sourceSize')");
+            },
+        };
+        expect(liveDisplayHeight(evicted)).toBeNull();
+        expect(liveDisplayHeight({ frame: null, displayHeight: 0 })).toBeNull();
     });
 });

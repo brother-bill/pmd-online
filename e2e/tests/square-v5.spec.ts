@@ -5,19 +5,25 @@ import { HUB_ENTRY_BEATS } from '../helpers/boot';
 import { test, expect } from '../helpers/fixtures';
 
 /**
- * Square v5 behind the Developer preview (owner 2026-10-23), as a player
- * meets it: Kangaskhan standing in FRONT of the storage it keeps (v4 drew it
- * behind the building's flat above layer), the night as a light map that
- * lights the leader under a lamp, the windows coming on, the sleeper, and the
- * shipped square's whole cast standing in it, the shiny Psyduck included.
+ * Square v5, every player's square (owner 2026-10-23), as a player meets it.
  *
- * The art is a committed fixture (`e2e/fixtures/square-v5/`, cut from the
- * square-v5 export of 2026-10-23: its real stations and exits, the storage
- * building and counter with their windows, three blooms and a bush, on a
- * flat lawn with one plaza lamp), served by
- * `page.route` from a host that does not exist, through the
- * `?square-v5-base` folder rule. The keepers, townsfolk and sleeper are CDN
- * sprites, so this needs the assets like every square spec.
+ * The first test is the default itself: a save with no flags, no `?dev` and
+ * no pin stands in v5 read off the CDN (the live contract), with Sudowoodo
+ * behind his moved stall and the prompt naming him from its approach. The
+ * square-entry smoke (`plot-round-trip`) asserts the same default on the
+ * deploy tier.
+ *
+ * The second is the night and the depth, on a committed fixture
+ * (`e2e/fixtures/square-v5/`, cut from the live contract: its real stations
+ * and exits, the storage building and counter with their windows, the
+ * stall's back and counter, three blooms and a bush, on a flat lawn with one
+ * plaza lamp), served by `page.route` from a host that does not exist,
+ * through the `?square-v5-base` folder rule, so the pixels it measures do
+ * not move with the art: Kangaskhan standing in FRONT of the storage it
+ * keeps, the night as a light map that lights the leader under a lamp, the
+ * windows coming on, the sleeper, and the shipped square's whole cast
+ * standing in it, the shiny Psyduck included. The keepers, townsfolk and
+ * sleeper are CDN sprites, so both need the assets like every square spec.
  *
  * The RULES (the contract, depth by foot row, the light map's maths, the
  * window schedule, the plants' motion, the roster) are unit specs beside
@@ -41,6 +47,12 @@ interface V5Report {
     leader: { x: number; y: number; light: { r: number; g: number; b: number } | null } | null;
 }
 
+interface HubStations {
+    stations: { key: string; x: number; y: number }[];
+    prompt: string | null;
+    promptReady: boolean;
+}
+
 interface TownsfolkReport {
     layout: string;
     expected: string[];
@@ -52,6 +64,10 @@ interface TownsfolkReport {
 const report = (page: Page): Promise<V5Report | null> => page.evaluate(() => (window as any).__pmdTestApi.squareV5());
 const townsfolk = (page: Page): Promise<TownsfolkReport | null> =>
     page.evaluate(() => (window as any).__pmdTestApi.squareTownsfolk());
+const hubStations = (page: Page): Promise<HubStations | null> => page.evaluate(() => (window as any).__pmdTestApi.hubStations());
+
+/** The live contract every player's square is built from. */
+const LIVE_CONTRACT = 'https://assets.tahatime.com/feature/hub-world/square-v5/square-v5.json';
 
 async function serveFixture(page: Page): Promise<void> {
     await page.route(`${ART}/**`, async route => {
@@ -100,7 +116,60 @@ async function middleLuma(page: Page): Promise<number> {
     }, png.toString('base64'));
 }
 
-test.describe('square v5 (developer preview)', () => {
+test.describe('square v5, the default square', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    test('a player with no flags stands in v5 off the CDN, Sudowoodo behind his moved stall', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/hub-world/square-v5/square-v5.json']);
+        const live = await (await page.request.get(LIVE_CONTRACT)).json() as {
+            objects: { id: string }[];
+            stations: Record<string, { x: number; y: number; approach?: { x: number; y: number } }>;
+        };
+
+        // The whole contract stood up: every object, the night and the plants.
+        await expect(async () => {
+            const v5 = await report(page);
+            expect(v5?.layout).toBe('v5');
+            expect(v5?.objects.map(object => object.id).sort()).toEqual(live.objects.map(object => object.id).sort());
+            expect(v5?.night?.lightMap.mode).toBe('map');
+            expect(v5?.plants?.plants.length).toBeGreaterThan(0);
+            expect(v5?.stations.find(station => station.key === 'wareshop')?.depth).not.toBeNull();
+        }).toPass({ timeout: 30_000 });
+
+        // Every keeper on the contract's point: the wareshop's is the moved one.
+        const stations = (await hubStations(page))!;
+        for (const station of stations.stations) {
+            if (live.stations[station.key]) expect({ x: station.x, y: station.y }, station.key).toEqual({ x: live.stations[station.key].x, y: live.stations[station.key].y });
+        }
+        expect(stations.stations.find(station => station.key === 'wareshop')).toMatchObject({ x: 856, y: 454 });
+
+        // Depth: Sudowoodo draws over the stall's awning and posts, and the
+        // counter (with its wares) over him.
+        const v5 = (await report(page))!;
+        const back = v5.objects.find(object => object.id === 'stall-back')!;
+        const counter = v5.objects.find(object => object.id === 'stall-counter')!;
+        const sudowoodo = v5.stations.find(station => station.key === 'wareshop')!;
+        expect(sudowoodo.depth!).toBeGreaterThan(back.depth);
+        expect(counter.depth).toBeGreaterThan(sudowoodo.depth!);
+
+        // Walked up to from the stall's approach, the prompt names him, and
+        // the station opens his shop.
+        const approach = live.stations['wareshop'].approach!;
+        await place(page, approach.x, approach.y);
+        await expect.poll(async () => {
+            const now = await hubStations(page);
+            return now?.promptReady ? now.prompt : null;
+        }).toBe('wareshop');
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
+        const wares = page.getByRole('dialog', { name: 'Sudowoodo Wares' });
+        await expect(wares).toBeVisible();
+        await wares.getByRole('button', { name: 'Leave' }).click();
+        await expect(wares).toHaveCount(0);
+    });
+});
+
+test.describe('square v5: depth and the night, on the fixture', () => {
     // The shiny Psyduck joins the square once act 1 is complete; the square
     // reads the beats at create time, hence the rebuild.
     test.use({
@@ -113,7 +182,10 @@ test.describe('square v5 (developer preview)', () => {
         await game.skipWithoutAssets();
         await serveFixture(page);
         try {
-            // The shipped square's cast first: who the story stands up today.
+            // The shipped square's cast first (the fallback v5 replaces): who
+            // the story stands up today.
+            await page.evaluate(() => (window as any).__pmdTestApi.useSquare('shipped'));
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
             await expect(async () => {
                 const shipped = await townsfolk(page);
                 expect(shipped?.layout).toBe('shipped');
@@ -122,12 +194,12 @@ test.describe('square v5 (developer preview)', () => {
             const shippedCast = (await townsfolk(page))!.expected;
             expect(shippedCast).toContain('cultivator-student-shiny');
 
-            await page.evaluate(base => (window as any).__pmdTestApi.useSquarePreview('v5', base), ART);
+            await page.evaluate(base => (window as any).__pmdTestApi.useSquare('v5', base), ART);
             expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
             await expect(async () => {
                 const v5 = await report(page);
                 expect(v5?.layout).toBe('v5');
-                expect(v5?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter']);
+                expect(v5?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter', 'stall-back', 'stall-counter']);
                 expect(v5?.night?.lightMap.mode).toBe('map');
                 expect(v5?.plants?.plants).toHaveLength(4);
                 expect(v5?.stations.find(station => station.key === 'storage')?.depth).not.toBeNull();
@@ -180,7 +252,7 @@ test.describe('square v5 (developer preview)', () => {
         } finally {
             await page.evaluate(() => {
                 (window as any).__pmdLighting?.clear();
-                (window as any).__pmdTestApi.useSquarePreview('off');
+                (window as any).__pmdTestApi.useSquare(null);
             });
             await page.evaluate(() => (window as any).__pmdTestApi.reenterScene());
             await page.unroute(`${ART}/**`);

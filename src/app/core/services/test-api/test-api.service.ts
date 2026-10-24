@@ -9,7 +9,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
 import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
-import type { SquareDecorReport } from '../../scenes/hub-world/square-decor-layer';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
@@ -99,7 +98,7 @@ import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { SquarePaintingService } from '../square-painting/square-painting.service';
-import type { SquarePreviewChoice } from '../square-painting/square-painting.service';
+import type { SquareTestChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { SyncService } from '../sync/sync.service';
@@ -1386,42 +1385,11 @@ export class TestApiService {
                 this.districtStationsOf(this.scenes.getCurrentScene()),
 
             /**
-             * The v3 square's decor pass (owner 2026-10-20, `square-decor.ts`):
-             * every placement stood up this visit with its depth and frame,
-             * each lamp glow's alpha, and the cloud shadow. Null outside the
-             * square, and on any square with no decor — which is the shipped
-             * one always, and v3 until `square-v3-decor.json` is published.
-             */
-            squareDecor: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    scene?: { key?: string };
-                    decorReport?: () => SquareDecorReport | null;
-                } | null;
-                if (scene?.scene?.key !== Scenes.HubWorld) return null;
-                return scene.decorReport?.() ?? null;
-            },
-            /**
-             * Mount the two-placement fixture (a lamp post and a flower,
-             * `square-decor-fixture.ts`, sheets drawn in the page) and its
-             * cloud shadow on the live square, in place of this visit's decor
-             * and on whichever painting is up, and return `squareDecor()`'s
-             * report. The probe's way to watch the pass before the
-             * operator's sheets exist. Null outside the square.
-             */
-            squareDecorFixture: async () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    scene?: { key?: string };
-                    mountDecorFixture?: () => Promise<SquareDecorReport | null>;
-                } | null;
-                if (scene?.scene?.key !== Scenes.HubWorld) return null;
-                return (await scene.mountDecorFixture?.()) ?? null;
-            },
-
-            /**
-             * Square v4 (owner 2026-10-22): its lamps (each one's dusk state
-             * and glow alphas), its ambient animations (frame, rustling) and
-             * the sleeper, plus the gate's touch strip and the town's dusk
-             * now. Null outside the square and on any square but v4.
+             * Square v5's v4 half (owner 2026-10-22): its lamps (each one's
+             * dusk state and glow alphas), its ambient animations (frame,
+             * rustling) and the sleeper, plus the gate's touch strip and the
+             * town's dusk now. Null outside the square and on the shipped
+             * square (the fallback when v5 does not arrive).
              */
             squareV4: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
@@ -1450,7 +1418,8 @@ export class TestApiService {
              * window's level and depth, each lamp's level), the plants'
              * offsets, the townsfolk standing (with the shiny Psyduck's
              * coat), the keepers' depths and the leader's light where they
-             * stand. Null outside the square and on any square but v5.
+             * stand. Null outside the square and on the shipped square (the
+             * fallback when v5 does not arrive).
              */
             squareV5: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
@@ -1461,15 +1430,15 @@ export class TestApiService {
                 return scene.squareV5Report?.() ?? null;
             },
             /**
-             * Choose the preview square for this session without `?dev` or
-             * an admin ('off' | 'v3' | 'v4' | 'v5'), and for v4 or v5 the
-             * folder its export is read from (`?square-v4-base=` /
-             * `?square-v5-base=`'s seam). Debug hooks only
-             * (`SquarePaintingService.useTestPreview`). Applies on the next
-             * square entry: follow it with `reenterScene()`.
+             * Pin this session's square without `?dev` or an admin: 'v5'
+             * (optionally read from `base`, a folder holding its export —
+             * `?square-v5-base=`'s seam), 'shipped' (5327.png, the fallback
+             * when v5 does not arrive), or null to lift the pin. Debug hooks
+             * only (`SquarePaintingService.useTestSquare`). Applies on the
+             * next square entry: follow it with `reenterScene()`.
              */
-            useSquarePreview: (choice: SquarePreviewChoice, base?: string) =>
-                this.squarePainting.useTestPreview(choice, base),
+            useSquare: (choice: SquareTestChoice | null, base?: string) =>
+                this.squarePainting.useTestSquare(choice, base),
 
             // ─── party chat (doc 23) ───
             /**
