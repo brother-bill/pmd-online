@@ -19,7 +19,7 @@ import {
     expectReadableTitleScreen,
     expectReadableWorldText,
     holdFarsightSpecs,
-    popLeaderDamageNumber,
+    readWithLeaderDamageNumber,
 } from '../helpers/readable-text';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
@@ -655,7 +655,7 @@ test.describe('portrait phone, 390x844', () => {
         await holdFarsightSpecs(page);
         await enterDungeon(page);
         await expectReadableAtZoom(page, 'portrait phone, a dungeon floor', MOST_ZOOMED_OUT, {
-            afterZoom: () => popLeaderDamageNumber(page),
+            read: readWithLeaderDamageNumber(page),
         });
 
         const hud = await page.evaluate(() =>

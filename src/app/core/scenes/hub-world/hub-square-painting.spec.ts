@@ -45,7 +45,7 @@ function scene(opts: { wanted: boolean; arrives: boolean; contract?: SquareV5Con
         descriptor: HUB_DESCRIPTOR,
         stations: [...SQUARE_STATIONS, { key: 'visitor', x: 1, y: 1 }],
         hillPoint: { ...SQUARE_LAYOUT.hillPoint },
-        squarePainting: { wanted: () => opts.wanted, markAvailability, v5Contract: contract, v5Url: url },
+        squarePainting: { wanted: () => opts.wanted, markAvailability, v5Contract: contract, v5Atlas: async () => null, v5Url: url },
         ensureDistrictAssets,
         cacheV4Map,
         loadV5Objects,

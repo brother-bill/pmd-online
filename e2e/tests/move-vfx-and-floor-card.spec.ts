@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { enterDungeon } from '../helpers/boot';
-import { expectReadableAtZoom, holdFarsightSpecs, popLeaderDamageNumber } from '../helpers/readable-text';
+import { expectReadableAtZoom, holdFarsightSpecs, readWithLeaderDamageNumber } from '../helpers/readable-text';
 
 /**
  * Presentation probes for doc 30 §1.7 — the two halves of "no swing is
@@ -170,7 +170,7 @@ test.describe('doc 30 §1.7 presentation', () => {
         // out still reaches the readable floor. The phone's half is
         // `ui-scale-probe`'s.
         await expectReadableAtZoom(page, 'desktop, a dungeon floor', BALANCE.dungeonZoom.min, {
-            afterZoom: () => popLeaderDamageNumber(page),
+            read: readWithLeaderDamageNumber(page),
         });
     });
 });

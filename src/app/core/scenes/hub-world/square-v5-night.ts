@@ -4,6 +4,7 @@ import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/
 import { LampSchedule } from '../../../shared/lib/lighting/lamp-lights';
 import { lightMapAmbient } from '../../../shared/lib/lighting/light-map';
 import type { Rgb } from '../../../shared/lib/lighting/light-map';
+import type { SheetSource } from '../../../shared/lib/ambient/plant-sway-layer';
 import { LightMapLayer } from '../../../shared/lib/lighting/light-map-layer';
 import type { LightMapReport } from '../../../shared/lib/lighting/light-map-layer';
 import type { LightingFrame } from '../../../shared/lib/lighting/lighting.types';
@@ -13,6 +14,8 @@ import { SQUARE_V5_LIGHT_MAP_DEPTH, v5LampLights, v5WindowDepth, v5WindowLights,
 export interface SquareV5NightOptions {
     readonly contract: SquareV5Contract;
     url(path: string): string;
+    /** A sheet already loaded (the square's atlas), or null to load it on its own from `url`. */
+    source?(sheet: string): SheetSource | null;
     readonly keyPrefix: string;
     /** The objects' sheet sizes, to find the building a window is cut from. */
     readonly objectSizes: ReadonlyMap<string, { width: number; height: number }>;
@@ -68,6 +71,7 @@ export class SquareV5Night {
         const visit = new SceneLoadVisit(scene);
         try {
             for (const def of opts.contract.windows) {
+                if (opts.source?.(def.sheet)) continue;
                 const key = windowKey(opts.keyPrefix, def);
                 if (!scene.textures.exists(key)) scene.load.image(key, opts.url(def.sheet));
             }
@@ -85,11 +89,12 @@ export class SquareV5Night {
     private constructor(private readonly scene: Phaser.Scene, private readonly opts: SquareV5NightOptions) {
         const { contract } = opts;
         for (const [index, def] of contract.windows.entries()) {
-            const key = windowKey(opts.keyPrefix, def);
-            if (!scene.textures.exists(key)) continue;
+            const own = windowKey(opts.keyPrefix, def);
+            const from = opts.source?.(def.sheet) ?? (scene.textures.exists(own) ? { key: own } : null);
+            if (!from) continue;
             const owner = v5WindowOwner(def, contract.objects, opts.objectSizes);
             const sprite = scene.add
-                .image(Math.round(def.x), Math.round(def.y), key)
+                .image(Math.round(def.x), Math.round(def.y), from.key, from.frame)
                 .setOrigin(0, 0)
                 .setDepth(v5WindowDepth(def, owner))
                 .setName(`window:${def.id}`)

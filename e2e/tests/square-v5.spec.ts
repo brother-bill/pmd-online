@@ -43,6 +43,8 @@ interface V5Report {
         lamps: { id: string; level: number }[];
     } | null;
     plants: { plants: { id: string; kind: string }[] } | null;
+    atlas: string | null;
+    textures: { objects: string[]; windows: string[]; plants: string[] };
     stations: { key: string; depth: number | null }[];
     leader: { x: number; y: number; light: { r: number; g: number; b: number } | null } | null;
 }
@@ -68,6 +70,16 @@ const hubStations = (page: Page): Promise<HubStations | null> => page.evaluate((
 
 /** The live contract every player's square is built from. */
 const LIVE_CONTRACT = 'https://assets.tahatime.com/feature/hub-world/square-v5/square-v5.json';
+/** Its sprite atlas's index (`scripts/square_v5_atlas.py`). */
+const LIVE_ATLAS = 'https://assets.tahatime.com/feature/hub-world/square-v5/atlas/square-v5-atlas.json';
+
+/** FNV-1a 32 of a contract's bytes (BOM dropped), as `square-v5-atlas.ts` fingerprints it. */
+function fingerprint(bytes: Buffer): string {
+    const body = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes;
+    let h = 0x811c9dc5;
+    for (const byte of body) h = Math.imul(h ^ byte, 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+}
 
 async function serveFixture(page: Page): Promise<void> {
     await page.route(`${ART}/**`, async route => {
@@ -122,7 +134,8 @@ test.describe('square v5, the default square', () => {
     test('a player with no flags stands in v5 off the CDN, Sudowoodo behind his moved stall', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/hub-world/square-v5/square-v5.json']);
-        const live = await (await page.request.get(LIVE_CONTRACT)).json() as {
+        const liveBytes = await (await page.request.get(LIVE_CONTRACT)).body();
+        const live = JSON.parse(liveBytes.toString('utf8').replace(/^\uFEFF/, '')) as {
             objects: { id: string }[];
             stations: Record<string, { x: number; y: number; approach?: { x: number; y: number } }>;
         };
@@ -136,6 +149,22 @@ test.describe('square v5, the default square', () => {
             expect(v5?.plants?.plants.length).toBeGreaterThan(0);
             expect(v5?.stations.find(station => station.key === 'wareshop')?.depth).not.toBeNull();
         }).toPass({ timeout: 30_000 });
+
+        // Its sprites came from the atlas when the CDN's atlas was cut from
+        // this contract (two requests, not ~270: CI run 40047409163), and
+        // the plants from one bake; a stale or missing atlas, sheet by sheet.
+        const index = await page.request.get(LIVE_ATLAS);
+        const meta = index.ok() ? ((await index.json()) as { meta?: { image?: string; contract?: string } }).meta : undefined;
+        const drawn = (await report(page))!;
+        if (meta?.contract === fingerprint(liveBytes)) {
+            expect(drawn.atlas).toBe(`atlas/${meta.image}`);
+            expect(drawn.textures.objects).toHaveLength(1);
+            expect(drawn.textures.windows).toEqual(drawn.textures.objects);
+            expect(drawn.textures.plants).toHaveLength(1);
+        } else {
+            test.info().annotations.push({ type: 'square-v5-atlas', description: 'stale or missing: re-run scripts/square_v5_atlas.py' });
+            expect(drawn.atlas).toBeNull();
+        }
 
         // Every keeper on the contract's point: the wareshop's is the moved one.
         const stations = (await hubStations(page))!;

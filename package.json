@@ -25,6 +25,7 @@
         "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
         "generate:move-data": "node --experimental-strip-types scripts/generate-move-data.ts",
         "generate:beatmap": "${PYTHON:-python3} scripts/beatmap.py",
+        "pack:square-v5-atlas": "${PYTHON:-python3} scripts/square_v5_atlas.py",
         "validate:content": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/validate-dungeon-registry.ts && node --experimental-strip-types scripts/audit-item-assets.ts && node --experimental-strip-types scripts/validate-story-keys.ts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts --check && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-evolution-edges.ts --check",
         "validate:story-keys": "node --experimental-strip-types scripts/validate-story-keys.ts",
         "generate:market-items": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-market-items.ts",

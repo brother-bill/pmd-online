@@ -104,6 +104,14 @@ describe('pickSquareLayout: v5 for everyone, the shipped square as the fallback'
         expect(markAvailability).toHaveBeenCalledWith(true);
     });
 
+    it('its atlas, when the service has one, rides on the layout before anything loads', async () => {
+        const atlas = { image: 'atlas/square-v5-atlas-0123abcd.png', frames: { 'objects/storage-body.png': { frame: { x: 2, y: 2, w: 4, h: 4 } } } };
+        const load = vi.fn(async (layout: { v5?: { atlas: unknown } }) => layout.v5?.atlas === atlas);
+        const layout = await pickSquareLayout({ wanted: true, v5: { ...v5(), atlas: async () => atlas }, load, markAvailability: vi.fn() });
+        expect(layout.v5?.atlas).toBe(atlas);
+        expect(await pickSquareLayout({ wanted: true, v5: v5(), load: async () => true, markAvailability: vi.fn() })).toMatchObject({ v5: { atlas: null } });
+    });
+
     it('wanted, but no contract: the shipped square, nothing loaded, and the session learns it', async () => {
         const load = vi.fn(async () => true);
         const markAvailability = vi.fn();
