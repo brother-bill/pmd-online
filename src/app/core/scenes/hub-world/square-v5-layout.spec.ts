@@ -110,9 +110,11 @@ describe('the v5 square', () => {
     it('lamps and windows become lights at their levels, with their own reach and colour', () => {
         const c = contract();
         expect(v5LampLights(c, [1, 0.5])).toEqual([
-            { id: 'w-bridge-n', x: 105.5, y: 254, radius: 56, colour: 0xffd27f, level: 1, strength: BALANCE.lightMap.lampStrength },
-            { id: 'gate-n', x: 929.5, y: 254, radius: 56, colour: 0xffd27f, level: 0.5, strength: BALANCE.lightMap.lampStrength },
+            { id: 'w-bridge-n', x: 105.5, y: 254, radius: 56, baseRadius: 56, colour: 0xffd27f, level: 1, strength: BALANCE.lightMap.lampStrength },
+            { id: 'gate-n', x: 929.5, y: 254, radius: 56, baseRadius: 56, colour: 0xffd27f, level: 0.5, strength: BALANCE.lightMap.lampStrength },
         ]);
+        // A lamp's reach breathes its pool around the contract's radius, which the stamp is baked at.
+        expect(v5LampLights(c, [1, 1], [1.03, 0.8]).map(light => [light.radius, light.baseRadius])).toEqual([[56 * 1.03, 56], [56 * 0.8, 56]]);
         expect(v5WindowLights(c, [])[0]).toMatchObject({ id: 'storage-body-mouth', x: 328, y: 456, radius: 32, colour: 0xf8b860, level: 0 });
     });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
-import { LampSchedule, igniteDurationMs, lampDip, lampSeed, lampThreshold } from './lamp-lights';
+import { LampSchedule, igniteDurationMs, lampSeed, lampThreshold } from './lamp-lights';
 
 /**
  * Lit windows (square v5): `LampSchedule` on `BALANCE.windowLights`. The
@@ -50,16 +50,16 @@ describe('the window schedule', () => {
         for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeGreaterThanOrEqual(levels[i - 1] - 2 * tuning.flickerAmount);
     });
 
-    it('once lit it barely breathes and never dips', () => {
+    it('once lit it barely breathes, and its reach stays put', () => {
         const s = schedule();
         s.update(1, 0, false);
         let low = Infinity;
         let high = -Infinity;
         for (let t = 0; t < 60_000; t += 97) {
-            const level = s.update(1, t, false)[0].level;
-            low = Math.min(low, level);
-            high = Math.max(high, level);
-            expect(lampDip(t, lampSeed(windows[0].id), tuning)).toBe(0);
+            const [state] = s.update(1, t, false);
+            low = Math.min(low, state.level);
+            high = Math.max(high, state.level);
+            expect(state.reach).toBe(1);
         }
         expect(high - low).toBeLessThanOrEqual(2 * tuning.flickerAmount + 1e-9);
     });

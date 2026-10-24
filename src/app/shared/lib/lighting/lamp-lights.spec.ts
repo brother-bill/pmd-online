@@ -7,8 +7,10 @@ import {
     smoothGlowAlpha,
     igniteDurationMs,
     igniteLevel,
-    lampDip,
+    lampEase,
     lampFlame,
+    lampFlicker,
+    lampNoise,
     lampSeed,
     lampThreshold,
 } from './lamp-lights';
@@ -16,8 +18,9 @@ import type { LampLightDef } from './lamp-lights';
 
 /**
  * Lamp lights (owner 2026-10-22, square v4): lamps that come on one by one
- * at dusk, sputter as they light, waver once lit, and under reduced motion
- * are simply on or off. Every rule is a function of (lamp id, dusk, time),
+ * at dusk, ease up as they light (no sputter since 2026-10-24), breathe
+ * gently once lit (level and reach together), and under reduced motion are
+ * simply on or off. Every rule is a function of (lamp id, dusk, time),
  * so the same lamp lights first, and flickers the same way, for everyone.
  */
 
@@ -51,32 +54,67 @@ describe('when each lamp comes on', () => {
 });
 
 describe('lighting up', () => {
-    it('arriving after dark finds the lamps already burning, not sputtering', () => {
+    it('arriving after dark finds the lamps already burning, not lighting', () => {
         const states = new LampSchedule(LAMPS).update(1, 50_000, false);
         expect(states.every(state => state.lit && !state.igniting)).toBe(true);
-        expect(states.every(state => state.level > 0.5)).toBe(true);
+        expect(states.every(state => state.level > 0.9)).toBe(true);
     });
 
-    it('a lamp whose threshold dusk crosses sputters, then settles at full', () => {
+    it('a lamp whose threshold dusk crosses eases up once, no strobe, and settles at full', () => {
         const [first] = LAMPS;
         const schedule = new LampSchedule([first]);
         const threshold = lampThreshold(first.id);
         schedule.update(threshold - 0.01, 0, false);
         const [caught] = schedule.update(threshold + 0.001, 1000, false);
-        expect(caught.lit).toBe(true);
-        expect(caught.igniting).toBe(true);
+        expect(caught).toMatchObject({ lit: true, igniting: true });
         const seed = lampSeed(first.id);
-        const levels = Array.from({ length: 40 }, (_, i) => igniteLevel(i * 10, seed));
-        // It blinks: it drops back down at least once before it is fully lit.
-        const dips = levels.slice(1).filter((level, i) => level < levels[i] - 0.3).length;
-        expect(dips).toBeGreaterThanOrEqual(1);
-        const settled = schedule.update(threshold + 0.001, 1000 + igniteDurationMs(seed) + 1, false)[0];
+        const total = igniteDurationMs(seed);
+        // Monotone from dark to full: it never drops back down.
+        const levels = Array.from({ length: 101 }, (_, i) => igniteLevel((total * i) / 100, seed));
+        expect(levels[0]).toBe(0);
+        expect(levels[100]).toBe(1);
+        for (let i = 1; i < levels.length; i++) expect(levels[i]).toBeGreaterThanOrEqual(levels[i - 1]);
+        // Soft at both ends (a smoothstep): the first and last 5% of the ramp move it under 1%.
+        expect(lampEase(0.05)).toBeLessThan(0.01);
+        expect(1 - lampEase(0.95)).toBeLessThan(0.01);
+        const settled = schedule.update(threshold + 0.001, 1000 + total + 1, false)[0];
         expect(settled.igniting).toBe(false);
-        expect(settled.level).toBeGreaterThan(1 - tuning.flickerAmount - tuning.dipDepth - 0.01);
+        expect(settled.level).toBeGreaterThan(1 - tuning.flickerAmount - 1e-9);
     });
 
-    it('the sputter is the same every time for the same lamp, and differs between lamps', () => {
-        const curve = (id: string) => Array.from({ length: 30 }, (_, i) => igniteLevel(i * 25, lampSeed(id)));
+    it('the rise takes 0.3-0.6 s, after a stagger of its own, and its reach grows in with it', () => {
+        expect(tuning.ignite).toHaveLength(0);
+        const rises = LAMPS.map(({ id }) => {
+            const seed = lampSeed(id);
+            let start = 0;
+            while (igniteLevel(start, seed) === 0) start += 5;
+            return { start, rise: igniteDurationMs(seed) - start };
+        });
+        for (const { start, rise } of rises) {
+            expect(start).toBeLessThanOrEqual(tuning.igniteDelayMs + 5);
+            expect(rise).toBeGreaterThanOrEqual(300 - 5);
+            expect(rise).toBeLessThanOrEqual(600);
+        }
+        // Lamps crossing together come on at different moments.
+        expect(new Set(rises.map(row => Math.round(row.start / 50))).size).toBeGreaterThan(LAMPS.length / 2);
+        const [first] = LAMPS;
+        const schedule = new LampSchedule([first]);
+        schedule.update(0, 0, false);
+        const at = (ms: number) => schedule.update(1, ms, false)[0];
+        // It starts at igniteReachFrom of its radius (give or take its breath)…
+        expect(Math.abs(at(1).reach / tuning.igniteReachFrom - 1)).toBeLessThanOrEqual(tuning.flickerReach + 1e-9);
+        let last = 0;
+        for (let ms = 1; ms <= igniteDurationMs(lampSeed(first.id)); ms += 20) {
+            const { reach } = at(ms);
+            expect(reach).toBeGreaterThanOrEqual(last - 0.01);
+            last = reach;
+        }
+        // …and ends at all of it.
+        expect(Math.abs(at(igniteDurationMs(lampSeed(first.id)) + 1).reach - 1)).toBeLessThanOrEqual(tuning.flickerReach + 1e-9);
+    });
+
+    it('the ignition is the same every time for the same lamp, and differs between lamps', () => {
+        const curve = (id: string) => Array.from({ length: 30 }, (_, i) => igniteLevel(i * 40, lampSeed(id)));
         expect(curve('lamp-1')).toEqual(curve('lamp-1'));
         const shapes = new Set(LAMPS.map(({ id }) => JSON.stringify(curve(id))));
         expect(shapes.size).toBeGreaterThan(1);
@@ -104,38 +142,67 @@ describe('the flame', () => {
         }
     });
 
-    it('stays within its waver and its rare dip, and never goes dark', () => {
+    it('is subtle: within ±flickerAmount, and it does move', () => {
         let min = Infinity;
         let max = -Infinity;
-        for (let t = 0; t < 60_000; t += 7) {
+        for (let t = 0; t < 120_000; t += 7) {
             const value = lampFlame(t, lampSeed('lamp-5'));
             min = Math.min(min, value);
             max = Math.max(max, value);
         }
+        expect(tuning.flickerAmount).toBeLessThanOrEqual(0.05);
         expect(max).toBeLessThanOrEqual(1 + tuning.flickerAmount + 1e-9);
-        expect(min).toBeGreaterThanOrEqual((1 - tuning.flickerAmount) * (1 - tuning.dipDepth) - 1e-9);
+        expect(min).toBeGreaterThanOrEqual(1 - tuning.flickerAmount - 1e-9);
         expect(max - min).toBeGreaterThan(tuning.flickerAmount);
     });
 
-    it('dips are short and decided per window, the same for everybody', () => {
-        const seed = lampSeed('lamp-7');
-        let dipping = 0;
-        for (let t = 0; t < tuning.dipWindowMs * 40; t += 10) if (lampDip(t, seed) > 0) dipping += 10;
-        // About dipChance of the windows hold one dip of dipMs.
-        expect(dipping).toBeGreaterThan(0);
-        expect(dipping).toBeLessThanOrEqual(40 * tuning.dipMs + 10);
-        expect(lampDip(12_345, seed)).toBe(lampDip(12_345, seed));
+    it('is slow and smooth: no jumps, even frame to frame at 60 fps', () => {
+        // The steepest the noise can move is 1.5 × its range per unit, at
+        // the lamp's rate (≤ flickerHz.high) and the octave's 2.17×; at 60 fps
+        // a frame moves the level well under a tenth of a percent.
+        const seed = lampSeed('lamp-8');
+        let steepest = 0;
+        for (let t = 0; t < 60_000; t += 1000 / 60) {
+            steepest = Math.max(steepest, Math.abs(lampFlame(t + 1000 / 60, seed) - lampFlame(t, seed)));
+        }
+        expect(steepest).toBeLessThan(0.003);
+        // Continuous across the noise's whole-number knots.
+        expect(Math.abs(lampNoise(3 - 1e-9, 7) - lampNoise(3, 7))).toBeLessThan(1e-6);
+    });
+
+    it('each lamp has its own phase and rate', () => {
+        const at = (id: string) => Array.from({ length: 20 }, (_, i) => lampFlicker(i * 500, lampSeed(id)).toFixed(4)).join();
+        expect(new Set(LAMPS.map(({ id }) => at(id))).size).toBe(LAMPS.length);
+    });
+
+    it('its reach breathes with its level, a few percent', () => {
+        const [first] = LAMPS;
+        const schedule = new LampSchedule([first]);
+        schedule.update(1, 0, false);
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let t = 0; t < 60_000; t += 50) {
+            const { level, reach } = schedule.update(1, t, false)[0];
+            // Together: both are the same drift, scaled.
+            expect((reach - 1) / tuning.flickerReach).toBeCloseTo((level - 1) / tuning.flickerAmount, 6);
+            lo = Math.min(lo, reach);
+            hi = Math.max(hi, reach);
+        }
+        expect(hi).toBeLessThanOrEqual(1 + tuning.flickerReach + 1e-9);
+        expect(lo).toBeGreaterThanOrEqual(1 - tuning.flickerReach - 1e-9);
+        expect(hi - lo).toBeGreaterThan(tuning.flickerReach);
+        expect(tuning.flickerReach).toBeLessThanOrEqual(0.05);
     });
 });
 
 describe('reduced motion', () => {
-    it('no sputter, no flicker, no fade: on at exactly 1, off at exactly 0', () => {
+    it('no ignition, no flicker, no fade: on at exactly 1, off at exactly 0, full reach', () => {
         const [first] = LAMPS;
         const schedule = new LampSchedule([first]);
         const threshold = lampThreshold(first.id);
         schedule.update(0, 0, true);
         const on = schedule.update(threshold + 0.01, 10, true)[0];
-        expect(on).toMatchObject({ lit: true, igniting: false, level: 1 });
+        expect(on).toMatchObject({ lit: true, igniting: false, level: 1, reach: 1 });
         for (const t of [20, 500, 7000]) expect(schedule.update(1, t, true)[0].level).toBe(1);
         expect(schedule.update(0, 8000, true)[0].level).toBe(0);
     });

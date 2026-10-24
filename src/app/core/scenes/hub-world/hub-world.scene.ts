@@ -1507,6 +1507,7 @@ export class HubWorldScene extends DistrictScene {
             keyPrefix: SQUARE_V5_CACHE_KEY,
             objectSizes: sizes,
             lampLevels: () => this.lampLights?.levels() ?? [],
+            lampReaches: () => this.lampLights?.reaches() ?? [],
             frame: () => this.outdoorLightingFrame(),
             reducedMotion,
             current,

@@ -42,6 +42,11 @@ export interface LightSource {
     readonly level: number;
     /** How much of the light's colour replaces the ambient where its falloff is 1. */
     readonly strength: number;
+    /**
+     * Its radius at rest, when `radius` is breathing around it (a lamp's
+     * reach): the stamp is baked once at this and drawn scaled. Absent, `radius`.
+     */
+    readonly baseRadius?: number;
 }
 
 export interface Rgb {
@@ -149,14 +154,20 @@ export function lightMapIdle(ambient: number, lights: readonly Pick<LightSource,
 }
 
 /**
- * The map's state as one string: ambient and every light's quantised level.
+ * The map's state as one string: ambient and every light's quantised level
+ * and radius (a lamp's pool breathes with its flame).
  * Equal keys draw equal textures, so a steady night (reduced motion, or the
  * windows' near-still breath) redraws nothing frame to frame.
  */
-export function lightMapKey(ambient: number, lights: readonly Pick<LightSource, 'level'>[]): string {
+export function lightMapKey(ambient: number, lights: readonly (Pick<LightSource, 'level'> & Partial<Pick<LightSource, 'radius'>>)[]): string {
     let key = (ambient & 0xffffff).toString(16);
-    for (const light of lights) key += `,${quantiseLevel(light.level)}`;
+    for (const light of lights) key += `,${quantiseLevel(light.level)}@${quantiseRadius(light.radius ?? 0)}`;
     return key;
+}
+
+/** A light's radius on the redraw grid: a quarter pixel (a lamp's pool breathes by a few px). */
+export function quantiseRadius(radius: number): number {
+    return Number.isFinite(radius) ? Math.round(radius * 4) / 4 : 0;
 }
 
 /**
