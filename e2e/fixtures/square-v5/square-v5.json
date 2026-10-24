@@ -1,5 +1,5 @@
 {
-  "fixture": "pmd-online e2e: square-v5.spec.ts. Cut from the live square-v5 contract (feature/hub-world/square-v5/square-v5.json, 2026-10-23, after Sudowoodo's stall moved): its real stations (wareshop at 856,454 with its approach) and exits, the storage building and counter with their windows, the stall's back and counter, three blooms and a bush, the storage and stall colliders; a plaza lamp on a flat lawn.",
+  "fixture": "pmd-online e2e: square-v5.spec.ts. Cut from the live square-v5 contract (feature/hub-world/square-v5/square-v5.json, 2026-10-23, after Sudowoodo's stall moved): its real stations (wareshop at 856,454 with its approach) and exits, the storage building and counter with their windows, the stall's back and counter, three blooms and a bush, the storage and stall colliders, and the west bridge's river colliders as re-exported 2026-10-24 (the deck open plank for plank: rows 296..330 free over the river x 120..175, [120,280,152,16] north of it and [120,331,56,5] south of it); a plaza lamp on a flat lawn.",
   "size": [
     944,
     704
@@ -33,6 +33,36 @@
   ],
   "colliders": [
     [
+      120,
+      216,
+      56,
+      64
+    ],
+    [
+      120,
+      280,
+      152,
+      16
+    ],
+    [
+      120,
+      331,
+      56,
+      5
+    ],
+    [
+      120,
+      336,
+      48,
+      8
+    ],
+    [
+      120,
+      344,
+      56,
+      176
+    ],
+    [
       376,
       384,
       16,
@@ -43,6 +73,12 @@
       440,
       112,
       24
+    ],
+    [
+      832,
+      440,
+      48,
+      32
     ],
     [
       288,
@@ -67,12 +103,6 @@
       512,
       16,
       16
-    ],
-    [
-      832,
-      440,
-      48,
-      32
     ]
   ],
   "objects": [

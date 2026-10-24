@@ -9,8 +9,11 @@ import { squareV4ContractJson } from './square-v4-contract.fixture';
  * as the live contract has it since the stall moved (the keeper at
  * (856,454) behind the counter, `approach` the walk-up spot in front of it,
  * the stall's back on 449 and its counter on 472, collider [832,440,48,32]),
- * a house, their windows (one carrying its own footY, as the export's do), a
- * bloom and a bush. A fresh object per call.
+ * the river's rows either side of the west bridge's deck as the 2026-10-24
+ * re-export cuts them ([120,280,152,16] north of the planks, [120,331,56,5]
+ * south: the deck's rows 296..330 open, not an 8 px grid's row), a house,
+ * their windows (one carrying its own footY, as the export's do), a bloom
+ * and a bush. A fresh object per call.
  */
 export function squareV5ContractJson(): Record<string, unknown> {
     const v4 = squareV4ContractJson();
@@ -25,7 +28,7 @@ export function squareV5ContractJson(): Record<string, unknown> {
             { id: 'w-bridge-n', x: 96.5, y: 286, light: [105.5, 254], radius: 56, color: '#ffd27f' },
             { id: 'gate-n', x: 920, y: 286, light: [929.5, 254] },
         ],
-        colliders: [...(v4['colliders'] as unknown[]), [272, 440, 112, 24], [832, 440, 48, 32]],
+        colliders: [...(v4['colliders'] as unknown[]), [120, 280, 152, 16], [120, 331, 56, 5], [272, 440, 112, 24], [832, 440, 48, 32]],
         objects: [
             { id: 'storage-body', kind: 'building', sheet: 'objects/storage-body.png', x: 269, y: 368, footY: 474 },
             { id: 'storage-counter', kind: 'counter', sheet: 'objects/storage-counter.png', x: 291, y: 488, footY: 509 },

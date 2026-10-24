@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { HUB_ENTRY_BEATS } from '../helpers/boot';
 import { test, expect } from '../helpers/fixtures';
+import { leanInto } from '../helpers/walk';
 
 /**
  * Square v5, every player's square (owner 2026-10-23), as a player meets it.
@@ -21,8 +22,9 @@ import { test, expect } from '../helpers/fixtures';
  * through the `?square-v5-base` folder rule, so the pixels it measures do
  * not move with the art: Kangaskhan standing in FRONT of the storage it
  * keeps, the night as a light map that lights the leader under a lamp, the
- * windows coming on, the sleeper, and the shipped square's whole cast
- * standing in it, the shiny Psyduck included. The keepers, townsfolk and
+ * windows coming on, the sleeper, the shipped square's whole cast
+ * standing in it, the shiny Psyduck included, and a walk right from the
+ * west exit across the west bridge's deck. The keepers, townsfolk and
  * sleeper are CDN sprites, so both need the assets like every square spec.
  *
  * The RULES (the contract, depth by foot row, the light map's maths, the
@@ -206,7 +208,7 @@ test.describe('square v5: depth and the night, on the fixture', () => {
         resetOptions: { beats: [...HUB_ENTRY_BEATS, 'act1.complete'], rebuild: true },
     });
 
-    test('Kangaskhan in front of its storage, a lamp lighting the leader, the windows on, the whole cast', async ({ game }) => {
+    test('Kangaskhan in front of its storage, a lamp lighting the leader, the windows on, the whole cast, the west bridge', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await serveFixture(page);
@@ -278,6 +280,19 @@ test.describe('square v5: depth and the night, on the fixture', () => {
             // Noon: the map hides (a white multiply is the art itself).
             await page.evaluate(() => (window as any).__pmdLighting.setHour(10));
             await expect.poll(async () => (await report(page))?.night?.lightMap.visible).toBe(false);
+
+            // The west bridge (owner 2026-10-24: coming from base camp and
+            // walking right, its collider stopped him short of the planks).
+            // From where the west exit lands a walker (`v4ReturnSpawn`:
+            // (36,314), facing right), holding right and nothing else
+            // crosses the deck on Arcade's own bodies: the walker comes to
+            // rest only well past the river (x 120..175), on the row it
+            // started on. `square-v5-reach.spec.ts` walks every row.
+            await place(page, 36, 314);
+            await expect.poll(async () => (await report(page))?.leader?.y).toBe(314);
+            const crossed = await leanInto(page, 'ArrowRight', 'west bridge, right only');
+            expect(crossed.x).toBeGreaterThan(200);
+            expect(crossed.y).toBe(314);
         } finally {
             await page.evaluate(() => {
                 (window as any).__pmdLighting?.clear();

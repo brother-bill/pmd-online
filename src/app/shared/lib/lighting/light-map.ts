@@ -10,7 +10,7 @@ import type { LightingFrame } from './lighting.types';
  *
  * One texture the size of the map, in the map's own pixels, cleared to the
  * AMBIENT colour (the town's tint for the hour, `LightingFrame.tint`) and then
- * each light laid over it as a banded radial falloff of its colour: at the
+ * each light laid over it as a smooth radial falloff of its colour: at the
  * light the map IS the light's colour (warm, near full), at its radius it is
  * the ambient, and between them it mixes (an alpha "over", not an add: an
  * add of warm onto the night's blue reads white, where lamplight reads warm). The
@@ -82,15 +82,24 @@ export function lightMapAmbient(frame: Pick<LightingFrame, 'tint' | 'duskMix'>):
 }
 
 /**
- * One light's falloff at `distance` px from it, 0..1, in `bands` flat steps:
- * 1 at the centre, 0 at `radius`. Banded so the pool reads as a few hard
- * rings on the art's pixel grid, never a blur.
+ * One light's falloff at `distance` px from it, 0..1: 1 at the centre, 0 at
+ * `radius`, one smooth curve between. `falloffPower` under 1 keeps a wide,
+ * even pool, and from `rimFade` of the radius out a smoothstep eases it to
+ * nothing, so the pool has no edge either: it ends with zero slope rather
+ * than a last step down.
+ *
+ * Smooth, not stepped: the pool used to be eight flat bands, and the owner did
+ * not want the concentric rings they drew round every lamp (2026-10-24). The
+ * two numbers are tuned to the banded pool's own light (its area integral:
+ * 0.441 of a full disc against the bands' 0.443), so a lamp lights as much
+ * ground as it did, at the same radius.
  */
-export function lightFalloff(distance: number, radius: number, bands = BALANCE.lightMap.bands): number {
+export function lightFalloff(distance: number, radius: number): number {
     if (!(radius > 0) || !(distance < radius)) return 0;
-    const smooth = (1 - Math.max(0, distance) / radius) ** BALANCE.lightMap.falloffPower;
-    const steps = Math.max(1, Math.round(bands));
-    return Math.ceil(smooth * steps) / steps;
+    const { falloffPower, rimFade } = BALANCE.lightMap;
+    const t = Math.max(0, distance) / radius;
+    const rim = clamp01((t - rimFade) / (1 - rimFade));
+    return (1 - t) ** falloffPower * (1 - rim * rim * (3 - 2 * rim));
 }
 
 /**

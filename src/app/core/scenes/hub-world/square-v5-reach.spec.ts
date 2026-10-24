@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import LIVE from '../../../../testing/fixtures/square-v5.json';
-import { OCTANTS, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
+import { DEFAULT_BODY, OCTANTS, STATION_RADIUS, mapReach, reachGrid } from '../../../../testing/station-reach';
 import type { ObstacleFixture, PromptTarget } from '../../../../testing/station-reach';
+import { arrivalPoint } from '../district/district-descriptor';
+import { readDistrictMap } from '../district/district-map';
 import { squareV5Layout } from './square-layout';
+import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 
 /**
@@ -16,9 +19,11 @@ import { parseSquareV5Contract } from './square-v5-contract';
  * served on 2026-10-23, after Sudowoodo's stall moved (the keeper at
  * (856,454) behind the counter, `approach` (856,480) in front of it, the
  * stall's collider [832,440,48,32], and `stall.png` split into
- * `stall-back.png` (footY 449) and `stall-counter.png` (footY 472)). A new
- * export is a re-copy of that file, and this spec says whether it still
- * walks.
+ * `stall-back.png` (footY 449) and `stall-counter.png` (footY 472)), and
+ * re-exported 2026-10-24 with the west bridge's deck open plank for plank
+ * (the river's collider row under it was [120,328,56,8], a wall across the
+ * deck's bottom three rows; it is now [120,331,56,5]). A new export is a
+ * re-copy of that file, and this spec says whether it still walks.
  */
 
 const { contract, problems } = parseSquareV5Contract(LIVE);
@@ -34,6 +39,24 @@ const FIXTURE: ObstacleFixture = {
 };
 
 const REACH = mapReach(FIXTURE, LAYOUT.descriptor.spawnDefault);
+const GRID = reachGrid(FIXTURE, LAYOUT.descriptor.spawnDefault);
+/** Is the walker's body, standing at this SPRITE position, inside a collider? */
+const blockedAt = (x: number, y: number) => GRID.blocked(x + DEFAULT_BODY.dx, y + DEFAULT_BODY.dy);
+
+/** The map as the scene reads it (`v4TiledMap` → `readDistrictMap`), for where an arrival lands. */
+const MAP = readDistrictMap(v4TiledMap(CONTRACT, ''));
+
+/**
+ * The west bridge's deck as base.png draws it: the plank rows 296..330 (log
+ * outlines included) over x 104..196, the river under it x 120..175.
+ */
+const DECK = { x0: 104, x1: 196, y0: 296, y1: 330 } as const;
+const RIVER = { x0: 120, x1: 175 } as const;
+/** Sprite rows whose 16 px body (y..y+15) lies on the deck. */
+const DECK_ROWS = Array.from({ length: DECK.y1 - 15 - DECK.y0 + 1 }, (_, i) => DECK.y0 + i);
+/** The drawn roads: the E-W road's sand rows 294..331, the N/S legs' columns 485..522 (`compose4.py`). */
+const EW_ROWS = DECK_ROWS;
+const NS_COLS = Array.from({ length: 522 - 8 - (485 + 8) + 1 }, (_, i) => 485 + 8 + i);
 
 const ALL_STATIONS: PromptTarget[] = [
     ...LAYOUT.stations.map(station => ({ key: station.key, x: station.x, y: station.y })),
@@ -93,5 +116,67 @@ describe('square v5 (the live contract) walks', () => {
         const approach = LIVE.stations.wareshop.approach;
         expect(REACH.standable(approach)).toBe(true);
         expect(REACH.promptAt(approach, ALL_STATIONS)).toBe('wareshop');
+    });
+});
+
+/**
+ * Straight walks along the drawn paths (owner 2026-10-24: coming from base
+ * camp on the west exit and walking right, the bridge stopped him and he had
+ * to nudge up to cross). A held direction, no other input, must go wherever
+ * the painted road goes; branching is fine, an invisible snag is not.
+ * `walk` aimed along one axis cannot slide (there is no other axis to slide
+ * on), so a collider the art does not draw stops it dead.
+ */
+describe('square v5 (the live contract): straight walks along the drawn paths', () => {
+    const west = arrivalPoint(LAYOUT.descriptor, MAP, 'plot');
+
+    it('the west exit lands on the road, facing the bridge', () => {
+        expect(west.facing).toBe('right');
+        expect(west.spawn).toEqual({ x: 36, y: 314 });
+        expect(REACH.standable(west.spawn)).toBe(true);
+        // On the deck's rows: its body clears the planks' last row.
+        expect(DECK_ROWS).toContain(west.spawn.y);
+    });
+
+    it('from the west exit, holding right alone crosses the west bridge and keeps going to the plaza', () => {
+        const across = REACH.walk(west.spawn, { x: DECK.x1 + 40, y: west.spawn.y });
+        expect(across, `stopped at (${across.end.x},${across.end.y})`).toMatchObject({ arrived: true, end: { y: west.spawn.y } });
+        const plaza = REACH.walk(west.spawn, { x: 440, y: west.spawn.y });
+        expect(plaza.arrived, `stopped at (${plaza.end.x},${plaza.end.y})`).toBe(true);
+    });
+
+    it('the bridge deck walks plank for plank, and the river beside it does not', () => {
+        for (const y of DECK_ROWS) {
+            for (let x = DECK.x0; x <= DECK.x1; x += 2) expect(blockedAt(x, y), `deck at (${x},${y})`).toBe(false);
+        }
+        // A body hanging a row over the water, above or below the deck, is in the river.
+        for (let x = RIVER.x0 + 8; x <= RIVER.x1 - 8; x += 2) {
+            expect(blockedAt(x, DECK.y0 - 1), `over the water north of the deck at x ${x}`).toBe(true);
+            expect(blockedAt(x, DECK.y1 - 14), `over the water south of the deck at x ${x}`).toBe(true);
+        }
+    });
+
+    it('every row of the east-west road walks edge to edge, both ways', () => {
+        for (const y of EW_ROWS) {
+            const east = REACH.walk({ x: 12, y }, { x: CONTRACT.size.width - 12, y });
+            expect(east.arrived, `east along y ${y} stopped at x ${east.end.x}`).toBe(true);
+            const back = REACH.walk({ x: CONTRACT.size.width - 12, y }, { x: 12, y });
+            expect(back.arrived, `west along y ${y} stopped at x ${back.end.x}`).toBe(true);
+        }
+    });
+
+    it('every column of the north-south road walks edge to edge, through the plaza', () => {
+        const bottom = CONTRACT.size.height - 20;
+        for (const x of NS_COLS) {
+            const south = REACH.walk({ x, y: 4 }, { x, y: bottom });
+            expect(south.arrived, `south along x ${x} stopped at y ${south.end.y}`).toBe(true);
+            const north = REACH.walk({ x, y: bottom }, { x, y: 4 });
+            expect(north.arrived, `north along x ${x} stopped at y ${north.end.y}`).toBe(true);
+        }
+    });
+
+    it('back over the bridge, holding left alone reaches the west exit', () => {
+        const home = REACH.walkInto({ x: 300, y: west.spawn.y }, CONTRACT.exits.plot, 'W');
+        expect(home.arrived, `stopped at (${home.end.x},${home.end.y})`).toBe(true);
     });
 });
