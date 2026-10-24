@@ -8,8 +8,10 @@
  * and y-sorted by their foot row, plants that sway one by one, lit windows,
  * moving water, a sleeper under a tree, and lamps — and its night is a
  * LIGHT MAP: one multiply over the whole world, the hour's ambient with each
- * lamp's and window's banded falloff laid over it, so the street under a
- * lamp and whoever stands there are lit. This file builds the square the way
+ * lamp's and window's falloff laid over it, so the street under a lamp and
+ * whoever stands there are lit. The falloff here is a smooth radial gradient
+ * (2026-10-24, owner: the game's banded steps read as rings), composed in
+ * floats and dithered to 8 bits, and the lantern heads are smooth too. This file builds the square the way
  * the game does (hub-world.scene.ts `createSquareV5Objects` /
  * `createSquareV5Extras`, square-v5-night.ts, light-map(-layer).ts,
  * lamp-light-layer.ts, plant-sway(-layer).ts, square-sleeper.ts), with the
@@ -32,7 +34,7 @@ import { Actor, Wordmark } from '../town-r3/core.js';
 
 // ---------------------------------------------------------------- framing
 
-const K = 3; // map px → screen px (the game's hub zoom, and the old film's)
+export const K = 3; // map px → screen px (the game's hub zoom, and the old film's)
 /**
  * The resting camera's centre, map px: the plaza's N–S road under the
  * wordmark, the houses' row above the E–W road, the storage, the dome and
@@ -50,12 +52,12 @@ const PAPER_INK = '#2A1A33';
 
 /** `lighting.keyframes` at night (minute 1260 → 300) and `lighting.grade`: the light map's ambient. */
 const NIGHT_TINT = 0x8588b8;
-const ACTOR_TINT = 0xb0bec9;
-const VIOLET_MULTIPLY = [0.82, 0.72, 0.94];
-/** `lightMap`. */
-const LIGHT_MAP = { bands: 8, falloffPower: 0.85, lampStrength: 0.92, windowStrength: 0.7, levelStep: 1 / 48 };
-/** `lampLights` (the lit flame; the dusk sputter never shows on a night that is already dark). */
-const LAMP = { flickerAmount: 0.05, flickerHz: { low: 1.3, high: 2.9 }, dipWindow: 7, dipChance: 0.35, dipDepth: 0.35, dipMs: 160, colour: 0xffd27f, bands: 5, head: { radius: 10, alpha: 0.7 } };
+export const ACTOR_TINT = 0xb0bec9;
+export const VIOLET_MULTIPLY = [0.82, 0.72, 0.94];
+/** `lightMap` (its `bands` / `falloffPower` are not used: the film's falloff is smooth, `lightFalloff` below). */
+const LIGHT_MAP = { lampStrength: 0.92, windowStrength: 0.7, levelStep: 1 / 48 };
+/** `lampLights` (the lit flame; the title's night is already dark, so its lamps never sputter — the intro's do, town-v5/intro.js). */
+const LAMP = { flickerAmount: 0.05, flickerHz: { low: 1.3, high: 2.9 }, dipWindow: 7, dipChance: 0.35, dipDepth: 0.35, dipMs: 160, colour: 0xffd27f, head: { radius: 10, alpha: 0.7 } };
 /** `windowLights`: lit, and only the faintest slow breath. */
 const WINDOW = { flickerAmount: 0.015, flickerHz: { low: 0.12, high: 0.35 } };
 /** `plantSway`. */
@@ -89,7 +91,7 @@ const KEEPERS = [
 
 // ---------------------------------------------------------------- small helpers
 
-function mulberry32(seed) {
+export function mulberry32(seed) {
     let a = seed >>> 0;
     return () => {
         a = (a + 0x6d2b79f5) >>> 0;
@@ -98,7 +100,7 @@ function mulberry32(seed) {
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
 }
-function hashString(s) {
+export function hashString(s) {
     let h = 0x811c9dc5;
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
     return h >>> 0;
@@ -107,7 +109,7 @@ const hexNum = h => parseInt(String(h).replace('#', ''), 16);
 const rgbOf = n => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 
 /** A nearest ×k copy of an image or canvas. */
-function crispOf(src, k = K) {
+export function crispOf(src, k = K) {
     const w = src.naturalWidth ?? src.width;
     const h = src.naturalHeight ?? src.height;
     const c = document.createElement('canvas');
@@ -126,46 +128,65 @@ function place(c, parent, x, y, z) {
     return c;
 }
 
-/** light-map.ts `lightFalloff`: banded, 1 at the light, 0 at its radius. */
-function lightFalloff(d, r) {
+/**
+ * A light's falloff, 0..1: 1 at the light, 0 at its radius, as a SMOOTH
+ * radial gradient (owner 2026-10-24: the game's banded steps read as rings
+ * round every lamp). 1 − smoothstep(x^1.3): flat at the centre, the wide
+ * even pool `falloffPower` < 1 was after, and zero slope where it meets the
+ * dark, so there is no edge and no ring anywhere in it.
+ */
+export function lightFalloff(d, r) {
     if (!(r > 0) || !(d < r)) return 0;
-    const smooth = (1 - Math.max(0, d) / r) ** LIGHT_MAP.falloffPower;
-    return Math.ceil(smooth * LIGHT_MAP.bands) / LIGHT_MAP.bands;
+    const u = (Math.max(0, d) / r) ** 1.3;
+    return 1 - u * u * (3 - 2 * u);
 }
 
-/** light-map-layer.ts `lightStampTexture`: the light's colour in the texels, its banded cover in the alpha. */
-function lightStamp(radius, colour, strength) {
+/**
+ * One light's cover over its square of the map (native px, falloff ×
+ * strength, taken at each texel's centre) — the light-map stamp, as floats
+ * so the map is composed without 8-bit steps.
+ */
+function lightFootprint(radius, colour, strength) {
     const r = Math.max(1, Math.round(radius));
     const size = r * 2;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const g = c.getContext('2d');
-    const img = g.createImageData(size, size);
-    const [cr, cg, cb] = rgbOf(colour);
-    for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
-            img.data.set([cr, cg, cb, Math.round(k * 255)], (y * size + x) * 4);
-        }
-    }
-    g.putImageData(img, 0, 0);
-    return { canvas: c, r };
+    const cover = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cover[y * size + x] = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
+    return { r, size, cover, rgb: rgbOf(colour).map(c => c / 255) };
 }
 
-/** lamp-lights.ts `bandedGlowAlpha` → lamp-light-layer.ts `lampGlowTexture`. */
-function lampGlow(rx, ry) {
+/**
+ * A static dither, one value in [0, 1) a texel: the light map is quantised
+ * to 8 bits with it, so a slow gradient in the dark never steps into bands.
+ * Seeded, and the same every frame, so it neither crawls nor breaks a loop.
+ */
+function ditherField(n, seed = 0x5eed1e55) {
+    const r = mulberry32(seed);
+    const out = new Float32Array(n);
+    // triangular (the sum of two uniforms) around 0.5: no visible pattern, no bias
+    for (let i = 0; i < n; i++) out[i] = (r() + r()) / 2;
+    return out;
+}
+
+/**
+ * The lantern's own glow (lamp-light-layer.ts `lampGlowTexture`), drawn at
+ * SCREEN resolution as a smooth radial falloff with a dithered alpha — the
+ * game's five bands were a ring round every lantern.
+ */
+function lampGlow(radius) {
+    const R = radius * K;
     const c = document.createElement('canvas');
-    c.width = rx * 2;
-    c.height = ry * 2;
+    c.width = R * 2;
+    c.height = R * 2;
     const g = c.getContext('2d');
     const img = g.createImageData(c.width, c.height);
     const [r, gg, b] = rgbOf(LAMP.colour);
+    const dz = ditherField(c.width * c.height, 0x1a4b3c2d);
     for (let y = 0; y < c.height; y++) {
         for (let x = 0; x < c.width; x++) {
-            const d = Math.hypot((x + 0.5 - rx) / rx, (y + 0.5 - ry) / ry);
-            const a = d >= 1 ? 0 : Math.ceil((1 - d) ** 1.6 * LAMP.bands) / LAMP.bands;
-            img.data.set([r, gg, b, Math.round(a * 255)], (y * c.width + x) * 4);
+            const d = Math.hypot(x + 0.5 - R, y + 0.5 - R) / R;
+            const u = Math.min(1, d);
+            const a = d >= 1 ? 0 : (1 - u * u * (3 - 2 * u)) ** 1.6;
+            img.data.set([r, gg, b, Math.min(255, Math.floor(a * 255 + dz[y * c.width + x]))], (y * c.width + x) * 4);
         }
     }
     g.putImageData(img, 0, 0);
@@ -173,7 +194,7 @@ function lampGlow(rx, ry) {
 }
 
 /** light-map.ts `lightMapAmbient` for a frame of full night (tint × actor grade × violet multiply). */
-function nightAmbient() {
+export function nightAmbient() {
     const tint = rgbOf(NIGHT_TINT);
     const actor = rgbOf(ACTOR_TINT);
     return tint.map((t, i) => Math.round(clamp((t / 255) * (actor[i] / 255) * VIOLET_MULTIPLY[i]) * 255));
@@ -218,7 +239,7 @@ function shearFrames(src, pivotY) {
  * row in front of both).
  */
 const Z0 = 1000;
-const zRow = y => Z0 + Math.round(y) * 4;
+export const zRow = y => Z0 + Math.round(y) * 4;
 const Z_LAMP_GLOW = 99000;
 const Z_LIGHT_MAP = 99990;
 const Z_UNLIT = 100100; // over the light map: the sleeper's letters (and the crowd's bubbles, at 100000+)
@@ -321,7 +342,7 @@ export class TownV5 {
         }
 
         // lamps: each lantern's own glow (ADD, under the light map), and its flame
-        const glow = crispOf(lampGlow(LAMP.head.radius, LAMP.head.radius));
+        const glow = lampGlow(LAMP.head.radius);
         this.lamps = C.lamps.map(l => {
             const seed = hashString(`lamp:${l.id}`);
             const r = mulberry32(seed ^ 0x27d4eb2d);
@@ -335,24 +356,32 @@ export class TownV5 {
             return { def: l, el: c, seed, slow: low + (high - low) * 0.25 * r(), fast: high - (high - low) * 0.25 * r(), phase: r() * Math.PI * 2, level: 1 };
         });
 
-        // the light map: native map px, shown ×K nearest, MULTIPLY over the world
+        // the light map: native map px, MULTIPLY over the world. Composed in
+        // floats (ambient, then each light laid over it by its cover, each
+        // channel held at 1, as light-map.ts does), written with a static
+        // dither, and shown ×K with bilinear filtering: a smooth gradient
+        // stays smooth on screen instead of stepping every 3 px.
         this.ambient = nightAmbient();
+        const [mw, mh] = C.size;
         this.lightMap = document.createElement('canvas');
-        this.lightMap.width = C.size[0];
-        this.lightMap.height = C.size[1];
-        Object.assign(this.lightMap.style, { width: `${C.size[0] * K}px`, height: `${C.size[1] * K}px`, mixBlendMode: 'multiply' });
+        this.lightMap.width = mw;
+        this.lightMap.height = mh;
+        this.lightMap.className = 'smooth';
+        Object.assign(this.lightMap.style, { width: `${mw * K}px`, height: `${mh * K}px`, mixBlendMode: 'multiply' });
         place(this.lightMap, world, 0, 0, Z_LIGHT_MAP);
         this.lctx = this.lightMap.getContext('2d');
-        this.lctx.imageSmoothingEnabled = false;
-        const stamps = new Map();
-        const stampFor = (radius, colour, strength) => {
+        this.lmFloat = new Float32Array(mw * mh * 3);
+        this.lmImage = this.lctx.createImageData(mw, mh);
+        this.lmDither = ditherField(mw * mh);
+        const prints = new Map();
+        const printFor = (radius, colour, strength) => {
             const key = `${radius}:${colour}:${strength}`;
-            if (!stamps.has(key)) stamps.set(key, lightStamp(radius, colour, strength));
-            return stamps.get(key);
+            if (!prints.has(key)) prints.set(key, lightFootprint(radius, colour, strength));
+            return prints.get(key);
         };
         this.lights = [
-            ...C.lamps.map((l, i) => ({ x: l.light[0], y: l.light[1], stamp: stampFor(l.radius, hexNum(l.color), LIGHT_MAP.lampStrength), level: () => this.lamps[i].level })),
-            ...C.windows.map((w, i) => ({ x: w.light[0], y: w.light[1], stamp: stampFor(w.radius, hexNum(w.color), LIGHT_MAP.windowStrength), level: () => this.windows[i].level })),
+            ...C.lamps.map((l, i) => ({ x: l.light[0], y: l.light[1], print: printFor(l.radius, hexNum(l.color), LIGHT_MAP.lampStrength), level: () => this.lamps[i].level })),
+            ...C.windows.map((w, i) => ({ x: w.light[0], y: w.light[1], print: printFor(w.radius, hexNum(w.color), LIGHT_MAP.windowStrength), level: () => this.windows[i].level })),
         ];
 
         // --- the cast: keepers, the sleeper, Pelipper's pass, the crowd's actors
@@ -470,7 +499,7 @@ export class TownV5 {
 
         // ---- lamps: the lit flame (two wavers, the odd dip placed inside the loop)
         const dipW = q(LAMP.dipWindow);
-        for (const l of this.lamps) {
+        for (const [i, l] of this.lamps.entries()) {
             const wave = 0.6 * Math.sin(2 * Math.PI * hz(l.slow) * t + l.phase) + 0.4 * Math.sin(2 * Math.PI * hz(l.fast) * t + l.phase * 1.7);
             const nWin = Math.max(1, Math.round((L ?? dipW) / dipW));
             const win = Math.floor(t / dipW);
@@ -481,29 +510,18 @@ export class TownV5 {
                 const u = (t - start) / (LAMP.dipMs / 1000);
                 if (u >= 0 && u < 1) dip = 1 - Math.abs(u * 2 - 1);
             }
-            l.level = (1 + LAMP.flickerAmount * wave) * (1 - LAMP.dipDepth * dip);
+            l.level = (1 + LAMP.flickerAmount * wave) * (1 - LAMP.dipDepth * dip) * this.lampOn(i);
             l.el.style.opacity = String(Math.min(1, LAMP.head.alpha * l.level));
         }
         // ---- windows: lit, breathing faintly
-        for (const w of this.windows) {
+        for (const [i, w] of this.windows.entries()) {
             const wave = 0.6 * Math.sin(2 * Math.PI * hz(w.slow) * t + w.phase) + 0.4 * Math.sin(2 * Math.PI * hz(w.fast) * t + w.phase * 1.7);
-            w.level = 1 + WINDOW.flickerAmount * wave;
+            w.level = (1 + WINDOW.flickerAmount * wave) * this.windowOn(i);
             w.el.style.opacity = String(Math.min(1, w.level));
         }
 
         // ---- the light map: ambient, then each light laid over it at its quantised level
-        const g = this.lctx;
-        g.globalAlpha = 1;
-        g.globalCompositeOperation = 'source-over';
-        g.fillStyle = `rgb(${this.ambient.join(',')})`;
-        g.fillRect(0, 0, this.lightMap.width, this.lightMap.height);
-        for (const li of this.lights) {
-            const lv = Math.round(li.level() / LIGHT_MAP.levelStep) * LIGHT_MAP.levelStep;
-            if (!(lv > 0)) continue;
-            g.globalAlpha = Math.min(1, lv);
-            g.drawImage(li.stamp.canvas, Math.round(li.x) - li.stamp.r, Math.round(li.y) - li.stamp.r);
-        }
-        g.globalAlpha = 1;
+        this.drawLightMap();
 
         // ---- keepers
         for (const k of this.keepers) {
@@ -534,11 +552,70 @@ export class TownV5 {
             });
         }
 
-        // ---- Pelipper's pass, once a loop (the shipped title's)
-        this.drawPelipper(lt);
+        this.finish(lt, T);
+    }
 
-        // ---- the wordmark, settled (film time from 16.5 on)
+    /** How far lamp `i` / window `i` is lit, 0..1: the title's night has every light on (the intro's evening lights them). */
+    lampOn() {
+        return 1;
+    }
+
+    windowOn() {
+        return 1;
+    }
+
+    /** The frame's last layers: Pelipper's pass, once a loop (the shipped title's), and the wordmark, settled. */
+    finish(lt, T) {
+        this.drawPelipper(lt);
         this.mark.update(T, true);
+    }
+
+    /**
+     * The light map for this frame: `this.ambient` (0..255 per channel),
+     * then each light by its cover × its level (quantised to `levelStep`,
+     * capped at 1), `map = map × (1 − a) + colour × a`; then 8 bits through
+     * the static dither.
+     */
+    drawLightMap() {
+        const [mw, mh] = this.C.size;
+        const F = this.lmFloat;
+        const [ar, ag, ab] = this.ambient.map(v => v / 255);
+        for (let i = 0; i < F.length; i += 3) {
+            F[i] = ar;
+            F[i + 1] = ag;
+            F[i + 2] = ab;
+        }
+        for (const li of this.lights) {
+            const lv = Math.min(1, Math.round(li.level() / LIGHT_MAP.levelStep) * LIGHT_MAP.levelStep);
+            if (!(lv > 0)) continue;
+            const { r, size, cover, rgb } = li.print;
+            const x0 = Math.round(li.x) - r;
+            const y0 = Math.round(li.y) - r;
+            for (let y = 0; y < size; y++) {
+                const my = y0 + y;
+                if (my < 0 || my >= mh) continue;
+                for (let x = 0; x < size; x++) {
+                    const mx = x0 + x;
+                    if (mx < 0 || mx >= mw) continue;
+                    const a = cover[y * size + x] * lv;
+                    if (!(a > 0)) continue;
+                    const o = (my * mw + mx) * 3;
+                    F[o] = F[o] * (1 - a) + rgb[0] * a;
+                    F[o + 1] = F[o + 1] * (1 - a) + rgb[1] * a;
+                    F[o + 2] = F[o + 2] * (1 - a) + rgb[2] * a;
+                }
+            }
+        }
+        const D = this.lmImage.data;
+        const dz = this.lmDither;
+        for (let i = 0, j = 0, k = 0; k < dz.length; i += 3, j += 4, k++) {
+            const d = dz[k];
+            D[j] = Math.min(255, Math.floor(Math.min(1, F[i]) * 255 + d));
+            D[j + 1] = Math.min(255, Math.floor(Math.min(1, F[i + 1]) * 255 + d));
+            D[j + 2] = Math.min(255, Math.floor(Math.min(1, F[i + 2]) * 255 + d));
+            D[j + 3] = 255;
+        }
+        this.lctx.putImageData(this.lmImage, 0, 0);
     }
 
     drawPelipper(T) {

@@ -10,7 +10,8 @@
         "v-town-final / v-town-final-title (2026-10-03): the owner's final pass on round 3 — town (morning) → 100+ DUNGEONS → Bidoof → Rayquaza → Groudon → seven features on a carousel → the town at evening, night, the lamp-dot. The title is the round-3 loop with a collision-checked crowd, fliers and legendaries, and no baked text.",
         "v-town-final renders with blur 10: the feature carousel slides ~40 px a frame, and 4 samples strobed its labels into doubles.",
         "v-town-final(+-title) encode (2026-10-03, owner approved after review): x264 veryslow CRF 29, AAC 96k — 8.7→4.7 MB and 11.3→4.6 MB, SSIM 0.946/0.968 against the near-lossless masters, indistinguishable from CRF 20 at 1:1 crops; VP9 CRF 47 (constant quality, -b:v 0) 4.6/4.0 MB. 30 fps was rejected: the whole-pixel pans judder.",
-        "v-town-v5-title (2026-10-23): the title loop on square v5 — the same 1859-frame night, wordmark and crowd as v-town-final-title, on the square the game draws now (variants/town-v5/: v5's contract objects y-sorted, swaying plants, lit windows, the water, the sleeper, and the game's light map as the night). Same encode. The CDN's title-screen.mp4 is this cut's video stream alone (-map 0:v -c:v copy -an)."
+        "v-town-v5-title (2026-10-23): the title loop on square v5 — the same 1859-frame night, wordmark and crowd as v-town-final-title, on the square the game draws now (variants/town-v5/: v5's contract objects y-sorted, swaying plants, lit windows, the water, the sleeper, and the game's light map as the night). Same encode. The CDN's title-screen.mp4 is this cut's video stream alone (-map 0:v -c:v copy -an).",
+        "v-town-v5 (2026-10-24): the intro re-shot on square v5 (variants/town-v5/intro.js): town-final.js's edit, song and inserts over the v5 town at dusk, lit by the game's light map, turning to the title's night; its town runs on the title loop's clock (t - 19), so its last frame is loop frame 1858 and the title's frame 0 follows it. Same encode as v-town-final. The light map's falloff is a smooth radial gradient with a static dither (no bands), in both v5 cuts."
     ],
     "fps": 60,
     "width": 1920,
@@ -434,6 +435,36 @@
                 "fadeOut": 0.002,
                 "loudness": -16
             },
+            "preset": "veryslow",
+            "audioBitrate": "96k",
+            "webmBitrate": "0",
+            "webmCrf": 47
+        },
+        "v-town-v5": {
+            "output": "title-intro-v5",
+            "duration": 19.0,
+            "poster": 16.6,
+            "ending": {
+                "color": "white",
+                "from": 17.25
+            },
+            "crf": 29,
+            "maxrate": "8M",
+            "bufsize": "16M",
+            "song": {
+                "file": "blue_rescue_team/1-1-intro.mp3",
+                "url": "https://assets.tahatime.com/sound/blue_rescue_team/1-1-intro.mp3",
+                "segments": [
+                    [
+                        0,
+                        19.0
+                    ]
+                ],
+                "fadeOut": 0.5,
+                "loudness": -16
+            },
+            "blur": 10,
+            "shutter": 0.5,
             "preset": "veryslow",
             "audioBitrate": "96k",
             "webmBitrate": "0",

@@ -42,11 +42,13 @@ export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
 export const TITLE_INTRO_SECONDS = 19;
 
 /**
- * The `film.json` cuts that ARE the shipped intro and title loop: the intro
- * is the 2026-10-03 final; the title loop is the 2026-10-23 re-shoot on
- * square v5 at night (lamps and windows lit, the game's own light map).
+ * The `film.json` cuts that ARE the shipped intro and title loop, both on
+ * square v5 with the game's own light map: the intro (2026-10-24) is the
+ * 2026-10-03 final's edit over the v5 town from dusk to night, handing over
+ * to the title loop (2026-10-23, re-rendered 2026-10-24 with a smooth lamp
+ * glow) on the loop's own clock.
  */
-export const TITLE_FILM_CUT = 'v-town-final';
+export const TITLE_FILM_CUT = 'v-town-v5';
 export const TITLE_SCREEN_FILM_CUT = 'v-town-v5-title';
 
 /** The intro song's path under the CDN root — `INTRO_BGM`, resolved the way MusicService resolves it. */
@@ -66,7 +68,7 @@ export function titleIntroSongPath(): string {
  * A second cut on the same day takes `.2`, `.3`, … — never tomorrow's date,
  * which the next day's cut would then reuse.
  */
-export const TITLE_INTRO_VIDEO_VERSION = '2026-10-03.1';
+export const TITLE_INTRO_VIDEO_VERSION = '2026-10-24.1';
 
 /** The film's path with its version, the string the element is pointed at. */
 export function titleIntroVideoPath(): string {
@@ -93,7 +95,7 @@ export function titleIntroVideoPath(): string {
  */
 export const TITLE_SCREEN_VIDEO = 'video/title-screen.mp4';
 export const TITLE_SCREEN_POSTER = 'video/title-screen.jpg';
-export const TITLE_SCREEN_VIDEO_VERSION = '2026-10-23.1';
+export const TITLE_SCREEN_VIDEO_VERSION = '2026-10-24.1';
 export const TITLE_SCREEN_POSTER_KEY = 'titleScreenPoster';
 
 export function titleScreenVideoPath(): string {

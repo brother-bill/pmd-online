@@ -59,8 +59,10 @@ export const WALKERS = [
     { name: 'Riolu', path: [[516, 560], [516, 138]], speed: 32, period: PERIOD, phase: 0.33 },
     { name: 'Torchic', path: [[497, 138], [497, 560]], speed: 30, period: PERIOD, phase: 0.05 },
     { name: 'Fennekin', path: [[507, 138], [507, 306], [132, 306]], speed: 26, period: PERIOD, phase: 0.6 },
-    { name: 'Snivy', path: [[152, 326], [852, 326]], speed: 21, period: PERIOD, phase: 0.78 },
-    { name: 'Oshawott', path: [[152, 326], [852, 326]], speed: 21, period: PERIOD, phase: 0.78, behind: 18 },
+    // 24, not 21 (2026-10-24): at 21 px/s a 30.98 s period covers only 651 px of
+    // the 700, so the pair blinked out mid-street at x 803 / 785 every loop
+    { name: 'Snivy', path: [[152, 326], [852, 326]], speed: 24, period: PERIOD, phase: 0.78 },
+    { name: 'Oshawott', path: [[152, 326], [852, 326]], speed: 24, period: PERIOD, phase: 0.78, behind: 18 },
     { name: 'Vulpix', path: [[852, 307], [152, 307]], speed: 27, period: PERIOD, phase: 0.88 },
 ];
 

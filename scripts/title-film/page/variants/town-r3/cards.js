@@ -152,7 +152,7 @@ export function makeCards({ at, end, beats, exit = null, notices = NOTICES, sett
                 const t = at + lt;
                 // the board: out of the Job Board's own rect in the town (at
                 // the camera's position right now), back into it on exit
-                const [bx, by, bw] = boardScreenRect(town, t);
+                const [bx, by, bw] = town.boardScreenRect ? town.boardScreenRect(t) : boardScreenRect(town, t);
                 const grow = ease.inOutCubic(clamp(lt / 0.55));
                 const shrink = exit == null ? 0 : ease.inOutCubic(clamp((t - exit - (settle ? 0 : 0.35)) / 0.5));
                 const k = grow * (1 - shrink);

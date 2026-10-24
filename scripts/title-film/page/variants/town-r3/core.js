@@ -1611,8 +1611,13 @@ export class Wordmark {
         });
     }
 
-    /** Film time t (settled from ~17.2 on). */
-    update(t, title = false) {
+    /**
+     * Film time t (settled from ~17.2 on). `hold` is the clock the lamp-dot
+     * breathes on (default: from 16.5); a film that hands over to a looping
+     * title passes the title's own loop time, so the breath runs on through
+     * the cut.
+     */
+    update(t, title = false, hold = t - 16.5) {
         const P0 = 14.39;
         this.pmd.spans.forEach((c, i) => {
             const p = ease.outQuart(clamp((t - P0 - i * 0.1) / 1.0));
@@ -1625,7 +1630,6 @@ export class Wordmark {
         this.dotRing.style.opacity = String(dotSettle);
         this.dotUnlit.style.opacity = String(dotSettle);
         const lit = ease.outQuart(clamp((t - B.chord) / 0.6));
-        const hold = t - 16.5;
         const q = this.q ?? (p => p);
         const breathe = hold > 0 ? 0.95 + 0.05 * Math.cos((2 * Math.PI * hold) / q(2.4)) : 1;
         this.dotLit.style.opacity = String(lit * breathe);
