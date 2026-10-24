@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../config/balance.config';
-import { LampSchedule, bandedGlowAlpha } from './lamp-lights';
+import { LampSchedule, bandedGlowAlpha, smoothGlowAlpha } from './lamp-lights';
 import type { LampLightDef, LampLightState } from './lamp-lights';
 
 /** Where a lamp layer's two glows draw: the caller's bands (a map's depths). */
@@ -23,6 +23,8 @@ export interface LampLightLayerOptions {
      * ground (and everyone on it) itself: only the lantern's glow is drawn.
      */
     readonly pool?: boolean;
+    /** Smooth glows instead of banded ones (`lampGlowTexture`): a map with a smooth light map. */
+    readonly smooth?: boolean;
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV4`). */
@@ -31,14 +33,16 @@ export interface LampLightReport {
 }
 
 /**
- * A banded glow texture, drawn once per size and shared by every layer in the
- * game (keyed by its size and band count, so a re-tune makes a new one).
- * NEAREST-filtered and drawn 1:1 in world px, so its rings land on the art's
- * own pixel grid at any integer zoom: the glow is pixel art, not a blur.
+ * A glow texture, drawn once per size and shared by every layer in the game
+ * (keyed by its size, band count and style, so a re-tune makes a new one).
+ * Banded, it is NEAREST-filtered and drawn 1:1 in world px, so its rings land
+ * on the art's own pixel grid at any integer zoom. `smooth` (square v5, whose
+ * light map is smooth) is one gradient instead, LINEAR-filtered so the camera's
+ * zoom does not turn its texels into steps.
  */
-export function lampGlowTexture(textures: Phaser.Textures.TextureManager, rx: number, ry: number): string {
+export function lampGlowTexture(textures: Phaser.Textures.TextureManager, rx: number, ry: number, smooth = false): string {
     const tuning = BALANCE.lampLights;
-    const key = `lamp-glow:${rx}x${ry}:${tuning.bands}:${tuning.colour.toString(16)}`;
+    const key = `lamp-glow:${rx}x${ry}:${smooth ? 'smooth' : tuning.bands}:${tuning.colour.toString(16)}`;
     if (textures.exists(key)) return key;
     const width = rx * 2;
     const height = ry * 2;
@@ -49,13 +53,15 @@ export function lampGlowTexture(textures: Phaser.Textures.TextureManager, rx: nu
     const [r, g, b] = [(tuning.colour >> 16) & 255, (tuning.colour >> 8) & 255, tuning.colour & 255];
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-            const alpha = bandedGlowAlpha(x + 0.5 - rx, y + 0.5 - ry, rx, ry, tuning.bands);
+            const dx = x + 0.5 - rx;
+            const dy = y + 0.5 - ry;
+            const alpha = smooth ? smoothGlowAlpha(dx, dy, rx, ry) : bandedGlowAlpha(dx, dy, rx, ry, tuning.bands);
             image.data.set([r, g, b, Math.round(alpha * 255)], (y * width + x) * 4);
         }
     }
     ctx.putImageData(image, 0, 0);
     canvas.refresh();
-    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    canvas.setFilter(smooth ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST);
     return key;
 }
 
@@ -85,8 +91,8 @@ export class LampLightLayer {
     constructor(private readonly scene: Phaser.Scene, private readonly opts: LampLightLayerOptions) {
         const { head, pool } = BALANCE.lampLights;
         this.schedule = new LampSchedule(opts.lamps);
-        const headKey = lampGlowTexture(scene.textures, head.radius, head.radius);
-        const poolKey = lampGlowTexture(scene.textures, pool.radiusX, pool.radiusY);
+        const headKey = lampGlowTexture(scene.textures, head.radius, head.radius, opts.smooth);
+        const poolKey = lampGlowTexture(scene.textures, pool.radiusX, pool.radiusY, opts.smooth);
         for (const def of opts.lamps) {
             const glow = (x: number, y: number, key: string, depth: number) =>
                 scene.add.image(Math.round(x), Math.round(y), key)

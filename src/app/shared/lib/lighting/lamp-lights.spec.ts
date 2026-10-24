@@ -4,6 +4,7 @@ import { lightingAtMinute } from './lighting-clock';
 import {
     LampSchedule,
     bandedGlowAlpha,
+    smoothGlowAlpha,
     igniteDurationMs,
     igniteLevel,
     lampDip,
@@ -155,5 +156,37 @@ describe('the glow is pixel art', () => {
             expect(value).toBeLessThanOrEqual(last);
             last = value;
         }
+    });
+});
+
+describe('the smooth glow (square v5)', () => {
+    it('one gradient: 1 at the centre, 0 at the rim, falling by small steps all the way', () => {
+        expect(smoothGlowAlpha(0, 0, 10, 10)).toBe(1);
+        expect(smoothGlowAlpha(10, 0, 10, 10)).toBe(0);
+        expect(smoothGlowAlpha(0, 5, 20, 5)).toBe(0);
+        const values = new Set<number>();
+        let last = smoothGlowAlpha(0.5, 0, 10, 10);
+        for (let x = 1.5; x < 10; x += 1) {
+            const value = smoothGlowAlpha(x, 0, 10, 10);
+            expect(value).toBeLessThan(last);
+            expect(last - value).toBeLessThan(0.2);
+            values.add(value);
+            last = value;
+        }
+        expect(values.size).toBe(9);
+        // No edge at the rim: the last texel in is nearly nothing.
+        expect(smoothGlowAlpha(9.5, 0, 10, 10)).toBeLessThan(0.02);
+    });
+
+    it('carries the banded glow\'s light (area integral within 2%)', () => {
+        let banded = 0;
+        let smooth = 0;
+        for (let y = -20; y < 20; y += 0.25) {
+            for (let x = -20; x < 20; x += 0.25) {
+                banded += bandedGlowAlpha(x, y, 20, 20, tuning.bands);
+                smooth += smoothGlowAlpha(x, y, 20, 20);
+            }
+        }
+        expect(Math.abs(smooth / banded - 1)).toBeLessThan(0.02);
     });
 });

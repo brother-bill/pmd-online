@@ -233,3 +233,17 @@ export function bandedGlowAlpha(dx: number, dy: number, rx: number, ry: number, 
     const steps = Math.max(1, Math.round(bands));
     return Math.ceil(smooth * steps) / steps;
 }
+
+/**
+ * The same glow without bands, for a map whose light map is smooth (square
+ * v5, owner 2026-10-24: no rings round the lamps): a smoothstep of the
+ * distance in from the rim, so it has no crease at the centre and no edge at
+ * the rim, raised to 0.85 so it carries the banded glow's own light (its area
+ * integral, 0.337 of a full disc against the five bands' 0.337).
+ */
+export function smoothGlowAlpha(dx: number, dy: number, rx: number, ry: number): number {
+    const distance = Math.hypot(dx / rx, dy / ry);
+    if (!(distance < 1)) return 0;
+    const s = 1 - distance;
+    return (s * s * (3 - 2 * s)) ** 0.85;
+}

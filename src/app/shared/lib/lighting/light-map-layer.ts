@@ -26,11 +26,12 @@ export interface LightMapReport {
 }
 
 /**
- * One light's stamp: its colour × banded falloff × strength, baked once per
- * (radius, colour, strength, bands) and shared by every map in the game.
- * The colour is IN the texels rather than a stamp tint, because the Canvas
- * renderer cannot tint a stamp: baked, the map is the same on both.
- * NEAREST, drawn 1:1 in world px: rings on the art's own pixel grid.
+ * One light's stamp: its colour × smooth radial falloff × strength, baked
+ * once per (radius, colour, strength, falloff) and shared by every map in
+ * the game. The colour is IN the texels rather than a stamp tint, because the
+ * Canvas renderer cannot tint a stamp: baked, the map is the same on both.
+ * Drawn 1:1 in world px at a whole-pixel spot, so the map's texels are the
+ * stamp's texels exactly (`lightMapAt` is that maths).
  */
 export function lightStampTexture(
     textures: Phaser.Textures.TextureManager,
@@ -39,8 +40,7 @@ export function lightStampTexture(
     strength: number,
 ): string {
     const r = Math.max(1, Math.round(radius));
-    const { bands } = BALANCE.lightMap;
-    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:${bands}:${BALANCE.lightMap.falloffPower}`;
+    const key = `light-map:${r}:${colour.toString(16)}:${Math.round(strength * 100)}:smooth:${BALANCE.lightMap.falloffPower}:${BALANCE.lightMap.rimFade}`;
     if (textures.exists(key)) return key;
     const size = r * 2;
     const canvas = textures.createCanvas(key, size, size);
@@ -50,7 +50,7 @@ export function lightStampTexture(
     const [cr, cg, cb] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r, bands) * strength);
+            const k = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
             // Laid over the ambient by its alpha: dst = dst × (1 − a) + rgb × a.
             image.data.set([cr, cg, cb, Math.round(k * 255)], (y * size + x) * 4);
         }
@@ -74,8 +74,8 @@ export function lightStampTexture(
  * world (a signpost, a name, a bubble), which this must not; the texture is
  * one more object in the display list, so the depth says what it covers.
  * Not Light2D either: that lights per pixel through a normal-map pipeline
- * every sprite must opt into, with a smooth falloff that is exactly the
- * airbrush the art avoids.
+ * every sprite must opt into, and costs a lighting pass every frame where
+ * this map redraws only when a light's level moves.
  *
  * Fallbacks, each clean: a renderer that cannot make the texture (`flat`)
  * gets one MULTIPLY rectangle of the ambient — the night as the shipped town
@@ -104,6 +104,10 @@ export class LightMapLayer {
             const rt = this.scene.add?.renderTexture?.(0, 0, Math.ceil(width), Math.ceil(height));
             if (rt) {
                 rt.setOrigin(0, 0).setDepth(depth).setName('light-map').setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+                // NEAREST, on the art's own pixel grid. The smooth stamps step
+                // by under 1/16 a world px, which reads as a gradient at the
+                // square's zoom; LINEAR measured ~3-6ms a frame dearer under
+                // software GL (2026-10-24) for no visible gain.
                 rt.texture?.setFilter?.(Phaser.Textures.FilterMode.NEAREST);
                 this.rt = rt;
                 return 'map';

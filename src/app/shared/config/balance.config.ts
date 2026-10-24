@@ -3443,16 +3443,17 @@ export const BALANCE = {
     /**
      * The 2D light map (`shared/lib/lighting/light-map.ts`, square v5): the
      * night as one multiply pass over the world, ambient (the town's tint)
-     * with each light's banded radial falloff laid over it. `bands` flat
-     * steps per light (pixel art, not an airbrush); `falloffPower` under 1
-     * keeps a wide, even pool that drops off near its edge, as lamplight
-     * does; `lampStrength` / `windowStrength` are how much of a light's
-     * colour replaces the ambient where its falloff is 1; `levelStep`
+     * with each light's smooth radial falloff laid over it (no bands: the
+     * owner did not want rings round the lamps, 2026-10-24); `falloffPower`
+     * under 1 keeps a wide, even pool, and from `rimFade` of the radius out a
+     * smoothstep eases it to nothing (no edge to read as a ring);
+     * `lampStrength` / `windowStrength` are how much of a light's colour
+     * replaces the ambient where its falloff is 1; `levelStep`
      * quantises each light's level so a steady light redraws nothing.
      */
     lightMap: {
-        bands: 8,
-        falloffPower: 0.85,
+        falloffPower: 0.55,
+        rimFade: 0.7,
         lampStrength: 0.92,
         windowStrength: 0.7,
         levelStep: 1 / 48,

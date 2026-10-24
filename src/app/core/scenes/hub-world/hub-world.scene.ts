@@ -1423,8 +1423,10 @@ export class HubWorldScene extends DistrictScene {
             duskMix: () => this.outdoorLightingFrame().duskMix,
             reducedMotion,
             // v5's light map lights the ground under a lamp (and whoever
-            // stands on it); only the lantern's own glow is drawn.
+            // stands on it); only the lantern's own glow is drawn, as smooth
+            // as the map's pools (no rings round the lamps, owner 2026-10-24).
             pool: !v5,
+            smooth: Boolean(v5),
         });
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
         if (!current()) return;

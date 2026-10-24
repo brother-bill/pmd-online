@@ -64,11 +64,42 @@ describe('lightFalloff', () => {
         }
     });
 
-    it('is banded: only `bands` flat values, so the pool is a few hard rings, never a blur', () => {
-        const values = new Set<number>();
-        for (let d = 0; d < 56; d += 0.25) values.add(lightFalloff(d, 56));
-        expect(values.size).toBe(BALANCE.lightMap.bands);
-        for (const v of values) expect(v * BALANCE.lightMap.bands).toBeCloseTo(Math.round(v * BALANCE.lightMap.bands), 9);
+    it('is smooth: no flat bands, and no step between neighbouring texels a ring could show', () => {
+        // The pool used to be eight flat bands (1/8 jumps), which drew rings
+        // round every lamp (owner, 2026-10-24). Now every texel outward is
+        // darker than the last, by under half a band's step.
+        const r = 54;
+        let last = lightFalloff(0.5, r);
+        let biggest = 0;
+        for (let d = 1.5; d < r; d += 1) {
+            const f = lightFalloff(d, r);
+            expect(f).toBeLessThan(last);
+            biggest = Math.max(biggest, last - f);
+            last = f;
+        }
+        expect(biggest).toBeLessThan(1 / 16);
+        // …the baked stamp's 8-bit alpha takes a distinct value on nearly
+        // every texel out to the rim: one gradient, not a staircase…
+        const alphas = new Set<number>();
+        for (let d = 0.5; d < r; d += 1) alphas.add(Math.round(lightFalloff(d, r) * BALANCE.lightMap.lampStrength * 255));
+        expect(alphas.size).toBeGreaterThan(r * 0.75);
+        // …and the rim eases out rather than ending on a last step.
+        expect(lightFalloff(r - 1, r)).toBeLessThan(0.01);
+    });
+
+    it('lights as much ground as the banded pool did, at the same radius', () => {
+        // The area integral of the old eight bands (ceil of the 0.85 power
+        // curve) against the smooth curve: within 2%.
+        const r = 54;
+        const banded = (d: number) => Math.ceil((1 - d / r) ** 0.85 * 8) / 8;
+        let old = 0;
+        let now = 0;
+        for (let d = 0.25; d < r; d += 0.5) {
+            old += banded(d) * d;
+            now += lightFalloff(d, r) * d;
+        }
+        expect(Math.abs(now / old - 1)).toBeLessThan(0.02);
+        expect(lightFalloff(r, r)).toBe(0);
     });
 
     it('a zero or broken radius lights nothing', () => {
