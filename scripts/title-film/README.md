@@ -341,13 +341,28 @@ Both songs must be in the soundtrack mirror first
 control parameters set without a bitrate"), after the mp4 was written. The
 app loads only the mp4, so no WebM was made, and the poster was taken by hand.
 
-- **Never daylight.** The town opens at dusk and runs the game's own
-  lighting clock (`lighting.keyframes`, `lightMapAmbient`): civil minute
-  1050 at 0 s, 1140 when the board hands back (12.0), night (1260, the
-  title's ambient exactly) by 16.3.
+- **One day, forward only** (owner 2026-10-24; it opened at dusk before,
+  and read as dim). `DAY` in intro.js grades the light map's ambient through
+  the game's tints (`lighting.keyframes`, `lightMapAmbient`): clear day
+  (white, the art as painted) at 0 s, the faintest warmth by 3.4, golden
+  evening (the 960 gold) when the board hands back at 12.0, gold going rose
+  at 12.94 as the first lamp lights, dusk (the 1140 grade) at 14.4, and the
+  title's night exactly from 16.3. Each channel is a monotone cubic through
+  those keys, so every return to the town is later in the day than the
+  last and the light never steps back. The night vignettes follow the same
+  grade (light by day, the title's by night).
 - **The lamps light on the build**, half a beat apart from 12.94, outward
-  from the plaza, each with the game's sputter (`lampLights.ignite`); the
-  windows after the chord, building by building (`windowLights.ignite`).
+  from the plaza: a soft ease-in of intensity and radius over 0.34–0.56 s
+  with one small warm-up dip (core.js `LAMP_IGNITION`), so they come on as
+  the dusk falls rather than strobing. The windows after the chord, building
+  by building, a plain 0.4 s ease-in.
+- **The lamp flicker is one slow, smooth noise** (core.js `LAMP_FLICKER`,
+  shared by both v5 cuts and meant to match the game's): three sines per
+  lamp with their own whole cycle counts per loop (5–9, 11–17, 23–31 cycles
+  per 30.983 s, weights 0.55/0.3/0.15) and phases, moving intensity ±3.5 %
+  and the light's radius ±3 % (the radius 0.15 of a cycle behind). Whole
+  cycles keep the title loop seamless. The old flicker (1.3–2.9 Hz wavers
+  and random 35 % dips) is gone.
 - **The camera**: the west of the square (the bridge) at the open, drifting
   east as Pelipper flies the letter in and Chikorita and Totodile walk over
   the bridge; v5's Job Board (by the gate, x 839–889) when the notices
@@ -410,3 +425,9 @@ used — the wordmark is in the picture.
 / `.jpg` re-rendered from `v-town-v5-title` with the smooth lamp glow (same
 `-map 0:v -c:v copy -an` and frame-0 poster). Both versions =
 `2026-10-24.1`.
+
+**2026-10-24 (.2)**: both re-rendered after the owner's notes on `.1`: the
+intro goes through one day (clear day → golden evening → dusk → night)
+instead of opening at dusk, the lamps light with a soft ease-in, and the
+flicker (both cuts) is the slow `LAMP_FLICKER` noise. Same keys, same
+encode; both versions = `2026-10-24.2`.
