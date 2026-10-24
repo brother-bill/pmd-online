@@ -75,8 +75,11 @@ const mixRgb = (a, b, f) => a.map((v, i) => lerp(v, b[i], f));
  * (the inserts cover the rest), so each return is later in the day.
  *   0.0   clear day: white, the art as painted
  *   3.4   still day, the faintest warmth as the inserts take over
- *  12.0   golden evening when the Job Board hands back (the game's 960 gold)
- *  12.94  the build: gold going rose, and the first lamp lights
+ *  12.0   sunset when the Job Board hands back: a light warm multiply here,
+ *         the hue from the SUNSET grade below (amber highlights, lifted
+ *         reds, cooler shadows, the grass ochre rather than yellow-green)
+ *  12.94  the build: already early dusk (most of the way to the 1140 grade),
+ *         so the first lamps are seen to come on
  *  14.4   dusk (the game's 1140), the lamps coming on across the square
  *  16.3   the title's night (nightAmbient), held to the end, bit for bit
  */
@@ -84,11 +87,13 @@ const WHITE = [255, 255, 255];
 const GOLDEN = gradeOf(GOLDEN_TINT, 0);
 const DUSK = gradeOf(DUSK_TINT, 1);
 const NIGHT_AT = 16.3;
+/** The sunset key's multiply: only a little warmth and light off; SUNSET does the colour. */
+const SUNSET_AMBIENT = [255, 238, 220];
 const DAY = [
     [0, WHITE],
     [3.4, mixRgb(WHITE, GOLDEN, 0.15)],
-    [12.0, GOLDEN],
-    [12.94, mixRgb(GOLDEN, DUSK, 0.45)],
+    [12.0, SUNSET_AMBIENT],
+    [12.94, mixRgb(SUNSET_AMBIENT, DUSK, 0.72)],
     [14.4, DUSK],
     [NIGHT_AT, nightAmbient()],
 ];
@@ -96,6 +101,38 @@ const DAY = [
 function ambientAt(t) {
     if (t >= NIGHT_AT) return nightAmbient(); // the title's, bit for bit
     return [0, 1, 2].map(c => Math.round(clamp(monotone(DAY.map(([x, rgb]) => [x, rgb[c]]), t) / 255) * 255));
+}
+
+/**
+ * THE SUNSET GRADE (owner 2026-10-24: the evening at 12.6 read as plain day,
+ * yellow-green grass). A colour matrix over the whole town (feColorMatrix,
+ * rows R, G, B, A; the last column an offset), blended in from the identity
+ * by `sunsetAt`: green feeds red so the grass turns ochre and the reds lift,
+ * green and blue drop so the highlights go amber, and a negative red /
+ * positive blue offset keeps the darks cool against the warm light. Film
+ * only; the multiply light map (the lamps included) sits under it.
+ */
+const SUNSET = [
+    [1.0, 0.32, 0.0, 0, -0.03],
+    [0.14, 0.64, 0.0, 0, 0.0],
+    [0.0, 0.05, 0.5, 0, 0.06],
+    [0, 0, 0, 1, 0],
+];
+const IDENTITY = [
+    [1, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 0, 1, 0],
+];
+/** How much of SUNSET the evening takes at its height (the rest is the art's own colour). */
+const SUNSET_PEAK = 0.85;
+/** How much of SUNSET at film time t: none in the first town shot, all of it at the hand-back to 12.7, gone into dusk by 14.6. */
+function sunsetAt(t) {
+    const s = (a, b) => {
+        const u = clamp((t - a) / (b - a));
+        return u * u * (3 - 2 * u);
+    };
+    return SUNSET_PEAK * s(3.4, 12.0) * (1 - s(12.7, 14.6));
 }
 
 /** How far into the night the town is at film time t, 0 (day) .. 1 (the title's night), by the grade's luma. */
@@ -262,6 +299,28 @@ export class TownV5Intro extends TownV5 {
         this.windowAt = [];
         buildings.forEach((b, k) => b.ix.forEach((i, j) => (this.windowAt[i] = times[Math.min(k, times.length - 1)] + j * 0.06)));
 
+        // the sunset grade: a colour matrix filter over the world (sized to the
+        // map, so the filter's region covers it all)
+        const [mw, mh] = C.size;
+        Object.assign(world.style, { width: `${mw * K}px`, height: `${mh * K}px` });
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('width', '0');
+        svg.setAttribute('height', '0');
+        svg.style.position = 'absolute';
+        const filter = document.createElementNS(NS, 'filter');
+        filter.id = 'v5-sunset';
+        filter.setAttribute('color-interpolation-filters', 'sRGB');
+        filter.setAttribute('x', '0');
+        filter.setAttribute('y', '0');
+        filter.setAttribute('width', '1');
+        filter.setAttribute('height', '1');
+        this.sunsetMatrix = document.createElementNS(NS, 'feColorMatrix');
+        this.sunsetMatrix.setAttribute('type', 'matrix');
+        filter.appendChild(this.sunsetMatrix);
+        svg.appendChild(filter);
+        root.appendChild(svg);
+
         // the letter
         this.letter = letterCanvas();
         Object.assign(this.letter.canvas.style, { position: 'absolute', left: '0', top: '0', transformOrigin: `${(this.letter.w / 2) * K}px 0px` });
@@ -299,6 +358,13 @@ export class TownV5Intro extends TownV5 {
     update(lt, { loop, film }) {
         this.filmT = film;
         this.ambient = ambientAt(film);
+        const sun = sunsetAt(film);
+        if (sun > 0.001) {
+            this.sunsetMatrix.setAttribute('values', IDENTITY.flatMap((row, r) => row.map((v, c) => (v + (SUNSET[r][c] - v) * sun).toFixed(4))).join(' '));
+            this.sprites.style.filter = 'url(#v5-sunset)';
+        } else {
+            this.sprites.style.filter = 'none';
+        }
         // the title's night vignettes, light by day and full by night
         const night = nightAt(film);
         const vig = String((0.3 + 0.7 * night * night * (3 - 2 * night)).toFixed(4));

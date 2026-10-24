@@ -344,10 +344,15 @@ app loads only the mp4, so no WebM was made, and the poster was taken by hand.
 - **One day, forward only** (owner 2026-10-24; it opened at dusk before,
   and read as dim). `DAY` in intro.js grades the light map's ambient through
   the game's tints (`lighting.keyframes`, `lightMapAmbient`): clear day
-  (white, the art as painted) at 0 s, the faintest warmth by 3.4, golden
-  evening (the 960 gold) when the board hands back at 12.0, gold going rose
-  at 12.94 as the first lamp lights, dusk (the 1140 grade) at 14.4, and the
-  title's night exactly from 16.3. Each channel is a monotone cubic through
+  (white, the art as painted) at 0 s, the faintest warmth by 3.4, a sunset
+  when the board hands back at 12.0, already early dusk (0.72 of the way to
+  the 1140 grade) at 12.94 so the first lamps are seen to come on, dusk at
+  14.4, and the title's night exactly from 16.3. The sunset's colour is a
+  colour matrix over the town (`SUNSET`, an feColorMatrix filter, film
+  only, at most `SUNSET_PEAK` 0.85, faded in under the inserts and out into
+  dusk by 14.6): green feeds red so the grass goes ochre, not yellow-green,
+  the highlights go amber, and a red-down/blue-up offset keeps the darks
+  cool. Each channel is a monotone cubic through
   those keys, so every return to the town is later in the day than the
   last and the light never steps back. The night vignettes follow the same
   grade (light by day, the title's by night).
@@ -430,4 +435,5 @@ used — the wordmark is in the picture.
 intro goes through one day (clear day → golden evening → dusk → night)
 instead of opening at dusk, the lamps light with a soft ease-in, and the
 flicker (both cuts) is the slow `LAMP_FLICKER` noise. Same keys, same
-encode; both versions = `2026-10-24.2`.
+encode; both versions = `2026-10-24.2`. Before upload the intro's evening was re-graded (the `SUNSET`
+matrix, dusk sooner); the title loop is the same file.
