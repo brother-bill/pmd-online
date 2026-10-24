@@ -1,0 +1,400 @@
+/**
+ * The title intro on Pokémon Square v5 (2026-10-24): cut `v-town-v5`.
+ *
+ * The shipped intro's edit (variants/town-final.js — the song, its beats and
+ * every insert: 100+ DUNGEONS, Bidoof, Rayquaza, Groudon, the Job Board)
+ * with every shot of the town re-shot on v5, the way the title loop
+ * (`v-town-v5-title`) draws it: the contract's objects y-sorted, the
+ * plants, the water, the sleeper, and the game's light map as the light.
+ * The town is never in daylight: it opens at dusk, and the evening runs on
+ * the game's own lighting clock (balance.config.ts `lighting.keyframes`)
+ * to the title's night.
+ *
+ *   0.00– 3.40  dusk over the west of the square: Pelipper flies the day's
+ *               letter in over the bridge, Chikorita and Totodile walk in
+ *               over it (the camera drifts east with them)
+ *   3.30–12.01  the inserts cover the town (town-final.js); the evening goes
+ *               on underneath, the letter is pinned, the two reach the board
+ *  12.01–12.51  the board shrinks back into v5's own Job Board (east, by the gate)
+ *  12.55–14.30  the camera pans west to the title's resting frame while the
+ *               lamps light one by one on the build (12.94 →), each with the
+ *               game's own sputter, spreading out from the plaza
+ *  14.39        the wordmark; the lamp-dot on the chord (15.84); then the
+ *               windows, building by building; full night by 16.3
+ *  17.25–19.00  white
+ *
+ * The title's crowd is in the square the whole film, on the loop's clock: a
+ * roaming camera would see walkers start and stop at their path ends (which
+ * the title's resting frame keeps off screen), so here they walk on past
+ * both ends, out of frame (crowd.js `roll`); Butterfree, whose path ends
+ * behind the wordmark on purpose, flies only once the camera rests.
+ *
+ * The handover: the town runs on the title loop's own clock, `t − 19`, so
+ * the film's last frame is the loop's frame 1858 and the title's first
+ * frame (loop frame 0) follows it — the same camera, square, light map,
+ * keepers, sleeper, crowd, water, plants and lamp flames exactly where the
+ * loop has them. What the film has that the loop does not (Pelipper's
+ * delivery, Chikorita and Totodile at the board) is out of frame by then.
+ */
+
+import { DIR, clamp, ease, el, lerp, spring, turnDir, walkTime } from '../../engine.js';
+import { W, H } from '../../kit.js';
+import { REST_CAM, TownV5, K, ACTOR_TINT, VIOLET_MULTIPLY, crispOf, hashString, mulberry32, nightAmbient, zRow } from './core.js';
+import { makeCrowd } from '../town-r3/crowd.js';
+import * as V5_CAST from './crowd-data.js';
+
+/** The film's length; the town's clock is the title loop's, `t − FILM_END`. */
+const FILM_END = 19;
+/** Song grid (s), as town-r3/core.js has it. */
+const B = { build: [12.94, 13.42, 13.91, 14.39, 14.87, 15.36], chord: 15.84 };
+const HALF_BEAT = 0.4875 / 2;
+
+// ---------------------------------------------------------------- the evening (balance.config.ts `lighting`, 2026-10-24)
+
+const KEYFRAMES = [
+    { minute: 300, tint: 0x8588b8, dusk: 1 },
+    { minute: 420, tint: 0xd4e8ff, dusk: 0 },
+    { minute: 600, tint: 0xffffff, dusk: 0 },
+    { minute: 960, tint: 0xffdbab, dusk: 0 },
+    { minute: 1140, tint: 0xc7a7d9, dusk: 1 },
+    { minute: 1260, tint: 0x8588b8, dusk: 1 },
+];
+const EASE_POWER = 2;
+const NIGHT_MINUTE = 1260;
+
+/**
+ * The town's hour at film time t (civil minutes): dusk at 1050 when the film
+ * opens (the rose of the evening, the lamps not yet lit), deep dusk at 1140
+ * when the board hands back, night (1260) by 16.3, before the white.
+ */
+function minuteAt(t) {
+    if (t <= 12.0) return lerp(1050, 1140, clamp(t / 12.0));
+    return lerp(1140, NIGHT_MINUTE, ease.inOutSine(clamp((t - 12.0) / 4.3)));
+}
+
+/** lighting-clock.ts `lightingEase`. */
+function lightingEase(v) {
+    const x = clamp(v);
+    const a = x ** EASE_POWER;
+    const b = (1 - x) ** EASE_POWER;
+    return a / (a + b);
+}
+
+/** light-map.ts `lightMapAmbient(lightingAtMinute(minute))`, 0..255 per channel. */
+function ambientAt(minute) {
+    if (minute >= NIGHT_MINUTE) return nightAmbient(); // the title's, bit for bit
+    let i = KEYFRAMES.findIndex(f => f.minute > minute) - 1;
+    if (i < 0) i = KEYFRAMES.length - 1;
+    const from = KEYFRAMES[i];
+    const to = KEYFRAMES[(i + 1) % KEYFRAMES.length];
+    const mix = lightingEase((minute - from.minute) / (to.minute - from.minute));
+    const dusk = lerp(from.dusk, to.dusk, mix);
+    return [16, 8, 0].map((sh, c) => {
+        const tint = lerp((from.tint >> sh) & 255, (to.tint >> sh) & 255, mix) / 255;
+        const actor = ((ACTOR_TINT >> sh) & 255) / 255;
+        const grade = 1 + (actor * VIOLET_MULTIPLY[c] - 1) * dusk;
+        return Math.round(clamp(Math.round(tint * 255) / 255 * grade) * 255);
+    });
+}
+
+/** lamp-lights.ts `igniteLevel` on `lampLights` / `windowLights`: the sputter, then the ramp. */
+const LAMP_IGNITE = { steps: [[70, 0.85], [90, 0.1], [60, 0.7], [150, 0.2]], jitter: 0.3, ramp: 420 };
+const WINDOW_IGNITE = { steps: [[120, 0.45]], jitter: 0.4, ramp: 320 };
+function igniteLevel(ms, seed, tune) {
+    if (!(ms >= 0)) return 0;
+    const draw = mulberry32((seed ^ 0x5bd1e995) >>> 0);
+    const steps = (draw() < 0.5 ? tune.steps.slice(0, 2) : tune.steps).map(([d, level]) => [d * (1 - tune.jitter + 2 * tune.jitter * draw()), level]);
+    let at = 0;
+    for (const [d, level] of steps) {
+        if (ms < at + d) return level;
+        at += d;
+    }
+    const from = steps[steps.length - 1][1];
+    return ms >= at + tune.ramp ? 1 : from + (1 - from) * ((ms - at) / tune.ramp);
+}
+
+// ---------------------------------------------------------------- the camera
+
+/** Map px. The title's resting centre is (504, 332); the Job Board is at x 839–889. */
+const CAM = { y: 332, open: 330, openSpeed: 30, openRamp: 1.5, board: 600, panFrom: 12.55, panTo: 14.3, rest: 504 };
+
+function camX(t) {
+    if (t < 9) {
+        // from rest, a sine ramp up to a steady drift east (only 0–3.4 is seen)
+        const { openSpeed: v, openRamp: r } = CAM;
+        const s = t < r ? v * (t / 2 - (r / (2 * Math.PI)) * Math.sin((Math.PI * t) / r)) : v * (r / 2) + v * (t - r);
+        return CAM.open + s;
+    }
+    if (t < CAM.panFrom) return CAM.board;
+    return lerp(CAM.board, CAM.rest, ease.inOutSine(clamp((t - CAM.panFrom) / (CAM.panTo - CAM.panFrom))));
+}
+
+/** The world translate at film time t, on whole screen px (town-r3 core.js `camera` explains why). */
+function camAt(t) {
+    if (t >= CAM.panTo) return { tx: REST_CAM.tx, ty: REST_CAM.ty };
+    return { tx: Math.round(W / 2 - camX(t) * K), ty: REST_CAM.ty };
+}
+
+// ---------------------------------------------------------------- the story's props
+
+/** v5's Job Board: the object, its cork face (map px), and where the letter is pinned on it. */
+const BOARD_FACE = { x: 850, y: 259, w: 28, h: 17 };
+const PINNED = { x: 865, y: 268 };
+const BOARD_FOOT = 279;
+
+/** Pelipper brings the letter in from the west: (x, y, height) map px; arrives 7.6, drops it on the 8.11 downbeat. */
+const PELI_PATH = [[-40, 300, 40], [180, 306, 38], [420, 300, 36], [650, 288, 34], [PINNED.x, PINNED.y + 18, 28]];
+const PELI_ARRIVE = 7.6;
+const DROP = 8.11;
+
+/** Chikorita and Totodile: over the bridge at the start, at the board (reading the letter) when the town comes back. */
+const WALKERS = [
+    { name: 'Chikorita', from: [6, 309], speed: 30, at: [850, 298], face: DIR.N },
+    { name: 'Totodile', from: [-14, 321], speed: 30, at: [875, 300], face: DIR.N },
+];
+
+function catmull(pts) {
+    const P = [pts[0], ...pts, pts[pts.length - 1]];
+    const seg = (i, u) => {
+        const [a, b, c, d] = [P[i], P[i + 1], P[i + 2], P[i + 3]];
+        return a.map((_, k) => 0.5 * (2 * b[k] + (-a[k] + c[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * u * u * u));
+    };
+    const samples = [];
+    for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < 80; j++) samples.push(seg(i, j / 80));
+    samples.push(pts[pts.length - 1]);
+    const len = [0];
+    for (let i = 1; i < samples.length; i++) len.push(len[i - 1] + Math.hypot(samples[i][0] - samples[i - 1][0], samples[i][1] - samples[i - 1][1]));
+    const total = len[len.length - 1];
+    return p => {
+        const s = clamp(p) * total;
+        let i = 1;
+        while (i < len.length - 1 && len[i] < s) i++;
+        const f = (s - len[i - 1]) / (len[i] - len[i - 1] || 1);
+        return samples[i - 1].map((v, k) => lerp(v, samples[i][k], f));
+    };
+}
+const PELI = catmull(PELI_PATH);
+
+/** The letter (town-r3's, at native px): a 1 px ink edge, a fold, a red wax seal, a drop shadow. */
+function letterCanvas() {
+    const LW = 10;
+    const LH = 7;
+    const c = document.createElement('canvas');
+    c.width = LW + 1;
+    c.height = LH + 1;
+    const g = c.getContext('2d');
+    const px = (x, y, w, h, col) => {
+        g.fillStyle = col;
+        g.fillRect(x, y, w, h);
+    };
+    px(1, 1, LW, LH, 'rgba(34,22,20,0.45)');
+    px(0, 0, LW, LH, '#3B2A22');
+    px(1, 1, LW - 2, LH - 2, '#FBF1D8');
+    px(1, LH - 3, LW - 2, 2, '#EAD3A6');
+    for (const [x, y] of [[1, 1], [2, 2], [3, 3], [4, 3], [5, 3], [6, 3], [7, 2], [8, 1]]) px(x, y, 1, 1, '#B9936A');
+    px(4, 3, 2, 2, '#C8302C');
+    px(4, 3, 1, 1, '#E8584A');
+    return { canvas: crispOf(c), w: LW, h: LH };
+}
+
+// ---------------------------------------------------------------- the town, through the evening
+
+export class TownV5Intro extends TownV5 {
+    async build(root) {
+        await super.build(root);
+        const C = this.C;
+        const world = this.sprites;
+
+        // the lamps light on the build, half a beat apart, outward from the plaza
+        const from = [504, 300];
+        const order = C.lamps.map((l, i) => ({ i, d: Math.hypot(l.light[0] - from[0], l.light[1] - from[1]) })).sort((a, b) => a.d - b.d);
+        const slots = 12; // 12.94 … 15.60, the last half-beat before the chord
+        this.lampAt = [];
+        order.forEach(({ i }, rank) => (this.lampAt[i] = B.build[0] + Math.min(slots - 1, Math.floor((rank * slots) / order.length)) * HALF_BEAT));
+        this.lampSeed = C.lamps.map(l => hashString(`lamp:${l.id}`));
+
+        // the windows after the chord, building by building, nearest the plaza first
+        const byBuilding = new Map();
+        for (const [i, w] of C.windows.entries()) {
+            const k = w.building ?? w.id;
+            if (!byBuilding.has(k)) byBuilding.set(k, []);
+            byBuilding.get(k).push(i);
+        }
+        const buildings = [...byBuilding.values()].map(ix => {
+            const [sx, sy] = ix.reduce(([a, b], i) => [a + C.windows[i].light[0], b + C.windows[i].light[1]], [0, 0]);
+            return { ix, d: Math.hypot(sx / ix.length - from[0], sy / ix.length - from[1]) };
+        }).sort((a, b) => a.d - b.d);
+        const times = [15.84, 16.08, 16.2, 16.32, 16.45, 16.57, 16.69, 16.81];
+        this.windowAt = [];
+        buildings.forEach((b, k) => b.ix.forEach((i, j) => (this.windowAt[i] = times[Math.min(k, times.length - 1)] + j * 0.06)));
+        this.windowSeed = C.windows.map(w => hashString(`lamp:${w.id}`));
+
+        // the letter
+        this.letter = letterCanvas();
+        Object.assign(this.letter.canvas.style, { position: 'absolute', left: '0', top: '0', transformOrigin: `${(this.letter.w / 2) * K}px 0px` });
+        world.appendChild(this.letter.canvas);
+
+        // the boot screen's night blue on frame 0, gone in half a second
+        const full = (style = {}) => el('div', 'abs', root, { width: `${W}px`, height: `${H}px`, ...style });
+        this.veil = full({ background: '#0b0d1c', opacity: '0' });
+        // the chord's lamplight swell round the lamp-dot (town-r3's)
+        this.swell = el('div', 'abs', root, {
+            width: '2400px',
+            height: '1700px',
+            borderRadius: '50%',
+            background: 'radial-gradient(closest-side, rgba(255,196,110,0.9) 0%, rgba(255,176,90,0.45) 40%, rgba(255,160,80,0.12) 75%, rgba(255,150,70,0) 100%)',
+            mixBlendMode: 'plus-lighter',
+            opacity: '0',
+        });
+        const dp = this.mark.dotPos;
+        this.swell.style.left = `${dp.x - 1200}px`;
+        this.swell.style.top = `${dp.y - 850}px`;
+        root.insertBefore(this.veil, this.wash);
+        root.insertBefore(this.swell, this.mark.halo);
+    }
+
+    lampOn(i) {
+        return igniteLevel((this.filmT - this.lampAt[i]) * 1000, this.lampSeed[i], LAMP_IGNITE);
+    }
+
+    windowOn(i) {
+        return igniteLevel((this.filmT - this.windowAt[i]) * 1000, this.windowSeed[i], WINDOW_IGNITE);
+    }
+
+    /** Film time t: the town on the title loop's clock, `t − 19`. */
+    update(lt, { loop, film }) {
+        this.filmT = film;
+        this.ambient = ambientAt(minuteAt(film));
+        const cam = camAt(film);
+        this.cam = cam;
+        this.sprites.style.transform = `translate(${cam.tx}px, ${cam.ty}px)`;
+        super.update(lt, { loop });
+    }
+
+    /** The cards' match cut (town-r3/cards.js): v5's Job Board face on screen at film time t. */
+    boardScreenRect(t) {
+        const cam = camAt(t);
+        const bw = BOARD_FACE.w * K;
+        return [BOARD_FACE.x * K + cam.tx, BOARD_FACE.y * K + cam.ty - bw * 0.06, bw];
+    }
+
+    finish(lt, T) {
+        void T;
+        const t = this.filmT;
+        this.drawDelivery(t);
+        for (const w of WALKERS) this.drawWalker(w, t);
+
+        // the wordmark rises on the build and the lamp-dot lights on the chord;
+        // it breathes on the loop's clock, so the breath runs on through the cut
+        const L = this.loop;
+        this.mark.update(t, false, (((lt % L) + L) % L) + L);
+        const cu = t - B.chord;
+        this.wash.style.opacity = String(0.18 * clamp(spring(cu, 1.4, 0.9)));
+        const sw = cu <= 0 ? 0 : ease.outQuart(clamp(cu / 0.36)) * (1 - ease.inOutSine(clamp((cu - 0.36) / 0.55)));
+        this.swell.style.opacity = String(0.2 * sw);
+        this.swell.style.transform = `scale(${(0.55 + 0.45 * ease.outQuart(clamp(cu / 0.9))).toFixed(4)})`;
+        this.veil.style.opacity = String(0.7 * (1 - ease.outSine(clamp(t / 0.51))));
+    }
+
+    /** Pelipper and the letter: carried in, dropped onto the board on 8.11 (under the inserts), pinned there after. */
+    drawDelivery(t) {
+        const P = this.actors.Pelipper;
+        const L = this.letter;
+        const hold = tt => {
+            const [x, y, h] = PELI(ease.outSine(clamp(tt / PELI_ARRIVE)));
+            const bob = Math.sin(((tt - PELI_ARRIVE) * Math.PI * 2) / 0.976) * 0.8 * clamp((tt - PELI_ARRIVE + 1.2) / 1.2);
+            return [x, y, h + bob];
+        };
+        if (t < DROP) {
+            const [x, y, h] = hold(t);
+            const dir = t > 6.2 ? turnDir(DIR.E, DIR.S, t, 6.4, 0.12) : DIR.E;
+            P.draw('Walk', dir, t * (44 / 60 / 0.976), x, y, { lift: h, snap: false, free: true });
+            P.sprite.box.style.zIndex = '90000'; // in the air
+            this.castShadow('Pelipper', x, y, 0.6, 1.15);
+            // the letter hangs from the bill tip and swings on two beats
+            const off = dir === DIR.S ? [0, 2] : dir === DIR.SE ? [6, 1] : [9, 0];
+            const swing = Math.sin((2 * Math.PI * (t - 0.02)) / 0.976) * 8;
+            L.canvas.style.transform = `translate(${Math.round((x + off[0] - L.w / 2) * K)}px, ${Math.round((y - h + off[1]) * K)}px) rotate(${swing.toFixed(2)}deg)`;
+            L.canvas.style.zIndex = '90001';
+        } else {
+            P.sprite.box.style.opacity = '0';
+            this.shadows.Pelipper.style.opacity = '0';
+            const u = ease.inQuad(clamp((t - DROP) / 0.35));
+            const [hx, hy, hh] = hold(DROP);
+            const lx = lerp(hx + 9, PINNED.x, u);
+            const ly = lerp(hy - hh, PINNED.y - L.h / 2, u);
+            L.canvas.style.transform = `translate(${Math.round((lx - L.w / 2) * K)}px, ${Math.round(ly * K)}px)`;
+            // pinned, it belongs to the board's face: over the board, under whoever stands in front
+            L.canvas.style.zIndex = String(u >= 1 ? zRow(BOARD_FOOT) + 1 : 90001);
+        }
+    }
+
+    /** Over the bridge until the inserts cover the town; at the board, reading the letter, when it comes back. */
+    drawWalker(w, t) {
+        const A = this.actors[w.name];
+        const x0 = w.from[0];
+        const y0 = w.from[1];
+        if (t < 6) {
+            const d = w.speed * t;
+            A.draw('Walk', DIR.E, walkTime(A.sprite.anim('Walk'), d, 1, 24), x0 + d, y0, { snap: false, free: true });
+            this.castShadow(w.name, x0 + d, y0);
+            return;
+        }
+        const [x, y] = w.at;
+        if (w.name === 'Totodile') {
+            // his native Idle is a big squash-and-twist dance; reading the
+            // board he keeps to his upright first frame (town-r3's hold)
+            const P = this.q ? this.q(2.6) : 2.6;
+            const k = (((t - 0.9) % P) + P) % P;
+            A.draw('Idle', w.face, k < P - 0.1 ? 0.1 : 31 / 60, x, y, { free: true });
+        } else A.draw('Idle', w.face, t + 0.2, x, y);
+        this.castShadow(w.name, x, y);
+    }
+}
+
+/**
+ * The 19 s film: the v5 town under town-final.js's inserts. `inserts` are
+ * scene factories `(M, town) => scene`, as town-r3's makeIntro takes them.
+ */
+export function makeIntroV5(M, { inserts = [] } = {}) {
+    const crowd = makeCrowd(V5_CAST);
+    const L = crowd.period;
+    const town = new TownV5Intro(M);
+    const since = CAM.panTo - FILM_END; // when the camera rests, on the loop's clock
+    const roll = 240; // map px: past the widest view (x 10–920, y 152–512) beyond every path end
+    let people;
+    const scenes = [
+        {
+            id: 'square-v5-intro',
+            at: 0,
+            dur: FILM_END,
+            layer: 1,
+            async build(root) {
+                town.extraActors = [...crowd.names, ...WALKERS.map(w => w.name)];
+                await town.build(root);
+                people = await crowd.build(town, root);
+                const shadowOf = people.shadow.bind(people);
+                people.shadow = (name, x, y, op = 1, sc = 1) => {
+                    shadowOf(name, x, y, op, sc);
+                    const s = town.shadows[name];
+                    if (s) s.style.zIndex = String(zRow(y) + 2);
+                };
+            },
+            update(t) {
+                town.update(t - FILM_END, { loop: L, film: t });
+                people?.update(t - FILM_END, { roll, since });
+            },
+        },
+    ];
+    const extra = [];
+    for (const make of inserts) {
+        const sc = make(M, town);
+        scenes.push({ layer: 10 + scenes.length, ...sc });
+        extra.push(...(sc.preload ?? []));
+    }
+    const v5 = M.squareV5;
+    const files = v5 ? [v5.contract.layers.base, ...v5.contract.objects.map(o => o.sheet), ...v5.contract.windows.map(w => w.sheet)].map(f => `${v5.base}${f}`) : [];
+    const names = ['Kecleon', 'Kecleon@0001', 'Chimecho', 'Persian', 'Chansey', 'Kangaskhan', 'Xatu', 'Ampharos', 'Snorlax', 'Pelipper', ...WALKERS.map(w => w.name)];
+    const sprites = names.flatMap(n => Object.values(M.sprites[n]?.anims ?? {}).map(a => a.url));
+    return { scenes, impacts: [], preload: [...files, ...sprites, ...crowd.preload(M), ...extra], vignette: false };
+}

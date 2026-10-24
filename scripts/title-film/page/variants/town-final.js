@@ -50,20 +50,24 @@ const NOTICES = [
     { word: 'RAID', clip: 'mp-boss', clipIn: 0.8, crop: [0.5, 0.45, 1.2] },
 ];
 
-export function intro(M) {
-    // eight notices on the half-beats from 9.57 (all up by 11.28), back into
-    // the town's own Job Board on the 12.01 beat
+/**
+ * The intro's inserts, over whichever town runs underneath (this file's, and
+ * square v5's in variants/town-v5.js): eight notices on the half-beats from
+ * 9.57 (all up by 11.28), back into the town's own Job Board on the 12.01 beat.
+ */
+export function finalInserts() {
     const beats = Array.from({ length: 8 }, (_, i) => 9.57 + (i * BEAT) / 2);
-    return makeIntro(M, {
-        plan: PLAN,
-        inserts: [
-            hundred({ at: 3.3, glyphsAt: 3.9, zoomAt: 5.36, end: 5.9 }),
-            bidoof({ at: 5.85, whip: 6.95, end: 7.07 }),
-            rayquaza({ at: 6.95, strike: 7.32, end: 7.95 }),
-            makeCards({ at: 9.15, end: 12.62, beats, exit: 12.01, notices: NOTICES, settle: true }),
-            makeMagma({ at: 7.88, roar: 8.11, out: 9.2, end: 9.75 }),
-        ],
-    });
+    return [
+        hundred({ at: 3.3, glyphsAt: 3.9, zoomAt: 5.36, end: 5.9 }),
+        bidoof({ at: 5.85, whip: 6.95, end: 7.07 }),
+        rayquaza({ at: 6.95, strike: 7.32, end: 7.95 }),
+        makeCards({ at: 9.15, end: 12.62, beats, exit: 12.01, notices: NOTICES, settle: true }),
+        makeMagma({ at: 7.88, roar: 8.11, out: 9.2, end: 9.75 }),
+    ];
+}
+
+export function intro(M) {
+    return makeIntro(M, { plan: PLAN, inserts: finalInserts() });
 }
 
 export function title(M) {

@@ -320,6 +320,62 @@ node scripts/title-film/render.mjs v-town-v5-title
 - Bubbles use the game's own font (`pokemon-mystery-dungeon.otf`, CC BY-SA);
   the restricted ttf the 2026-10-03 cut used was removed 2026-10-13.
 
+## Square v5 intro (2026-10-24): `v-town-v5`
+
+The intro re-shot on v5 so the film and the title loop are one town.
+`variants/town-v5.js` now exports both cuts: `intro` is
+`town-v5/intro.js` under town-final.js's inserts (`finalInserts()`: the
+same 100+, Bidoof, Rayquaza, Groudon and Job Board, on the same beats), and
+`title` is unchanged. Output `title-intro-v5.*`.
+
+```bash
+node scripts/title-film/assets.mjs                     # v5 contract + the captures the notices show
+node scripts/title-film/render.mjs v-town-v5           # the intro (~25 min at blur 10)
+node scripts/title-film/render.mjs v-town-v5-title     # the loop, with the smooth lamp glow
+```
+
+Both songs must be in the soundtrack mirror first
+(`$PMD_LOCAL_ASSETS/sound/blue_rescue_team/1-1-intro.mp3` and
+`1-2-title-screen.mp3`, from `https://assets.tahatime.com/sound/...`). On
+2026-10-24 the WebM step failed on that box's ffmpeg (libvpx-vp9: "Rate
+control parameters set without a bitrate"), after the mp4 was written. The
+app loads only the mp4, so no WebM was made, and the poster was taken by hand.
+
+- **Never daylight.** The town opens at dusk and runs the game's own
+  lighting clock (`lighting.keyframes`, `lightMapAmbient`): civil minute
+  1050 at 0 s, 1140 when the board hands back (12.0), night (1260, the
+  title's ambient exactly) by 16.3.
+- **The lamps light on the build**, half a beat apart from 12.94, outward
+  from the plaza, each with the game's sputter (`lampLights.ignite`); the
+  windows after the chord, building by building (`windowLights.ignite`).
+- **The camera**: the west of the square (the bridge) at the open, drifting
+  east as Pelipper flies the letter in and Chikorita and Totodile walk over
+  the bridge; v5's Job Board (by the gate, x 839–889) when the notices
+  shrink back into it at 12.01 (`TownV5Intro.boardScreenRect`, which
+  cards.js now asks the town for); a pan west to the title's resting frame,
+  12.55 → 14.3.
+- **The handover is the loop itself.** The town runs on the title loop's
+  clock, `t − 19`, so the film's last frame is loop frame 1858 and the title
+  screen's frame 0 follows it: camera, light map, flames, water, plants,
+  keepers, sleeper, standing crowd, wordmark breath. The crowd runs the
+  whole film on that clock under the roaming camera: walkers and fliers run
+  240 map px past their path ends (crowd.js `roll`, wider than any view), so
+  they enter and leave off frame; one whose path ends inside the title's own
+  view is shown only for passes begun after the camera rests (`since`), so
+  nobody pops in; a bubble fades with its speaker across the frame's outer
+  60 px instead of being clamped to the edge. Snivy and Oshawott walk at 24
+  px/s, not 21, so their pass fits their period and no longer pops at the
+  wrap (this also touches the title loop's crowd). What only
+  the film has (Pelipper, Chikorita and Totodile at the board) is out of
+  frame by then; the white from 17.25 does the rest.
+- **The lamp glow is smooth, in both v5 cuts.** The film draws its own
+  light map (a port, not the game's code): falloff `1 − smoothstep(x^1.3)`
+  instead of the game's 8 bands, composed in floats, 8 bits through a static
+  triangular dither, shown with bilinear filtering; the lantern heads are a
+  smooth screen-resolution gradient instead of 5 bands. No ring anywhere.
+- The notices' gameplay was re-captured on 2026-10-24 (`stadium`, `post`,
+  `multiplayer`, `numbers`) because the cached captures were not on this box.
+
 ## Shipped (2026-10-03)
 
 Uploaded to `pmd-online-images/video/` (versions in `title-registry.ts`,
@@ -348,3 +404,9 @@ A new upload bumps both versions; never purge.
 two keys; `TITLE_SCREEN_VIDEO_VERSION` = `2026-10-23.1`,
 `TITLE_SCREEN_FILM_CUT` = `v-town-v5-title`. The intro is unchanged. The logo PNG is no longer
 used — the wordmark is in the picture.
+
+**2026-10-24**: both replaced on v5 — `title-intro.mp4` / `.jpg` from
+`title-intro-v5.*` (`TITLE_FILM_CUT` = `v-town-v5`), and `title-screen.mp4`
+/ `.jpg` re-rendered from `v-town-v5-title` with the smooth lamp glow (same
+`-map 0:v -c:v copy -an` and frame-0 poster). Both versions =
+`2026-10-24.1`.

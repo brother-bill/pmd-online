@@ -70,11 +70,29 @@ function dir8(dx, dy) {
     const i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
     return [DIR.E, DIR.SE, DIR.S, DIR.SW, DIR.W, DIR.NW, DIR.N, DIR.NE][i];
 }
-/** Distance along a pass at loop time t, or null while it is off its path. */
-function passDist(w, t, len) {
+/**
+ * Distance along a pass at loop time t, or null while it is off its path.
+ * `roll` (map px, a film whose camera roams — the v5 intro): the pass runs on
+ * `roll` px beyond each end, off the frame, instead of starting and stopping
+ * at the end itself, which the title's resting frame keeps off screen but a
+ * moving camera can see. An end the title deliberately places inside its own
+ * view (`keepStart` / `keepEnd`) keeps its edge.
+ */
+function passDist(w, t, len, roll = 0, keepStart = false, keepEnd = false) {
     const tau = ((((t / w.period + w.phase) % 1) + 1) % 1) * w.period;
-    const d = tau * w.speed - (w.behind ?? 0);
-    return d >= 0 && d <= len ? d : null;
+    const lo = keepStart ? 0 : -roll;
+    const hi = keepEnd ? len : len + roll;
+    for (const d of [tau * w.speed - (w.behind ?? 0), (tau - w.period) * w.speed - (w.behind ?? 0)]) if (d >= lo && d <= hi) return d;
+    return null;
+}
+/** `along`, carried on in a straight line past either end (for `roll`). */
+function alongOn(path, d, len) {
+    if (d >= 0 && d <= len) return along(path, d);
+    const [a, b] = d < 0 ? [path[0], path[1]] : [path[path.length - 2], path[path.length - 1]];
+    const sl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [ox, oy] = d < 0 ? a : b;
+    const k = d < 0 ? d : d - len;
+    return { x: ox + ((b[0] - a[0]) / sl) * k, y: oy + ((b[1] - a[1]) / sl) * k, dx: b[0] - a[0], dy: b[1] - a[1] };
 }
 
 class Crowd {
@@ -144,17 +162,35 @@ class Crowd {
         delete this.pos[name];
     }
 
-    /** Map point → screen, at the resting camera. */
+    /** Map point → screen, at the camera now (a roaming film's `town.cam`; else the resting one). */
     scr(x, y) {
-        const c = this.town.restCam;
+        const c = this.town.cam ?? this.town.restCam;
         return [x * K + c.tx, y * K + c.ty];
     }
 
-    update(lt) {
+    /**
+     * Loop time `lt`. `roll` and `since` are for a film that runs the loop
+     * under a roaming camera (the v5 intro): walkers and fliers run `roll` px
+     * past their ends (passDist), and one whose path ENDS inside the title's
+     * resting view is shown only for passes that start after `since`
+     * (unwrapped loop time, when that camera comes to rest).
+     */
+    update(lt, { roll = 0, since = null } = {}) {
         const { APPARITIONS, FLYERS, KEEPERS_EXTRA, PERIOD, STANDING, WALKERS } = this.cast;
         const MARK_BOX = this.cast.MARK_BOX ?? MARK_BOX_DEFAULT;
         const A = this.town.actors;
         const t = ((lt % PERIOD) + PERIOD) % PERIOD;
+        const rc = this.town.restCam;
+        const inRest = ([x, y]) => x > -rc.tx / K && x < (W - rc.tx) / K && y > -rc.ty / K && y < (H - rc.ty) / K;
+        const passOf = (m, len) => {
+            if (!roll) return passDist(m, t, len);
+            const ks = inRest(m.path[0]);
+            const ke = inRest(m.path[m.path.length - 1]);
+            const d = passDist(m, t, len, roll, ks, ke);
+            // an end the title hides in its own view: only passes begun since the camera rested
+            if (d != null && (ks || ke) && (since == null || lt - (d + (m.behind ?? 0)) / m.speed < since)) return null;
+            return d;
+        };
         const fx = this.fctx;
         fx.setTransform(1, 0, 0, 1, 0, 0);
         fx.clearRect(0, 0, W, H);
@@ -173,13 +209,14 @@ class Crowd {
         const where = {};
         for (const w of WALKERS) {
             const len = pathLen(w.path);
-            const d = passDist(w, t, len);
+            const d = passOf(w, len);
             if (d == null) {
                 this.hide(w.name);
                 continue;
             }
-            const p = along(w.path, d);
-            const wt = walkTime(A[w.name].sprite.anim('Walk'), d, 1, w.run ? 40 : 24);
+            const p = alongOn(w.path, d, len);
+            // a whole number of strides (24 and 40 px) on, so a pre-roll's step is the pass's
+            const wt = walkTime(A[w.name].sprite.anim('Walk'), d < 0 ? d + 2400 : d, 1, w.run ? 40 : 24);
             A[w.name].draw('Walk', dir8(p.dx, p.dy), wt, p.x, p.y, { snap: false, free: true });
             this.shadow(w.name, p.x, p.y);
             this.pos[w.name] = [p.x, p.y, 0];
@@ -189,12 +226,12 @@ class Crowd {
         // fliers: high over the town, a bob, a soft ground shadow, a trail
         for (const f of FLYERS) {
             const len = pathLen(f.path);
-            const d = passDist(f, t, len);
+            const d = passOf(f, len);
             if (d == null) {
                 this.hide(f.name);
                 continue;
             }
-            const p = along(f.path, d);
+            const p = alongOn(f.path, d, len);
             const bp = PERIOD / Math.max(1, Math.round(PERIOD / f.wave[1]));
             const lift = f.lift + Math.sin((t / bp) * Math.PI * 2) * f.wave[0];
             A[f.name].draw('Walk', dir8(p.dx, p.dy), 16.5 + t, p.x, p.y, { lift, snap: false });
@@ -204,8 +241,8 @@ class Crowd {
             if (f.trail) {
                 for (let k = 1; k <= 14; k++) {
                     const dd = d - k * f.speed * 0.035;
-                    if (dd < 0) break;
-                    const q = along(f.path, dd);
+                    if (dd < (roll ? -roll : 0)) break;
+                    const q = alongOn(f.path, dd, len);
                     const [sx, sy] = this.scr(q.x, q.y - lift - 10);
                     fx.globalAlpha = 0.55 * (1 - k / 15);
                     fx.fillStyle = f.trail;
@@ -277,7 +314,16 @@ class Crowd {
             const [hx, hy] = this.head(b.who, p[0], p[1], p[2]);
             const w = b.box.offsetWidth || 300;
             const h = b.box.offsetHeight || 50;
-            const cam = this.town.restCam;
+            const cam = this.town.cam ?? this.town.restCam;
+            // under a roaming camera a speaker can be off screen: rather than
+            // clamp an orphan bubble to the edge, fade it with the speaker's
+            // head across the frame's outer 60 px
+            let seen = 1;
+            if (roll) {
+                const sx = hx + cam.tx;
+                const sy = hy + cam.ty;
+                seen = clamp(Math.min(sx - 40, W - 40 - sx, sy - 60, H - 20 - sy) / 60);
+            }
             let left = clamp(hx - w / 2, -cam.tx + 16, -cam.tx + W - w - 16);
             // never over the wordmark: step sideways out of its box, away
             // from the middle, and let the tail reach back to the speaker
@@ -288,7 +334,7 @@ class Crowd {
             for (const tl of b.box.tails) tl.style.left = `${tail.toFixed(0)}px`;
             b.box.style.transformOrigin = `${tail}px ${h + 14}px`;
             b.box.style.transform = `translate(${Math.round(left)}px, ${Math.round(hy - h - 18)}px) scale(${(0.6 + 0.4 * inP).toFixed(3)})`;
-            b.box.style.opacity = String(clamp(inP) * outP);
+            b.box.style.opacity = String(clamp(inP) * outP * seen);
         }
 
         const showEmote = (box, who, u, dur) => {
