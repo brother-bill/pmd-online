@@ -3,8 +3,8 @@ import { BALANCE } from '../../config/balance.config';
 import { clamp01 } from '../util/clamp';
 
 /**
- * Lamp lights: posts that come on at dusk, one by one, sputter as they light
- * and waver once lit (owner 2026-10-22, square v4: "more lamp posts along the
+ * Lamp lights: posts that come on at dusk, one by one, ease up as they light
+ * and breathe once lit (owner 2026-10-22, square v4: "more lamp posts along the
  * paths, so that we can animate them lighting up/flickering").
  *
  * Reusable, not the square's: any map hands `LampSchedule` its lamps and the
@@ -42,6 +42,12 @@ export interface LampLightState {
     readonly igniting: boolean;
     /** 0..~1.05: how much of its glow shows this frame. */
     readonly level: number;
+    /**
+     * Its light's reach this frame, around 1: the radius its pool and glow
+     * are drawn at, over the def's own. It breathes with the flame
+     * (`flickerReach`) and grows in as the lamp lights (`igniteReachFrom`).
+     */
+    readonly reach: number;
 }
 
 /**
@@ -63,79 +69,104 @@ export function lampThreshold(id: string, t: LampTuning = tuning()): number {
     return from + (to - from) * mulberry32(lampSeed(id))();
 }
 
-/** How long a lamp's sputter lasts, before its ramp (jittered per lamp). */
-function ignitePattern(seed: number, t: LampTuning): { ms: number; level: number }[] {
+/** A lamp's own copy of the tuning's ignition: its steps and ramp, jittered. */
+interface IgniteShape {
+    readonly steps: readonly { ms: number; level: number }[];
+    readonly rampMs: number;
+    readonly delayMs: number;
+}
+
+function igniteShape(seed: number, t: LampTuning): IgniteShape {
     const draw = mulberry32(seed ^ 0x5bd1e995);
     const jitter = t.igniteJitter;
-    // Half the lamps catch on the first try: they skip the second blink.
-    const steps = draw() < 0.5 ? t.ignite.slice(0, 2) : t.ignite;
-    return steps.map(step => ({ ms: step.ms * (1 - jitter + 2 * jitter * draw()), level: step.level }));
+    const scale = () => 1 - jitter + 2 * jitter * draw();
+    // Half the lamps catch on the first try: they skip the second step.
+    const steps = (draw() < 0.5 ? t.ignite.slice(0, 2) : t.ignite).map(step => ({ ms: step.ms * scale(), level: step.level }));
+    return { steps, rampMs: t.igniteRampMs * scale(), delayMs: t.igniteDelayMs * draw() };
 }
 
-/** The sputter's whole length for this lamp, ramp included. */
+/** The ignition's whole length for this lamp: its stagger, any steps, then the ramp. */
 export function igniteDurationMs(seed: number, t: LampTuning = tuning()): number {
-    return ignitePattern(seed, t).reduce((sum, step) => sum + step.ms, 0) + t.igniteRampMs;
+    const shape = igniteShape(seed, t);
+    return shape.delayMs + shape.steps.reduce((sum, step) => sum + step.ms, 0) + shape.rampMs;
+}
+
+/** 0..1, the ease every ignition ramp and fade runs on: a smoothstep (no corner at either end). */
+export function lampEase(progress: number): number {
+    const p = clamp01(progress);
+    return p * p * (3 - 2 * p);
 }
 
 /**
- * How lit a lamp is `elapsedMs` after it caught: its sputter's steps, then a
- * ramp from the last step's level to full. 1 from then on.
+ * How lit a lamp is `elapsedMs` after its threshold passed: nothing for its
+ * seeded stagger (`igniteDelayMs`, so a row of lamps crossing together still
+ * comes on one after another), then its steps if the tuning has any (the
+ * windows' one half-lit beat), then an eased ramp from there to full over
+ * `igniteRampMs`. 1 from then on. Lamps have no steps (owner 2026-10-24: no
+ * strobing): theirs is one soft rise.
  */
 export function igniteLevel(elapsedMs: number, seed: number, t: LampTuning = tuning()): number {
-    if (!(elapsedMs >= 0)) return 0;
-    const steps = ignitePattern(seed, t);
-    let at = 0;
+    return igniteProgress(elapsedMs, seed, t).level;
+}
+
+/** `igniteLevel`, and how far along the ramp it is (0..1, which the reach grows in on). */
+function igniteProgress(elapsedMs: number, seed: number, t: LampTuning): { level: number; ramp: number } {
+    if (!(elapsedMs >= 0)) return { level: 0, ramp: 0 };
+    const { steps, rampMs, delayMs } = igniteShape(seed, t);
+    let at = delayMs;
+    if (elapsedMs < at) return { level: 0, ramp: 0 };
     for (const step of steps) {
-        if (elapsedMs < at + step.ms) return step.level;
+        if (elapsedMs < at + step.ms) return { level: step.level, ramp: 0 };
         at += step.ms;
     }
-    const ramp = t.igniteRampMs;
     const from = steps[steps.length - 1]?.level ?? 0;
-    return elapsedMs >= at + ramp ? 1 : from + (1 - from) * ((elapsedMs - at) / ramp);
+    const ramp = rampMs > 0 ? lampEase((elapsedMs - at) / rampMs) : 1;
+    return { level: from + (1 - from) * ramp, ramp };
 }
 
 /**
- * A lit flame's waver, around 1: two sines at incommensurate rates inside
- * `flickerHz`, phased by the lamp's seed, times the odd short dip. A dip is
- * decided per `dipWindowMs` window from (seed, window), so it is the same
- * dip on every client and in every replay.
+ * Smooth 1D value noise, -1..1: seeded values on whole numbers of `x`,
+ * smoothstepped between (so it has no corners: a flame that drifts, never
+ * jumps). The same on every client for the same (seed, x).
  */
+export function lampNoise(x: number, seed: number): number {
+    const i = Math.floor(x);
+    const at = (n: number) => mulberry32((seed ^ Math.imul(n | 0, 0x9e3779b1)) >>> 0)() * 2 - 1;
+    const a = at(i);
+    return a + (at(i + 1) - a) * lampEase(x - i);
+}
+
+/**
+ * A lit flame's drift, -1..1: two octaves of `lampNoise` at the lamp's own
+ * rate (seeded inside `flickerHz`) and 2.17× it, each from its own seeded
+ * phase. Low, slow and smooth (owner 2026-10-24: the old waver and its dips
+ * read as jumps); `lampFlame` and the reach scale it.
+ */
+export function lampFlicker(timeMs: number, seed: number, t: LampTuning = tuning()): number {
+    const { hz, phase } = flameShape(seed, t);
+    const x = (timeMs / 1000) * hz + phase;
+    return 0.7 * lampNoise(x, seed) + 0.3 * lampNoise(x * 2.17 + 17.3, seed ^ 0x68e31da4);
+}
+
+/** A lit flame's level, around 1: ±`flickerAmount` of `lampFlicker`. */
 export function lampFlame(timeMs: number, seed: number, t: LampTuning = tuning()): number {
-    const { slow, fast, phase } = flameShape(seed, t);
-    const seconds = timeMs / 1000;
-    const wave = 0.6 * Math.sin(2 * Math.PI * slow * seconds + phase) + 0.4 * Math.sin(2 * Math.PI * fast * seconds + phase * 1.7);
-    return (1 + t.flickerAmount * wave) * (1 - t.dipDepth * lampDip(timeMs, seed, t));
+    return 1 + t.flickerAmount * lampFlicker(timeMs, seed, t);
 }
 
 /**
- * A lamp's two waver rates and its phase: drawn from its seed once, then
- * remembered (a few lamps a map, read every frame). Keyed on the tuning too,
- * so a re-tune in a spec draws them again.
+ * A lamp's flicker rate and phase: drawn from its seed once, then remembered
+ * (a few lamps a map, read every frame). Keyed on the tuning too, so a
+ * re-tune in a spec draws them again.
  */
-const flameShapes = new Map<number, { hz: object; slow: number; fast: number; phase: number }>();
-function flameShape(seed: number, t: LampTuning): { slow: number; fast: number; phase: number } {
-    const hz = t.flickerHz;
+const flameShapes = new Map<number, { hz: number; phase: number; tune: object }>();
+function flameShape(seed: number, t: LampTuning): { hz: number; phase: number } {
+    const range = t.flickerHz;
     const known = flameShapes.get(seed);
-    if (known && known.hz === hz) return known;
+    if (known && known.tune === range) return known;
     const draw = mulberry32(seed ^ 0x27d4eb2d);
-    const slow = hz.low + (hz.high - hz.low) * 0.25 * draw();
-    const fast = hz.high - (hz.high - hz.low) * 0.25 * draw();
-    const shape = { hz, slow, fast, phase: draw() * Math.PI * 2 };
+    const shape = { hz: range.low + (range.high - range.low) * draw(), phase: draw() * 1000, tune: range };
     flameShapes.set(seed, shape);
     return shape;
-}
-
-/** 0..1: how deep into one of its rare dips this lamp is now. */
-export function lampDip(timeMs: number, seed: number, t: LampTuning = tuning()): number {
-    const { dipWindowMs, dipChance, dipMs } = t;
-    const window = Math.floor(timeMs / dipWindowMs);
-    const draw = mulberry32((seed ^ Math.imul(window + 1, 0x9e3779b1)) >>> 0);
-    if (draw() >= dipChance) return 0;
-    const start = window * dipWindowMs + draw() * (dipWindowMs - dipMs);
-    const into = (timeMs - start) / dipMs;
-    if (into < 0 || into >= 1) return 0;
-    // A triangle: down and back up, never a hard cut.
-    return 1 - Math.abs(into * 2 - 1);
 }
 
 interface LampTrack {
@@ -151,6 +182,7 @@ interface LampTrack {
     outAt: number;
     outFrom: number;
     level: number;
+    reach: number;
 }
 
 /**
@@ -158,7 +190,7 @@ interface LampTrack {
  *
  * The first `update` settles the scene as it is found: arriving after dark
  * finds the lamps already burning, not all sputtering at once. Every later
- * crossing of a lamp's threshold plays its sputter (lighting) or its fade
+ * crossing of a lamp's threshold plays its ignition (lighting) or its fade
  * (going out).
  */
 export class LampSchedule {
@@ -178,6 +210,7 @@ export class LampSchedule {
             outAt: -Infinity,
             outFrom: 0,
             level: 0,
+            reach: 1,
         }));
     }
 
@@ -202,22 +235,33 @@ export class LampSchedule {
                 track.outAt = first ? -Infinity : timeMs;
                 track.outFrom = track.level;
             }
-            track.level = this.levelOf(track, timeMs, reducedMotion, t);
+            this.light(track, timeMs, reducedMotion, t);
             const igniting = !reducedMotion && track.lit && timeMs - track.litAt < track.igniteMs;
-            states.push({ id: track.def.id, lit: track.lit, igniting, level: track.level });
+            states.push({ id: track.def.id, lit: track.lit, igniting, level: track.level, reach: track.reach });
         }
         return states;
     }
 
-    private levelOf(track: LampTrack, timeMs: number, reducedMotion: boolean, t: LampTuning): number {
-        if (reducedMotion) return track.lit ? 1 : 0;
+    /** Its level and reach now. */
+    private light(track: LampTrack, timeMs: number, reducedMotion: boolean, t: LampTuning): void {
+        if (reducedMotion) {
+            track.level = track.lit ? 1 : 0;
+            track.reach = 1;
+            return;
+        }
+        const grownFrom = t.igniteReachFrom;
         if (track.lit) {
             const since = timeMs - track.litAt;
-            const ignite = since >= track.igniteMs ? 1 : igniteLevel(since, track.seed, t);
-            return ignite * lampFlame(timeMs, track.seed, t);
+            const { level, ramp } = since >= track.igniteMs ? { level: 1, ramp: 1 } : igniteProgress(since, track.seed, t);
+            const drift = lampFlicker(timeMs, track.seed, t);
+            track.level = level * (1 + t.flickerAmount * drift);
+            track.reach = (grownFrom + (1 - grownFrom) * ramp) * (1 + t.flickerReach * drift);
+            return;
         }
         const fade = (timeMs - track.outAt) / t.fadeOutMs;
-        return fade >= 1 || !(fade >= 0) ? 0 : track.outFrom * (1 - fade);
+        const left = fade >= 1 || !(fade >= 0) ? 0 : 1 - lampEase(fade);
+        track.level = track.outFrom * left;
+        track.reach = grownFrom + (1 - grownFrom) * left;
     }
 }
 

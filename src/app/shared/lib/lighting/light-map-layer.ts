@@ -30,8 +30,10 @@ export interface LightMapReport {
  * once per (radius, colour, strength, falloff) and shared by every map in
  * the game. The colour is IN the texels rather than a stamp tint, because the
  * Canvas renderer cannot tint a stamp: baked, the map is the same on both.
- * Drawn 1:1 in world px at a whole-pixel spot, so the map's texels are the
- * stamp's texels exactly (`lightMapAt` is that maths).
+ * Drawn at a whole-pixel spot, 1:1 at rest (the map's texels are then the
+ * stamp's texels exactly: `lightMapAt` is that maths) and scaled a few
+ * percent while a lamp's reach breathes, so it is LINEAR: a scaled smooth
+ * gradient, sampled between its texels, stays smooth.
  */
 export function lightStampTexture(
     textures: Phaser.Textures.TextureManager,
@@ -57,7 +59,7 @@ export function lightStampTexture(
     }
     ctx.putImageData(image, 0, 0);
     canvas.refresh();
-    canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    canvas.setFilter(Phaser.Textures.FilterMode.LINEAR);
     return key;
 }
 
@@ -152,12 +154,19 @@ export class LightMapLayer {
         for (const light of lights) {
             const level = quantiseLevel(light.level);
             if (!(level > 0) || !(light.radius > 0)) continue;
-            const stamp = lightStampTexture(this.scene.textures, light.radius, light.colour, light.strength);
+            // One stamp per light at its BASE radius, drawn scaled to the
+            // radius it has this frame: a lamp's pool breathes a few percent
+            // with its flame (`BALANCE.lampLights.flickerReach`), and a
+            // texture per quarter pixel of that would be a bake per redraw.
+            const base = light.baseRadius ?? light.radius;
+            const stamp = lightStampTexture(this.scene.textures, base, light.colour, light.strength);
+            const scale = light.radius / Math.max(1, Math.round(base));
             rt.stamp(stamp, undefined, Math.round(light.x), Math.round(light.y), {
                 alpha: Math.min(1, level),
                 blendMode: Phaser.BlendModes.NORMAL,
                 originX: 0.5,
                 originY: 0.5,
+                ...(Math.abs(scale - 1) > 1e-6 ? { scale } : {}),
             });
         }
         rt.render();

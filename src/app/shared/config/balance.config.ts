@@ -3382,13 +3382,20 @@ export const BALANCE = {
      * goes out `offHysteresis` below that (no chatter at the edge), fading
      * over `fadeOutMs`.
      *
-     * Lighting up is a short sputter: `ignite` is the pattern, each step a
-     * level held for `ms` (scaled per lamp by up to ±`igniteJitter`), then a
-     * ramp to full over `igniteRampMs`. Lit, a flame wavers by
-     * `flickerAmount` at two rates inside `flickerHz`, and now and then one
-     * dips: in each `dipWindowMs` a lamp dips with chance `dipChance`, by
-     * `dipDepth` for `dipMs`. Under reduced motion none of that runs: a lamp
-     * is simply on or off.
+     * Lighting up is one soft rise, no sputter (owner 2026-10-24: no
+     * strobing): each lamp waits a seeded stagger of up to `igniteDelayMs`
+     * (so lamps crossing their thresholds together still come on one after
+     * another), then eases (a smoothstep) from dark to full over
+     * `igniteRampMs` (scaled per lamp by ±`igniteJitter`: 315-585 ms), its
+     * reach growing from `igniteReachFrom` of its radius to all of it on
+     * the same curve. `ignite` would hold steps before the ramp; lamps have
+     * none. Going out eases down over `fadeOutMs`.
+     *
+     * Lit, a flame drifts on smooth value noise (`lampFlicker`: two
+     * octaves, the lamp's own rate seeded inside `flickerHz`, its own phase):
+     * its level by ±`flickerAmount`, its reach (the light map pool and the
+     * lantern glow's radius) by ±`flickerReach`, together. Under reduced
+     * motion none of that runs: a lamp is simply on or off, at full reach.
      *
      * The glows are drawn 1:1 in world px, quantised into `bands` steps so a
      * light reads as pixel art rather than an airbrush: `head` round the
@@ -3398,20 +3405,14 @@ export const BALANCE = {
         onDusk: { from: 0.45, to: 0.85 },
         offHysteresis: 0.06,
         fadeOutMs: 600,
-        ignite: [
-            { ms: 70, level: 0.85 },
-            { ms: 90, level: 0.1 },
-            { ms: 60, level: 0.7 },
-            { ms: 150, level: 0.2 },
-        ],
+        ignite: [] as { ms: number; level: number }[],
         igniteJitter: 0.3,
-        igniteRampMs: 420,
-        flickerAmount: 0.05,
-        flickerHz: { low: 1.3, high: 2.9 },
-        dipWindowMs: 7000,
-        dipChance: 0.35,
-        dipDepth: 0.35,
-        dipMs: 160,
+        igniteRampMs: 450,
+        igniteDelayMs: 600,
+        igniteReachFrom: 0.8,
+        flickerAmount: 0.04,
+        flickerHz: { low: 0.35, high: 0.6 },
+        flickerReach: 0.03,
         colour: 0xffd27f,
         bands: 5,
         head: { radius: 10, alpha: 0.7 },
@@ -3422,21 +3423,21 @@ export const BALANCE = {
      * Lit windows (square v5, `LampSchedule` on these numbers): the houses
      * come on one by one over a wider stretch of the evening than the lamps,
      * with no sputter (one short half-lit step, then a quick ramp, as a room
-     * light warming), and only the faintest slow breath once lit (no dips).
+     * light warming), and only the faintest slow breath once lit, its
+     * reach steady.
      */
     windowLights: {
         onDusk: { from: 0.3, to: 0.9 },
         offHysteresis: 0.06,
         fadeOutMs: 900,
-        ignite: [{ ms: 120, level: 0.45 }],
+        ignite: [{ ms: 120, level: 0.45 }] as { ms: number; level: number }[],
         igniteJitter: 0.4,
         igniteRampMs: 320,
+        igniteDelayMs: 0,
+        igniteReachFrom: 1,
         flickerAmount: 0.015,
         flickerHz: { low: 0.12, high: 0.35 },
-        dipWindowMs: 20000,
-        dipChance: 0,
-        dipDepth: 0,
-        dipMs: 160,
+        flickerReach: 0,
         colour: 0xffd680,
     },
 
@@ -3449,14 +3450,16 @@ export const BALANCE = {
      * smoothstep eases it to nothing (no edge to read as a ring);
      * `lampStrength` / `windowStrength` are how much of a light's colour
      * replaces the ambient where its falloff is 1; `levelStep`
-     * quantises each light's level so a steady light redraws nothing.
+     * quantises each light's level so a steady light redraws nothing. It is
+     * fine (1/256, an 8-bit step) because a lamp's flicker is only ±4%: on
+     * the old 1/48 grid the flame had four levels to step between.
      */
     lightMap: {
         falloffPower: 0.55,
         rimFade: 0.7,
         lampStrength: 0.92,
         windowStrength: 0.7,
-        levelStep: 1 / 48,
+        levelStep: 1 / 256,
         /**
          * A flame's flicker redraws the map at most this often (a lamp coming
          * on or off, or the ambient moving, redraws at once). Measured

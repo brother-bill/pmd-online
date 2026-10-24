@@ -21,6 +21,8 @@ export interface SquareV5NightOptions {
     readonly objectSizes: ReadonlyMap<string, { width: number; height: number }>;
     /** The lamps' levels this frame (`LampLightLayer.levels`), in contract order. */
     lampLevels(): readonly number[];
+    /** The lamps' reach this frame (`LampLightLayer.reaches`), in contract order: their pools breathe with them. */
+    lampReaches?(): readonly number[];
     /** The town's light now (`outdoorLightingFrame`): its dusk and its tint. */
     frame(): LightingFrame;
     reducedMotion(): boolean;
@@ -31,7 +33,7 @@ export interface SquareV5NightOptions {
 export interface SquareV5NightReport {
     readonly lightMap: LightMapReport;
     readonly windows: readonly { id: string; building: string; lit: boolean; level: number; alpha: number; depth: number }[];
-    readonly lamps: readonly { id: string; level: number }[];
+    readonly lamps: readonly { id: string; level: number; reach: number }[];
 }
 
 interface MountedWindow {
@@ -64,6 +66,7 @@ export class SquareV5Night {
     private readonly schedule: LampSchedule;
     private readonly lightMap: LightMapLayer;
     private lampLevels: readonly number[] = [];
+    private lampReaches: readonly number[] = [];
     private dead = false;
     private readonly tick = (time: number): void => this.update(time);
 
@@ -128,8 +131,9 @@ export class SquareV5Night {
             mounted.sprite.setAlpha(Math.min(1, level)).setVisible(level > 0);
         }
         this.lampLevels = this.opts.lampLevels();
+        this.lampReaches = this.opts.lampReaches?.() ?? [];
         this.lightMap.update(lightMapAmbient(frame), [
-            ...v5LampLights(this.opts.contract, this.lampLevels),
+            ...v5LampLights(this.opts.contract, this.lampLevels, this.lampReaches),
             ...v5WindowLights(this.opts.contract, levels),
         ], time);
     }
@@ -155,7 +159,11 @@ export class SquareV5Night {
                 alpha: mounted.sprite.visible ? mounted.sprite.alpha : 0,
                 depth: mounted.sprite.depth,
             })),
-            lamps: this.opts.contract.lamps.map((lamp, index) => ({ id: lamp.id, level: this.lampLevels[index] ?? 0 })),
+            lamps: this.opts.contract.lamps.map((lamp, index) => ({
+                id: lamp.id,
+                level: this.lampLevels[index] ?? 0,
+                reach: this.lampReaches[index] ?? 1,
+            })),
         };
     }
 

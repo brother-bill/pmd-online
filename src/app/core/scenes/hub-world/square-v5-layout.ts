@@ -150,14 +150,16 @@ export function contractTownsfolk(
     return rosterTownsfolk(rows, contractRosterGround(contract), presence, placed);
 }
 
-/** The lamps as light sources, at a level each (`LampSchedule`'s). */
-export function v5LampLights(contract: SquareV5Contract, levels: readonly number[]): LightSource[] {
+/** The lamps as light sources, at a level and a reach each (`LampSchedule`'s). */
+export function v5LampLights(contract: SquareV5Contract, levels: readonly number[], reaches: readonly number[] = []): LightSource[] {
     const strength = BALANCE.lightMap.lampStrength;
     return contract.lamps.map((lamp, index) => ({
         id: lamp.id,
         x: lamp.light.x,
         y: lamp.light.y,
-        radius: lamp.radius,
+        // The pool breathes with the flame (`LampLightState.reach`).
+        radius: lamp.radius * (reaches[index] ?? 1),
+        baseRadius: lamp.radius,
         colour: lamp.color,
         level: levels[index] ?? 0,
         strength,

@@ -118,8 +118,9 @@ export class LampLightLayer {
         this.states = this.schedule.update(this.opts.duskMix(), time, this.opts.reducedMotion());
         for (const [index, lamp] of this.mounted.entries()) {
             const level = this.states[index]?.level ?? 0;
-            lamp.head.setAlpha(Math.min(1, head.alpha * level)).setVisible(level > 0);
-            lamp.pool?.setAlpha(Math.min(1, pool.alpha * level)).setVisible(level > 0);
+            const reach = this.states[index]?.reach ?? 1;
+            lamp.head.setAlpha(Math.min(1, head.alpha * level)).setScale(reach).setVisible(level > 0);
+            lamp.pool?.setAlpha(Math.min(1, pool.alpha * level)).setScale(reach).setVisible(level > 0);
         }
     }
 
@@ -128,10 +129,15 @@ export class LampLightLayer {
         return this.mounted.map((_, index) => this.states[index]?.level ?? 0);
     }
 
+    /** Each lamp's reach this frame (`LampLightState.reach`), in the lamps' order. */
+    reaches(): readonly number[] {
+        return this.mounted.map((_, index) => this.states[index]?.reach ?? 1);
+    }
+
     report(): LampLightReport {
         return {
             lamps: this.mounted.map((lamp, index) => ({
-                ...(this.states[index] ?? { id: lamp.def.id, lit: false, igniting: false, level: 0 }),
+                ...(this.states[index] ?? { id: lamp.def.id, lit: false, igniting: false, level: 0, reach: 1 }),
                 x: lamp.def.light.x,
                 y: lamp.def.light.y,
                 headAlpha: lamp.head.visible ? lamp.head.alpha : 0,

@@ -146,6 +146,17 @@ describe('redraws', () => {
         expect(lightMapKey(0xffffff, [{ level: 1 }, { level: 0.5 }])).not.toBe(a);
     });
 
+    it('a breathing radius redraws too (a quarter pixel is a new map), a steady one does not', () => {
+        const a = lightMapKey(night.tint, [{ level: 1, radius: 54 }]);
+        expect(lightMapKey(night.tint, [{ level: 1, radius: 54.05 }])).toBe(a);
+        expect(lightMapKey(night.tint, [{ level: 1, radius: 54.5 }])).not.toBe(a);
+    });
+
+    it('the level grid is fine enough for a ±4% flame to move smoothly (dozens of steps, not four)', () => {
+        const amount = BALANCE.lampLights.flickerAmount;
+        expect((2 * amount) / BALANCE.lightMap.levelStep).toBeGreaterThan(16);
+    });
+
     it('quantises a level to the redraw grid', () => {
         expect(quantiseLevel(0)).toBe(0);
         expect(quantiseLevel(-1)).toBe(0);
