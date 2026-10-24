@@ -23,8 +23,11 @@ import type { SquareStationKey } from './square-stations';
  *       "exits": { "<id>": [x, y, w, h] },
  *       "sleeper": { "species": "0143", "x", "y", "facing" } }
  *
- * Paths are relative to the contract's own folder (the CDN prefix
- * `feature/hub-world/square-v4/`, or a local `?square-v4-base=`).
+ * Paths are relative to the contract's own folder. v5's contract extends
+ * this one (`square-v5-contract.ts`) and is what ships, from
+ * `feature/hub-world/square-v5/` (or an admin's local `?square-v5-base=`).
+ * A station point may carry more than `x`/`y` (v5's `wareshop.approach`, the
+ * art's advisory walk-up spot); only the point is read.
  * `stations` holds every station key, and MAY hold a point of interest's or
  * a townsfolk's id (`square-pois.ts`) to stand them on v4 too; one it does
  * not name is left off this square rather than guessed into a wall.

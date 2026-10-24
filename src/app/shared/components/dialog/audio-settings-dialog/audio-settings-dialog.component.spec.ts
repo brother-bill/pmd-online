@@ -168,12 +168,12 @@ describe('Settings Always daytime', () => {
 });
 
 /**
- * Settings → Developer → "Square preview" (owner, 2026-10-20; v4 and the
- * time of day 2026-10-22): the row exists for an admin under `?dev` only,
- * picks the current square, v3 or v4, and says so when the chosen one is not
- * on the CDN (`square-painting.service.spec.ts` holds the service).
+ * Settings → Developer (owner, 2026-10-20; the time of day 2026-10-22): the
+ * section exists for an admin under `?dev` only. Its square picker went when
+ * square v5 became every player's square (owner 2026-10-23): there is no
+ * square to choose any more, so the section never asks the CDN for one.
  */
-describe('Settings square preview', () => {
+describe('Settings developer section', () => {
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
     let fetchMock: ReturnType<typeof vi.fn>;
@@ -195,8 +195,7 @@ describe('Settings square preview', () => {
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
-    const radio = (choice: string) => document.querySelector<HTMLInputElement>(`[data-testid="square-preview-${choice}"]`);
-    const hint = () => document.getElementById('square-v2-hint')?.textContent?.trim();
+    const squareRadios = () => document.querySelectorAll('[name="pmd-square-preview"]');
 
     afterEach(() => {
         devSettingsOpen = false;
@@ -211,47 +210,18 @@ describe('Settings square preview', () => {
 
     it('is not there without the gate, and nothing is asked of the CDN', async () => {
         await open(200);
-        expect(radio('off')).toBeNull();
         expect(document.getElementById('dev-time-of-day')).toBeNull();
         expect(document.body.textContent).not.toContain(devStrings['title']);
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('for an admin under ?dev: four native radios in one named group, the current square checked', async () => {
+    it('for an admin under ?dev: the section, with no square picker and no square asked of the CDN', async () => {
         devSettingsOpen = true;
         await open(200);
-        const group = document.querySelector<HTMLElement>('.square-options')!;
-        expect(group.getAttribute('role')).toBe('radiogroup');
-        expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent?.trim()).toBe(devStrings['squareLabel']);
-        expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim()).toBe(devStrings['squareHint']);
-        const radios = ['off', 'v3', 'v4', 'v5'].map(choice => radio(choice)!);
-        expect(radios.map(r => r.type)).toEqual(['radio', 'radio', 'radio', 'radio']);
-        expect(new Set(radios.map(r => r.name)).size).toBe(1);
-        expect(radios.map(r => r.labels?.[0].textContent?.trim())).toEqual([devStrings['squareOff'], devStrings['squareV3'], devStrings['squareV4'], devStrings['squareV5']]);
-        expect(radios.map(r => r.checked)).toEqual([true, false, false, false]);
-        // Nothing chosen yet: nothing to ask the CDN.
+        expect(document.body.textContent).toContain(devStrings['title']);
+        expect(document.getElementById('dev-time-of-day')).not.toBeNull();
+        expect(squareRadios()).toHaveLength(0);
         expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it('choosing v4 remembers it and asks the CDN for its contract', async () => {
-        devSettingsOpen = true;
-        await open(200);
-        radio('v4')!.click();
-        await settle();
-        expect(localStorage.getItem('pmd:square-v2')).toBe('v4');
-        expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(String(fetchMock.mock.calls[0][0])).toContain('square-v4/square-v4.json');
-        radio('off')!.click();
-        expect(localStorage.getItem('pmd:square-v2')).toBeNull();
-    });
-
-    it('says so when the chosen square is not on the CDN', async () => {
-        devSettingsOpen = true;
-        localStorage.setItem('pmd:square-v2', '1');
-        await open(404);
-        expect(fetchMock).toHaveBeenCalledTimes(2);
-        expect(radio('v3')!.checked).toBe(true);
-        expect(hint()).toBe(devStrings['squareMissing']);
     });
 
     it('the time of day: a described slider that pins the town clock, and a button back to the live clock', async () => {

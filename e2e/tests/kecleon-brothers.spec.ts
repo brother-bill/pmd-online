@@ -11,15 +11,15 @@ import { enterStallAlcove } from '../helpers/stall-alcove';
  * of them are the kind of change every offline assertion passes and a player
  * still cannot use:
  *
- * 1. The TM counter is back beside the shop, 24px away on the same painted
- *    carpet. `hub-station-reach.spec.ts` proves the alcove in front of that
+ * 1. The TM counter is back beside the shop, on the same painted carpet
+ *    (16px away on square v5, every player's square since 2026-10-23). `hub-station-reach.spec.ts` proves the alcove in front of that
  *    carpet splits between them — but nearest-wins is resolved every frame
  *    from the WALKER's position, and the ticket's bar is the right brother
  *    "from the tile in front of each", verified by walking and not by radius
  *    maths. So this presses arrow keys.
- * 2. Chansey's register is back at (773,260) on the east road. Walking 480px
- *    to it is the only thing that can show the counter is on ground the
- *    player can reach from the square's spawn — `openHubStation('team')`
+ * 2. Chansey's register is back on the east road, at (784,262) on v5's
+ *    contract. Walking 280px to it is the only thing that can show the
+ *    counter is on ground the player can reach from the square's spawn — `openHubStation('team')`
  *    opened her dialog perfectly for the whole time she was on another map.
  *    `hub-station-reach.spec.ts` holds this route's legs, the counter edge
  *    the lean stops on and the prompt there against the collider fixture,
@@ -30,7 +30,7 @@ import { enterStallAlcove } from '../helpers/stall-alcove';
  * loaded box (`INPUT_STEP_PX`), and each brother owns ~12px of frontage — so
  * a probe that walked "to the tile in front of the TM counter" would be
  * asserting on a number the input layer cannot deliver. What it CAN deliver
- * is a wall: the alcove is 24px wide, the walker parks against each side of
+ * is a wall: the alcove is 40px wide on v5, the walker parks against each side of
  * it, and which brother is nearest from there is decided by the collider
  * geometry rather than by how loaded the box is. The way IN is walls as
  * well, for the same reason (`helpers/stall-alcove.ts`).
@@ -45,19 +45,20 @@ import { enterStallAlcove } from '../helpers/stall-alcove';
 /** Walk-up interaction radius — `BALANCE.walkUpPromptRadiusPx`. */
 const STATION_RADIUS = 56;
 
-/** The east–west road along the square's south side, clear from x 280 to 800. */
+/** The east–west road below the square's shops (v5), clear from x 300 to 816. */
 const ROAD_Y = 300;
 
 /**
- * Where the register is approached from: the counter Chansey stands behind is
- * a collider whose bottom edge is y 288 once W1 traced the square's hitboxes
- * off the painting, so the walkable ground in front of her starts there — 28px
- * from the anchor, well inside the radius. Finish the horizontal road leg
- * first: a diagonal from its western corner reaches the
+ * Chansey's counter on v5's live contract: a collider [752,264,64,24], so its
+ * bottom edge is y 288 and the walkable ground in front of her starts there —
+ * 26px from her anchor at (784,262), well inside the radius. Finish the
+ * horizontal road leg first: a diagonal from its western corner reaches the
  * counter’s side before it can cross to the frontage. Then lean north until
  * the real counter wall stops the walker.
  */
-const REGISTER_ROAD = { x: 773, y: ROAD_Y };
+const REGISTER = { x: 784, y: 262 };
+const REGISTER_COUNTER = { left: 752, right: 816, bottom: 288 };
+const REGISTER_ROAD = { x: REGISTER.x, y: ROAD_Y };
 
 /** The square's live station points and the prompt it resolved this frame. */
 function hubStations(page: Page): Promise<{
@@ -114,10 +115,10 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         const tms = stations.find(s => s.key === 'tmshop');
         expect(shop, 'the square has no shop station').toBeDefined();
         expect(tms, 'the TM counter is not in the square').toBeDefined();
-        // Side by side on one counter, the way the owner asked — and the
-        // reason the rest of this test is about walls rather than points.
-        expect(Math.abs(tms!.x - shop!.x), 'brothers 20–24px apart').toBeGreaterThanOrEqual(20);
-        expect(Math.abs(tms!.x - shop!.x), 'brothers 20–24px apart').toBeLessThanOrEqual(24);
+        // Side by side on one counter, the way the owner asked (16px apart on
+        // v5's contract) — and the reason the rest of this test is about
+        // walls rather than points.
+        expect(tms!.x - shop!.x, 'brothers 16px apart, the TM brother east').toBe(16);
         expect(tms!.y).toBe(shop!.y);
 
         // ── into the alcove ────────────────────────────────────────────────
@@ -148,7 +149,7 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await waitForPlayerControl(page, 30_000);
 
         // ── and the east wall is the purple one's ──────────────────────────
-        // This is the assertion the whole ticket turns on: 24px of carpet
+        // This is the assertion the whole ticket turns on: 16px of carpet
         // between two keepers, and the prompt still changes hands when the
         // player crosses the middle of the street in front of them.
         const east = await leanInto(page, 'ArrowRight', 'the stall alcove east wall');
@@ -186,28 +187,26 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         const { stations } = await hubStations(page);
         const team = stations.find(s => s.key === 'team');
         expect(team, 'the register is not in the square').toBeDefined();
-        expect(team!.x).toBe(773);
-        expect(team!.y).toBe(260);
+        expect({ x: team!.x, y: team!.y }).toEqual(REGISTER);
 
         const start = await requirePlayerPos(page, 'the register');
         // The bug class is a station nobody can get to, so the walk has to
-        // start a real distance away — the spawn is 480px west of her.
-        expect(Math.hypot(start.x - team!.x, start.y - team!.y)).toBeGreaterThan(400);
+        // start a real distance away — v5's spawn is 280px west of her.
+        expect(Math.hypot(start.x - team!.x, start.y - team!.y)).toBeGreaterThan(250);
         expect((await hubStations(page)).prompt).not.toBe('team');
 
-        // Down onto the road that runs along the square's south side, east
-        // along it, then up to the counter. Legs rather than one call so a
-        // failure names the stretch that broke.
+        // Onto the road below the shops, east along it, then up to the
+        // counter. Legs rather than one call so a failure names the stretch
+        // that broke.
         await walkRoute(page, [
-            { point: { x: 300, y: ROAD_Y }, label: 'down to the south road', tolerance: 24 },
-            { point: { x: 520, y: ROAD_Y }, label: 'east past the crossroads', tolerance: 32 },
+            { point: { x: 520, y: ROAD_Y }, label: 'onto the road at the crossroads', tolerance: 32 },
             { point: { x: 740, y: ROAD_Y }, label: 'east to the register', tolerance: 32 },
             { point: REGISTER_ROAD, label: 'south of Chansey’s counter', tolerance: 16 },
         ]);
         const at = await leanInto(page, 'ArrowUp', 'Chansey’s counter front wall');
-        expect(at.x, 'the walker reached the counter frontage').toBeGreaterThan(744 + 8);
-        expect(at.x, 'the walker stayed in front of the counter').toBeLessThan(800 - 8);
-        expect(at.y, 'the walker stopped on the counter’s south edge').toBe(288);
+        expect(at.x, 'the walker reached the counter frontage').toBeGreaterThan(REGISTER_COUNTER.left + 8);
+        expect(at.x, 'the walker stayed in front of the counter').toBeLessThan(REGISTER_COUNTER.right - 8);
+        expect(at.y, 'the walker stopped on the counter’s south edge').toBe(REGISTER_COUNTER.bottom);
         expect(Math.hypot(at.x - team!.x, at.y - team!.y)).toBeLessThan(STATION_RADIUS);
         await expect
             .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })

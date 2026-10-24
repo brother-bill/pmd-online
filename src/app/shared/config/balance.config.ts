@@ -3371,28 +3371,6 @@ export const BALANCE = {
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,
     /**
-     * The v3 square's runtime decor (owner 2026-10-20,
-     * `square-decor.ts`): the operator's lamps and flowers, and the cloud
-     * shadows over the ground.
-     *
-     * The cloud speed is in world pixels a second, and one speed
-     * in that range is drawn per session with the direction (a fixed wind,
-     * not a gust). Its alpha is the daytime value: the shadow fades with the
-     * night as the sun shadows do, since a square lit by windows has no sun
-     * to cast one. A lamp's glow peaks at `lampGlowAlpha` when the town's
-     * emissive light is full, and wavers by `lampFlickerAmount` either way
-     * at two incommensurate rates inside `lampFlickerHz`, so it reads as a
-     * flame rather than a pulse.
-     */
-    squareDecor: {
-        cloudShadowAlpha: 0.25,
-        cloudShadowSpeedPx: { min: 6, max: 10 },
-        lampGlowAlpha: 0.75,
-        lampFlickerAmount: 0.05,
-        lampFlickerHz: { low: 2, high: 3 },
-    },
-
-    /**
      * Lamp lights (`shared/lib/lighting/lamp-lights.ts`, square v4, owner
      * 2026-10-22: "more lamp posts along the paths, so that we can animate
      * them lighting up/flickering").

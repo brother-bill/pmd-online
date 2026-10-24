@@ -46,8 +46,6 @@ const { safeGroundSurfaces, supportedGroundColliders } = await import('../src/ap
  */
 const MAPS: Record<string, { url?: string; local?: string }> = {
     hub: { local: 'public/maps/square.json' },
-    // Pokémon Square v3, the ?dev preview (square-v3-layout.ts).
-    'hub-v3': { local: 'public/maps/square-v3.json' },
     north: { local: 'public/maps/north.json' },
     south: { local: 'public/maps/south.json' },
     // The seven base terrains (doc 33 §2, W5a). `peak` is deliberately absent:

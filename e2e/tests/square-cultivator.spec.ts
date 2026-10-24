@@ -7,13 +7,16 @@ import EN from '../../public/i18n/en.json';
 const COPY = EN.story.square.townsfolk;
 const NORMAL = '0000';
 const SHINY = '0000/0001';
-// Along the west road's south hedge since the owner's 2026-10-21 report
-// (they stood in front of Kangaskhan's storage) — `square-pois.ts`.
-const TEACHER = { id: 'cultivator', x: 284, y: 350, facing: 'up', variant: NORMAL };
+// Authored along the west road's south hedge (owner 2026-10-21,
+// `square-pois.ts`); square v5, every player's square since 2026-10-23,
+// stands each one on the nearest free ground of its own (`square-roster.ts`),
+// so WHERE is read off the live square (`squareTownsfolk`) and this holds
+// who, which way and which coat.
+const TEACHER = { id: 'cultivator', facing: 'up', variant: NORMAL };
 const STUDENTS = [
-    { id: 'cultivator-student-a', x: 260, y: 350, facing: 'right', variant: NORMAL },
-    { id: 'cultivator-student-b', x: 312, y: 350, facing: 'left', variant: NORMAL },
-    { id: 'cultivator-student-shiny', x: 236, y: 356, facing: 'right', variant: SHINY },
+    { id: 'cultivator-student-a', facing: 'right', variant: NORMAL },
+    { id: 'cultivator-student-b', facing: 'left', variant: NORMAL },
+    { id: 'cultivator-student-shiny', facing: 'right', variant: SHINY },
 ];
 interface Sprite {
     texture: string;
@@ -38,6 +41,13 @@ interface CultivatorApi {
         ms: number; refollow: boolean;
     }): Promise<boolean>;
 }
+/** Where the square stood each townsfolk this visit, by id. */
+async function standing(page: Page): Promise<Map<string, { x: number; y: number }>> {
+    const report = await page.evaluate(() => (window as any).__pmdTestApi.squareTownsfolk()) as
+        { standing: { id: string; x: number; y: number }[] } | null;
+    return new Map((report?.standing ?? []).map(row => [row.id, { x: row.x, y: row.y }]));
+}
+
 function sprites(page: Page): Promise<Sprite[]> {
     return page.evaluate(() => (window as unknown as {
         __pmdTestApi: CultivatorApi;
@@ -92,10 +102,14 @@ test('cultivator group renders and speaks after Act 1', async ({ game }) => {
     const present = [TEACHER, ...STUDENTS];
     await expect.poll(async () => (await sprites(page)).length).toBe(present.length);
     const bodies = await sprites(page);
+    const at = await standing(page);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.squareV5()?.layout)).toBe('v5');
     for (const npc of present) {
-        const body = bodies.find(row => row.x === npc.x && row.y === npc.y);
-        expect(body, `${npc.id} at its authored native anchor`).toMatchObject({
-            texture: `Idle_Anim_0054_${npc.variant}`, x: npc.x, y: npc.y,
+        const spot = at.get(npc.id);
+        expect(spot, `${npc.id} stands on the square`).toBeDefined();
+        const body = bodies.find(row => row.x === spot!.x && row.y === spot!.y);
+        expect(body, `${npc.id} at the square's spot for it`).toMatchObject({
+            texture: `Idle_Anim_0054_${npc.variant}`, x: spot!.x, y: spot!.y,
             visible: true, alpha: 1,
             animKey: `0054_${npc.variant}_Idle_${npc.facing}`, animPlaying: true,
         });
@@ -105,12 +119,13 @@ test('cultivator group renders and speaks after Act 1', async ({ game }) => {
     }
     expect(bodies.filter(body => body.texture.endsWith(SHINY))).toHaveLength(1);
 
-    // Existing real camera diagnostic frames the west road's hedge. It
+    // Existing real camera diagnostic frames the teacher's group. It
     // does not teleport actors or claim that this proves walking paths.
-    expect(await page.evaluate(() => (window as unknown as {
+    const teacher = at.get(TEACHER.id)!;
+    expect(await page.evaluate(({ x, y }) => (window as unknown as {
         __pmdTestApi: CultivatorApi;
-    }).__pmdTestApi.cameraFly({ fromX: 280, fromY: 350, toX: 280, toY: 350,
-        ms: 0, refollow: false }))).toBe(true);
+    }).__pmdTestApi.cameraFly({ fromX: x, fromY: y, toX: x, toY: y,
+        ms: 0, refollow: false }), teacher)).toBe(true);
     const frame = await page.evaluate(() => (window as unknown as {
         __pmdTestApi: CultivatorApi;
     }).__pmdTestApi.phaserLoop()?.frame);

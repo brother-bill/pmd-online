@@ -1,5 +1,5 @@
 {
-  "fixture": "pmd-online e2e: square-v5.spec.ts. Cut from the square-v5 export of 2026-10-23: its real stations, exits, the storage building and counter with their windows, three blooms and a bush, the storage colliders; a plaza lamp on a flat lawn.",
+  "fixture": "pmd-online e2e: square-v5.spec.ts. Cut from the live square-v5 contract (feature/hub-world/square-v5/square-v5.json, 2026-10-23, after Sudowoodo's stall moved): its real stations (wareshop at 856,454 with its approach) and exits, the storage building and counter with their windows, the stall's back and counter, three blooms and a bush, the storage and stall colliders; a plaza lamp on a flat lawn.",
   "size": [
     944,
     704
@@ -67,6 +67,12 @@
       512,
       16,
       16
+    ],
+    [
+      832,
+      440,
+      48,
+      32
     ]
   ],
   "objects": [
@@ -85,6 +91,22 @@
       "x": 291,
       "y": 488,
       "footY": 509
+    },
+    {
+      "id": "stall-back",
+      "kind": "booth",
+      "sheet": "objects/stall-back.png",
+      "x": 829,
+      "y": 422,
+      "footY": 449
+    },
+    {
+      "id": "stall-counter",
+      "kind": "counter",
+      "sheet": "objects/stall-counter.png",
+      "x": 831,
+      "y": 448,
+      "footY": 472
     }
   ],
   "windows": [
@@ -214,7 +236,11 @@
     },
     "wareshop": {
       "x": 856,
-      "y": 480
+      "y": 454,
+      "approach": {
+        "x": 856,
+        "y": 480
+      }
     },
     "plot": {
       "x": 60,
@@ -256,6 +282,7 @@
     "x": 428,
     "y": 470,
     "facing": "down",
-    "anim": "Sleep"
+    "anim": "Sleep",
+    "note": "PMDCollab sprite/0143 Sleep: 2 frames 40x24, durations 30/35 ticks; x,y = frame centre"
   }
 }

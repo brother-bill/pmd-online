@@ -14,21 +14,6 @@ import type { SquareRoad, SquareStationKey } from './square-stations';
 import { IDENTITY_PRESENCE } from './square-presence';
 import type { SquarePresenceMap } from './square-presence';
 import {
-    V3_AMBIENT_PROPS,
-    V3_GATE_TRIGGER,
-    V3_HILL_POINT,
-    V3_STAGE_GATE,
-    V3_VISITOR_POINT,
-    v3Descriptor,
-    v3Pois,
-    v3Presence,
-    v3PresenceAnchors,
-    v3River,
-    v3Roads,
-    v3Stations,
-    v3Townsfolk,
-} from './square-v3-layout';
-import {
     v4AmbientProps,
     v4Descriptor,
     v4GateTrigger,
@@ -48,27 +33,27 @@ import type { DistrictStationDef } from '../district/district-stations';
 import type { PaintedWaterSpec } from '../district/district-painted-water';
 
 /**
- * Which Pokémon Square a visit stands in, as data (doc 42 §13; v3 owner
- * 2026-10-21).
+ * Which Pokémon Square a visit stands in, as data (doc 42 §13).
  *
- * Two of them. `SQUARE_LAYOUT` is the shipped square (`5327.png`), built
- * straight from the tables every spec measures (`SQUARE_STATIONS`,
- * `SQUARE_ROADS`, `SQUARE_RIVER`, `SQUARE_POIS`, `SQUARE_LIGHTING`,
- * `HUB_AMBIENT_PROPS`). `SQUARE_V3_LAYOUT` is the preview behind Settings →
- * Developer: a different square with its own streets, whose tables are in
- * `square-v3-layout.ts` and keep the shipped ones' keepers, lines and
- * destinations while moving where they stand.
+ * Square v5 (owner-approved 2026-10-23) is the square every player stands
+ * in: built from its art contract on the CDN (`square-v5-layout.ts`, on v4's
+ * tables in `square-v4-layout.ts`). `SQUARE_LAYOUT` is the square before it
+ * (`5327.png`), built straight from the tables every spec measures
+ * (`SQUARE_STATIONS`, `SQUARE_ROADS`, `SQUARE_RIVER`, `SQUARE_POIS`,
+ * `SQUARE_LIGHTING`, `HUB_AMBIENT_PROPS`). It stays for two reasons: it is
+ * where an entry lands when v5's contract or art does not arrive
+ * (`pickSquareLayout`), and its px are the wire's coordinate space, which
+ * v5's presence map crosses into and back (`square-presence.ts`).
  *
  * Both draw 1:1 at the same zoom, so nothing here scales: what differs is
- * where things are, how presence crosses between the two
- * (`square-presence.ts`), and three things only v3 has — a gate opened by
- * walking into it, a notice board painted into the art, and the animated
- * decor pass.
+ * where things are, how presence crosses between the two, and what only v5
+ * has — a gate opened by walking into it, a notice board painted into the
+ * art, and its contract's lamps, objects, windows, plants and light map.
  *
  * Phaser-free, like the tables it reads, so a spec imports it whole.
  */
 export interface SquareLayout {
-    readonly id: 'shipped' | 'v3' | 'v4' | 'v5';
+    readonly id: 'shipped' | 'v4' | 'v5';
     readonly descriptor: DistrictDescriptor;
     readonly stations: readonly DistrictStationDef<SquareStationKey>[];
     readonly roads: readonly SquareRoad[];
@@ -99,8 +84,6 @@ export interface SquareLayout {
     readonly stageGate?: MapPoint;
     /** The notice board is painted into the art: no `Mission_Board` prop. */
     readonly boardPainted: boolean;
-    /** Mount the animated decor manifest and cloud shadow (v3 only). */
-    readonly decor: boolean;
     /**
      * v4's art contract and where its files resolve: the scene stands up its
      * lamps, ambient animations and sleeper from it. Absent on the others.
@@ -132,7 +115,6 @@ export const SQUARE_LAYOUT: SquareLayout = {
     presence: IDENTITY_PRESENCE,
     paintedRiver: true,
     boardPainted: false,
-    decor: false,
 };
 
 /** A walker's physics body, as Arcade reports its edges. */
@@ -154,41 +136,6 @@ export function gateTriggerHolds(rect: MapRect, body: BodyEdges): boolean {
 
 /** The shipped square's size: the wire's coordinate space. */
 export const SQUARE_WIRE_SIZE = { width: 944, height: 704 } as const;
-
-function v3Layout(): SquareLayout {
-    const roads = v3Roads(SQUARE_ROADS);
-    const descriptor = v3Descriptor(roads);
-    return {
-        id: 'v3',
-        descriptor,
-        stations: v3Stations(SQUARE_STATIONS),
-        roads,
-        river: v3River(descriptor, SQUARE_RIVER),
-        pois: v3Pois(SQUARE_POIS),
-        ambientProps: V3_AMBIENT_PROPS,
-        visitorPoint: V3_VISITOR_POINT,
-        hillPoint: V3_HILL_POINT,
-        roadRearmDistance: ROAD_REARM_DISTANCE,
-        townsfolk: v3Townsfolk,
-        presence: v3Presence(
-            v3PresenceAnchors({
-                stations: SQUARE_STATIONS,
-                visitor: VISITOR_POINT,
-                roads: SQUARE_ROADS,
-                wireSize: SQUARE_WIRE_SIZE,
-            }),
-            SQUARE_WIRE_SIZE,
-        ),
-        gateTrigger: V3_GATE_TRIGGER,
-        stageGate: V3_STAGE_GATE,
-        paintedRiver: true,
-        boardPainted: true,
-        decor: true,
-    };
-}
-
-/** The preview square: `square-v3.png` + `square-v3-above.png`, 960×704. */
-export const SQUARE_V3_LAYOUT: SquareLayout = v3Layout();
 
 /**
  * Square v4, from its contract (`square-v4-layout.ts`). `url` resolves the
@@ -226,7 +173,6 @@ export function squareV4Layout(contract: SquareV4Contract, url: (path: string) =
         gateTrigger: v4GateTrigger(contract),
         stageGate: v4StageGate(contract),
         boardPainted: true,
-        decor: false,
         v4: { contract, url },
     };
 }
@@ -248,70 +194,33 @@ export function squareV5Layout(contract: SquareV5Contract, url: (path: string) =
     };
 }
 
-/** Which preview square an admin asked for (`SquarePaintingService.wanted`). */
-export type SquarePreview = 'v3' | 'v4' | 'v5';
-
 /**
- * Which square this entry stands in.
+ * Which square this entry stands in: v5 when it arrives, else the shipped one.
  *
- * `wanted` is `SquarePaintingService.wanted()`: the gate is open, the toggle
- * is on, and the pair is not already known to be missing. `load` puts a
- * layout's art in the texture cache and says whether ALL of it arrived — the
- * scene's `ensureDistrictAssets` plus a `textures.exists` per layer. A
- * preview that did not arrive (not on the CDN, or the local base is down) is
- * reported through `markAvailability` and the shipped square loads instead,
- * so the worst a missing pair costs is one failed request a session.
+ * `wanted` is `SquarePaintingService.wanted()`: false only once v5 is known
+ * to be missing this session (or a test chose the shipped square). `load`
+ * puts a layout's art in the texture cache and says whether ALL of it
+ * arrived — the scene's `ensureDistrictAssets` plus a `textures.exists` per
+ * layer. A v5 that did not arrive (its contract or painting not on the CDN,
+ * or not readable) is reported through `markAvailability` and the shipped
+ * square loads instead, so the worst a missing v5 costs is one failed
+ * request a session.
  */
 export async function pickSquareLayout(opts: {
-    wanted: SquarePreview | null;
-    /** Resolve the v3 preview's art paths elsewhere (`SquarePaintingService.url`'s local base). */
-    art?: (path: string) => string;
-    /** v4: its contract (null when it is not there) and its paths' resolver. */
-    v4?: { contract(): Promise<SquareV4Contract | null>; url(path: string): string };
-    /** v5: the same, for v5's contract. */
-    v5?: { contract(): Promise<SquareV5Contract | null>; url(path: string): string };
+    wanted: boolean;
+    /** v5: its contract (null when it is not there) and its paths' resolver. */
+    v5: { contract(): Promise<SquareV5Contract | null>; url(path: string): string };
     load(layout: SquareLayout): Promise<boolean>;
     markAvailability(available: boolean): void;
 }): Promise<SquareLayout> {
     if (!opts.wanted) return SQUARE_LAYOUT;
-    let candidate: SquareLayout;
-    if (opts.wanted === 'v4') {
-        const contract = opts.v4 ? await opts.v4.contract() : null;
-        if (!contract || !opts.v4) {
-            opts.markAvailability(false);
-            return SQUARE_LAYOUT;
-        }
-        candidate = squareV4Layout(contract, opts.v4.url);
-    } else if (opts.wanted === 'v5') {
-        const contract = opts.v5 ? await opts.v5.contract() : null;
-        if (!contract || !opts.v5) {
-            opts.markAvailability(false);
-            return SQUARE_LAYOUT;
-        }
-        candidate = squareV5Layout(contract, opts.v5.url);
-    } else {
-        candidate = opts.art ? withArtUrls(SQUARE_V3_LAYOUT, opts.art) : SQUARE_V3_LAYOUT;
+    const contract = await opts.v5.contract();
+    if (!contract) {
+        opts.markAvailability(false);
+        return SQUARE_LAYOUT;
     }
+    const candidate = squareV5Layout(contract, opts.v5.url);
     const arrived = await opts.load(candidate);
     opts.markAvailability(arrived);
     return arrived ? candidate : SQUARE_LAYOUT;
-}
-
-/**
- * A layout whose paintings (and the river read off one) load from `url(path)`
- * instead of the CDN path. The loader and `mountPaintedWater` both pass an
- * absolute URL through `AssetService.getAssetUrl` untouched. The map JSON is
- * the app's own file and stays where it is.
- */
-export function withArtUrls(layout: SquareLayout, url: (path: string) => string): SquareLayout {
-    const { descriptor, river } = layout;
-    return {
-        ...layout,
-        descriptor: {
-            ...descriptor,
-            ...(descriptor.image ? { image: url(descriptor.image) } : {}),
-            ...(descriptor.imageAbove ? { imageAbove: url(descriptor.imageAbove) } : {}),
-        },
-        river: { ...river, imageUrl: url(river.imageUrl) },
-    };
 }

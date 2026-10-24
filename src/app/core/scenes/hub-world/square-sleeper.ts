@@ -53,6 +53,22 @@ export function sleeperLetter(index: number, timeMs: number, reducedMotion: bool
     return { dx: Math.round(t * 8 + Math.sin(t * Math.PI * 2) * 2), dy: -Math.round(t * 14), alpha };
 }
 
+/**
+ * The sleeper's drawn height, or null when its atlas is gone.
+ *
+ * The square's sprite managers are evicted on the NEXT scene's entry
+ * (`PokemonLoaderService.unloadAllExcept`, from the dungeon's build and the
+ * square's own `onLeaderResolved`), and a Phaser transition keeps the
+ * outgoing square updating until it shuts down. In that window the sleeper's
+ * atlas is already removed: its frame is destroyed (`texture` and `data` null) and
+ * `sprite.displayHeight` throws, once a frame, which is an unhandled error
+ * in the game loop and stalled the dungeon's first floor (turn-pacing-probe,
+ * 2026-10-23).
+ */
+export function liveDisplayHeight(sprite: { readonly frame?: { readonly texture?: unknown } | null; readonly displayHeight: number }): number | null {
+    return sprite.frame?.texture ? sprite.displayHeight : null;
+}
+
 /** The species' English name for a dex id ('0143' → 'Snorlax'), or null. */
 export function speciesForDexId(dexId: string): { name: string; dexNo: number } | null {
     const dexNo = Number(dexId);
@@ -176,7 +192,7 @@ export class SquareSleeper {
             reducedMotion: this.deps.reducedMotion(),
         });
         this.bubbleText = text;
-        this.bubble.setPosition(this.def.x, this.head() - 6);
+        this.bubble.setPosition(this.def.x, (this.head() ?? this.def.y - 16) - 6);
         this.bubbleTimer = this.scene.time.delayedCall(SLEEPER_BUBBLE_MS, () => this.closeBubble());
     }
 
@@ -199,14 +215,19 @@ export class SquareSleeper {
         };
     }
 
-    private head(): number {
-        return Math.round(this.def.y - Math.max(16, this.sprite.displayHeight * 0.5));
+    /** Over the sleeper's head; null once its atlas was evicted (`liveDisplayHeight`). */
+    private head(): number | null {
+        const height = liveDisplayHeight(this.sprite);
+        return height === null ? null : Math.round(this.def.y - Math.max(16, height * 0.5));
     }
 
     private update(time: number): void {
         if (this.dead) return;
-        const reduced = this.deps.reducedMotion();
         const top = this.head();
+        // The square is on its way out (its atlas already evicted): leave the
+        // letters where they are until its shutdown destroys them.
+        if (top === null) return;
+        const reduced = this.deps.reducedMotion();
         for (const [index, letter] of this.letters.entries()) {
             const at = sleeperLetter(index, time, reduced);
             letter.setPosition(Math.round(this.def.x + 6 + at.dx), top + at.dy).setAlpha(this.sprite.visible ? at.alpha : 0);

@@ -1199,6 +1199,20 @@ The remaining operator inputs are exact and still block art-only follow-ups:
 
 ## 13. Pokémon Square, native density
 
+> **Status 2026-10-23: square v5 is every player's square.** The owner
+> approved v5 (built from its art contract,
+> `feature/hub-world/square-v5/square-v5.json`; `hub-world/square-v5-layout.ts`
+> on v4's tables in `square-v4-layout.ts`). The Settings → Developer square
+> picker is gone, and v2/v3 (§13a–13f) and v4 as a separate square are
+> retired from the code: `square-v3-layout.ts`, the decor pass
+> (`square-decor*.ts`, `SquareDecorService`), `square-painting.config.ts`,
+> `public/maps/square-v3.json` and the `?square-v3-base=` /
+> `?square-v4-base=` bases were deleted. `5327.png` (`SQUARE_LAYOUT`) stays as
+> the fallback an entry lands on when v5's contract or art does not arrive,
+> and as the wire's coordinate space. An admin under `?dev` can still point
+> v5 at a local export with `?square-v5-base=<url>`. What follows is the
+> history of the earlier previews.
+
 _2026-10-14 — operator work order, not published art. One paired painting;
 production and upload happen in `~/pokemon-assets`, integration follows in a
 separate change. Behaviour (decided): use the brief's default **1.5× world

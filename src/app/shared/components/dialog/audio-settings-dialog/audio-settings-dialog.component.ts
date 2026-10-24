@@ -1,13 +1,12 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
-import { SQUARE_PREVIEW_CHOICES, SquarePaintingService } from '../../../../core/services/square-painting/square-painting.service';
-import type { SquarePreviewChoice } from '../../../../core/services/square-painting/square-painting.service';
+import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
@@ -221,39 +220,8 @@ import {
                  is not the default yet, for an admin under ?dev only
                  (DebugToolsService.canUseDevSettings). A player never meets
                  this section. -->
-            @if (squarePainting.visible()) {
+            @if (devSettings.canUseDevSettings()) {
                 <h2 class="title controls-title">{{ t('story.settings.dev.title') }}</h2>
-                <!-- Native radios, one name (the language row's pattern): Tab
-                     lands on the checked one, the arrows move the choice. A
-                     preview known not to be on the CDN says so in the hint. -->
-                <div class="row square-row">
-                    <span id="square-preview-label">{{ t('story.settings.dev.squareLabel') }}</span>
-                    <div
-                        class="square-options"
-                        role="radiogroup"
-                        aria-labelledby="square-preview-label"
-                        aria-describedby="square-v2-hint">
-                        @for (choice of squareChoices; track choice) {
-                            <label class="language-option">
-                                <input
-                                    type="radio"
-                                    name="pmd-square-preview"
-                                    [attr.data-testid]="'square-preview-' + choice"
-                                    [value]="choice"
-                                    [checked]="choice === squarePainting.choice()"
-                                    (change)="onSquarePreview(choice)" />
-                                {{ t(squareChoiceKey(choice)) }}
-                            </label>
-                        }
-                    </div>
-                </div>
-                <p id="square-v2-hint" class="chat-hint">
-                    {{
-                        squarePainting.unavailable()
-                            ? t('story.settings.dev.squareMissing')
-                            : t('story.settings.dev.squareHint')
-                    }}
-                </p>
                 <div class="row">
                     <label for="dev-time-of-day">{{ t('story.settings.dev.timeLabel') }}</label>
                     <input
@@ -567,8 +535,7 @@ import {
                 overflow-wrap: anywhere;
             }
 
-            .language-options,
-            .square-options {
+            .language-options {
                 grid-column: 2 / -1;
                 display: flex;
                 flex-wrap: wrap;
@@ -628,7 +595,7 @@ export class AudioSettingsDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly settings = inject(AudioSettingsService);
     protected readonly uiSettings = inject(UiSettingsService);
-    protected readonly squarePainting = inject(SquarePaintingService);
+    protected readonly devSettings = inject(DebugToolsService);
     protected readonly chat = inject(ChatService);
     protected readonly buildVersion = inject(BuildVersionService);
     private readonly trans = inject(TranslationService);
@@ -655,11 +622,6 @@ export class AudioSettingsDialogComponent {
 
     constructor() {
         void this.auth.loadAuthProviders();
-        // Ask the CDN about the chosen preview square once the row can show,
-        // so it says "unavailable" before the square is entered (once a session).
-        effect(() => {
-            if (this.squarePainting.visible()) untracked(() => void this.squarePainting.probe());
-        });
     }
 
     protected providerName(provider: AuthProviderName): string {
@@ -896,23 +858,7 @@ export class AudioSettingsDialogComponent {
         this.dialogs.open(MapBrowserDialogComponent);
     }
 
-    protected readonly squareChoices = SQUARE_PREVIEW_CHOICES;
     protected readonly lighting = inject(TownLightingService);
-
-    protected squareChoiceKey(choice: SquarePreviewChoice): string {
-        const keys: Record<SquarePreviewChoice, string> = {
-            off: 'story.settings.dev.squareOff',
-            v3: 'story.settings.dev.squareV3',
-            v4: 'story.settings.dev.squareV4',
-            v5: 'story.settings.dev.squareV5',
-        };
-        return keys[choice];
-    }
-
-    protected onSquarePreview(choice: SquarePreviewChoice): void {
-        this.squarePainting.setChoice(choice);
-        void this.squarePainting.probe();
-    }
 
     /** The pinned hour as a clock (19:30); null on the live clock. */
     protected devHourClock(): string | null {

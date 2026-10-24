@@ -1,0 +1,4245 @@
+{
+ "size": [
+  944,
+  704
+ ],
+ "layers": {
+  "base": "base.png"
+ },
+ "lamps": [
+  {
+   "id": "w-bridge-n",
+   "x": 96.5,
+   "y": 286,
+   "light": [
+    105.5,
+    254
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "w-bridge-s",
+   "x": 96.5,
+   "y": 393,
+   "light": [
+    105.5,
+    361
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "w-hedge-s",
+   "x": 208.5,
+   "y": 393,
+   "light": [
+    217.5,
+    361
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "w-storage-s",
+   "x": 384.5,
+   "y": 393,
+   "light": [
+    393.5,
+    361
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "e-plaza-s",
+   "x": 592.5,
+   "y": 393,
+   "light": [
+    601.5,
+    361
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "e-houses-n",
+   "x": 712.5,
+   "y": 286,
+   "light": [
+    721.5,
+    254
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "e-guild-s",
+   "x": 824.5,
+   "y": 393,
+   "light": [
+    833.5,
+    361
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "n-plaza-w",
+   "x": 463.5,
+   "y": 240,
+   "light": [
+    472.5,
+    208
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "n-plaza-e",
+   "x": 543.5,
+   "y": 240,
+   "light": [
+    534.5,
+    208
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "s-plaza-e",
+   "x": 543.5,
+   "y": 440,
+   "light": [
+    534.5,
+    408
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "s-mid-w",
+   "x": 463.5,
+   "y": 552,
+   "light": [
+    472.5,
+    520
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "s-forest-e",
+   "x": 543.5,
+   "y": 664,
+   "light": [
+    534.5,
+    632
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "gate-n",
+   "x": 920,
+   "y": 286,
+   "light": [
+    929.5,
+    254
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  },
+  {
+   "id": "gate-s",
+   "x": 920,
+   "y": 393,
+   "light": [
+    929.5,
+    361
+   ],
+   "radius": 54,
+   "color": "#ffc070"
+  }
+ ],
+ "anims": [
+  {
+   "id": "water",
+   "kind": "water",
+   "rect": [
+    49,
+    24,
+    223,
+    679
+   ],
+   "sheet": "anims/water.png",
+   "frames": 4,
+   "frameMs": 240,
+   "mask": "anims/water-mask.png",
+   "palette": {
+    "cycle": [
+     "#20d8f8",
+     "#40e8f8",
+     "#98f8f8",
+     "#00c0f8"
+    ],
+    "stepFromMask": 64,
+    "note": "mask px value v: k = v / 64; frame f maps ramp[i] -> ramp[(i + f * k) % 4]; base #00c0f8 outside the mask never changes"
+   }
+  }
+ ],
+ "colliders": [
+  [
+   32,
+   0,
+   56,
+   160
+  ],
+  [
+   104,
+   0,
+   376,
+   56
+  ],
+  [
+   536,
+   0,
+   376,
+   56
+  ],
+  [
+   104,
+   56,
+   352,
+   64
+  ],
+  [
+   560,
+   56,
+   352,
+   64
+  ],
+  [
+   464,
+   120,
+   16,
+   64
+  ],
+  [
+   528,
+   120,
+   16,
+   64
+  ],
+  [
+   176,
+   128,
+   176,
+   16
+  ],
+  [
+   176,
+   144,
+   16,
+   16
+  ],
+  [
+   232,
+   144,
+   32,
+   16
+  ],
+  [
+   320,
+   144,
+   16,
+   8
+  ],
+  [
+   320,
+   152,
+   32,
+   8
+  ],
+  [
+   32,
+   160,
+   128,
+   8
+  ],
+  [
+   232,
+   160,
+   48,
+   8
+  ],
+  [
+   304,
+   160,
+   48,
+   8
+  ],
+  [
+   32,
+   168,
+   136,
+   8
+  ],
+  [
+   248,
+   168,
+   32,
+   8
+  ],
+  [
+   304,
+   168,
+   32,
+   8
+  ],
+  [
+   888,
+   168,
+   56,
+   24
+  ],
+  [
+   32,
+   176,
+   144,
+   40
+  ],
+  [
+   272,
+   176,
+   8,
+   16
+  ],
+  [
+   304,
+   176,
+   8,
+   16
+  ],
+  [
+   336,
+   176,
+   16,
+   16
+  ],
+  [
+   896,
+   192,
+   48,
+   16
+  ],
+  [
+   256,
+   200,
+   72,
+   56
+  ],
+  [
+   912,
+   208,
+   16,
+   8
+  ],
+  [
+   120,
+   216,
+   56,
+   64
+  ],
+  [
+   200,
+   224,
+   24,
+   16
+  ],
+  [
+   344,
+   224,
+   96,
+   8
+  ],
+  [
+   592,
+   224,
+   96,
+   8
+  ],
+  [
+   760,
+   224,
+   48,
+   32
+  ],
+  [
+   352,
+   232,
+   80,
+   8
+  ],
+  [
+   456,
+   232,
+   16,
+   8
+  ],
+  [
+   536,
+   232,
+   16,
+   8
+  ],
+  [
+   600,
+   232,
+   80,
+   8
+  ],
+  [
+   360,
+   240,
+   64,
+   8
+  ],
+  [
+   608,
+   240,
+   64,
+   8
+  ],
+  [
+   368,
+   248,
+   48,
+   8
+  ],
+  [
+   616,
+   248,
+   48,
+   8
+  ],
+  [
+   184,
+   256,
+   64,
+   16
+  ],
+  [
+   264,
+   256,
+   56,
+   8
+  ],
+  [
+   344,
+   264,
+   16,
+   8
+  ],
+  [
+   608,
+   264,
+   64,
+   24
+  ],
+  [
+   752,
+   264,
+   64,
+   24
+  ],
+  [
+   192,
+   272,
+   56,
+   8
+  ],
+  [
+   264,
+   272,
+   8,
+   8
+  ],
+  [
+   312,
+   272,
+   8,
+   8
+  ],
+  [
+   352,
+   272,
+   8,
+   8
+  ],
+  [
+   840,
+   272,
+   48,
+   8
+  ],
+  [
+   920,
+   272,
+   8,
+   8
+  ],
+  [
+   96,
+   280,
+   8,
+   8
+  ],
+  [
+   120,
+   280,
+   152,
+   16
+  ],
+  [
+   312,
+   280,
+   24,
+   16
+  ],
+  [
+   704,
+   280,
+   16,
+   8
+  ],
+  [
+   840,
+   280,
+   16,
+   8
+  ],
+  [
+   872,
+   280,
+   16,
+   8
+  ],
+  [
+   912,
+   280,
+   16,
+   8
+  ],
+  [
+   120,
+   328,
+   56,
+   8
+  ],
+  [
+   120,
+   336,
+   48,
+   8
+  ],
+  [
+   120,
+   344,
+   56,
+   176
+  ],
+  [
+   224,
+   344,
+   48,
+   16
+  ],
+  [
+   88,
+   384,
+   16,
+   8
+  ],
+  [
+   200,
+   384,
+   16,
+   8
+  ],
+  [
+   376,
+   384,
+   16,
+   8
+  ],
+  [
+   584,
+   384,
+   16,
+   8
+  ],
+  [
+   816,
+   384,
+   16,
+   8
+  ],
+  [
+   912,
+   384,
+   16,
+   8
+  ],
+  [
+   0,
+   408,
+   80,
+   32
+  ],
+  [
+   536,
+   432,
+   16,
+   8
+  ],
+  [
+   0,
+   440,
+   104,
+   24
+  ],
+  [
+   272,
+   440,
+   112,
+   24
+  ],
+  [
+   600,
+   440,
+   88,
+   16
+  ],
+  [
+   720,
+   440,
+   80,
+   8
+  ],
+  [
+   832,
+   440,
+   48,
+   32
+  ],
+  [
+   416,
+   448,
+   32,
+   16
+  ],
+  [
+   720,
+   448,
+   88,
+   8
+  ],
+  [
+   616,
+   456,
+   72,
+   8
+  ],
+  [
+   712,
+   456,
+   96,
+   8
+  ],
+  [
+   0,
+   464,
+   96,
+   16
+  ],
+  [
+   200,
+   464,
+   32,
+   16
+  ],
+  [
+   288,
+   464,
+   80,
+   8
+  ],
+  [
+   408,
+   464,
+   40,
+   16
+  ],
+  [
+   528,
+   464,
+   16,
+   80
+  ],
+  [
+   600,
+   464,
+   16,
+   8
+  ],
+  [
+   624,
+   464,
+   72,
+   8
+  ],
+  [
+   720,
+   464,
+   80,
+   8
+  ],
+  [
+   288,
+   472,
+   96,
+   8
+  ],
+  [
+   600,
+   472,
+   96,
+   16
+  ],
+  [
+   0,
+   480,
+   80,
+   24
+  ],
+  [
+   280,
+   480,
+   112,
+   16
+  ],
+  [
+   728,
+   480,
+   64,
+   24
+  ],
+  [
+   608,
+   488,
+   80,
+   32
+  ],
+  [
+   0,
+   504,
+   104,
+   24
+  ],
+  [
+   392,
+   512,
+   16,
+   16
+  ],
+  [
+   120,
+   520,
+   160,
+   8
+  ],
+  [
+   0,
+   528,
+   96,
+   16
+  ],
+  [
+   120,
+   528,
+   168,
+   8
+  ],
+  [
+   120,
+   536,
+   176,
+   40
+  ],
+  [
+   0,
+   544,
+   80,
+   24
+  ],
+  [
+   456,
+   544,
+   16,
+   8
+  ],
+  [
+   0,
+   568,
+   104,
+   32
+  ],
+  [
+   240,
+   576,
+   56,
+   128
+  ],
+  [
+   0,
+   600,
+   128,
+   32
+  ],
+  [
+   584,
+   600,
+   64,
+   24
+  ],
+  [
+   680,
+   600,
+   256,
+   32
+  ],
+  [
+   328,
+   624,
+   112,
+   32
+  ],
+  [
+   592,
+   624,
+   56,
+   8
+  ],
+  [
+   0,
+   632,
+   200,
+   32
+  ],
+  [
+   592,
+   632,
+   352,
+   8
+  ],
+  [
+   608,
+   640,
+   336,
+   24
+  ],
+  [
+   304,
+   656,
+   160,
+   24
+  ],
+  [
+   536,
+   656,
+   16,
+   8
+  ],
+  [
+   0,
+   664,
+   224,
+   24
+  ],
+  [
+   584,
+   664,
+   360,
+   8
+  ],
+  [
+   584,
+   672,
+   352,
+   24
+  ],
+  [
+   312,
+   680,
+   144,
+   16
+  ],
+  [
+   0,
+   688,
+   216,
+   16
+  ],
+  [
+   328,
+   696,
+   112,
+   8
+  ],
+  [
+   560,
+   696,
+   384,
+   8
+  ]
+ ],
+ "stations": {
+  "gate": {
+   "x": 920,
+   "y": 316
+  },
+  "board": {
+   "x": 864,
+   "y": 298
+  },
+  "shop": {
+   "x": 283,
+   "y": 237
+  },
+  "tmshop": {
+   "x": 299,
+   "y": 237
+  },
+  "storage": {
+   "x": 328,
+   "y": 484
+  },
+  "bank": {
+   "x": 640,
+   "y": 262
+  },
+  "party": {
+   "x": 392,
+   "y": 266
+  },
+  "team": {
+   "x": 784,
+   "y": 262
+  },
+  "guild": {
+   "x": 476,
+   "y": 340
+  },
+  "appraisal": {
+   "x": 648,
+   "y": 499
+  },
+  "wareshop": {
+   "x": 856,
+   "y": 454,
+   "approach": {
+    "x": 856,
+    "y": 480
+   }
+  },
+  "plot": {
+   "x": 60,
+   "y": 312
+  },
+  "visitor": {
+   "x": 504,
+   "y": 268
+  }
+ },
+ "exits": {
+  "plot": [
+   0,
+   292,
+   12,
+   44
+  ],
+  "north": [
+   484,
+   0,
+   40,
+   16
+  ],
+  "south": [
+   484,
+   688,
+   40,
+   16
+  ],
+  "gate": [
+   908,
+   276,
+   36,
+   56
+  ]
+ },
+ "sleeper": {
+  "species": "0143",
+  "x": 428,
+  "y": 470,
+  "facing": "down",
+  "anim": "Sleep",
+  "note": "PMDCollab sprite/0143 Sleep: 2 frames 40x24, durations 30/35 ticks; x,y = frame centre"
+ },
+ "masks": {
+  "water": "masks/water.png",
+  "flowers": "masks/flowers.png",
+  "bushes": "masks/bushes.png",
+  "treeCrowns": "masks/tree-crowns.png"
+ },
+ "objects": [
+  {
+   "id": "yard-176-128",
+   "kind": "building",
+   "sheet": "objects/yard-176-128.png",
+   "x": 175,
+   "y": 127,
+   "footY": 144
+  },
+  {
+   "id": "yard-176-144",
+   "kind": "building",
+   "sheet": "objects/yard-176-144.png",
+   "x": 175,
+   "y": 143,
+   "footY": 160
+  },
+  {
+   "id": "stump-344-168",
+   "kind": "prop",
+   "sheet": "objects/stump-344-168.png",
+   "x": 335,
+   "y": 146,
+   "footY": 168
+  },
+  {
+   "id": "yard-232-160",
+   "kind": "building",
+   "sheet": "objects/yard-232-160.png",
+   "x": 231,
+   "y": 159,
+   "footY": 176
+  },
+  {
+   "id": "yard-272-176",
+   "kind": "building",
+   "sheet": "objects/yard-272-176.png",
+   "x": 271,
+   "y": 175,
+   "footY": 192
+  },
+  {
+   "id": "stump-344-192",
+   "kind": "prop",
+   "sheet": "objects/stump-344-192.png",
+   "x": 335,
+   "y": 170,
+   "footY": 192
+  },
+  {
+   "id": "forest-row-211",
+   "kind": "forest",
+   "sheet": "objects/forest-row-211.png",
+   "x": 884,
+   "y": 127,
+   "footY": 203
+  },
+  {
+   "id": "yard-256-200",
+   "kind": "building",
+   "sheet": "objects/yard-256-200.png",
+   "x": 255,
+   "y": 199,
+   "footY": 216
+  },
+  {
+   "id": "yard-256-216",
+   "kind": "building",
+   "sheet": "objects/yard-256-216.png",
+   "x": 255,
+   "y": 215,
+   "footY": 232
+  },
+  {
+   "id": "tree-212-240",
+   "kind": "tree",
+   "sheet": "objects/tree-212-240.png",
+   "x": 177,
+   "y": 156,
+   "footY": 232
+  },
+  {
+   "id": "lamp-n-plaza-w-463-240",
+   "kind": "lamp",
+   "sheet": "objects/lamp-n-plaza-w-463-240.png",
+   "x": 451,
+   "y": 186,
+   "footY": 235
+  },
+  {
+   "id": "lamp-n-plaza-e-543-240",
+   "kind": "lamp",
+   "sheet": "objects/lamp-n-plaza-e-543-240.png",
+   "x": 530,
+   "y": 186,
+   "footY": 235
+  },
+  {
+   "id": "yard-256-232",
+   "kind": "building",
+   "sheet": "objects/yard-256-232.png",
+   "x": 255,
+   "y": 231,
+   "footY": 248
+  },
+  {
+   "id": "house-teal",
+   "kind": "building",
+   "sheet": "objects/house-teal.png",
+   "x": 347,
+   "y": 143,
+   "footY": 256
+  },
+  {
+   "id": "house-green",
+   "kind": "building",
+   "sheet": "objects/house-green.png",
+   "x": 595,
+   "y": 143,
+   "footY": 256
+  },
+  {
+   "id": "house-orange-784-256",
+   "kind": "building",
+   "sheet": "objects/house-orange-784-256.png",
+   "x": 739,
+   "y": 119,
+   "footY": 256
+  },
+  {
+   "id": "yard-256-248",
+   "kind": "building",
+   "sheet": "objects/yard-256-248.png",
+   "x": 255,
+   "y": 247,
+   "footY": 260
+  },
+  {
+   "id": "yard-184-256",
+   "kind": "building",
+   "sheet": "objects/yard-184-256.png",
+   "x": 183,
+   "y": 255,
+   "footY": 272
+  },
+  {
+   "id": "board",
+   "kind": "booth",
+   "sheet": "objects/board.png",
+   "x": 839,
+   "y": 244,
+   "footY": 279
+  },
+  {
+   "id": "mailbox-352-280",
+   "kind": "prop",
+   "sheet": "objects/mailbox-352-280.png",
+   "x": 345,
+   "y": 256,
+   "footY": 280
+  },
+  {
+   "id": "gate-post-920-286",
+   "kind": "lamp",
+   "sheet": "objects/gate-post-920-286.png",
+   "x": 907,
+   "y": 232,
+   "footY": 281
+  },
+  {
+   "id": "lamp-w-bridge-n-96-286",
+   "kind": "lamp",
+   "sheet": "objects/lamp-w-bridge-n-96-286.png",
+   "x": 84,
+   "y": 232,
+   "footY": 281
+  },
+  {
+   "id": "lamp-e-houses-n-712-286",
+   "kind": "lamp",
+   "sheet": "objects/lamp-e-houses-n-712-286.png",
+   "x": 702,
+   "y": 232,
+   "footY": 281
+  },
+  {
+   "id": "yard-192-272",
+   "kind": "building",
+   "sheet": "objects/yard-192-272.png",
+   "x": 191,
+   "y": 271,
+   "footY": 288
+  },
+  {
+   "id": "yard-312-272",
+   "kind": "building",
+   "sheet": "objects/yard-312-272.png",
+   "x": 311,
+   "y": 271,
+   "footY": 288
+  },
+  {
+   "id": "counter-bank",
+   "kind": "counter",
+   "sheet": "objects/counter-bank.png",
+   "x": 611,
+   "y": 267,
+   "footY": 288
+  },
+  {
+   "id": "counter-team",
+   "kind": "counter",
+   "sheet": "objects/counter-team.png",
+   "x": 755,
+   "y": 267,
+   "footY": 288
+  },
+  {
+   "id": "yard-179-280",
+   "kind": "building",
+   "sheet": "objects/yard-179-280.png",
+   "x": 178,
+   "y": 279,
+   "footY": 295
+  },
+  {
+   "id": "yard-192-288",
+   "kind": "building",
+   "sheet": "objects/yard-192-288.png",
+   "x": 191,
+   "y": 287,
+   "footY": 296
+  },
+  {
+   "id": "yard-312-288",
+   "kind": "building",
+   "sheet": "objects/yard-312-288.png",
+   "x": 311,
+   "y": 287,
+   "footY": 296
+  },
+  {
+   "id": "gate-post-920-393",
+   "kind": "lamp",
+   "sheet": "objects/gate-post-920-393.png",
+   "x": 907,
+   "y": 339,
+   "footY": 388
+  },
+  {
+   "id": "lamp-w-bridge-s-96-393",
+   "kind": "lamp",
+   "sheet": "objects/lamp-w-bridge-s-96-393.png",
+   "x": 83,
+   "y": 339,
+   "footY": 388
+  },
+  {
+   "id": "lamp-w-hedge-s-208-393",
+   "kind": "lamp",
+   "sheet": "objects/lamp-w-hedge-s-208-393.png",
+   "x": 200,
+   "y": 339,
+   "footY": 388
+  },
+  {
+   "id": "lamp-w-storage-s-384-393",
+   "kind": "lamp",
+   "sheet": "objects/lamp-w-storage-s-384-393.png",
+   "x": 374,
+   "y": 339,
+   "footY": 388
+  },
+  {
+   "id": "lamp-e-plaza-s-592-393",
+   "kind": "lamp",
+   "sheet": "objects/lamp-e-plaza-s-592-393.png",
+   "x": 579,
+   "y": 339,
+   "footY": 388
+  },
+  {
+   "id": "lamp-e-guild-s-824-393",
+   "kind": "lamp",
+   "sheet": "objects/lamp-e-guild-s-824-393.png",
+   "x": 812,
+   "y": 339,
+   "footY": 388
+  },
+  {
+   "id": "lamp-s-plaza-e-543-440",
+   "kind": "lamp",
+   "sheet": "objects/lamp-s-plaza-e-543-440.png",
+   "x": 530,
+   "y": 386,
+   "footY": 435
+  },
+  {
+   "id": "forest-row-451",
+   "kind": "forest",
+   "sheet": "objects/forest-row-451.png",
+   "x": -1,
+   "y": 367,
+   "footY": 443
+  },
+  {
+   "id": "stall-back",
+   "kind": "booth",
+   "sheet": "objects/stall-back.png",
+   "x": 829,
+   "y": 422,
+   "footY": 449
+  },
+  {
+   "id": "tree-432-464",
+   "kind": "tree",
+   "sheet": "objects/tree-432-464.png",
+   "x": 397,
+   "y": 380,
+   "footY": 456
+  },
+  {
+   "id": "guild-ampharos",
+   "kind": "building",
+   "sheet": "objects/guild-ampharos.png",
+   "x": 715,
+   "y": 367,
+   "footY": 472
+  },
+  {
+   "id": "stall-counter",
+   "kind": "counter",
+   "sheet": "objects/stall-counter.png",
+   "x": 831,
+   "y": 448,
+   "footY": 472
+  },
+  {
+   "id": "tree-216-480",
+   "kind": "tree",
+   "sheet": "objects/tree-216-480.png",
+   "x": 181,
+   "y": 396,
+   "footY": 472
+  },
+  {
+   "id": "dome-body",
+   "kind": "building",
+   "sheet": "objects/dome-body.png",
+   "x": 597,
+   "y": 362,
+   "footY": 472
+  },
+  {
+   "id": "storage-body",
+   "kind": "building",
+   "sheet": "objects/storage-body.png",
+   "x": 269,
+   "y": 368,
+   "footY": 474
+  },
+  {
+   "id": "forest-row-483",
+   "kind": "forest",
+   "sheet": "objects/forest-row-483.png",
+   "x": -1,
+   "y": 399,
+   "footY": 475
+  },
+  {
+   "id": "dome-fence-l",
+   "kind": "building",
+   "sheet": "objects/dome-fence-l.png",
+   "x": 628,
+   "y": 479,
+   "footY": 496
+  },
+  {
+   "id": "dome-fence-r",
+   "kind": "building",
+   "sheet": "objects/dome-fence-r.png",
+   "x": 650,
+   "y": 479,
+   "footY": 496
+  },
+  {
+   "id": "counter-lampkeepers",
+   "kind": "counter",
+   "sheet": "objects/counter-lampkeepers.png",
+   "x": 731,
+   "y": 483,
+   "footY": 504
+  },
+  {
+   "id": "forest-row-515",
+   "kind": "forest",
+   "sheet": "objects/forest-row-515.png",
+   "x": -1,
+   "y": 431,
+   "footY": 507
+  },
+  {
+   "id": "storage-counter",
+   "kind": "counter",
+   "sheet": "objects/storage-counter.png",
+   "x": 291,
+   "y": 488,
+   "footY": 509
+  },
+  {
+   "id": "dome-counter",
+   "kind": "counter",
+   "sheet": "objects/dome-counter.png",
+   "x": 604,
+   "y": 471,
+   "footY": 524
+  },
+  {
+   "id": "stump-400-528",
+   "kind": "prop",
+   "sheet": "objects/stump-400-528.png",
+   "x": 391,
+   "y": 506,
+   "footY": 528
+  },
+  {
+   "id": "forest-row-547",
+   "kind": "forest",
+   "sheet": "objects/forest-row-547.png",
+   "x": -1,
+   "y": 463,
+   "footY": 539
+  },
+  {
+   "id": "lamp-s-mid-w-463-552",
+   "kind": "lamp",
+   "sheet": "objects/lamp-s-mid-w-463-552.png",
+   "x": 453,
+   "y": 498,
+   "footY": 547
+  },
+  {
+   "id": "forest-row-579",
+   "kind": "forest",
+   "sheet": "objects/forest-row-579.png",
+   "x": -1,
+   "y": 495,
+   "footY": 571
+  },
+  {
+   "id": "forest-row-611",
+   "kind": "forest",
+   "sheet": "objects/forest-row-611.png",
+   "x": -1,
+   "y": 527,
+   "footY": 603
+  },
+  {
+   "id": "forest-row-643",
+   "kind": "forest",
+   "sheet": "objects/forest-row-643.png",
+   "x": -1,
+   "y": 559,
+   "footY": 635
+  },
+  {
+   "id": "lamp-s-forest-e-543-664",
+   "kind": "lamp",
+   "sheet": "objects/lamp-s-forest-e-543-664.png",
+   "x": 530,
+   "y": 610,
+   "footY": 659
+  },
+  {
+   "id": "forest-row-667",
+   "kind": "forest",
+   "sheet": "objects/forest-row-667.png",
+   "x": 324,
+   "y": 583,
+   "footY": 659
+  },
+  {
+   "id": "forest-row-675",
+   "kind": "forest",
+   "sheet": "objects/forest-row-675.png",
+   "x": -1,
+   "y": 591,
+   "footY": 667
+  },
+  {
+   "id": "forest-row-699",
+   "kind": "forest",
+   "sheet": "objects/forest-row-699.png",
+   "x": 300,
+   "y": 615,
+   "footY": 691
+  },
+  {
+   "id": "forest-row-707",
+   "kind": "forest",
+   "sheet": "objects/forest-row-707.png",
+   "x": -1,
+   "y": 623,
+   "footY": 699
+  },
+  {
+   "id": "forest-row-731",
+   "kind": "forest",
+   "sheet": "objects/forest-row-731.png",
+   "x": 324,
+   "y": 647,
+   "footY": 704
+  },
+  {
+   "id": "forest-row-739",
+   "kind": "forest",
+   "sheet": "objects/forest-row-739.png",
+   "x": -1,
+   "y": 655,
+   "footY": 704
+  }
+ ],
+ "windows": [
+  {
+   "id": "house-teal-l",
+   "building": "house-teal",
+   "sheet": "windows/house-teal-l.png",
+   "x": 359,
+   "y": 211,
+   "color": "#f8b860",
+   "light": [
+    364.7,
+    218.6
+   ],
+   "radius": 32,
+   "footY": 256
+  },
+  {
+   "id": "house-teal-r",
+   "building": "house-teal",
+   "sheet": "windows/house-teal-r.png",
+   "x": 413,
+   "y": 211,
+   "color": "#f8b860",
+   "light": [
+    418.3,
+    218.6
+   ],
+   "radius": 32,
+   "footY": 256
+  },
+  {
+   "id": "house-teal-door",
+   "building": "house-teal",
+   "sheet": "windows/house-teal-door.png",
+   "x": 385,
+   "y": 234,
+   "color": "#f8b860",
+   "light": [
+    391.5,
+    238.0
+   ],
+   "radius": 30,
+   "footY": 256
+  },
+  {
+   "id": "house-green-l",
+   "building": "house-green",
+   "sheet": "windows/house-green-l.png",
+   "x": 606,
+   "y": 211,
+   "color": "#f8b860",
+   "light": [
+    612.6,
+    218.0
+   ],
+   "radius": 33,
+   "footY": 256
+  },
+  {
+   "id": "house-green-r",
+   "building": "house-green",
+   "sheet": "windows/house-green-r.png",
+   "x": 661,
+   "y": 211,
+   "color": "#f8b860",
+   "light": [
+    666.4,
+    218.0
+   ],
+   "radius": 33,
+   "footY": 256
+  },
+  {
+   "id": "house-green-door",
+   "building": "house-green",
+   "sheet": "windows/house-green-door.png",
+   "x": 633,
+   "y": 234,
+   "color": "#f8b860",
+   "light": [
+    639.5,
+    238.0
+   ],
+   "radius": 30,
+   "footY": 256
+  },
+  {
+   "id": "house-orange-784-256-l",
+   "building": "house-orange-784-256",
+   "sheet": "windows/house-orange-784-256-l.png",
+   "x": 751,
+   "y": 187,
+   "color": "#f8b860",
+   "light": [
+    756.7,
+    194.6
+   ],
+   "radius": 32,
+   "footY": 256
+  },
+  {
+   "id": "house-orange-784-256-r",
+   "building": "house-orange-784-256",
+   "sheet": "windows/house-orange-784-256-r.png",
+   "x": 805,
+   "y": 187,
+   "color": "#f8b860",
+   "light": [
+    810.3,
+    194.6
+   ],
+   "radius": 32,
+   "footY": 256
+  },
+  {
+   "id": "house-orange-784-256-door",
+   "building": "house-orange-784-256",
+   "sheet": "windows/house-orange-784-256-door.png",
+   "x": 777,
+   "y": 234,
+   "color": "#f8b860",
+   "light": [
+    783.5,
+    238.0
+   ],
+   "radius": 30,
+   "footY": 256
+  },
+  {
+   "id": "storage-body-eyes",
+   "building": "storage-body",
+   "sheet": "windows/storage-body-eyes.png",
+   "x": 317,
+   "y": 390,
+   "color": "#f8b860",
+   "light": [
+    327.5,
+    399.3
+   ],
+   "radius": 41,
+   "footY": 474
+  },
+  {
+   "id": "storage-body-mouth",
+   "building": "storage-body",
+   "sheet": "windows/storage-body-mouth.png",
+   "x": 297,
+   "y": 448,
+   "color": "#f8b860",
+   "light": [
+    327.5,
+    462.9
+   ],
+   "radius": 82,
+   "footY": 474
+  },
+  {
+   "id": "dome-body-arcade",
+   "building": "dome-body",
+   "sheet": "windows/dome-body-arcade.png",
+   "x": 615,
+   "y": 395,
+   "color": "#f8b860",
+   "light": [
+    648.5,
+    411.1
+   ],
+   "radius": 64,
+   "footY": 472
+  },
+  {
+   "id": "dome-body-door",
+   "building": "dome-body",
+   "sheet": "windows/dome-body-door.png",
+   "x": 637,
+   "y": 443,
+   "color": "#f8b860",
+   "light": [
+    648.5,
+    456.1
+   ],
+   "radius": 54,
+   "footY": 472
+  },
+  {
+   "id": "guild-ampharos-l",
+   "building": "guild-ampharos",
+   "sheet": "windows/guild-ampharos-l.png",
+   "x": 730,
+   "y": 437,
+   "color": "#f8b860",
+   "light": [
+    735.5,
+    444.6
+   ],
+   "radius": 32,
+   "footY": 472
+  },
+  {
+   "id": "guild-ampharos-r",
+   "building": "guild-ampharos",
+   "sheet": "windows/guild-ampharos-r.png",
+   "x": 778,
+   "y": 437,
+   "color": "#f8b860",
+   "light": [
+    783.5,
+    444.6
+   ],
+   "radius": 30,
+   "footY": 472
+  },
+  {
+   "id": "guild-ampharos-orb",
+   "building": "guild-ampharos",
+   "sheet": "windows/guild-ampharos-orb.png",
+   "x": 752,
+   "y": 368,
+   "color": "#ff7a40",
+   "light": [
+    759.9,
+    376.1
+   ],
+   "radius": 44,
+   "footY": 472
+  }
+ ],
+ "plants": [
+  {
+   "id": "tuft-021",
+   "kind": "tuft",
+   "sheet": "plants/tuft-021.png",
+   "x": 916,
+   "y": 34,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1011348486,
+   "footY": 42
+  },
+  {
+   "id": "tuft-028",
+   "kind": "tuft",
+   "sheet": "plants/tuft-028.png",
+   "x": 529,
+   "y": 48,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1143226750,
+   "footY": 56
+  },
+  {
+   "id": "tuft-022",
+   "kind": "tuft",
+   "sheet": "plants/tuft-022.png",
+   "x": 21,
+   "y": 49,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 44038409,
+   "footY": 57
+  },
+  {
+   "id": "tuft-034",
+   "kind": "tuft",
+   "sheet": "plants/tuft-034.png",
+   "x": 98,
+   "y": 65,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 1370932511,
+   "footY": 73
+  },
+  {
+   "id": "tuft-036",
+   "kind": "tuft",
+   "sheet": "plants/tuft-036.png",
+   "x": 465,
+   "y": 67,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 46023815,
+   "footY": 75
+  },
+  {
+   "id": "tuft-038",
+   "kind": "tuft",
+   "sheet": "plants/tuft-038.png",
+   "x": 15,
+   "y": 84,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 912536660,
+   "footY": 89
+  },
+  {
+   "id": "tuft-063",
+   "kind": "tuft",
+   "sheet": "plants/tuft-063.png",
+   "x": 928,
+   "y": 116,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 962492595,
+   "footY": 124
+  },
+  {
+   "id": "tuft-058",
+   "kind": "tuft",
+   "sheet": "plants/tuft-058.png",
+   "x": 160,
+   "y": 120,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 98687434,
+   "footY": 125
+  },
+  {
+   "id": "bush-472-136",
+   "kind": "bush",
+   "sheet": "plants/bush-472-136.png",
+   "x": 463,
+   "y": 112,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1864455383,
+   "footY": 136
+  },
+  {
+   "id": "bush-536-136",
+   "kind": "bush",
+   "sheet": "plants/bush-536-136.png",
+   "x": 527,
+   "y": 112,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 812488226,
+   "footY": 136
+  },
+  {
+   "id": "tuft-064",
+   "kind": "tuft",
+   "sheet": "plants/tuft-064.png",
+   "x": 4,
+   "y": 132,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 605093184,
+   "footY": 140
+  },
+  {
+   "id": "tuft-065",
+   "kind": "tuft",
+   "sheet": "plants/tuft-065.png",
+   "x": 164,
+   "y": 133,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1843700995,
+   "footY": 141
+  },
+  {
+   "id": "tuft-068",
+   "kind": "tuft",
+   "sheet": "plants/tuft-068.png",
+   "x": 383,
+   "y": 133,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1395273898,
+   "footY": 141
+  },
+  {
+   "id": "tuft-070",
+   "kind": "tuft",
+   "sheet": "plants/tuft-070.png",
+   "x": 869,
+   "y": 134,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 886355988,
+   "footY": 142
+  },
+  {
+   "id": "tuft-069",
+   "kind": "tuft",
+   "sheet": "plants/tuft-069.png",
+   "x": 742,
+   "y": 135,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 1981126587,
+   "footY": 143
+  },
+  {
+   "id": "bush-472-152",
+   "kind": "bush",
+   "sheet": "plants/bush-472-152.png",
+   "x": 463,
+   "y": 128,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1949106347,
+   "footY": 152
+  },
+  {
+   "id": "bush-536-152",
+   "kind": "bush",
+   "sheet": "plants/bush-536-152.png",
+   "x": 527,
+   "y": 128,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 419843079,
+   "footY": 152
+  },
+  {
+   "id": "tuft-079",
+   "kind": "tuft",
+   "sheet": "plants/tuft-079.png",
+   "x": 737,
+   "y": 149,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 272034128,
+   "footY": 154
+  },
+  {
+   "id": "tuft-072",
+   "kind": "tuft",
+   "sheet": "plants/tuft-072.png",
+   "x": 87,
+   "y": 150,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1527003929,
+   "footY": 155
+  },
+  {
+   "id": "tuft-073",
+   "kind": "tuft",
+   "sheet": "plants/tuft-073.png",
+   "x": 134,
+   "y": 150,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1012113766,
+   "footY": 155
+  },
+  {
+   "id": "tuft-071",
+   "kind": "tuft",
+   "sheet": "plants/tuft-071.png",
+   "x": 17,
+   "y": 151,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1124913377,
+   "footY": 156
+  },
+  {
+   "id": "tuft-075",
+   "kind": "tuft",
+   "sheet": "plants/tuft-075.png",
+   "x": 191,
+   "y": 148,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1535467686,
+   "footY": 156
+  },
+  {
+   "id": "tuft-078",
+   "kind": "tuft",
+   "sheet": "plants/tuft-078.png",
+   "x": 724,
+   "y": 148,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1952643280,
+   "footY": 156
+  },
+  {
+   "id": "bloom-red-448-168-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-448-168-0.png",
+   "x": 442,
+   "y": 147,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 1209548210,
+   "footY": 155
+  },
+  {
+   "id": "bloom-red-448-168-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-448-168-1.png",
+   "x": 454,
+   "y": 147,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 816066697,
+   "footY": 161
+  },
+  {
+   "id": "bloom-red-448-168-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-448-168-2.png",
+   "x": 433,
+   "y": 152,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 603415627,
+   "footY": 165
+  },
+  {
+   "id": "bloom-red-448-168-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-448-168-3.png",
+   "x": 450,
+   "y": 152,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 176381430,
+   "footY": 167
+  },
+  {
+   "id": "bloom-red-448-168-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-448-168-4.png",
+   "x": 441,
+   "y": 154,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 238493791,
+   "footY": 168
+  },
+  {
+   "id": "bush-472-168",
+   "kind": "bush",
+   "sheet": "plants/bush-472-168.png",
+   "x": 463,
+   "y": 144,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1815193949,
+   "footY": 168
+  },
+  {
+   "id": "bush-536-168",
+   "kind": "bush",
+   "sheet": "plants/bush-536-168.png",
+   "x": 527,
+   "y": 144,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 247264619,
+   "footY": 168
+  },
+  {
+   "id": "tuft-087",
+   "kind": "tuft",
+   "sheet": "plants/tuft-087.png",
+   "x": 598,
+   "y": 163,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1554136596,
+   "footY": 168
+  },
+  {
+   "id": "tuft-089",
+   "kind": "tuft",
+   "sheet": "plants/tuft-089.png",
+   "x": 692,
+   "y": 168,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 522836499,
+   "footY": 173
+  },
+  {
+   "id": "bloom-red-576-176-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-576-176-0.png",
+   "x": 570,
+   "y": 155,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 1832439282,
+   "footY": 163
+  },
+  {
+   "id": "bloom-red-576-176-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-576-176-1.png",
+   "x": 582,
+   "y": 155,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1802789918,
+   "footY": 169
+  },
+  {
+   "id": "bloom-red-576-176-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-576-176-2.png",
+   "x": 561,
+   "y": 160,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1324659638,
+   "footY": 173
+  },
+  {
+   "id": "bloom-red-576-176-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-576-176-3.png",
+   "x": 578,
+   "y": 160,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 591478706,
+   "footY": 175
+  },
+  {
+   "id": "bloom-red-576-176-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-576-176-4.png",
+   "x": 569,
+   "y": 162,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 2107977635,
+   "footY": 176
+  },
+  {
+   "id": "bloom-red-864-176-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-864-176-0.png",
+   "x": 858,
+   "y": 155,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 950223620,
+   "footY": 163
+  },
+  {
+   "id": "bloom-red-864-176-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-864-176-1.png",
+   "x": 870,
+   "y": 155,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 753940676,
+   "footY": 169
+  },
+  {
+   "id": "bloom-red-864-176-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-864-176-2.png",
+   "x": 849,
+   "y": 160,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1579994872,
+   "footY": 173
+  },
+  {
+   "id": "bloom-red-864-176-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-864-176-3.png",
+   "x": 866,
+   "y": 160,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1691332151,
+   "footY": 175
+  },
+  {
+   "id": "bloom-red-864-176-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-864-176-4.png",
+   "x": 857,
+   "y": 162,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 240676507,
+   "footY": 176
+  },
+  {
+   "id": "tuft-093",
+   "kind": "tuft",
+   "sheet": "plants/tuft-093.png",
+   "x": 547,
+   "y": 175,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 555185839,
+   "footY": 183
+  },
+  {
+   "id": "bush-472-184",
+   "kind": "bush",
+   "sheet": "plants/bush-472-184.png",
+   "x": 463,
+   "y": 160,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1864257241,
+   "footY": 184
+  },
+  {
+   "id": "bush-536-184",
+   "kind": "bush",
+   "sheet": "plants/bush-536-184.png",
+   "x": 527,
+   "y": 160,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1464005961,
+   "footY": 184
+  },
+  {
+   "id": "tuft-094",
+   "kind": "tuft",
+   "sheet": "plants/tuft-094.png",
+   "x": 580,
+   "y": 180,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 1213859035,
+   "footY": 188
+  },
+  {
+   "id": "bloom-red-712-200-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-712-200-0.png",
+   "x": 706,
+   "y": 179,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 581216716,
+   "footY": 187
+  },
+  {
+   "id": "bloom-red-712-200-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-712-200-1.png",
+   "x": 718,
+   "y": 179,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 175213471,
+   "footY": 193
+  },
+  {
+   "id": "bloom-red-712-200-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-712-200-2.png",
+   "x": 697,
+   "y": 184,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1042761886,
+   "footY": 197
+  },
+  {
+   "id": "bloom-red-712-200-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-712-200-3.png",
+   "x": 714,
+   "y": 184,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 602458548,
+   "footY": 199
+  },
+  {
+   "id": "bloom-red-712-200-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-712-200-4.png",
+   "x": 705,
+   "y": 186,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 650270331,
+   "footY": 200
+  },
+  {
+   "id": "tuft-110",
+   "kind": "tuft",
+   "sheet": "plants/tuft-110.png",
+   "x": 449,
+   "y": 208,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 870304907,
+   "footY": 216
+  },
+  {
+   "id": "tuft-112",
+   "kind": "tuft",
+   "sheet": "plants/tuft-112.png",
+   "x": 837,
+   "y": 212,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1510544833,
+   "footY": 217
+  },
+  {
+   "id": "tuft-106",
+   "kind": "tuft",
+   "sheet": "plants/tuft-106.png",
+   "x": 176,
+   "y": 212,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 284375127,
+   "footY": 220
+  },
+  {
+   "id": "tuft-111",
+   "kind": "tuft",
+   "sheet": "plants/tuft-111.png",
+   "x": 691,
+   "y": 214,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 740360855,
+   "footY": 222
+  },
+  {
+   "id": "tuft-117",
+   "kind": "tuft",
+   "sheet": "plants/tuft-117.png",
+   "x": 927,
+   "y": 223,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 257489316,
+   "footY": 231
+  },
+  {
+   "id": "bloom-red-40-232-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-40-232-0.png",
+   "x": 34,
+   "y": 211,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 2129375159,
+   "footY": 219
+  },
+  {
+   "id": "bloom-red-40-232-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-40-232-1.png",
+   "x": 46,
+   "y": 211,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1701566548,
+   "footY": 225
+  },
+  {
+   "id": "bloom-red-40-232-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-40-232-2.png",
+   "x": 25,
+   "y": 216,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 981229439,
+   "footY": 229
+  },
+  {
+   "id": "bloom-red-40-232-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-40-232-3.png",
+   "x": 42,
+   "y": 216,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 809415998,
+   "footY": 231
+  },
+  {
+   "id": "bloom-red-40-232-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-40-232-4.png",
+   "x": 33,
+   "y": 218,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 1819697729,
+   "footY": 232
+  },
+  {
+   "id": "tuft-118",
+   "kind": "tuft",
+   "sheet": "plants/tuft-118.png",
+   "x": 36,
+   "y": 242,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 610602684,
+   "footY": 247
+  },
+  {
+   "id": "tuft-125",
+   "kind": "tuft",
+   "sheet": "plants/tuft-125.png",
+   "x": 886,
+   "y": 244,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1157388440,
+   "footY": 249
+  },
+  {
+   "id": "bloom-red-24-264-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-24-264-0.png",
+   "x": 18,
+   "y": 243,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 1694720637,
+   "footY": 251
+  },
+  {
+   "id": "bloom-red-24-264-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-24-264-1.png",
+   "x": 30,
+   "y": 243,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 189842397,
+   "footY": 257
+  },
+  {
+   "id": "bloom-red-24-264-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-24-264-2.png",
+   "x": 9,
+   "y": 248,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1965439980,
+   "footY": 261
+  },
+  {
+   "id": "bloom-red-24-264-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-24-264-3.png",
+   "x": 26,
+   "y": 248,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1407923263,
+   "footY": 263
+  },
+  {
+   "id": "bloom-red-24-264-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-24-264-4.png",
+   "x": 17,
+   "y": 250,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 874609586,
+   "footY": 264
+  },
+  {
+   "id": "tuft-126",
+   "kind": "tuft",
+   "sheet": "plants/tuft-126.png",
+   "x": 4,
+   "y": 256,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1380279963,
+   "footY": 264
+  },
+  {
+   "id": "tuft-129",
+   "kind": "tuft",
+   "sheet": "plants/tuft-129.png",
+   "x": 176,
+   "y": 256,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 527265635,
+   "footY": 264
+  },
+  {
+   "id": "bloom-yellow-56-280-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-56-280-0.png",
+   "x": 50,
+   "y": 259,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 51500291,
+   "footY": 267
+  },
+  {
+   "id": "bloom-yellow-56-280-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-56-280-1.png",
+   "x": 62,
+   "y": 259,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1419421736,
+   "footY": 273
+  },
+  {
+   "id": "bloom-yellow-56-280-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-56-280-2.png",
+   "x": 41,
+   "y": 264,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1453198963,
+   "footY": 277
+  },
+  {
+   "id": "bloom-yellow-56-280-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-56-280-3.png",
+   "x": 58,
+   "y": 264,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1043295912,
+   "footY": 279
+  },
+  {
+   "id": "bloom-yellow-56-280-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-56-280-4.png",
+   "x": 49,
+   "y": 266,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 67726774,
+   "footY": 280
+  },
+  {
+   "id": "tuft-135",
+   "kind": "tuft",
+   "sheet": "plants/tuft-135.png",
+   "x": 176,
+   "y": 272,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 274563046,
+   "footY": 280
+  },
+  {
+   "id": "tuft-133",
+   "kind": "tuft",
+   "sheet": "plants/tuft-133.png",
+   "x": 111,
+   "y": 276,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 528152778,
+   "footY": 284
+  },
+  {
+   "id": "tuft-141",
+   "kind": "tuft",
+   "sheet": "plants/tuft-141.png",
+   "x": 359,
+   "y": 336,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1054135600,
+   "footY": 341
+  },
+  {
+   "id": "tuft-137",
+   "kind": "tuft",
+   "sheet": "plants/tuft-137.png",
+   "x": 5,
+   "y": 335,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 952283064,
+   "footY": 343
+  },
+  {
+   "id": "tuft-140",
+   "kind": "tuft",
+   "sheet": "plants/tuft-140.png",
+   "x": 191,
+   "y": 337,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1189172259,
+   "footY": 345
+  },
+  {
+   "id": "tuft-144",
+   "kind": "tuft",
+   "sheet": "plants/tuft-144.png",
+   "x": 785,
+   "y": 337,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 772965165,
+   "footY": 345
+  },
+  {
+   "id": "tuft-142",
+   "kind": "tuft",
+   "sheet": "plants/tuft-142.png",
+   "x": 371,
+   "y": 341,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 924999521,
+   "footY": 346
+  },
+  {
+   "id": "tuft-146",
+   "kind": "tuft",
+   "sheet": "plants/tuft-146.png",
+   "x": 854,
+   "y": 341,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1574343777,
+   "footY": 346
+  },
+  {
+   "id": "tuft-147",
+   "kind": "tuft",
+   "sheet": "plants/tuft-147.png",
+   "x": 869,
+   "y": 343,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1050892279,
+   "footY": 348
+  },
+  {
+   "id": "tuft-138",
+   "kind": "tuft",
+   "sheet": "plants/tuft-138.png",
+   "x": 64,
+   "y": 343,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1519136667,
+   "footY": 351
+  },
+  {
+   "id": "tuft-157",
+   "kind": "tuft",
+   "sheet": "plants/tuft-157.png",
+   "x": 847,
+   "y": 352,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 283518616,
+   "footY": 357
+  },
+  {
+   "id": "bush-232-360",
+   "kind": "bush",
+   "sheet": "plants/bush-232-360.png",
+   "x": 223,
+   "y": 336,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 218866188,
+   "footY": 360
+  },
+  {
+   "id": "bush-248-360",
+   "kind": "bush",
+   "sheet": "plants/bush-248-360.png",
+   "x": 239,
+   "y": 336,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1950277629,
+   "footY": 360
+  },
+  {
+   "id": "bush-264-360",
+   "kind": "bush",
+   "sheet": "plants/bush-264-360.png",
+   "x": 255,
+   "y": 336,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1574593484,
+   "footY": 360
+  },
+  {
+   "id": "tuft-148",
+   "kind": "tuft",
+   "sheet": "plants/tuft-148.png",
+   "x": 18,
+   "y": 352,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1008054084,
+   "footY": 360
+  },
+  {
+   "id": "tuft-150",
+   "kind": "tuft",
+   "sheet": "plants/tuft-150.png",
+   "x": 54,
+   "y": 355,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1457438708,
+   "footY": 360
+  },
+  {
+   "id": "tuft-152",
+   "kind": "tuft",
+   "sheet": "plants/tuft-152.png",
+   "x": 616,
+   "y": 352,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 378432750,
+   "footY": 360
+  },
+  {
+   "id": "tuft-153",
+   "kind": "tuft",
+   "sheet": "plants/tuft-153.png",
+   "x": 660,
+   "y": 352,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1589733482,
+   "footY": 360
+  },
+  {
+   "id": "tuft-149",
+   "kind": "tuft",
+   "sheet": "plants/tuft-149.png",
+   "x": 34,
+   "y": 353,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 336679197,
+   "footY": 361
+  },
+  {
+   "id": "tuft-154",
+   "kind": "tuft",
+   "sheet": "plants/tuft-154.png",
+   "x": 721,
+   "y": 357,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 2126466545,
+   "footY": 365
+  },
+  {
+   "id": "tuft-155",
+   "kind": "tuft",
+   "sheet": "plants/tuft-155.png",
+   "x": 752,
+   "y": 357,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1124133822,
+   "footY": 365
+  },
+  {
+   "id": "tuft-162",
+   "kind": "tuft",
+   "sheet": "plants/tuft-162.png",
+   "x": 783,
+   "y": 367,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1500789025,
+   "footY": 375
+  },
+  {
+   "id": "tuft-163",
+   "kind": "tuft",
+   "sheet": "plants/tuft-163.png",
+   "x": 930,
+   "y": 371,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 240297102,
+   "footY": 376
+  },
+  {
+   "id": "tuft-159",
+   "kind": "tuft",
+   "sheet": "plants/tuft-159.png",
+   "x": 99,
+   "y": 371,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1407411484,
+   "footY": 379
+  },
+  {
+   "id": "tuft-160",
+   "kind": "tuft",
+   "sheet": "plants/tuft-160.png",
+   "x": 255,
+   "y": 374,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1421663947,
+   "footY": 382
+  },
+  {
+   "id": "tuft-161",
+   "kind": "tuft",
+   "sheet": "plants/tuft-161.png",
+   "x": 422,
+   "y": 377,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 841590240,
+   "footY": 382
+  },
+  {
+   "id": "tuft-158",
+   "kind": "tuft",
+   "sheet": "plants/tuft-158.png",
+   "x": 81,
+   "y": 378,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1725398377,
+   "footY": 383
+  },
+  {
+   "id": "bloom-yellow-864-384-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-864-384-0.png",
+   "x": 858,
+   "y": 363,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 706878089,
+   "footY": 371
+  },
+  {
+   "id": "bloom-yellow-864-384-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-864-384-1.png",
+   "x": 870,
+   "y": 363,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1304869553,
+   "footY": 377
+  },
+  {
+   "id": "bloom-yellow-864-384-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-864-384-2.png",
+   "x": 849,
+   "y": 368,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1981350995,
+   "footY": 381
+  },
+  {
+   "id": "bloom-yellow-864-384-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-864-384-3.png",
+   "x": 866,
+   "y": 368,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 995557407,
+   "footY": 383
+  },
+  {
+   "id": "bloom-yellow-864-384-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-864-384-4.png",
+   "x": 857,
+   "y": 370,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 124818626,
+   "footY": 384
+  },
+  {
+   "id": "tuft-180",
+   "kind": "tuft",
+   "sheet": "plants/tuft-180.png",
+   "x": 593,
+   "y": 402,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 1858920865,
+   "footY": 410
+  },
+  {
+   "id": "tuft-185",
+   "kind": "tuft",
+   "sheet": "plants/tuft-185.png",
+   "x": 870,
+   "y": 405,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1748134019,
+   "footY": 413
+  },
+  {
+   "id": "tuft-174",
+   "kind": "tuft",
+   "sheet": "plants/tuft-174.png",
+   "x": 99,
+   "y": 409,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1516317660,
+   "footY": 414
+  },
+  {
+   "id": "tuft-179",
+   "kind": "tuft",
+   "sheet": "plants/tuft-179.png",
+   "x": 565,
+   "y": 410,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1266478508,
+   "footY": 415
+  },
+  {
+   "id": "tuft-186",
+   "kind": "tuft",
+   "sheet": "plants/tuft-186.png",
+   "x": 886,
+   "y": 407,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 517996203,
+   "footY": 415
+  },
+  {
+   "id": "bloom-red-848-416-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-848-416-0.png",
+   "x": 842,
+   "y": 395,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 518042028,
+   "footY": 403
+  },
+  {
+   "id": "bloom-red-848-416-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-848-416-1.png",
+   "x": 854,
+   "y": 395,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 617362621,
+   "footY": 409
+  },
+  {
+   "id": "bloom-red-848-416-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-848-416-2.png",
+   "x": 833,
+   "y": 400,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 28083893,
+   "footY": 413
+  },
+  {
+   "id": "bloom-red-848-416-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-848-416-3.png",
+   "x": 850,
+   "y": 400,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 769105451,
+   "footY": 415
+  },
+  {
+   "id": "bloom-red-848-416-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-848-416-4.png",
+   "x": 841,
+   "y": 402,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 1001042445,
+   "footY": 416
+  },
+  {
+   "id": "tuft-190",
+   "kind": "tuft",
+   "sheet": "plants/tuft-190.png",
+   "x": 470,
+   "y": 415,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1130002728,
+   "footY": 423
+  },
+  {
+   "id": "tuft-194",
+   "kind": "tuft",
+   "sheet": "plants/tuft-194.png",
+   "x": 799,
+   "y": 421,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 319651380,
+   "footY": 426
+  },
+  {
+   "id": "tuft-195",
+   "kind": "tuft",
+   "sheet": "plants/tuft-195.png",
+   "x": 919,
+   "y": 423,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 130184864,
+   "footY": 428
+  },
+  {
+   "id": "bloom-yellow-584-432-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-584-432-0.png",
+   "x": 578,
+   "y": 411,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 190723389,
+   "footY": 419
+  },
+  {
+   "id": "bloom-yellow-584-432-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-584-432-1.png",
+   "x": 590,
+   "y": 411,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 28359564,
+   "footY": 425
+  },
+  {
+   "id": "bloom-yellow-584-432-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-584-432-2.png",
+   "x": 569,
+   "y": 416,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 94139632,
+   "footY": 429
+  },
+  {
+   "id": "bloom-yellow-584-432-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-584-432-3.png",
+   "x": 586,
+   "y": 416,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1692948353,
+   "footY": 431
+  },
+  {
+   "id": "bloom-yellow-584-432-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-584-432-4.png",
+   "x": 577,
+   "y": 418,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 1954117311,
+   "footY": 432
+  },
+  {
+   "id": "tuft-204",
+   "kind": "tuft",
+   "sheet": "plants/tuft-204.png",
+   "x": 824,
+   "y": 437,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1222004893,
+   "footY": 442
+  },
+  {
+   "id": "tuft-206",
+   "kind": "tuft",
+   "sheet": "plants/tuft-206.png",
+   "x": 933,
+   "y": 436,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1118620051,
+   "footY": 444
+  },
+  {
+   "id": "tuft-213",
+   "kind": "tuft",
+   "sheet": "plants/tuft-213.png",
+   "x": 687,
+   "y": 447,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 1395945172,
+   "footY": 455
+  },
+  {
+   "id": "tuft-210",
+   "kind": "tuft",
+   "sheet": "plants/tuft-210.png",
+   "x": 577,
+   "y": 451,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 217380776,
+   "footY": 456
+  },
+  {
+   "id": "tuft-209",
+   "kind": "tuft",
+   "sheet": "plants/tuft-209.png",
+   "x": 548,
+   "y": 455,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1423490006,
+   "footY": 463
+  },
+  {
+   "id": "tuft-217",
+   "kind": "tuft",
+   "sheet": "plants/tuft-217.png",
+   "x": 257,
+   "y": 463,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 704147496,
+   "footY": 471
+  },
+  {
+   "id": "tuft-219",
+   "kind": "tuft",
+   "sheet": "plants/tuft-219.png",
+   "x": 372,
+   "y": 466,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 567217343,
+   "footY": 471
+  },
+  {
+   "id": "tuft-216",
+   "kind": "tuft",
+   "sheet": "plants/tuft-216.png",
+   "x": 245,
+   "y": 471,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 2023168259,
+   "footY": 476
+  },
+  {
+   "id": "tuft-220",
+   "kind": "tuft",
+   "sheet": "plants/tuft-220.png",
+   "x": 591,
+   "y": 469,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 981766777,
+   "footY": 477
+  },
+  {
+   "id": "bush-536-480",
+   "kind": "bush",
+   "sheet": "plants/bush-536-480.png",
+   "x": 527,
+   "y": 456,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 2032548279,
+   "footY": 480
+  },
+  {
+   "id": "tuft-225",
+   "kind": "tuft",
+   "sheet": "plants/tuft-225.png",
+   "x": 258,
+   "y": 481,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1417495967,
+   "footY": 486
+  },
+  {
+   "id": "tuft-228",
+   "kind": "tuft",
+   "sheet": "plants/tuft-228.png",
+   "x": 911,
+   "y": 482,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 1849515116,
+   "footY": 490
+  },
+  {
+   "id": "tuft-226",
+   "kind": "tuft",
+   "sheet": "plants/tuft-226.png",
+   "x": 457,
+   "y": 488,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 499198456,
+   "footY": 493
+  },
+  {
+   "id": "bush-536-496",
+   "kind": "bush",
+   "sheet": "plants/bush-536-496.png",
+   "x": 527,
+   "y": 472,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 589483151,
+   "footY": 496
+  },
+  {
+   "id": "tuft-238",
+   "kind": "tuft",
+   "sheet": "plants/tuft-238.png",
+   "x": 839,
+   "y": 495,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 702516813,
+   "footY": 503
+  },
+  {
+   "id": "tuft-236",
+   "kind": "tuft",
+   "sheet": "plants/tuft-236.png",
+   "x": 566,
+   "y": 496,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 423764955,
+   "footY": 504
+  },
+  {
+   "id": "tuft-235",
+   "kind": "tuft",
+   "sheet": "plants/tuft-235.png",
+   "x": 260,
+   "y": 499,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 928024111,
+   "footY": 507
+  },
+  {
+   "id": "tuft-233",
+   "kind": "tuft",
+   "sheet": "plants/tuft-233.png",
+   "x": 177,
+   "y": 503,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 1290421953,
+   "footY": 511
+  },
+  {
+   "id": "bloom-yellow-200-512-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-200-512-0.png",
+   "x": 194,
+   "y": 491,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 406341139,
+   "footY": 499
+  },
+  {
+   "id": "bloom-yellow-200-512-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-200-512-1.png",
+   "x": 206,
+   "y": 491,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1504295692,
+   "footY": 505
+  },
+  {
+   "id": "bloom-yellow-200-512-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-200-512-2.png",
+   "x": 185,
+   "y": 496,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1432127403,
+   "footY": 509
+  },
+  {
+   "id": "bloom-yellow-200-512-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-200-512-3.png",
+   "x": 202,
+   "y": 496,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 916009564,
+   "footY": 511
+  },
+  {
+   "id": "bloom-yellow-200-512-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-200-512-4.png",
+   "x": 193,
+   "y": 498,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 1837327481,
+   "footY": 512
+  },
+  {
+   "id": "bush-536-512",
+   "kind": "bush",
+   "sheet": "plants/bush-536-512.png",
+   "x": 527,
+   "y": 488,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 91954961,
+   "footY": 512
+  },
+  {
+   "id": "bloom-red-240-520-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-240-520-0.png",
+   "x": 234,
+   "y": 499,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 1210379733,
+   "footY": 507
+  },
+  {
+   "id": "bloom-red-240-520-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-240-520-1.png",
+   "x": 246,
+   "y": 499,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1075769980,
+   "footY": 513
+  },
+  {
+   "id": "bloom-red-240-520-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-240-520-2.png",
+   "x": 225,
+   "y": 504,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1470440826,
+   "footY": 517
+  },
+  {
+   "id": "bloom-red-240-520-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-240-520-3.png",
+   "x": 242,
+   "y": 504,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1128921572,
+   "footY": 519
+  },
+  {
+   "id": "bloom-red-240-520-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-240-520-4.png",
+   "x": 233,
+   "y": 506,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 519784994,
+   "footY": 520
+  },
+  {
+   "id": "bloom-yellow-424-520-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-424-520-0.png",
+   "x": 418,
+   "y": 499,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 1522594235,
+   "footY": 507
+  },
+  {
+   "id": "bloom-yellow-424-520-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-424-520-1.png",
+   "x": 430,
+   "y": 499,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1144142788,
+   "footY": 513
+  },
+  {
+   "id": "bloom-yellow-424-520-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-424-520-2.png",
+   "x": 409,
+   "y": 504,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 2019687350,
+   "footY": 517
+  },
+  {
+   "id": "bloom-yellow-424-520-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-424-520-3.png",
+   "x": 426,
+   "y": 504,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1130297941,
+   "footY": 519
+  },
+  {
+   "id": "bloom-yellow-424-520-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-424-520-4.png",
+   "x": 417,
+   "y": 506,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 55391241,
+   "footY": 520
+  },
+  {
+   "id": "bloom-red-888-528-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-888-528-0.png",
+   "x": 882,
+   "y": 507,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 967769653,
+   "footY": 515
+  },
+  {
+   "id": "bloom-red-888-528-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-888-528-1.png",
+   "x": 894,
+   "y": 507,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 1242469783,
+   "footY": 521
+  },
+  {
+   "id": "bloom-red-888-528-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-888-528-2.png",
+   "x": 873,
+   "y": 512,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1187188962,
+   "footY": 525
+  },
+  {
+   "id": "bloom-red-888-528-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-888-528-3.png",
+   "x": 890,
+   "y": 512,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1692021767,
+   "footY": 527
+  },
+  {
+   "id": "bloom-red-888-528-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-888-528-4.png",
+   "x": 881,
+   "y": 514,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 1728240100,
+   "footY": 528
+  },
+  {
+   "id": "bush-536-528",
+   "kind": "bush",
+   "sheet": "plants/bush-536-528.png",
+   "x": 527,
+   "y": 504,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 1887532967,
+   "footY": 528
+  },
+  {
+   "id": "bloom-yellow-832-544-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-832-544-0.png",
+   "x": 826,
+   "y": 523,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 962347396,
+   "footY": 531
+  },
+  {
+   "id": "bloom-yellow-832-544-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-832-544-1.png",
+   "x": 838,
+   "y": 523,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 254338893,
+   "footY": 537
+  },
+  {
+   "id": "bloom-yellow-832-544-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-832-544-2.png",
+   "x": 817,
+   "y": 528,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1443950565,
+   "footY": 541
+  },
+  {
+   "id": "bloom-yellow-832-544-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-832-544-3.png",
+   "x": 834,
+   "y": 528,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 923305580,
+   "footY": 543
+  },
+  {
+   "id": "bloom-yellow-832-544-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-yellow-832-544-4.png",
+   "x": 825,
+   "y": 530,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 1415886140,
+   "footY": 544
+  },
+  {
+   "id": "bush-536-544",
+   "kind": "bush",
+   "sheet": "plants/bush-536-544.png",
+   "x": 527,
+   "y": 520,
+   "pivot": [
+    9.0,
+    24
+   ],
+   "seed": 2035791364,
+   "footY": 544
+  },
+  {
+   "id": "bloom-red-408-552-0",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-408-552-0.png",
+   "x": 402,
+   "y": 531,
+   "pivot": [
+    5.0,
+    8
+   ],
+   "seed": 1392911354,
+   "footY": 539
+  },
+  {
+   "id": "bloom-red-408-552-1",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-408-552-1.png",
+   "x": 414,
+   "y": 531,
+   "pivot": [
+    8.0,
+    14
+   ],
+   "seed": 2088667438,
+   "footY": 545
+  },
+  {
+   "id": "bloom-red-408-552-2",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-408-552-2.png",
+   "x": 393,
+   "y": 536,
+   "pivot": [
+    6.8,
+    13
+   ],
+   "seed": 1929289295,
+   "footY": 549
+  },
+  {
+   "id": "bloom-red-408-552-3",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-408-552-3.png",
+   "x": 410,
+   "y": 536,
+   "pivot": [
+    3.2,
+    15
+   ],
+   "seed": 1941782891,
+   "footY": 551
+  },
+  {
+   "id": "bloom-red-408-552-4",
+   "kind": "flower",
+   "sheet": "plants/bloom-red-408-552-4.png",
+   "x": 401,
+   "y": 538,
+   "pivot": [
+    6.7,
+    14
+   ],
+   "seed": 896058998,
+   "footY": 552
+  },
+  {
+   "id": "tuft-252",
+   "kind": "tuft",
+   "sheet": "plants/tuft-252.png",
+   "x": 870,
+   "y": 546,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 2076882586,
+   "footY": 554
+  },
+  {
+   "id": "tuft-251",
+   "kind": "tuft",
+   "sheet": "plants/tuft-251.png",
+   "x": 597,
+   "y": 549,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 688139565,
+   "footY": 557
+  },
+  {
+   "id": "tuft-256",
+   "kind": "tuft",
+   "sheet": "plants/tuft-256.png",
+   "x": 646,
+   "y": 559,
+   "pivot": [
+    3.5,
+    8
+   ],
+   "seed": 158825740,
+   "footY": 567
+  },
+  {
+   "id": "tuft-255",
+   "kind": "tuft",
+   "sheet": "plants/tuft-255.png",
+   "x": 543,
+   "y": 565,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 185314828,
+   "footY": 573
+  },
+  {
+   "id": "tuft-258",
+   "kind": "tuft",
+   "sheet": "plants/tuft-258.png",
+   "x": 130,
+   "y": 575,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1925357402,
+   "footY": 580
+  },
+  {
+   "id": "tuft-259",
+   "kind": "tuft",
+   "sheet": "plants/tuft-259.png",
+   "x": 214,
+   "y": 580,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1889484034,
+   "footY": 585
+  },
+  {
+   "id": "tuft-263",
+   "kind": "tuft",
+   "sheet": "plants/tuft-263.png",
+   "x": 437,
+   "y": 578,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 346243573,
+   "footY": 586
+  },
+  {
+   "id": "tuft-273",
+   "kind": "tuft",
+   "sheet": "plants/tuft-273.png",
+   "x": 209,
+   "y": 608,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 1348443700,
+   "footY": 616
+  },
+  {
+   "id": "tuft-274",
+   "kind": "tuft",
+   "sheet": "plants/tuft-274.png",
+   "x": 223,
+   "y": 611,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 128929704,
+   "footY": 619
+  },
+  {
+   "id": "tuft-279",
+   "kind": "tuft",
+   "sheet": "plants/tuft-279.png",
+   "x": 230,
+   "y": 627,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 299224654,
+   "footY": 632
+  },
+  {
+   "id": "tuft-287",
+   "kind": "tuft",
+   "sheet": "plants/tuft-287.png",
+   "x": 471,
+   "y": 644,
+   "pivot": [
+    4.0,
+    8
+   ],
+   "seed": 310204595,
+   "footY": 652
+  },
+  {
+   "id": "tuft-296",
+   "kind": "tuft",
+   "sheet": "plants/tuft-296.png",
+   "x": 550,
+   "y": 665,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1804495884,
+   "footY": 670
+  },
+  {
+   "id": "tuft-302",
+   "kind": "tuft",
+   "sheet": "plants/tuft-302.png",
+   "x": 223,
+   "y": 673,
+   "pivot": [
+    4.5,
+    8
+   ],
+   "seed": 117289148,
+   "footY": 681
+  },
+  {
+   "id": "tuft-312",
+   "kind": "tuft",
+   "sheet": "plants/tuft-312.png",
+   "x": 544,
+   "y": 688,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1514758130,
+   "footY": 693
+  },
+  {
+   "id": "tuft-311",
+   "kind": "tuft",
+   "sheet": "plants/tuft-311.png",
+   "x": 465,
+   "y": 697,
+   "pivot": [
+    3.0,
+    5
+   ],
+   "seed": 1809568924,
+   "footY": 702
+  }
+ ],
+ "depth": {
+  "sort": "footY ascending (a plant's footY = y + pivot[1]); on a tie objects before plants, then list order; characters sort by their foot y",
+  "storage": "storage-body footY 474 = back of the mouth floor: Kangaskhan (station y 484) draws in front of the body; storage-counter footY 509 = the counter's bottom: the counter draws in front of Kangaskhan",
+  "dome": "dome-body footY 472 (wall base); the fence columns and dome-counter sort at their own bottoms; the carpet is ground",
+  "stall": "stall-back footY 449 = the counter's top row: Sudowoodo (station y 454, feet y+16 = 470) draws in front of the awning and posts; stall-counter footY 472 = the post feet: the counter and wares draw in front of him and hide his lower body. stations.wareshop.approach is the walk-up spot in front of the counter (advisory: the prompt is a 56 px radius from the station point)",
+  "yard": "the Kecleon yard is cut into 16-row bands per wall piece, each at its own bottom; path and carpet are ground"
+ }
+}
