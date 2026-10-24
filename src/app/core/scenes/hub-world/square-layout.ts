@@ -27,6 +27,7 @@ import {
 import type { SquareV4Contract } from './square-v4-contract';
 import { contractTownsfolk, v5Descriptor } from './square-v5-layout';
 import type { SquareV5Contract } from './square-v5-contract';
+import type { SquareV5Atlas } from './square-v5-atlas';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { MapPoint, MapRect } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
@@ -93,7 +94,12 @@ export interface SquareLayout {
      * v5's contract (the same object as `v4.contract`, which v5 extends): the
      * scene stands its objects, windows, plants and light map up from it.
      */
-    readonly v5?: { readonly contract: SquareV5Contract; url(path: string): string };
+    readonly v5?: {
+        readonly contract: SquareV5Contract;
+        url(path: string): string;
+        /** Every object, window and plant sheet in one png (`square-v5-atlas.ts`); null, each loads alone. */
+        readonly atlas: SquareV5Atlas | null;
+    };
 }
 
 /** The evening hill's first-pass point, near the spring's rise (A1-6). */
@@ -182,7 +188,11 @@ export function squareV4Layout(contract: SquareV4Contract, url: (path: string) =
  * points, with no above layer, the light map's lighting profile and v5's
  * own extras (`v5`).
  */
-export function squareV5Layout(contract: SquareV5Contract, url: (path: string) => string): SquareLayout {
+export function squareV5Layout(
+    contract: SquareV5Contract,
+    url: (path: string) => string,
+    atlas: SquareV5Atlas | null = null,
+): SquareLayout {
     const v4 = squareV4Layout(contract, url);
     const descriptor = v5Descriptor(contract, v4.roads, url);
     return {
@@ -190,7 +200,7 @@ export function squareV5Layout(contract: SquareV5Contract, url: (path: string) =
         id: 'v5',
         descriptor,
         hillPoint: contract.stations['hill'] ?? descriptor.spawnDefault,
-        v5: { contract, url },
+        v5: { contract, url, atlas },
     };
 }
 
@@ -208,8 +218,8 @@ export function squareV5Layout(contract: SquareV5Contract, url: (path: string) =
  */
 export async function pickSquareLayout(opts: {
     wanted: boolean;
-    /** v5: its contract (null when it is not there) and its paths' resolver. */
-    v5: { contract(): Promise<SquareV5Contract | null>; url(path: string): string };
+    /** v5: its contract (null when it is not there), its atlas (null when there is none) and its paths' resolver. */
+    v5: { contract(): Promise<SquareV5Contract | null>; atlas?(): Promise<SquareV5Atlas | null>; url(path: string): string };
     load(layout: SquareLayout): Promise<boolean>;
     markAvailability(available: boolean): void;
 }): Promise<SquareLayout> {
@@ -219,7 +229,7 @@ export async function pickSquareLayout(opts: {
         opts.markAvailability(false);
         return SQUARE_LAYOUT;
     }
-    const candidate = squareV5Layout(contract, opts.v5.url);
+    const candidate = squareV5Layout(contract, opts.v5.url, (await opts.v5.atlas?.()) ?? null);
     const arrived = await opts.load(candidate);
     opts.markAvailability(arrived);
     return arrived ? candidate : SQUARE_LAYOUT;

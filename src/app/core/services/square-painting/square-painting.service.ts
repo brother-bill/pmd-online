@@ -4,6 +4,8 @@ import { DebugToolsService } from '../debug-tools/debug-tools.service';
 import { AssetService } from '../asset.service';
 import { parseSquareV5Contract } from '../../scenes/hub-world/square-v5-contract';
 import type { SquareV5Contract } from '../../scenes/hub-world/square-v5-contract';
+import { SQUARE_V5_ATLAS_INDEX, contractFingerprint, parseSquareV5Atlas } from '../../scenes/hub-world/square-v5-atlas';
+import type { SquareV5Atlas } from '../../scenes/hub-world/square-v5-atlas';
 import { SQUARE_V5_CONTRACT, SQUARE_V5_PREFIX } from '../../scenes/hub-world/square-v5-layout';
 
 /** `?square-v5-base=<url>`, persisted: a folder holding v5's export (`square-v5.json` and its files). */
@@ -50,6 +52,7 @@ export class SquarePaintingService {
     private testGate = false;
     private testChoice: SquareTestChoice | null = null;
     private v5Answer?: Promise<SquareV5Contract | null>;
+    private v5AtlasAnswer?: Promise<SquareV5Atlas | null>;
 
     /** v5's availability this session. */
     readonly availability = this._availability.asReadonly();
@@ -86,33 +89,62 @@ export class SquarePaintingService {
      * v5's contract, fetched and read once a session (a reload asks again).
      * Null when it is not there, not JSON, or not a contract — reported on
      * the console. No answer at all (offline) is forgotten, so the next
-     * entry asks again.
+     * entry asks again. Its atlas index is asked for at the same time
+     * (`v5Atlas`), so the two cost one round trip, not two.
      */
     v5Contract(): Promise<SquareV5Contract | null> {
-        this.v5Answer ??= this.fetchContract(this.v5Url(SQUARE_V5_CONTRACT));
+        if (!this.v5Answer) {
+            const read = this.fetchContract(this.v5Url(SQUARE_V5_CONTRACT));
+            const index = this.fetchAtlasIndex(this.v5Url(SQUARE_V5_ATLAS_INDEX));
+            this.v5Answer = read.then(answer => answer?.contract ?? null);
+            this.v5AtlasAnswer = Promise.all([read, index]).then(([answer, body]) => readAtlas(answer, body));
+        }
         return this.v5Answer;
     }
 
-    private async fetchContract(url: string): Promise<SquareV5Contract | null> {
+    /**
+     * v5's sprite atlas (`square-v5-atlas.ts`), read with the contract: null
+     * when there is none, or it was cut from another contract, and every
+     * sheet then loads on its own.
+     */
+    v5Atlas(): Promise<SquareV5Atlas | null> {
+        void this.v5Contract();
+        return this.v5AtlasAnswer ?? Promise.resolve(null);
+    }
+
+    private async fetchContract(url: string): Promise<{ contract: SquareV5Contract; fingerprint: string } | null> {
         let res: Response;
         try {
             res = await fetch(url);
         } catch {
             // No answer proves nothing: the next entry asks again.
             this.v5Answer = undefined;
+            this.v5AtlasAnswer = undefined;
             return null;
         }
         if (!res.ok) return null;
+        let text: string;
         let body: unknown;
         try {
-            body = await res.json();
+            text = await res.text();
+            body = JSON.parse(text);
         } catch {
             console.warn(`[SquareV5] ${SQUARE_V5_CONTRACT} is not JSON`);
             return null;
         }
         const { contract, problems } = parseSquareV5Contract(body);
         if (problems.length) console.warn(`[SquareV5] ${SQUARE_V5_CONTRACT}: ${problems.join('; ')}`);
-        return contract;
+        return contract ? { contract, fingerprint: contractFingerprint(text) } : null;
+    }
+
+    /** The atlas index's body, or null when there is none (a 404 is the ordinary answer for a local export). */
+    private async fetchAtlasIndex(url: string): Promise<unknown> {
+        try {
+            const res = await fetch(url);
+            return res.ok ? await res.json() : null;
+        } catch {
+            return null;
+        }
     }
 
     /**
@@ -140,8 +172,17 @@ export class SquarePaintingService {
         if (choice === null) this.storedV5Base = readBaseParam(locationSearch(), SQUARE_V5_BASE_PARAM, SQUARE_V5_BASE_KEY);
         else if (base !== undefined) this.storedV5Base = base.replace(/\/+$/, '') || null;
         this.v5Answer = undefined;
+        this.v5AtlasAnswer = undefined;
         this._availability.set('unknown');
     }
+}
+
+/** The atlas, when the contract arrived and the index was cut from it. */
+function readAtlas(answer: { fingerprint: string } | null, body: unknown): SquareV5Atlas | null {
+    if (!answer || body === null) return null;
+    const { atlas, problem } = parseSquareV5Atlas(body, answer.fingerprint);
+    if (problem) console.warn(`[SquareV5] ${SQUARE_V5_ATLAS_INDEX}: ${problem}; loading each sheet on its own`);
+    return atlas;
 }
 
 function forgetRetiredPreview(): void {

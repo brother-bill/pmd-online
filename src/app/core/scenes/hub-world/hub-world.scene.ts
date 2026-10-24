@@ -105,11 +105,12 @@ import { ambientPropDepth } from './hub-ambient-props';
 import { SquarePaintingService } from '../../services/square-painting/square-painting.service';
 import { SQUARE_V4_CACHE_KEY, v4TiledMap } from './square-v4-layout';
 import { SQUARE_V5_CACHE_KEY, v5ObjectDepth, v5PlantDepth } from './square-v5-layout';
+import { squareV5AtlasKey } from './square-v5-atlas';
 import { SquareV5Night } from './square-v5-night';
 import { interactableKey } from '../district/district-interactables';
 import type { SquareV5NightReport } from './square-v5-night';
 import { PlantSwayLayer } from '../../../shared/lib/ambient/plant-sway-layer';
-import type { PlantSwayReport } from '../../../shared/lib/ambient/plant-sway-layer';
+import type { PlantSwayReport, SheetSource } from '../../../shared/lib/ambient/plant-sway-layer';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
 import type { Rgb } from '../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
@@ -387,6 +388,7 @@ export class HubWorldScene extends DistrictScene {
             wanted: this.squarePainting.wanted(),
             v5: {
                 contract: () => this.squarePainting.v5Contract(),
+                atlas: () => this.squarePainting.v5Atlas(),
                 url: path => this.squarePainting.v5Url(path),
             },
             load: async candidate => {
@@ -425,22 +427,59 @@ export class HubWorldScene extends DistrictScene {
         });
     }
 
-    /** v5's object sheets, through the loader; one that fails is one fewer object. */
+    /**
+     * v5's sprites, through the loader: its atlas (every object, window and
+     * plant in one png, `square-v5-atlas.ts`) when it has one, and on their
+     * own the object sheets it lacks. If the atlas does not arrive, the
+     * objects are fetched one by one instead (the windows and plants fetch
+     * theirs when they mount). An object whose sheet fails is one fewer object.
+     */
     private async loadV5Objects(layout: SquareLayout): Promise<void> {
         const v5 = layout.v5;
         if (!v5) return;
+        const atlas = v5.atlas;
+        const atlasKey = atlas ? squareV5AtlasKey(atlas) : null;
+        const wantsAtlas = !!atlas && !!atlasKey && !this.textures.exists(atlasKey);
+        const ok = await this.loadV5Round(() => {
+            if (wantsAtlas) this.load.atlas(atlasKey, v5.url(atlas.image), { frames: atlas.frames, meta: {} });
+            for (const object of v5.contract.objects) {
+                if (atlas?.frames[object.sheet]) continue;
+                this.loadV5ObjectSheet(object.id, v5.url(object.sheet));
+            }
+        });
+        if (!ok || !atlas || (atlasKey && this.textures.exists(atlasKey))) return;
+        console.warn('[square v5] the atlas did not load; fetching the objects one by one');
+        await this.loadV5Round(() => {
+            for (const object of v5.contract.objects) this.loadV5ObjectSheet(object.id, v5.url(object.sheet));
+        });
+    }
+
+    private loadV5ObjectSheet(id: string, url: string): void {
+        const key = `${SQUARE_V5_CACHE_KEY}:object:${id}`;
+        if (!this.textures.exists(key)) this.load.image(key, url);
+    }
+
+    /** One loader visit for what `queue` asks; false when the visit was cancelled (the scene left). */
+    private async loadV5Round(queue: () => void): Promise<boolean> {
         const visit = new SceneLoadVisit(this);
         try {
-            for (const object of v5.contract.objects) {
-                const key = `${SQUARE_V5_CACHE_KEY}:object:${object.id}`;
-                if (!this.textures.exists(key)) this.load.image(key, v5.url(object.sheet));
-            }
+            queue();
             if (this.load.list.size > 0) await visit.start();
+            return true;
         } catch (error) {
             if (!(error instanceof SceneLoadCancelled)) throw error;
+            return false;
         } finally {
             visit.close();
         }
+    }
+
+    /** Where a v5 sheet's pixels are: its frame of the square's atlas, when that loaded; else null. */
+    private v5Sheet(sheet: string): SheetSource | null {
+        const atlas = this.layout.v5?.atlas;
+        if (!atlas?.frames[sheet]) return null;
+        const key = squareV5AtlasKey(atlas);
+        return this.textures.exists(key) && this.textures.get(key).has(sheet) ? { key, frame: sheet } : null;
     }
 
     private adoptLayout(layout: SquareLayout): void {
@@ -1439,10 +1478,11 @@ export class HubWorldScene extends DistrictScene {
         const v5 = this.layout.v5;
         if (!v5) return;
         for (const object of v5.contract.objects) {
-            const key = `${SQUARE_V5_CACHE_KEY}:object:${object.id}`;
-            if (!this.textures.exists(key)) continue;
+            const own = `${SQUARE_V5_CACHE_KEY}:object:${object.id}`;
+            const from = this.v5Sheet(object.sheet) ?? (this.textures.exists(own) ? { key: own } : null);
+            if (!from) continue;
             const image = this.add
-                .image(Math.round(object.x), Math.round(object.y), key)
+                .image(Math.round(object.x), Math.round(object.y), from.key, from.frame)
                 .setOrigin(0, 0)
                 .setDepth(v5ObjectDepth(object))
                 .setName(`object:${object.id}`);
@@ -1461,6 +1501,7 @@ export class HubWorldScene extends DistrictScene {
         const night = await SquareV5Night.mount(this, {
             contract: v5.contract,
             url: path => v5.url(path),
+            source: sheet => this.v5Sheet(sheet),
             keyPrefix: SQUARE_V5_CACHE_KEY,
             objectSizes: sizes,
             lampLevels: () => this.lampLights?.levels() ?? [],
@@ -1476,6 +1517,7 @@ export class HubWorldScene extends DistrictScene {
         const plants = await PlantSwayLayer.mount(this, {
             plants: v5.contract.plants,
             url: path => v5.url(path),
+            source: sheet => this.v5Sheet(sheet),
             keyPrefix: SQUARE_V5_CACHE_KEY,
             // By the plant's base, as everything with feet sorts.
             depthFor: plant => v5PlantDepth(plant),
@@ -1492,12 +1534,29 @@ export class HubWorldScene extends DistrictScene {
         this.plants = plants ?? undefined;
     }
 
+    /** The distinct texture keys v5's sprites draw from, by kind (`squareV5Report`). */
+    private v5TextureReport(): { objects: string[]; windows: string[]; plants: string[] } {
+        const keys = { objects: new Set<string>(), windows: new Set<string>(), plants: new Set<string>() };
+        for (const child of this.children.list) {
+            const texture = (child as Partial<Phaser.GameObjects.Image>).texture?.key;
+            if (!texture) continue;
+            if (child.name.startsWith('object:')) keys.objects.add(texture);
+            else if (child.name.startsWith('window:')) keys.windows.add(texture);
+            else if (child.name.startsWith('plant:')) keys.plants.add(texture);
+        }
+        return { objects: [...keys.objects].sort(), windows: [...keys.windows].sort(), plants: [...keys.plants].sort() };
+    }
+
     /** `__pmdTestApi.squareV5`: what v5 stood up this visit; null on any other square. */
     squareV5Report(): {
         layout: string;
         objects: { id: string; x: number; y: number; width: number; height: number; depth: number }[];
         night: SquareV5NightReport | null;
         plants: PlantSwayReport | null;
+        /** The atlas png this visit drew from, or null when every sheet loaded on its own. */
+        atlas: string | null;
+        /** Which textures the objects, windows and plants draw from: with the atlas, the atlas and the plants' one bake. */
+        textures: { objects: string[]; windows: string[]; plants: string[] };
         townsfolk: { id: string; x: number; y: number; depth: number; shiny: boolean }[];
         stations: { key: string; depth: number | null }[];
         leader: { x: number; y: number; depth: number; light: Rgb | null } | null;
@@ -1515,6 +1574,8 @@ export class HubWorldScene extends DistrictScene {
             })),
             night: this.v5Night?.report() ?? null,
             plants: this.plants?.report() ?? null,
+            atlas: v5.atlas && this.textures.exists(squareV5AtlasKey(v5.atlas)) ? v5.atlas.image : null,
+            textures: this.v5TextureReport(),
             townsfolk,
             stations: this.stations.map(station => {
                 const npc = this.stationNpcs.get(station.key);

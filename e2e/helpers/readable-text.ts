@@ -41,12 +41,15 @@ async function readSizes(page: Page): Promise<WorldTextSizeReport | null> {
     )) as WorldTextSizeReport | null;
 }
 
+/** How a caller reads the scene's labels: `readSizes`, or one that makes a short-lived label first. */
+export type WorldTextReader = () => Promise<WorldTextSizeReport | null>;
+
 export async function expectReadableWorldText(
     page: Page,
     where: string,
     atLeast = 1,
+    read: WorldTextReader = () => readSizes(page),
 ): Promise<WorldTextSizeReport> {
-    const read = () => readSizes(page);
     // A district builds its prompt at the END of its create (after the
     // walker has control), so wait for the labels rather than read the
     // first frame. This is also what makes a walk out of the map safe to
@@ -119,10 +122,15 @@ export async function expectReadableAtZoom(
     where: string,
     zoom: number,
     opts: {
-        /** Runs once the camera is at `zoom`: makes a label to measure where none stands (a dungeon floor). */
-        afterZoom?: () => Promise<void>;
+        /**
+         * Reads the labels where none stands on its own (a dungeon floor):
+         * `readWithLeaderDamageNumber`, which makes its label and measures
+         * it in one call, as that label lives only a second.
+         */
+        read?: WorldTextReader;
     } = {},
 ): Promise<void> {
+    const read = opts.read ?? (() => readSizes(page));
     const cameraZoom = () => page.evaluate(() => (window as unknown as CameraApi).__pmdTestApi.cameraZoom());
     const before = await cameraZoom();
     expect(before, `${where}: no camera`).not.toBeNull();
@@ -131,11 +139,10 @@ export async function expectReadableAtZoom(
         // A scene that pins its zoom (a dungeon without Farsight Specs) would
         // put it straight back; that is a setup fault, not a text one.
         await expect.poll(cameraZoom, { message: `${where}: the camera would not stay at zoom ${zoom}` }).toBe(zoom);
-        await opts.afterZoom?.();
         await expect
             .poll(
                 async () => {
-                    const report = await readSizes(page);
+                    const report = await read();
                     if (!report || report.zoom !== zoom) return -Infinity;
                     const sizes = report.texts.filter(t => t.readable).map(t => t.cssPx ?? -Infinity);
                     return sizes.length ? Math.min(...sizes) - report.minCssPx : -Infinity;
@@ -143,7 +150,7 @@ export async function expectReadableAtZoom(
                 { message: `${where}: a readable label stayed under the floor at zoom ${zoom}`, timeout: 15_000 },
             )
             .toBeGreaterThanOrEqual(-SLACK_CSS_PX);
-        await expectReadableWorldText(page, `${where} at zoom ${zoom}`);
+        await expectReadableWorldText(page, `${where} at zoom ${zoom}`, 1, read);
     } finally {
         await page.evaluate(z => (window as unknown as CameraApi).__pmdTestApi.tuneCamera({ zoom: z }), before!);
     }
@@ -154,7 +161,7 @@ export async function expectReadableAtZoom(
  * given Farsight Specs (the held item that unlocks the dungeon's wheel and
  * pinch, doc 06 §3.8) BEFORE the floor is entered, and once the camera is
  * out a real damage number is drawn over the leader to measure
- * (`popLeaderDamageNumber`: the scene's own `showDamageNumber`, no HP moved).
+ * (`readWithLeaderDamageNumber`: the scene's own `showDamageNumber`, no HP moved).
  */
 export async function holdFarsightSpecs(page: Page): Promise<void> {
     await page.evaluate(async () => {
@@ -170,9 +177,27 @@ export async function holdFarsightSpecs(page: Page): Promise<void> {
     });
 }
 
-export async function popLeaderDamageNumber(page: Page): Promise<void> {
-    const popped = await page.evaluate(() =>
-        (window as unknown as { __pmdTestApi: { popLeaderDamageNumber(damage: number): boolean } }).__pmdTestApi.popLeaderDamageNumber(12),
-    );
-    expect(popped, 'no dungeon floor to draw a damage number on').toBe(true);
+/**
+ * A dungeon floor's labels with a fresh damage number over the leader, drawn
+ * and measured in ONE page call. The number lives a second (its rise tween,
+ * then it is destroyed), so popping it in one call and measuring in the next
+ * raced it: on the CI runner (run 40047409163) the pop took 456 ms and the
+ * first read 1 s, by when the label was gone and every read came back empty.
+ * Here the probe module is loaded first, the number popped, two animation
+ * frames let it follow the camera's zoom (it does so before each frame is
+ * drawn), and the read follows in the same call: a few frames, not
+ * round trips. Null off a floor.
+ */
+export function readWithLeaderDamageNumber(page: Page): WorldTextReader {
+    return () =>
+        page.evaluate(async () => {
+            const api = (window as unknown as {
+                __pmdTestApi: { popLeaderDamageNumber(damage: number): boolean; worldTextSizes(): Promise<unknown> };
+            }).__pmdTestApi;
+            // Loads the probe's chunk, so the measurement below waits on nothing.
+            await api.worldTextSizes();
+            if (!api.popLeaderDamageNumber(12)) return null;
+            await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            return api.worldTextSizes();
+        }) as Promise<WorldTextSizeReport | null>;
 }

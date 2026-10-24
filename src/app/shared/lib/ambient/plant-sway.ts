@@ -149,3 +149,42 @@ export function bakeShearFrames(
     }
     return { frameWidth, height: h, frames, pixels: out };
 }
+
+/** One baked sheet's place on a shared canvas (`packShearSheets`). */
+export interface ShearCell {
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
+ * Where each plant's baked sheet sits on ONE shared canvas: shelves `width`
+ * px wide, tallest first, each sheet `pad` px clear of its neighbours (its
+ * top and bottom rows are repeated into that pad when drawn, the way a lone
+ * texture clamps at its edge). `w` is a whole baked sheet's width (every
+ * frame). A sheet wider than `width` widens the canvas.
+ */
+export function packShearSheets(
+    sheets: readonly { readonly id: string; readonly w: number; readonly h: number }[],
+    width: number,
+    pad = 1,
+): { readonly cells: ReadonlyMap<string, ShearCell>; readonly width: number; readonly height: number } {
+    const canvasWidth = Math.max(width, ...sheets.map(sheet => sheet.w + 2 * pad));
+    const order = [...sheets].sort((a, b) => b.h - a.h || b.w - a.w || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const cells = new Map<string, ShearCell>();
+    let x = 0;
+    let y = 0;
+    let rowH = 0;
+    for (const sheet of order) {
+        const cellW = sheet.w + 2 * pad;
+        const cellH = sheet.h + 2 * pad;
+        if (x + cellW > canvasWidth) {
+            y += rowH;
+            x = 0;
+            rowH = 0;
+        }
+        cells.set(sheet.id, { x: x + pad, y: y + pad });
+        x += cellW;
+        rowH = Math.max(rowH, cellH);
+    }
+    return { cells, width: canvasWidth, height: Math.max(1, y + rowH) };
+}

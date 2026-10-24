@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
-import { bakeShearFrames, gustAt, plantMotion, plantShift, rustleShift, shearFrameIndex, shearOffset } from './plant-sway';
+import { bakeShearFrames, gustAt, packShearSheets, plantMotion, plantShift, rustleShift, shearFrameIndex, shearOffset } from './plant-sway';
 
 /**
  * Plants that each move their own way (square v5, owner 2026-10-23: "each
@@ -132,5 +132,41 @@ describe('plantShift', () => {
         const peak = Math.max(...Array.from({ length: 50 }, (_, i) => Math.abs(rustleShift((i / 50) * tuning.rustle.ms))));
         expect(peak).toBeGreaterThan(1);
         expect(Math.abs(rustleShift(tuning.rustle.ms * 0.95))).toBeLessThan(peak / 2);
+    });
+});
+
+describe('packShearSheets', () => {
+    it('places every baked sheet on one canvas, none overlapping, each a pad clear of the next and of the edge', () => {
+        const sheets = [
+            { id: 'a', w: 300, h: 40 }, { id: 'b', w: 500, h: 12 }, { id: 'c', w: 700, h: 30 },
+            { id: 'd', w: 120, h: 40 }, { id: 'e', w: 1000, h: 5 }, { id: 'f', w: 64, h: 64 },
+        ];
+        const { cells, width, height } = packShearSheets(sheets, 1024, 1);
+        expect(width).toBe(1024);
+        const rects = sheets.map(sheet => ({ ...sheet, ...cells.get(sheet.id)! }));
+        for (const r of rects) {
+            expect(r.x).toBeGreaterThanOrEqual(1);
+            expect(r.y).toBeGreaterThanOrEqual(1);
+            expect(r.x + r.w + 1).toBeLessThanOrEqual(width);
+            expect(r.y + r.h + 1).toBeLessThanOrEqual(height);
+            for (const o of rects) {
+                if (o === r) continue;
+                const apart = r.x + r.w + 1 <= o.x - 1 || o.x + o.w + 1 <= r.x - 1 || r.y + r.h + 1 <= o.y - 1 || o.y + o.h + 1 <= r.y - 1;
+                expect(apart, `${r.id} and ${o.id}`).toBe(true);
+            }
+        }
+    });
+
+    it('a sheet wider than the canvas widens it rather than spilling off', () => {
+        const { cells, width } = packShearSheets([{ id: 'wide', w: 1500, h: 3 }], 1024, 1);
+        expect(width).toBe(1502);
+        expect(cells.get('wide')).toEqual({ x: 1, y: 1 });
+    });
+
+    it('is the same layout for the same sheets in any order', () => {
+        const sheets = [{ id: 'a', w: 30, h: 4 }, { id: 'b', w: 30, h: 4 }, { id: 'c', w: 50, h: 9 }];
+        const one = packShearSheets(sheets, 64);
+        const two = packShearSheets([...sheets].reverse(), 64);
+        expect([...two.cells.entries()].sort()).toEqual([...one.cells.entries()].sort());
     });
 });
