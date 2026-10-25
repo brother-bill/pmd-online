@@ -25,7 +25,7 @@
  * Loop safety (the title is a seamless loop of exactly 1859 frames): every
  * periodic thing here — lamp flames, window breath, plant sway and the gust,
  * the water frames, the sleeper's Z's — is snapped to a whole number of
- * cycles per loop (`q`), and the lamps' rare dips are placed inside it.
+ * cycles per loop (`q`, `LAMP_FLICKER`).
  */
 
 import { DIR, clamp, el, image, lerp } from '../../engine.js';
@@ -47,6 +47,10 @@ export const REST_CAM = { tx: Math.round(W / 2 - CAM.cx * K), ty: Math.round(H /
 const VIEW = { x0: -REST_CAM.tx / K, y0: -REST_CAM.ty / K, x1: (W - REST_CAM.tx) / K, y1: (H - REST_CAM.ty) / K };
 
 const PAPER_INK = '#2A1A33';
+/** The title loop's length (s, 1859 frames at 60 fps): the flicker's period when no loop is given. */
+const FLICKER_LOOP = 1859 / 60;
+/** A lamp fully lit. */
+const LIT = { level: 1, radius: 1 };
 
 // ---------------------------------------------------------------- the game's numbers (balance.config.ts, 2026-10-23)
 
@@ -56,10 +60,45 @@ export const ACTOR_TINT = 0xb0bec9;
 export const VIOLET_MULTIPLY = [0.82, 0.72, 0.94];
 /** `lightMap` (its `bands` / `falloffPower` are not used: the film's falloff is smooth, `lightFalloff` below). */
 const LIGHT_MAP = { lampStrength: 0.92, windowStrength: 0.7, levelStep: 1 / 48 };
-/** `lampLights` (the lit flame; the title's night is already dark, so its lamps never sputter — the intro's do, town-v5/intro.js). */
-const LAMP = { flickerAmount: 0.05, flickerHz: { low: 1.3, high: 2.9 }, dipWindow: 7, dipChance: 0.35, dipDepth: 0.35, dipMs: 160, colour: 0xffd27f, head: { radius: 10, alpha: 0.7 } };
-/** `windowLights`: lit, and only the faintest slow breath. */
-const WINDOW = { flickerAmount: 0.015, flickerHz: { low: 0.12, high: 0.35 } };
+/** The lantern's flame colour and its own glow (`lampLights`). */
+const LAMP = { colour: 0xffd27f, head: { radius: 10, alpha: 0.7 } };
+
+/**
+ * THE FILM'S LAMP FLICKER, in one place (owner 2026-10-24: the old flicker,
+ * two 1.3–2.9 Hz wavers and random 35% dips, read as jumpy). Now a slow,
+ * smooth, low-amplitude noise: a sum of `harmonics` sines, each a whole
+ * number of cycles per title loop (so the loop stays seamless), each lamp
+ * with its own cycle counts and phases. The same noise moves the light's
+ * intensity by ±`intensity` and its radius by ±`radius` (the pool breathes),
+ * the radius lagging by `radiusLag` of a cycle so the two do not move as
+ * one. The intro (town-v5/intro.js) uses the same numbers: one flicker.
+ *
+ * Per harmonic, `cycles` is the [low, high] range of whole cycles per loop
+ * (30.983 s), so 5–9 cycles ≈ 0.16–0.29 Hz, 11–17 ≈ 0.36–0.55 Hz and
+ * 23–31 ≈ 0.74–1.0 Hz; `weight` is its share (the weights sum to 1, so the
+ * noise stays within ±1).
+ */
+export const LAMP_FLICKER = {
+    intensity: 0.035,
+    radius: 0.03,
+    radiusLag: 0.15,
+    harmonics: [
+        { cycles: [5, 9], weight: 0.55 },
+        { cycles: [11, 17], weight: 0.3 },
+        { cycles: [23, 31], weight: 0.15 },
+    ],
+};
+
+/**
+ * A lamp lighting (the intro's; the title's are lit throughout): a soft
+ * ease-in of intensity and radius over `seconds` (each lamp's own, jittered
+ * by ±`jitter`), with one small warm-up flutter, a dip of `flutter.depth` at
+ * `flutter.at` of the way in, `flutter.width` wide. The pool grows from
+ * `radiusFrom` of its size as it comes up.
+ */
+export const LAMP_IGNITION = { seconds: 0.45, jitter: 0.25, radiusFrom: 0.6, flutter: { at: 0.5, depth: 0.12, width: 0.22 } };
+/** `windowLights`: lit, and only the faintest slow breath; in the intro they come up over `igniteSeconds`. */
+const WINDOW = { flickerAmount: 0.015, flickerHz: { low: 0.12, high: 0.35 }, igniteSeconds: 0.4 };
 /** `plantSway`. */
 const SWAY = {
     flower: { period: [1.7, 3.1], amp: [0.6, 1.4] },
@@ -152,6 +191,49 @@ function lightFootprint(radius, colour, strength) {
     const cover = new Float32Array(size * size);
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) cover[y * size + x] = Math.min(1, lightFalloff(Math.hypot(x + 0.5 - r, y + 0.5 - r), r) * strength);
     return { r, size, cover, rgb: rgbOf(colour).map(c => c / 255) };
+}
+
+/** A smoothstep, 0..1. */
+const smooth01 = x => {
+    const u = clamp(x);
+    return u * u * (3 - 2 * u);
+};
+
+/**
+ * A lamp's flicker noise at loop time t, −1..1: `LAMP_FLICKER`'s harmonics,
+ * each a whole number of cycles per loop `L`, with this lamp's own cycle
+ * counts and phases (`noise`, from `flickerVoice`).
+ */
+export function flickerNoise(noise, t, L, lag = 0) {
+    let v = 0;
+    for (const h of noise) v += h.weight * Math.sin(2 * Math.PI * (h.cycles * (t / L) - lag) + h.phase);
+    return v;
+}
+
+/** One lamp's draw of `LAMP_FLICKER`'s harmonics: its cycle counts and phases. */
+export function flickerVoice(seed) {
+    const r = mulberry32((seed ^ 0x27d4eb2d) >>> 0);
+    return LAMP_FLICKER.harmonics.map(h => ({
+        weight: h.weight,
+        cycles: h.cycles[0] + Math.floor(r() * (h.cycles[1] - h.cycles[0] + 1)),
+        phase: r() * Math.PI * 2,
+    }));
+}
+
+/**
+ * A lamp's ignition `sec` seconds after it lights (`LAMP_IGNITION`):
+ * `{ level, radius }`, both 0..1 multipliers; `dur` is the lamp's own time.
+ */
+export function lampIgnition(sec, dur = LAMP_IGNITION.seconds) {
+    if (!(sec > 0)) return { level: 0, radius: LAMP_IGNITION.radiusFrom };
+    if (sec >= dur) return { level: 1, radius: 1 };
+    const u = sec / dur;
+    // ease-in-out of the light, and one soft dip while it warms
+    const rise = smooth01(u) ** 1.25;
+    const { at, depth, width } = LAMP_IGNITION.flutter;
+    const d = Math.abs(u - at) / (width / 2);
+    const dip = d >= 1 ? 0 : depth * (0.5 + 0.5 * Math.cos(Math.PI * d));
+    return { level: rise * (1 - dip), radius: lerp(LAMP_IGNITION.radiusFrom, 1, smooth01(u)) };
 }
 
 /**
@@ -345,15 +427,13 @@ export class TownV5 {
         const glow = lampGlow(LAMP.head.radius);
         this.lamps = C.lamps.map(l => {
             const seed = hashString(`lamp:${l.id}`);
-            const r = mulberry32(seed ^ 0x27d4eb2d);
-            const { low, high } = LAMP.flickerHz;
             const c = document.createElement('canvas');
             c.width = glow.width;
             c.height = glow.height;
             c.getContext('2d').drawImage(glow, 0, 0);
             c.style.mixBlendMode = 'plus-lighter';
             place(c, world, Math.round(l.light[0]) - LAMP.head.radius, Math.round(l.light[1]) - LAMP.head.radius, Z_LAMP_GLOW);
-            return { def: l, el: c, seed, slow: low + (high - low) * 0.25 * r(), fast: high - (high - low) * 0.25 * r(), phase: r() * Math.PI * 2, level: 1 };
+            return { def: l, el: c, seed, noise: flickerVoice(seed), level: 1, radius: 1 };
         });
 
         // the light map: native map px, MULTIPLY over the world. Composed in
@@ -380,7 +460,15 @@ export class TownV5 {
             return prints.get(key);
         };
         this.lights = [
-            ...C.lamps.map((l, i) => ({ x: l.light[0], y: l.light[1], print: printFor(l.radius, hexNum(l.color), LIGHT_MAP.lampStrength), level: () => this.lamps[i].level })),
+            ...C.lamps.map((l, i) => ({
+                x: l.light[0],
+                y: l.light[1],
+                print: printFor(l.radius, hexNum(l.color), LIGHT_MAP.lampStrength),
+                radius: l.radius,
+                strength: LIGHT_MAP.lampStrength,
+                scale: () => this.lamps[i].radius,
+                level: () => this.lamps[i].level,
+            })),
             ...C.windows.map((w, i) => ({ x: w.light[0], y: w.light[1], print: printFor(w.radius, hexNum(w.color), LIGHT_MAP.windowStrength), level: () => this.windows[i].level })),
         ];
 
@@ -497,21 +585,16 @@ export class TownV5 {
             }
         }
 
-        // ---- lamps: the lit flame (two wavers, the odd dip placed inside the loop)
-        const dipW = q(LAMP.dipWindow);
+        // ---- lamps: the lit flame breathing (LAMP_FLICKER), times how far each is lit
+        const FL = L ?? FLICKER_LOOP;
         for (const [i, l] of this.lamps.entries()) {
-            const wave = 0.6 * Math.sin(2 * Math.PI * hz(l.slow) * t + l.phase) + 0.4 * Math.sin(2 * Math.PI * hz(l.fast) * t + l.phase * 1.7);
-            const nWin = Math.max(1, Math.round((L ?? dipW) / dipW));
-            const win = Math.floor(t / dipW);
-            const r = mulberry32((l.seed ^ Math.imul((((win % nWin) + nWin) % nWin) + 1, 0x9e3779b1)) >>> 0);
-            let dip = 0;
-            if (r() < LAMP.dipChance) {
-                const start = win * dipW + r() * (dipW - LAMP.dipMs / 1000);
-                const u = (t - start) / (LAMP.dipMs / 1000);
-                if (u >= 0 && u < 1) dip = 1 - Math.abs(u * 2 - 1);
-            }
-            l.level = (1 + LAMP.flickerAmount * wave) * (1 - LAMP.dipDepth * dip) * this.lampOn(i);
+            const on = this.lampOn(i);
+            const n = flickerNoise(l.noise, t, FL);
+            const nr = flickerNoise(l.noise, t, FL, LAMP_FLICKER.radiusLag);
+            l.level = (1 + LAMP_FLICKER.intensity * n) * on.level;
+            l.radius = (1 + LAMP_FLICKER.radius * nr) * on.radius;
             l.el.style.opacity = String(Math.min(1, LAMP.head.alpha * l.level));
+            l.el.style.transform = `scale(${l.radius.toFixed(4)})`;
         }
         // ---- windows: lit, breathing faintly
         for (const [i, w] of this.windows.entries()) {
@@ -555,9 +638,13 @@ export class TownV5 {
         this.finish(lt, T);
     }
 
-    /** How far lamp `i` / window `i` is lit, 0..1: the title's night has every light on (the intro's evening lights them). */
+    /**
+     * How far lamp `i` is lit, `{ level, radius }` multipliers (`lampIgnition`);
+     * window `i`, 0..1. The title's night has every light on; the intro's
+     * evening lights them.
+     */
     lampOn() {
-        return 1;
+        return LIT;
     }
 
     windowOn() {
@@ -588,6 +675,10 @@ export class TownV5 {
         for (const li of this.lights) {
             const lv = Math.min(1, Math.round(li.level() / LIGHT_MAP.levelStep) * LIGHT_MAP.levelStep);
             if (!(lv > 0)) continue;
+            if (li.scale) {
+                this.laySized(F, li, lv, li.radius * li.scale(), mw, mh);
+                continue;
+            }
             const { r, size, cover, rgb } = li.print;
             const x0 = Math.round(li.x) - r;
             const y0 = Math.round(li.y) - r;
@@ -607,6 +698,7 @@ export class TownV5 {
             }
         }
         const D = this.lmImage.data;
+        // (8 bits through the static dither)
         const dz = this.lmDither;
         for (let i = 0, j = 0, k = 0; k < dz.length; i += 3, j += 4, k++) {
             const d = dz[k];
@@ -616,6 +708,28 @@ export class TownV5 {
             D[j + 3] = 255;
         }
         this.lctx.putImageData(this.lmImage, 0, 0);
+    }
+
+    /** One light laid over the float map at radius `rr` (map px, fractional: the pool breathes), centred on the light. */
+    laySized(F, li, lv, rr, mw, mh) {
+        const rgb = li.print.rgb;
+        const cx = Math.round(li.x);
+        const cy = Math.round(li.y);
+        const n = Math.ceil(rr);
+        for (let y = -n; y < n; y++) {
+            const my = cy + y;
+            if (my < 0 || my >= mh) continue;
+            for (let x = -n; x < n; x++) {
+                const mx = cx + x;
+                if (mx < 0 || mx >= mw) continue;
+                const a = Math.min(1, lightFalloff(Math.hypot(x + 0.5, y + 0.5), rr) * li.strength) * lv;
+                if (!(a > 0)) continue;
+                const o = (my * mw + mx) * 3;
+                F[o] = F[o] * (1 - a) + rgb[0] * a;
+                F[o + 1] = F[o + 1] * (1 - a) + rgb[1] * a;
+                F[o + 2] = F[o + 2] * (1 - a) + rgb[2] * a;
+            }
+        }
     }
 
     drawPelipper(T) {

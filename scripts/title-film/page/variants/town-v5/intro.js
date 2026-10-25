@@ -6,19 +6,22 @@
  * with every shot of the town re-shot on v5, the way the title loop
  * (`v-town-v5-title`) draws it: the contract's objects y-sorted, the
  * plants, the water, the sleeper, and the game's light map as the light.
- * The town is never in daylight: it opens at dusk, and the evening runs on
- * the game's own lighting clock (balance.config.ts `lighting.keyframes`)
- * to the title's night.
+ * One day goes by, forward only (owner 2026-10-24), graded through the
+ * game's lighting tints (balance.config.ts `lighting.keyframes`): clear day
+ * at the open, golden evening when the town comes back on the build, dusk
+ * as the lamps light, and the title's night, bit for bit, by 16.3 (`DAY`).
  *
- *   0.00– 3.40  dusk over the west of the square: Pelipper flies the day's
+ *   0.00– 3.40  clear day over the west of the square: Pelipper flies the day's
  *               letter in over the bridge, Chikorita and Totodile walk in
  *               over it (the camera drifts east with them)
  *   3.30–12.01  the inserts cover the town (town-final.js); the evening goes
  *               on underneath, the letter is pinned, the two reach the board
  *  12.01–12.51  the board shrinks back into v5's own Job Board (east, by the gate)
- *  12.55–14.30  the camera pans west to the title's resting frame while the
- *               lamps light one by one on the build (12.94 →), each with the
- *               game's own sputter, spreading out from the plaza
+ *  12.55–14.30  golden evening turning to dusk; the camera pans west to the
+ *               title's resting frame while the lamps light one by one on
+ *               the build (12.94 →), each a soft ease-in with one small
+ *               warm-up flutter (core.js `LAMP_IGNITION`), spreading out
+ *               from the plaza
  *  14.39        the wordmark; the lamp-dot on the chord (15.84); then the
  *               windows, building by building; full night by 16.3
  *  17.25–19.00  white
@@ -39,7 +42,7 @@
 
 import { DIR, clamp, ease, el, lerp, spring, turnDir, walkTime } from '../../engine.js';
 import { W, H } from '../../kit.js';
-import { REST_CAM, TownV5, K, ACTOR_TINT, VIOLET_MULTIPLY, crispOf, hashString, mulberry32, nightAmbient, zRow } from './core.js';
+import { REST_CAM, TownV5, K, ACTOR_TINT, LAMP_IGNITION, VIOLET_MULTIPLY, crispOf, hashString, lampIgnition, mulberry32, nightAmbient, zRow } from './core.js';
 import { makeCrowd } from '../town-r3/crowd.js';
 import * as V5_CAST from './crowd-data.js';
 
@@ -49,69 +52,133 @@ const FILM_END = 19;
 const B = { build: [12.94, 13.42, 13.91, 14.39, 14.87, 15.36], chord: 15.84 };
 const HALF_BEAT = 0.4875 / 2;
 
-// ---------------------------------------------------------------- the evening (balance.config.ts `lighting`, 2026-10-24)
+// ---------------------------------------------------------------- one day (owner 2026-10-24)
 
-const KEYFRAMES = [
-    { minute: 300, tint: 0x8588b8, dusk: 1 },
-    { minute: 420, tint: 0xd4e8ff, dusk: 0 },
-    { minute: 600, tint: 0xffffff, dusk: 0 },
-    { minute: 960, tint: 0xffdbab, dusk: 0 },
-    { minute: 1140, tint: 0xc7a7d9, dusk: 1 },
-    { minute: 1260, tint: 0x8588b8, dusk: 1 },
-];
-const EASE_POWER = 2;
-const NIGHT_MINUTE = 1260;
+/** balance.config.ts `lighting.keyframes`' tints (2026-10-24) the day is graded through. */
+const GOLDEN_TINT = 0xffdbab; // minute 960, the evening's gold (no dusk grade)
+const DUSK_TINT = 0xc7a7d9; // minute 1140, dusk (full dusk grade)
 
-/**
- * The town's hour at film time t (civil minutes): dusk at 1050 when the film
- * opens (the rose of the evening, the lamps not yet lit), deep dusk at 1140
- * when the board hands back, night (1260) by 16.3, before the white.
- */
-function minuteAt(t) {
-    if (t <= 12.0) return lerp(1050, 1140, clamp(t / 12.0));
-    return lerp(1140, NIGHT_MINUTE, ease.inOutSine(clamp((t - 12.0) / 4.3)));
-}
-
-/** lighting-clock.ts `lightingEase`. */
-function lightingEase(v) {
-    const x = clamp(v);
-    const a = x ** EASE_POWER;
-    const b = (1 - x) ** EASE_POWER;
-    return a / (a + b);
-}
-
-/** light-map.ts `lightMapAmbient(lightingAtMinute(minute))`, 0..255 per channel. */
-function ambientAt(minute) {
-    if (minute >= NIGHT_MINUTE) return nightAmbient(); // the title's, bit for bit
-    let i = KEYFRAMES.findIndex(f => f.minute > minute) - 1;
-    if (i < 0) i = KEYFRAMES.length - 1;
-    const from = KEYFRAMES[i];
-    const to = KEYFRAMES[(i + 1) % KEYFRAMES.length];
-    const mix = lightingEase((minute - from.minute) / (to.minute - from.minute));
-    const dusk = lerp(from.dusk, to.dusk, mix);
+/** light-map.ts `lightMapAmbient` for a keyframe tint at a dusk weight: tint × (1 + (actor × violet − 1) × dusk), 0..255. */
+function gradeOf(tint, dusk) {
     return [16, 8, 0].map((sh, c) => {
-        const tint = lerp((from.tint >> sh) & 255, (to.tint >> sh) & 255, mix) / 255;
         const actor = ((ACTOR_TINT >> sh) & 255) / 255;
-        const grade = 1 + (actor * VIOLET_MULTIPLY[c] - 1) * dusk;
-        return Math.round(clamp(Math.round(tint * 255) / 255 * grade) * 255);
+        return clamp((((tint >> sh) & 255) / 255) * (1 + (actor * VIOLET_MULTIPLY[c] - 1) * dusk)) * 255;
     });
 }
+const mixRgb = (a, b, f) => a.map((v, i) => lerp(v, b[i], f));
 
-/** lamp-lights.ts `igniteLevel` on `lampLights` / `windowLights`: the sputter, then the ramp. */
-const LAMP_IGNITE = { steps: [[70, 0.85], [90, 0.1], [60, 0.7], [150, 0.2]], jitter: 0.3, ramp: 420 };
-const WINDOW_IGNITE = { steps: [[120, 0.45]], jitter: 0.4, ramp: 320 };
-function igniteLevel(ms, seed, tune) {
-    if (!(ms >= 0)) return 0;
-    const draw = mulberry32((seed ^ 0x5bd1e995) >>> 0);
-    const steps = (draw() < 0.5 ? tune.steps.slice(0, 2) : tune.steps).map(([d, level]) => [d * (1 - tune.jitter + 2 * tune.jitter * draw()), level]);
-    let at = 0;
-    for (const [d, level] of steps) {
-        if (ms < at + d) return level;
-        at += d;
-    }
-    const from = steps[steps.length - 1][1];
-    return ms >= at + tune.ramp ? 1 : from + (1 - from) * ((ms - at) / tune.ramp);
+/**
+ * The town's grade (the light map's ambient, 0..255 a channel) at film time
+ * t, through one day and forward only: each key is darker and later than
+ * the last, and each channel is joined by a monotone cubic, so the light
+ * never steps back and has no kinks. The town is seen 0–3.4 and from 12.0
+ * (the inserts cover the rest), so each return is later in the day.
+ *   0.0   clear day: white, the art as painted
+ *   3.4   still day, the faintest warmth as the inserts take over
+ *  12.0   sunset when the Job Board hands back: a light warm multiply here,
+ *         the hue from the SUNSET grade below (amber highlights, lifted
+ *         reds, cooler shadows, the grass ochre rather than yellow-green)
+ *  12.94  the build: already early dusk (most of the way to the 1140 grade),
+ *         so the first lamps are seen to come on
+ *  14.4   dusk (the game's 1140), the lamps coming on across the square
+ *  16.3   the title's night (nightAmbient), held to the end, bit for bit
+ */
+const WHITE = [255, 255, 255];
+const GOLDEN = gradeOf(GOLDEN_TINT, 0);
+const DUSK = gradeOf(DUSK_TINT, 1);
+const NIGHT_AT = 16.3;
+/** The sunset key's multiply: only a little warmth and light off; SUNSET does the colour. */
+const SUNSET_AMBIENT = [255, 238, 220];
+const DAY = [
+    [0, WHITE],
+    [3.4, mixRgb(WHITE, GOLDEN, 0.15)],
+    [12.0, SUNSET_AMBIENT],
+    [12.94, mixRgb(SUNSET_AMBIENT, DUSK, 0.72)],
+    [14.4, DUSK],
+    [NIGHT_AT, nightAmbient()],
+];
+
+function ambientAt(t) {
+    if (t >= NIGHT_AT) return nightAmbient(); // the title's, bit for bit
+    return [0, 1, 2].map(c => Math.round(clamp(monotone(DAY.map(([x, rgb]) => [x, rgb[c]]), t) / 255) * 255));
 }
+
+/**
+ * THE SUNSET GRADE (owner 2026-10-24: the evening at 12.6 read as plain day,
+ * yellow-green grass). A colour matrix over the whole town (feColorMatrix,
+ * rows R, G, B, A; the last column an offset), blended in from the identity
+ * by `sunsetAt`: green feeds red so the grass turns ochre and the reds lift,
+ * green and blue drop so the highlights go amber, and a negative red /
+ * positive blue offset keeps the darks cool against the warm light. Film
+ * only; the multiply light map (the lamps included) sits under it.
+ */
+const SUNSET = [
+    [1.0, 0.32, 0.0, 0, -0.03],
+    [0.14, 0.64, 0.0, 0, 0.0],
+    [0.0, 0.05, 0.5, 0, 0.06],
+    [0, 0, 0, 1, 0],
+];
+const IDENTITY = [
+    [1, 0, 0, 0, 0],
+    [0, 1, 0, 0, 0],
+    [0, 0, 1, 0, 0],
+    [0, 0, 0, 1, 0],
+];
+/** How much of SUNSET the evening takes at its height (the rest is the art's own colour). */
+const SUNSET_PEAK = 0.85;
+/** How much of SUNSET at film time t: none in the first town shot, all of it at the hand-back to 12.7, gone into dusk by 14.6. */
+function sunsetAt(t) {
+    const s = (a, b) => {
+        const u = clamp((t - a) / (b - a));
+        return u * u * (3 - 2 * u);
+    };
+    return SUNSET_PEAK * s(3.4, 12.0) * (1 - s(12.7, 14.6));
+}
+
+/** How far into the night the town is at film time t, 0 (day) .. 1 (the title's night), by the grade's luma. */
+function nightAt(t) {
+    const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return clamp((255 - luma(ambientAt(t))) / (255 - luma(nightAmbient())));
+}
+
+/** Fritsch–Carlson monotone cubic through `keys` [[x, y]…], held flat past the ends. */
+function monotone(keys, x) {
+    const n = keys.length;
+    if (x <= keys[0][0]) return keys[0][1];
+    if (x >= keys[n - 1][0]) return keys[n - 1][1];
+    const d = [];
+    for (let i = 0; i < n - 1; i++) d.push((keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0]));
+    const m = [d[0]];
+    for (let i = 1; i < n - 1; i++) m.push(d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+    m.push(d[n - 2]);
+    for (let i = 0; i < n - 1; i++) {
+        if (d[i] === 0) {
+            m[i] = m[i + 1] = 0;
+            continue;
+        }
+        const a = m[i] / d[i];
+        const b = m[i + 1] / d[i];
+        const h = Math.hypot(a, b);
+        if (h > 3) {
+            m[i] = (3 * a * d[i]) / h;
+            m[i + 1] = (3 * b * d[i]) / h;
+        }
+    }
+    let i = 0;
+    while (x > keys[i + 1][0]) i++;
+    const [x0, y0] = keys[i];
+    const [x1, y1] = keys[i + 1];
+    const hgt = x1 - x0;
+    const u = (x - x0) / hgt;
+    const h00 = 2 * u ** 3 - 3 * u ** 2 + 1;
+    const h10 = u ** 3 - 2 * u ** 2 + u;
+    const h01 = -2 * u ** 3 + 3 * u ** 2;
+    const h11 = u ** 3 - u ** 2;
+    return h00 * y0 + h10 * hgt * m[i] + h01 * y1 + h11 * hgt * m[i + 1];
+}
+
+/** A window coming up (s): a plain soft ease-in, no flutter. */
+const WINDOW_IGNITE_SECONDS = 0.4;
 
 // ---------------------------------------------------------------- the camera
 
@@ -211,7 +278,11 @@ export class TownV5Intro extends TownV5 {
         const slots = 12; // 12.94 … 15.60, the last half-beat before the chord
         this.lampAt = [];
         order.forEach(({ i }, rank) => (this.lampAt[i] = B.build[0] + Math.min(slots - 1, Math.floor((rank * slots) / order.length)) * HALF_BEAT));
-        this.lampSeed = C.lamps.map(l => hashString(`lamp:${l.id}`));
+        // each lamp's own ignition time, LAMP_IGNITION.seconds ± jitter
+        this.lampDur = C.lamps.map(l => {
+            const r = mulberry32((hashString(`lamp:${l.id}`) ^ 0x5bd1e995) >>> 0);
+            return LAMP_IGNITION.seconds * (1 - LAMP_IGNITION.jitter + 2 * LAMP_IGNITION.jitter * r());
+        });
 
         // the windows after the chord, building by building, nearest the plaza first
         const byBuilding = new Map();
@@ -227,7 +298,28 @@ export class TownV5Intro extends TownV5 {
         const times = [15.84, 16.08, 16.2, 16.32, 16.45, 16.57, 16.69, 16.81];
         this.windowAt = [];
         buildings.forEach((b, k) => b.ix.forEach((i, j) => (this.windowAt[i] = times[Math.min(k, times.length - 1)] + j * 0.06)));
-        this.windowSeed = C.windows.map(w => hashString(`lamp:${w.id}`));
+
+        // the sunset grade: a colour matrix filter over the world (sized to the
+        // map, so the filter's region covers it all)
+        const [mw, mh] = C.size;
+        Object.assign(world.style, { width: `${mw * K}px`, height: `${mh * K}px` });
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('width', '0');
+        svg.setAttribute('height', '0');
+        svg.style.position = 'absolute';
+        const filter = document.createElementNS(NS, 'filter');
+        filter.id = 'v5-sunset';
+        filter.setAttribute('color-interpolation-filters', 'sRGB');
+        filter.setAttribute('x', '0');
+        filter.setAttribute('y', '0');
+        filter.setAttribute('width', '1');
+        filter.setAttribute('height', '1');
+        this.sunsetMatrix = document.createElementNS(NS, 'feColorMatrix');
+        this.sunsetMatrix.setAttribute('type', 'matrix');
+        filter.appendChild(this.sunsetMatrix);
+        svg.appendChild(filter);
+        root.appendChild(svg);
 
         // the letter
         this.letter = letterCanvas();
@@ -254,17 +346,29 @@ export class TownV5Intro extends TownV5 {
     }
 
     lampOn(i) {
-        return igniteLevel((this.filmT - this.lampAt[i]) * 1000, this.lampSeed[i], LAMP_IGNITE);
+        return lampIgnition(this.filmT - this.lampAt[i], this.lampDur[i]);
     }
 
     windowOn(i) {
-        return igniteLevel((this.filmT - this.windowAt[i]) * 1000, this.windowSeed[i], WINDOW_IGNITE);
+        const u = clamp((this.filmT - this.windowAt[i]) / WINDOW_IGNITE_SECONDS);
+        return u * u * (3 - 2 * u);
     }
 
     /** Film time t: the town on the title loop's clock, `t − 19`. */
     update(lt, { loop, film }) {
         this.filmT = film;
-        this.ambient = ambientAt(minuteAt(film));
+        this.ambient = ambientAt(film);
+        const sun = sunsetAt(film);
+        if (sun > 0.001) {
+            this.sunsetMatrix.setAttribute('values', IDENTITY.flatMap((row, r) => row.map((v, c) => (v + (SUNSET[r][c] - v) * sun).toFixed(4))).join(' '));
+            this.sprites.style.filter = 'url(#v5-sunset)';
+        } else {
+            this.sprites.style.filter = 'none';
+        }
+        // the title's night vignettes, light by day and full by night
+        const night = nightAt(film);
+        const vig = String((0.3 + 0.7 * night * night * (3 - 2 * night)).toFixed(4));
+        for (const v of [this.vigL, this.vigR, this.vigB]) v.style.opacity = vig;
         const cam = camAt(film);
         this.cam = cam;
         this.sprites.style.transform = `translate(${cam.tx}px, ${cam.ty}px)`;
