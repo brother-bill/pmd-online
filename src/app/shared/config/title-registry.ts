@@ -47,7 +47,8 @@ export const TITLE_INTRO_SECONDS = 19;
  * 2026-10-03 final's edit over the v5 town through one day, clear day to
  * night, handing over to the title loop (2026-10-23, re-rendered 2026-10-24
  * with a smooth lamp glow and a soft flicker) on the loop's own clock; both
- * re-encoded sharper on 2026-10-25 (film.json, CRF 21 + chroma −4).
+ * re-encoded sharper on 2026-10-25 inside 5.0 MB each (film.json: two-pass,
+ * one keyframe per title loop).
  */
 export const TITLE_FILM_CUT = 'v-town-v5';
 export const TITLE_SCREEN_FILM_CUT = 'v-town-v5-title';

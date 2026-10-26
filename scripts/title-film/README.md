@@ -304,22 +304,64 @@ What it was, measured on the title loop's frame 0:
   fine detail and more red and dark edges, which 4:2:0 and a high CRF smear
   together. At 4× nearest the CRF 29 frame visibly bleeds the reds and
   rounds the grass.
-- **The fix.** `crf: 21` and `x264Params: 'chroma-qp-offset=-4'` (render.mjs
-  passes `-x264-params` through) on both v5 cuts. The title loop against its
-  master:
+- **The fix, under the owner's 5.0 MB cap per mp4.** A CRF 21 build
+  (11.8 MB) was sharp but was turned down for size. So both cuts are two-pass
+  ABR aimed at the cap (`bitrate`, which render.mjs runs as pass 1 + pass 2,
+  instead of `crf`), leaving ~1 % headroom (x264 lands within a few % of a
+  two-pass target). `--encode-only` re-encodes the last render's segments, so
+  tuning the encode does not need a re-render. The x264 settings that spend that budget well
+  (`x264Params`) were measured against the master and against the lossless
+  stills at matched frames: the title at 0, 10.25 and 20.5 s; the intro at
+  1.5, 2, 3, 13.3, 14 and 16 s. "Grid" is the share of edge energy on the
+  3 px block grid, in the town half.
+  - **What ate the title's budget: keyframes.** At CRF 29, 16 I-frames (one
+    every 2 s, `-g 120`) were 55 % of the file, on a loop where ~4 % of the
+    pixels change from frame to frame. One keyframe for the whole loop
+    (`keyint=1859:min-keyint=1859:scenecut=0`) frees it. Seeking never
+    happens, and `loop` restarts on that keyframe. `qcomp=0.2` keeps the
+    quality nearly constant, which suits a near-static picture, and
+    chroma −4 keeps the reds.
+  - **The intro** gains less: its keyframes were 22 % of the file, and its
+    scene cuts and moving camera cost bits in every frame. `keyint=1140`
+    (one keyframe; x264 codes the scene cuts as intra-heavy P-frames),
+    `qcomp=0.2` and chroma −2 give it a little. The camera snap (below) is
+    most of its gain.
+  - **No help:** deblock −2/−3 or off, `psy-rd=1.0`, `aq-mode=3`, and
+    `rc-lookahead=250` each moved SSIM by under 0.005 and were dropped.
+  - There is no per-frame grain to remove. The light map's dither is static
+    per texel, and walkers sit on whole screen pixels (as `roundPixels` does
+    in the game at zoom 3).
 
-| encode | size | SSIM | PSNR |
-|---|---|---|---|
-| CRF 29 (shipped `.2`) | 4.98 MB | 0.964 | 40.2 |
-| CRF 24 | 7.99 MB | 0.976 | 42.1 |
-| CRF 24, chroma −4 | 8.95 MB | 0.980 | 42.6 |
-| CRF 21 | 10.5 MB | 0.980 | 42.9 |
-| **CRF 21, chroma −4** | **11.8 MB** | **0.982** | **43.3** |
-| CRF 18 | 14.0 MB | 0.983 | 43.5 |
+| title loop | size | SSIM / PSNR vs master | grid | PSNR vs stills |
+|---|---|---|---|---|
+| CRF 29, `-g 120` (shipped `.2`) | 4.98 MB | 0.964 / 39.9 | 0.69 | 34.1 |
+| 1265k, `-g 120` | 4.95 MB | 0.964 / 40.2 | 0.70 | 34.3 |
+| 1265k, keyint = loop | 4.88 MB | 0.974 / 42.0 | 0.74 | 35.6 |
+| 1265k, keyint = loop, qcomp 0.4, chroma −4 | 4.83 MB | 0.980 / 42.7 | 0.75 | 36.1 |
+| **1320k, keyint = loop, qcomp 0.2, chroma −4 (shipped)** | **4.96 MB** | **0.981 / 42.8** | **0.77** | **36.3** |
+| CRF 21, chroma −4 (the rejected 11.8 MB) | 11.8 MB | 0.982 / 43.3 | 0.77 | 36.4 |
 
-  CRF 24 + chroma −4 is the lighter fallback. The VP9 step's `-maxrate` is
-  dropped for constant quality (`webmBitrate: '0'`), which newer libvpx
-  refused, so the WebM is written again.
+| intro (video; + 96k audio ≈ 0.23 MB) | size | SSIM / PSNR vs master | grid | PSNR vs stills |
+|---|---|---|---|---|
+| shipped `.2` (CRF 29, camera NOT snapped) | 4.76 MB | — | 0.48 | 29.3 |
+| CRF 29, camera snapped | 4.52 MB | 0.956 / 36.4 | 0.73 | 31.9 |
+| 1930k, keyint = cut | 4.61 MB | 0.959 / 36.7 | 0.74 | 31.8 |
+| 1995k, keyint = cut, qcomp 0.2, chroma −2 | 4.65 MB | 0.965 / 36.9 | 0.76 | 32.3 |
+| **2040k, the same (shipped; 4.95 MB with audio)** | **4.71 MB** | **0.965 / 36.8** | **0.75** | **32.2** |
+| CRF 21, chroma −4 (the rejected 11.6 MB) | 11.3 MB | 0.976 / 37.9 | 0.80 | 34.0 |
+
+  "vs master" is ffmpeg's ssim/psnr, which pairs frames by timestamp. Against
+  the masters' 1 ms timebase it pairs a few moving frames with a neighbour,
+  the same for every row; frame-by-index luma PSNR (min / median) is title
+  39.4 / 43.5 dB (`.2`: 36.5 / 38.6) and intro 31.2 / 38.6 dB, with no frame
+  dropping more than 1.5 dB from the one before outside the scene cuts.
+
+  The title under the cap matches the 11.8 MB build. The intro gets most of
+  the way: the camera snap is worth more than the bitrate. The 1.7 dB still
+  left to the 11.6 MB build sits in the opening drift, where every pixel
+  moves every frame. The VP9 step's `-maxrate` is dropped for constant
+  quality (`webmBitrate: '0'`), which newer libvpx refused, so the WebM is
+  written again; the app loads only the mp4.
 
 - **The intro's moving camera (a second cause, intro only).** `camAt` rounded
   the camera per motion-blur sub-frame, so during the opening drift
@@ -482,6 +524,7 @@ flicker (both cuts) is the slow `LAMP_FLICKER` noise. Same keys, same
 encode; both versions = `2026-10-24.2`. Before upload the intro's evening was re-graded (the `SUNSET`
 matrix, dusk sooner); the title loop is the same file.
 
-**2026-10-25**: both re-encoded sharper (CRF 21 + chroma −4, see "Encoding the
-v5 cuts"), the intro camera snapped to the frame, and the head emotes' glyphs
-centred on their ink. Both versions = `2026-10-25.1`.
+**2026-10-25**: both re-encoded sharper inside 5.0 MB each (two-pass, one
+keyframe per title loop; see "Encoding the v5 cuts"), the intro camera
+snapped to the frame, and the head emotes' glyphs centred on their ink. Both
+versions = `2026-10-25.1`.
