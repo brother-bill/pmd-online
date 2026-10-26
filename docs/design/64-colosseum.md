@@ -46,20 +46,18 @@ still open are in §11.
    - **The house edge** is 6% on every bet at the book's own probability, and
      the payout is rounded down, never up (§1.3). The book prices the backed
      side *with an average kit already on it* (the allowance), so a player
-     who just backs the favourite gets back about 0.96 of every Poké staked
-     (a little better than 0.94, because the free Spoils pieces beat the
-     allowance), and the best-informed bot 0.99.
+     who just backs the favourite gets back about 0.95 of every Poké staked,
+     and the best-informed bot about 0.975 (§9.2).
    - **Why it can't print Poké.** The owner's mitigation is the kit's shape:
      upgrades are **randomized, plentiful and subtle**, so a great build is a
      few points, never a swing (§4). Phase 0 found "subtle" has to be very
      small: a big army turns a small stat edge into results, so +1% Atk on
      a side is worth 0.4pp of win chance in a small bout and 1.7pp in a
-     30v30, and regen compounds every turn. A point is therefore +0.12% of a stat and +0.01% regen (+1% at
-     the first draft's values made the strongest kit worth +32pp at the
+     30v30, and regen compounds every turn. A point is therefore +0.12% of
+     a stat and +0.01% regen (+1% at the first draft's values made the strongest kit worth +32pp at the
      Finale; +0.2% still let the best-informed bot return 1.01 per Poké).
      Every number is in `BALANCE.colosseum` and can be retuned the same
-     day. The phase-0 harness measures it: see
-     §9.2 for the measured EV of every strategy bot and the strongest build.
+     day. The phase-0 harness measures it: see §9.2 for the measured EV of every strategy bot and the strongest build.
    - **Payout charms are gone.** The first draft's Lucky Ribbon, Hot Streak,
      Fat Purse, Safety Seal and Double Down each added EV directly. With real
      Poké they would be a tap, so the kit is battle affixes only.
@@ -73,8 +71,8 @@ still open are in §11.
      trust limits), and the cap bounds what a reload or rollback exploit is
      worth; (c) it costs an honest player almost nothing: no single run of
      the plain bots reaches it, and the best-informed bot's runs reach it
-     0.9% of the time at the 10,000 buy-in. One day can mint at most the cap plus one
-     run's best case.
+     0.6% of the time at the 10,000 buy-in. One day can mint at most the
+     cap plus one run's best case.
    - **Reload closes no loophole.** The bout seed is drawn (crypto) **when
      the bet locks** and is saved with the bet, so a reload *replays the
      sealed bout* instead of refunding it (§1.4). There is nothing to gain
