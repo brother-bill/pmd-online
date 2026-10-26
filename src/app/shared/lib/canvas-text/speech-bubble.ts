@@ -128,7 +128,9 @@ import {
  *    lands on the next frame.
  * 9. *Inside the camera.* A bubble that would cross the left or right edge of
  *    the view slides its box inward (`bubbleShift`); the tail stays on the
- *    speaker, and the slide stops where the tail would leave the box.
+ *    speaker, and the slide stops where the tail would leave the box. A
+ *    caller can narrow that span with `bounds` (a camp's painting, when it
+ *    is narrower than the view).
  *
  * **Emoji sat low (owner 2026-10-25: "emoji in chat and speech bubbles sit
  * slightly below centre", every bubble in the game).**
@@ -179,6 +181,11 @@ export interface SpeechBubbleOptions {
     textSizeWorldPx: number;
     /** Wrap width in world px. */
     maxWidthPx?: number;
+    /**
+     * World-x span the box must also stay inside, beside the camera's view
+     * (9): a painting narrower than the view, whose margin is bare.
+     */
+    bounds?: { left: number; right: number };
     depth?: number;
     /** Skip the pop tween (app reduced-motion opt-out). */
     reducedMotion?: boolean;
@@ -518,14 +525,15 @@ export function createSpeechBubble(
 
     /** (9): the slide, in frame px, that keeps the box inside the view. */
     const shiftFor = (anchorX: number, view: LiveCamera['view']): number => {
-        if (!view) return 0;
+        const bounds = options.bounds;
+        if (!view && !bounds) return 0;
         const unit = sizing.unit;
         // The furthest the box may slide before the tail's opening reaches its
         // rounded bottom corner: half the box, less the tail and the corner.
         const maxShift = (boxWUnits / 2 - TAIL_HALF_WIDTH - 4) * unit;
-        return (
-            bubbleShift(anchorX, boxW(), view.left, view.left + view.width, maxShift, unit) / unit
-        );
+        const left = Math.max(view?.left ?? -Infinity, bounds?.left ?? -Infinity);
+        const right = Math.min(view ? view.left + view.width : Infinity, bounds?.right ?? Infinity);
+        return bubbleShift(anchorX, boxW(), left, right, maxShift, unit) / unit;
     };
 
     // A slide waits for the first `setPosition`: it needs the anchor.

@@ -34,6 +34,13 @@ interface CampState {
 
 interface RosterRow { id: string; species: string; partySlot: number }
 
+/** What `campResidents` says about where each resident is drawn. */
+interface CampDrawn {
+    width: number;
+    height: number;
+    residents: { id: string; drawn: { x: number; y: number; w: number; h: number } }[];
+}
+
 function api<T>(page: Page, run: string, ...args: unknown[]): Promise<T> {
     return page.evaluate(({ run, args }) => (window as any).__pmdTestApi[run](...args), { run, args }) as Promise<T>;
 }
@@ -251,6 +258,14 @@ test.describe.serial('base camps (doc 65)', () => {
 
         await expect.poll(async () => (await api<{ slug: string; residents: { id: string }[] } | null>(page, 'campResidents'))
             ?.residents.map(r => r.id).sort(), { timeout: 30_000 }).toEqual([...ids].sort());
+        // Every frame either can show is drawn inside the painting (doc 65 §5),
+        // measured off the sheets the scene loaded, not the fixture.
+        const camp = await api<CampDrawn>(page, 'campResidents');
+        for (const r of camp.residents) {
+            expect(r.drawn.w, r.id).toBeGreaterThan(0);
+            expect([r.drawn.x >= 0, r.drawn.y >= 0, r.drawn.x + r.drawn.w <= camp.width, r.drawn.y + r.drawn.h <= camp.height], r.id)
+                .toEqual([true, true, true, true]);
+        }
 
         await walkIntoExit(page, 'ArrowDown', 'PlotScene');
         await waitForPlayerControl(page);

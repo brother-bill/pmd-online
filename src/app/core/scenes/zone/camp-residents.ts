@@ -10,14 +10,19 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-a
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble, type SpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import {
-    campInset,
+    CAMP_BUBBLE,
+    campBubbleFits,
+    campCast,
+    campDrawnBox,
+    campExtentOf,
+    campLettersFit,
     campRandom,
     campReach,
-    campSpots,
     campWanderTarget,
     type CampExtent,
     type CampGround,
     type CampPoint,
+    type CampRect,
 } from '../../../shared/lib/camps/camp-layout';
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
 import { liveDisplayHeight, sleeperLetter } from '../hub-world/square-sleeper';
@@ -39,6 +44,24 @@ import { CAMP_CHATTER_LINES } from '../../../shared/config/camps.config';
 
 /** Idle and walk, plus every sleep pose a sheet might carry. */
 export const CAMP_RESIDENT_ANIMATIONS: readonly string[] = ['Idle', 'Walk', ...SLEEP_POSE_ANIMATIONS];
+
+/**
+ * How far a resident's frames reach, from its sheet's manifest: every
+ * animation a resident plays, so a tail swung on the walk or a long body
+ * lying asleep counts as much as the idle pose. A sheet with none of them
+ * (the placeholder) counts as the 32px frame it draws.
+ */
+export function residentExtent(manager: Pick<PokemonSpriteManager, 'getFrameSize'>): CampExtent {
+    const frames = CAMP_RESIDENT_ANIMATIONS
+        .map(name => manager.getFrameSize(name))
+        .filter((size): size is [number, number] => size !== null);
+    return campExtentOf(frames.length > 0 ? frames : [[32, 32]]);
+}
+
+function bubbleRect(bubble: SpeechBubble): CampRect {
+    const m = bubble.metrics();
+    return { x: m.boxLeft, y: m.boxTop, w: m.boxW, h: m.boxH };
+}
 
 const LETTERS = [
     { text: 'z', size: 6 },
@@ -65,6 +88,10 @@ export interface CampResidentReport {
     readonly asleep: boolean;
     readonly walking: boolean;
     readonly bubble: string | null;
+    /** Where every frame it can show is drawn, standing where it is now. */
+    readonly drawn: CampRect;
+    /** Its bubble's frame box as drawn (slide included), or null when silent. */
+    readonly bubbleBox: CampRect | null;
 }
 
 interface Resident {
@@ -73,7 +100,7 @@ interface Resident {
     readonly sprite: Phaser.GameObjects.Sprite;
     readonly shadow: Phaser.GameObjects.Sprite;
     readonly home: CampPoint;
-    /** Half its drawn frame: keeps a giant's whole frame on the painting. */
+    /** How far its frames reach: its whole drawing and bubble stay on the painting. */
     readonly extent: CampExtent;
     at: CampPoint;
     facing: Direction8;
@@ -96,6 +123,19 @@ export class CampResidents {
     private chatterTimer?: Phaser.Time.TimerEvent;
     private dead = false;
     private readonly tick = (time: number): void => this.update(time);
+    /**
+     * An atlas a resident draws from was evicted. The next scene's entry
+     * sweeps every sheet but the leader's (`unloadAllExcept`, the square's
+     * and a dungeon's) while this scene, on its way out, still updates for a
+     * frame, and a sprite stepping its animation onto a destroyed frame threw
+     * in the game loop (seen leaving a camp of ten Groudon for the square).
+     * The camp is leaving anyway: those residents go now.
+     */
+    private readonly textureRemoved = (key: string): void => {
+        for (const [id, r] of [...this.residents.entries()]) {
+            if (r.sprite.texture?.key === key || r.shadow.texture?.key === key) this.remove(id);
+        }
+    };
 
     private constructor(
         private readonly scene: Phaser.Scene,
@@ -122,48 +162,41 @@ export class CampResidents {
         const seed = hashString(seedKey);
         const camp = new CampResidents(scene, ground, deps, seed);
         const shown = entries.slice(0, BALANCE.camps.residentsShown);
-        const spots = campSpots(ground, shown.length, seed);
-        const loaded = await Promise.all(shown.slice(0, spots.length).map(async (entry, index) => {
+        const loaded = await Promise.all(shown.map(async (entry, index) => {
             try {
                 const manager = await deps.load(getPMDSpriteInfo(entry.species).spriteId, entry.species, {
                     shiny: entry.shiny === true,
                     animations: CAMP_RESIDENT_ANIMATIONS,
                 });
-                return manager ? { entry, manager, spot: spots[index], index } : null;
+                return manager ? { entry, manager, extent: residentExtent(manager), index } : null;
             } catch {
                 return null;
             }
         }));
         if (!deps.current()) return null;
-        for (const row of loaded) {
-            if (row) camp.stand(row.entry, row.manager, row.spot, row.index);
-        }
+        // Placed by size, once every frame size is known: the biggest first,
+        // each only where its widest frame and its bubble stay on the painting.
+        const rows = loaded.filter((row): row is NonNullable<typeof row> => row !== null);
+        const spots = campCast(ground, rows.map(row => row.extent), seed);
+        const placed = rows.flatMap((row, i) => (spots[i] ? [{ ...row, spot: spots[i]! }] : []));
+        for (const row of placed) camp.stand(row.entry, row.manager, row.spot, row.extent, row.index);
         camp.start();
         return camp;
     }
 
-    private stand(entry: PmdRosterEntry, manager: PokemonSpriteManager, picked: CampPoint, index: number): void {
+    private stand(entry: PmdRosterEntry, manager: PokemonSpriteManager, spot: CampPoint, extent: CampExtent, index: number): void {
         const driver = new PMDAnimationDriver(this.scene, manager);
-        const { sprite, shadow } = driver.initSprites(picked.x, picked.y);
+        const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
         driver.ensureAnimations();
         const facing = FACINGS[Math.floor(this.rand() * FACINGS.length)];
         const every = BALANCE.camps.sleeperOneIn;
+        // A sleeper's "zzZ" floats up and to its right: it sleeps only where
+        // those stay on the painting too.
         const sleepy = every > 0 && index % every === every - 1 &&
-            SLEEP_POSE_ANIMATIONS.some(name => driver.hasAnimationInManifest(name));
+            SLEEP_POSE_ANIMATIONS.some(name => driver.hasAnimationInManifest(name)) &&
+            campLettersFit(spot, extent, this.ground);
         if (sleepy) driver.setAsleep(true);
         driver.setIdle(facing);
-        // A giant's frame (measured once its idle frame is up) can be wider
-        // than the edge clearance: step it in until the whole frame shows.
-        const extent: CampExtent = {
-            halfWidth: sprite.frame?.texture ? sprite.displayWidth / 2 : 0,
-            halfHeight: (liveDisplayHeight(sprite) ?? 0) / 2,
-        };
-        const homes = [...this.residents.values()].map(r => r.home);
-        const spot = campInset(picked, extent, this.ground, this.reach, homes);
-        if (spot !== picked) {
-            sprite.setPosition(spot.x, spot.y);
-            shadow.setPosition(spot.x, spot.y);
-        }
         sortMonByFeet(sprite, shadow);
         const letters = sleepy
             ? LETTERS.map(letter => addWorldText(this.scene, this.deps.zoom(), spot.x, spot.y, letter.text, letter.size, { color: '#e8ecff' })
@@ -179,6 +212,7 @@ export class CampResidents {
         this.scene.events.on(Phaser.Scenes.Events.UPDATE, this.tick);
         this.scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
         this.scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy);
+        this.scene.textures?.on?.(Phaser.Textures.Events.REMOVE, this.textureRemoved);
         if (!this.deps.reducedMotion()) {
             this.wanderTimer = this.scene.time.addEvent({
                 delay: BALANCE.camps.wanderMs,
@@ -204,6 +238,8 @@ export class CampResidents {
             asleep: r.asleep,
             walking: !!r.walking,
             bubble: r.bubbleText,
+            drawn: campDrawnBox({ x: r.sprite.x, y: r.sprite.y }, r.extent),
+            bubbleBox: r.bubble ? bubbleRect(r.bubble) : null,
         }));
     }
 
@@ -299,8 +335,10 @@ export class CampResidents {
     private chatter(): void {
         if (this.dead || this.deps.talking()) return;
         const awake = [...this.residents.values()].filter(r => !r.asleep && !r.walking && !r.bubble);
-        if (awake.length === 0) return;
-        const speaker = awake[Math.floor(this.rand() * awake.length)];
+        // Only one whose bubble stays on the painting speaks (doc 65 §5).
+        const speakers = awake.filter(r => campBubbleFits(r.at, r.extent, this.ground));
+        if (speakers.length === 0) return;
+        const speaker = speakers[Math.floor(this.rand() * speakers.length)];
         const friend = awake.find(o => o !== speaker &&
             Math.hypot(o.sprite.x - speaker.sprite.x, o.sprite.y - speaker.sprite.y) <= BALANCE.camps.chatterRadiusPx);
         if (friend) {
@@ -321,6 +359,7 @@ export class CampResidents {
             depth: 62,
             maxWidthPx: 96,
             reducedMotion: this.deps.reducedMotion(),
+            bounds: { left: 0, right: this.ground.width },
         });
         r.bubbleText = text;
         this.placeBubble(r);
@@ -340,8 +379,17 @@ export class CampResidents {
         return height === null ? r.sprite.y - 16 : r.sprite.y - height / 2;
     }
 
+    /**
+     * Over the speaker's head, and never past the painting: the bubble
+     * slides sideways to stay on it (`bounds`). Only a speaker with
+     * `CAMP_BUBBLE` clear over its head speaks, so the bubble never needs to
+     * come down over its frame; if a larger text size makes the bubble
+     * taller than that, it does rather than leave the painting.
+     */
     private placeBubble(r: Resident): void {
-        r.bubble?.setPosition(Math.round(r.sprite.x), Math.round(this.head(r) - 2));
+        if (!r.bubble) return;
+        const tip = Math.round(this.head(r) - CAMP_BUBBLE.gap);
+        r.bubble.setPosition(Math.round(r.sprite.x), Math.max(tip, Math.ceil(r.bubble.extent().height)));
     }
 
     private update(time: number): void {
@@ -367,6 +415,7 @@ export class CampResidents {
         this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick);
         this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
         this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
+        this.scene.textures?.off?.(Phaser.Textures.Events.REMOVE, this.textureRemoved);
         this.wanderTimer?.destroy();
         this.chatterTimer?.destroy();
         for (const id of [...this.residents.keys()]) this.remove(id);

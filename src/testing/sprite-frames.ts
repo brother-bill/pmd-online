@@ -27,6 +27,8 @@ export interface SpriteFrames {
     /** The Walk frame — what a walker shows on its way to a station. */
     walk: FrameSize;
     idle: FrameSize;
+    /** The sleep pose (Sleep, else EventSleep, else Laying, else Idle). */
+    sleep: FrameSize;
     /** The largest frame any of its animations uses (an attack, usually). */
     max: FrameSize;
 }

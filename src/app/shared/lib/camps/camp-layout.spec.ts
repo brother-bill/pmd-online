@@ -2,21 +2,35 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { readDistrictMap, type TiledMapJson } from '../../../core/scenes/district/district-map';
 import { safeGroundSurfaces, supportedGroundColliders } from '../../../core/scenes/district/district-ground-surfaces';
+import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
+import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../config/balance.config';
-import { CAMP_SLUGS } from '../../config/camps.config';
+import { CAMP_SLUGS, type CampSlug } from '../../config/camps.config';
+import { allPokemonList } from '../../config/pokemon.config';
+import { getPMDSpriteInfo } from '../pokemon-data/pmd-species-adapter';
+import { habitatOf } from './camp-housing';
 import {
+    CAMP_BUBBLE,
     CAMP_CLEARANCE,
+    CAMP_NO_EXTENT,
     bodyFits,
+    campBubbleBox,
+    campBubbleFits,
+    campCast,
+    campDrawnBox,
+    campExtentOf,
     campGroundOf,
+    campLettersFit,
     campRandom,
     campReach,
     campSpotAllowed,
-    campInset,
     campShowsWhole,
     campSpots,
     campWalkClear,
     campWanderTarget,
+    type CampExtent,
     type CampGround,
+    type CampRect,
 } from './camp-layout';
 
 function ground(slug: string): CampGround {
@@ -32,6 +46,40 @@ function ground(slug: string): CampGround {
 }
 
 const VISITABLE = CAMP_SLUGS;
+
+/**
+ * Each camp's biggest possible resident: of every species that lives there
+ * (`habitatOf`), the one whose Idle, Walk and sleep frames (the real sizes,
+ * frozen off the CDN in `sprite-frame-sizes.json`) cover the most.
+ */
+function largestResidents(): Map<CampSlug, { species: string; extent: CampExtent }> {
+    const sprites = (FRAMES as SpriteFrameSizes).sprites;
+    const area = (e: CampExtent) => e.halfWidth * (e.up + e.down);
+    const largest = new Map<CampSlug, { species: string; extent: CampExtent }>();
+    for (const { name } of allPokemonList) {
+        const frames = sprites[getPMDSpriteInfo(name).spriteId] ?? sprites['0000'];
+        const extent = campExtentOf([frames.idle, frames.walk, frames.sleep]);
+        const camp = habitatOf(name);
+        const best = largest.get(camp);
+        if (!best || area(extent) > area(best.extent)) largest.set(camp, { species: name, extent });
+    }
+    return largest;
+}
+const LARGEST = largestResidents();
+/** A camp no species lives in shows only gifts of any kind: an ordinary 32px frame. */
+const ORDINARY = campExtentOf([[32, 32]]);
+
+/**
+ * Camps whose ground has no room for their biggest resident whole: Waterfall
+ * Lake's one standing spot is on the shore under the painting's top edge,
+ * too high for Gyarados's 128px frames, so a Gyarados living there is not
+ * shown rather than shown cut off.
+ */
+const NO_ROOM_FOR_THE_LARGEST: readonly CampSlug[] = ['waterfall-lake'];
+
+function insideRect(box: CampRect, g: CampGround): boolean {
+    return box.x >= 0 && box.y >= 0 && box.x + box.w <= g.width && box.y + box.h <= g.height;
+}
 
 describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art bar)', () => {
     it('has a walkable map for every camp', () => {
@@ -118,6 +166,48 @@ describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art 
     });
 });
 
+describe('every camp with its biggest resident (doc 65 §5: nothing past the painting)', () => {
+    it.each(CAMP_SLUGS)('%s: its largest resident stands, strolls, sleeps and speaks inside the painting', slug => {
+        const g = ground(slug);
+        const reach = campReach(g);
+        const { species, extent } = LARGEST.get(slug) ?? { species: 'an ordinary resident', extent: ORDINARY };
+        const placed = campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7)
+            .filter((p): p is NonNullable<typeof p> => p !== null);
+        if (NO_ROOM_FOR_THE_LARGEST.includes(slug)) {
+            expect(placed, `${slug}: no room for ${species}`).toHaveLength(0);
+            return;
+        }
+        expect(placed.length, `${slug} has room for ${species}`).toBeGreaterThanOrEqual(1);
+        const rand = campRandom(5);
+        for (const p of placed) {
+            const at = `${slug} ${species} at ${p.x},${p.y}`;
+            expect(campSpotAllowed(p, g, reach), at).toBe(true);
+            // Every frame it can show, inside the painting's rect.
+            expect(insideRect(campDrawnBox(p, extent), g), at).toBe(true);
+            // Its bubble, wherever it is allowed to speak.
+            if (campBubbleFits(p, extent, g)) expect(insideRect(campBubbleBox(p, extent, g), g), at).toBe(true);
+            // Its strolls.
+            let from = p;
+            for (let beat = 0; beat < 12; beat++) {
+                const next = campWanderTarget(from, p, BALANCE.camps.wanderRadiusPx, g, reach, [], rand, extent);
+                if (!next) continue;
+                expect(insideRect(campDrawnBox(next, extent), g), `${at} → ${next.x},${next.y}`).toBe(true);
+                from = next;
+            }
+        }
+    });
+
+    it('lets at least one of the largest residents speak in nearly every camp', () => {
+        const speaking = CAMP_SLUGS.filter(slug => {
+            const g = ground(slug);
+            const { extent } = LARGEST.get(slug) ?? { extent: ORDINARY };
+            return campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7)
+                .some(p => p !== null && campBubbleFits(p, extent, g));
+        });
+        expect(speaking.length / CAMP_SLUGS.length).toBeGreaterThanOrEqual(0.9);
+    });
+});
+
 describe('camp layout rules', () => {
     const open: CampGround = { width: 200, height: 160, colliders: [], exits: [{ x: 190, y: 60, w: 10, h: 40 }], stations: [{ x: 40, y: 80 }], spawn: { x: 170, y: 80 } };
 
@@ -141,23 +231,43 @@ describe('camp layout rules', () => {
         expect(campWalkClear({ x: 80, y: 128 }, { x: 128, y: 128 }, reach)).toBe(true);
     });
 
-    it('steps a giant in from the painting\'s edge until its whole frame shows', () => {
-        const reach = campReach(open);
-        const giant = { halfWidth: 48, halfHeight: 56 };
-        expect(campShowsWhole({ x: 24, y: 120 }, giant, open)).toBe(false);
-        const moved = campInset({ x: 24, y: 120 }, giant, open, reach, []);
-        expect(moved).toEqual({ x: 48, y: 120 });
-        expect(campShowsWhole(moved, giant, open)).toBe(true);
-        expect(campSpotAllowed(moved, open, reach)).toBe(true);
-        // An ordinary frame is not moved, and nor is a giant whose inset
-        // would land on a neighbour: it keeps its spot rather than overlap.
-        expect(campInset({ x: 24, y: 120 }, { halfWidth: 12, halfHeight: 16 }, open, reach, [])).toEqual({ x: 24, y: 120 });
-        expect(campInset({ x: 24, y: 120 }, giant, open, reach, [{ x: 56, y: 120 }])).toEqual({ x: 24, y: 120 });
+    it('places the biggest first, and leaves out one the ground has no room for whole', () => {
+        const giant: CampExtent = { halfWidth: 48, up: 56, down: 56 };
+        const huge: CampExtent = { halfWidth: 120, up: 20, down: 20 };
+        const small = campExtentOf([[32, 32]]);
+        const spots = campCast(open, [small, huge, giant], 3);
+        expect(spots[1]).toBeNull();
+        expect(spots[0]).not.toBeNull();
+        expect(spots[2]).not.toBeNull();
+        expect(campShowsWhole(spots[2]!, giant, open)).toBe(true);
+        expect(campDrawnBox(spots[2]!, giant)).toEqual({ x: spots[2]!.x - 48, y: spots[2]!.y - 56, w: 96, h: 112 });
+        // Without sizes, the cast is the plain spread.
+        expect(campCast(open, [CAMP_NO_EXTENT, CAMP_NO_EXTENT], 9)).toEqual(campSpots(open, 2, 9));
+    });
+
+    it('slides a bubble along the painting as far as its tail allows, and says where it cannot fit', () => {
+        const e: CampExtent = { halfWidth: 16, up: 16, down: 16 };
+        const half = CAMP_BUBBLE.width / 2;
+        // Centred where there is room.
+        expect(campBubbleBox({ x: 100, y: 120 }, e, open).x).toBe(100 - half);
+        // Near an edge it slides in to the edge...
+        expect(campBubbleBox({ x: 30, y: 120 }, e, open).x).toBe(0);
+        expect(campBubbleBox({ x: 180, y: 120 }, e, open).x + CAMP_BUBBLE.width).toBe(open.width);
+        // ...unless the tail would leave the box: then it does not fit.
+        expect(campBubbleFits({ x: CAMP_BUBBLE.tailReach, y: 120 }, e, open)).toBe(true);
+        expect(campBubbleFits({ x: CAMP_BUBBLE.tailReach - 4, y: 120 }, e, open)).toBe(false);
+        // Too close under the top edge: the bubble would leave it.
+        const top = e.up + CAMP_BUBBLE.gap + CAMP_BUBBLE.height;
+        expect(campBubbleFits({ x: 100, y: top }, e, open)).toBe(true);
+        expect(campBubbleFits({ x: 100, y: top - 1 }, e, open)).toBe(false);
+        // A sleeper's letters need room up and to its right.
+        expect(campLettersFit({ x: 100, y: 120 }, e, open)).toBe(true);
+        expect(campLettersFit({ x: open.width - 10, y: 120 }, e, open)).toBe(false);
     });
 
     it('never strolls a giant to where its frame would be cut', () => {
         const reach = campReach(open);
-        const giant = { halfWidth: 48, halfHeight: 56 };
+        const giant: CampExtent = { halfWidth: 48, up: 56, down: 56 };
         const rand = campRandom(3);
         for (let i = 0; i < 50; i++) {
             const p = campWanderTarget({ x: 56, y: 120 }, { x: 56, y: 120 }, 40, open, reach, [], rand, giant);

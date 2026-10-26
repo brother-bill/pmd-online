@@ -252,6 +252,16 @@ export class PokemonSpriteManager {
         return [...(this.queuedAnimations.get(variantId ?? this.currentVariant) ?? [])];
     }
 
+    /**
+     * An animation's frame cell, `[width, height]` px, as the manifest lists
+     * it; null when the variant has no such animation. Every frame of it is
+     * drawn inside this cell, centred on the sprite.
+     */
+    getFrameSize(animName: string, variantId?: string): [number, number] | null {
+        const anim = this.manifest?.variants[variantId ?? this.currentVariant]?.animations[animName];
+        return anim?.frame_width && anim.frame_height ? [anim.frame_width, anim.frame_height] : null;
+    }
+
     /** True when the variant's manifest lists the animation at all. */
     hasAnimationInManifest(animName: string, variantId?: string): boolean {
         const v = variantId ?? this.currentVariant;
