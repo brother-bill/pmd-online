@@ -80,7 +80,15 @@ export interface TownFeatureDef {
     station?: TownStationKey;
     /** The recommended anchor that remembers the feature. */
     unlock: Gate;
-    /** The unlock scene's beat — `square.<id>`, permanent once played. */
+    /**
+     * The beat the feature's unlock scene writes, permanent once played:
+     * `isFeatureRemembered` reads it first, so a door once opened stays open
+     * when a rank slow path later falls. It MUST have a writer —
+     * `town-beat-writers.spec.ts` fails on one that nothing writes. Usually
+     * `square.<id>`; chat and the Post use the beat their shipped first
+     * scene already writes (the Quick Chat badge, Pelipper's introduction),
+     * so saves that played those scenes before 2026-10-26 keep them.
+     */
     beat: string;
     /** i18n subtree root, e.g. `story.square.pond`. */
     keyBase: string;
@@ -96,7 +104,9 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
     {
         id: 'chat',
         unlock: { kind: 'beat', beat: 'act1.guild-induction' },
-        beat: 'square.chat',
+        // The Quick Chat badge at the guild desk (square.campaign.ts),
+        // which plays only after the induction that opens chat.
+        beat: 'square.chat-intro',
         keyBase: 'story.square.chat',
         keeper: 'Pelipper',
         slowPath: { kind: 'rank', tier: 2 },
@@ -144,6 +154,9 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         id: 'dojo',
         station: 'dojo',
         unlock: { kind: 'beat', beat: 'act1.lugia' },
+        // Written by the dojo's first opening (GuildGroundsScene's
+        // openDojoStation), Marowak's first line: the unlock scene doc 25 §7
+        // budgets, as shipped.
         beat: 'square.dojo',
         keyBase: 'story.square.dojo',
         keeper: 'Ampharos',
@@ -162,7 +175,9 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         id: 'post',
         station: 'post',
         unlock: { kind: 'all', of: [CHARTER, { kind: 'rank', tier: 4 }] },
-        beat: 'square.post',
+        // Pelipper's introduction (LandingScene's openTradePost), read only
+        // once the station's own `feature: 'post'` gate has let you in.
+        beat: 'square.post-intro',
         keyBase: 'story.square.post',
         keeper: 'Kecleon',
         slowPath: { kind: 'cleared', dungeonId: 'buried-relic' },

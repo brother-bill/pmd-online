@@ -200,7 +200,7 @@ export function storyPointRows(
             title:
                 step.kind === 'boss'
                     ? `${bossSpecies(step.dungeonId)} at ${dungeon}`
-                    : `Clear ${dungeon} (${bossSpecies(step.dungeonId)})`,
+                    : `${dungeon} (${bossSpecies(step.dungeonId)})`,
             note:
                 step.kind === 'boss'
                     ? 'A story boss scene of its own on the first visit (BOSS_ENCOUNTERS).'

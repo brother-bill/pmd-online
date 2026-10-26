@@ -103,8 +103,8 @@ describe('HomeArrivalService', () => {
  * east and the reload); the menu's routing on this answer is `home-start.spec.ts`.
  */
 describe('cold Play destination for the e2e seeds', () => {
-    // `HUB_ENTRY_BEATS` (libs/pmd-capture's boot), which every e2e save spends.
-    const ENTRY = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat'];
+    // `HUB_ENTRY_BEATS` (e2e/helpers/boot.ts), which every e2e save spends.
+    const ENTRY = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
     const WELCOME = ['square.plot', 'home.arrival'];
     it.each([
         { name: 'a legacy save stays in the square', held: ENTRY, home: {}, cleared: [], atHome: false },

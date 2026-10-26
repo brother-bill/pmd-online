@@ -1,3 +1,5 @@
+import { getTownFeature } from './town-features';
+
 /**
  * Generic bulletin-board notices (doc 13 §7's notice kind, made data —
  * doc 14 P1 #5): pinned paper notes on the daily tab, above the missions.
@@ -7,6 +9,7 @@
  * The note body is the `${keyBase}.notice` i18n key;
  * `validate-story-keys` reads this module and requires it in en/es/ja.
  */
+
 export interface NoticeDef {
     id: string;
     /** i18n subtree root; the rendered line is `${keyBase}.notice`. */
@@ -37,43 +40,43 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
     {
         id: 'chat-open',
         keyBase: 'story.square.chat',
-        requires: { beats: ['square.chat'] },
+        requires: { beats: [getTownFeature('chat').beat] },
         once: true,
     },
     {
         id: 'pond-open',
         keyBase: 'story.square.pond',
-        requires: { beats: ['square.pond'] },
+        requires: { beats: [getTownFeature('pond').beat] },
         once: true,
     },
     {
         id: 'yard-open',
         keyBase: 'story.square.yard',
-        requires: { beats: ['square.yard'] },
+        requires: { beats: [getTownFeature('yard').beat] },
         once: true,
     },
     {
         id: 'dojo-open',
         keyBase: 'story.square.dojo',
-        requires: { beats: ['square.dojo'] },
+        requires: { beats: [getTownFeature('dojo').beat] },
         once: true,
     },
     {
         id: 'plot-open',
         keyBase: 'story.square.plot',
-        requires: { beats: ['square.plot'] },
+        requires: { beats: [getTownFeature('plot').beat] },
         once: true,
     },
     {
         id: 'post-open',
         keyBase: 'story.square.post',
-        requires: { beats: ['square.post'] },
+        requires: { beats: [getTownFeature('post').beat] },
         once: true,
     },
     {
         id: 'restaurant-open',
         keyBase: 'story.square.restaurant',
-        requires: { beats: ['square.restaurant'] },
+        requires: { beats: [getTownFeature('restaurant').beat] },
         once: true,
     },
 ];

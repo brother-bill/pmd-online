@@ -1,17 +1,19 @@
 import type { Page } from '@playwright/test';
-import { enterDungeon } from '@singularity/pmd-capture/automation';
+import {
+    enterDungeon,
+    bootToHub as captureBootToHub,
+    playFromMenu as capturePlayFromMenu,
+} from '@singularity/pmd-capture/automation';
+import type { BootOptions } from '@singularity/pmd-capture/automation';
 
 // Keep existing e2e imports stable; the shared library owns the implementation.
 export {
     DEFAULT_STARTER,
-    HUB_ENTRY_BEATS,
     type BootOptions,
     openApp,
     HUB_ASSET,
     DUNGEON_ASSETS,
     assetsReachable,
-    bootToHub,
-    playFromMenu,
     waitForHub,
     enterSquare,
     waitForChatLayer,
@@ -25,6 +27,32 @@ export {
     waitForFloor,
     atPlayerPhase,
 } from '@singularity/pmd-capture/automation';
+
+/**
+ * The beats every e2e save spends up front: the square's entry cutscenes,
+ * which own the input while they run (see `libs/pmd-capture`'s
+ * `HUB_ENTRY_BEATS`, which this replaces for this suite), plus the chat
+ * badge.
+ *
+ * `square.chat-intro` is the Quick Chat badge scene, and chat's town-feature
+ * beat (`TOWN_FEATURES`): spending it keeps the chat widget, the emote wheel
+ * and `sendChat` up for every spec, as a player has them after the guild
+ * desk. It used to spend `square.chat`, a beat nothing in the game writes,
+ * which kept chat open here while the real game's `chat-open` notice never
+ * posted (2026-10-26). Only beats the game writes go here;
+ * `town-beat-writers.spec.ts` holds every gate to that.
+ */
+export const HUB_ENTRY_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'] as const;
+
+/** The library's `bootToHub`, spending THIS suite's `HUB_ENTRY_BEATS` unless a spec passes its own. */
+export function bootToHub(page: Page, opts: BootOptions = {}): Promise<void> {
+    return captureBootToHub(page, { ...opts, beats: opts.beats ?? HUB_ENTRY_BEATS });
+}
+
+/** The library's `playFromMenu`, spending THIS suite's `HUB_ENTRY_BEATS` unless a spec passes its own. */
+export function playFromMenu(page: Page, opts: BootOptions = {}): Promise<void> {
+    return capturePlayFromMenu(page, { ...opts, beats: opts.beats ?? HUB_ENTRY_BEATS });
+}
 
 /** Enter through the normal gate, then advance to the guardian's intro. */
 export async function enterBossFloor(page: Page, dungeonId: string, seed: number): Promise<void> {

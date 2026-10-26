@@ -173,6 +173,67 @@
     flex-basis: 100%;
 }
 
+/*
+ * Story-tab rows: one structure for every row, whatever its description's
+ * length. Number, then the title with its description on its own line, then
+ * the actions in a column that lines up down the whole list. Narrow panes put
+ * the actions under the text instead.
+ */
+.points {
+    gap: 8px;
+}
+
+.row.point {
+    display: grid;
+    grid-template-columns: 2.2em minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 4px;
+    align-items: start;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.point .main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.point .headline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: baseline;
+}
+
+.point .row-actions {
+    grid-column: 3;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    justify-content: end;
+    align-items: center;
+}
+
+.point .chain {
+    grid-column: 2 / -1;
+    margin: 0;
+}
+
+@media (max-width: 720px) {
+    .row.point {
+        grid-template-columns: 2.2em minmax(0, 1fr);
+    }
+
+    .point .row-actions {
+        grid-column: 2;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: start;
+    }
+}
+
 .warn {
     color: var(--pmd-warn);
 }

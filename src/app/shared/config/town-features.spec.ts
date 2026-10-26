@@ -48,7 +48,10 @@ describe('TOWN_FEATURES', () => {
         expect(uniq(TOWN_FEATURES.map(f => f.keyBase))).toBe(true);
         expect(uniq(TOWN_FEATURES.map(f => f.station))).toBe(true);
         for (const f of TOWN_FEATURES) {
-            expect(f.beat).toBe(`square.${f.id}`);
+            // `square.<id>`, or the `-intro` beat its shipped first scene
+            // writes (chat's badge, Pelipper's introduction); that each one
+            // HAS a writer is `town-beat-writers.spec.ts`'s job.
+            expect(f.beat).toMatch(new RegExp(`^square\\.${f.id}(-intro)?$`));
             expect(f.keyBase).toBe(`story.square.${f.id}`);
             if (f.id === 'chat') expect(f.station).toBeUndefined();
             else expect(f.station).toBe(f.id);
