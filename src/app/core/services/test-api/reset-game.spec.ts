@@ -87,6 +87,7 @@ function setup() {
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
         mapPreview: { end: vi.fn() },
+        storyDev: { clearBackup: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },
         storyState: { resetStory: vi.fn(async () => {}), markBeat: vi.fn(async () => {}) },
         progression: { refresh: vi.fn(async () => {}) }, featureGates: { refresh: vi.fn(async () => {}) },

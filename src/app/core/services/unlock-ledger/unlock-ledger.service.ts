@@ -8,6 +8,7 @@ import {
 import type { UnlockEvent } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { BuildVersionService } from '../build-version/build-version.service';
+import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from './unlock-ledger.store';
 import type { PmdUnlockLedgerRow } from '../database/database.service';
@@ -46,6 +47,7 @@ export class UnlockLedgerService {
     private readonly save = inject(SaveService);
     private readonly store = inject(UnlockLedgerStore);
     private readonly build = inject(BuildVersionService);
+    private readonly storyDev = inject(StoryDevStateService);
 
     /** Collapses concurrent flushes into one; see `flush`. */
     private inFlight: Promise<void> | null = null;
@@ -68,6 +70,9 @@ export class UnlockLedgerService {
     }
 
     private async drain(): Promise<void> {
+        // The story browser's dev slot unlocks for a save nobody played; its
+        // rows stay queued and go with that save when the real one is put back.
+        if (this.storyDev.active()) return;
         const token = await this.auth.getValidAccessToken();
         if (!token) return;
 

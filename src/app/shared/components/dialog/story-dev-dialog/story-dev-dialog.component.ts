@@ -1,0 +1,379 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { STORY_DEV_REFUSALS, StoryDevService } from '../../../../core/services/story-dev/story-dev.service';
+import type { StoryDevRefusal } from '../../../../core/services/story-dev/story-dev.service';
+import { StoryDevCoverageService } from '../../../../core/services/story-dev/story-dev-coverage.service';
+import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
+import type { StoryDevPanelData, StoryDevTab } from '../../../../core/services/story-dev/open-story-dev-panel';
+import type { OverviewAction, OverviewRow, OverviewSection } from '../../../../core/services/story-dev/game-overview';
+import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
+import { STORY_QUESTS } from '../../../config/story-quests';
+import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { storyCampaigns } from '../../../lib/story/campaign-registry';
+import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
+import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
+import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
+
+/** One act's points, as the Story tab lists them. */
+interface PointSection {
+    id: string;
+    title: string;
+    rows: readonly StoryPointRow[];
+}
+
+/** The live save's story record, as the Flags tab edits it. */
+interface RecordView {
+    flags: { id: string; on: boolean }[];
+    beats: { id: string; on: boolean }[];
+    choices: { id: string; value: string }[];
+    clears: string[];
+    rankPoints: number;
+}
+
+const TABS: readonly { id: StoryDevTab; label: string }[] = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'story', label: 'Story' },
+    { id: 'dialogs', label: 'Dialogs' },
+    { id: 'flags', label: 'Flags' },
+    { id: 'coverage', label: 'Coverage' },
+];
+
+/**
+ * Settings → Developer → Story browser (owner, 2026-10-26: "i am not sure
+ * what our game has to offer as a whole and I need to start testing
+ * everything + dialogs").
+ *
+ * - **Overview**: what the game holds, counted from its registries
+ *   (`buildGameOverview`), each row with a way in.
+ * - **Story**: every point on the story line (`buildStoryTimeline`), by act:
+ *   Play writes the save as it stands just before that point and goes where
+ *   it plays; Next / Back step along the line; each row shows what it needs.
+ * - **Dialogs**: every dialog in the `story` pack, searchable, played in the
+ *   real story box on top of this panel.
+ * - **Flags**: the live story record, editable.
+ * - **Coverage**: a reviewed tick and notes per cutscene, dialog and quest,
+ *   exported as JSON or markdown.
+ *
+ * Every write goes to the dev save slot (`StoryDevStateService`): the real
+ * save is parked first and comes back with Restore.
+ *
+ * Developer-only (the developer-settings gate), so English inline rather than
+ * i18n keys, like the map browser.
+ */
+@Component({
+    selector: 'app-story-dev-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [PmdDialogFrameComponent],
+    templateUrl: './story-dev-dialog.component.html',
+    styleUrl: './story-dev-dialog.component.scss',
+})
+export class StoryDevDialogComponent {
+    protected readonly dev = inject(StoryDevService);
+    protected readonly coverage = inject(StoryDevCoverageService);
+    private readonly dialogs = inject(DialogService);
+    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly data = inject<StoryDevPanelData | null>(DIALOG_DATA, { optional: true }) ?? {};
+
+    protected readonly tabs = TABS;
+    protected readonly tab = signal<StoryDevTab>(this.data.tab ?? 'overview');
+    protected readonly status = signal<string | null>(this.data.status ?? null);
+    protected readonly working = signal(false);
+
+    // ─── what there is ───
+
+    private readonly campaigns = storyCampaigns();
+    protected readonly overview: OverviewSection[] = this.dev.overview();
+    protected readonly points: StoryPointRow[] = this.dev.points();
+    protected readonly dialogGroups = this.dev.dialogCatalog();
+    protected readonly quests = STORY_QUESTS;
+    protected readonly dungeons = DUNGEON_REGISTRY;
+    protected readonly writtenBeats = [...writtenBeatIds(this.campaigns)].sort();
+
+    protected readonly pointSections: PointSection[] = [
+        ...this.campaigns.map(campaign => ({
+            id: campaign.id,
+            title: this.overview.find(s => s.id === 'acts')?.rows.find(r => r.id === `act:${campaign.id}`)?.name ?? campaign.id,
+            rows: this.points.filter(point => point.group === campaign.id),
+        })),
+        { id: 'dungeons', title: 'Dungeon bosses and clears on the line', rows: this.points.filter(p => p.group === 'dungeons') },
+    ].filter(section => section.rows.length > 0);
+
+    /** The point the slot was last put at, with its row. */
+    protected readonly current = computed(() => {
+        const index = this.dev.point();
+        if (index === null) return null;
+        return { index, row: this.points[index] ?? null, atEnd: index >= this.points.length };
+    });
+
+    // ─── story tab ───
+
+    protected readonly openChain = signal<string | null>(null);
+
+    protected chainOf(row: StoryPointRow): { beats: readonly string[]; clears: readonly string[]; unknown: readonly string[] } {
+        if (!row.beatId) return { beats: [], clears: row.dungeonId ? [row.dungeonId] : [], unknown: [] };
+        const chain = beatChain(row.beatId, this.campaigns);
+        return { beats: chain.beats, clears: chain.clears, unknown: chain.requiresUnknown };
+    }
+
+    protected async play(index: number): Promise<void> {
+        await this.travel(() => this.dev.jumpTo(index, { travel: true }));
+    }
+
+    protected async setOnly(index: number): Promise<void> {
+        await this.inPlace(() => this.dev.jumpTo(index, { travel: false }), `Save set to just before point ${index + 1}.`);
+    }
+
+    protected async step(delta: number): Promise<void> {
+        const at = this.dev.point() ?? -1;
+        const next = Math.max(0, Math.min(this.points.length - 1, at + delta));
+        await this.play(next);
+    }
+
+    protected async toEnd(): Promise<void> {
+        await this.travel(() => this.dev.jumpToEnd());
+    }
+
+    protected async questAvailable(questId: string): Promise<void> {
+        await this.travel(() => this.dev.jumpToQuest(questId));
+    }
+
+    // ─── dialogs tab ───
+
+    protected readonly dialogText = signal('');
+    protected readonly dialogNamespace = signal<string>(this.data.tab === 'dialogs' ? 'all' : 'all');
+    protected readonly openText = signal<string | null>(null);
+
+    protected readonly filteredDialogs = computed(() => {
+        const text = this.dialogText().trim().toLowerCase();
+        const namespace = this.dialogNamespace();
+        return this.dialogGroups
+            .filter(group => namespace === 'all' || group.namespace.id === namespace)
+            .map(group => ({
+                ...group,
+                dialogs: text
+                    ? group.dialogs.filter(
+                          d => d.key.toLowerCase().includes(text) || d.text.some(line => line.toLowerCase().includes(text)),
+                      )
+                    : group.dialogs,
+            }))
+            .filter(group => group.dialogs.length > 0);
+    });
+
+    protected async playDialog(lines: readonly string[]): Promise<void> {
+        if (this.working()) return;
+        this.working.set(true);
+        try {
+            await this.dev.playDialog(lines);
+        } finally {
+            this.working.set(false);
+        }
+    }
+
+    protected async playEntry(entry: DialogEntry): Promise<void> {
+        await this.playDialog(entry.lines);
+    }
+
+    // ─── flags tab ───
+
+    protected readonly record = signal<RecordView | null>(null);
+    protected readonly newFlag = signal('');
+    protected readonly clearPick = signal(DUNGEON_REGISTRY[0]?.id ?? '');
+
+    protected async loadRecord(): Promise<void> {
+        const raw = await this.dev.readRecord();
+        const beats = new Set(raw.beats);
+        this.record.set({
+            flags: Object.entries(raw.flags)
+                .map(([id, on]) => ({ id, on: on === true }))
+                .sort((a, b) => a.id.localeCompare(b.id)),
+            beats: [...new Set([...this.writtenBeats, ...raw.beats])].sort().map(id => ({ id, on: beats.has(id) })),
+            choices: Object.entries(raw.choices).map(([id, value]) => ({ id, value })),
+            clears: raw.clears,
+            rankPoints: raw.rankPoints,
+        });
+    }
+
+    protected async toggleFlag(flag: string, on: boolean): Promise<void> {
+        await this.inPlace(() => this.dev.setFlag(flag, on), `${flag} ${on ? 'set' : 'cleared'}.`);
+        await this.loadRecord();
+    }
+
+    protected async addFlag(): Promise<void> {
+        const flag = this.newFlag().trim();
+        if (!flag) return;
+        this.newFlag.set('');
+        await this.toggleFlag(flag, true);
+    }
+
+    protected async toggleBeat(beat: string, on: boolean): Promise<void> {
+        await this.inPlace(() => this.dev.setBeat(beat, on), `${beat} ${on ? 'marked played' : 'unmarked'}.`);
+        await this.loadRecord();
+    }
+
+    protected async addClear(): Promise<void> {
+        const id = this.clearPick();
+        await this.inPlace(() => this.dev.addClear(id), `${id} recorded as cleared.`);
+        await this.loadRecord();
+    }
+
+    // ─── coverage tab ───
+
+    protected readonly coverageItems: CoverageItem[] = [
+        ...this.points.filter(p => p.cutscene).map(p => ({ id: p.id, section: 'Cutscenes', title: `${p.chapter} ${p.title}` })),
+        ...this.quests.map(q => ({ id: `quest:${q.id}`, section: 'Story quests', title: q.title })),
+        ...this.dialogGroups.flatMap(group =>
+            group.dialogs.map(d => ({ id: `dialog:${d.key}`, section: `Dialogs: ${group.namespace.label}`, title: d.title })),
+        ),
+    ];
+
+    protected readonly coverageSections = computed(() => {
+        const marks = this.coverage.marks();
+        const sections = [...new Set(this.coverageItems.map(item => item.section))];
+        return sections.map(section => {
+            const rows = this.coverageItems.filter(item => item.section === section);
+            return { section, rows, reviewed: rows.filter(row => marks[row.id]?.reviewed).length };
+        });
+    });
+
+    protected readonly reviewedCount = computed(() => {
+        const marks = this.coverage.marks();
+        return this.coverageItems.filter(item => marks[item.id]?.reviewed).length;
+    });
+
+    protected readonly exportText = signal<string | null>(null);
+
+    protected exportAs(kind: 'json' | 'md'): void {
+        const data = coverageExport(this.coverageItems, this.coverage.marks(), new Date());
+        const text = kind === 'json' ? JSON.stringify(data, null, 2) : coverageMarkdown(data);
+        this.exportText.set(text);
+        try {
+            const blob = new Blob([text], { type: kind === 'json' ? 'application/json' : 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `pmd-story-coverage.${kind}`;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            /* the text stays in the box below to copy */
+        }
+    }
+
+    protected async copyExport(): Promise<void> {
+        const text = this.exportText();
+        if (!text) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            this.status.set('Copied.');
+        } catch {
+            this.status.set('The clipboard refused; select the text and copy it.');
+        }
+    }
+
+    protected reviewed(id: string): boolean {
+        return this.coverage.marks()[id]?.reviewed ?? false;
+    }
+
+    protected notes(id: string): string {
+        return this.coverage.marks()[id]?.notes ?? '';
+    }
+
+    // ─── overview actions ───
+
+    protected actionLabel(row: OverviewRow): string {
+        if (row.actionLabel) return row.actionLabel;
+        switch (row.action?.kind) {
+            case 'point':
+                return 'Play';
+            case 'dungeon':
+                return 'Play';
+            case 'station':
+                return 'Go there';
+            case 'dialog':
+                return 'Hear';
+            case 'dialogs':
+                return 'Browse';
+            case 'quest':
+                return 'Make available';
+            case 'map-browser':
+                return 'Map browser';
+            default:
+                return '';
+        }
+    }
+
+    protected async run(action: OverviewAction): Promise<void> {
+        switch (action.kind) {
+            case 'point':
+                return this.play(action.index);
+            case 'quest':
+                return this.questAvailable(action.questId);
+            case 'dungeon':
+                return this.travel(() => this.dev.playDungeon(action.dungeonId));
+            case 'station':
+                return this.travel(async () => ((await this.dev.openStationIn(action.scene, action.key)) ? null : 'travel'));
+            case 'dialog':
+                return this.playDialog(action.lines);
+            case 'dialogs':
+                this.dialogNamespace.set(action.namespace);
+                this.tab.set('dialogs');
+                return;
+            case 'map-browser':
+                this.dialogRef.close();
+                this.dialogs.open(MapBrowserDialogComponent);
+                return;
+        }
+    }
+
+    // ─── the slot ───
+
+    protected async restore(): Promise<void> {
+        this.dialogRef.close();
+        const ok = await this.dev.restoreRealSave();
+        if (!ok) await openStoryDevPanel(this.dialogs, { status: 'Could not restore: no readable parked save, or still busy.' });
+    }
+
+    protected selectTab(tab: StoryDevTab): void {
+        this.tab.set(tab);
+        this.status.set(null);
+        if (tab === 'flags') void this.loadRecord();
+    }
+
+    /**
+     * An action that goes somewhere: the panel closes first (it owns the keys
+     * and the pad, and a cutscene or a station needs the screen), and comes
+     * back with the refusal if there is one.
+     */
+    private async travel(work: () => Promise<StoryDevRefusal | null>): Promise<void> {
+        if (this.dev.busy()) {
+            this.status.set(STORY_DEV_REFUSALS.busy);
+            return;
+        }
+        this.dialogRef.close();
+        const refusal = await work();
+        if (refusal) await openStoryDevPanel(this.dialogs, { tab: this.tab(), status: STORY_DEV_REFUSALS[refusal] });
+    }
+
+    /** An action that only writes the save: the panel stays, and says how it went. */
+    private async inPlace(work: () => Promise<StoryDevRefusal | null>, done: string): Promise<void> {
+        if (this.working()) return;
+        this.working.set(true);
+        try {
+            const refusal = await work();
+            this.status.set(refusal ? STORY_DEV_REFUSALS[refusal] : done);
+        } finally {
+            this.working.set(false);
+        }
+    }
+
+    protected value(event: Event): string {
+        return (event.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value;
+    }
+
+    protected checked(event: Event): boolean {
+        return (event.target as HTMLInputElement).checked;
+    }
+}

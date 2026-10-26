@@ -2,6 +2,7 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dialog.component';
+import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
@@ -262,6 +263,21 @@ import {
                 </div>
                 <p id="map-browser-hint" class="chat-hint">
                     Preview every town, camp, interior, story stage and arena without saving anything.
+                </p>
+                <div class="row chat-row">
+                    <span id="story-browser-label">Story browser</span>
+                    <button
+                        type="button"
+                        class="pmd-button"
+                        data-testid="open-story-browser"
+                        aria-describedby="story-browser-hint"
+                        (click)="openStoryBrowser()">
+                        Open
+                    </button>
+                </div>
+                <p id="story-browser-hint" class="chat-hint">
+                    Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags, mark what you reviewed.
+                    Runs on a throwaway dev save slot.
                 </p>
             }
 
@@ -856,6 +872,11 @@ export class AudioSettingsDialogComponent {
     protected openMapBrowser(): void {
         this.dialogRef.close();
         this.dialogs.open(MapBrowserDialogComponent);
+    }
+
+    protected openStoryBrowser(): void {
+        this.dialogRef.close();
+        void openStoryDevPanel(this.dialogs);
     }
 
     protected readonly lighting = inject(TownLightingService);

@@ -1,0 +1,262 @@
+import { defineCampaign } from '../story/campaign';
+import type { StoryCampaign } from '../story/campaign';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../story/campaigns';
+import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
+import { evaluateUnlocks } from '../progression/unlock';
+import { emptyGateSnapshot, evaluateGate } from '../progression/gate';
+import type { GateSnapshot } from '../progression/gate';
+import { isCampaignActive } from '../story/campaign';
+import { storyBeatEffects } from './story-dev-catalog';
+import {
+    beatChain,
+    buildStoryTimeline,
+    clearPathTo,
+    stateAfterAll,
+    stateBefore,
+    stepId,
+    unwrittenGateBeats,
+} from './story-timeline';
+import type { StoryTimeline, StoryTimelineInput, TimelineDungeon } from './story-timeline';
+
+const D = (id: string, index: number): TimelineDungeon => ({ id, index, displayName: id });
+const DUNGEONS = [D('woods', 1), D('cave', 2), D('peak', 3), D('sea', 4)];
+
+/** A linear chain: each dungeon opens once the previous one is cleared. */
+function linearUnlocks(snapshot: GateSnapshot): ReadonlySet<string> {
+    const open = new Set<string>(['woods']);
+    if (snapshot.clearedCounts['woods']) open.add('cave');
+    if (snapshot.clearedCounts['cave']) open.add('peak');
+    if (snapshot.clearedCounts['peak']) open.add('sea');
+    return open;
+}
+
+const MAIN = defineCampaign({
+    id: 'main',
+    order: 0,
+    nameKey: 'x',
+    completionBeat: 'main.complete',
+    beats: [
+        { id: 'main.wake', home: { kind: 'district', id: 'Beach' }, pushAt: [], priority: 100 },
+        { id: 'main.boss', home: { kind: 'boss', dungeonId: 'woods' }, pushAt: ['boss-floor'] },
+        { id: 'main.after', requires: { kind: 'cleared', dungeonId: 'woods' }, home: { kind: 'hub' }, priority: 50 },
+        { id: 'main.desk', requires: { kind: 'beat', beat: 'main.after' }, home: { kind: 'station', id: 'guild' }, priority: 40 },
+        { id: 'main.room', home: { kind: 'floor', dungeonId: 'peak', floor: 3 }, pushAt: ['floor-enter'] },
+        { id: 'main.final', home: { kind: 'boss', dungeonId: 'sea' }, pushAt: ['boss-floor'] },
+    ],
+});
+
+const SIDE = defineCampaign({
+    id: 'side',
+    order: 10,
+    nameKey: 'y',
+    gate: { kind: 'beat', beat: 'main.desk' },
+    completionBeat: 'side.complete',
+    beats: [
+        { id: 'side.a', home: { kind: 'hub' }, priority: 60 },
+        { id: 'side.b', requires: { kind: 'all', of: [{ kind: 'beat', beat: 'side.a' }, { kind: 'cleared', dungeonId: 'cave' }] }, home: { kind: 'district', id: 'South' }, priority: 30 },
+    ],
+});
+
+function fixture(extra: Partial<StoryTimelineInput> = {}): StoryTimeline {
+    return buildStoryTimeline({
+        campaigns: [MAIN, SIDE],
+        dungeons: DUNGEONS,
+        unlocked: linearUnlocks,
+        storyBossDungeons: new Set(['cave']),
+        effects: { 'main.after': { flags: ['saw-after'] }, 'side.a': { grants: ['plot'] } },
+        clearFlags: id => [`met.${id}`],
+        ...extra,
+    });
+}
+
+describe('buildStoryTimeline (fixture campaigns)', () => {
+    it('orders town beats by priority, then clears the next open dungeon, playing boss and floor beats inside it', () => {
+        const timeline = fixture();
+        expect(timeline.steps.map(stepId)).toEqual([
+            'beat:main.wake',
+            'beat:main.boss', // the woods' boss beat IS its clear
+            'beat:main.after',
+            'beat:main.desk',
+            'beat:side.a', // side opens on main.desk
+            'boss:cave', // a story boss with no beat
+            'beat:side.b', // due once the cave is cleared
+            'beat:main.room', // peak floor 3, on the way through the peak
+            'clear:peak',
+            'beat:main.final',
+        ]);
+        expect(timeline.unreached).toEqual([]);
+    });
+
+    it('records the clear, its flags and the beat effects on the step that makes them', () => {
+        const timeline = fixture();
+        const boss = timeline.steps.find(step => stepId(step) === 'beat:main.boss')!;
+        expect(boss.adds).toEqual({ beats: ['main.boss'], clears: ['woods'], flags: ['met.woods'], grants: [] });
+        const after = timeline.steps.find(step => stepId(step) === 'beat:main.after')!;
+        expect(after.adds.flags).toEqual(['saw-after']);
+        const sideA = timeline.steps.find(step => stepId(step) === 'beat:side.a')!;
+        expect(sideA.adds.grants).toEqual(['plot']);
+    });
+
+    it('stamps a campaign completion beat on the step that finishes it', () => {
+        const timeline = fixture();
+        const sideB = timeline.steps.find(step => stepId(step) === 'beat:side.b')!;
+        expect(sideB.adds.beats).toEqual(['side.b', 'side.complete']);
+        const last = timeline.steps[timeline.steps.length - 1];
+        expect(last.adds.beats).toEqual(['main.final', 'main.complete']);
+        expect(last.adds.clears).toEqual(['sea']);
+    });
+
+    it('stateBefore is the union of every earlier step, so each step is exactly the next one due', () => {
+        const timeline = fixture();
+        const index = timeline.steps.findIndex(step => stepId(step) === 'beat:side.b');
+        const before = stateBefore(timeline, index);
+        expect(before.beats).toEqual(['main.wake', 'main.boss', 'main.after', 'main.desk', 'side.a']);
+        expect(before.clears).toEqual(['woods', 'cave']);
+        expect(before.flags).toEqual(['met.woods', 'saw-after', 'met.cave']);
+        expect(before.grants).toEqual(['plot']);
+        expect(stateBefore(timeline, 0)).toEqual({ beats: [], clears: [], flags: [], grants: [] });
+        // Clamped at both ends.
+        expect(stateBefore(timeline, -3)).toEqual(stateBefore(timeline, 0));
+        expect(stateBefore(timeline, 999)).toEqual(stateAfterAll(timeline));
+    });
+
+    it('reports a boss beat whose gate never passed before its dungeon fell, and does not clear past what is needed', () => {
+        const late = defineCampaign({
+            id: 'late',
+            order: 20,
+            nameKey: 'z',
+            beats: [
+                { id: 'late.boss', requires: { kind: 'beat', beat: 'nobody.writes.this' }, home: { kind: 'boss', dungeonId: 'woods' }, pushAt: ['boss-floor'] },
+            ],
+        });
+        const timeline = buildStoryTimeline({ campaigns: [late], dungeons: DUNGEONS, unlocked: linearUnlocks });
+        expect(timeline.steps.map(stepId)).toEqual(['clear:woods']);
+        expect(timeline.unreached).toEqual([
+            { campaignId: 'late', beatId: 'late.boss', reason: "its dungeon 'woods' was cleared before its gate passed" },
+        ]);
+    });
+
+    it('stops when the dungeon a beat needs never opens', () => {
+        const timeline = buildStoryTimeline({ campaigns: [MAIN], dungeons: DUNGEONS, unlocked: () => new Set(['woods']) });
+        expect(timeline.unreached.map(u => u.beatId)).toEqual(['main.room', 'main.final']);
+        expect(timeline.unreached[0].reason).toBe("its dungeon 'peak' never opens");
+    });
+});
+
+describe('beatChain', () => {
+    it('walks gates transitively through beats and the campaign gate', () => {
+        expect(beatChain('side.b', [MAIN, SIDE])).toEqual({
+            beats: ['main.desk', 'main.after', 'side.a'],
+            clears: ['woods', 'cave'],
+            requiresUnknown: [],
+        });
+    });
+
+    it('expands a completion beat into its campaign and names beats nobody declares', () => {
+        const after = defineCampaign({
+            id: 'after',
+            order: 30,
+            nameKey: 'q',
+            gate: { kind: 'any', of: [{ kind: 'beat', beat: 'side.complete' }, { kind: 'beat', beat: 'act9.none' }] },
+            beats: [{ id: 'after.a', requires: { kind: 'beat', beat: 'act9.ghost' }, home: { kind: 'hub' } }],
+        });
+        const chain = beatChain('after.a', [MAIN, SIDE, after]);
+        expect(new Set(chain.beats)).toEqual(new Set(['side.a', 'side.b', 'main.desk', 'main.after']));
+        // `any` takes its first branch, so act9.none is not followed.
+        expect(chain.requiresUnknown).toEqual(['act9.ghost']);
+        expect(beatChain('not.a.beat', [MAIN]).requiresUnknown).toEqual(['not.a.beat']);
+    });
+});
+
+describe('clearPathTo and unwrittenGateBeats', () => {
+    it('clears in chain order until the targets are cleared, null when one never opens', () => {
+        const from = { beats: [], clears: ['woods'], flags: [], grants: [] };
+        expect(clearPathTo(['peak'], { dungeons: DUNGEONS, unlocked: linearUnlocks }, from)).toEqual(['cave', 'peak']);
+        expect(clearPathTo(['woods'], { dungeons: DUNGEONS, unlocked: linearUnlocks }, from)).toEqual([]);
+        expect(clearPathTo(['nowhere'], { dungeons: DUNGEONS, unlocked: linearUnlocks }, from)).toBeNull();
+    });
+
+    it('lists gate beats no campaign writes, with what each guards', () => {
+        const map = unwrittenGateBeats(
+            [
+                { owner: 'zone:a', gate: { kind: 'beat', beat: 'act2.start' } },
+                { owner: 'zone:b', gate: { kind: 'any', of: [{ kind: 'beat', beat: 'act2.start' }, { kind: 'beat', beat: 'main.desk' }] } },
+                { owner: 'zone:c', gate: { kind: 'beat', beat: 'main.complete' } },
+            ],
+            [MAIN, SIDE],
+        );
+        expect([...map.entries()]).toEqual([['act2.start', ['zone:a', 'zone:b']]]);
+    });
+});
+
+describe('the shipped story line', () => {
+    const campaigns = BUILT_IN_STORY_CAMPAIGNS as readonly StoryCampaign[];
+    const timeline = buildStoryTimeline({
+        campaigns,
+        dungeons: DUNGEON_REGISTRY,
+        unlocked: snapshot => evaluateUnlocks(snapshot).dungeons,
+        storyBossDungeons: new Set(['frosty-forest', 'mt-blaze', 'buried-relic']),
+        effects: storyBeatEffects(),
+    });
+
+    it('reaches every shipped beat', () => {
+        expect(timeline.unreached).toEqual([]);
+        const played = new Set(timeline.steps.flatMap(step => step.adds.beats));
+        for (const campaign of campaigns) {
+            for (const beat of campaign.beats) expect(played.has(beat.id), beat.id).toBe(true);
+            expect(played.has(campaign.completionBeat!), campaign.completionBeat).toBe(true);
+        }
+    });
+
+    it('opens on the beach and ends on Lugia', () => {
+        expect(stepId(timeline.steps[0])).toBe('beat:act1.awakening');
+        expect(stepId(timeline.steps[1])).toBe('beat:act1.tutorial');
+        expect(stepId(timeline.steps[timeline.steps.length - 1])).toBe('beat:act1.lugia');
+    });
+
+    it('holds each step to its dependency chain: every beat and clear the chain names is in the state before it', () => {
+        timeline.steps.forEach((step, index) => {
+            if (step.kind !== 'beat') return;
+            const before = stateBefore(timeline, index);
+            const chain = beatChain(step.beat.id, campaigns);
+            expect(chain.requiresUnknown, step.beat.id).toEqual([]);
+            for (const beat of chain.beats) expect(before.beats, `${step.beat.id} needs ${beat}`).toContain(beat);
+            for (const clear of chain.clears) expect(before.clears, `${step.beat.id} needs ${clear}`).toContain(clear);
+        });
+    });
+
+    it('makes each beat due in the state before it (its gate and its campaign gate pass, it is unplayed)', () => {
+        timeline.steps.forEach((step, index) => {
+            if (step.kind !== 'beat') return;
+            const before = stateBefore(timeline, index);
+            const clearedCounts = Object.fromEntries(before.clears.map(id => [id, 1]));
+            const snapshot = { ...emptyGateSnapshot(), beats: new Set(before.beats), clearedCounts };
+            const campaign = campaigns.find(c => c.id === step.campaignId)!;
+            expect(isCampaignActive(campaign, snapshot), step.beat.id).toBe(true);
+            expect(step.beat.requires ? evaluateGate(step.beat.requires, snapshot) : true, step.beat.id).toBe(true);
+            expect(before.beats).not.toContain(step.beat.id);
+        });
+    });
+
+    it('clears dungeons only in an order the unlock web allows', () => {
+        timeline.steps.forEach((step, index) => {
+            const dungeon = step.kind === 'beat' ? step.dungeonId : step.dungeonId;
+            if (!dungeon) return;
+            const before = stateBefore(timeline, index);
+            const snapshot = {
+                ...emptyGateSnapshot(),
+                beats: new Set(before.beats),
+                clearedCounts: Object.fromEntries(before.clears.map(id => [id, 1])),
+            };
+            expect(evaluateUnlocks(snapshot).dungeons.has(dungeon), dungeon).toBe(true);
+        });
+    });
+
+    it('writes the scene-owned flags and deeds on the beats that own them', () => {
+        const adds = (id: string) => timeline.steps.find(step => stepId(step) === `beat:${id}`)!.adds;
+        expect(adds('act1.tutorial')).toMatchObject({ flags: ['tutorial-child-found'], grants: ['tutorial-plot'] });
+        expect(adds('act1.alakazam-sighting').flags).toEqual(['team-alakazam-intro']);
+        expect(adds('square.plot').grants).toEqual(['plot']);
+        expect(adds('act1.bidoof').clears).toEqual(['tiny-woods']);
+    });
+});

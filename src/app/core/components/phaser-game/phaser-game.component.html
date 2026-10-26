@@ -57,6 +57,12 @@
 @if (uiOverlayReady()) {
     <app-map-preview-banner></app-map-preview-banner>
 }
+<!-- The story browser's dev save slot (Settings → Developer → Story
+     browser): up while the real save is parked, with the panel, the next
+     point and Restore. Renders nothing outside the slot. -->
+@if (uiOverlayReady()) {
+    <app-story-dev-banner></app-story-dev-banner>
+}
 <!-- Whiscash Pond (owner playtest 2026-09-27): the lake in full view, over
      the canvas and everything above it, instead of in a dialog. Screen space
      for the chat's reason — it is sized to the real viewport, not the canvas

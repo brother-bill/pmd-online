@@ -1,4 +1,5 @@
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
+import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
@@ -335,6 +336,7 @@ export class TestApiService {
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
+    private readonly storyDev = inject(StoryDevStateService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
     private readonly emotes = inject(EmoteService);
@@ -2197,6 +2199,11 @@ export class TestApiService {
                     // A map-browser preview left up by a test would keep the
                     // NEXT test's story quiet (`MapPreviewStateService`).
                     this.mapPreview.end();
+                    // A story-browser dev slot left up would hold the cloud push,
+                    // the ledger and the register for every later test; the
+                    // save it parked is the previous test's, and the wipe
+                    // below replaces it anyway.
+                    this.storyDev.clearBackup();
                     this.gallery.setOpen(false);
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
