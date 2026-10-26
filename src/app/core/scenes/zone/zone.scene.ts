@@ -142,9 +142,9 @@ export class ZoneScene extends DistrictScene {
     }
 
     /** What a probe reads (`__pmdTestApi.campResidents`). Null off a camp. */
-    campReport(): { slug: CampSlug; residents: CampResidentReport[] } | null {
+    campReport(): { slug: CampSlug; width: number; height: number; residents: CampResidentReport[] } | null {
         if (!this.camp) return null;
-        return { slug: this.camp, residents: this.residents?.report() ?? [] };
+        return { slug: this.camp, width: this.map.widthPx, height: this.map.heightPx, residents: this.residents?.report() ?? [] };
     }
 
     protected override promptTargets() {

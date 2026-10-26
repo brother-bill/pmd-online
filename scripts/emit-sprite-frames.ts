@@ -56,6 +56,7 @@ interface Manifest {
 async function measure(id: string): Promise<{
     walk: [number, number];
     idle: [number, number];
+    sleep: [number, number];
     max: [number, number];
 } | null> {
     const res = await fetch(`${ASSET_BASE}/sprites/${id}/manifest.json`);
@@ -74,9 +75,18 @@ async function measure(id: string): Promise<{
     const walk = size(variant.animations['Walk']) ?? size(variant.animations['Idle']);
     const idle = size(variant.animations['Idle']) ?? walk;
     if (!walk || !idle) return null;
+    // The pose a sleeper lies in (SLEEP_POSE_ANIMATIONS, in the driver's
+    // order): a camp resident asleep shows this frame, wider than its Idle
+    // on a long-bodied species.
+    const sleep =
+        size(variant.animations['Sleep']) ??
+        size(variant.animations['EventSleep']) ??
+        size(variant.animations['Laying']) ??
+        idle;
     return {
         walk,
         idle,
+        sleep,
         max: [
             Math.max(...anims.map(a => a.frame_width)),
             Math.max(...anims.map(a => a.frame_height)),

@@ -1052,6 +1052,28 @@ describe('createSpeechBubble — readable on a small phone (owner 2026-10-05)', 
         bubble.setPosition(view.x + 300, 100);
         expect(bubble.metrics().shiftX).toBe(0);
     });
+
+    it('also slides inside its bounds, a painting narrower than the view', () => {
+        const view = { x: -200, width: 2338 / ZOOM };
+        const phone = onScreen(PHONE_DISPLAY_SCALE, view, 120);
+        const bubble = createSpeechBubble(phone.scene, 'hello there', {
+            zoom: ZOOM,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+            bounds: { left: 0, right: 320 },
+        });
+        // Well inside the view, but its box would cross the painting's left edge.
+        bubble.setPosition(30, 100);
+        const metrics = bubble.metrics();
+        expect(30 - metrics.boxW / 2).toBeLessThan(0);
+        expect(30 - metrics.boxW / 2).toBeGreaterThanOrEqual(view.x);
+        expect(metrics.shiftX).toBeGreaterThan(0);
+        expect(metrics.boxLeft).toBeGreaterThanOrEqual(0);
+        expect([phone.container.x, phone.container.y]).toEqual([30, 100]);
+        // And its right edge.
+        bubble.setPosition(290, 100);
+        expect(bubble.metrics().boxLeft + bubble.metrics().boxW).toBeLessThanOrEqual(320);
+    });
 });
 
 describe('createSpeechBubble — the ink in the middle of the box (owner 2026-10-25)', () => {

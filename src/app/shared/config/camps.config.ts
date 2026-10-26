@@ -116,26 +116,6 @@ export function isCampSlug(value: string): value is CampSlug {
     return Object.prototype.hasOwnProperty.call(CAMP_PRICE_TIER, value);
 }
 
-/**
- * Habitats with a painting on the CDN but no walkable map yet
- * (`public/maps/zone-<slug>.json`). They can be bought — owning one houses its
- * Pokémon, which is what the purchase is for — but not walked into until the
- * map is authored; the Friend Areas list says so. `camps.config.spec.ts`
- * fails when a map lands and this set still names it, or the reverse.
- */
-export const CAMPS_WITHOUT_MAP: ReadonlySet<CampSlug> = new Set<CampSlug>([
-    'tadpole-pond',
-    'volcanic-pit',
-    'mystic-lake',
-    'rainbow-peak',
-    'stratos-lookout',
-]);
-
-/** Can the player walk into this camp? */
-export function campVisitable(slug: CampSlug): boolean {
-    return !CAMPS_WITHOUT_MAP.has(slug);
-}
-
 /** What a camp costs at Sudowoodo's Wares, in carried Poké. */
 export function campPrice(slug: CampSlug): number {
     return BALANCE.camps.price[CAMP_PRICE_TIER[slug]];

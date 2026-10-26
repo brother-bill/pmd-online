@@ -34,6 +34,13 @@ interface CampState {
 
 interface RosterRow { id: string; species: string; partySlot: number }
 
+/** What `campResidents` says about where each resident is drawn. */
+interface CampDrawn {
+    width: number;
+    height: number;
+    residents: { id: string; drawn: { x: number; y: number; w: number; h: number } }[];
+}
+
 function api<T>(page: Page, run: string, ...args: unknown[]): Promise<T> {
     return page.evaluate(({ run, args }) => (window as any).__pmdTestApi[run](...args), { run, args }) as Promise<T>;
 }
@@ -212,6 +219,55 @@ test.describe.serial('base camps (doc 65)', () => {
         // ─── and the camp's road leads back to the sign ───
         await waitForPlayerControl(page);
         await walkIntoExit(page, 'ArrowRight', 'PlotScene');
+        await waitForPlayerControl(page);
+    });
+
+    // The five camps mapped last (Tadpole Pond, Volcanic Pit, Mystic Lake,
+    // Rainbow Peak, Stratos Lookout) were painted as water, lava or cloud;
+    // their ground is pinned per map in `camp-layout.spec.ts`. One of them,
+    // walked: in through the sign, its residents standing, out down its
+    // channel back to the sign.
+    test('Mystic Lake, a camp of open water, is walked into, lived in and walked out of', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        const lake = 'mystic-lake';
+        const ids = await page.evaluate(async slug => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(async () => {
+                await api.earnMoney(5_000);
+                const lapras = await api.recruit('Lapras', 20, 'wild');
+                const dratini = await api.recruit('Dratini', 12, 'wild');
+                if (await api.buyCamp(slug) !== 'bought') throw new Error('Mystic Lake was not bought');
+                return [dratini.id, lapras.id];
+            });
+        }, lake) as string[];
+
+        expect(await api<boolean>(page, 'openPlot')).toBe(true);
+        await sceneIs(page, 'PlotScene');
+        await waitForPlayerControl(page);
+        const signing = api(page, 'openDistrictStation', 'sign');
+        await readStory(page, { choose: COPY.sign.camps });
+        await signing;
+        const visit = page.getByRole('dialog', { name: COPY.list.title.visit });
+        await expect(visit).toBeVisible();
+        const row = visit.locator(`[data-camp="${lake}"]`);
+        await expect(row).toContainText('Dratini, Lapras');
+        await row.click();
+        await sceneIs(page, 'ZoneScene');
+        await waitForPlayerControl(page);
+
+        await expect.poll(async () => (await api<{ slug: string; residents: { id: string }[] } | null>(page, 'campResidents'))
+            ?.residents.map(r => r.id).sort(), { timeout: 30_000 }).toEqual([...ids].sort());
+        // Every frame either can show is drawn inside the painting (doc 65 §5),
+        // measured off the sheets the scene loaded, not the fixture.
+        const camp = await api<CampDrawn>(page, 'campResidents');
+        for (const r of camp.residents) {
+            expect(r.drawn.w, r.id).toBeGreaterThan(0);
+            expect([r.drawn.x >= 0, r.drawn.y >= 0, r.drawn.x + r.drawn.w <= camp.width, r.drawn.y + r.drawn.h <= camp.height], r.id)
+                .toEqual([true, true, true, true]);
+        }
+
+        await walkIntoExit(page, 'ArrowDown', 'PlotScene');
         await waitForPlayerControl(page);
     });
 });

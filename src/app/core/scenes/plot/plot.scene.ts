@@ -89,7 +89,7 @@ import {
     type FriendAreasData,
     type FriendAreasResult,
 } from '../../../shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
-import { campVisitable, type CampSlug } from '../../../shared/config/camps.config';
+import type { CampSlug } from '../../../shared/config/camps.config';
 import type { ZoneSceneData } from '../zone/zone.scene';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
@@ -3191,7 +3191,7 @@ export class PlotScene extends DistrictScene {
      * comes back here, to the sign (`arrivedFrom === 'camp'`).
      */
     async visitCamp(slug: CampSlug): Promise<boolean> {
-        if (!campVisitable(slug) || this.departing || !this.player?.sprite) return false;
+        if (this.departing || !this.player?.sprite) return false;
         this.departing = true;
         this.player.inputLocked = true;
         await this.fadeOut(300);

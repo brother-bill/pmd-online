@@ -33,7 +33,12 @@ export interface CampGround {
     readonly height: number;
     readonly colliders: readonly CampCollider[];
     readonly exits: readonly CampRect[];
-    /** Authored points (house, sign …): kept clear, nobody stands on one. */
+    /**
+     * Authored points (house, sign …): kept clear, nobody stands on one. A
+     * map also marks `keep-clear` points where the ground is walkable but no
+     * resident should stand: stepping stones over water, the one stair up a
+     * cliff (Tadpole Pond, Rainbow Peak).
+     */
     readonly stations: readonly CampPoint[];
     /** Where the player arrives; the flood starts here. */
     readonly spawn: CampPoint;
@@ -144,12 +149,23 @@ export function campRandom(seed: number): () => number {
 }
 
 /**
- * Up to `count` home spots, spread over the camp: the first one random (by
- * `seed`), every next one the allowed point farthest from the arrival and
- * from everyone already placed. Fewer than `count` when the ground runs out —
- * a crowded camp shows fewer residents, never two in one spot.
+ * Up to `count` home spots, spread over the camp — `campCast` for residents
+ * of no particular size.
  */
 export function campSpots(ground: CampGround, count: number, seed: number): CampPoint[] {
+    return campCast(ground, Array.from({ length: Math.max(0, count) }, () => CAMP_NO_EXTENT), seed)
+        .filter((p): p is CampPoint => p !== null);
+}
+
+/**
+ * A home spot for each resident, by its extent: the biggest placed first,
+ * the first one random (by `seed`), every next one the allowed point
+ * farthest from the arrival and from everyone already placed, and only
+ * where every frame it can show stays on the painting (`campShowsWhole`). Null for a resident the ground has no room left for —
+ * a crowded camp shows fewer residents, never two in one spot and never one
+ * cut off by the edge.
+ */
+export function campCast(ground: CampGround, extents: readonly CampExtent[], seed: number): (CampPoint | null)[] {
     const reach = campReach(ground);
     const candidates: CampPoint[] = [];
     for (const id of reach) {
@@ -161,26 +177,35 @@ export function campSpots(ground: CampGround, count: number, seed: number): Camp
     }
     // Reach is a Set in flood order; sort so the layout does not depend on it.
     candidates.sort((a, b) => a.y - b.y || a.x - b.x);
-    if (candidates.length === 0 || count <= 0) return [];
+    const spots: (CampPoint | null)[] = extents.map(() => null);
+    if (candidates.length === 0) return spots;
+    const size = (e: CampExtent) => e.halfWidth * (e.up + e.down);
+    const order = extents.map((_, i) => i).sort((a, b) => size(extents[b]) - size(extents[a]) || a - b);
     const rand = campRandom(seed);
-    const spots: CampPoint[] = [candidates[Math.floor(rand() * candidates.length)]];
-    while (spots.length < count) {
+    const placed: CampPoint[] = [];
+    for (const i of order) {
+        const fits = candidates.filter(p => campShowsWhole(p, extents[i], ground));
         let best: CampPoint | null = null;
-        let bestScore = -1;
-        for (const p of candidates) {
-            let nearest = Math.hypot(p.x - ground.spawn.x, p.y - ground.spawn.y);
-            for (const s of spots) nearest = Math.min(nearest, Math.hypot(p.x - s.x, p.y - s.y));
-            if (nearest < CAMP_CLEARANCE.neighbour) continue;
-            // A little noise breaks ties between equally far points, so the
-            // cast does not line up on the painting's edge every time.
-            const score = nearest + rand() * 6;
-            if (score > bestScore) {
-                bestScore = score;
-                best = p;
+        if (placed.length === 0) {
+            best = fits.length > 0 ? fits[Math.floor(rand() * fits.length)] : null;
+        } else {
+            let bestScore = -1;
+            for (const p of fits) {
+                let nearest = Math.hypot(p.x - ground.spawn.x, p.y - ground.spawn.y);
+                for (const s of placed) nearest = Math.min(nearest, Math.hypot(p.x - s.x, p.y - s.y));
+                if (nearest < CAMP_CLEARANCE.neighbour) continue;
+                // A little noise breaks ties between equally far points, so the
+                // cast does not line up on the painting's edge every time.
+                const score = nearest + rand() * 6;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = p;
+                }
             }
         }
-        if (!best) break;
-        spots.push(best);
+        if (!best) continue;
+        spots[i] = best;
+        placed.push(best);
     }
     return spots;
 }
@@ -209,6 +234,7 @@ export function campWanderTarget(
     reach: ReadonlySet<string>,
     others: readonly CampPoint[],
     rand: () => number,
+    extent: CampExtent = CAMP_NO_EXTENT,
 ): CampPoint | null {
     for (let attempt = 0; attempt < 12; attempt++) {
         const angle = rand() * Math.PI * 2;
@@ -216,11 +242,99 @@ export function campWanderTarget(
         const p = campCell({ x: home.x + Math.cos(angle) * distance, y: home.y + Math.sin(angle) * distance });
         if (Math.hypot(p.x - from.x, p.y - from.y) < CAMP_CELL * 2) continue;
         if (!campSpotAllowed(p, ground, reach)) continue;
+        if (!campShowsWhole(p, extent, ground)) continue;
         if (others.some(o => Math.hypot(o.x - p.x, o.y - p.y) < CAMP_CLEARANCE.neighbour)) continue;
         if (!campWalkClear(from, p, reach)) continue;
         return p;
     }
     return null;
+}
+
+/**
+ * How far a resident's drawing reaches from its point, px. A PMD frame is
+ * drawn centred on the point, so this is half the WIDEST frame of any
+ * animation it plays (Idle, Walk, its sleep pose: a tail, a wing or a long
+ * body lying down) across, and half the TALLEST above and below. Frames are
+ * whole cells, so everything the art draws is inside them.
+ */
+export interface CampExtent {
+    readonly halfWidth: number;
+    readonly up: number;
+    readonly down: number;
+}
+
+/** No drawing at all: only the clearances apply. */
+export const CAMP_NO_EXTENT: CampExtent = { halfWidth: 0, up: 0, down: 0 };
+
+/** The extent of a resident whose animations use these `[width, height]` frames. */
+export function campExtentOf(frames: readonly (readonly number[])[]): CampExtent {
+    const width = Math.max(0, ...frames.map(f => f[0]));
+    const height = Math.max(0, ...frames.map(f => f[1]));
+    return { halfWidth: width / 2, up: height / 2, down: height / 2 };
+}
+
+/**
+ * The chat bubble a resident says its line in, world px: at most `width`
+ * across (the 96px wrap and its padding) and `height` tall (two wrapped
+ * lines, tail included), its tail tip `gap` over the frame's top edge.
+ * Sideways it slides along the painting to stay on it
+ * (`createSpeechBubble`'s `bounds`), as far as its tail lets it: the tail
+ * stays `tailReach` inside the box.
+ */
+export const CAMP_BUBBLE = { gap: 2, width: 104, height: 32, tailReach: 8 } as const;
+
+/** The box every frame of a resident standing at `p` is drawn inside. */
+export function campDrawnBox(p: CampPoint, extent: CampExtent): CampRect {
+    return { x: p.x - extent.halfWidth, y: p.y - extent.up, w: extent.halfWidth * 2, h: extent.up + extent.down };
+}
+
+function inside(box: CampRect, ground: CampGround): boolean {
+    return box.x >= 0 && box.y >= 0 && box.x + box.w <= ground.width && box.y + box.h <= ground.height;
+}
+
+/**
+ * Is every frame the resident can show inside the painting? The camera
+ * stops at the painting's edge, and on a painting narrower than the view the
+ * margin beyond it is bare, so anything past the edge is either cut off or
+ * drawn on nothing.
+ */
+export function campShowsWhole(p: CampPoint, extent: CampExtent, ground: CampGround): boolean {
+    return inside(campDrawnBox(p, extent), ground);
+}
+
+/**
+ * Where a resident's bubble is drawn, standing at `p`: centred over it, slid
+ * along the painting as the bubble does at run time (no further than its
+ * tail allows), on top of the tallest frame.
+ */
+export function campBubbleBox(p: CampPoint, extent: CampExtent, ground: CampGround): CampRect {
+    const { width, height, gap, tailReach } = CAMP_BUBBLE;
+    const maxShift = width / 2 - tailReach;
+    let left = p.x - width / 2;
+    if (left < 0) left = Math.min(0, left + maxShift);
+    else if (left + width > ground.width) left = Math.max(ground.width - width, left - maxShift);
+    return { x: left, y: p.y - extent.up - gap - height, w: width, h: height };
+}
+
+/**
+ * May a resident standing at `p` say something? Only where its bubble stays
+ * on the painting too; one standing under the painting's top edge, or
+ * hard against a side, keeps its thoughts to itself.
+ */
+export function campBubbleFits(p: CampPoint, extent: CampExtent, ground: CampGround): boolean {
+    return inside(campBubbleBox(p, extent, ground), ground);
+}
+
+/**
+ * The "zzZ" a sleeper's letters drift through, from its point, px: up to
+ * `right` to its right and `up` over its frame's top (`sleeperLetter`'s
+ * float, plus the largest letter).
+ */
+export const CAMP_SLEEP_LETTERS = { right: 26, up: 20 } as const;
+
+/** May a resident standing at `p` sleep there, its letters on the painting? */
+export function campLettersFit(p: CampPoint, extent: CampExtent, ground: CampGround): boolean {
+    return p.x + CAMP_SLEEP_LETTERS.right <= ground.width && p.y - extent.up - CAMP_SLEEP_LETTERS.up >= 0;
 }
 
 /** The parts of a mounted district map (`DistrictMapData`) a camp reads. */

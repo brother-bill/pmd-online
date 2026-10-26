@@ -79,7 +79,7 @@ test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east
     expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
     const wares = page.locator('app-kecleon-shop-dialog');
     await wares.getByRole('tab', { name: 'Ground', exact: true }).click();
-    await wares.locator('.grid [role="gridcell"] button.icon').click();
+    await wares.getByRole('button', { name: /^Change of Ground,/ }).click();
     await wares.locator('.panel-actions button').click();
     const picker = page.locator('app-terrain-picker-dialog');
     await expect(picker).toBeVisible();

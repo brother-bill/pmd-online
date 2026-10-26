@@ -1,6 +1,6 @@
 # 65 — Friend Areas as base camps
 
-**Status 2026-10-26: built** (owner request, polish lane `basecamp`).
+**Status 2026-10-26: built, every camp walkable** (owner request, polish lane `basecamp`).
 
 > "Base camps should be visitable, and pokemon you have should populate them.
 > But you need to buy the friend base camps. Your pokemon will ask you to get
@@ -120,11 +120,49 @@ the zone painting in **camp mode** (`ZoneScene` with `camp: true`):
   camp with you; a swapped ally goes to rest in its own camp.
 - **The road out** returns to the plot, at the sign.
 
-Five habitats have paintings on the CDN but no walkable map yet
-(`CAMPS_WITHOUT_MAP`): Tadpole Pond, Volcanic Pit, Mystic Lake, Rainbow Peak
-and Stratos Lookout. They can be bought, and owning one houses its Pokémon,
-but the list shows "No path there yet". Authoring their maps is the open
-follow-up (§7).
+Every camp has a map. The last five (2026-10-26, follow-up to the first PR)
+were painted as water, lava or cloud, so their ground was authored by hand
+over the painting (a mask from the painting's colours plus drawn shapes,
+then `pnpm run author:zone-collision <slug> --mask`), each with a `spawn` and
+a `square` exit at the bottom of the painting:
+
+| Camp | Walkable ground |
+|---|---|
+| Tadpole Pond | The grass ring round the upper pond, its side banks, the four big lily pads, the stepping stumps between them and the dirt path in |
+| Volcanic Pit | The rock floor on both sides, round the boulders and clear of every lavafall and its pool; the stone lid over the pit is not reachable (the trench round it is a drop) |
+| Mystic Lake | The open water (its residents swim, as on the sea camps), clear of the coral and the glowing rocks |
+| Rainbow Peak | The stair up the cliff and Ho-Oh's summit, nothing on the clouds |
+| Stratos Lookout | The cloud column up to the lookout and the cloud floor below it |
+
+A map can mark `keep-clear` points (Stations layer): the ground stays
+walkable, but no resident stands within the station clearance of one.
+Tadpole Pond marks its stepping stumps and Rainbow Peak its stair, so
+residents stand on the pads and the summit and never block the only way up.
+
+Nothing a resident draws goes past the painting (owner art bar, 2026-10-26):
+
+- **Its frames.** Each resident's reach is read off its sheet's manifest:
+  half its widest frame across and half its tallest above and below, over
+  every animation it plays (Idle, Walk, its sleep pose), so a tail or a
+  long body lying down counts. The camp is cast biggest first, each only
+  where that whole box is on the painting (`campCast`), and its strolls
+  stay there. A resident the ground has no room for is not shown rather
+  than cut off: Waterfall Lake's one standing spot is under the painting's
+  top edge, too high for a Gyarados.
+- **Its bubble.** A chat bubble slides along the painting to stay on it
+  (`createSpeechBubble`'s `bounds`, for a painting narrower than the view),
+  and only a resident with room for it over its head speaks
+  (`campBubbleFits`).
+- **Its "zzZ".** A resident sleeps only where its letters stay on.
+
+`camp-layout.spec.ts` stands every camp's largest possible resident (of
+the species that live there, by the real frame sizes in
+`sprite-frame-sizes.json`) and checks its frames, strolls and bubble against
+the painting.
+
+Leaving a camp for the square or a dungeon evicts the residents' atlases
+while the camp still draws for a frame; the residents are taken down the
+moment their atlas goes, so none steps its animation onto a destroyed frame.
 
 ## 6. Buying
 
@@ -136,9 +174,6 @@ says who can now come along.
 
 ## 7. Open
 
-- Maps for the five camps in §5 (`pnpm run author:zone-collision`, from the
-  paintings already on the CDN). Map JSON lives in this repo, so this needs no
-  CDN upload.
 - A camp-size cap (how many live there) is not modelled; every resident lives
   in its camp and the scene shows ten.
 - Moving a camp member into the house (doc 22 §7) is unchanged: house
