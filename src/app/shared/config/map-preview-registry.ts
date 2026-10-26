@@ -69,9 +69,13 @@ export interface MapPreviewEntry {
  * Zones with a walkable `maps/zone-<slug>.json` that are not offered homes.
  * The home zones are camps here (they are previewed ON the plot, where a
  * player meets them); `map-preview-registry.spec.ts` checks this list
- * against `public/maps` so a new zone map cannot go unlisted.
+ * against `public/maps` so a new zone map cannot go unlisted. Every one is a
+ * Friend Area (doc 65): bought at Sudowoodo's Wares, walked into from the
+ * plot's sign.
  */
-export const WALKABLE_NON_HOME_ZONES: readonly string[] = ['waterfall-lake'];
+export const WALKABLE_NON_HOME_ZONES: readonly string[] = [
+    'waterfall-lake', 'tadpole-pond', 'volcanic-pit', 'mystic-lake', 'rainbow-peak', 'stratos-lookout',
+];
 
 /** Which boss each arena dungeon ends on (`BOSS_ENCOUNTERS`), for the row's name. */
 const ARENA_BOSSES: Readonly<Record<string, string>> = {
@@ -226,7 +230,7 @@ const OTHER: readonly MapPreviewEntry[] = [
         id: `other:${slug}`,
         name: `${zoneName(slug)} (walkable zone)`,
         group: 'other' as const,
-        reached: 'Not reachable in play yet',
+        reached: 'Friend Area: the plot sign, once bought',
         target: { kind: 'zone' as const, slug },
     })),
     ...ZONE_REGISTRY.filter(zone =>

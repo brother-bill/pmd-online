@@ -1,0 +1,273 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 57,
+  "height": 39,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/zone/rainbow-peak.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 1,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 456,
+          "height": 96,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 2,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 96,
+          "width": 200,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 3,
+          "name": "",
+          "type": "",
+          "x": 248,
+          "y": 96,
+          "width": 208,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 4,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 104,
+          "width": 184,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 5,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 104,
+          "width": 192,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 6,
+          "name": "",
+          "type": "",
+          "x": 272,
+          "y": 112,
+          "width": 184,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 7,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 120,
+          "width": 192,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 8,
+          "name": "",
+          "type": "",
+          "x": 264,
+          "y": 120,
+          "width": 192,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 9,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 128,
+          "width": 208,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 10,
+          "name": "",
+          "type": "",
+          "x": 248,
+          "y": 128,
+          "width": 208,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 11,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 136,
+          "width": 216,
+          "height": 136,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 12,
+          "name": "",
+          "type": "",
+          "x": 240,
+          "y": 136,
+          "width": 216,
+          "height": 136,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 13,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 272,
+          "width": 200,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 14,
+          "name": "",
+          "type": "",
+          "x": 256,
+          "y": 272,
+          "width": 200,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 15,
+          "name": "spawn",
+          "type": "",
+          "x": 228,
+          "y": 284,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true
+        },
+        {
+          "id": 16,
+          "name": "keep-clear",
+          "type": "",
+          "x": 228,
+          "y": 150,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true
+        },
+        {
+          "id": 17,
+          "name": "keep-clear",
+          "type": "",
+          "x": 228,
+          "y": 180,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true
+        },
+        {
+          "id": 18,
+          "name": "keep-clear",
+          "type": "",
+          "x": 228,
+          "y": 210,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true
+        },
+        {
+          "id": 19,
+          "name": "keep-clear",
+          "type": "",
+          "x": 228,
+          "y": 240,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "point": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 20,
+          "name": "square",
+          "type": "",
+          "x": 212,
+          "y": 304,
+          "width": 32,
+          "height": 8,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 21,
+  "nextlayerid": 5
+}

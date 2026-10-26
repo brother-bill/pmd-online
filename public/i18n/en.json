@@ -8170,8 +8170,7 @@
                 "wanted": "Wanted by {{names}}",
                 "residents": "{{count}} living here",
                 "nobody": "Nobody is waiting for this one yet",
-                "empty_camp": "Nobody lives here yet",
-                "no_path": "No path there yet, but it is still a home"
+                "empty_camp": "Nobody lives here yet"
             },
             "buy": {
                 "already": "{{camp}} is already yours.",

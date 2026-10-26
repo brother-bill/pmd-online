@@ -7285,8 +7285,7 @@
                 "wanted": "待っている：{{names}}",
                 "residents": "{{count}}匹がくらしている",
                 "nobody": "まだ誰も待っていない",
-                "empty_camp": "まだ誰もくらしていない",
-                "no_path": "まだ道はないが、すみかには変わりない"
+                "empty_camp": "まだ誰もくらしていない"
             },
             "buy": {
                 "already": "{{camp}}はもう持っている。",

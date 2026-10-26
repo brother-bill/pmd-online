@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { HomeResidentsService } from './home-residents.service';
-import { CAMP_SLUGS, campPrice, campVisitable, type CampSlug } from '../../../shared/config/camps.config';
+import { CAMP_SLUGS, campPrice, type CampSlug } from '../../../shared/config/camps.config';
 import { housingContext, housingFor, unaskedHomeless } from '../../../shared/lib/camps/camp-housing';
 import type { PmdRosterEntry } from '../database/database.service';
 
@@ -11,8 +11,6 @@ export interface CampView {
     readonly slug: CampSlug;
     readonly price: number;
     readonly owned: boolean;
-    /** Has a walkable map (`campVisitable`). */
-    readonly visitable: boolean;
     /** Who lives there now: resting, housed, not living in the house. */
     readonly residents: readonly PmdRosterEntry[];
     /** Who is waiting for this camp to be bought. */
@@ -51,7 +49,6 @@ export class CampsService {
             slug,
             price: campPrice(slug),
             owned: context.owned.has(slug),
-            visitable: campVisitable(slug),
             residents: residents.get(slug) ?? [],
             waiting: waiting.get(slug) ?? [],
         }));

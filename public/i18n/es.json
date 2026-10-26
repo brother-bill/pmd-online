@@ -7285,8 +7285,7 @@
                 "wanted": "La quiere: {{names}}",
                 "residents": "Viven aquí: {{count}}",
                 "nobody": "Nadie la espera todavía",
-                "empty_camp": "Aún no vive nadie aquí",
-                "no_path": "Aún no hay camino, pero sigue siendo un hogar"
+                "empty_camp": "Aún no vive nadie aquí"
             },
             "buy": {
                 "already": "{{camp}} ya es tuya.",

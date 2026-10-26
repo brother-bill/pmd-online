@@ -10,10 +10,12 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-a
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble, type SpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import {
+    campInset,
     campRandom,
     campReach,
     campSpots,
     campWanderTarget,
+    type CampExtent,
     type CampGround,
     type CampPoint,
 } from '../../../shared/lib/camps/camp-layout';
@@ -71,6 +73,8 @@ interface Resident {
     readonly sprite: Phaser.GameObjects.Sprite;
     readonly shadow: Phaser.GameObjects.Sprite;
     readonly home: CampPoint;
+    /** Half its drawn frame: keeps a giant's whole frame on the painting. */
+    readonly extent: CampExtent;
     at: CampPoint;
     facing: Direction8;
     asleep: boolean;
@@ -138,9 +142,9 @@ export class CampResidents {
         return camp;
     }
 
-    private stand(entry: PmdRosterEntry, manager: PokemonSpriteManager, spot: CampPoint, index: number): void {
+    private stand(entry: PmdRosterEntry, manager: PokemonSpriteManager, picked: CampPoint, index: number): void {
         const driver = new PMDAnimationDriver(this.scene, manager);
-        const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
+        const { sprite, shadow } = driver.initSprites(picked.x, picked.y);
         driver.ensureAnimations();
         const facing = FACINGS[Math.floor(this.rand() * FACINGS.length)];
         const every = BALANCE.camps.sleeperOneIn;
@@ -148,6 +152,18 @@ export class CampResidents {
             SLEEP_POSE_ANIMATIONS.some(name => driver.hasAnimationInManifest(name));
         if (sleepy) driver.setAsleep(true);
         driver.setIdle(facing);
+        // A giant's frame (measured once its idle frame is up) can be wider
+        // than the edge clearance: step it in until the whole frame shows.
+        const extent: CampExtent = {
+            halfWidth: sprite.frame?.texture ? sprite.displayWidth / 2 : 0,
+            halfHeight: (liveDisplayHeight(sprite) ?? 0) / 2,
+        };
+        const homes = [...this.residents.values()].map(r => r.home);
+        const spot = campInset(picked, extent, this.ground, this.reach, homes);
+        if (spot !== picked) {
+            sprite.setPosition(spot.x, spot.y);
+            shadow.setPosition(spot.x, spot.y);
+        }
         sortMonByFeet(sprite, shadow);
         const letters = sleepy
             ? LETTERS.map(letter => addWorldText(this.scene, this.deps.zoom(), spot.x, spot.y, letter.text, letter.size, { color: '#e8ecff' })
@@ -155,7 +171,7 @@ export class CampResidents {
                 .setDepth(DISTRICT_DEPTHS.above + 1))
             : [];
         this.residents.set(entry.id, {
-            entry, driver, sprite, shadow, home: spot, at: spot, facing, asleep: sleepy, letters, bubbleText: null,
+            entry, driver, sprite, shadow, home: spot, extent, at: spot, facing, asleep: sleepy, letters, bubbleText: null,
         });
     }
 
@@ -253,7 +269,7 @@ export class CampResidents {
         for (const r of residents) {
             if (r.asleep || r.walking || r.bubble || this.rand() < 0.5) continue;
             const others = residents.filter(o => o !== r).map(o => o.target ?? o.at);
-            const next = campWanderTarget(r.at, r.home, BALANCE.camps.wanderRadiusPx, this.ground, this.reach, others, this.rand);
+            const next = campWanderTarget(r.at, r.home, BALANCE.camps.wanderRadiusPx, this.ground, this.reach, others, this.rand, r.extent);
             if (!next) continue;
             const distance = Math.hypot(next.x - r.at.x, next.y - r.at.y);
             r.facing = deltaToDir(next.x - r.at.x, next.y - r.at.y);

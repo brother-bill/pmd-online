@@ -311,11 +311,9 @@ export class FriendAreasDialogComponent {
     private visitRow(view: CampView): CampRow {
         const name = this.campName(view.slug);
         const tag = this.t('story.camp.list.residents', { count: view.residents.length });
-        const detail = view.visitable
-            ? view.residents.length > 0 ? this.names(view.residents) : this.t('story.camp.list.empty_camp')
-            : this.t('story.camp.list.no_path');
+        const detail = view.residents.length > 0 ? this.names(view.residents) : this.t('story.camp.list.empty_camp');
         return {
-            slug: view.slug, name, tag, detail, owned: true, refused: !view.visitable,
+            slug: view.slug, name, tag, detail, owned: true, refused: false,
             aria: `${name}, ${tag}. ${detail}`,
         };
     }
@@ -323,10 +321,6 @@ export class FriendAreasDialogComponent {
     async choose(row: CampRow): Promise<void> {
         if (this.busy()) return;
         if (this.mode === 'visit') {
-            if (row.refused) {
-                this.message.set(this.t('story.camp.list.no_path'));
-                return;
-            }
             this.dialogRef.close(row.slug);
             return;
         }

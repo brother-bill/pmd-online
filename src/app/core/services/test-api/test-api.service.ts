@@ -2431,7 +2431,6 @@ export class TestApiService {
                         slug: view.slug,
                         owned: view.owned,
                         price: view.price,
-                        visitable: view.visitable,
                         residents: view.residents.map(entry => entry.id),
                         waiting: view.waiting.map(entry => entry.id),
                     })),

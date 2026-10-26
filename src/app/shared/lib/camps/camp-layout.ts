@@ -33,7 +33,12 @@ export interface CampGround {
     readonly height: number;
     readonly colliders: readonly CampCollider[];
     readonly exits: readonly CampRect[];
-    /** Authored points (house, sign …): kept clear, nobody stands on one. */
+    /**
+     * Authored points (house, sign …): kept clear, nobody stands on one. A
+     * map also marks `keep-clear` points where the ground is walkable but no
+     * resident should stand: stepping stones over water, the one stair up a
+     * cliff (Tadpole Pond, Rainbow Peak).
+     */
     readonly stations: readonly CampPoint[];
     /** Where the player arrives; the flood starts here. */
     readonly spawn: CampPoint;
@@ -209,6 +214,7 @@ export function campWanderTarget(
     reach: ReadonlySet<string>,
     others: readonly CampPoint[],
     rand: () => number,
+    extent?: CampExtent,
 ): CampPoint | null {
     for (let attempt = 0; attempt < 12; attempt++) {
         const angle = rand() * Math.PI * 2;
@@ -216,11 +222,54 @@ export function campWanderTarget(
         const p = campCell({ x: home.x + Math.cos(angle) * distance, y: home.y + Math.sin(angle) * distance });
         if (Math.hypot(p.x - from.x, p.y - from.y) < CAMP_CELL * 2) continue;
         if (!campSpotAllowed(p, ground, reach)) continue;
+        if (extent && !campShowsWhole(p, extent, ground)) continue;
         if (others.some(o => Math.hypot(o.x - p.x, o.y - p.y) < CAMP_CLEARANCE.neighbour)) continue;
         if (!campWalkClear(from, p, reach)) continue;
         return p;
     }
     return null;
+}
+
+/** Half a resident's drawn frame, measured once its sprite is up. */
+export interface CampExtent {
+    readonly halfWidth: number;
+    readonly halfHeight: number;
+}
+
+/**
+ * Is the whole frame inside the painting? A PMD sprite is drawn centred on
+ * its point and the camera stops at the painting's edge, so a giant
+ * (Groudon, Rayquaza, Ho-Oh) a clearance's width from the edge would be
+ * drawn cut in half. The clearances in `CAMP_CLEARANCE` hold every
+ * ordinary frame; this holds the rest.
+ */
+export function campShowsWhole(p: CampPoint, extent: CampExtent, ground: CampGround): boolean {
+    return p.x - extent.halfWidth >= 0 && p.x + extent.halfWidth <= ground.width && p.y - extent.halfHeight >= 0;
+}
+
+/**
+ * A home spot moved in from the painting's edge until the resident's whole
+ * frame shows: straight in, onto the nearest cell that is still an allowed
+ * spot and still apart from the other residents. The spot as it was when no
+ * such cell exists (the frame is wider than the ground there).
+ */
+export function campInset(
+    p: CampPoint,
+    extent: CampExtent,
+    ground: CampGround,
+    reach: ReadonlySet<string>,
+    others: readonly CampPoint[],
+): CampPoint {
+    if (campShowsWhole(p, extent, ground)) return p;
+    const up = (v: number) => Math.ceil(v / CAMP_CELL) * CAMP_CELL;
+    const down = (v: number) => Math.floor(v / CAMP_CELL) * CAMP_CELL;
+    const moved = {
+        x: Math.min(Math.max(p.x, up(extent.halfWidth)), down(ground.width - extent.halfWidth)),
+        y: Math.max(p.y, up(extent.halfHeight)),
+    };
+    if (!campShowsWhole(moved, extent, ground) || !campSpotAllowed(moved, ground, reach)) return p;
+    if (others.some(o => Math.hypot(o.x - moved.x, o.y - moved.y) < CAMP_CLEARANCE.neighbour)) return p;
+    return moved;
 }
 
 /** The parts of a mounted district map (`DistrictMapData`) a camp reads. */

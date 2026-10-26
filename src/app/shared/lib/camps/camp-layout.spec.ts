@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readDistrictMap, type TiledMapJson } from '../../../core/scenes/district/district-map';
 import { safeGroundSurfaces, supportedGroundColliders } from '../../../core/scenes/district/district-ground-surfaces';
 import { BALANCE } from '../../config/balance.config';
-import { CAMP_SLUGS, CAMPS_WITHOUT_MAP, campVisitable } from '../../config/camps.config';
+import { CAMP_SLUGS } from '../../config/camps.config';
 import {
     CAMP_CLEARANCE,
     bodyFits,
@@ -11,6 +11,8 @@ import {
     campRandom,
     campReach,
     campSpotAllowed,
+    campInset,
+    campShowsWhole,
     campSpots,
     campWalkClear,
     campWanderTarget,
@@ -29,13 +31,11 @@ function ground(slug: string): CampGround {
     return campGroundOf({ ...map, colliders }, spawn!);
 }
 
-const VISITABLE = CAMP_SLUGS.filter(campVisitable);
+const VISITABLE = CAMP_SLUGS;
 
 describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art bar)', () => {
-    it('knows exactly which camps have a map', () => {
-        for (const slug of CAMP_SLUGS) {
-            expect(existsSync(`public/maps/zone-${slug}.json`), slug).toBe(!CAMPS_WITHOUT_MAP.has(slug));
-        }
+    it('has a walkable map for every camp', () => {
+        for (const slug of CAMP_SLUGS) expect(existsSync(`public/maps/zone-${slug}.json`), slug).toBe(true);
     });
 
     it.each(VISITABLE)('%s: the arrival stands clear and the way back out is walkable', slug => {
@@ -76,6 +76,31 @@ describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art 
         expect(full.length / VISITABLE.length).toBeGreaterThanOrEqual(0.85);
     });
 
+    // The five authored last (2026-10-26), from paintings that are mostly
+    // water, lava or cloud: each holds a full camp, but Rainbow Peak, whose
+    // ground is one stair up a cliff to Ho-Oh's summit.
+    it.each(['tadpole-pond', 'volcanic-pit', 'mystic-lake', 'stratos-lookout'])('%s: stands a full camp', slug => {
+        expect(campSpots(ground(slug), BALANCE.camps.residentsShown, 7)).toHaveLength(BALANCE.camps.residentsShown);
+    });
+
+    it('Rainbow Peak: residents stand on the summit, never on the one stair up to it', () => {
+        const spots = campSpots(ground('rainbow-peak'), BALANCE.camps.residentsShown, 7);
+        expect(spots.length).toBeGreaterThanOrEqual(3);
+        for (const p of spots) expect(p.y, `${p.x},${p.y}`).toBeLessThan(140);
+    });
+
+    it('keeps residents off the stepping stones and stairs a map marks keep-clear', () => {
+        for (const slug of ['tadpole-pond', 'rainbow-peak']) {
+            const g = ground(slug);
+            const json = JSON.parse(readFileSync(`public/maps/zone-${slug}.json`, 'utf8')) as TiledMapJson;
+            const marks = readDistrictMap(json).stations.filter(s => s.name === 'keep-clear');
+            expect(marks.length, slug).toBeGreaterThan(0);
+            for (const p of campSpots(g, BALANCE.camps.residentsShown, 7)) {
+                for (const m of marks) expect(Math.hypot(p.x - m.x, p.y - m.y), `${slug} ${p.x},${p.y}`).toBeGreaterThanOrEqual(CAMP_CLEARANCE.station);
+            }
+        }
+    });
+
     it.each(VISITABLE)('%s: a stroll never leaves walkable ground', slug => {
         const g = ground(slug);
         const reach = campReach(g);
@@ -114,5 +139,29 @@ describe('camp layout rules', () => {
         const reach = campReach(walled);
         expect(campWalkClear({ x: 80, y: 80 }, { x: 128, y: 80 }, reach)).toBe(false);
         expect(campWalkClear({ x: 80, y: 128 }, { x: 128, y: 128 }, reach)).toBe(true);
+    });
+
+    it('steps a giant in from the painting\'s edge until its whole frame shows', () => {
+        const reach = campReach(open);
+        const giant = { halfWidth: 48, halfHeight: 56 };
+        expect(campShowsWhole({ x: 24, y: 120 }, giant, open)).toBe(false);
+        const moved = campInset({ x: 24, y: 120 }, giant, open, reach, []);
+        expect(moved).toEqual({ x: 48, y: 120 });
+        expect(campShowsWhole(moved, giant, open)).toBe(true);
+        expect(campSpotAllowed(moved, open, reach)).toBe(true);
+        // An ordinary frame is not moved, and nor is a giant whose inset
+        // would land on a neighbour: it keeps its spot rather than overlap.
+        expect(campInset({ x: 24, y: 120 }, { halfWidth: 12, halfHeight: 16 }, open, reach, [])).toEqual({ x: 24, y: 120 });
+        expect(campInset({ x: 24, y: 120 }, giant, open, reach, [{ x: 56, y: 120 }])).toEqual({ x: 24, y: 120 });
+    });
+
+    it('never strolls a giant to where its frame would be cut', () => {
+        const reach = campReach(open);
+        const giant = { halfWidth: 48, halfHeight: 56 };
+        const rand = campRandom(3);
+        for (let i = 0; i < 50; i++) {
+            const p = campWanderTarget({ x: 56, y: 120 }, { x: 56, y: 120 }, 40, open, reach, [], rand, giant);
+            if (p) expect(campShowsWhole(p, giant, open), `${p.x},${p.y}`).toBe(true);
+        }
     });
 });
