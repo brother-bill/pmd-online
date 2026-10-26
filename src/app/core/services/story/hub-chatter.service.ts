@@ -90,6 +90,20 @@ export class HubChatterService {
      */
     readonly overheard = this._overheard.asReadonly();
 
+    private readonly _hushed = signal(false);
+    /**
+     * The town holding its tongue: nothing new is picked and an exchange in
+     * flight stops at its next line. Only the test API sets it (dev and e2e
+     * builds; `__pmdTestApi.hushChatter`), so a probe that measures what is
+     * on screen owns the square for the duration instead of hoping nobody
+     * talks; `resetGame` lifts it. Nothing in the game calls `hush`.
+     */
+    readonly hushed = this._hushed.asReadonly();
+
+    hush(on: boolean): void {
+        this._hushed.set(on);
+    }
+
     /**
      * Rebuild the condition snapshot from the local save. Call on hub entry
      * and whenever something that gates a line may have changed (a station
@@ -180,7 +194,7 @@ export class HubChatterService {
      * too recently — silence is always an acceptable answer here.
      */
     pick(present: Iterable<HubCastId>, now: number = Date.now()): ChatterPlay | null {
-        if (!this.snapshot) return null;
+        if (!this.snapshot || this._hushed()) return null;
         const state: ChatterState = { ...this.snapshot, present: new Set(present) };
         const pool = eligibleChatter(state, HUB_CHATTER);
         if (pool.length === 0) return null;

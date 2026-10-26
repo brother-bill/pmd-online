@@ -69,13 +69,20 @@ function fakeBubbles() {
 
 function fakeChatter(play: ChatterPlay | null) {
     const heard: string[] = [];
+    const hush = { on: false };
     return {
+        hush,
+        hushed: () => hush.on,
         ready: () => true,
         pick: vi.fn(() => play),
         noteHeard: (line: { text: string }) => heard.push(line.text),
         refresh: async () => true,
         heard,
-    } as unknown as HubChatterService & { pick: ReturnType<typeof vi.fn>; heard: string[] };
+    } as unknown as HubChatterService & {
+        pick: ReturnType<typeof vi.fn>;
+        heard: string[];
+        hush: { on: boolean };
+    };
 }
 
 /**
@@ -261,6 +268,24 @@ describe('the ambient-chatter layer (doc 20 §5)', () => {
         expect(bubbles.made).toHaveLength(1);
         // …and the layer is free to speak again rather than stuck speaking.
         present = true;
+        clock.advance(BALANCE.hubChatterCooldownMs * 2);
+        layer.update();
+        expect(chatter.pick).toHaveBeenCalledTimes(2);
+    });
+
+    it('a hush cuts the exchange in flight: its next line is never shown or logged', () => {
+        const scene = fakeScene();
+        const chatter = fakeChatter(TWO_LINE);
+        const bubbles = fakeBubbles();
+        const clock = fakeClock();
+        const layer = new DistrictChatter(scene as never, chatter, host(), bubbles.create, clock);
+        layer.update();
+        chatter.hush.on = true;
+        scene.nextLine().fire();
+        expect(bubbles.made.map(bubble => bubble.text)).toEqual(['Eighty Poké.']);
+        expect(chatter.heard).toEqual(['Eighty Poké.']);
+        // …and the layer is not left stuck mid-exchange once it lifts.
+        chatter.hush.on = false;
         clock.advance(BALANCE.hubChatterCooldownMs * 2);
         layer.update();
         expect(chatter.pick).toHaveBeenCalledTimes(2);

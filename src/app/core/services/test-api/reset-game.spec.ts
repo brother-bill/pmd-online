@@ -96,6 +96,7 @@ function setup() {
         home3dOverlay: { close: vi.fn(async () => {}), setForced: vi.fn() },
         home3dWalk: { leaveRoom: vi.fn(async () => {}) },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
+        chatter: { hush: vi.fn((on: boolean) => order.push(`hush ${on}`)) },
         session: { unstageWorld: vi.fn(() => order.push('unstage world')), unstageParty: vi.fn(() => order.push('unstage party')) },
         emotes: { refresh: vi.fn(async () => {}) },
         lastStarterSpecies: 'Charmander', installEventLogs: vi.fn(async () => {}),
@@ -393,6 +394,17 @@ describe('installed resetGame lifecycle', () => {
         expect(at('unstage party')).toBeGreaterThan(at('wipe'));
         expect(at('walk home')).toBeGreaterThan(at('unstage world'));
         expect(at('walk home')).toBeGreaterThan(at('unstage party'));
+    });
+
+    it('lifts a chatter hush a test left on, after the walk home', async () => {
+        // `__pmdTestApi.hushChatter(true)` is a test's own arrangement; the
+        // next test must get a square that talks.
+        const h = setup();
+        vi.spyOn(h.hub, 'returnToDebugHub').mockImplementation(() => { h.order.push('walk home'); return false; });
+        await h.reset();
+        expect(h.order).toContain('hush false');
+        expect(h.order.indexOf('hush false')).toBeGreaterThan(h.order.indexOf('walk home'));
+        expect(h.order).not.toContain('hush true');
     });
 
     it('refreshes emote records while asleep and restores rendering after a failed refresh', async () => {

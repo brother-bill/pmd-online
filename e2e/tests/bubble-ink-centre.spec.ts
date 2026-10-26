@@ -1,6 +1,7 @@
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { nextFrame, walkerRested } from '../helpers/walk';
+import { decodePng, type DecodedPng } from '../helpers/png';
 
 /**
  * A bubble's glyphs sit in the MIDDLE of its box, emoji included (owner
@@ -24,9 +25,26 @@ import { nextFrame, walkerRested } from '../helpers/walk';
  * plain line. A plain Pokemon-MD line is in the list on purpose: it was
  * already centred at this size, and must stay exactly where it was.
  *
- * The walker is stood away from every station first: town chatter bubbles
- * from a station within `hubChatterRadiusPx`, and a second bubble over the
- * cut would be measured as ink.
+ * The town is hushed for the test (`__pmdTestApi.hushChatter`), and the
+ * walker stood away from every station, so the only bubble near the cut is
+ * the walker's own. Standing out of earshot is not enough on its own:
+ * `resetGame` leaves the walker at the square's spawn, 43 px from Ampharos
+ * (earshot is 96), and an exchange he starts there in the second or two
+ * before the walker is moved keeps playing its lines on the scene clock
+ * wherever the walker goes. On deploy run 40291024608 "ampharos-slow" opened
+ * at spawn and its second line landed mid-measurement (one line heard
+ * before the count, two after). The hush cuts the exchange in flight and
+ * starts no other, so the count below must not move.
+ *
+ * Round trips into the page are the cost here: on a software-GL runner
+ * with four workers each one waits 0.3-0.5s for the main thread the game is
+ * drawing on, and the test took 52.9s on run 40291024608 for twelve cuts.
+ * So each wait is ONE in-page loop on frames that returns its answer (no
+ * handle to read back), a cut's text size is set inside the wait that reads
+ * the box, the timers are released by the next send, the cut is taken with
+ * one CDP `Page.captureScreenshot` (`page.screenshot` adds three in-page
+ * evaluates around the same call), and the PNG is decoded in Node
+ * (`helpers/png.ts`), not in the page.
  */
 
 /** Device px per CSS px here: the shared page is DPR 1. */
@@ -81,23 +99,26 @@ async function cameraSettled(page: Page): Promise<CameraFrame> {
 /**
  * Bubble `line` over the walker with the scene's timers frozen.
  *
- * Frozen from before the send until the caller releases them, after the
+ * Frozen from the send until the next send (or the test's end), after the
  * last cut: an emote bubble lives 2.2s on that clock, and on a software-GL
  * runner the round trips from send to screenshot took up to 6.6s, so the
  * bubble could expire before it was photographed. Frozen, it is up for
- * exactly as long as the measurement takes.
+ * exactly as long as the measurement takes. The previous line's freeze is
+ * released here, in the same wait, so the scene clock runs while the send
+ * throttle opens.
  */
 async function sendLine(page: Page, line: (typeof LINES)[number]): Promise<void> {
     // In the page, on frames: the send throttle opens a second after the
     // last line, and the line goes the frame it does.
-    const handle = await page.waitForFunction((l: (typeof LINES)[number]) => {
+    const sent = await page.evaluate(async (l: (typeof LINES)[number]) => {
         const api = (window as any).__pmdTestApi;
-        if (!api.chatReady()) return null;
-        if (!api.pauseSceneTimers(true)) return { sent: false };
-        return { sent: l.chat ? api.sendChat(l.chat) : api.playEmote(l.emote) };
+        while (!api.chatReady()) {
+            api.pauseSceneTimers(false);
+            await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        if (!api.pauseSceneTimers(true)) return false;
+        return (l.chat ? api.sendChat(l.chat) : api.playEmote(l.emote)) as boolean;
     }, line);
-    const { sent } = (await handle.jsonValue()) as { sent: boolean };
-    await handle.dispose();
     expect(sent, `${line.label}: the line was refused`).toBe(true);
 }
 
@@ -106,26 +127,31 @@ async function sendLine(page: Page, line: (typeof LINES)[number]): Promise<void>
  * px, once it is at rest at text size `textScale` (a live bubble re-rasters
  * for a new preference on its next frame, so one line is measured at both).
  */
-async function inkOffset(page: Page, label: string, textScale: number, settled: CameraFrame): Promise<number> {
-    // ONE in-page wait, on rendered frames: the bubble at rest at this text
-    // size, then the camera and the canvas box read on the same frame.
-    // Separate round trips cost ~0.2s each on a busy software-GL runner.
-    const ready = await page.waitForFunction(
-        (want: number) => {
-            const api = (window as any).__pmdTestApi;
+async function inkOffset(
+    page: Page,
+    cdp: CDPSession,
+    label: string,
+    textScale: number,
+    settled: CameraFrame,
+): Promise<number> {
+    // ONE in-page wait, on rendered frames: the text size set, the bubble at
+    // rest at it, then the camera and the canvas box read on the same frame.
+    const { box, cam, canvas } = await page.evaluate(async (want: number) => {
+        const api = (window as any).__pmdTestApi;
+        if (api.uiScale() !== want) api.uiScale(want);
+        for (;;) {
             const box = api.chatBubbles().find((b: { speakerId: string }) => b.speakerId === 'self')?.metrics;
-            if (!box || box.scale !== 1 || box.textScale !== want) return null;
-            const r = document.querySelector('canvas')!.getBoundingClientRect();
-            return { box, cam: api.cameraFrame(), canvas: { x: r.x, y: r.y, width: r.width } };
-        },
-        textScale,
-    );
-    const { box, cam, canvas } = (await ready.jsonValue()) as {
-        box: BubbleBox;
-        cam: CameraFrame;
-        canvas: { x: number; y: number; width: number };
-    };
-    await ready.dispose();
+            if (box && box.scale === 1 && box.textScale === want) {
+                const r = document.querySelector('canvas')!.getBoundingClientRect();
+                return {
+                    box: box as BubbleBox,
+                    cam: api.cameraFrame() as CameraFrame,
+                    canvas: { x: r.x, y: r.y, width: r.width },
+                };
+            }
+            await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+    }, textScale);
     expect(cam.worldView, `${label}: the camera moved while the bubble was up`).toEqual(settled.worldView);
     const b = box;
     // World px → page CSS px (DPR 1, so device px too).
@@ -140,65 +166,81 @@ async function inkOffset(page: Page, label: string, textScale: number, settled: 
         width: Math.round((b.boxW - 6 * b.unit) * k),
         height: Math.round((b.boxH - 2 * b.unit) * k),
     };
-    const png = await page.screenshot({ clip: inner });
-    const rows = await page.evaluate(async b64 => {
-        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
-        const c = document.createElement('canvas');
-        c.width = bitmap.width;
-        c.height = bitmap.height;
-        const ctx = c.getContext('2d')!;
-        ctx.drawImage(bitmap, 0, 0);
-        const { data } = ctx.getImageData(0, 0, c.width, c.height);
-        // The fill is the interior's corner texel (opaque, never ink).
-        const fill = [data[0], data[1], data[2]];
-        let top = -1;
-        let bottom = -1;
-        for (let y = 0; y < c.height; y++) {
-            for (let x = 0; x < c.width; x++) {
-                const i = (y * c.width + x) * 4;
-                const d = Math.abs(data[i] - fill[0]) + Math.abs(data[i + 1] - fill[1]) + Math.abs(data[i + 2] - fill[2]);
-                if (d > 60) {
-                    if (top < 0) top = y;
-                    bottom = y + 1;
-                    break;
-                }
-            }
-        }
-        return { top, bottom, height: c.height };
-    }, png.toString('base64'));
+    // What `page.screenshot({ clip })` sends on Chromium (DPR 1, no pinch
+    // zoom, so its clip scale is 1), without its in-page prepare and restore.
+    const { data } = await cdp.send('Page.captureScreenshot', {
+        format: 'png',
+        clip: { ...inner, scale: 1 },
+        captureBeyondViewport: false,
+    });
+    const png = Buffer.from(data, 'base64');
+    // Decoded here, not in the page: a decode in the page is ~0.6s a cut
+    // on a software-GL runner, on the main thread the game draws on.
+    const rows = inkRows(decodePng(png));
     expect(rows.top, `${label}: no ink inside the bubble`).toBeGreaterThan(0);
     expect(rows.bottom, `${label}: the ink reaches the box's bottom edge`).toBeLessThan(rows.height);
     return (rows.top + rows.bottom) / 2 - rows.height / 2;
+}
+
+/** The first and last rows holding ink, by colour against the interior's fill. */
+function inkRows({ width, height, rgba }: DecodedPng): { top: number; bottom: number; height: number } {
+    // The fill is the interior's corner texel (opaque, never ink).
+    const fill = [rgba[0], rgba[1], rgba[2]];
+    let top = -1;
+    let bottom = -1;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4;
+            const d = Math.abs(rgba[i] - fill[0]) + Math.abs(rgba[i + 1] - fill[1]) + Math.abs(rgba[i + 2] - fill[2]);
+            if (d > 60) {
+                if (top < 0) top = y;
+                bottom = y + 1;
+                break;
+            }
+        }
+    }
+    return { top, bottom, height };
 }
 
 test.describe('bubble glyphs sit in the middle of the box', () => {
     test('chat lines and emotes, plain text and emoji, at both text sizes', async ({ game }) => {
         await game.skipWithoutAssets();
         const { page } = game;
-        expect(await page.evaluate(at => (window as any).__pmdTestApi.placeWalker(at.x, at.y), QUIET_SPOT)).toBe(true);
+        // The town hushed, and the exchange in flight cut, before anything
+        // is counted: one opened at spawn plays on otherwise, out of earshot
+        // or not.
+        const start = await page.evaluate(at => {
+            const api = (window as any).__pmdTestApi;
+            return { hushed: api.hushChatter(true), placed: api.placeWalker(at.x, at.y) };
+        }, QUIET_SPOT);
+        expect(start, 'the town would not hush, or the walker could not be placed').toEqual({ hushed: true, placed: true });
         await walkerRested(page);
         const settled = await cameraSettled(page);
-        const heard = await page.evaluate(() => (window as any).__pmdTestApi.hubChatter().length);
-        const preference = await page.evaluate(() => (window as any).__pmdTestApi.uiScale());
+        const { heard, preference } = await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return { heard: api.hubChatter().length as number, preference: api.uiScale() as number };
+        });
         const measured: string[] = [];
+        const cdp = await page.context().newCDPSession(page);
         try {
             for (const line of LINES) {
                 await sendLine(page, line);
-                try {
-                    for (const textScale of [1, 2]) {
-                        await page.evaluate(v => (window as any).__pmdTestApi.uiScale(v), textScale);
-                        const offset = await inkOffset(page, line.label, textScale, settled);
-                        measured.push(`x${textScale} ${line.label}: ${offset.toFixed(2)}`);
-                        expect
-                            .soft(Math.abs(offset), `text size ×${textScale}, ${line.label}: ink ${offset} px off the middle`)
-                            .toBeLessThanOrEqual(MAX_OFFSET_DEVICE_PX);
-                    }
-                } finally {
-                    await page.evaluate(() => (window as any).__pmdTestApi.pauseSceneTimers(false));
+                for (const textScale of [1, 2]) {
+                    const offset = await inkOffset(page, cdp, line.label, textScale, settled);
+                    measured.push(`x${textScale} ${line.label}: ${offset.toFixed(2)}`);
+                    expect
+                        .soft(Math.abs(offset), `text size ×${textScale}, ${line.label}: ink ${offset} px off the middle`)
+                        .toBeLessThanOrEqual(MAX_OFFSET_DEVICE_PX);
                 }
             }
         } finally {
-            await page.evaluate(v => (window as any).__pmdTestApi.uiScale(v), preference);
+            await cdp.detach();
+            await page.evaluate(v => {
+                const api = (window as any).__pmdTestApi;
+                api.pauseSceneTimers(false);
+                api.uiScale(v);
+                api.hushChatter(false);
+            }, preference);
             console.log(`[ink-centre] ${measured.join('; ')}`);
         }
         // Nobody else spoke over the cut: the measurement is the walker's own bubble.
