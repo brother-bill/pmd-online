@@ -547,7 +547,7 @@ function playRun(bot: BotId, bankData: ColosseumBank, model: LiftModel, runSeed:
         run = settleBout(run, stake, pickSide.mult, outcome);
         // Spoils: one free pick of three, taken by budget.
         if (!run.over && run.bout <= FINALE_BOUT) {
-            const offer = Array.from({ length: 3 }, (_, i) => rollKitPiece(rng, `p${bout}-${i}`));
+            const offer = Array.from({ length: C.spoilsChoices }, (_, i) => rollKitPiece(rng, `p${bout}-${i}`));
             const best = offer.sort((a, b) => C.pieceBudget[b.rarity] - C.pieceBudget[a.rarity])[0]!;
             if (run.kit.length < C.kitSlots) run = takePiece(run, best);
             else {

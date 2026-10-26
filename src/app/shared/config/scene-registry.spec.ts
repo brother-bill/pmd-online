@@ -170,6 +170,7 @@ describe('scene registry — where Escape opens the Tab menu', () => {
         { file: 'core/scenes/club/club.scene.ts', scene: Scenes.Club },
         { file: 'core/scenes/restaurant/restaurant.scene.ts', scene: Scenes.Restaurant },
         { file: 'core/scenes/dungeon/dungeon.scene.ts', scene: Scenes.Dungeon },
+        { file: 'core/scenes/colosseum/colosseum.scene.ts', scene: Scenes.Colosseum },
     ];
 
     it('opens it on the square, both districts, the plot and the house', () => {

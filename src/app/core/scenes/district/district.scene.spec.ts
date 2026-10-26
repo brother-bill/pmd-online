@@ -429,23 +429,24 @@ describe('a district scene reads its map (doc 32 §2)', () => {
         expect(first).toEqual({ kind: 'rect', x: 0, y: 0, w: 112, h: 64 });
         expect([scene.grouped[0].x, scene.grouped[0].y]).toEqual([56, 32]);
 
-        // 3 exits and 26 points: PMDO's 13, eight moved stations, the casino,
+        // 3 exits and 28 points: PMDO's 13, eight moved stations, the casino,
         // the Stadium's own added marker and its door (`stadium-door`, the
-        // arrival point leaving the club lands on), and Spinda's Café's two
+        // arrival point leaving the club lands on), Spinda's Café's two
         // (`restaurant`, `restaurant-door` — doc 45 §5.1; doc 48's 3D door
-        // went with the 3D café, doc 45 §18).
+        // went with the 3D café, doc 45 §18), and the Colosseum's two
+        // (`colosseum`, `colosseum-gate` — doc 64 §1.2).
         expect([...mounted.data.exits.keys()].sort()).toEqual([
             'north_exit',
             'post_office_entrance',
             'west_exit',
         ]);
-        expect(mounted.data.stations).toHaveLength(26);
+        expect(mounted.data.stations).toHaveLength(28);
         // …with the repeated name (the picnic ground's two stump tables) kept
         // in the LIST and collapsed in the by-name view, which is what makes
-        // 26 points and 25 anchors both correct. The scene stages the stump
+        // 28 points and 27 anchors both correct. The scene stages the stump
         // tables from the list.
         expect(mounted.data.stations.filter(s => s.name === 'stump_table')).toHaveLength(2);
-        expect(mounted.data.anchors.size).toBe(25);
+        expect(mounted.data.anchors.size).toBe(27);
         expect(mounted.data.anchors.get('mission_board')).toEqual({ x: 108, y: 556 });
 
         // The one wired exit is the carved south opening, which the map has

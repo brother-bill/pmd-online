@@ -78,7 +78,9 @@ async function advanceLine(page: Page, box: Locator, press: () => Promise<void>)
 }
 
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
-    test('square → north road → the dojo → back down to spawn-north', { tag: '@smoke' }, async ({ game }) => {
+    // Not @smoke since 2026-10-26: `colosseum-solo` took the tier's Guild
+    // Grounds slot (it walks this road and opens this dojo, then goes on).
+    test('square → north road → the dojo → back down to spawn-north', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
 

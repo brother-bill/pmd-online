@@ -2334,8 +2334,15 @@ export const BALANCE = {
             titanPct: 0.3,
             typePct: 0.12,
         },
-        /** Sum of one stat's kit percentages on a side never passes this. */
-        kitStatCapPct: 4,
+        /**
+         * Sum of one stat's kit percentages on a side never passes this.
+         * Was 4 in phase 0. The east-gate tie-break fix (phase 1) re-measured
+         * the bank and the lift model, and at 4 the oracle bot (`runs`,
+         * `synergy`) returned 1.016 per Poké staked: big armies turn a full
+         * kit into ~10pp at the Finale, past what its 1.7 floor can price.
+         * At 3 it was 1.008, at 2.5 1.001, at 2 0.992 (every bot below 1.0).
+         */
+        kitStatCapPct: 2,
         /** Regen (max-HP % per turn) never passes this, kit total. */
         kitRegenCapPct: 0.5,
         /** Swarm: per standing ally beyond this many, a side gets swarmPct. */
@@ -2346,6 +2353,8 @@ export const BALANCE = {
         piecePriceShare: { common: 0.02, uncommon: 0.035, rare: 0.05 },
         stallAfter: [3, 6],
         stallSize: 4,
+        /** Spoils after every bout but the last: take one of this many, free (§1.1). */
+        spoilsChoices: 3,
         /** The book assumes the backed side carries this many average pieces. */
         allowancePieces: [0, 1, 2, 3, 3, 3, 3, 3, 3],
         /** An average piece's budget (the rarity-weighted mean, rounded). */
@@ -2358,10 +2367,55 @@ export const BALANCE = {
          * side's book probability (doc 64 §4.4), so the average kit is
          * already paid for in the price.
          */
-        allowancePp: [0, 0.002, 0.005, 0.012, 0.012, 0.019, 0.02, 0.02, 0.032],
+        allowancePp: [0, 0.002, 0.005, 0.015, 0.015, 0.019, 0.02, 0.02, 0.032],
 
         // Gallery bets (multiplayer, doc 64 §6): real carried Poké.
         galleryMaxBet: 1000,
+    },
+
+    /**
+     * The Colosseum presenter's budget (doc 64 §3.4, §3.7): how a bout's
+     * event log is PLAYED, never what happens in it (that is the sim's).
+     */
+    colosseumPresenter: {
+        /** Beats per speed setting: one movement beat, then strike waves. */
+        speeds: {
+            1: { moveMs: 540, waveMs: 800 },
+            2: { moveMs: 270, waveMs: 400 },
+            3: { moveMs: 180, waveMs: 270 },
+        },
+        /** Solo default (doc 64 §3.4); MP fixes 2×. */
+        soloSpeed: 3,
+        /** Strikes with all-distinct fighters that play at once. */
+        maxPerWave: 8,
+        /** Concurrent move emitters at High; Medium and Low halve it. */
+        vfxMaxConcurrent: 8,
+        vfxMediumConcurrent: 4,
+        /** Past this many live emitters a strike shows only its hit flash. */
+        vfxBurstCeiling: 16,
+        /** How long one strike's emitter counts against the cap. */
+        vfxHoldMs: 600,
+        /** Damage-number text objects, built once and recycled. */
+        damageNumberPool: 24,
+        /** From this many bodies: full-HP bars hide, small numbers merge. */
+        bigBoutBodies: 20,
+        /** Non-crit numbers under this share of max HP merge per target per wave (big bouts). */
+        mergeNumbersBelowShare: 0.05,
+        /** Degrade: windows of this long, stepping down past these p50s. */
+        degradeWindowMs: 2000,
+        degradeMediumMs: 20,
+        degradeLowMs: 28,
+        /**
+         * Live crowd bodies (Idle sheets, a tween for the cheer), and the
+         * smaller count from `crowdLargeFromBodies` fighters. The Finale's
+         * bowl has twice the seats of bout 1's, so 24 read as empty stands;
+         * 40 held the 30v30 at the high tier in the phase-1 probe.
+         */
+        crowdLive: 48,
+        crowdLiveLarge: 40,
+        crowdLargeFromBodies: 30,
+        /** Camera zoom steps, largest first: the pit is fitted with the biggest that fits. */
+        zoomSteps: [3, 2.5, 2, 1.75, 1.5, 1.25, 1],
     },
 
     // ─── Guild Register (doc 28) ───

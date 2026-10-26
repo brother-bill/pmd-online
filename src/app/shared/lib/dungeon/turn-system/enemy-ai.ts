@@ -845,12 +845,36 @@ export class EnemyAI {
          */
         let decoy: DungeonEntity | undefined;
         let decoyDist = Infinity;
+        /**
+         * Ties among equally near targets. A dungeon keeps the first the
+         * scan meets, which is the WESTMOST: harmless there, but in the
+         * Colosseum two mirrored armies are not mirrored by it (the east
+         * side's ties fall one way and the west side's the other), and Blue
+         * won 101 of 150 identical 30v30 mirrors from the east gate. Under
+         * `neutralSides` a tie goes to the straighter line (smaller squared
+         * distance), then to the target ahead of the fighter's facing, then
+         * to the smaller vertical offset: all three read the same from
+         * either gate. A remaining tie keeps the scan's first.
+         */
+        const symmetricTies = context.neutralSides === true && !priority;
+        const facingX = DIRECTION_OFFSETS[entity.direction]?.x ?? 0;
+        let bestDx = 0;
+        let bestDy = 0;
+        const beatsBestTie = (dx: number, dy: number): boolean => {
+            const sq = dx * dx + dy * dy;
+            const bestSq = bestDx * bestDx + bestDy * bestDy;
+            if (sq !== bestSq) return sq < bestSq;
+            const ahead = Math.sign(dx) === facingX ? 1 : 0;
+            const bestAhead = Math.sign(bestDx) === facingX ? 1 : 0;
+            if (ahead !== bestAhead) return ahead > bestAhead;
+            return Math.abs(dy) < Math.abs(bestDy);
+        };
         const consider = (dx: number, dy: number): void => {
             const dist = Math.max(Math.abs(dx), Math.abs(dy));
             if (dist > sightRange) return;
             // The prune can't skip a tile that might hold a decoy, so it
             // only applies once one has been found (or never will be).
-            if (!priority && dist >= bestDist && dist >= decoyDist) return;
+            if (!priority && dist >= bestDist && dist >= decoyDist && !(symmetricTies && dist === bestDist)) return;
             const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
             const target = context.getEntityAt(pos);
             if (
@@ -886,9 +910,11 @@ export class EnemyAI {
                     bestScore = score;
                     bestDist = dist;
                 }
-            } else if (dist < bestDist) {
+            } else if (dist < bestDist || (symmetricTies && dist === bestDist && beatsBestTie(dx, dy))) {
                 best = target;
                 bestDist = dist;
+                bestDx = dx;
+                bestDy = dy;
             }
         };
         // A dungeon scans the square around the entity. The Colosseum pit

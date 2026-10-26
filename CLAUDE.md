@@ -324,8 +324,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     tagged `{ tag: '@smoke' }` that walk the journeys a broken build would
     break for every player: the quiz on a fresh save (`quiz`), the beach
     cold open into the plea (`story-act1`), Tiny Woods floor 1 by the menus
-    (`dungeon-run`), a reload (`persistence`), the square to a plot and to
-    the Guild Grounds and back (`plot-round-trip`, `guild-grounds-round-trip`),
+    (`dungeon-run`), a reload (`persistence`), the square to a plot and back
+    (`plot-round-trip`), the Guild Grounds' dojo into Marowak's Colosseum for
+    one paid bout and out again (`colosseum-solo`, which took
+    `guild-grounds-round-trip`'s slot on 2026-10-26),
     Play into a purchased home (`home-arrival`), the Kecleon shops (`hub`'s
     first test), two players joining Zosma and chatting in the square
     (`zosma-party`'s chat room, its first test), an own Quick Chat line

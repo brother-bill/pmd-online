@@ -46,7 +46,8 @@ export type NorthStationKey =
     | 'casino'
     | 'rps'
     | 'stadium'
-    | 'restaurant';
+    | 'restaurant'
+    | 'colosseum';
 
 /**
  * The Guild Grounds' stations (nine rows — the Play Yard is a notice plus its
@@ -429,6 +430,26 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // Open lawn in front of the door, the Bellossom case.
         swappable: true,
     },
+    // Marowak's Colosseum gate (doc 64 §7): east of the plaza, on the road
+    // along the east wood, where phase 2's stone arch goes. Hitmonchan
+    // calls the gates, because Marowak himself stays on the medallion with
+    // the dojo. Picked like the casino's anchor: flooded from `spawn-south`,
+    // all eight octants, 96px+ from every other marker, on the painted
+    // path rather than a townsfolk's lawn. Gated with the dojo (its host).
+    //
+    // `pnpm run emit:map-obstacles north` was re-run for the two markers.
+    {
+        key: 'colosseum',
+        anchor: 'colosseum',
+        x: 688,
+        y: 440,
+        labelKey: 'story.colosseum.station',
+        npcId: '0107',
+        npcName: 'Hitmonchan',
+        feature: 'dojo',
+        // On the open road: a walk-up would otherwise walk through him.
+        swappable: true,
+    },
 ];
 
 /**
@@ -460,6 +481,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         [Scenes.Club]: 'down',
         [Scenes.PersonalityQuiz]: 'down',
         [Scenes.Restaurant]: 'down',
+        [Scenes.Colosseum]: 'down',
     },
     spawns: {
         // Up the square's north road → in at the carved south opening.
@@ -492,6 +514,9 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // press held from inside must not walk you straight back in), one
         // step from being back in it.
         [Scenes.Restaurant]: 'restaurant-door',
+        // Out of the arena: on the road 64px south of Hitmonchan, outside
+        // the walk-up radius for the `stadium-door` reason.
+        [Scenes.Colosseum]: 'colosseum-gate',
         // The tent's name is still the square's idiom (see
         // `spawnFallbacks`): a name for a re-cut of `north.json` to honour,
         // and the point below until it does.

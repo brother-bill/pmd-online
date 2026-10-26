@@ -21,13 +21,24 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
-type DojoTab = 'mazes' | 'spar' | 'belts';
+type DojoTab = 'mazes' | 'spar' | 'colosseum' | 'belts';
 
 /** What the dialog closes with: which bout, and under which terms. */
 export interface DojoBoutChoice {
     boutId: string;
     /** Open mat — no level sync, own bag, nothing earned (doc 25 §5.1). */
     unrestricted: boolean;
+}
+
+/** "Walk to the arena": the Colosseum tab's way out (doc 64 §7). */
+export interface DojoColosseumChoice {
+    kind: 'colosseum';
+}
+
+export type DojoChoice = DojoBoutChoice | DojoColosseumChoice;
+
+export function isColosseumChoice(choice: DojoChoice | undefined): choice is DojoColosseumChoice {
+    return !!choice && 'kind' in choice && choice.kind === 'colosseum';
 }
 
 /**
@@ -168,6 +179,25 @@ export interface DojoBoutChoice {
                 </div>
                 } @else if (tab() === 'spar') {
                 <p class="lede empty">{{ t('story.dojo.spar.empty') }}</p>
+                } @else if (tab() === 'colosseum') {
+                <p class="lede">{{ t('story.dojo.colosseum.lede') }}</p>
+                <ul class="rows">
+                    <li class="row">
+                        <span class="row-title">{{ t('story.dojo.colosseum.card') }}</span>
+                        <span class="row-detail">{{ t('story.dojo.colosseum.money') }}</span>
+                    </li>
+                    <li class="row">
+                        <span class="row-title">{{ t('story.dojo.colosseum.kit') }}</span>
+                        <span class="row-detail">{{ t('story.dojo.colosseum.kit-detail') }}</span>
+                    </li>
+                </ul>
+                <button
+                    type="button"
+                    class="pmd-button walk"
+                    data-testid="dojo-colosseum-walk"
+                    (click)="walkToArena()">
+                    {{ t('story.dojo.colosseum.walk') }}
+                </button>
                 } @else {
                 <p class="lede">{{ t('story.dojo.belts.lede') }}</p>
                 <ul class="rows">
@@ -397,13 +427,13 @@ export interface DojoBoutChoice {
     ],
 })
 export class DojoDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<DojoBoutChoice | undefined>>(DialogRef);
+    protected readonly dialogRef = inject<DialogRef<DojoChoice | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(TownRecordsService);
 
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs: readonly PmdTab<DojoTab>[] = (
-        ['mazes', 'spar', 'belts'] as const
+        ['mazes', 'spar', 'colosseum', 'belts'] as const
     ).map(key => ({ key, label: this.tabLabel(key) }));
     protected readonly tab = signal<DojoTab>('mazes');
     protected readonly bouts = DOJO_BOUTS;
@@ -523,6 +553,10 @@ export class DojoDialogComponent {
 
     protected toggleOpenMat(): void {
         this.openMat.update(on => !on);
+    }
+
+    protected walkToArena(): void {
+        this.dialogRef.close({ kind: 'colosseum' });
     }
 
     /** Guarded, because a locked row stays focusable and pressable (§3.2). */

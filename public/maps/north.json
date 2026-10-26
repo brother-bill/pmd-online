@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 281,
+ "nextobjectid": 283,
  "tilesets": [],
  "properties": [
   {
@@ -2072,6 +2072,24 @@
      "name": "restaurant-door",
      "x": 800.0,
      "y": 180.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 281,
+     "name": "colosseum",
+     "x": 688.0,
+     "y": 440.0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 282,
+     "name": "colosseum-gate",
+     "x": 688.0,
+     "y": 504.0,
      "point": true,
      "rotation": 0,
      "visible": true

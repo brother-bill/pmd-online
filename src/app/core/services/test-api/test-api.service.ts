@@ -2754,6 +2754,56 @@ export class TestApiService {
             },
 
             /**
+             * Marowak's Colosseum (doc 64 phase 1), when it is the live scene:
+             * the HUD stage, whether a bout is playing, the speed, the
+             * presenter's degrade tier, the pit, the crowd, the camera zoom,
+             * each side's standing/HP and the last bout's frame report
+             * (`PresenterFrameStats`). Null elsewhere.
+             */
+            colosseumState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumState?: () => unknown;
+                };
+                return scene?.debugColosseumState?.() ?? null;
+            },
+
+            /**
+             * Play bout `bout` (0-based; 8 is the 30v30 Finale) of the card
+             * `seed` draws as an EXHIBITION: no Poké, no receipt. Resolves
+             * with the presenter's frame report once the bout ends, or null
+             * when a real bout is up or this is not the arena.
+             */
+            colosseumExhibition: async (bout: number, seed: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumExhibition?: (bout: number, seed: number) => Promise<unknown>;
+                };
+                return (await scene?.debugColosseumExhibition?.(bout, seed)) ?? null;
+            },
+
+            /** Playback speed, 1–3 (the scoreboard's control without the click). */
+            colosseumSpeed: (speed: 1 | 2 | 3) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumSpeed?: (speed: 1 | 2 | 3) => void;
+                };
+                if (!scene?.debugColosseumSpeed || ![1, 2, 3].includes(speed)) return false;
+                scene.debugColosseumSpeed(speed);
+                return true;
+            },
+
+            /**
+             * Pin the presenter's degrade tier for the next bout
+             * ('high' | 'medium' | 'low'), or null to let frame times decide.
+             */
+            colosseumForceTier: (tier: 'high' | 'medium' | 'low' | null) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumTier?: (tier: 'high' | 'medium' | 'low' | null) => void;
+                };
+                if (!scene?.debugColosseumTier) return false;
+                scene.debugColosseumTier(tier);
+                return true;
+            },
+
+            /**
              * Submit one of the local chef's intents as if it had been pressed
              * — `{ kind: 'mv', d, x, y }`, `{ kind: 'ia', c }` or
              * `{ kind: 'wk', on, c }` (doc 45 §3.3). Parsed like a wire payload

@@ -33,6 +33,12 @@
         <app-restaurant-hud></app-restaurant-hud>
         <app-restaurant-planning-dock></app-restaurant-planning-dock>
     }
+    <!-- Marowak's Colosseum (doc 64 §1.2). Deferred like the café: nothing
+         is fetched until the arena first starts; the HUD renders nothing
+         until the scene binds its actions. -->
+    @defer (when inColosseum()) {
+        <app-colosseum-hud></app-colosseum-hud>
+    }
     <!-- The dungeon gate's world map (doc 41 §3.1). Design space, not a CDK
          pane, so the fitted stage lands at the same real pixels at every
          text-size preference; mounted once and owning its visibility, like

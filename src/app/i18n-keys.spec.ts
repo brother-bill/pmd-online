@@ -25,6 +25,10 @@ import type { FriendAreasMode } from './shared/components/dialog/friend-areas-di
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.config';
+import { AFFIX_ORDER } from './shared/components/overlays/colosseum/colosseum-hud.model';
+import type { ColosseumRefusal } from './shared/lib/colosseum/colosseum-receipt';
+import type { BoutOutcome } from './shared/lib/colosseum/colosseum-run';
+import type { ColosseumSide, KitRarity } from './shared/lib/colosseum/colosseum-types';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
@@ -319,7 +323,18 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.dojo.bout.*.name': one(DOJO_BOUTS.map(bout => bout.id)),
     'story.dojo.ruleset.*': one(Object.values(DOJO_RULESETS).map(ruleset => ruleset.id)),
     // dojo-dialog's private DojoTab.
-    'story.dojo.tab.*': one(['mazes', 'spar', 'belts']),
+    'story.dojo.tab.*': one(['mazes', 'spar', 'colosseum', 'belts']),
+
+    // ── Colosseum (doc 64) ──
+    'story.colosseum.affix.*': one(AFFIX_ORDER),
+    'story.colosseum.side.*': one(members<ColosseumSide>()(['red', 'blue'])),
+    'story.colosseum.rarity.*': one(members<KitRarity>()(['common', 'uncommon', 'rare'])),
+    'story.colosseum.result.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
+    'story.colosseum.refusal.*': one(
+        members<ColosseumRefusal | 'corrupt'>()([
+            'liveRun', 'gateClosed', 'buyIn', 'stale', 'phase', 'stake', 'piece', 'price', 'mismatch', 'corrupt',
+        ]),
+    ),
     'story.dojo.lobby.blocked-*': one(
         members<SparBlockReason>()([
             'betting-host', 'no-party', 'seats', 'seats-over', 'opener', 'not-ready', 'tickets',

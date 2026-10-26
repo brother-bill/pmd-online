@@ -1756,7 +1756,8 @@
             "tab": {
                 "mazes": "Laberintos",
                 "spar": "Amistosos",
-                "belts": "Cinturones y premios"
+                "belts": "Cinturones y premios",
+                "colosseum": "Coliseo"
             },
             "lobby": {
                 "title": "Zona de combates amistosos",
@@ -1948,6 +1949,14 @@
                 "marowak-last": {
                     "name": "Marowak, la última lección"
                 }
+            },
+            "colosseum": {
+                "lede": "Marowak dirige un coliseo de apuestas tras el Dojo: mira pelear a las multitudes y apuesta por un bando.",
+                "card": "Nueve combates, de un 2 contra 1 a una Final de 30 contra 30",
+                "money": "Poké de verdad: entra con lo que lleves, hasta 10.000",
+                "kit": "Arma tu equipo sobre la marcha",
+                "kit-detail": "El botín de cada combate y el puesto de Kecleon refuerzan al bando por el que apuestas",
+                "walk": "Ir al coliseo"
             }
         },
         "register": {
@@ -7341,6 +7350,121 @@
                 "2": "{{name}}: «Me alegra mucho estar en tu equipo. Pero... no tengo dónde vivir. Antes vivía en {{camp}}».",
                 "3": "{{name}}: «¡Si tuviéramos un sitio allí, podría acompañarte en tus aventuras!»",
                 "hint": "{{name}} no puede unirse al equipo hasta que tenga un hogar. La tienda de Sudowoodo vende {{camp}} por {{price}} Pokés."
+            }
+        },
+        "colosseum": {
+            "station": "Coliseo",
+            "venue": "Coliseo de Marowak",
+            "gate": {
+                "closed": "Marowak bloquea el arco. «El Coliseo es para miembros del Dojo. Gánate tu sitio en el Dojo primero.»",
+                "cap": "Marowak te despide con la mano: «Ya has sacado bastante de mi libro hoy. Vuelve mañana.»"
+            },
+            "title": {
+                "bout": "Combate {{n}}",
+                "finale": "La Gran Final"
+            },
+            "bout": {
+                "of": "Combate {{n}} de {{total}}"
+            },
+            "purse": "Bolsa {{amount}} P",
+            "carried": "Llevas {{amount}} P",
+            "leave": "Salir",
+            "continue": "Continuar",
+            "cashout": "Cobrar",
+            "corrupt": "Marowak no puede leer tu boleto. No se ha cobrado nada; pide ayuda si sigue pasando.",
+            "book": {
+                "loading": "Marowak está abriendo el libro…",
+                "closed": "El libro está cerrado ahora mismo. Vuelve tras la próxima actualización."
+            },
+            "buyin": {
+                "title": "Entrada",
+                "lede": "Tu entrada se convierte en la bolsa con la que apuestas. De {{min}} a {{max}} P, solo Poké que lleves.",
+                "short": "Necesitas llevar al menos {{min}} P para entrar.",
+                "amount": "Importe de la entrada",
+                "go": "Entrar por {{amount}} P",
+                "last": "La última partida pagó {{amount}} P ({{net}})."
+            },
+            "side": {
+                "red": "Rojo",
+                "blue": "Azul"
+            },
+            "scout": {
+                "group": "{{species}} ×{{count}} · Nv {{level}}"
+            },
+            "bet": {
+                "stake": "Apuesta ({{min}}–{{max}} P)",
+                "ante": "Mínima",
+                "max": "Máx.",
+                "pick": "Elige un bando",
+                "lock": "Apostar {{stake}} P por {{side}}"
+            },
+            "kit": {
+                "on": "Tu equipo en {{side}}:",
+                "replace": "¿Qué ranura del equipo reemplazas?",
+                "slot": "Ranura {{n}}",
+                "held": "Equipo:"
+            },
+            "affix": {
+                "atkPct": "+{{value}} % Ataque",
+                "spAtkPct": "+{{value}} % At. Esp.",
+                "defPct": "+{{value}} % Defensa",
+                "spDefPct": "+{{value}} % Def. Esp.",
+                "hpPct": "+{{value}} % PS máx.",
+                "regenPct": "+{{value}} % PS por turno",
+                "swarmPct": "+{{value}} % por aliado a partir del cuarto",
+                "titanPct": "+{{value}} % en inferioridad numérica",
+                "typePct": "+{{value}} % movimientos {{type}}"
+            },
+            "rarity": {
+                "common": "Común",
+                "uncommon": "Poco común",
+                "rare": "Rara"
+            },
+            "spoils": {
+                "title": "Botín",
+                "lede": "Toma una pieza para tu equipo, gratis.",
+                "full": "Tu equipo está lleno: elige una ranura que reemplazar y luego una pieza.",
+                "pass": "Pasar"
+            },
+            "stall": {
+                "title": "Puesto de Kecleon",
+                "lede": "Kecleon vende piezas de equipo con cargo a tu bolsa.",
+                "price": "{{amount}} P",
+                "done": "Volver a las gradas"
+            },
+            "finale": {
+                "title": "La Gran Final",
+                "offer": "Treinta por bando. Te juegas {{amount}} P de tu bolsa, con un pago de entre ×{{min}} y ×{{max}}.",
+                "accept": "Jugar la Final",
+                "walk": "Retirarse con {{amount}} P"
+            },
+            "speed": {
+                "label": "Velocidad",
+                "x": "{{n}}×"
+            },
+            "standing": "{{n}}/{{total}} en pie",
+            "hp": "Bando {{side}} al {{pct}} % de PS",
+            "turn": "Turno {{n}}/{{limit}}",
+            "result": {
+                "label": "Resultado del combate",
+                "winner": "¡Gana {{side}}!",
+                "tie": "¡Empate!",
+                "win": "Apostaste por {{side}} a ×{{multiple}}: +{{delta}} P a la bolsa.",
+                "lose": "Apostaste por {{side}}: pierdes los {{stake}} P apostados.",
+                "draw": "Empate: recuperas los {{stake}} P apostados.",
+                "paid": "Fin de la partida: se pagan {{amount}} P ({{net}})."
+            },
+            "refusal": {
+                "liveRun": "Ya tienes una partida en curso.",
+                "gateClosed": "La puerta está cerrada por hoy.",
+                "buyIn": "Marowak no acepta esa entrada.",
+                "stale": "Ese boleto estaba desfasado; inténtalo de nuevo.",
+                "phase": "Eso no está disponible ahora.",
+                "stake": "Esa apuesta está fuera de los límites.",
+                "piece": "Esa pieza no está a la venta.",
+                "price": "La bolsa no cubre esa pieza.",
+                "mismatch": "El combate no coincidía con el boleto; no ha cambiado nada.",
+                "corrupt": "Marowak no puede leer tu boleto."
             }
         }
     },

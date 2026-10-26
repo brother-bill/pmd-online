@@ -13,6 +13,7 @@ import { HubMenuComponent } from '../../../../shared/components/overlays/hub-men
 import { RhythmOverlayComponent } from '../../../../shared/components/overlays/rhythm/rhythm-overlay.component';
 import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
 import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
+import { ColosseumHudComponent } from '../../../../shared/components/overlays/colosseum/colosseum-hud.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { WorldMapOverlayComponent } from '../../../../shared/components/overlays/world-map/world-map-overlay.component';
@@ -33,6 +34,7 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         RhythmOverlayComponent,
         RestaurantHudComponent,
         RestaurantPlanningDockComponent,
+        ColosseumHudComponent,
         DebugMenuComponent,
         HomeEditorComponent,
         WorldMapOverlayComponent,
@@ -51,6 +53,7 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
 
     /** The café scene is up — the trigger that first fetches its HUD and planning dock. */
     protected readonly inCafe = computed(() => this.currentScene()?.scene?.key === Scenes.Restaurant);
+    protected readonly inColosseum = computed(() => this.currentScene()?.scene?.key === Scenes.Colosseum);
 
     private destroy$ = new Subject<void>();
     private resizeObserver!: ResizeObserver;

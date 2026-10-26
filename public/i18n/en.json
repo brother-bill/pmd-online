@@ -2641,7 +2641,8 @@
             "tab": {
                 "mazes": "Mazes",
                 "spar": "Spar",
-                "belts": "Belts & Prizes"
+                "belts": "Belts & Prizes",
+                "colosseum": "Colosseum"
             },
             "lobby": {
                 "title": "Sparring Grounds",
@@ -2833,6 +2834,14 @@
                 "marowak-last": {
                     "name": "Marowak, the last lesson"
                 }
+            },
+            "colosseum": {
+                "lede": "Marowak runs a betting arena behind the Dojo: watch the crowds fight it out and back a side.",
+                "card": "Nine bouts, 2v1 up to a 30v30 Finale",
+                "money": "Real Poké: buy in with carried Poké, up to 10,000",
+                "kit": "Build a kit as you go",
+                "kit-detail": "Spoils after each bout and Kecleon's stall boost the side you back",
+                "walk": "Walk to the arena"
             }
         },
         "register": {
@@ -8226,6 +8235,121 @@
                 "2": "{{name}}: “I'm really happy I joined your team. But... I don't have anywhere to live. Back home, I lived in {{camp}}.”",
                 "3": "{{name}}: “If we had a place there, I could come along on adventures with you!”",
                 "hint": "{{name}} can't join the party until it has a home. Sudowoodo's Wares sells {{camp}} for {{price}} Poké."
+            }
+        },
+        "colosseum": {
+            "station": "Colosseum",
+            "venue": "Marowak's Colosseum",
+            "gate": {
+                "closed": "Marowak blocks the arch. \"The Colosseum seats Dojo members. Earn your place in the Dojo first.\"",
+                "cap": "Marowak waves you off: \"You've taken enough from my book today. Come back tomorrow.\""
+            },
+            "title": {
+                "bout": "Bout {{n}}",
+                "finale": "The Finale"
+            },
+            "bout": {
+                "of": "Bout {{n}} of {{total}}"
+            },
+            "purse": "Purse {{amount}} P",
+            "carried": "Carried {{amount}} P",
+            "leave": "Leave",
+            "continue": "Continue",
+            "cashout": "Cash out",
+            "corrupt": "Marowak can't read your ticket. Nothing was taken; ask for help if this keeps happening.",
+            "book": {
+                "loading": "Marowak is opening the book…",
+                "closed": "The book is closed right now. Come back after the next update."
+            },
+            "buyin": {
+                "title": "Buy in",
+                "lede": "Your buy-in becomes the purse you bet with. From {{min}} to {{max}} P, carried Poké only.",
+                "short": "You need at least {{min}} P carried to buy in.",
+                "amount": "Buy-in amount",
+                "go": "Buy in for {{amount}} P",
+                "last": "Last run paid {{amount}} P ({{net}})."
+            },
+            "side": {
+                "red": "Red",
+                "blue": "Blue"
+            },
+            "scout": {
+                "group": "{{species}} ×{{count}} · Lv {{level}}"
+            },
+            "bet": {
+                "stake": "Stake ({{min}}–{{max}} P)",
+                "ante": "Ante",
+                "max": "Max",
+                "pick": "Pick a side",
+                "lock": "Back {{side}} for {{stake}} P"
+            },
+            "kit": {
+                "on": "Your kit on {{side}}:",
+                "replace": "Replace which kit slot?",
+                "slot": "Slot {{n}}",
+                "held": "Kit:"
+            },
+            "affix": {
+                "atkPct": "+{{value}}% Attack",
+                "spAtkPct": "+{{value}}% Sp. Atk",
+                "defPct": "+{{value}}% Defense",
+                "spDefPct": "+{{value}}% Sp. Def",
+                "hpPct": "+{{value}}% max HP",
+                "regenPct": "+{{value}}% HP a turn",
+                "swarmPct": "+{{value}}% per ally past three",
+                "titanPct": "+{{value}}% when outnumbered",
+                "typePct": "+{{value}}% {{type}} moves"
+            },
+            "rarity": {
+                "common": "Common",
+                "uncommon": "Uncommon",
+                "rare": "Rare"
+            },
+            "spoils": {
+                "title": "Spoils",
+                "lede": "Take one piece for your kit, free.",
+                "full": "Your kit is full: pick a slot to replace, then a piece.",
+                "pass": "Pass"
+            },
+            "stall": {
+                "title": "Kecleon's stall",
+                "lede": "Kecleon sells kit pieces out of your purse.",
+                "price": "{{amount}} P",
+                "done": "Back to the stands"
+            },
+            "finale": {
+                "title": "The Finale",
+                "offer": "Thirty a side. {{amount}} P of your purse rides on it, paying between ×{{min}} and ×{{max}}.",
+                "accept": "Ride the Finale",
+                "walk": "Walk away with {{amount}} P"
+            },
+            "speed": {
+                "label": "Playback speed",
+                "x": "{{n}}×"
+            },
+            "standing": "{{n}}/{{total}} standing",
+            "hp": "{{side}} side at {{pct}}% HP",
+            "turn": "Turn {{n}}/{{limit}}",
+            "result": {
+                "label": "Bout result",
+                "winner": "{{side}} wins!",
+                "draw": "A draw: your {{stake}} P stake comes back.",
+                "win": "You backed {{side}} at ×{{multiple}}: +{{delta}} P to the purse.",
+                "lose": "You backed {{side}}: the {{stake}} P stake is gone.",
+                "paid": "The run is over: {{amount}} P paid out ({{net}}).",
+                "tie": "A draw!"
+            },
+            "refusal": {
+                "liveRun": "You already have a run going.",
+                "gateClosed": "The gate is closed for today.",
+                "buyIn": "Marowak won't take that buy-in.",
+                "stale": "That ticket was out of date; try again.",
+                "phase": "That isn't open right now.",
+                "stake": "That stake is outside the limits.",
+                "piece": "That piece isn't on offer.",
+                "price": "The purse can't cover that piece.",
+                "mismatch": "The bout didn't match the ticket; nothing changed.",
+                "corrupt": "Marowak can't read your ticket."
             }
         }
     },
