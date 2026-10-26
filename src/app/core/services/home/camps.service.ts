@@ -22,7 +22,7 @@ export interface CampView {
 export type CampPurchase = 'bought' | 'owned' | 'short';
 
 /**
- * Friend Areas as base camps (doc 64): the reads the Wares row, the plot's
+ * Friend Areas as base camps (doc 65): the reads the Wares row, the plot's
  * sign, the camp scene and the hub's "I need a home" plea share.
  *
  * Ownership and the party gate live in the save (`SaveService.buyCamp`,

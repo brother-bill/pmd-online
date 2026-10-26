@@ -31,7 +31,7 @@ function ground(slug: string): CampGround {
 
 const VISITABLE = CAMP_SLUGS.filter(campVisitable);
 
-describe('camp layout over every shipped camp map (doc 64 §5, the owner\'s art bar)', () => {
+describe('camp layout over every shipped camp map (doc 65 §5, the owner\'s art bar)', () => {
     it('knows exactly which camps have a map', () => {
         for (const slug of CAMP_SLUGS) {
             expect(existsSync(`public/maps/zone-${slug}.json`), slug).toBe(!CAMPS_WITHOUT_MAP.has(slug));

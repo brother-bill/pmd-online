@@ -20,6 +20,8 @@ import {
 import type { SparBlockReason } from './core/services/party/dojo-session.service';
 import type { HudStage } from './shared/components/overlays/restaurant/hud/restaurant-hud.model';
 import { BOARD_NOTICES } from './shared/config/board-notices';
+import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/config/camps.config';
+import type { FriendAreasMode } from './shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.config';
@@ -395,6 +397,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
         RESIDENT_MOODS,
         Array.from({ length: RESIDENT_LINES }, (_, i) => i + 1),
     ),
+    // ── Friend Areas as base camps (doc 65) ──
+    'story.camp.talk.*': one(Array.from({ length: CAMP_TALK_LINES }, (_, i) => i + 1)),
+    'story.camp.chatter.*': one(Array.from({ length: CAMP_CHATTER_LINES }, (_, i) => i + 1)),
+    'story.camp.list.title.*': one(members<FriendAreasMode>()(['shop', 'visit'])),
+    'story.camp.list.intro.*': one(members<FriendAreasMode>()(['shop', 'visit'])),
     'story.home.deed.refused.*': one(
         members<DeedRefusal>()(['no-next-tier', 'gate-locked', 'not-enough-banked']),
     ),

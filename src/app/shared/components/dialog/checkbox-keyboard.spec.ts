@@ -345,7 +345,7 @@ describe('checkbox keyboard operability', () => {
                                     rankPoints: 0,
                                 }),
                             getRosterCount: () => Promise.resolve(roster.length),
-                            // Every camp owned: these specs are about the box, not doc 64.
+                            // Every camp owned: these specs are about the box, not doc 65.
                             campHousing: () => Promise.resolve({ owned: new Set(CAMP_SLUGS), anchors: new Set<string>() }),
                             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                                 Promise.resolve(applyRosterQuery(roster, query)),

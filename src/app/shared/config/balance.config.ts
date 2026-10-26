@@ -2723,7 +2723,7 @@ export const BALANCE = {
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
     /**
-     * Friend Areas as base camps (doc 64). Bought at Sudowoodo's Wares from
+     * Friend Areas as base camps (doc 65). Bought at Sudowoodo's Wares from
      * carried Poké, like every Wares row; which camp a habitat sits in is
      * `CAMP_PRICE_TIER` (`camps.config.ts`).
      *

@@ -19,7 +19,7 @@ import { zoneContent } from './zone-content';
 import { peersInZone } from './zone-presence';
 import type { DistrictExit } from '../district/district-descriptor';
 import { Scenes } from '../../../shared/enums/scenes';
-import { isCampSlug, type CampSlug } from '../../../shared/config/camps.config';
+import { CAMP_TALK_LINES, isCampSlug, type CampSlug } from '../../../shared/config/camps.config';
 import { campGroundOf } from '../../../shared/lib/camps/camp-layout';
 import { CampsService } from '../../services/home/camps.service';
 import { SyncService } from '../../services/sync/sync.service';
@@ -29,7 +29,7 @@ import { hashString } from '@singularity/pmd-contracts';
 import { CampResidents, type CampResidentReport } from './camp-residents';
 
 /**
- * `camp: true` is a Friend Area visit (doc 64): the zone's painting with the
+ * `camp: true` is a Friend Area visit (doc 65): the zone's painting with the
  * player's own Pokémon living in it, and the road out leading back to the
  * plot's sign rather than the square.
  */
@@ -37,9 +37,6 @@ export interface ZoneSceneData { slug: string; from?: string; camp?: boolean }
 
 /** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
 const RESIDENT_KEY = 'camp-resident:';
-
-/** How many `story.camp.talk.<n>` greetings a resident picks from. */
-const CAMP_TALK_LINES = 6;
 
 /** One district scene for every registry painting; content stays in data files. */
 export class ZoneScene extends DistrictScene {
@@ -117,7 +114,7 @@ export class ZoneScene extends DistrictScene {
         if (this.camp) await this.mountResidents(this.camp, visit);
     }
 
-    // ─── Friend Area residents (doc 64 §5) ───
+    // ─── Friend Area residents (doc 65 §5) ───
 
     private async mountResidents(slug: CampSlug, visit: number): Promise<void> {
         const entries = await this.campsService.residentsOf(slug);

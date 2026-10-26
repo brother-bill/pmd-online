@@ -1,5 +1,5 @@
 /**
- * Where a camp's residents stand and walk (doc 64 §5). Phaser-free, so
+ * Where a camp's residents stand and walk (doc 65 §5). Phaser-free, so
  * `camp-layout.spec.ts` stands every shipped camp map's cast on the map's own
  * collision and proves the owner's art bar for it: nobody inside a wall, on
  * a road's mouth, on the arrival spot or clipped by the painting's edge, and

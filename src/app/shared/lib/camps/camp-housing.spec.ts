@@ -25,7 +25,7 @@ function run(roster: HousingEntry[], profile: HousingProfile): HousingProfile {
     return flags ? { ...profile, storyFlags: flags } : profile;
 }
 
-describe('camp housing (doc 64)', () => {
+describe('camp housing (doc 65)', () => {
     it('reads the Rescue Team habitats', () => {
         expect(habitatOf('Pikachu')).toBe('energetic-forest');
         expect(habitatOf('Squirtle')).toBe('turtleshell-pond');

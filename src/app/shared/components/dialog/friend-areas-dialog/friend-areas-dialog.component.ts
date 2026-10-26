@@ -11,7 +11,7 @@ import { CampsService, type CampView } from '../../../../core/services/home/camp
 import { campNameKey, type CampSlug } from '../../../config/camps.config';
 
 /**
- * Friend Areas (doc 64): the camps your Pokémon live in.
+ * Friend Areas (doc 65): the camps your Pokémon live in.
  *
  * Two faces of one list:
  *
@@ -84,11 +84,9 @@ interface CampRow {
                             (pointerenter)="list.pointTo(slot.index)"
                             (focus)="list.pointTo(slot.index)"
                             (click)="choose(row)">
-                            <span class="card-head">
-                                <span class="card-name">{{ row.name }}</span>
-                                <span class="card-tag">{{ row.tag }}</span>
-                            </span>
+                            <span class="card-name">{{ row.name }}</span>
                             <span class="card-detail">{{ row.detail }}</span>
+                            <span class="card-tag">{{ row.tag }}</span>
                         </button>
                     </li>
                     } @empty {
@@ -138,8 +136,8 @@ interface CampRow {
                 display: flex;
                 flex-direction: column;
                 min-width: 0;
-                height: calc(260px * var(--ui-font-scale, 1));
-                max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(300px * var(--ui-font-scale, 1));
+                max-height: calc(52dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .rows {
@@ -155,13 +153,15 @@ interface CampRow {
                 margin: 0 0 4px;
             }
 
+            /* One line a camp (name, who, price), so a page holds twice the
+               camps a two-line card did: 57 camps are a long list. */
             .card {
                 display: flex;
-                flex-direction: column;
-                gap: 2px;
+                align-items: baseline;
+                gap: 12px;
                 width: 100%;
                 text-align: left;
-                padding: 6px 8px;
+                padding: 5px 8px;
             }
 
             .card[aria-disabled='true'] {
@@ -169,15 +169,10 @@ interface CampRow {
                 opacity: 0.75;
             }
 
-            .card-head {
-                display: flex;
-                align-items: baseline;
-                gap: 8px;
-            }
-
             .card-name {
-                flex: 1;
+                flex: 0 0 auto;
                 min-width: 0;
+                max-width: 40%;
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
@@ -186,6 +181,8 @@ interface CampRow {
             }
 
             .card-tag {
+                flex: 0 0 auto;
+                white-space: nowrap;
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
@@ -195,6 +192,8 @@ interface CampRow {
 
             /* One line, always: a window measures ONE row stride (doc 29 §3.6). */
             .card-detail {
+                flex: 1;
+                min-width: 0;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow: hidden;
@@ -240,6 +239,12 @@ export class FriendAreasDialogComponent {
     readonly mode: FriendAreasMode = this.data?.mode ?? 'shop';
 
     private readonly views = signal<readonly CampView[]>([]);
+    /**
+     * The shop's row order, fixed when the list first loads: wanted camps
+     * first, then the ones not yet owned, cheapest first. Fixed so a camp
+     * just bought stays under the cursor instead of jumping to the end.
+     */
+    private readonly order = signal<readonly CampSlug[]>([]);
     readonly money = signal(0);
     readonly busy = signal(false);
     private readonly message = signal<string | null>(null);
@@ -249,8 +254,9 @@ export class FriendAreasDialogComponent {
     readonly rows = computed<CampRow[]>(() => {
         const views = this.views();
         if (this.mode === 'visit') return views.filter(view => view.owned).map(view => this.visitRow(view));
+        const order = this.order();
         return [...views]
-            .sort((a, b) => b.waiting.length - a.waiting.length || Number(a.owned) - Number(b.owned) || a.price - b.price)
+            .sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug))
             .map(view => this.shopRow(view));
     });
 
@@ -358,6 +364,11 @@ export class FriendAreasDialogComponent {
 
     private async refresh(): Promise<void> {
         const [views, profile] = await Promise.all([this.camps.views(), this.save.getProfile()]);
+        if (this.order().length === 0) {
+            this.order.set([...views]
+                .sort((a, b) => b.waiting.length - a.waiting.length || Number(a.owned) - Number(b.owned) || a.price - b.price)
+                .map(view => view.slug));
+        }
         this.views.set(views);
         this.money.set(profile.money);
     }

@@ -7299,7 +7299,9 @@
             },
             "ware": {
                 "name": "Zonas Amigas",
-                "info": "Hogares para tus Pokémon, desde {{price}} Pokés. Un Pokémon necesita uno para unirse al equipo."
+                "info": "Hogares para tus Pokémon, desde {{price}} Pokés. Un Pokémon necesita uno para unirse al equipo.",
+                "browse": "Ver",
+                "browse_aria": "Ver Zonas Amigas, desde {{price}} Pokés"
             },
             "sign": {
                 "prompt": "El cartel señala dos caminos. ¿Adónde vas?",

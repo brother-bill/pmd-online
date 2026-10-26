@@ -48,7 +48,7 @@ function setup(roster: PmdRosterEntry[], p: PmdProfile = profile()) {
 const hero = () => entry({ id: 'hero', species: 'Pikachu', partySlot: 0, origin: 'quiz' });
 const onix = () => entry({ id: 'onix', species: 'Onix', dexNo: 95, partySlot: -1, origin: 'wild' });
 
-describe('SaveService camps (doc 64)', () => {
+describe('SaveService camps (doc 65)', () => {
     it('keeps a homeless recruit out of the party until its camp is bought', async () => {
         const { save } = setup([hero(), onix()], profile({ heroRosterId: 'hero', money: 2000 }));
         expect(await save.moveToParty('onix')).toBe(false);

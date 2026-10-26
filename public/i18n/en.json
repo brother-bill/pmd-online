@@ -8184,7 +8184,9 @@
             },
             "ware": {
                 "name": "Friend Areas",
-                "info": "Homes for your Pokémon, from {{price}} Poké. A Pokémon needs one before it can join the party."
+                "info": "Homes for your Pokémon, from {{price}} Poké. A Pokémon needs one before it can join the party.",
+                "browse": "Browse",
+                "browse_aria": "Browse Friend Areas, from {{price}} Poké"
             },
             "sign": {
                 "prompt": "The sign points two ways. Where to?",

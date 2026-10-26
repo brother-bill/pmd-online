@@ -75,7 +75,7 @@ export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground
 export const TERRAIN_WARE_ID = 'terrain-deed';
 
 /**
- * The Friend Areas row (doc 64): the camps your Pokémon live in. Like the
+ * The Friend Areas row (doc 65): the camps your Pokémon live in. Like the
  * ground row it is not an item — it opens the camp list, where each camp has
  * its own price. The cell shows the cheapest camp's price, and its info line
  * says "from".

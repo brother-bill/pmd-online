@@ -1011,7 +1011,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 cursor: not-allowed;
             }
 
-            /* Needs a home (doc 64): the portrait greys out. Not the only
+            /* Needs a home (doc 65): the portrait greys out. Not the only
                signal — the cell's name says it, the detail pane names the
                camp, and the menu's Join and Lead carry the reason. */
             .cell.homeless app-pokemon-icon {
@@ -1404,7 +1404,7 @@ export class TeamManagementDialogComponent {
     private readonly capUsed = signal(0);
     /** The two roster ids the story is anchored to — never freeable. */
     private readonly anchors = signal<ReadonlySet<string>>(new Set());
-    /** Owned camps (doc 64): who may join the party. Null until the first read. */
+    /** Owned camps (doc 65): who may join the party. Null until the first read. */
     private readonly housing = signal<HousingContext | null>(null);
 
     protected readonly rows = computed(() => this.store.rows());
@@ -1528,7 +1528,7 @@ export class TeamManagementDialogComponent {
         const resting = member.partySlot === -1;
         const held = member.heldItem;
         const stuck = this.isHeldStuck(member);
-        // Homeless (doc 64): it may rest, but neither join nor lead. The
+        // Homeless (doc 65): it may rest, but neither join nor lead. The
         // refusal is the menu's own soft-disable, the camp named in the hint.
         const homeless = this.homeNeeded(member);
         const homeHint = homeless ? this.needsHomeLine(homeless) : null;
@@ -2147,7 +2147,7 @@ export class TeamManagementDialogComponent {
      * whole box and `aria-colindex` — so it is not repeated here.
      */
     /**
-     * The camp a resting member is waiting for (doc 64), or null when it has
+     * The camp a resting member is waiting for (doc 65), or null when it has
      * a home or is already in the party (a party member is never benched).
      */
     protected homeNeeded(member: PmdRosterEntry): CampSlug | null {

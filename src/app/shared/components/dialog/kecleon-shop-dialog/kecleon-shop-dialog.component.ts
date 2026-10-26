@@ -1133,8 +1133,11 @@ export class KecleonShopDialogComponent {
             stickyQty: 0,
             noArt: isPlaceholderFurniture(entry.itemKey),
             disabled: entry.qty === 0,
-            action: 'Buy',
-            actionAria: `Buy ${name} for ${entry.buyPrice}`,
+            // The Friend Areas row is a list of camps, each priced on its
+            // own: its button opens the list rather than buying anything.
+            ...(entry.itemKey === CAMP_WARE_ID
+                ? { action: this.t('story.camp.ware.browse'), actionAria: this.t('story.camp.ware.browse_aria', { price: entry.buyPrice }) }
+                : { action: 'Buy', actionAria: `Buy ${name} for ${entry.buyPrice}` }),
         };
     }
 
@@ -1550,7 +1553,7 @@ export class KecleonShopDialogComponent {
             await this.buyGround();
             return;
         }
-        // Nor are the Friend Areas (doc 64): the row opens the camp list,
+        // Nor are the Friend Areas (doc 65): the row opens the camp list,
         // where each camp is priced and bought on its own.
         if (entry.itemKey === CAMP_WARE_ID) {
             await this.openFriendAreas();
@@ -1726,7 +1729,7 @@ export class KecleonShopDialogComponent {
     }
 
     /**
-     * The Friend Areas list (doc 64), nested over the counter the way the
+     * The Friend Areas list (doc 65), nested over the counter the way the
      * ground picker is, and holding the same flag while it is open so the
      * hover card stays down and the cursor comes home after.
      */

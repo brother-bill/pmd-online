@@ -221,7 +221,7 @@ describe('team & guild register — the party as the first cells of one box of i
                     rankPoints: 0,
                 }),
             getRosterCount: () => Promise.resolve(entries.length),
-            // Every camp owned: these specs are about the box, not doc 64.
+            // Every camp owned: these specs are about the box, not doc 65.
             campHousing: () => Promise.resolve({ owned: new Set(CAMP_SLUGS), anchors: new Set<string>() }),
             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                 Promise.resolve(applyRosterQuery(entries, query)),
@@ -872,7 +872,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(menu()).not.toBeNull();
     });
 
-    it('greys out a homeless resting member and refuses Join and Lead, naming the camp to buy (doc 64)', async () => {
+    it('greys out a homeless resting member and refuses Join and Lead, naming the camp to buy (doc 65)', async () => {
         // Only the leader's camp is owned; Poliwag (mon-0012) lives elsewhere.
         save['campHousing'] = () =>
             Promise.resolve({ owned: new Set([habitatOf('Bulbasaur')]), anchors: new Set<string>() });

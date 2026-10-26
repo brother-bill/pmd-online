@@ -2457,7 +2457,7 @@ export class HubWorldScene extends DistrictScene {
             this.crashReports.reportRejection('hub/plot-grant-backfill')(error);
         }
         if (!alive()) return;
-        // The same kind of lazy, once-per-save backfill for camps (doc 64
+        // The same kind of lazy, once-per-save backfill for camps (doc 65
         // §4): an existing save's party keeps every camp it needs to stay a
         // party, and the starters' camps are owned. Silent and idempotent.
         try {
@@ -2545,7 +2545,7 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
-     * "I need a place to live" (doc 64 §3): the newest recruit with no camp
+     * "I need a place to live" (doc 65 §3): the newest recruit with no camp
      * asks for one, in its own voice, once — then never again; the Register
      * and the Friend Areas list keep saying who is waiting. Only on a quiet
      * entry (no story beat, no team-name prompt up), one recruit per entry,

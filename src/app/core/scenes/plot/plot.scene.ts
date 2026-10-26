@@ -199,7 +199,7 @@ import {
 } from '../../../shared/config/friend-plots';
 import type { FriendPlotKey } from '../../../shared/config/friend-plots';
 
-/** The home sign's question (doc 64): Friend Areas or friends' homes. */
+/** The home sign's question (doc 65): Friend Areas or friends' homes. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
 
 /**
@@ -1020,7 +1020,7 @@ export class PlotScene extends DistrictScene {
         }
         this.createSignpost();
         this.arriveAtPlotSign();
-        // Back from a Friend Area (doc 64): the road there starts at the sign.
+        // Back from a Friend Area (doc 65): the road there starts at the sign.
         if (this.arrivedFrom === 'camp' && this.anchors.sign && !this.visits.visit()) {
             this.placeLeader(this.anchors.sign.x, this.anchors.sign.y + CELL_PX);
             this.player.face('down');
@@ -3136,7 +3136,7 @@ export class PlotScene extends DistrictScene {
      * layout rather than a second scene.
      */
     /**
-     * The road sign at home (doc 64): it points two ways now — to the Friend
+     * The road sign at home (doc 65): it points two ways now — to the Friend
      * Areas your Pokémon live in, and to friends' homes as before. On a visit
      * to somebody else's plot it is their sign, so it only goes visiting.
      */

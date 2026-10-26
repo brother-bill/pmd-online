@@ -1499,7 +1499,7 @@ export class SaveService {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);
         if (!target || target.partySlot === 0) return;
-        // From storage it would join the party: it needs a home (doc 64).
+        // From storage it would join the party: it needs a home (doc 65).
         if (target.partySlot < 0 && !housingFor(target, await this.campHousing(roster)).housed) return;
         const oldLeader = roster.find(r => r.partySlot === 0);
         const vacated = target.partySlot;
@@ -1515,7 +1515,7 @@ export class SaveService {
         const target = roster.find(r => r.id === id);
         if (!target) return false;
         if (target.partySlot >= 0) return true;
-        // Homeless recruits rest in storage until their camp is bought (doc 64).
+        // Homeless recruits rest in storage until their camp is bought (doc 65).
         if (!housingFor(target, await this.campHousing(roster)).housed) return false;
         const occupied = roster.map(r => r.partySlot);
         for (let slot = 1; slot <= MAX_PARTY_SLOT; slot++) {
@@ -1527,7 +1527,7 @@ export class SaveService {
         return false;
     }
 
-    // ─── camps (doc 64: friend areas as base camps) ───
+    // ─── camps (doc 65: friend areas as base camps) ───
 
     /**
      * Run the camp ledger pass (`planCampLedger`): grandfather the party on a

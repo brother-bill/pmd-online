@@ -12,7 +12,7 @@ function lookup(pack: unknown, key: string): unknown {
     return key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
 }
 
-describe('camps.config (doc 64)', () => {
+describe('camps.config (doc 65)', () => {
     it('gives every recruitable species a priced habitat', () => {
         // The whole catalogue a recruit, gift, transfer or prize can name:
         // dex 1..1025, every forme. A species with no camp could never join.

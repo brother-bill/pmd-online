@@ -3,7 +3,7 @@ import type { CampSlug } from '../../config/camps.config';
 import { friendAreaFor } from '../zone/friend-area';
 
 /**
- * Who has a home (doc 64). Pure: no storage, no Angular, no Phaser — the save
+ * Who has a home (doc 65). Pure: no storage, no Angular, no Phaser — the save
  * service, the camps service, the Register and the camp scene all ask here.
  *
  * ## Where ownership lives, and why there
@@ -147,7 +147,7 @@ export interface CampLedgerPlan {
 }
 
 /**
- * The ledger pass (doc 64 §4): what a save needs so that nobody who could
+ * The ledger pass (doc 65 §4): what a save needs so that nobody who could
  * adventure yesterday is benched today, and the starters always have a home.
  *
  * Every pass grants the starters' own habitats (the hero, the Partner, any

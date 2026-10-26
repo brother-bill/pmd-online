@@ -2416,13 +2416,13 @@ export class TestApiService {
             addToRoster: (species: string, level = 10, toStorage = true) =>
                 this.save.addToRoster(species, level, { toStorage }),
             /**
-             * Recruit the way a dungeon does (doc 64): with an origin, so it
+             * Recruit the way a dungeon does (doc 65): with an origin, so it
              * joins the party only if its camp is owned and rests in storage
              * otherwise — and asks for its home on the next hub entry.
              */
             recruit: (species: string, level = 10, origin: RosterOrigin = 'wild') =>
                 this.save.addToRoster(species, level, { origin }),
-            /** Every Friend Area as the camps service sees it, plus carried Poké (doc 64). */
+            /** Every Friend Area as the camps service sees it, plus carried Poké (doc 65). */
             campState: async () => {
                 const [views, profile] = await Promise.all([this.camps.views(), this.save.getProfile()]);
                 return {

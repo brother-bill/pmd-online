@@ -20,9 +20,10 @@ import {
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
 import { liveDisplayHeight, sleeperLetter } from '../hub-world/square-sleeper';
 import type { PmdRosterEntry } from '../../services/database/database.service';
+import { CAMP_CHATTER_LINES } from '../../../shared/config/camps.config';
 
 /**
- * A Friend Area's residents (doc 64 §5): the Pokémon that live there,
+ * A Friend Area's residents (doc 65 §5): the Pokémon that live there,
  * standing on the camp's own ground (`camp-layout.ts`), each doing one of
  * three things a resting Pokémon does — idling, strolling a little way from
  * its spot and back, or asleep with a "zzZ" drifting over it — and now and
@@ -36,9 +37,6 @@ import type { PmdRosterEntry } from '../../services/database/database.service';
 
 /** Idle and walk, plus every sleep pose a sheet might carry. */
 export const CAMP_RESIDENT_ANIMATIONS: readonly string[] = ['Idle', 'Walk', ...SLEEP_POSE_ANIMATIONS];
-
-/** How many chatter lines `story.camp.chatter.<n>` has. */
-export const CAMP_CHATTER_LINES = 8;
 
 const LETTERS = [
     { text: 'z', size: 6 },

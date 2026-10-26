@@ -2,7 +2,7 @@ import { BALANCE } from './balance.config';
 import type { ZoneSlug } from './zone-registry.generated';
 
 /**
- * Friend Areas as base camps (doc 64, owner 2026-10-26).
+ * Friend Areas as base camps (doc 65, owner 2026-10-26).
  *
  * "Base camps should be visitable, and pokemon you have should populate them.
  * But you need to buy the friend base camps. Your pokemon will ask you to get
@@ -145,3 +145,9 @@ export function campPrice(slug: CampSlug): number {
 export function campNameKey(slug: CampSlug): string {
     return `story.home.terrain.${slug}.name`;
 }
+
+/** How many `story.camp.talk.<n>` greetings a camp resident picks from. */
+export const CAMP_TALK_LINES = 6;
+
+/** How many `story.camp.chatter.<n>` lines camp residents say to each other. */
+export const CAMP_CHATTER_LINES = 8;
