@@ -2221,6 +2221,149 @@ export const BALANCE = {
     /** Series length options are odd so a best-of always has a winner. */
     dojoBestOfDefault: 1,
     dojoBestOfMax: 7,
+    // ─── The Colosseum (doc 64) ───
+    /**
+     * Every Colosseum number: the bout ladder, the book, the kit, the Poké
+     * buy-in and its guards. The owner's rule (2026-10-26) is that the mode
+     * is tuned from HERE, quickly, so nothing below is restated in code.
+     * `scripts`-free harness: `pnpm run sim:colosseum` (doc 64 §9.2) measures
+     * what a change to this block does to the odds bands and to every bot's
+     * EV before it ships.
+     */
+    colosseum: {
+        /**
+         * The card, one row per bout (the last row is the Finale). `bodies`
+         * is the TOTAL head count the generator aims for (both sides), so
+         * the card grows from a 2v1 opener to a 30v30 Finale; `levels` is the
+         * band fighters are drawn from; `band` is the favourite's win
+         * probability the bank must land in. `pit` is the arena the bout is
+         * fought in, in 24px tiles, sized for the head count.
+         *
+         * No band reaches past ~0.92: the book's 1.05 floor would pay a
+         * heavier favourite more than 1 − edge (`priceIsHonest`).
+         */
+        ladder: [
+            { bodies: [3, 5], levels: [8, 14], band: [0.8, 0.92], pit: [16, 10] },
+            { bodies: [5, 8], levels: [10, 17], band: [0.76, 0.88], pit: [16, 10] },
+            { bodies: [8, 12], levels: [13, 20], band: [0.72, 0.84], pit: [18, 12] },
+            { bodies: [12, 18], levels: [16, 24], band: [0.67, 0.79], pit: [22, 14] },
+            { bodies: [18, 24], levels: [19, 28], band: [0.62, 0.74], pit: [24, 16] },
+            { bodies: [24, 32], levels: [22, 31], band: [0.58, 0.68], pit: [28, 16] },
+            { bodies: [32, 42], levels: [25, 35], band: [0.54, 0.63], pit: [30, 18] },
+            { bodies: [42, 52], levels: [28, 39], band: [0.51, 0.59], pit: [32, 20] },
+            { bodies: [56, 60], levels: [30, 42], band: [0.50, 0.56], pit: [34, 20] },
+        ],
+        /** No more than this many on one side, and in one pit. */
+        maxPerSide: 30,
+        maxBodies: 60,
+        /** Distinct species per side (sheet requests, doc 64 §8.2). */
+        maxSpeciesPerSide: 4,
+        /**
+         * A bout that has not ended by this many turns is decided on team
+         * HP% (doc 25 §5.3's rule). Big bouts take longer to close.
+         */
+        turnLimit: 40,
+        turnLimitLarge: 60,
+        turnLimitLargeFromBodies: 30,
+        /** AI sight in the pit: the whole arena (`neutralSides`). */
+        sight: 40,
+        /** `getDungeonLevel` the sim reports: past every BP-cap row. */
+        dungeonLevel: 999,
+
+        // The book (doc 64 §1.3). Payout multiple = (1 − edge) / p.
+        edgeOpen: 0.06,
+        edgeClose: 0.08,
+        multipleMin: 1.05,
+        multipleMax: 10,
+        multipleStep: 0.05,
+        /** The Finale is "double or nothing", less the house (§1.4). */
+        finaleMultipleMin: 1.7,
+        finaleMultipleMax: 2,
+
+        // Sims per estimate.
+        bankSims: 400,
+        bankSizingSims: 48,
+        liveSims: 96,
+        closingSims: 200,
+
+        // The Poké buy-in (owner, 2026-10-26: "real Poké buy-in, cap 10,000").
+        /** The buy-in is carried Poké only, never the bank (doc 38's rule). */
+        minBuyIn: 500,
+        maxBuyIn: 10_000,
+        buyInStep: 100,
+        /** One stake, any bout, the Finale included, never exceeds this. */
+        maxStake: 10_000,
+        /** The ante, as a share of the BUY-IN, per bout (Finale excluded). */
+        anteShare: [0.05, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.1],
+        /** A stake is at most this share of the purse before the Finale. */
+        tableLimitShare: 0.5,
+        /**
+         * Net Poké a player may WIN from the Colosseum in one UTC day; past
+         * it Marowak closes the gate until tomorrow. With every strategy
+         * below 1.0 EV this never binds an honest player for long; it bounds
+         * what an undiscovered positive-EV build or a save rollback can mint
+         * in a day (doc 64 §1.4).
+         */
+        dailyNetWinCap: 30_000,
+
+        // The kit (doc 64 §4): 3 slots of small, randomized pieces.
+        kitSlots: 3,
+        /** A piece's affix budget in points, by rarity, and how often each rolls. */
+        pieceBudget: { common: 3, uncommon: 5, rare: 7 },
+        pieceRarityWeights: { common: 60, uncommon: 30, rare: 10 },
+        /** Affixes per piece, by rarity (inclusive range). */
+        pieceAffixes: { common: [1, 1], uncommon: [1, 2], rare: [2, 3] },
+        /**
+         * What one budget point buys, per affix kind. Deliberately tiny: the
+         * phase-0 harness measured +1% Atk on a whole side at +0.4pp of win
+         * chance in a small bout and +1.7pp in a 30v30 (big armies turn small
+         * edges into results), so at 1 point = 1% the strongest kit was worth
+         * +32pp and the average one +18pp at the Finale. At 0.12 the oracle
+         * strategy bot (`pnpm sim:colosseum runs`, `synergy`) returns 0.99
+         * per Poké staked; at 0.2 it returned 1.01 (doc 64 §9.2). Regen is
+         * per point of max HP a turn and compounds, so it is a hundredth.
+         */
+        affixPerPoint: {
+            atkPct: 0.12,
+            spAtkPct: 0.12,
+            defPct: 0.12,
+            spDefPct: 0.12,
+            hpPct: 0.15,
+            regenPct: 0.01,
+            swarmPct: 0.03,
+            titanPct: 0.3,
+            typePct: 0.12,
+        },
+        /** Sum of one stat's kit percentages on a side never passes this. */
+        kitStatCapPct: 4,
+        /** Regen (max-HP % per turn) never passes this, kit total. */
+        kitRegenCapPct: 0.5,
+        /** Swarm: per standing ally beyond this many, a side gets swarmPct. */
+        swarmFrom: 3,
+        /** Titan: applies while a side has at most this share of the other's bodies. */
+        titanShare: 0.5,
+        /** Stall price of a piece, as a share of the buy-in, by rarity. */
+        piecePriceShare: { common: 0.02, uncommon: 0.035, rare: 0.05 },
+        stallAfter: [3, 6],
+        stallSize: 4,
+        /** The book assumes the backed side carries this many average pieces. */
+        allowancePieces: [0, 1, 2, 3, 3, 3, 3, 3, 3],
+        /** An average piece's budget (the rarity-weighted mean, rounded). */
+        allowancePieceBudget: 4,
+        /**
+         * What that allowance kit is worth, in win probability, per bout:
+         * the larger of the `items` lift model applied to `allowanceKit(r)`
+         * and its direct measurement (both are noisy at this size; the larger
+         * errs toward the house), added to the backed
+         * side's book probability (doc 64 §4.4), so the average kit is
+         * already paid for in the price.
+         */
+        allowancePp: [0, 0.002, 0.005, 0.012, 0.012, 0.019, 0.02, 0.02, 0.032],
+
+        // Gallery bets (multiplayer, doc 64 §6): real carried Poké.
+        galleryMaxBet: 1000,
+    },
+
     // ─── Guild Register (doc 28) ───
     /**
      * Hard ceiling on roster entries per player. MIRRORS the contracts'

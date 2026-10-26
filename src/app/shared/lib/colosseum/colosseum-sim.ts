@@ -1,0 +1,555 @@
+import { mulberry32 } from '@singularity/pmd-contracts';
+import { BALANCE } from '../../config/balance.config';
+import { DIRECTION_OFFSETS } from '../dungeon/grid-util';
+import type { Direction8 } from '../dungeon/dungeon-player/pmd-animation-driver';
+import { mixSeed, withGameplayRng } from '../dungeon/rng';
+import { CombatResolver, type CombatResult } from '../dungeon/turn-system/combat-resolver';
+import { rollConfusedDirection } from '../dungeon/turn-system/confusion-roll';
+import { EnemyAI } from '../dungeon/turn-system/enemy-ai';
+import { EntityGrid } from '../dungeon/turn-system/entity-grid';
+import { createEntityStats } from '../dungeon/turn-system/entity-stats-factory';
+import type {
+    DungeonEntity,
+    EntityAction,
+    GridPosition,
+    StatusType,
+    TurnEngineContext,
+} from '../dungeon/turn-system/entity-types';
+import { getPMDMove } from '../pokemon-data';
+import { PPTracker } from '../dungeon/turn-system/pp-tracker';
+import {
+    StatusEngine,
+    disabledMove,
+    encoredMove,
+    tauntBlocksMove,
+    terrifiedBlocksMove,
+    tormentBlocksMove,
+} from '../dungeon/turn-system/status-engine';
+import { applyKitToFighter, kitTotals } from './colosseum-kit';
+import type {
+    ColosseumEvent,
+    ColosseumFighterSpec,
+    ColosseumHit,
+    ColosseumKits,
+    ColosseumMatchup,
+    ColosseumResult,
+    ColosseumSide,
+} from './colosseum-types';
+
+/**
+ * The Colosseum's battle (doc 64 §3.2): a slim, pure, synchronous loop over
+ * the SHIPPED combat parts — `CombatResolver`, `EnemyAI`, `StatusEngine`,
+ * `PPTracker`, `EntityGrid` — with both sides run by the AI as equals
+ * (`neutralSides`).
+ *
+ * It is deliberately not `TurnEngine`: that engine is built around one
+ * leader against wild enemies, is coupled to Phaser and an ngrx store, and
+ * tunes the enemy side down. Here there is no leader and no scene, a turn
+ * is one synchronous `step()`, and the sim owns its random stream
+ * (`withGameplayRng`), so a live floor's draws can never interleave with a
+ * bout's.
+ *
+ * The round follows the engine's order: every fighter that acts decides
+ * against the board with claimed tiles (the engine's `decideEnemyActions`),
+ * movers step together, then strikes resolve one at a time in initiative
+ * order (travel speed, then a per-turn seeded shuffle so neither side
+ * always swings first), then the world phase ticks statuses and kit regen.
+ */
+
+const C = BALANCE.colosseum;
+const STRUGGLE_DAMAGE = 1;
+const NO_MESSAGE = (): void => undefined;
+
+export interface ColosseumSimOptions {
+    seed: number;
+    kits?: ColosseumKits;
+    /** Collect the event log (the presenter wants it; a bulk estimate does not). */
+    record?: boolean;
+    /** Override the ladder's turn limit (specs). */
+    turnLimit?: number;
+    /**
+     * Which gate Red walks out of. Default `seeded`: a coin flip on the
+     * bout's own stream. The shipped AI breaks ties in a fixed scan order,
+     * which at 30v30 is worth ~17pp to the EAST gate on identical teams
+     * (phase-0 harness), so a fixed gate per colour would make Blue the
+     * favourite of every mirror. The flip puts that edge on a coin, and the
+     * bank's odds measure bouts over both.
+     */
+    gates?: 'seeded' | 'redWest' | 'redEast';
+}
+
+interface Fighter {
+    entity: DungeonEntity;
+    side: ColosseumSide;
+    regenPct: number;
+    /**
+     * Regen's fractional HP carried to the next turn. A whole-HP floor of 1
+     * made any regen at all worth 1 HP a turn, about 3% of a small
+     * fighter's max HP: the harness measured +10pp, and up to +49pp, for a
+     * kit with a hundredth of a percent of it (doc 64 §4.2).
+     */
+    regenCarry: number;
+}
+
+/** The turn limit for a bout of this head count (doc 25 §5.3's rule). */
+export function colosseumTurnLimit(bodies: number): number {
+    return bodies >= C.turnLimitLargeFromBodies ? C.turnLimitLarge : C.turnLimit;
+}
+
+/**
+ * Formation tiles for one gate (`'red'` is the west gate, `'blue'` the
+ * east): columns from the gate inward, each column centred on the pit's
+ * middle row. East is west mirrored about the vertical centre line, so
+ * neither side starts closer. Which colour gets which gate is the sim's
+ * seeded coin flip (`ColosseumSimOptions.gates`).
+ */
+export function spawnTiles(count: number, pit: { w: number; h: number }, side: ColosseumSide): GridPosition[] {
+    const rows = Math.max(1, Math.min(count, pit.h - 2));
+    const tiles: GridPosition[] = [];
+    for (let i = 0; i < count; i++) {
+        const col = Math.floor(i / rows);
+        const inCol = Math.min(rows, count - col * rows);
+        const row = i % rows;
+        const top = Math.floor((pit.h - inCol) / 2);
+        const x = 1 + col;
+        tiles.push({ x: side === 'red' ? x : pit.w - 1 - x, y: top + row });
+    }
+    return tiles;
+}
+
+function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: number, pos: GridPosition, westGate: boolean): DungeonEntity {
+    const stats = createEntityStats(spec.species, spec.level);
+    return {
+        id: `${side === 'red' ? 'r' : 'b'}${index}`,
+        speciesName: spec.species,
+        pokemonId: '0000',
+        position: { ...pos },
+        direction: westGate ? 'right' : 'left',
+        stats,
+        moves: [...spec.moves],
+        heldItem: spec.heldItem ?? null,
+        isPlayer: false,
+        // Red is built as the "team" side and Blue as the "wild" side, which
+        // is what makes `areHostile` split them; `neutralSides` is what keeps
+        // that labelling from favouring either.
+        isAlly: side === 'red',
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+    };
+}
+
+/** FNV-1a over the board: the per-turn checkpoint lockstep compares (§6.1). */
+function boardHash(fighters: readonly Fighter[], turn: number): number {
+    let h = 2166136261 ^ turn;
+    for (const { entity } of fighters) {
+        h = Math.imul(h ^ Math.max(0, entity.stats.hp), 16777619);
+        h = Math.imul(h ^ (entity.position.x * 64 + entity.position.y), 16777619);
+    }
+    return h >>> 0;
+}
+
+/** `mixSeed` salt for the kit's rounding stream. */
+const KIT_STREAM = 0x6b17;
+
+export class ColosseumSim {
+    readonly matchup: ColosseumMatchup;
+    private readonly fighters: Fighter[] = [];
+    private readonly byId = new Map<string, Fighter>();
+    private readonly grid = new EntityGrid();
+    private readonly pp = new PPTracker();
+    private readonly status: StatusEngine;
+    private readonly stream: () => number;
+    /** The board the shipped AI and resolver see (specs probe it directly). */
+    readonly context: TurnEngineContext;
+    private readonly record: boolean;
+    private readonly turnLimit: number;
+    private claimed: Set<string> | null = null;
+    private turnNumber = 0;
+    private strikeCount = 0;
+    private log: ColosseumEvent[] = [];
+    private outcome: ColosseumResult | null = null;
+    /** The gate Red walks out of, in spawnTiles' terms ('red' = west). */
+    readonly redGate: ColosseumSide;
+
+    constructor(matchup: ColosseumMatchup, options: ColosseumSimOptions) {
+        this.matchup = matchup;
+        this.stream = mulberry32(options.seed | 0);
+        this.status = new StatusEngine(() => this.stream());
+        this.record = options.record ?? false;
+        const bodies = matchup.red.length + matchup.blue.length;
+        this.turnLimit = options.turnLimit ?? colosseumTurnLimit(bodies);
+        const flip = this.stream() < 0.5;
+        this.redGate = options.gates === 'redWest' ? 'red' : options.gates === 'redEast' ? 'blue' : flip ? 'blue' : 'red';
+
+        // The kit's rounding draws from a stream of its own, so a bout with a
+        // kit plays the same battle draws as the bout without it (and a bout
+        // with no kit draws nothing from it at all).
+        const kitStream = options.kits ? mulberry32(mixSeed(options.seed | 0, KIT_STREAM)) : undefined;
+        for (const side of ['red', 'blue'] as const) {
+            const specs = matchup[side];
+            const other = matchup[side === 'red' ? 'blue' : 'red'];
+            const totals = kitTotals(options.kits?.[side], specs.length, other.length);
+            // spawnTiles speaks in gates: 'red' is the west gate, 'blue' the east.
+            const gate: ColosseumSide = side === 'red' ? this.redGate : this.redGate === 'red' ? 'blue' : 'red';
+            const tiles = spawnTiles(specs.length, matchup.pit, gate);
+            specs.forEach((spec, i) => {
+                const entity = makeFighter(spec, side, i, tiles[i]!, gate === 'red');
+                applyKitToFighter(entity, totals, kitStream);
+                const fighter: Fighter = { entity, side, regenPct: totals.regenPct, regenCarry: 0 };
+                this.fighters.push(fighter);
+                this.byId.set(entity.id, fighter);
+                this.grid.add(entity);
+                this.pp.initEntity(entity.id, entity.moves);
+            });
+        }
+        this.context = this.buildContext();
+    }
+
+    get turns(): number {
+        return this.turnNumber;
+    }
+
+    get result(): ColosseumResult | null {
+        return this.outcome;
+    }
+
+    /** Every fighter, fainted included, for the presenter and the specs. */
+    get entities(): readonly DungeonEntity[] {
+        return this.fighters.map(f => f.entity);
+    }
+
+    sideOf(id: string): ColosseumSide | undefined {
+        return this.byId.get(id)?.side;
+    }
+
+    /** Play one turn. Returns that turn's events (empty unless `record`). */
+    step(): ColosseumEvent[] {
+        if (this.outcome) return [];
+        this.log = [];
+        withGameplayRng(this.stream, () => this.playTurn());
+        return this.log;
+    }
+
+    /** Play to the end and return the result. */
+    run(): ColosseumResult {
+        while (!this.outcome) this.step();
+        return this.outcome!;
+    }
+
+    // ─── The turn ──────────────────────────────────────────────────────────
+
+    private playTurn(): void {
+        this.turnNumber++;
+        const acting = this.initiativeOrder();
+
+        // Speed sub-rounds: a fast fighter gets extra MOVEMENT-only steps
+        // first (the engine's Quad/Double/Triple order, collapsed).
+        const extra = Math.max(...acting.map(f => this.extraSteps(f.entity)), 0);
+        for (let sub = 1; sub <= extra; sub++) {
+            const movers = acting.filter(f => this.extraSteps(f.entity) >= sub && this.alive(f));
+            this.applyMoves(this.decide(movers, true));
+        }
+
+        const decided = this.decide(acting, false);
+        this.applyMoves(decided.filter(d => d.action.type === 'move'));
+        for (const { fighter, action } of decided) {
+            if (action.type !== 'attack' || !this.alive(fighter)) continue;
+            this.strike(fighter, action);
+            if (this.checkEnd()) return;
+        }
+        this.worldPhase();
+        if (this.record) this.log.push({ k: 'turn', n: this.turnNumber, hash: boardHash(this.fighters, this.turnNumber) });
+        if (this.checkEnd()) return;
+        if (this.turnNumber >= this.turnLimit) this.finish('turnLimit');
+    }
+
+    private alive(f: Fighter): boolean {
+        return f.entity.stats.hp > 0;
+    }
+
+    /** Half-speed bodies act on even turns only (the engine's `actsThisTurn`). */
+    private actsThisTurn(f: Fighter): boolean {
+        return (f.entity.stats.travelSpeed ?? 1) >= 1 || this.turnNumber % 2 === 0;
+    }
+
+    private extraSteps(entity: DungeonEntity): number {
+        return Math.max(0, Math.floor(entity.stats.travelSpeed ?? 1) - 1);
+    }
+
+    /** Travel speed first, then a seeded shuffle drawn fresh every turn. */
+    private initiativeOrder(): Fighter[] {
+        const living = this.fighters.filter(f => this.alive(f) && this.actsThisTurn(f));
+        const keyed = living.map(f => ({ f, speed: f.entity.stats.travelSpeed ?? 1, roll: this.stream() }));
+        keyed.sort((a, b) => b.speed - a.speed || a.roll - b.roll);
+        return keyed.map(k => k.f);
+    }
+
+    private decide(fighters: Fighter[], movementOnly: boolean): { fighter: Fighter; action: EntityAction }[] {
+        const claimed = new Set<string>();
+        for (const f of this.fighters) if (this.alive(f)) claimed.add(`${f.entity.position.x},${f.entity.position.y}`);
+        this.claimed = claimed;
+        const out: { fighter: Fighter; action: EntityAction }[] = [];
+        for (const fighter of fighters) {
+            const entity = fighter.entity;
+            const own = `${entity.position.x},${entity.position.y}`;
+            claimed.delete(own);
+            let action: EntityAction;
+            if (!this.status.canAct(entity, NO_MESSAGE)) {
+                action = { type: 'wait' };
+            } else {
+                action = this.redirectIfConfused(entity, EnemyAI.decide(entity, this.context, movementOnly));
+                const release = this.chargedRelease(entity);
+                if (release) action = release;
+                action = this.applyEncore(entity, action);
+            }
+            if (movementOnly && action.type !== 'move') action = { type: 'wait' };
+            out.push({ fighter, action });
+            if (action.type === 'move' && action.targetPosition) {
+                claimed.add(`${action.targetPosition.x},${action.targetPosition.y}`);
+            } else {
+                claimed.add(own);
+            }
+        }
+        this.claimed = null;
+        return out;
+    }
+
+    private applyMoves(moves: { fighter: Fighter; action: EntityAction }[]): void {
+        for (const { fighter, action } of moves) {
+            if (action.type !== 'move' || !action.targetPosition || !this.alive(fighter)) continue;
+            const entity = fighter.entity;
+            const from = { ...entity.position };
+            if (!this.grid.moveEntity(entity, from, action.targetPosition)) continue;
+            if (action.direction) entity.direction = action.direction;
+            if (this.record) {
+                this.log.push({ k: 'step', id: entity.id, to: { ...action.targetPosition }, dir: entity.direction });
+            }
+        }
+    }
+
+    private strike(fighter: Fighter, action: EntityAction): void {
+        const entity = fighter.entity;
+        if (action.direction) entity.direction = action.direction;
+        const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
+        let results: CombatResult[];
+        if (!action.chargedRelease && this.mustStruggle(entity)) {
+            results = this.struggle(entity);
+        } else if (action.chargedRelease || this.pp.canUseMove(entity.id, moveName)) {
+            if (!action.chargedRelease) this.pp.deductPP(entity.id, moveName);
+            results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
+        } else {
+            return;
+        }
+        this.strikeCount++;
+        if (this.record) {
+            const hits: ColosseumHit[] = [];
+            for (const r of results) {
+                if (!r.targetId) continue;
+                const hit: ColosseumHit = { id: r.targetId, dmg: r.damage };
+                if (!r.hit) hit.miss = true;
+                if (r.isCritical) hit.crit = true;
+                if (r.typeEffectiveness !== undefined && r.typeEffectiveness !== 1) hit.eff = r.typeEffectiveness;
+                if (r.statusApplied?.length) hit.status = [...r.statusApplied];
+                if (r.healed) hit.healed = r.healed;
+                hits.push(hit);
+            }
+            this.log.push({ k: 'strike', id: entity.id, move: moveName, dir: entity.direction, hits });
+        }
+        this.sweepFaints(entity.id);
+    }
+
+    private worldPhase(): void {
+        for (const fighter of this.fighters) {
+            if (!this.alive(fighter)) continue;
+            const entity = fighter.entity;
+            const { damage } = this.status.tick(entity, NO_MESSAGE, {
+                getEntitiesById: id => this.byId.get(id)?.entity,
+                getRoomIndex: () => 0,
+            });
+            let healed = 0;
+            if (fighter.regenPct > 0 && entity.stats.hp > damage) {
+                fighter.regenCarry += (entity.stats.maxHp * fighter.regenPct) / 100;
+                healed = Math.floor(fighter.regenCarry);
+                fighter.regenCarry -= healed;
+            }
+            if (damage > 0 || healed > 0) {
+                entity.stats.hp = Math.min(entity.stats.maxHp, entity.stats.hp - damage + healed);
+                if (this.record) this.log.push({ k: 'tick', id: entity.id, dmg: damage, ...(healed ? { healed } : {}) });
+            }
+        }
+        this.sweepFaints();
+    }
+
+    /** Take every newly fainted body off the board, once. */
+    private sweepFaints(by?: string): void {
+        for (const fighter of this.fighters) {
+            const entity = fighter.entity;
+            if (entity.stats.hp > 0 || !this.grid.isIndexed(entity)) continue;
+            entity.stats.hp = 0;
+            this.grid.remove(entity);
+            this.pp.removeEntity(entity.id);
+            if (this.record) this.log.push({ k: 'faint', id: entity.id, ...(by && by !== entity.id ? { by } : {}) });
+        }
+    }
+
+    private checkEnd(): boolean {
+        const red = this.fighters.some(f => f.side === 'red' && this.alive(f));
+        const blue = this.fighters.some(f => f.side === 'blue' && this.alive(f));
+        if (red && blue) return false;
+        this.finish(red ? 'ko' : blue ? 'ko' : 'double', red ? 'red' : blue ? 'blue' : null);
+        return true;
+    }
+
+    private finish(reason: ColosseumResult['reason'], koWinner?: ColosseumSide | null): void {
+        const share = (side: ColosseumSide) => {
+            let hp = 0;
+            let max = 0;
+            for (const f of this.fighters) {
+                if (f.side !== side) continue;
+                hp += Math.max(0, f.entity.stats.hp);
+                max += f.entity.stats.maxHp;
+            }
+            return max > 0 ? hp / max : 0;
+        };
+        const hpShare = { red: share('red'), blue: share('blue') };
+        let winner: ColosseumSide | null;
+        if (reason === 'turnLimit') {
+            winner = hpShare.red > hpShare.blue ? 'red' : hpShare.blue > hpShare.red ? 'blue' : null;
+        } else {
+            winner = koWinner ?? null;
+        }
+        const survivors = {
+            red: this.fighters.filter(f => f.side === 'red' && this.alive(f)).length,
+            blue: this.fighters.filter(f => f.side === 'blue' && this.alive(f)).length,
+        };
+        this.outcome = { winner, reason, turns: this.turnNumber, hpShare, survivors, strikes: this.strikeCount };
+        if (this.record) this.log.push({ k: 'end', winner, reason });
+    }
+
+    // ─── The engine's small rules, mirrored ────────────────────────────────
+
+    private chargedRelease(entity: DungeonEntity): EntityAction | null {
+        const charging = entity.stats.charging;
+        if (!charging) return null;
+        entity.stats.charging = undefined;
+        return { type: 'attack', moveName: charging.moveName, direction: charging.direction, chargedRelease: true };
+    }
+
+    private applyEncore(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (action.type !== 'attack' || action.chargedRelease || !action.moveName) return action;
+        const locked = encoredMove(entity);
+        if (!locked || action.moveName === locked) return action;
+        if (!this.canUseMove(entity.id, locked)) return action;
+        return { ...action, moveName: locked };
+    }
+
+    private mustStruggle(entity: DungeonEntity): boolean {
+        const locked = encoredMove(entity);
+        if (locked) return !this.canUseMove(entity.id, locked);
+        return !this.pp.hasAnyUsableMove(entity.id);
+    }
+
+    private struggle(entity: DungeonEntity): CombatResult[] {
+        const offset = DIRECTION_OFFSETS[entity.direction];
+        const target = this.grid.getAt({ x: entity.position.x + offset.x, y: entity.position.y + offset.y });
+        if (!target || target.stats.hp <= 0) return [];
+        target.stats.hp -= STRUGGLE_DAMAGE;
+        return [{ hit: true, damage: STRUGGLE_DAMAGE, messages: [], targetDefeated: target.stats.hp <= 0, targetId: target.id }];
+    }
+
+    private redirectIfConfused(entity: DungeonEntity, action: EntityAction): EntityAction {
+        if (action.type !== 'attack' && action.type !== 'move') return action;
+        const dir = rollConfusedDirection(entity, action.type, {
+            confusionRoll: e => this.status.confusionRoll(e),
+            getEntityAt: pos => this.livingAt(pos),
+            addMessage: NO_MESSAGE,
+        });
+        if (dir === null) return action;
+        if (dir === 'hold') return { type: 'wait' };
+        if (action.type === 'attack') {
+            entity.direction = dir;
+            return { ...action, direction: dir, confused: true };
+        }
+        const offset = DIRECTION_OFFSETS[dir];
+        const targetPosition = { x: entity.position.x + offset.x, y: entity.position.y + offset.y };
+        return this.canMoveTo(targetPosition)
+            ? { type: 'move', direction: dir as Direction8, targetPosition, confused: true }
+            : { type: 'wait' };
+    }
+
+    private canUseMove(id: string, moveName: string): boolean {
+        const entity = this.byId.get(id)?.entity;
+        if (!entity) return false;
+        if (entity.stats.sealedMoves?.includes(moveName)) return false;
+        if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return false;
+        let category: string | undefined;
+        try {
+            category = getPMDMove(moveName).category;
+        } catch {
+            category = undefined;
+        }
+        if (category && (tauntBlocksMove(entity, category) || terrifiedBlocksMove(entity, category))) return false;
+        return this.pp.canUseMove(id, moveName);
+    }
+
+    // ─── The board the shipped parts see ───────────────────────────────────
+
+    private inPit(pos: GridPosition): boolean {
+        const { w, h } = this.matchup.pit;
+        return pos.x >= 0 && pos.y >= 0 && pos.x < w && pos.y < h;
+    }
+
+    private livingAt(pos: GridPosition): DungeonEntity | undefined {
+        const entity = this.grid.getAt(pos);
+        return entity && entity.stats.hp > 0 ? entity : undefined;
+    }
+
+    private canMoveTo(pos: GridPosition): boolean {
+        if (!this.inPit(pos) || this.livingAt(pos)) return false;
+        return !this.claimed?.has(`${pos.x},${pos.y}`);
+    }
+
+    private living(side?: ColosseumSide): DungeonEntity[] {
+        return this.fighters.filter(f => this.alive(f) && (!side || f.side === side)).map(f => f.entity);
+    }
+
+    private buildContext(): TurnEngineContext {
+        return {
+            neutralSides: true,
+            // Capture, never emit: a bout draws nothing at resolve time (§3.3).
+            captureCombatEvent: () => undefined,
+            getEntityAt: pos => this.livingAt(pos),
+            canMoveTo: (_entity, pos) => this.canMoveTo(pos),
+            isWalkable: pos => this.inPit(pos),
+            getTurnNumber: () => this.turnNumber,
+            getPhase: () => 'enemy',
+            addMessage: NO_MESSAGE,
+            removeEntity: () => undefined,
+            canEntityUseMove: (id, moveName) => this.canUseMove(id, moveName),
+            getEntitiesById: id => this.byId.get(id)?.entity,
+            getRoomIndex: pos => (this.inPit(pos) ? 0 : 0xff),
+            getDungeonLevel: () => C.dungeonLevel,
+            getAllEnemies: () => this.living('blue'),
+            getAllAllies: () => this.living('red'),
+            getAllCombatants: () => this.living(),
+            getTeamLeader: () => undefined,
+            isXpDisabled: () => true,
+            applyStatusToEntity: (target, status: StatusType, source, data) =>
+                this.status.apply(target, status, NO_MESSAGE, source, data),
+            notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
+            spendExtraPp: (entity, moveName, amount) => {
+                for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;
+            },
+            movePpFraction: (entity, moveName) => {
+                const slot = this.pp.getMoveSlotsForEntity(entity.id)?.find(s => s.name === moveName);
+                return slot && slot.maxPp > 0 ? slot.currentPp / slot.maxPp : undefined;
+            },
+        };
+    }
+}
+
+/** Run one bout to its result (the harness's and the book's unit of work). */
+export function simulateBout(matchup: ColosseumMatchup, seed: number, kits?: ColosseumKits): ColosseumResult {
+    return new ColosseumSim(matchup, { seed, kits }).run();
+}

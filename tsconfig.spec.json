@@ -12,6 +12,8 @@
         "src/testing/*.setup.ts",
         "vitest.config.ts",
         "vitest-order-probe.config.ts",
-        "vitest.dir.config.ts"
+        "vitest.dir.config.ts",
+        "vitest.colosseum.config.ts",
+        "src/testing/colosseum/*.run.ts"
     ]
 }

@@ -557,6 +557,15 @@ export interface TurnEngineContext {
      * event and play on the timeline every screen shares. Solo never sets it.
      */
     captureCombatEvent?(combatEvent: CombatEvent): void;
+    /**
+     * The Colosseum (doc 64 §3.2): two AI sides that fight as equals. Set,
+     * the resolver treats BOTH sides as team members for the damage calc
+     * (no non-team divisor), skips the enemy tuning layer, and the AI drops
+     * ally standing orders and fog-scaled sight for `BALANCE.colosseum.sight`.
+     * Pair it with a `getDungeonLevel` past the BP-cap table, which lifts the
+     * enemy BP cap. Absent on every dungeon path, so no shipped number moves.
+     */
+    neutralSides?: boolean;
     getEntityAt(pos: GridPosition): DungeonEntity | undefined;
     canMoveTo(entity: DungeonEntity, pos: GridPosition): boolean;
     isWalkable(pos: GridPosition): boolean;
