@@ -430,19 +430,26 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         // Open lawn in front of the door, the Bellossom case.
         swappable: true,
     },
-    // Marowak's Colosseum gate (doc 64 §7): east of the plaza, on the road
-    // along the east wood, where phase 2's stone arch goes. Hitmonchan
+    // Marowak's Colosseum gate (doc 64 §7): east of the plaza. Hitmonchan
     // calls the gates, because Marowak himself stays on the medallion with
-    // the dojo. Picked like the casino's anchor: flooded from `spawn-south`,
-    // all eight octants, 96px+ from every other marker, on the painted
-    // path rather than a townsfolk's lawn. Gated with the dojo (its host).
+    // the dojo. Gated with the dojo (its host).
     //
-    // `pnpm run emit:map-obstacles north` was re-run for the two markers.
+    // 2026-10-26: (688,440) on the east road → (770,352), the gate step of
+    // the arena building on the east lawn (`colosseum-building.ts`; owner:
+    // "a COLOSSEUM BUILDING outside it in the overworld"). The road spot
+    // could not take a building: the road is the east side's only north-
+    // south way through. The lawn east of it is a pocket nothing routes
+    // through, 80px of open grass lies south of the gate, and
+    // `colosseum-building.spec.ts` floods the map with the arena's solid
+    // footprint standing. Without the building (the arena still dark) the
+    // marker is open lawn, eight octants, like before.
+    //
+    // `pnpm run emit:map-obstacles north` was re-run for both markers.
     {
         key: 'colosseum',
         anchor: 'colosseum',
-        x: 688,
-        y: 440,
+        x: 770,
+        y: 352,
         labelKey: 'story.colosseum.station',
         npcId: '0107',
         npcName: 'Hitmonchan',
@@ -514,8 +521,9 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // press held from inside must not walk you straight back in), one
         // step from being back in it.
         [Scenes.Restaurant]: 'restaurant-door',
-        // Out of the arena: on the road 64px south of Hitmonchan, outside
-        // the walk-up radius for the `stadium-door` reason.
+        // Out of the arena: on the lawn 66px south of Hitmonchan's gate
+        // step, outside the walk-up radius for the `stadium-door` reason,
+        // and short of the painted stump below it.
         [Scenes.Colosseum]: 'colosseum-gate',
         // The tent's name is still the square's idiom (see
         // `spawnFallbacks`): a name for a re-cut of `north.json` to honour,

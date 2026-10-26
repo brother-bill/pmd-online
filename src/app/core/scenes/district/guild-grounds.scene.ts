@@ -6,13 +6,14 @@ import { districtArtVisit } from './district-lighting';
 import { acquireGlowTexture } from '../../../shared/lib/lighting/lighting-textures';
 import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { DistrictScene } from './district.scene';
+import { DistrictScene, type DistrictPromptTarget } from './district.scene';
 import type { MapPoint } from './district-map';
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
 import { mountAmbientNpcs, mountMapDecorations, objectSheetFor } from './district-props';
-import { DISTRICT_DEPTHS } from './district-plumbing';
+import { DISTRICT_DEPTHS, WALKER_FEET_DY } from './district-plumbing';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
+import { COLOSSEUM_BUILDING_TEXTURE, ColosseumBuilding, standsBehindColosseum, underColosseum } from './colosseum-building';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
 import { cafeFacadeStyle } from '../../../shared/lib/economy/restaurant-rewards';
 import type { DistrictStationDef } from './district-stations';
@@ -116,6 +117,8 @@ export class GuildGroundsScene extends DistrictScene {
     private marquee?: ClubMarquee;
     /** Spinda's Café, from outside (doc 45 §5.2). */
     private cafe?: RestaurantFacade;
+    /** Marowak's Colosseum, from outside (doc 64 §7): only while the arena is open. */
+    private arena?: ColosseumBuilding;
     /** Resolved on create: has the town remembered the café (doc 45 D3)? */
     private cafeOpen = false;
 
@@ -144,6 +147,11 @@ export class GuildGroundsScene extends DistrictScene {
         if (!this.textures.exists(RESTAURANT_FACADE_TEXTURE.key)) {
             this.load.image(RESTAURANT_FACADE_TEXTURE.key, this.assetService.getAssetUrl(RESTAURANT_FACADE_TEXTURE.path));
         }
+        // The Colosseum's building, fetched only for a session the arena is
+        // open to: a player it is still dark for downloads nothing of it.
+        if (this.colosseumGate.open() && !this.textures.exists(COLOSSEUM_BUILDING_TEXTURE.key)) {
+            this.load.image(COLOSSEUM_BUILDING_TEXTURE.key, this.assetService.getAssetUrl(COLOSSEUM_BUILDING_TEXTURE.path));
+        }
     }
 
     protected override resetVisitState(): void {
@@ -155,6 +163,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.ambientNpcs = undefined;
         this.marquee = undefined;
         this.cafe = undefined;
+        this.arena = undefined;
         this.selectOpen = false;
         this.arrivalBeat = Promise.resolve(null);
     }
@@ -229,6 +238,7 @@ export class GuildGroundsScene extends DistrictScene {
         if (!visit() || !this.scene.isActive()) return;
         this.createClubMarquee(glowTexture);
         this.createCafeFacade();
+        this.createColosseumBuilding(glowTexture);
 
         // Scenery LAST and un-awaited: the grounds are complete without a
         // flower, and each sheet is a separate atlas fetch — holding the
@@ -366,6 +376,45 @@ export class GuildGroundsScene extends DistrictScene {
     // ─── Marowak's Colosseum (doc 64 §7) ───
 
     /**
+     * From behind the arena the gate is on the far side of a stone wall, so
+     * Hitmonchan's prompt is not offered there even inside the walk-up
+     * radius: the door is walked round to, as a door is.
+     */
+    protected override promptTargets(): DistrictPromptTarget[] {
+        const targets = super.promptTargets();
+        const arena = this.arena;
+        if (!arena || !standsBehindColosseum(this.player?.sprite, arena.layout, WALKER_FEET_DY)) return targets;
+        return targets.filter(target => target.key !== 'colosseum');
+    }
+
+    /**
+     * The arena on the east lawn, with Hitmonchan on its gate step
+     * (`colosseum-building.ts`). Gated exactly as his station is
+     * (`districtStations`), and only once its painting has loaded: the
+     * colliders go up with the building, never without it, so a failed
+     * fetch leaves the open lawn and the keeper rather than an invisible
+     * wall.
+     */
+    private createColosseumBuilding(glowTexture?: string): void {
+        if (!this.colosseumGate.open() || !this.textures.exists(COLOSSEUM_BUILDING_TEXTURE.key)) return;
+        const anchor = this.stationAt('colosseum');
+        if (!anchor) return;
+        const arena = new ColosseumBuilding(this, anchor, {
+            lighting: this.facadeFrame,
+            registerArt: sprite => this.registerLightingArt({ sprite, kind: 'surface' }),
+            lightOpenings: (sprite, seeds) => new GuildOpeningLight(this, sprite, seeds, sprite.depth + 0.00001),
+            reducedMotion: prefersReducedMotion(),
+            glowTexture,
+            walkerAt: () => this.player?.sprite,
+        });
+        this.arena = arena;
+        for (const rect of arena.layout.solids) this.addSolidRect(rect);
+        const tick = (): void => this.arena?.update();
+        this.events.on('update', tick);
+        this.events.once('shutdown', () => this.events.off('update', tick));
+    }
+
+    /**
      * Walk into the arena: from the arena gate (Hitmonchan) or the dojo
      * dialog's Colosseum tab. Behind the dojo's own Gate, because Marowak
      * hosts it; lazily imported like the Stadium, so the arena's bundle is
@@ -451,10 +500,13 @@ export class GuildGroundsScene extends DistrictScene {
         const stumpTables = this.map.stations
             .filter(station => station.name === 'stump_table')
             .map(station => ({ ...station, name: 'Stump_Table' }));
+        // A flower bed the Colosseum now stands on is left out, not drawn
+        // behind its wall (`underColosseum`).
+        const arena = this.arena?.layout;
         const decorations = await mountMapDecorations(
             this,
             this.sheetLoader,
-            [...this.map.decorations, ...stumpTables],
+            [...this.map.decorations, ...stumpTables].filter(point => !arena || !underColosseum(point, arena)),
             { reducedMotion, stillAlive: alive },
         );
         if (!alive()) { decorations.destroy(); return; }
@@ -856,6 +908,8 @@ export class GuildGroundsScene extends DistrictScene {
         this.marquee = undefined;
         this.cafe?.destroy();
         this.cafe = undefined;
+        this.arena?.destroy();
+        this.arena = undefined;
         this.decorations?.destroy();
         this.decorations = undefined;
         this.cafeBaskets?.destroy();
