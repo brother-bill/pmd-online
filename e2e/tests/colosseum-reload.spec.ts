@@ -58,7 +58,7 @@ async function enterArena(page: Page): Promise<void> {
 test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
     test('the sealed bout replays from its seed after a reload and pays once', async ({ game }) => {
         const { page } = game;
-        await game.skipWithoutAssets(['feature/district/north.png', 'tilesets/GreatCanyon/dungeon-atlas.png']);
+        await game.skipWithoutAssets(['feature/district/north.png']);
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.arrange(async () => {
@@ -67,6 +67,8 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
                 await api.markStoryBeat('square.dojo');
                 await api.earnMoney(5000);
             });
+            // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
+            api.colosseumGate(true);
         });
 
         await enterArena(page);
@@ -90,6 +92,8 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
         // ── the reload ──
         await openApp(page);
         await playFromMenu(page, { starter: null, beats: [] });
+        // A reload is a new session: the gate is opened again before the walk in.
+        await page.evaluate(() => (window as any).__pmdTestApi.colosseumGate(true));
         await enterArena(page);
 
         // Back in the arena the sealed bout plays again — the same seed — and

@@ -103,6 +103,7 @@ import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { SquarePaintingService } from '../square-painting/square-painting.service';
+import { ColosseumGateService } from '../colosseum/colosseum-gate.service';
 import type { SquareTestChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
@@ -356,6 +357,7 @@ export class TestApiService {
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
+    private readonly colosseumGate = inject(ColosseumGateService);
     private readonly registry = inject(RegistryService);
     private readonly dojo = inject(DojoSessionService);
     /**
@@ -2201,6 +2203,9 @@ export class TestApiService {
                     // otherwise its close can expose the walk view again.
                     // Production's fresh-device preference remains unchanged.
                     this.homeRenderer.setRenderer('2d');
+                    // A test that opened the Colosseum's gate does not open it
+                    // for the next one.
+                    this.colosseumGate.useTestGate(false);
                     // A map-browser preview left up by a test would keep the
                     // NEXT test's story quiet (`MapPreviewStateService`).
                     this.mapPreview.end();
@@ -2791,7 +2796,17 @@ export class TestApiService {
             },
 
             /**
-             * Pin the presenter's degrade tier for the next bout
+             * Open (or close) Marowak's Colosseum for this session — its dojo
+             * tab and arena gate — while `BALANCE.colosseum.playerOpen` is off
+             * (`ColosseumGateService`). Set before entering the Guild Grounds.
+             */
+            colosseumGate: (open: boolean) => {
+                this.colosseumGate.useTestGate(open);
+                return true;
+            },
+
+            /**
+             * Pin the Colosseum presenter's degrade tier for the next bout
              * ('high' | 'medium' | 'low'), or null to let frame times decide.
              */
             colosseumForceTier: (tier: 'high' | 'medium' | 'low' | null) => {

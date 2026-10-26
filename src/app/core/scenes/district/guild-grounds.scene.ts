@@ -1,4 +1,5 @@
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { ColosseumGateService } from '../../services/colosseum/colosseum-gate.service';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
 import { districtArtVisit } from './district-lighting';
@@ -92,6 +93,7 @@ import { ServerClock } from '../../services/clock/server-clock.service';
  */
 export class GuildGroundsScene extends DistrictScene {
     private readonly groundsClock = inject(TownLightingService);
+    private readonly colosseumGate = inject(ColosseumGateService);
     /** Through the player's profile, so always-daytime and reduced motion reach the facades too. */
     private readonly facadeProfile = this.groundsClock.profile(GUILD_GROUNDS_LIGHTING);
     private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), this.facadeProfile);
@@ -166,6 +168,8 @@ export class GuildGroundsScene extends DistrictScene {
         // reach tomorrow.
         return NORTH_STATIONS.filter(station => {
             if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
+            // The arena gate stays dark until the Colosseum launches (`ColosseumGateService`).
+            if (station.key === 'colosseum') return this.colosseumGate.open();
             return true;
         });
     }
@@ -369,6 +373,7 @@ export class GuildGroundsScene extends DistrictScene {
      * gate, facing the plaza.
      */
     private async openColosseum(): Promise<void> {
+        if (!this.colosseumGate.open()) return;
         if (!(await this.isDojoUnlocked())) {
             await this.sayStory([this.storyText('story.colosseum.gate.closed')]);
             return;

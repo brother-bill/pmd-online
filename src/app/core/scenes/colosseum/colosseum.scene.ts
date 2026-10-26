@@ -5,9 +5,6 @@ import { Scenes } from '../../../shared/enums/scenes';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { COLOSSEUM_BGM } from '../../../shared/config/music-registry';
 import { AppEvents } from '../../../shared/events';
-import { Tile, TerrainType } from '../../../shared/lib/dungeon-mystery';
-import { SimpleDungeonRenderer } from '../../../shared/lib/dungeon/dungeon-renderer/simple-dungeon-renderer';
-import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -26,19 +23,35 @@ import {
 } from '../../services/colosseum/colosseum-run.service';
 import { ColosseumHudStore } from '../../services/colosseum/colosseum-hud.store';
 import { BaseScene } from '../base/base.scene';
-import { ColosseumPresenter, type ColosseumSpeed, type PresenterFrameStats } from './colosseum-presenter';
-import { TILE, arenaLayout, fitCamera, pickSeats, type ArenaLayout, type PropPlacement, type Seat } from './colosseum-layout';
+import { ColosseumPresenter, SIDE_COLOURS, type ColosseumSpeed, type PresenterFrameStats } from './colosseum-presenter';
+import { PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
+import {
+    APRON,
+    STAND_FACING,
+    TILE,
+    arenaLayout,
+    crowdSlots,
+    fitCamera,
+    type ArenaLayout,
+    type PropPlacement,
+    type Stand,
+} from './colosseum-layout';
+import { ARENA_DARK, paintArena } from './colosseum-arena-paint';
 import type { DegradeTier } from './colosseum-degrade';
 
 /**
  * Marowak's Colosseum, phase 1 (doc 64 §10): a solo run over a pit.
  *
  * The arena is placeholder art built from SHIPPED pieces, never boxes: the
- * pit and its terraces are a dungeon floor tileset (`GreatCanyon`'s sand
- * and red rock), the crowd is real PMD sprites, and the dressing is CDN
- * objects — braziers, torches, rim flags, team banners, gate statues, the
- * gong and its drums. Phase 2's PixelLab arena replaces the tiles and props;
- * the presenter and the HUD seam stay.
+ * ground is painted (`colosseum-arena-paint.ts`: a packed-earth pit with
+ * its markings, the paved apron, the pit wall, six stone tiers, the rim and
+ * the dark outside), the crowd is real PMD sprites — hundreds of
+ * them, stamped once per tier into one texture, so a packed bowl costs a
+ * few draws a frame — and the dressing is CDN objects: braziers, torches,
+ * rim flags, team banners, gate statues, the gong and its drums, with
+ * Marowak and Hitmonchan hosting beside it. Phase 2's PixelLab arena
+ * replaces the walls, the paint and the props; the presenter and the HUD
+ * seam stay.
  *
  * Every Poké step goes through `ColosseumRunService` (one save transaction
  * each); this scene keeps the sand in step with the receipt and plays the
@@ -50,41 +63,50 @@ export interface ColosseumSceneData {
     from?: string;
 }
 
-/** The pit's tileset: sand floor, red canyon rock. */
-export const COLOSSEUM_TILESET = 'GreatCanyon';
-
-/** The live crowd's species: small and common (Idle sheets only; the cheer is a tween). */
+/** The crowd's species: small and common (one Idle frame each, stamped). */
 const CROWD_SPECIES = [
     'Pikachu', 'Eevee', 'Meowth', 'Psyduck', 'Machop', 'Marill',
     'Jigglypuff', 'Teddiursa', 'Phanpy', 'Wooper', 'Zigzagoon', 'Shinx',
+    'Bidoof', 'Pidgey', 'Rattata', 'Oddish', 'Poliwag', 'Sentret',
 ] as const;
 const CROWD_ANIMATIONS = ['Idle'] as const;
 
-/** The hosts on the north terrace: Marowak by the gong, Hitmonchan calling the gates. */
-const HOSTS = [
-    { species: 'Marowak', dx: -1 },
-    { species: 'Hitmonchan', dx: 1 },
-] as const;
+/** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
+const HOSTS = ['Marowak', 'Hitmonchan'] as const;
 
 /** Design-space heights the overlay takes (`colosseum-hud.component`). */
 export const HUD_TOP_PX = 72;
 export const HUD_PANEL_PX = 380;
+/** The ring texture and the darkness outside the bowl. */
+const DARK_HEX = `#${ARENA_DARK.map(c => c.toString(16).padStart(2, '0')).join('')}`;
 export const HUD_SCOREBOARD_PX = 96;
 
 const DEPTH = {
-    floor: 0,
+    paint: 2,
+    lines: 3,
     glow: 5,
+    crowd: 20,
     prop: 30,
-    crowd: 40,
+    host: 40,
 } as const;
 
-interface CrowdBody {
-    species: string;
+interface HostBody {
     driver: PMDAnimationDriver;
     sprite: Phaser.GameObjects.Sprite;
     shadow: Phaser.GameObjects.Sprite;
-    seat: Seat | null;
+}
+
+/** One stand's crowd, stamped into one texture that sways and cheers as a stand. */
+interface CrowdStrip {
+    stand: Stand;
+    image: Phaser.GameObjects.RenderTexture;
     baseY: number;
+    bodies: number;
+}
+
+/** One loaded crowd species: its Idle atlas, read for a frame per facing. */
+interface CrowdSheet {
+    atlas: string;
 }
 
 export class ColosseumScene extends BaseScene {
@@ -92,7 +114,6 @@ export class ColosseumScene extends BaseScene {
     private readonly hud = inject(ColosseumHudStore);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly particleLoader = inject(ParticleLoaderService);
-    private readonly dungeonLoader = inject(DungeonLoaderService);
     private readonly assets = inject(AssetService);
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
@@ -101,10 +122,15 @@ export class ColosseumScene extends BaseScene {
     private visitId = 0;
     private reducedMotion = false;
     private layout: ArenaLayout | null = null;
-    private arenaRenderer: SimpleDungeonRenderer | null = null;
     private propObjects: Phaser.GameObjects.GameObject[] = [];
-    private crowd: CrowdBody[] = [];
-    private hosts: CrowdBody[] = [];
+    private paint: Phaser.GameObjects.Image | null = null;
+    private startLines: Phaser.GameObjects.Image[] = [];
+    private crowdSheets: CrowdSheet[] | null = null;
+    private crowd: CrowdStrip[] = [];
+    private hosts: HostBody[] = [];
+    /** The action camera's current zoom step and when it last changed. */
+    private actionZoom = 0;
+    private actionZoomAt = 0;
     private presenter: ColosseumPresenter | null = null;
     private stagedMatchupId: string | null = null;
     private boutRunning = false;
@@ -126,6 +152,7 @@ export class ColosseumScene extends BaseScene {
     protected override onPreload(): void {
         this.particleLoader.preloadManifest(this);
         const keys = new Set<string>(arenaLayout(16, 10).props.map(p => p.key));
+        keys.add('Festival_Koi_Flag.None');
         for (const key of keys) {
             if (!this.textures.exists(key)) this.load.image(key, this.assets.getAssetUrl(`objects/${key}.png`));
         }
@@ -139,7 +166,7 @@ export class ColosseumScene extends BaseScene {
         const visit = ++this.visitId;
         this.reducedMotion = prefersReducedMotion();
         this.particleLoader.initFromCache(this);
-        this.cameras.main.setBackgroundColor('#2a140d');
+        this.cameras.main.setBackgroundColor(DARK_HEX);
         this.unbindHud = this.hud.bind({
             buyIn: amount => this.act(() => this.runService.buyIn(amount)),
             bet: (side, stake) => this.bet(side, stake),
@@ -180,9 +207,6 @@ export class ColosseumScene extends BaseScene {
         });
         this.music.play(COLOSSEUM_BGM, { loop: true, fadeInMs: 600 });
 
-        const tileset = await this.dungeonLoader.load(this, COLOSSEUM_TILESET);
-        if (!this.visitActive(visit)) return;
-        if (!tileset) throw new Error(`Colosseum tileset missing: ${COLOSSEUM_TILESET}`);
         await this.runService.enter();
         if (!this.visitActive(visit)) return;
         const r = this.runService.receipt();
@@ -196,15 +220,17 @@ export class ColosseumScene extends BaseScene {
 
     protected override onUpdate(time: number, delta: number): void {
         this.presenter?.update(time, delta);
+        if (this.boutRunning && this.hud.stage() === 'watching') this.trackAction(time, delta);
     }
 
     protected override onShutdown(): void {
         this.presenter?.stop();
         this.presenter?.destroy();
         this.presenter = null;
-        this.arenaRenderer?.destroy();
-        this.arenaRenderer = null;
         this.propObjects = [];
+        this.paint = null;
+        this.startLines = [];
+        this.crowdSheets = null;
         this.crowd = [];
         this.hosts = [];
         this.layout = null;
@@ -225,56 +251,62 @@ export class ColosseumScene extends BaseScene {
     private buildArena(pitW: number, pitH: number): void {
         if (this.layout && this.layout.pit.w === pitW && this.layout.pit.h === pitH) return;
         this.layout = arenaLayout(pitW, pitH);
-        const { cells, gridW, gridH } = this.layout;
-        // The canyon goes on past the rim: rock out to the edge of the
-        // widest view either framing shows, so the bowl never floats in a
-        // void (sized from the smaller of the two fits' zooms).
-        const pad = this.rockPadding();
-        const tiles: Tile[][] = [];
-        for (let x = -pad.x; x < gridW + pad.x; x++) {
-            const column: Tile[] = [];
-            for (let y = -pad.y; y < gridH + pad.y; y++) {
-                const tile = new Tile();
-                const floor = cells[x]?.[y] === 'floor';
-                tile.terrain_flags.terrain_type = floor ? TerrainType.TERRAIN_NORMAL : TerrainType.TERRAIN_WALL;
-                tile.room_index = floor ? 0 : 0xff;
-                column.push(tile);
-            }
-            tiles.push(column);
-        }
-        this.arenaRenderer?.destroy();
-        this.arenaRenderer = new SimpleDungeonRenderer(
-            this,
-            gridW + pad.x * 2,
-            gridH + pad.y * 2,
-            COLOSSEUM_TILESET,
-            this.dungeonLoader.atlasKey(COLOSSEUM_TILESET),
-        );
-        this.arenaRenderer.renderTiles(tiles);
-        this.arenaRenderer.moveTo(-pad.x * TILE, -pad.y * TILE);
+        this.paintGround(this.layout);
         this.placeProps(this.layout.props);
-        this.seatCrowd();
+        this.stampCrowd();
+        this.placeHosts();
         this.frameCamera(false);
     }
 
-    /** Rock tiles beyond the rim, per side, to fill the canvas at either framing. */
-    private rockPadding(): { x: number; y: number } {
-        const layout = this.layout!;
-        let x = 2;
-        let y = 2;
-        // Every framing this pit uses: how far its view reaches past the grid.
-        for (const stage of ['ready', 'watching'] as const) {
-            const fit = this.cameraFit(stage);
-            const halfW = 1920 / 2 / fit.zoom;
-            const halfH = 1080 / 2 / fit.zoom;
-            const left = -(fit.centerX - halfW);
-            const right = fit.centerX + halfW - layout.gridW * TILE;
-            const top = -(fit.centerY - halfH);
-            const bottom = fit.centerY + halfH - layout.gridH * TILE;
-            x = Math.max(x, Math.ceil(Math.max(left, right) / TILE) + 1);
-            y = Math.max(y, Math.ceil(Math.max(top, bottom) / TILE) + 1);
+    /** The painted ground, one texture per pit size, cached for the session. */
+    private paintGround(layout: ArenaLayout): void {
+        this.paint?.destroy();
+        for (const line of this.startLines) line.destroy();
+        const key = `colosseum-ground-${layout.pit.w}x${layout.pit.h}`;
+        if (!this.textures.exists(key)) {
+            const art = paintArena(layout);
+            const canvas = this.textures.createCanvas(key, art.width, art.height)!;
+            canvas.getContext().putImageData(new ImageData(art.data, art.width, art.height), 0, 0);
+            canvas.refresh();
+            canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
         }
-        return { x, y };
+        this.paint = this.add.image(0, 0, key).setOrigin(0, 0).setDepth(DEPTH.paint);
+        // The start lines: chalk-white strips, tinted for whichever side the
+        // sealed seed sends out of that gate (`setStartLines`).
+        const lineKey = 'colosseum-start-line';
+        if (!this.textures.exists(lineKey)) {
+            const g = this.make.graphics({ x: 0, y: 0 }, false);
+            g.fillStyle(0xffffff, 0.9);
+            g.fillRect(0, 0, 4, 64);
+            g.fillStyle(0xffffff, 0.45);
+            g.fillRect(4, 0, 1, 64);
+            g.generateTexture(lineKey, 5, 64);
+            g.destroy();
+        }
+        const { pit } = layout;
+        const h = (pit.h - 1) * TILE;
+        const y = pit.y * TILE + TILE / 2;
+        this.startLines = [3, pit.w - 3].map(col =>
+            this.add
+                .image((pit.x + col) * TILE, y, lineKey)
+                .setOrigin(0.5, 0)
+                .setDisplaySize(4, h)
+                .setDepth(DEPTH.lines)
+                .setAlpha(0.85),
+        );
+        this.setStartLines(true);
+    }
+
+    /** Tint the start lines: Red's at the gate Red walks out of. */
+    private setStartLines(redWest: boolean): void {
+        const [west, east] = this.startLines;
+        west?.setTint(redWest ? SIDE_COLOURS.red.ring : SIDE_COLOURS.blue.ring);
+        east?.setTint(redWest ? SIDE_COLOURS.blue.ring : SIDE_COLOURS.red.ring);
+    }
+
+    private startLinesFor(plan: ColosseumBoutPlan): void {
+        const red = plan.opening.find(e => plan.sides.get(e.id) === 'red');
+        if (red) this.setStartLines(red.direction === 'right');
     }
 
     private placeProps(props: readonly PropPlacement[]): void {
@@ -344,127 +376,171 @@ export class ColosseumScene extends BaseScene {
 
     // ─── The crowd ─────────────────────────────────────────────────────────
 
-    private crowdCount(bodies: number): number {
-        const P = BALANCE.colosseumPresenter;
-        return bodies >= P.crowdLargeFromBodies ? P.crowdLiveLarge : P.crowdLive;
-    }
-
+    /** Load the crowd's and the hosts' sheets once a visit, then fill the stands. */
     private async spawnCrowd(visit: number): Promise<void> {
-        const loads = await Promise.all(
-            [...CROWD_SPECIES, ...HOSTS.map(h => h.species)].map(async species => {
-                try {
-                    const info = getPMDSpriteInfo(species);
-                    const manager = await this.pokemonLoader.loadPokemon(this, info.spriteId, species, {
-                        animations: CROWD_ANIMATIONS,
-                    });
-                    return { species, manager };
-                } catch {
-                    return { species, manager: null };
-                }
-            }),
-        );
+        const load = async (species: string) => {
+            try {
+                const info = getPMDSpriteInfo(species);
+                return await this.pokemonLoader.loadPokemon(this, info.spriteId, species, { animations: CROWD_ANIMATIONS });
+            } catch {
+                return null;
+            }
+        };
+        const [crowd, hosts] = await Promise.all([
+            Promise.all(CROWD_SPECIES.map(load)),
+            Promise.all(HOSTS.map(load)),
+        ]);
         if (!this.visitActive(visit)) return;
-        const bySpecies = new Map<string, (typeof loads)[number]['manager']>(loads.map(l => [l.species, l.manager]));
-        const make = (species: string): CrowdBody | null => {
-            const manager = bySpecies.get(species);
-            if (!manager) return null;
+        this.crowdSheets = crowd
+            .map(manager => (manager ? { atlas: manager.getAnimTextureKey('Idle') } : null))
+            .filter((sheet): sheet is CrowdSheet => !!sheet && this.textures.exists(sheet.atlas));
+        this.hosts = [];
+        for (const manager of hosts) {
+            if (!manager) continue;
             const driver = new PMDAnimationDriver(this, manager, undefined, 'intended-only');
             const { sprite, shadow } = driver.initSprites(0, 0);
             driver.ensureAnimations();
-            sprite.setName(`colosseum-crowd-${species}`);
-            return { species, driver, sprite, shadow, seat: null, baseY: 0 };
-        };
-        const total = BALANCE.colosseumPresenter.crowdLive;
-        for (let i = 0; i < total; i++) {
-            const body = make(CROWD_SPECIES[(i * 5) % CROWD_SPECIES.length]!);
-            if (body) this.crowd.push(body);
+            this.hosts.push({ driver, sprite, shadow });
         }
-        for (const host of HOSTS) {
-            const body = make(host.species);
-            if (body) this.hosts.push(body);
-        }
-        this.seatCrowd();
+        this.stampCrowd();
+        this.placeHosts();
     }
 
-    /** Put the crowd on this layout's seats (fewer bodies at 30v30, §3.7). */
-    private seatCrowd(bodies = 0): void {
+    /**
+     * Fill every tier: each body is one Idle frame stamped into its tier's
+     * texture, front to back, the back tiers a touch smaller and dimmer. A
+     * tier is then one image, so a bowl of hundreds costs a few dozen draws
+     * and its sheets can be swept by the next scene without a frame to lose.
+     */
+    private stampCrowd(): void {
+        for (const strip of this.crowd) strip.image.destroy();
+        this.crowd = [];
+        const layout = this.layout;
+        const sheets = this.crowdSheets;
+        if (!layout || !sheets || sheets.length === 0) return;
+        const P = BALANCE.colosseumPresenter;
+        let phase = 0;
+        // One texture per stand, not per tier: a tier's texture has to reach
+        // a body's height above its row, so per-tier textures overlapped
+        // and doubled the pixels drawn each frame (2–4 ms at a Finale).
+        for (const stand of ['north', 'south', 'west', 'east'] as const) {
+            const bodies = layout.strips
+                .filter(strip => strip.stand === stand)
+                .flatMap(strip => crowdSlots(strip, P.crowdSpacingPx).map(slot => ({ ...slot, row: strip.row })))
+                .sort((a, b) => a.y - b.y || a.x - b.x);
+            if (bodies.length === 0) continue;
+            // Tight: a body reaches ~16 px either side and ~36 px above its feet.
+            const x0 = Math.min(...bodies.map(b => b.x)) - 20;
+            const y0 = Math.min(...bodies.map(b => b.y)) - 40;
+            const x1 = Math.max(...bodies.map(b => b.x)) + 20;
+            const y1 = Math.max(...bodies.map(b => b.y)) + 6;
+            const rt = this.add.renderTexture(x0, y0, Math.ceil(x1 - x0), Math.ceil(y1 - y0)).setOrigin(0, 0);
+            rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+            const dir = PMD_DIRECTIONS.indexOf(STAND_FACING[stand]);
+            for (const body of bodies) {
+                const sheet = sheets[body.pick % sheets.length]!;
+                const frame = this.crowdFrame(sheet.atlas, dir);
+                if (!frame) continue;
+                // Each tier back a touch smaller and dimmer than the one in front.
+                const scale = 1 - body.row * P.crowdRowShrink;
+                const shade = 1 - body.row * P.crowdRowDim;
+                const tint = Phaser.Display.Color.GetColor(255 * shade, 248 * shade, 236 * shade);
+                rt.stamp(this.crowdShadowTexture(), undefined, body.x - x0, body.y - y0, { alpha: 0.4, scale });
+                rt.stamp(sheet.atlas, frame, body.x - x0, body.y - y0 - 9 * scale, { scale, tint });
+            }
+            rt.render();
+            // North sits behind everything in the pit; south in front of its apron.
+            rt.setDepth(DEPTH.crowd + y1 / 10_000);
+            this.crowd.push({ stand, image: rt, baseY: y0, bodies: bodies.length });
+            if (!this.reducedMotion) {
+                // Each stand sways on its own beat: the bowl never moves as one.
+                phase += 0.61;
+                this.tweens.add({
+                    targets: rt,
+                    y: y0 - 1.5,
+                    duration: 360 + ((phase * 977) % 200),
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut',
+                    delay: (phase * 433) % 400,
+                });
+            }
+        }
+    }
+
+    /** The Idle frame for a facing, or the first direction the sheet has. */
+    private crowdFrame(atlas: string, dir: number): string | null {
+        for (const d of [dir, 0]) {
+            const name = `Idle-Anim_${String(Math.max(0, d)).padStart(3, '0')}_000.png`;
+            if (this.textures.getFrame(atlas, name)) return name;
+        }
+        return null;
+    }
+
+    /** A small soft shadow under each body, generated once. */
+    private crowdShadowTexture(): string {
+        const key = 'colosseum-crowd-shadow';
+        if (this.textures.exists(key)) return key;
+        const g = this.make.graphics({ x: 0, y: 0 }, false);
+        g.fillStyle(0x000000, 1);
+        g.fillEllipse(8, 3, 16, 6);
+        g.generateTexture(key, 16, 6);
+        g.destroy();
+        return key;
+    }
+
+    /** Marowak and Hitmonchan beside the gong, on the north apron. */
+    private placeHosts(): void {
         const layout = this.layout;
         if (!layout) return;
-        const count = Math.min(this.crowd.length, this.crowdCount(bodies));
-        const seats = pickSeats(layout, count);
-        this.crowd.forEach((body, i) => {
-            const seat = seats[i] ?? null;
-            body.seat = seat;
-            const visible = !!seat;
-            body.sprite.setVisible(visible);
-            body.shadow.setVisible(visible);
-            if (!seat) return;
-            const x = seat.tx * TILE + TILE / 2;
-            const y = seat.ty * TILE + TILE / 2 - 2;
-            body.baseY = y;
-            body.sprite.setPosition(x, y).setDepth(DEPTH.crowd + y / 10_000);
-            body.shadow.setPosition(x, y).setDepth(DEPTH.crowd + y / 10_000 - 0.00005);
-            body.driver.setIdle(seat.facing);
+        this.hosts.forEach((body, i) => {
+            const spot = layout.hosts[i];
+            if (!spot) return;
+            body.sprite.setPosition(spot.x, spot.y - 10).setDepth(DEPTH.host + spot.y / 10_000);
+            body.shadow.setPosition(spot.x, spot.y - 10).setDepth(DEPTH.host + spot.y / 10_000 - 0.00005);
+            body.driver.setIdle('down');
         });
-        // The hosts stand either side of the gong on the north terrace.
-        const gong = layout.props.find(p => p.role === 'gong');
-        if (gong) {
-            HOSTS.forEach((host, i) => {
-                const body = this.hosts[i];
-                if (!body) return;
-                const x = gong.x + host.dx * TILE;
-                const y = gong.y - TILE / 2;
-                body.baseY = y;
-                body.sprite.setPosition(x, y).setDepth(DEPTH.crowd + y / 10_000);
-                body.shadow.setPosition(x, y).setDepth(DEPTH.crowd + y / 10_000 - 0.00005);
-                body.driver.setIdle('down');
-            });
-        }
     }
 
-    /** A wave of cheers: some of the crowd hop, staggered (reduced motion: none). */
-    private cheer(share: number, stand?: Seat['stand']): void {
+    /** The stands cheer: a wave round the bowl (or one stand), higher for a bigger moment. */
+    private cheer(share: number, stand?: Stand): void {
         if (this.reducedMotion) return;
         let delay = 0;
-        for (const body of this.crowd) {
-            if (!body.seat || !body.sprite.visible) continue;
-            if (stand && body.seat.stand !== stand) continue;
-            if (Math.random() > share) continue;
+        for (const strip of this.crowd) {
+            if (stand && strip.stand !== stand) continue;
             this.time.delayedCall(delay, () => {
-                if (!body.sprite.active) return;
-                // A jump on the spot: the body leaves its shadow, which
-                // shrinks a touch under it, then both settle back.
+                if (!strip.image.active) return;
                 this.tweens.add({
-                    targets: body.sprite,
-                    y: body.baseY - 7,
-                    duration: 150,
-                    yoyo: true,
-                    repeat: 1,
-                    ease: 'Quad.easeOut',
-                });
-                this.tweens.add({
-                    targets: body.shadow,
-                    scaleX: body.shadow.scaleX * 0.8,
-                    scaleY: body.shadow.scaleY * 0.8,
-                    duration: 150,
+                    targets: strip.image,
+                    y: strip.baseY - 2 - Math.round(5 * share),
+                    duration: 140,
                     yoyo: true,
                     repeat: 1,
                     ease: 'Quad.easeOut',
                 });
             });
-            delay += 40;
+            delay += 90;
         }
+        if (stand || !this.layout) return;
+        this.hosts.forEach((host, i) => {
+            const spot = this.layout!.hosts[i];
+            if (!host.sprite.active || !spot) return;
+            this.tweens.add({ targets: host.sprite, y: spot.y - 15, duration: 140, yoyo: true, ease: 'Quad.easeOut' });
+        });
     }
 
     // ─── Camera ────────────────────────────────────────────────────────────
 
     /**
-     * Fit the camera: the pit and its front terrace above the betting panel,
-     * or the whole bowl under the scoreboard while a bout plays.
+     * Fit the camera: between bouts the pit, the apron and the front tiers
+     * above the betting panel; while a bout plays the pit and its apron under
+     * the scoreboard (and from there the action camera closes in).
      */
     private frameCamera(animate: boolean): void {
         if (!this.layout) return;
         const fit = this.cameraFit(this.hud.stage() === 'watching' ? 'watching' : 'ready');
+        this.actionZoom = fit.zoom;
+        this.actionZoomAt = this.time.now;
         const cam = this.cameras.main;
         if (!animate || this.reducedMotion) {
             cam.setZoom(fit.zoom);
@@ -475,29 +551,74 @@ export class ColosseumScene extends BaseScene {
         cam.pan(fit.centerX, fit.centerY, 500, 'Sine.easeInOut', true);
     }
 
+    private watchView(): { x: number; y: number; w: number; h: number } {
+        return { x: 0, y: HUD_TOP_PX, w: 1920, h: 1080 - HUD_TOP_PX - HUD_SCOREBOARD_PX };
+    }
+
     private cameraFit(stage: 'ready' | 'watching'): { zoom: number; centerX: number; centerY: number } {
         const layout = this.layout!;
         const watching = stage === 'watching';
-        // The pit and its front terrace (the first crowd row, the braziers):
-        // the stands behind fill whatever the screen shows beyond it, and a
-        // Finale's fighters stay big enough to read (zoom 1.5, not 1).
-        const margin = 2;
-        // Between bouts the frame also takes in the north terrace's gong and
-        // its hosts (and the row above them, where their heads reach), so the
-        // top bar never sits over Marowak; while a bout plays the camera
-        // closes in on the pit and the stands run on past the frame.
-        const gong = layout.props.find(p => p.role === 'gong');
-        const north = !watching && gong ? Math.max(margin, layout.pit.y - (Math.floor(gong.y / TILE) - 1)) : margin;
+        // Watching: the pit and its apron (the hosts' row included, so the top
+        // bar never sits over Marowak). Between bouts one tier more, so the
+        // packed stands show around the line-up.
+        const margin = watching ? APRON + 1 : APRON + 2;
         const world = {
             x: (layout.pit.x - margin) * TILE,
-            y: (layout.pit.y - north) * TILE,
+            y: (layout.pit.y - margin) * TILE,
             w: (layout.pit.w + margin * 2) * TILE,
-            h: (layout.pit.h + north + margin) * TILE,
+            h: (layout.pit.h + margin * 2) * TILE,
         };
-        const view = watching
-            ? { x: 0, y: HUD_TOP_PX, w: 1920, h: 1080 - HUD_TOP_PX - HUD_SCOREBOARD_PX }
-            : { x: 0, y: HUD_TOP_PX, w: 1920, h: 1080 - HUD_TOP_PX - HUD_PANEL_PX };
+        const view = watching ? this.watchView() : { x: 0, y: HUD_TOP_PX, w: 1920, h: 1080 - HUD_TOP_PX - HUD_PANEL_PX };
         return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps);
+    }
+
+    /**
+     * The action camera: frame the standing fighters (never the hosts out of
+     * shot), stepping the zoom rarely — a zoom change re-rasters every
+     * readable label — and panning smoothly every frame.
+     */
+    private trackAction(time: number, delta: number): void {
+        const layout = this.layout;
+        const box = this.presenter?.aliveBounds();
+        if (!layout || !box || this.reducedMotion) return;
+        const P = BALANCE.colosseumPresenter;
+        const pitPx = { x0: layout.pit.x * TILE, y0: layout.pit.y * TILE, x1: (layout.pit.x + layout.pit.w) * TILE, y1: (layout.pit.y + layout.pit.h) * TILE };
+        const hostsTop = (layout.pit.y - APRON - 1) * TILE;
+        const padX = P.actionPadTiles * TILE;
+        const padY = P.actionPadTiles * TILE;
+        let x0 = Math.max(pitPx.x0 - TILE, box.x0 - padX);
+        let x1 = Math.min(pitPx.x1 + TILE, box.x1 + padX);
+        const minW = P.actionMinTiles.w * TILE;
+        if (x1 - x0 < minW) {
+            const mid = (x0 + x1) / 2;
+            x0 = mid - minW / 2;
+            x1 = mid + minW / 2;
+        }
+        const frame = (top: number) => {
+            const y1 = Math.min(pitPx.y1 + TILE, Math.max(box.y1 + padY, top + P.actionMinTiles.h * TILE));
+            return { x: x0, y: top, w: x1 - x0, h: y1 - top };
+        };
+        // The hosts stay in the frame unless keeping them would hold the
+        // camera well back from a fight that has drawn in (a late Finale).
+        const withHosts = frame(Math.min(hostsTop, box.y0 - padY));
+        const actionOnly = frame(Math.max(pitPx.y0 - TILE, box.y0 - padY));
+        const hostsFit = fitCamera(withHosts, this.watchView(), P.zoomSteps);
+        const actionFit = fitCamera(actionOnly, this.watchView(), P.zoomSteps);
+        const keepHosts = hostsFit.zoom >= actionFit.zoom * P.actionHostsMinShare;
+        const rect = keepHosts ? withHosts : actionOnly;
+        const base = this.cameraFit('watching');
+        const fit = keepHosts ? hostsFit : actionFit;
+        const want = Math.max(base.zoom, Math.min(P.actionMaxZoom, fit.zoom));
+        const cam = this.cameras.main;
+        // Out at once (nobody leaves the frame); in only after a settle.
+        if (want < this.actionZoom || (want > this.actionZoom && time - this.actionZoomAt > P.actionZoomHoldMs)) {
+            this.actionZoom = want;
+            this.actionZoomAt = time;
+            cam.zoomTo(want, 450, 'Sine.easeInOut', true);
+        }
+        const target = fitCamera(rect, this.watchView(), [this.actionZoom]);
+        const k = Math.min(1, delta / 260);
+        cam.centerOn(cam.midPoint.x + (target.centerX - cam.midPoint.x) * k, cam.midPoint.y + (target.centerY - cam.midPoint.y) * k);
     }
 
     // ─── The run ───────────────────────────────────────────────────────────
@@ -519,7 +640,7 @@ export class ColosseumScene extends BaseScene {
     }
 
     /** Rebuild the arena for a pit, re-seating the crowd and the presenter. */
-    private ensurePit(pit: { w: number; h: number }, bodies: number): void {
+    private ensurePit(pit: { w: number; h: number }): void {
         const changed = !this.layout || this.layout.pit.w !== pit.w || this.layout.pit.h !== pit.h;
         if (changed) {
             this.presenter?.destroy();
@@ -527,7 +648,6 @@ export class ColosseumScene extends BaseScene {
             this.presenter = this.makePresenter();
             this.stagedMatchupId = null;
         }
-        this.seatCrowd(bodies);
     }
 
     private act(step: () => Promise<boolean>): Promise<boolean> {
@@ -558,8 +678,7 @@ export class ColosseumScene extends BaseScene {
 
     /** Both sides walk out to their gates for the scouting look. */
     private async reveal(matchup: ColosseumMatchup): Promise<void> {
-        const bodies = matchup.red.length + matchup.blue.length;
-        this.ensurePit(matchup.pit, bodies);
+        this.ensurePit(matchup.pit);
         this.frameCamera(true);
         // The reveal stands Red at the west gate; the sealed seed may swap
         // ends at the lock, and the walk-out then shows it.
@@ -575,6 +694,7 @@ export class ColosseumScene extends BaseScene {
             result: { winner: null, reason: 'ko', turns: 0, hpShare: { red: 1, blue: 1 }, survivors: { red: 0, blue: 0 }, strikes: 0 },
         };
         this.stagedMatchupId = matchup.id;
+        this.startLinesFor(plan);
         await this.presenter!.stage(plan);
         this.cheer(0.5);
     }
@@ -612,9 +732,10 @@ export class ColosseumScene extends BaseScene {
         this.boutRunning = true;
         try {
             const bodies = plan.opening.length;
-            this.ensurePit(plan.matchup.pit, bodies);
+            this.ensurePit(plan.matchup.pit);
             this.hud.setStage('watching');
             this.frameCamera(true);
+            this.startLinesFor(plan);
             await this.presenter!.stage(plan);
             this.presenter!.resetFrameStats();
             const turnLimit = colosseumTurnLimit(bodies);
@@ -710,7 +831,8 @@ export class ColosseumScene extends BaseScene {
             speed: this.speed,
             tier: this.presenter?.tier ?? null,
             pit: this.layout ? { w: this.layout.pit.w, h: this.layout.pit.h } : null,
-            crowd: this.crowd.filter(b => b.sprite.visible).length,
+            crowd: this.crowd.reduce((n, strip) => n + strip.bodies, 0),
+            hosts: this.hosts.filter(h => h.sprite.visible).length,
             zoom: this.cameras.main.zoom,
             frameStats: this.lastFrameStats,
             fighters: this.presenter ? this.presenter.sideSummary() : null,

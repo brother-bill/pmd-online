@@ -1,32 +1,48 @@
+import { mulberry32 } from '@singularity/pmd-contracts';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 
 /**
- * The arena around a bout's pit (doc 64 §8.1, phase-1 placeholder art):
- * a sunken sand pit (a dungeon floor tileset) ringed by two rock terraces
- * the crowd stands on, with a gate cut through the ring on the west (Red)
- * and east (Blue) sides. Props are shipped CDN objects, the crowd real
- * Pokémon sprites. Pure, so the "nothing overlaps" rules are unit-tested.
+ * The arena around a bout's pit (doc 64 §8.1, phase-1 placeholder art).
+ *
+ * Out from the pit, ring by ring (a ring is a square annulus of tiles):
+ *
+ *  - 0: the pit, a packed-earth floor with its markings (the paint).
+ *  - 1: the apron, paved: braziers on its corners, torches along it, the
+ *    gate statues, and on the north side the gong, its drums and the hosts.
+ *  - 2: the pit wall (a coursed stone barrier).
+ *  - 3–8: the stands, six stone tiers packed with the crowd, cut by aisles
+ *    on the long sides and by the two gate tunnels.
+ *  - 9: the rim wall (red rock again), koi flags along its north run.
+ *  - 10+: outside the bowl — dark, so the arena reads enclosed.
+ *
+ * Red and Blue walk out of tunnels through the west and east sides. Pure:
+ * the geometry, the props and the crowd's places are unit-tested here, and
+ * `colosseum-arena-paint.ts` paints from the same rings.
  *
  * Coordinates are 24 px tiles; the pit's (0, 0) is `pit` tiles in.
  */
 
 export const TILE = 24;
 
-/** Rings out from the pit edge: lip, terrace A, step, terrace B, rim. */
-export const RING = 5;
-const TERRACE_A = 1;
-const TERRACE_B = 3;
+export const APRON = 1;
+export const PIT_WALL = 2;
+export const STAND_FROM = 3;
+export const STAND_ROWS = 6;
+export const RIM = STAND_FROM + STAND_ROWS;
+/** Tiles from the pit to the grid's edge: the rim plus two rings of the dark outside. */
+export const RING = RIM + 2;
+/** Aisles cut the long stands every this many tiles (offset half a period from the gong). */
+export const AISLE_EVERY = 8;
 
 export type Cell = 'floor' | 'wall';
+export type Stand = 'north' | 'south' | 'west' | 'east';
 
-export interface Seat {
-    /** Tile of the seat (grid coordinates). */
-    tx: number;
-    ty: number;
-    facing: Direction8;
-    /** Which stand: north fans cheer Red, south Blue (doc 64 §8.2's seat rule). */
-    stand: 'north' | 'south' | 'west' | 'east';
-}
+export const STAND_FACING: Record<Stand, Direction8> = {
+    north: 'down',
+    south: 'up',
+    west: 'right',
+    east: 'left',
+};
 
 export interface PropPlacement {
     /** CDN object key (`objects/<key>.png`). */
@@ -34,12 +50,19 @@ export interface PropPlacement {
     /** World px of the prop's FEET (bottom centre). */
     x: number;
     y: number;
-    /** What the scene does with it. */
-    role: 'brazier' | 'torch' | 'flag' | 'banner' | 'statue' | 'gong' | 'drum' | 'board' | 'lantern';
+    role: 'brazier' | 'torch' | 'flag' | 'banner' | 'statue' | 'gong' | 'drum' | 'lantern';
     tint?: number;
     flipX?: boolean;
     /** Tiles it covers (for the overlap rules): inclusive grid rectangle. */
     tiles: { x0: number; y0: number; x1: number; y1: number };
+}
+
+/** One tier of one stand: its seat tiles (aisles and tunnels already cut out). */
+export interface StandStrip {
+    stand: Stand;
+    /** 0 is the front tier, by the pit wall. */
+    row: number;
+    tiles: { tx: number; ty: number }[];
 }
 
 export interface ArenaLayout {
@@ -47,21 +70,39 @@ export interface ArenaLayout {
     gridH: number;
     pit: { x: number; y: number; w: number; h: number };
     cells: Cell[][];
-    /** Gate corridor rows (grid y), shared by both gates. */
+    /** Gate tunnel rows (grid y), shared by both gates. */
     gateRows: readonly number[];
-    seats: Seat[];
+    strips: StandStrip[];
+    /** Aisle stair tiles through the stands. */
+    aisles: { tx: number; ty: number }[];
     props: PropPlacement[];
+    /** Where the hosts stand (world px, feet), either side of the gong. */
+    hosts: { x: number; y: number }[];
 }
 
-const ringOf = (layout: { pit: { x: number; y: number; w: number; h: number } }, tx: number, ty: number): number => {
+/** One crowd body's place (world px of its feet). */
+export interface CrowdSlot {
+    x: number;
+    y: number;
+    /** Index into the crowd's species list (a stable draw, not a roll per build). */
+    pick: number;
+}
+
+export function ringOf(layout: { pit: { x: number; y: number; w: number; h: number } }, tx: number, ty: number): number {
     const { x, y, w, h } = layout.pit;
     const dx = tx < x ? x - tx : tx >= x + w ? tx - (x + w - 1) : 0;
     const dy = ty < y ? y - ty : ty >= y + h ? ty - (y + h - 1) : 0;
     return Math.max(dx, dy);
-};
+}
 
 /** Feet of a prop standing on tile (tx, ty), in world px. */
 const feet = (tx: number, ty: number) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE - 2 });
+
+/** Is (tx, ty) in a gate tunnel: a gate row, outside the pit's columns, past the apron? */
+export function inTunnel(layout: Pick<ArenaLayout, 'pit' | 'gateRows'>, tx: number, ty: number): boolean {
+    const { pit } = layout;
+    return layout.gateRows.includes(ty) && (tx < pit.x - APRON || tx >= pit.x + pit.w + APRON);
+}
 
 export function arenaLayout(pitW: number, pitH: number): ArenaLayout {
     const gridW = pitW + RING * 2;
@@ -69,19 +110,55 @@ export function arenaLayout(pitW: number, pitH: number): ArenaLayout {
     const pit = { x: RING, y: RING, w: pitW, h: pitH };
     const mid = RING + Math.floor(pitH / 2);
     const gateRows = [mid - 1, mid, mid + 1];
-    const base = { pit };
+    const base = { pit, gateRows };
+    const cx = RING + Math.floor(pitW / 2);
 
     const cells: Cell[][] = [];
     for (let tx = 0; tx < gridW; tx++) {
         const column: Cell[] = [];
         for (let ty = 0; ty < gridH; ty++) {
             const d = ringOf(base, tx, ty);
-            const gate = gateRows.includes(ty) && (tx < RING || tx >= RING + pitW) && d < RING - 1;
-            column.push(d === 0 || d === TERRACE_A || d === TERRACE_B || gate ? 'floor' : 'wall');
+            const floor = d <= APRON || (d >= STAND_FROM && d < RIM) || inTunnel(base, tx, ty);
+            column.push(floor ? 'floor' : 'wall');
         }
         cells.push(column);
     }
 
+    // ── The stands: tiers, aisles, tunnels ──
+    const isAisle = (tx: number, stand: Stand) =>
+        (stand === 'north' || stand === 'south') && (((tx - cx) % AISLE_EVERY) + AISLE_EVERY) % AISLE_EVERY === AISLE_EVERY / 2;
+    const strips: StandStrip[] = [];
+    const aisles: { tx: number; ty: number }[] = [];
+    for (let row = 0; row < STAND_ROWS; row++) {
+        const d = STAND_FROM + row;
+        const x0 = pit.x - d;
+        const x1 = pit.x + pitW - 1 + d;
+        const y0 = pit.y - d;
+        const y1 = pit.y + pitH - 1 + d;
+        for (const stand of ['north', 'south'] as const) {
+            const ty = stand === 'north' ? y0 : y1;
+            const tiles: StandStrip['tiles'] = [];
+            for (let tx = x0; tx <= x1; tx++) {
+                if (isAisle(tx, stand)) aisles.push({ tx, ty });
+                else tiles.push({ tx, ty });
+            }
+            strips.push({ stand, row, tiles });
+        }
+        for (const stand of ['west', 'east'] as const) {
+            const tx = stand === 'west' ? x0 : x1;
+            const tiles: StandStrip['tiles'] = [];
+            // The corners belong to the long stands; the tunnels and, on the
+            // front tier, the tiles behind the gate banners stay clear.
+            const bannerRows = [gateRows[0]! - 1, gateRows[2]! + 1];
+            for (let ty = y0 + 1; ty <= y1 - 1; ty++) {
+                if (gateRows.includes(ty) || (row === 0 && bannerRows.includes(ty))) continue;
+                tiles.push({ tx, ty });
+            }
+            strips.push({ stand, row, tiles });
+        }
+    }
+
+    // ── Props ──
     const props: PropPlacement[] = [];
     const taken = new Set<string>();
     const claim = (x0: number, y0: number, x1: number, y1: number) => {
@@ -93,122 +170,123 @@ export function arenaLayout(pitW: number, pitH: number): ArenaLayout {
         props.push({ ...rest, x: at.x, y: at.y });
         claim(p.tiles.x0, p.tiles.y0, p.tiles.x1, p.tiles.y1);
     };
+    const one = (tx: number, ty: number) => ({ x0: tx, y0: ty, x1: tx, y1: ty });
 
-    const left = RING - TERRACE_A - 1; // terrace A's west column
-    const right = RING + pitW + TERRACE_A - 1 + 1; // terrace A's east column
-    const top = RING - TERRACE_A - 1;
-    const bottom = RING + pitH + TERRACE_A - 1 + 1;
-    const leftB = RING - TERRACE_B - 1;
-    const rightB = RING + pitW + TERRACE_B;
-    const topB = RING - TERRACE_B - 1;
-    const bottomB = RING + pitH + TERRACE_B;
+    const left = pit.x - APRON;
+    const right = pit.x + pitW - 1 + APRON;
+    const top = pit.y - APRON;
+    const bottom = pit.y + pitH - 1 + APRON;
 
-    // Braziers on terrace A's four corners (doc 64 §8.2: pit corners).
+    // The north apron's middle: the gong, a drum either side, the hosts
+    // between them. Nothing else stands within three tiles of it.
+    place({ key: 'Bell_Wood.None', role: 'gong', tx: cx, ty: top, tiles: one(cx, top) });
+    place({ key: 'Festival_Drum.None', role: 'drum', tx: cx - 2, ty: top, tiles: one(cx - 2, top) });
+    place({ key: 'Festival_Drum.None', role: 'drum', tx: cx + 2, ty: top, tiles: one(cx + 2, top) });
+    claim(cx - 3, top, cx + 3, top);
+    const hosts = [feet(cx - 1, top), feet(cx + 1, top)].map(p => ({ x: p.x, y: p.y - 2 }));
+
+    // Braziers on the apron's four corners (doc 64 §8.2: pit corners).
     for (const [tx, ty] of [
         [left, top],
         [right, top],
         [left, bottom],
         [right, bottom],
     ] as const) {
-        place({ key: 'Campfire_Set.None', role: 'brazier', tx, ty, tiles: { x0: tx - 1, y0: ty, x1: tx + 1, y1: ty } });
-        claim(tx, ty - 1, tx, ty + 1);
+        place({ key: 'Campfire_Set.None', role: 'brazier', tx, ty, tiles: one(tx, ty) });
+        claim(tx - 1, ty - 1, tx + 1, ty + 1);
     }
 
-    // The gates: a guardian statue each side of each corridor, on terrace A.
-    for (const [tx, flipX] of [
-        [left, false],
-        [right, true],
+    // The gates: a guardian statue each side of each tunnel mouth, on the
+    // apron, and the side's banner on the pit wall beside it.
+    for (const [tx, wallX, flipX] of [
+        [left, left - 1, false],
+        [right, right + 1, true],
     ] as const) {
         for (const ty of [gateRows[0]! - 1, gateRows[2]! + 1]) {
-            place({ key: 'Statue_Dungeon.None', role: 'statue', tx, ty, flipX, tiles: { x0: tx, y0: ty, x1: tx, y1: ty } });
-        }
-    }
-    // Team banners on terrace B beside each gate: red west, blue east.
-    for (const [tx, tint] of [
-        [leftB, undefined],
-        [rightB, 0x6f9bff],
-    ] as const) {
-        for (const ty of [gateRows[0]! - 1, gateRows[2]! + 1]) {
+            place({ key: 'Statue_Dungeon.None', role: 'statue', tx, ty, flipX, tiles: one(tx, ty) });
             place({
-                key: tint ? 'Crafted_Cloth_Banner.None' : 'Banner_Red.None',
+                key: flipX ? 'Crafted_Cloth_Banner.None' : 'Banner_Red.None',
                 role: 'banner',
-                tint,
-                tx,
+                tint: flipX ? 0x6f9bff : undefined,
+                tx: wallX,
                 ty,
-                tiles: { x0: tx, y0: ty, x1: tx, y1: ty },
+                tiles: one(wallX, ty),
             });
         }
     }
 
-    // North terrace B: the gong in the middle, a drum either side of it.
-    const cx = RING + Math.floor(pitW / 2);
-    place({ key: 'Bell_Wood.None', role: 'gong', tx: cx, ty: topB, tiles: { x0: cx, y0: topB, x1: cx, y1: topB } });
-    place({ key: 'Festival_Drum.None', role: 'drum', tx: cx - 2, ty: topB, tiles: { x0: cx - 2, y0: topB, x1: cx - 2, y1: topB } });
-    place({ key: 'Festival_Drum.None', role: 'drum', tx: cx + 2, ty: topB, tiles: { x0: cx + 2, y0: topB, x1: cx + 2, y1: topB } });
-    claim(cx - 1, topB, cx + 1, topB);
-    // The hosts stand half a tile forward of the gong: keep the seats in
-    // front of them empty, so nobody's head sits on Marowak's feet.
-    claim(cx - 1, topB + 1, cx + 1, topB + 1);
-    // The odds board over the north lip's middle.
-    place({ key: 'Sign.None', role: 'board', tx: cx, ty: top, tiles: { x0: cx - 1, y0: top, x1: cx + 1, y1: top } });
-
-    // Torches along terrace A, north and south, every few tiles.
+    // Torches along the north and south apron, a steady rhythm.
     const torchEvery = pitW >= 28 ? 6 : 5;
     for (let tx = left + 3; tx <= right - 3; tx += torchEvery) {
         for (const ty of [top, bottom]) {
             if (taken.has(`${tx},${ty}`) || taken.has(`${tx - 1},${ty}`) || taken.has(`${tx + 1},${ty}`)) continue;
-            place({ key: 'Beach_Tiki_Torch.None', role: 'torch', tx, ty, tiles: { x0: tx, y0: ty, x1: tx, y1: ty } });
-            // A torch stands taller than a tile and sits on the lip between
-            // seat rows: leave the seats either side of it empty.
-            claim(tx, ty - 1, tx, ty + 1);
+            place({ key: 'Beach_Tiki_Torch.None', role: 'torch', tx, ty, tiles: one(tx, ty) });
         }
     }
-    // Stone lanterns on terrace B, south, mirroring the torches' rhythm.
-    for (let tx = leftB + 4; tx <= rightB - 4; tx += torchEvery + 2) {
-        if (taken.has(`${tx},${bottomB}`)) continue;
-        place({ key: 'Lantern_Stone.None', role: 'lantern', tx, ty: bottomB, tiles: { x0: tx, y0: bottomB, x1: tx, y1: bottomB } });
+    // Stone lanterns on the west and east apron, between the corners and the statues.
+    for (const tx of [left, right]) {
+        for (let ty = top + 3; ty <= bottom - 3; ty += 3) {
+            if (taken.has(`${tx},${ty}`) || taken.has(`${tx},${ty - 1}`) || taken.has(`${tx},${ty + 1}`) || gateRows.includes(ty)) continue;
+            place({ key: 'Lantern_Stone.None', role: 'lantern', tx, ty, tiles: one(tx, ty) });
+        }
     }
-    // Flags on the north rim (the outer wall row), every four tiles.
-    for (let tx = 2; tx < gridW - 2; tx += 4) {
-        // None behind the gong, its drums or its hosts.
-        if (Math.abs(tx - cx) <= 2) continue;
-        place({ key: 'Festival_Koi_Flag.None', role: 'flag', tx, ty: 0, tiles: { x0: tx, y0: 0, x1: tx, y1: 0 } });
+    // Koi flags along the north rim, every four tiles.
+    const rimTop = pit.y - RIM;
+    for (let tx = pit.x - RIM + 2; tx <= pit.x + pitW - 1 + RIM - 2; tx += 4) {
+        place({ key: 'Festival_Koi_Flag.None', role: 'flag', tx, ty: rimTop, tiles: one(tx, rimTop) });
     }
 
-    // Seats: every terrace cell no prop or gate holds, facing the pit.
-    const seats: Seat[] = [];
-    for (let tx = 0; tx < gridW; tx++) {
-        for (let ty = 0; ty < gridH; ty++) {
-            const d = ringOf(base, tx, ty);
-            if ((d !== TERRACE_A && d !== TERRACE_B) || gateRows.includes(ty) || taken.has(`${tx},${ty}`)) continue;
-            // Corners stay clear: a body there faces neither stand.
-            const inX = tx >= RING && tx < RING + pitW;
-            const inY = ty >= RING && ty < RING + pitH;
-            if (!inX && !inY) continue;
-            const stand: Seat['stand'] = inX ? (ty < RING ? 'north' : 'south') : tx < RING ? 'west' : 'east';
-            const facing: Direction8 = stand === 'north' ? 'down' : stand === 'south' ? 'up' : stand === 'west' ? 'right' : 'left';
-            seats.push({ tx, ty, facing, stand });
-        }
-    }
-    return { gridW, gridH, pit, cells, gateRows, seats, props };
+    return { gridW, gridH, pit, cells, gateRows, strips, aisles, props, hosts };
 }
 
 /**
- * `count` seats spread evenly over the stands, front terrace first, so a
- * small crowd still rings the pit instead of bunching in one corner. Seats
- * are at least two tiles apart, so neighbouring bodies never overlap.
+ * Where a tier's crowd stands: shoulder to shoulder along the long stands
+ * (`spacingPx` apart, a little jitter so no two rows line up), one file per
+ * tier down the short ones. Seeded by the strip, so a pit always seats the
+ * same crowd.
  */
-export function pickSeats(layout: ArenaLayout, count: number): Seat[] {
-    const front = layout.seats.filter(s => ringOf(layout, s.tx, s.ty) === TERRACE_A);
-    const back = layout.seats.filter(s => ringOf(layout, s.tx, s.ty) === TERRACE_B);
-    const spaced = (seats: Seat[]) => seats.filter(s => (s.stand === 'north' || s.stand === 'south' ? s.tx : s.ty) % 2 === 0);
-    const pool = [...spaced(front), ...spaced(back)];
-    if (count >= pool.length) return pool;
-    // Even spread: take every k-th seat of the pool.
-    const out: Seat[] = [];
-    const step = pool.length / count;
-    for (let i = 0; i < count; i++) out.push(pool[Math.floor(i * step)]!);
-    return out;
+export function crowdSlots(strip: StandStrip, spacingPx: number): CrowdSlot[] {
+    const seed = (strip.row + 1) * 7919 + ['north', 'south', 'west', 'east'].indexOf(strip.stand) * 104_729;
+    const rnd = mulberry32(seed);
+    const out: CrowdSlot[] = [];
+    const long = strip.stand === 'north' || strip.stand === 'south';
+    // Contiguous runs of seat tiles: an aisle or a tunnel breaks a run.
+    const runs: { tx: number; ty: number }[][] = [];
+    for (const t of strip.tiles) {
+        const run = runs[runs.length - 1];
+        const prev = run?.[run.length - 1];
+        const next = prev && (long ? t.tx === prev.tx + 1 : t.ty === prev.ty + 1);
+        if (next) run!.push(t);
+        else runs.push([t]);
+    }
+    for (const run of runs) {
+        const first = run[0]!;
+        const last = run[run.length - 1]!;
+        if (long) {
+            const y = first.ty * TILE + TILE - 5;
+            const from = first.tx * TILE + 6;
+            const to = (last.tx + 1) * TILE - 6;
+            for (let x = from; x <= to; x += spacingPx + Math.floor(rnd() * 3) - 1) {
+                out.push({ x: Math.round(x), y: y + Math.floor(rnd() * 3) - 1, pick: Math.floor(rnd() * 1_000_000) });
+            }
+        } else {
+            // One file per tier down the short stands, so the tiers read as
+            // columns (two staggered files piled into one heap).
+            // A touch away from the pit, so the front file never leans on the
+            // pit wall; a run starts a full body-height down, so no head
+            // rises into the tunnel or the gap above it.
+            const away = strip.stand === 'west' ? -3 : 3;
+            const cxPx = first.tx * TILE + TILE / 2 + away;
+            const from = first.ty * TILE + 22;
+            const to = (last.ty + 1) * TILE - 2;
+            for (let y = from; y <= to; y += Math.round(spacingPx * 1.25) + Math.floor(rnd() * 3) - 1) {
+                const x = cxPx + Math.floor(rnd() * 3) - 1;
+                out.push({ x, y: Math.round(y), pick: Math.floor(rnd() * 1_000_000) });
+            }
+        }
+    }
+    // Back to front: the lower body on screen is the nearer one.
+    return out.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /**

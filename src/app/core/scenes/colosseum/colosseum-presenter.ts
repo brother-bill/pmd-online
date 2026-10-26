@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { addReadableWorldText, readableGrowth } from '../../../shared/lib/canvas-text/screen-text-size';
@@ -38,6 +38,7 @@ export const SIDE_COLOURS: Record<ColosseumSide, { ring: number; bar: number; te
 /** Fighters stand at this depth band, y-sorted inside it. */
 export const FIGHTER_DEPTH = 100;
 const RING_TEXTURE = 'colosseum-ring';
+const GLOW_TEXTURE = 'colosseum-underglow';
 
 interface Fighter {
     id: string;
@@ -47,6 +48,8 @@ interface Fighter {
     sprite: Phaser.GameObjects.Sprite | null;
     shadow: Phaser.GameObjects.Sprite | null;
     ring: Phaser.GameObjects.Image;
+    /** The side's light pooled under the fighter: Red and Blue at a glance. */
+    glow: Phaser.GameObjects.Image;
     tx: number;
     ty: number;
     hp: number;
@@ -151,16 +154,33 @@ export class ColosseumPresenter {
         }
     }
 
-    /** One soft ellipse, tinted per side: every ring is the same frame. */
+    /**
+     * A bold ellipse, tinted per side (every ring is the same frame), and a
+     * soft pool of light under it. At a Finale's 1.5× a two-pixel ring on a
+     * brown fighter disappeared; three pixels and a filled centre do not.
+     */
     private static ensureRingTexture(scene: Phaser.Scene): void {
-        if (scene.textures.exists(RING_TEXTURE)) return;
-        const g = scene.make.graphics({ x: 0, y: 0 }, false);
-        g.lineStyle(2, 0xffffff, 1);
-        g.strokeEllipse(12, 6, 20, 9);
-        g.fillStyle(0xffffff, 0.25);
-        g.fillEllipse(12, 6, 20, 9);
-        g.generateTexture(RING_TEXTURE, 24, 12);
-        g.destroy();
+        if (!scene.textures.exists(RING_TEXTURE)) {
+            const g = scene.make.graphics({ x: 0, y: 0 }, false);
+            g.fillStyle(0xffffff, 0.38);
+            g.fillEllipse(15, 8, 26, 12);
+            g.lineStyle(3, 0xffffff, 1);
+            g.strokeEllipse(15, 8, 26, 12);
+            g.generateTexture(RING_TEXTURE, 30, 16);
+            g.destroy();
+        }
+        if (!scene.textures.exists(GLOW_TEXTURE)) {
+            const size = 48;
+            const canvas = scene.textures.createCanvas(GLOW_TEXTURE, size, size);
+            const ctx = canvas!.getContext();
+            const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+            grad.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+            grad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size, size);
+            canvas!.refresh();
+        }
     }
 
     /** Pin the degrade tier from the next bout on (null: frame times decide). */
@@ -239,7 +259,13 @@ export class ColosseumPresenter {
         for (const e of plan.opening) {
             const side = plan.sides.get(e.id)!;
             const west = e.direction === 'right';
-            const ring = this.scene.add.image(0, 0, RING_TEXTURE).setTint(SIDE_COLOURS[side].ring).setAlpha(0.9);
+            const ring = this.scene.add.image(0, 0, RING_TEXTURE).setTint(SIDE_COLOURS[side].ring).setAlpha(0.95);
+            const glow = this.scene.add
+                .image(0, 0, GLOW_TEXTURE)
+                .setTint(SIDE_COLOURS[side].ring)
+                .setBlendMode(Phaser.BlendModes.ADD)
+                .setScale(0.95, 0.5)
+                .setAlpha(0.7);
             const fighter: Fighter = {
                 id: e.id,
                 side,
@@ -248,6 +274,7 @@ export class ColosseumPresenter {
                 sprite: null,
                 shadow: null,
                 ring,
+                glow,
                 tx: e.position.x,
                 ty: e.position.y,
                 hp: e.stats.hp,
@@ -285,6 +312,7 @@ export class ColosseumPresenter {
         f.sprite?.setPosition(x, y).setDepth(depth);
         f.shadow?.setPosition(x, y).setDepth(depth - 0.00005);
         f.ring.setPosition(x, y + 8).setDepth(FIGHTER_DEPTH - 1);
+        f.glow.setPosition(x, y + 8).setDepth(FIGHTER_DEPTH - 2);
     }
 
     private tweenTo(f: Fighter, x: number, y: number, ms: number, dir: Direction8): Promise<void> {
@@ -465,7 +493,7 @@ export class ColosseumPresenter {
             if (!f || !f.alive) continue;
             f.alive = false;
             f.hp = 0;
-            const targets = [f.sprite, f.shadow, f.ring].filter(Boolean) as Phaser.GameObjects.Components.Alpha[];
+            const targets = [f.sprite, f.shadow, f.ring, f.glow].filter(Boolean) as Phaser.GameObjects.Components.Alpha[];
             this.scene.tweens.add({ targets, alpha: 0, duration: 320, ease: 'Quad.easeIn' });
         }
         if (ids.length) this.barsDirty = true;
@@ -555,13 +583,35 @@ export class ColosseumPresenter {
             const x = Math.round(f.sprite.x - w / 2);
             const y = Math.round(f.sprite.y - TILE / 2 - 6);
             const share = Math.max(0, Math.min(1, f.hp / Math.max(1, f.maxHp)));
-            g.fillStyle(0x000000, 0.85);
+            // The frame is the side's colour, so even a yellow (low) bar
+            // still says whose it is.
+            g.fillStyle(SIDE_COLOURS[f.side].ring, 1);
+            g.fillRect(x - 2, y - 2, w + 4, 7);
+            g.fillStyle(0x000000, 0.9);
             g.fillRect(x - 1, y - 1, w + 2, 5);
             g.fillStyle(0x2a2a2a, 1);
             g.fillRect(x, y, w, 3);
             g.fillStyle(share > 0.25 ? SIDE_COLOURS[f.side].bar : 0xffd04a, 1);
             g.fillRect(x, y, Math.max(1, Math.round(w * share)), 3);
         }
+    }
+
+    /** World-px box around every standing fighter (null: none), for the action camera. */
+    aliveBounds(): { x0: number; y0: number; x1: number; y1: number } | null {
+        let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+        for (const f of this.fighters.values()) {
+            if (!f.alive) continue;
+            const x = f.sprite?.x ?? f.ring.x;
+            const y = f.sprite?.y ?? f.ring.y - 8;
+            if (!box) box = { x0: x, y0: y, x1: x, y1: y };
+            else {
+                box.x0 = Math.min(box.x0, x);
+                box.y0 = Math.min(box.y0, y);
+                box.x1 = Math.max(box.x1, x);
+                box.y1 = Math.max(box.y1, y);
+            }
+        }
+        return box;
     }
 
     /** Standing fighters and HP per side, for the HUD's summaries. */
@@ -634,6 +684,7 @@ export class ColosseumPresenter {
             f.sprite?.destroy();
             f.shadow?.destroy();
             f.ring.destroy();
+            f.glow.destroy();
         }
         this.fighters.clear();
         this.bars.clear();

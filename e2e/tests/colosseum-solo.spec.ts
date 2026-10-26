@@ -61,7 +61,7 @@ async function waitForScene(page: Page, key: string): Promise<void> {
 test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
     test('the dojo tab to the arena, buy in, back a side, watch it at 3×, get paid once, leave', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
-        await game.skipWithoutAssets(['feature/district/north.png', 'tilesets/GreatCanyon/dungeon-atlas.png']);
+        await game.skipWithoutAssets(['feature/district/north.png']);
 
         // The dojo's Gate (Act 1 done) and Marowak's first line already
         // spent, and Poké to buy in with.
@@ -73,6 +73,8 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
                 await api.markStoryBeat('square.dojo');
                 await api.earnMoney(5000);
             });
+            // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
+            api.colosseumGate(true);
         });
         const carriedBefore: number = await page.evaluate(
             async () => (await (window as any).__pmdTestApi.getProfile()).money,

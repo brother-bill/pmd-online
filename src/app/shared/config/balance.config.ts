@@ -2232,6 +2232,12 @@ export const BALANCE = {
      */
     colosseum: {
         /**
+         * The launch switch (`ColosseumGateService`). Off: no player sees the
+         * dojo's Colosseum tab or the arena gate; `?dev` admins and the e2e
+         * suite still do. On once the owner signs off on the arena's look.
+         */
+        playerOpen: false,
+        /**
          * The card, one row per bout (the last row is the Finale). `bodies`
          * is the TOTAL head count the generator aims for (both sides), so
          * the card grows from a 2v1 opener to a 30v30 Finale; `levels` is the
@@ -2406,14 +2412,30 @@ export const BALANCE = {
         degradeMediumMs: 20,
         degradeLowMs: 28,
         /**
-         * Live crowd bodies (Idle sheets, a tween for the cheer), and the
-         * smaller count from `crowdLargeFromBodies` fighters. The Finale's
-         * bowl has twice the seats of bout 1's, so 24 read as empty stands;
-         * 40 held the 30v30 at the high tier in the phase-1 probe.
+         * The crowd: bodies stamped shoulder to shoulder along every tier, this
+         * many px apart on the long stands (three quarters of it down the short
+         * ones), each tier back a little smaller and dimmer than the one in
+         * front. Stamped once per tier, so the count costs nothing per frame.
          */
-        crowdLive: 48,
-        crowdLiveLarge: 40,
-        crowdLargeFromBodies: 30,
+        crowdSpacingPx: 13,
+        crowdRowShrink: 0.035,
+        crowdRowDim: 0.07,
+        /**
+         * The action camera while a bout plays: the standing fighters plus
+         * this many tiles round them (and never less than `actionMinTiles`),
+         * up to `actionMaxZoom`; it zooms out at once and in only after
+         * `actionZoomHoldMs` at the last step.
+         */
+        actionPadTiles: 3,
+        actionMinTiles: { w: 14, h: 9 },
+        actionMaxZoom: 3,
+        actionZoomHoldMs: 1500,
+        /**
+         * The action camera keeps the hosts in frame while that costs at most
+         * a fifth of the zoom the fight alone would get; past that (a late
+         * Finale drawn into the middle) it frames the fight.
+         */
+        actionHostsMinShare: 0.8,
         /** Camera zoom steps, largest first: the pit is fitted with the biggest that fits. */
         zoomSteps: [3, 2.5, 2, 1.75, 1.5, 1.25, 1],
     },

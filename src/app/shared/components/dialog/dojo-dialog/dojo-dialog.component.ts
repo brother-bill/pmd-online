@@ -18,6 +18,7 @@ import {
 } from '../../../config/dojo.config';
 import type { DojoBout } from '../../../config/dojo.config';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
+import { ColosseumGateService } from '../../../../core/services/colosseum/colosseum-gate.service';
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 
@@ -430,11 +431,12 @@ export class DojoDialogComponent {
     protected readonly dialogRef = inject<DialogRef<DojoChoice | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(TownRecordsService);
+    private readonly colosseumGate = inject(ColosseumGateService);
 
-    /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<DojoTab>[] = (
-        ['mazes', 'spar', 'colosseum', 'belts'] as const
-    ).map(key => ({ key, label: this.tabLabel(key) }));
+    /** Labels resolved once: the strip prints strings, not keys. The Colosseum's tab waits for its launch (`ColosseumGateService`). */
+    protected readonly tabs: readonly PmdTab<DojoTab>[] = (['mazes', 'spar', 'colosseum', 'belts'] as const)
+        .filter(key => key !== 'colosseum' || this.colosseumGate.open())
+        .map(key => ({ key, label: this.tabLabel(key) }));
     protected readonly tab = signal<DojoTab>('mazes');
     protected readonly bouts = DOJO_BOUTS;
     protected readonly belts = DOJO_BELTS;
