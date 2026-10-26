@@ -84,6 +84,13 @@ import { HomeResidentsService } from '../../services/home/home-residents.service
 import { Home3dOverlayService, home3dYardHouse } from '../../services/home/home-3d-overlay.service';
 import { HomeVisitStore } from '../../services/home/home-visit.store';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import {
+    FriendAreasDialogComponent,
+    type FriendAreasData,
+    type FriendAreasResult,
+} from '../../../shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { campVisitable, type CampSlug } from '../../../shared/config/camps.config';
+import type { ZoneSceneData } from '../zone/zone.scene';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
 import type { HomeResidentSnap } from '../../../shared/lib/home/home-snapshot';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
@@ -191,6 +198,9 @@ import {
     showHouseFor,
 } from '../../../shared/config/friend-plots';
 import type { FriendPlotKey } from '../../../shared/config/friend-plots';
+
+/** The home sign's question (doc 64): Friend Areas or friends' homes. */
+const CAMP_SIGN_CHOICE = 'camp-sign';
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -1010,6 +1020,11 @@ export class PlotScene extends DistrictScene {
         }
         this.createSignpost();
         this.arriveAtPlotSign();
+        // Back from a Friend Area (doc 64): the road there starts at the sign.
+        if (this.arrivedFrom === 'camp' && this.anchors.sign && !this.visits.visit()) {
+            this.placeLeader(this.anchors.sign.x, this.anchors.sign.y + CELL_PX);
+            this.player.face('down');
+        }
         await this.createStructure(stage);
     }
 
@@ -2497,7 +2512,7 @@ export class PlotScene extends DistrictScene {
                 void this.enterInterior();
                 return true;
             case 'sign':
-                void this.openVisitDialog();
+                void this.openSign();
                 return true;
             case 'pond':
                 void this.sayLines(['story.home.plot.pond.1']);
@@ -3120,6 +3135,73 @@ export class PlotScene extends DistrictScene {
      * either way (doc 22 §3.1), which is why a visit costs one dialog and a
      * layout rather than a second scene.
      */
+    /**
+     * The road sign at home (doc 64): it points two ways now — to the Friend
+     * Areas your Pokémon live in, and to friends' homes as before. On a visit
+     * to somebody else's plot it is their sign, so it only goes visiting.
+     */
+    private async openSign(): Promise<void> {
+        if (this.visitBusy || this.dialogBusy) return;
+        if (this.visits.visit()) {
+            await this.openVisitDialog();
+            return;
+        }
+        this.dialogBusy = true;
+        let pick: string | undefined;
+        try {
+            const answer = await this.sayStory([{
+                text: this.storyText('story.camp.sign.prompt'),
+                choice: {
+                    id: CAMP_SIGN_CHOICE,
+                    options: [
+                        { key: 'camps', label: this.storyText('story.camp.sign.camps') },
+                        { key: 'friends', label: this.storyText('story.camp.sign.friends') },
+                        { key: 'stay', label: this.storyText('story.camp.sign.stay') },
+                    ],
+                },
+            }]);
+            pick = answer[CAMP_SIGN_CHOICE];
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (!this.scene.isActive()) return;
+        if (pick === 'friends') await this.openVisitDialog();
+        else if (pick === 'camps') await this.openCampList();
+    }
+
+    /** The owned camps; choosing one walks there (`visitCamp`). */
+    private async openCampList(): Promise<void> {
+        if (this.dialogBusy) return;
+        this.dialogBusy = true;
+        let slug: FriendAreasResult;
+        try {
+            const ref = this.dialogService.open<FriendAreasDialogComponent, FriendAreasData, FriendAreasResult>(
+                FriendAreasDialogComponent,
+                { data: { mode: 'visit' }, backdropClass: 'cdk-overlay-transparent-backdrop' },
+            );
+            slug = await firstValueFrom(ref.closed, { defaultValue: undefined });
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (slug && this.scene.isActive()) await this.visitCamp(slug);
+    }
+
+    /**
+     * Walk into a Friend Area: the zone scene in camp mode, whose road out
+     * comes back here, to the sign (`arrivedFrom === 'camp'`).
+     */
+    async visitCamp(slug: CampSlug): Promise<boolean> {
+        if (!campVisitable(slug) || this.departing || !this.player?.sprite) return false;
+        this.departing = true;
+        this.player.inputLocked = true;
+        await this.fadeOut(300);
+        if (!this.scene.isActive()) return false;
+        const { ZoneScene } = await import('../zone/zone.scene');
+        const data: ZoneSceneData = { slug, camp: true, from: 'plot' };
+        await this.transitionTo(Scenes.Zone, ZoneScene, data);
+        return true;
+    }
+
     private async openVisitDialog(): Promise<void> {
         if (this.visitBusy) return;
         this.dialogBusy = true;

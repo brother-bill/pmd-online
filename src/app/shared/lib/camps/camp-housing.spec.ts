@@ -110,8 +110,10 @@ describe('camp housing (doc 64)', () => {
     it('lists the unasked homeless newest first', () => {
         const older = { ...geodude, recruitedAt: '2026-10-01T00:00:00.000Z' };
         const newer = { ...eevee, recruitedAt: '2026-10-02T00:00:00.000Z' };
-        const asked = { id: 'zubat', species: 'Zubat', partySlot: -1, recruitedAt: '2026-10-03T00:00:00.000Z' };
-        const list = unaskedHomeless([older, asked, newer, { ...hero, recruitedAt: '2026-10-04T00:00:00.000Z' }], {
+        const asked = { id: 'zubat', species: 'Zubat', partySlot: -1, origin: 'wild', recruitedAt: '2026-10-03T00:00:00.000Z' };
+        // No origin: an entry from before doc 28, never a fresh recruit.
+        const unfiled = { id: 'machop', species: 'Machop', partySlot: -1, recruitedAt: '2026-10-05T00:00:00.000Z' };
+        const list = unaskedHomeless([older, asked, unfiled, newer, { ...hero, recruitedAt: '2026-10-04T00:00:00.000Z' }], {
             heroRosterId: 'hero',
             storyFlags: { [campAskedFlag('zubat')]: true },
         });

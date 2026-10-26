@@ -17,8 +17,29 @@ import { DISTRICT_DEPTHS } from '../district/district-plumbing';
 import { zoneDescriptor } from './zone-descriptor';
 import { zoneContent } from './zone-content';
 import { peersInZone } from './zone-presence';
+import type { DistrictExit } from '../district/district-descriptor';
+import { Scenes } from '../../../shared/enums/scenes';
+import { isCampSlug, type CampSlug } from '../../../shared/config/camps.config';
+import { campGroundOf } from '../../../shared/lib/camps/camp-layout';
+import { CampsService } from '../../services/home/camps.service';
+import { SyncService } from '../../services/sync/sync.service';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { inject } from '@angular/core';
+import { hashString } from '@singularity/pmd-contracts';
+import { CampResidents, type CampResidentReport } from './camp-residents';
 
-export interface ZoneSceneData { slug: string; from?: string }
+/**
+ * `camp: true` is a Friend Area visit (doc 64): the zone's painting with the
+ * player's own Pokémon living in it, and the road out leading back to the
+ * plot's sign rather than the square.
+ */
+export interface ZoneSceneData { slug: string; from?: string; camp?: boolean }
+
+/** The walk-up key of a camp resident; not an interactable (no `npc:` kind). */
+const RESIDENT_KEY = 'camp-resident:';
+
+/** How many `story.camp.talk.<n>` greetings a resident picks from. */
+const CAMP_TALK_LINES = 6;
 
 /** One district scene for every registry painting; content stays in data files. */
 export class ZoneScene extends DistrictScene {
@@ -26,15 +47,26 @@ export class ZoneScene extends DistrictScene {
     private row: ZoneRegistryEntry = ZONE_REGISTRY[0];
     private frames?: LiveZoneAnimation;
     private visitId = 0;
+    private readonly campsService = inject(CampsService);
+    private readonly campSync = inject(SyncService);
+    /** The Friend Area this visit is, or null for a plain zone visit. */
+    private camp: CampSlug | null = null;
+    private residents?: CampResidents;
+    private residentTalk = false;
 
     constructor() {
         super(zoneDescriptor(ZONE_REGISTRY[0]));
     }
 
     protected override onInit(data?: object): void {
-        const slug = (data as Partial<ZoneSceneData> | undefined)?.slug;
+        const input = data as Partial<ZoneSceneData> | undefined;
+        const slug = input?.slug;
         const row = ZONE_REGISTRY.find(entry => entry.slug === slug);
         if (!row) throw new Error(`Unknown zone: ${slug ?? '(missing)'}`);
+        this.camp = input?.camp === true && isCampSlug(row.slug) ? row.slug : null;
+        this.residents?.destroy();
+        this.residents = undefined;
+        this.residentTalk = false;
         this.visitId++;
         this.clearDistrictAmbience();
         this.frames?.destroy();
@@ -43,7 +75,10 @@ export class ZoneScene extends DistrictScene {
     }
 
     protected override resolveDescriptor(): Promise<DistrictDescriptor> {
-        return Promise.resolve(zoneDescriptor(this.row));
+        // A Friend Area's road leads back to the plot's sign it was walked to from.
+        return Promise.resolve(zoneDescriptor(this.row, this.camp
+            ? { exits: { square: { to: Scenes.Plot, spawnOnArrival: 'camp' } } }
+            : {}));
     }
 
     protected override onDistrictPreload(): void { this.preloadAmbienceSheets(); }
@@ -79,6 +114,129 @@ export class ZoneScene extends DistrictScene {
             return;
         }
         this.mountZoneAmbience();
+        if (this.camp) await this.mountResidents(this.camp, visit);
+    }
+
+    // ─── Friend Area residents (doc 64 §5) ───
+
+    private async mountResidents(slug: CampSlug, visit: number): Promise<void> {
+        const entries = await this.campsService.residentsOf(slug);
+        if (!this.scene.isActive() || this.visitId !== visit) return;
+        const current = () => this.scene.isActive() && this.visitId === visit;
+        const residents = await CampResidents.mount(this, campGroundOf(this.map, this.spawnPoint), entries, {
+            load: (spriteId, species, opts) => this.pokemonLoader.loadPokemon(this, spriteId, species, opts),
+            current,
+            reducedMotion: () => prefersReducedMotion(),
+            zoom: () => this.cameras.main?.zoom ?? this.descriptor.zoom,
+            translate: key => String(this.trans.instant(key)),
+            talking: () => this.residentTalk || this.dialogBusy,
+        }, `${slug}:${this.interactableClockDay()}`);
+        if (!residents) return;
+        if (!current()) {
+            residents.destroy();
+            return;
+        }
+        this.residents = residents;
+    }
+
+    /** Today's key, so a camp stands the same all day. */
+    private interactableClockDay(): string {
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    /** What a probe reads (`__pmdTestApi.campResidents`). Null off a camp. */
+    campReport(): { slug: CampSlug; residents: CampResidentReport[] } | null {
+        if (!this.camp) return null;
+        return { slug: this.camp, residents: this.residents?.report() ?? [] };
+    }
+
+    protected override promptTargets() {
+        const residents = this.residents?.targets() ?? [];
+        return [
+            ...super.promptTargets(),
+            ...residents.map(r => ({ key: `${RESIDENT_KEY}${r.id}`, x: r.x, y: r.y })),
+        ];
+    }
+
+    protected override promptLabel(key: string): string {
+        if (key.startsWith(RESIDENT_KEY)) {
+            const entry = this.residents?.entry(key.slice(RESIDENT_KEY.length));
+            return entry ? this.storyText('story.camp.resident.label', { name: entry.species }) : '';
+        }
+        return super.promptLabel(key);
+    }
+
+    protected override async openStation(key: string): Promise<void> {
+        if (key.startsWith(RESIDENT_KEY)) {
+            await this.talkToResident(key.slice(RESIDENT_KEY.length));
+            return;
+        }
+        await super.openStation(key);
+    }
+
+    /**
+     * Talk to a resident: a greeting with its portrait, then the offer — join
+     * the team (an open slot) or swap in for the ally — or stay home. A swap
+     * sends the ally to rest; it lives wherever its own camp is.
+     */
+    private async talkToResident(id: string): Promise<void> {
+        const residents = this.residents;
+        const entry = residents?.entry(id);
+        if (!residents || !entry || this.residentTalk || this.dialogBusy) return;
+        this.residentTalk = true;
+        this.dialogBusy = true;
+        const leader = this.player?.sprite;
+        const release = residents.attend(id, leader ? { x: leader.x, y: leader.y } : { x: 0, y: 0 });
+        let joined = false;
+        try {
+            const speaker = {
+                dexNo: entry.dexNo,
+                name: this.storyState.speciesName(entry.species),
+                emotion: 'Happy',
+                ...(entry.shiny ? { variant: { shiny: true } } : {}),
+            };
+            const party = await this.save.getParty();
+            const ally = party.find(member => member.partySlot > 0);
+            const greeting = 1 + (hashString(`${entry.id}:${this.interactableClockDay()}`) % CAMP_TALK_LINES);
+            const options = [
+                ally
+                    ? { key: 'swap', label: this.storyText('story.camp.resident.swap', { ally: ally.species }) }
+                    : { key: 'join', label: this.storyText('story.camp.resident.join') },
+                { key: 'stay', label: this.storyText('story.camp.resident.stay') },
+            ];
+            const answer = await this.sayStory([
+                { text: this.storyText(`story.camp.talk.${greeting}`, { name: entry.species }), speaker },
+                { text: this.storyText('story.camp.resident.offer', { name: entry.species }), speaker, choice: { id: 'camp-resident', options } },
+            ]);
+            if (!this.scene.isActive() || this.residents !== residents) return;
+            const pick = answer['camp-resident'];
+            if (pick !== 'join' && pick !== 'swap') {
+                await this.sayStory([{ text: this.storyText('story.camp.resident.stayed', { name: entry.species }), speaker }]);
+                return;
+            }
+            if (pick === 'swap' && ally) await this.save.moveToStorage(ally.id);
+            joined = await this.save.moveToParty(entry.id);
+            if (!joined) {
+                // Raced by another tab, or the camp was lost: put the ally back.
+                if (pick === 'swap' && ally) await this.save.moveToParty(ally.id);
+                await this.sayStory([this.storyText('story.camp.resident.full')]);
+                return;
+            }
+            this.campSync.markDirty();
+            residents.remove(entry.id);
+            await this.sayStory([{ text: this.storyText('story.camp.resident.joined', { name: entry.species }), speaker: { ...speaker, emotion: 'Joyous' } }]);
+        } finally {
+            if (!joined) release();
+            this.residentTalk = false;
+            this.dialogBusy = false;
+        }
+    }
+
+    /** Back to the plot's sign — constructing it first if this visit never came through it. */
+    protected override departTo(exit: DistrictExit): Promise<void> | void {
+        if (!this.camp) return super.departTo(exit);
+        return import('../plot/plot.scene').then(({ PlotScene }) =>
+            this.transitionTo(Scenes.Plot, PlotScene, { from: 'camp' }));
     }
 
     /** Native sheet/page adapters expose their sprite to the lighting bridge. */
@@ -166,6 +324,9 @@ export class ZoneScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.residents?.destroy();
+        this.residents = undefined;
+        this.residentTalk = false;
         this.visitId++;
         this.clearDistrictAmbience();
         this.frames?.destroy();
@@ -173,3 +334,4 @@ export class ZoneScene extends DistrictScene {
         super.onShutdown();
     }
 }
+

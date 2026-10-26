@@ -202,6 +202,10 @@ export function applyCampLedger(
 /**
  * The homeless recruits who have not asked yet, newest first — the order
  * the plea goes in (the one you just brought home asks first).
+ *
+ * Only entries that say how they joined: every recruit since doc 28 carries
+ * an `origin`, and the ones that do not are older than that ("unfiled",
+ * doc 28 §3) — the storage box the first ledger pass already quieted.
  */
 export function unaskedHomeless<T extends HousingEntry & { recruitedAt?: string }>(
     roster: readonly T[],
@@ -210,6 +214,6 @@ export function unaskedHomeless<T extends HousingEntry & { recruitedAt?: string 
     const context = housingContext(profile);
     const flags = profile.storyFlags ?? {};
     return roster
-        .filter(entry => !housingFor(entry, context).housed && !flags[campAskedFlag(entry.id)])
+        .filter(entry => !!entry.origin && !housingFor(entry, context).housed && !flags[campAskedFlag(entry.id)])
         .sort((a, b) => (b.recruitedAt ?? '').localeCompare(a.recruitedAt ?? ''));
 }

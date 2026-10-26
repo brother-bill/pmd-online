@@ -1,3 +1,4 @@
+import { CAMP_SLUGS } from '../../config/camps.config';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ApplicationRef, signal } from '@angular/core';
@@ -344,6 +345,8 @@ describe('checkbox keyboard operability', () => {
                                     rankPoints: 0,
                                 }),
                             getRosterCount: () => Promise.resolve(roster.length),
+                            // Every camp owned: these specs are about the box, not doc 64.
+                            campHousing: () => Promise.resolve({ owned: new Set(CAMP_SLUGS), anchors: new Set<string>() }),
                             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                                 Promise.resolve(applyRosterQuery(roster, query)),
                             getBag: () => Promise.resolve([]),

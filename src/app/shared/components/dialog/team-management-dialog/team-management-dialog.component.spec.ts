@@ -1,3 +1,5 @@
+import { CAMP_SLUGS, campNameKey } from '../../../config/camps.config';
+import { habitatOf } from '../../../lib/camps/camp-housing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -219,6 +221,8 @@ describe('team & guild register — the party as the first cells of one box of i
                     rankPoints: 0,
                 }),
             getRosterCount: () => Promise.resolve(entries.length),
+            // Every camp owned: these specs are about the box, not doc 64.
+            campHousing: () => Promise.resolve({ owned: new Set(CAMP_SLUGS), anchors: new Set<string>() }),
             queryRoster: (query: Parameters<typeof applyRosterQuery>[1]) =>
                 Promise.resolve(applyRosterQuery(entries, query)),
             getBag: () => Promise.resolve([]),
@@ -866,6 +870,28 @@ describe('team & guild register — the party as the first cells of one box of i
         await settle();
         expect(save.setLeader).not.toHaveBeenCalled();
         expect(menu()).not.toBeNull();
+    });
+
+    it('greys out a homeless resting member and refuses Join and Lead, naming the camp to buy (doc 64)', async () => {
+        // Only the leader's camp is owned; Poliwag (mon-0012) lives elsewhere.
+        save['campHousing'] = () =>
+            Promise.resolve({ owned: new Set([habitatOf('Bulbasaur')]), anchors: new Set<string>() });
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        const camp = enText(campNameKey(habitatOf('Poliwag')));
+        const resting = cell('mon-0012');
+        expect(resting.closest('.cell')!.classList).toContain('homeless');
+        expect(resting.getAttribute('aria-label')).toContain(`needs a home in ${camp}`);
+        // The party is never benched: mon-0002 stays bright.
+        expect(cell('mon-0002').closest('.cell')!.classList).not.toContain('homeless');
+
+        await pressCell(resting);
+        expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([null, 'true', 'true', null, null]);
+        expect(menuItems()[2].querySelector('.item-hint')!.textContent).toContain(`Needs a home: buy ${camp}`);
+        menuItems()[2].click();
+        await settle();
+        expect(save.moveToParty).not.toHaveBeenCalled();
+        expect(detailText()).toContain(`Needs a home: buy ${camp}`);
     });
 
     it('opens, walks, chooses and closes from a controller alone', async () => {

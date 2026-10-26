@@ -3016,7 +3016,8 @@
                 "selected": "selected to set free",
                 "unselected": "not selected",
                 "open_slot": "Open party slot ({{slot}})",
-                "join": ", "
+                "join": ", ",
+                "homeless": "needs a home in {{camp}}"
             },
             "detail": {
                 "label": "Selected Pokémon",
@@ -8146,6 +8147,85 @@
             "coop_danger": "A round waits only on players within {{range}} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.",
             "coop_clock": "Each waited-on player has their own {{seconds}}-second clock, starting when the round begins waiting on them. On expiry, the host waits out their remaining actions; it does not kick them from the party. The clock runs only with at least two players standing on the floor.",
             "coop_readers": "Cutscene readers are exempt from the clock. Leaving a cinematic open is not a reason to lose your place in the party."
+        },
+        "camp": {
+            "needs_home": "Needs a home: buy {{camp}} ({{price}} Poké)",
+            "list": {
+                "title": {
+                    "shop": "Friend Areas",
+                    "visit": "Friend Areas"
+                },
+                "intro": {
+                    "shop": "Sudowoodo: “A Friend Area is a home for your Pokémon. Once they have one, they can come along on adventures.”",
+                    "visit": "Which Friend Area do you want to visit?"
+                },
+                "waiting": "Waiting for a home: {{names}}",
+                "waiting_one": "{{name}} ({{camp}})",
+                "waiting_more": " and {{count}} more",
+                "none": "You don't have a Friend Area yet. Sudowoodo's Wares sells them.",
+                "money": "{{money}} Poké",
+                "close": "Close",
+                "owned": "Yours",
+                "price": "{{price}} Poké",
+                "wanted": "Wanted by {{names}}",
+                "residents": "{{count}} living here",
+                "nobody": "Nobody is waiting for this one yet",
+                "empty_camp": "Nobody lives here yet",
+                "no_path": "No path there yet, but it is still a home"
+            },
+            "buy": {
+                "already": "{{camp}} is already yours.",
+                "confirm": "Buy {{camp}} for {{price}} Poké?",
+                "yes": "Buy",
+                "no": "Not now",
+                "short": "Sudowoodo: “That one is {{price}} Poké. Come back when your pockets are heavier.”",
+                "done": "{{camp}} is yours!",
+                "done_waiting": "{{camp}} is yours! {{names}} can come on adventures now."
+            },
+            "ware": {
+                "name": "Friend Areas",
+                "info": "Homes for your Pokémon, from {{price}} Poké. A Pokémon needs one before it can join the party."
+            },
+            "sign": {
+                "prompt": "The sign points two ways. Where to?",
+                "camps": "Friend Areas",
+                "friends": "Visit a friend's home",
+                "stay": "Stay here"
+            },
+            "resident": {
+                "label": "Talk to {{name}}",
+                "join": "Join the team",
+                "swap": "Swap in for {{ally}}",
+                "stay": "Stay here",
+                "offer": "{{name}}: “Are we going somewhere?”",
+                "stayed": "{{name}}: “OK! I'll be right here.”",
+                "full": "The party is already full.",
+                "joined": "{{name}} joined the team!"
+            },
+            "talk": {
+                "1": "{{name}}: “Oh, it's you! I love it here. Thanks for finding me a home!”",
+                "2": "{{name}}: “I've been exploring every corner of this place. It feels like home already.”",
+                "3": "{{name}}: “Hey! Did you come to visit? I was just about to take a nap...”",
+                "4": "{{name}}: “Everyone here is so nice. But I still miss adventuring with you!”",
+                "5": "{{name}}: “I found a great spot to sit and watch the clouds. Want to see it?”",
+                "6": "{{name}}: “You look strong today! Are you training hard?”"
+            },
+            "chatter": {
+                "1": "What a nice day!",
+                "2": "I wonder what's for dinner...",
+                "3": "Did you hear that noise?",
+                "4": "This spot is mine!",
+                "5": "Let's play later!",
+                "6": "*yawn*...",
+                "7": "I want to go exploring!",
+                "8": "It's so peaceful here."
+            },
+            "plea": {
+                "1": "{{name}}: “Um... {{leader}}? Do you have a moment?”",
+                "2": "{{name}}: “I'm really happy I joined your team. But... I don't have anywhere to live. Back home, I lived in {{camp}}.”",
+                "3": "{{name}}: “If we had a place there, I could come along on adventures with you!”",
+                "hint": "{{name}} can't join the party until it has a home. Sudowoodo's Wares sells {{camp}} for {{price}} Poké."
+            }
         }
     },
     "species": {
