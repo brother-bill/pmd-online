@@ -6668,7 +6668,8 @@
                 "dialogs": "Menús y diálogos",
                 "fishing": "Pesca",
                 "global": "En todas partes",
-                "home3d": "Casa en 3D"
+                "home3d": "Casa en 3D",
+                "colosseum": "Coliseo"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -6701,7 +6702,9 @@
                 "homeCameraZoomIn": "Cámara 3D: acercar",
                 "homeCameraZoomOut": "Cámara 3D: alejar",
                 "homeCameraRecentre": "Cámara 3D: centrar",
-                "homeControls": "Abrir estos controles desde el editor"
+                "homeControls": "Abrir estos controles desde el editor",
+                "colosseumKit": "Coliseo: panel del equipo",
+                "colosseumLog": "Coliseo: registro de combate"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -7396,24 +7399,40 @@
                 "ante": "Mínima",
                 "max": "Máx.",
                 "pick": "Elige un bando",
-                "lock": "Apostar {{stake}} P por {{side}}"
+                "lock": "Apostar {{stake}} P por {{side}}",
+                "fighters": "{{n}} luchadores",
+                "fighterOne": "1 luchador"
             },
             "kit": {
                 "on": "Tu equipo en {{side}}:",
                 "replace": "¿Qué ranura del equipo reemplazas?",
                 "slot": "Ranura {{n}}",
-                "held": "Equipo:"
+                "held": "Equipo:",
+                "title": "Tu equipo",
+                "open": "Equipo",
+                "close": "Cerrar",
+                "hotkey": "Equipo ({{key}})",
+                "empty": "Aún no tienes piezas. Ganas una tras cada combate en el que apuestas (Botín), y la tienda de Kecleon las vende.",
+                "lede": "Las piezas del equipo refuerzan al bando por el que apuestas, en cada combate de esta racha. Hasta {{slots}} piezas.",
+                "piece": "Pieza {{n}}",
+                "applies": "En {{side}}: {{n}} de {{total}} luchadores ({{groups}}).",
+                "noEffect": "En {{side}}: sin efecto este combate.",
+                "pickSide": "Elige un bando para ver a qué luchadores llega cada pieza.",
+                "total": "Total",
+                "totalOn": "Total en {{side}}",
+                "swarmResolved": "Con {{count}} luchadores: +{{value}} % de Ataque y At. Esp. cada uno.",
+                "cap": "El total del equipo para cada estadística se detiene en +{{cap}} %, y la curación en {{regenCap}} % por turno. Lo que pase de ahí se pierde."
             },
             "affix": {
-                "atkPct": "+{{value}} % Ataque",
-                "spAtkPct": "+{{value}} % At. Esp.",
-                "defPct": "+{{value}} % Defensa",
-                "spDefPct": "+{{value}} % Def. Esp.",
-                "hpPct": "+{{value}} % PS máx.",
-                "regenPct": "+{{value}} % PS por turno",
-                "swarmPct": "+{{value}} % por aliado a partir del cuarto",
-                "titanPct": "+{{value}} % en inferioridad numérica",
-                "typePct": "+{{value}} % movimientos {{type}}"
+                "atkPct": "Ataque +{{value}} %",
+                "spAtkPct": "At. Esp. +{{value}} %",
+                "defPct": "Defensa +{{value}} %",
+                "spDefPct": "Def. Esp. +{{value}} %",
+                "hpPct": "PS máx. +{{value}} %",
+                "regenPct": "Cura {{value}} % de los PS máx. por turno",
+                "swarmPct": "Ataque y At. Esp. +{{value}} % por luchador a partir de {{from}}",
+                "titanPct": "PS máx. +{{value}} % en inferioridad numérica",
+                "typePct": "Tipo {{type}}: Ataque y At. Esp. +{{value}} %"
             },
             "rarity": {
                 "common": "Común",
@@ -7448,11 +7467,11 @@
             "result": {
                 "label": "Resultado del combate",
                 "winner": "¡Gana {{side}}!",
-                "tie": "¡Empate!",
+                "draw": "Empate: recuperas los {{stake}} P apostados.",
                 "win": "Apostaste por {{side}} a ×{{multiple}}: +{{delta}} P a la bolsa.",
                 "lose": "Apostaste por {{side}}: pierdes los {{stake}} P apostados.",
-                "draw": "Empate: recuperas los {{stake}} P apostados.",
-                "paid": "Fin de la partida: se pagan {{amount}} P ({{net}})."
+                "paid": "Fin de la partida: se pagan {{amount}} P ({{net}}).",
+                "tie": "¡Empate!"
             },
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
@@ -7465,6 +7484,92 @@
                 "price": "La bolsa no cubre esa pieza.",
                 "mismatch": "El combate no coincidía con el boleto; no ha cambiado nada.",
                 "corrupt": "Marowak no puede leer tu boleto."
+            },
+            "affixDetail": {
+                "atkPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
+                "spAtkPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
+                "defPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
+                "spDefPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
+                "hpPct": "Todos los luchadores del bando por el que apuestas, desde la campana.",
+                "regenPct": "Todos los luchadores del bando por el que apuestas, al final de cada turno que sigan en pie.",
+                "swarmPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate: +{{value}} % por cada luchador de tu bando más allá de los primeros {{from}}.",
+                "titanPct": "Todos los luchadores del bando por el que apuestas, desde la campana, pero solo si el otro bando tiene al menos {{ratio}}× luchadores.",
+                "typePct": "Solo los luchadores de tipo {{type}} del bando por el que apuestas, durante todo el combate."
+            },
+            "log": {
+                "title": "Registro del combate",
+                "open": "Registro",
+                "hotkey": "Registro ({{key}})",
+                "empty": "Aún no ha pasado nada. El registro se llena mientras se juega el combate.",
+                "lede": "Cada movimiento, golpe y K.O. del último combate, lo más reciente abajo.",
+                "turn": "Turno {{n}}",
+                "hit": "{{who}} usó {{move}} contra {{target}}: {{dmg}} de daño.",
+                "miss": "{{who}} usó {{move}} contra {{target}}, y falló.",
+                "status": "{{who}} usó {{move}} contra {{target}}.",
+                "used": "{{who}} usó {{move}}.",
+                "healed": "{{who}} recuperó {{n}} PS.",
+                "tick": "{{who}} recibió {{dmg}} de daño por su estado.",
+                "regen": "{{who}} recuperó {{n}} PS gracias a tu equipo.",
+                "faint": "{{who}} se debilitó.",
+                "ko": "{{by}} dejó fuera de combate a {{who}}.",
+                "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
+                "hopClaim": "Tomaste el control de {{who}}.",
+                "hopAuto": "Dejaste que la IA moviera a tu luchador este turno.",
+                "hopDecline": "Te quedaste en las gradas.",
+                "endWin": "{{side}} gana el combate.",
+                "endDraw": "El combate termina en empate.",
+                "endLimit": "Se alcanzó el límite de turnos: empate.",
+                "tag": {
+                    "crit": "¡Crítico!",
+                    "super": "Muy eficaz",
+                    "weak": "Poco eficaz"
+                }
+            },
+            "strength": {
+                "standing": "{{n}} de {{total}} en pie",
+                "hp": "{{pct}} % PS",
+                "kos": "K.O. {{n}}",
+                "momentum": "Impulso",
+                "momentumSide": "{{side}} presiona",
+                "momentumEven": "Igualado",
+                "tug": "Rojo {{red}} % contra Azul {{blue}} %",
+                "backed": "Apostaste por {{side}}"
+            },
+            "hop": {
+                "bell": "¡Entra en acción! Controla a un luchador de {{side}}.",
+                "claimLede": "Elige un luchador. En cada uno de sus turnos el combate se detiene y espera tu orden. Entradas restantes en esta racha: {{left}}.",
+                "decline": "No, gracias; sigo mirando",
+                "fighter": "{{name}} · {{hp}}/{{max}} PS",
+                "title": "Tu turno: {{name}}",
+                "turn": "Turno {{n}} · {{hp}}/{{max}} PS",
+                "move": "{{move}}",
+                "pp": "PP {{pct}} %",
+                "noPp": "Sin PP",
+                "selfMove": "Se usa donde está",
+                "reach": {
+                    "hit": "Al alcance",
+                    "step": "Fuera de alcance: se acerca",
+                    "blocked": "No lo alcanza: espera"
+                },
+                "reachShort": {
+                    "hit": "Rival más cercano al alcance",
+                    "step": "Rival más cercano fuera de alcance",
+                    "blocked": "Ningún rival alcanzable"
+                },
+                "target": "{{name}} · {{hp}}/{{max}} PS · {{reach}}",
+                "targets": "Objetivo de {{move}}",
+                "pickMove": "Elige primero un movimiento.",
+                "use": "Usar {{move}} contra {{target}}",
+                "useSelf": "Usar {{move}}",
+                "wait": "Esperar este turno",
+                "auto": "Que decida la IA",
+                "keys": "{{move}} para elegir · {{confirm}} para confirmar · {{back}} para que decida la IA",
+                "keysClaim": "{{move}} para elegir · {{confirm}} para tomar el control · {{back}} para seguir mirando",
+                "arrows": "Flechas",
+                "dpad": "Cruceta"
+            },
+            "panel": {
+                "scrollSides": "Luchadores de ambos bandos"
             }
         }
     },

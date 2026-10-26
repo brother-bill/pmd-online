@@ -6668,7 +6668,8 @@
                 "dialogs": "メニューとダイアログ",
                 "fishing": "つり",
                 "global": "どこでも",
-                "home3d": "3Dのハウス"
+                "home3d": "3Dのハウス",
+                "colosseum": "コロシアム"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -6701,7 +6702,9 @@
                 "homeCameraZoomIn": "3Dカメラ: ズームイン",
                 "homeCameraZoomOut": "3Dカメラ: ズームアウト",
                 "homeCameraRecentre": "3Dカメラ: もとにもどす",
-                "homeControls": "エディターからこの設定をひらく"
+                "homeControls": "エディターからこの設定をひらく",
+                "colosseumKit": "コロシアム：キット",
+                "colosseumLog": "コロシアム：バトルログ"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -7396,13 +7399,29 @@
                 "ante": "最低",
                 "max": "最大",
                 "pick": "陣営を　選ぼう",
-                "lock": "{{side}}に {{stake}} P 賭ける"
+                "lock": "{{side}}に {{stake}} P 賭ける",
+                "fighters": "{{n}}体",
+                "fighterOne": "1体"
             },
             "kit": {
                 "on": "{{side}}への　キット：",
                 "replace": "どの　キット枠を　入れ替える？",
                 "slot": "枠{{n}}",
-                "held": "キット："
+                "held": "キット：",
+                "title": "キット",
+                "open": "キット",
+                "close": "閉じる",
+                "hotkey": "キット（{{key}}）",
+                "empty": "キットの　パーツは　まだ　ない。賭けた　試合の　あとに　ひとつ　もらえる（戦利品）。カクレオンの　店でも　買える。",
+                "lede": "キットの　パーツは　この　挑戦の　すべての　試合で　賭けた　側を　強くする。最大{{slots}}個。",
+                "piece": "パーツ{{n}}",
+                "applies": "{{side}}：{{total}}体中　{{n}}体（{{groups}}）",
+                "noEffect": "{{side}}：この　試合では　効果なし",
+                "pickSide": "側を　選ぶと　各パーツが　どの　選手に　届くか　わかる。",
+                "total": "合計",
+                "totalOn": "{{side}}での　合計",
+                "swarmResolved": "{{count}}体なら：それぞれ　こうげきと　とくこう +{{value}}%",
+                "cap": "能力ごとの　キット合計は +{{cap}}%、回復は　毎ターン{{regenCap}}%まで。それを　超えた　分は　むだになる。"
             },
             "affix": {
                 "atkPct": "こうげき +{{value}}%",
@@ -7410,10 +7429,10 @@
                 "defPct": "ぼうぎょ +{{value}}%",
                 "spDefPct": "とくぼう +{{value}}%",
                 "hpPct": "最大HP +{{value}}%",
-                "regenPct": "毎ターン HP +{{value}}%",
-                "swarmPct": "3体を超える　味方1体ごとに +{{value}}%",
-                "titanPct": "数で　劣るとき +{{value}}%",
-                "typePct": "{{type}}わざ +{{value}}%"
+                "regenPct": "毎ターン　最大HPの{{value}}%　回復",
+                "swarmPct": "{{from}}体を　超える　1体ごとに　こうげきと　とくこう +{{value}}%",
+                "titanPct": "数で　劣るとき　最大HP +{{value}}%",
+                "typePct": "{{type}}タイプ：こうげきと　とくこう +{{value}}%"
             },
             "rarity": {
                 "common": "コモン",
@@ -7448,11 +7467,11 @@
             "result": {
                 "label": "試合結果",
                 "winner": "{{side}}の　勝ち！",
-                "tie": "引き分け！",
+                "draw": "引き分け：賭け金 {{stake}} P が　戻ってくる。",
                 "win": "×{{multiple}}で　{{side}}に　賭けた：財布に +{{delta}} P",
                 "lose": "{{side}}に　賭けた：賭け金 {{stake}} P は　没収。",
-                "draw": "引き分け：賭け金 {{stake}} P が　戻ってくる。",
-                "paid": "ラン終了：{{amount}} P を　払い戻し（{{net}}）"
+                "paid": "ラン終了：{{amount}} P を　払い戻し（{{net}}）",
+                "tie": "引き分け！"
             },
             "refusal": {
                 "liveRun": "すでに　ランが　進行中だ。",
@@ -7465,6 +7484,92 @@
                 "price": "財布が　足りない。",
                 "mismatch": "試合が　チケットと　合わなかった。何も　変わっていない。",
                 "corrupt": "ガラガラが　チケットを　読めない。"
+            },
+            "affixDetail": {
+                "atkPct": "賭けた　側の　全選手に、試合中　ずっと。",
+                "spAtkPct": "賭けた　側の　全選手に、試合中　ずっと。",
+                "defPct": "賭けた　側の　全選手に、試合中　ずっと。",
+                "spDefPct": "賭けた　側の　全選手に、試合中　ずっと。",
+                "hpPct": "賭けた　側の　全選手に、ゴングから。",
+                "regenPct": "賭けた　側の　全選手に、立っている　ターンの　終わりごとに。",
+                "swarmPct": "賭けた　側の　全選手に、試合中　ずっと：最初の{{from}}体を　超える　味方1体ごとに +{{value}}%。",
+                "titanPct": "賭けた　側の　全選手に、ゴングから。ただし　相手が　{{ratio}}倍以上の　数の　ときだけ。",
+                "typePct": "賭けた　側の　{{type}}タイプの　選手だけに、試合中　ずっと。"
+            },
+            "log": {
+                "title": "バトルログ",
+                "open": "ログ",
+                "hotkey": "ログ（{{key}}）",
+                "empty": "まだ　何も　起きていない。試合が　進むと　ログが　たまる。",
+                "lede": "直前の　試合の　わざ・命中・ノックアウトを　すべて。新しい　ものが　下。",
+                "turn": "ターン{{n}}",
+                "hit": "{{who}}の　{{move}}！ {{target}}に　{{dmg}}の　ダメージ。",
+                "miss": "{{who}}の　{{move}}！ {{target}}には　当たらなかった。",
+                "status": "{{who}}の　{{move}}！ 相手は　{{target}}。",
+                "used": "{{who}}の　{{move}}！",
+                "healed": "{{who}}は　HPが　{{n}}　回復した。",
+                "tick": "{{who}}は　状態異常で　{{dmg}}の　ダメージ。",
+                "regen": "{{who}}は　キットで　HPが　{{n}}　回復した。",
+                "faint": "{{who}}は　たおれた。",
+                "ko": "{{who}}は　{{by}}に　たおされた。",
+                "kit": "キットは　{{side}}に：パーツ{{n}}個。",
+                "hopClaim": "{{who}}を　操作する。",
+                "hopAuto": "この　ターンは　AIに　まかせた。",
+                "hopDecline": "観客席に　残った。",
+                "endWin": "{{side}}の　勝ち。",
+                "endDraw": "試合は　引き分け。",
+                "endLimit": "ターン上限：引き分け。",
+                "tag": {
+                    "crit": "急所！",
+                    "super": "効果は　ばつぐん",
+                    "weak": "効果は　いまひとつ"
+                }
+            },
+            "strength": {
+                "standing": "{{total}}体中　{{n}}体　健在",
+                "hp": "HP {{pct}}%",
+                "kos": "KO {{n}}",
+                "momentum": "勢い",
+                "momentumSide": "{{side}}が　優勢",
+                "momentumEven": "互角",
+                "tug": "赤 {{red}}%　対　青 {{blue}}%",
+                "backed": "{{side}}に　賭けた"
+            },
+            "hop": {
+                "bell": "飛び入り！ {{side}}の　選手を　1体　操作しよう。",
+                "claimLede": "選手を　選ぼう。その　選手の　ターンごとに　試合が　止まり、指示を　待つ。この　挑戦の　残り回数：{{left}}",
+                "decline": "見送って　観戦を　続ける",
+                "fighter": "{{name}}・HP {{hp}}/{{max}}",
+                "title": "指示：{{name}}",
+                "turn": "ターン{{n}}・HP {{hp}}/{{max}}",
+                "move": "{{move}}",
+                "pp": "PP {{pct}}%",
+                "noPp": "PPが　ない",
+                "selfMove": "その場で　使う",
+                "reach": {
+                    "hit": "射程内",
+                    "step": "射程外：近づく",
+                    "blocked": "届かない：待つ"
+                },
+                "reachShort": {
+                    "hit": "いちばん　近い　相手は　射程内",
+                    "step": "いちばん　近い　相手は　射程外",
+                    "blocked": "届く　相手が　いない"
+                },
+                "target": "{{name}}・HP {{hp}}/{{max}}・{{reach}}",
+                "targets": "{{move}}の　相手",
+                "pickMove": "先に　わざを　選ぼう。",
+                "use": "{{target}}に　{{move}}",
+                "useSelf": "{{move}}を　使う",
+                "wait": "この　ターンは　待つ",
+                "auto": "AIに　まかせる",
+                "keys": "{{move}}で　選ぶ・{{confirm}}で　決定・{{back}}で　AIに　まかせる",
+                "keysClaim": "{{move}}で　選ぶ・{{confirm}}で　操作する・{{back}}で　観戦を　続ける",
+                "arrows": "矢印キー",
+                "dpad": "十字ボタン"
+            },
+            "panel": {
+                "scrollSides": "両方の　選手"
             }
         }
     },

@@ -1,50 +1,78 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     type ElementRef,
     afterRenderEffect,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import { BALANCE } from '../../../config/balance.config';
+import { LibGamepadService } from '@singularity/ngx-ui';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
-import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
-import { FINALE_BOUT, gateOpenToday, piecePrice, stakeLimits } from '../../../lib/colosseum/colosseum-run';
-import type { ColosseumSide, KitPiece } from '../../../lib/colosseum/colosseum-types';
+import { ColosseumHudStore, type ColosseumPanel } from '../../../../core/services/colosseum/colosseum-hud.store';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../config/input-bindings.config';
+import { acceptsTypedText } from '../../../lib/input/typed-text';
+import { FINALE_BOUT } from '../../../lib/colosseum/colosseum-run';
+import type { ColosseumSide } from '../../../lib/colosseum/colosseum-types';
 import type { ColosseumSettled } from '../../../lib/colosseum/colosseum-receipt';
-import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from './colosseum-hud.model';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
+import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
+import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
+import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
+import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
+import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
 /**
- * Marowak's Colosseum overlay (doc 64 §1.2, phase 1): DOM over the arena,
- * in DESIGN space (inside `.overlay-wrapper`: raw 1920×1080 px, font sizes
- * times `--ui-font-scale`), owning its own visibility like the café's HUD.
+ * Marowak's Colosseum overlay (doc 64 §1.2): DOM over the arena, in DESIGN
+ * space (inside `.overlay-wrapper`: raw 1920×1080 px, font sizes times
+ * `--ui-font-scale`).
  *
- * - **Top bar**: the venue and the bout, the purse, carried Poké, Leave.
- * - **Panel** (bottom, while not watching): the run's current step — the
- *   buy-in, the bet (scouting both sides, the opening line as multiples,
- *   the stake, what the kit adds on the backed side), Spoils, Kecleon's
- *   stall, the Finale's offer, the run's end.
- * - **Scoreboard** (top, while a bout plays): standing and summed HP per
- *   side, the turn against its limit, the speed (1×/2×/3×).
- * - **Result card** after a settle, with Continue.
+ * - **Top bar**: the venue and the bout, the purse, carried Poké, and the
+ *   Kit (K / Y) and Log (L / X) buttons, which are always there, and Leave.
+ * - **Right column**: between bouts the run's current step
+ *   (`ColosseumPhasePanelComponent`), after one the result; over either,
+ *   the kit or the log when opened. The camera keeps the fight left of it
+ *   (`ColosseumScene.view`).
+ * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
+ *   of the total, a total-HP bar with its percentage, and the knock-outs it
+ *   has scored; between them the turn, a tug-of-war of the two sides' HP
+ *   shares, the momentum of the last few turns, and the speed.
+ * - **Hop-in** (above the scoreboard, while the bout waits on it).
  *
- * WCAG 2.2 AA: every control is a real button or range input with an
- * accessible name; each choice (a side, an amount, a speed, a kit slot) is a toggle button with `aria-pressed`; a side is never named
- * by colour alone (Red and Blue are words on every card); the settle and
- * refusals are announced in a polite live region; each new step moves
- * focus to its primary control.
+ * Input is the lib's (owner 2026-10-26: one focus fix for every screen):
+ * every control is a lib button or range, the overlay claims the pad and the
+ * arrow keys from `DialogService` while it is up (so the d-pad walks it, A
+ * presses, B closes a panel or answers a hop-in prompt), and the focus ring,
+ * hover and selected states are the global ones in `styles.scss`. This
+ * component styles layout only.
  */
 @Component({
     selector: 'app-colosseum-hud',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        PmdButtonDirective,
+        ColosseumPhasePanelComponent,
+        ColosseumKitPanelComponent,
+        ColosseumLogPanelComponent,
+        ColosseumHopPanelComponent,
+    ],
+    host: {
+        '(document:keydown)': 'onKeydown($event)',
+    },
     template: `
         @if (store.active()) {
-            <div class="hud" data-testid="colosseum-hud">
+            <div #root class="hud pmd-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen()">
                 <header class="topbar strip">
                     <span class="venue">{{ t('story.colosseum.venue') }}</span>
                     @if (boutLabel(); as label) {
@@ -61,292 +89,134 @@ import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from 
                     <span class="money carried" data-testid="colosseum-carried">
                         {{ t('story.colosseum.carried', { amount: fmt(run.money()) }) }}
                     </span>
+                    <button type="button"
+                        #kitToggle
+                        appPmdButton
+                        data-testid="colosseum-kit-toggle"
+                        aria-controls="colosseum-column"
+                        [attr.aria-pressed]="store.panel() === 'kit'"
+                        (click)="toggle('kit')">
+                        {{ t('story.colosseum.kit.hotkey', { key: hotkeyName(kitAction) }) }}
+                    </button>
+                    <button type="button"
+                        #logToggle
+                        appPmdButton
+                        data-testid="colosseum-log-toggle"
+                        aria-controls="colosseum-column"
+                        [attr.aria-pressed]="store.panel() === 'log'"
+                        (click)="toggle('log')">
+                        {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
+                    </button>
                     @if (store.stage() !== 'watching') {
-                        <button
-                            type="button"
-                            class="pmd-button"
-                            data-testid="colosseum-leave"
-                            [disabled]="store.busy()"
-                            (click)="leave()">
+                        <button type="button" appPmdButton data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
                             {{ t('story.colosseum.leave') }}
                         </button>
                     }
                 </header>
 
-                @if (store.stage() === 'watching' && store.watch(); as w) {
-                    <section class="scoreboard strip" data-testid="colosseum-scoreboard" [attr.aria-label]="w.title">
-                        <div class="side red">
-                            <span class="side-name">{{ t('story.colosseum.side.red') }}{{ w.backed === 'red' ? ' ★' : '' }}</span>
-                            <span class="count">{{ t('story.colosseum.standing', { n: w.red.standing, total: w.red.total }) }}</span>
-                            <span class="bar" role="img" [attr.aria-label]="hpLabel('red', w.red.hp, w.red.maxHp)">
-                                <span class="fill" [style.width.%]="share(w.red.hp, w.red.maxHp)"></span>
-                            </span>
-                        </div>
-                        <div class="centre">
-                            <span class="title">{{ w.title }}</span>
-                            <span class="turn" data-testid="colosseum-turn">
-                                {{ t('story.colosseum.turn', { n: w.turn, limit: w.turnLimit }) }}
-                            </span>
-                            <div class="speeds" role="group" [attr.aria-label]="t('story.colosseum.speed.label')">
-                                @for (s of speeds; track s) {
-                                    <button
-                                        type="button"
-                                        class="pmd-button speed"
-                                        [attr.aria-pressed]="w.speed === s"
-                                        [attr.data-testid]="'colosseum-speed-' + s"
-                                        (click)="setSpeed(s)">
-                                        {{ t('story.colosseum.speed.x', { n: s }) }}
-                                    </button>
-                                }
-                            </div>
-                        </div>
-                        <div class="side blue">
-                            <span class="side-name">{{ w.backed === 'blue' ? '★ ' : '' }}{{ t('story.colosseum.side.blue') }}</span>
-                            <span class="count">{{ t('story.colosseum.standing', { n: w.blue.standing, total: w.blue.total }) }}</span>
-                            <span class="bar" role="img" [attr.aria-label]="hpLabel('blue', w.blue.hp, w.blue.maxHp)">
-                                <span class="fill" [style.width.%]="share(w.blue.hp, w.blue.maxHp)"></span>
-                            </span>
-                        </div>
-                    </section>
-                }
-
-                @if (store.stage() === 'settled' && store.settled(); as s) {
-                    <section class="result panel" data-testid="colosseum-result" role="dialog" aria-modal="false"
-                        [attr.aria-label]="t('story.colosseum.result.label')">
-                        <h2 class="result-title">
-                            {{ s.winner ? t('story.colosseum.result.winner', { side: sideName(s.winner) }) : t('story.colosseum.result.tie') }}
-                        </h2>
-                        <p data-testid="colosseum-result-line">
-                            {{ resultLine(s) }}
-                        </p>
-                        @if (receipt(); as r) {
-                            <p>
-                                {{
-                                    r.paid
-                                        ? t('story.colosseum.result.paid', { amount: fmt(r.run.purse), net: signed(r.run.purse - r.run.buyIn) })
-                                        : t('story.colosseum.purse', { amount: fmt(r.run.purse) })
-                                }}
-                            </p>
-                        }
-                        <button #primary type="button" class="pmd-button primary" data-testid="colosseum-continue" (click)="continueOn()">
-                            {{ t('story.colosseum.continue') }}
-                        </button>
-                    </section>
-                }
-
-                @if (store.stage() === 'ready') {
-                    <section class="panel bottom" data-testid="colosseum-panel" [attr.data-phase]="phaseKey()">
-                        @switch (phaseKey()) {
-                            @case ('closed') {
-                                <p class="lede">{{ t('story.colosseum.book.closed') }}</p>
-                            }
-                            @case ('loading') {
-                                <p class="lede">{{ t('story.colosseum.book.loading') }}</p>
-                            }
-                            @case ('corrupt') {
-                                <p class="lede">{{ t('story.colosseum.corrupt') }}</p>
-                            }
-                            @case ('buyIn') {
-                                <h2 class="panel-title">{{ t('story.colosseum.buyin.title') }}</h2>
-                                @if (lastRun(); as last) {
-                                    <p class="note" data-testid="colosseum-last-run">
-                                        {{ t('story.colosseum.buyin.last', { amount: fmt(last.purse), net: signed(last.net) }) }}
+                @if (columnOpen()) {
+                    <aside id="colosseum-column" class="column panel" [attr.data-panel]="store.panel() ?? store.stage()">
+                        <!-- The step and the result stay mounted under an open
+                             panel, so a stake, a pick and the focus survive it. -->
+                        @if (store.stage() === 'settled' && store.settled(); as s) {
+                            <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
+                                <h2 class="result-title">
+                                    {{ s.winner ? t('story.colosseum.result.winner', { side: sideName(s.winner) }) : t('story.colosseum.result.tie') }}
+                                </h2>
+                                <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
+                                @if (receipt(); as r) {
+                                    <p>
+                                        {{
+                                            r.paid
+                                                ? t('story.colosseum.result.paid', { amount: fmt(r.run.purse), net: signed(r.run.purse - r.run.buyIn) })
+                                                : t('story.colosseum.purse', { amount: fmt(r.run.purse) })
+                                        }}
                                     </p>
                                 }
-                                @if (!gateOpen()) {
-                                    <p class="lede">{{ t('story.colosseum.gate.cap') }}</p>
-                                } @else if (buyInChoices().length === 0) {
-                                    <p class="lede">{{ t('story.colosseum.buyin.short', { min: fmt(rules.minBuyIn) }) }}</p>
-                                } @else {
-                                    <p class="lede">{{ t('story.colosseum.buyin.lede', { min: fmt(rules.minBuyIn), max: fmt(rules.maxBuyIn) }) }}</p>
-                                    <div class="row" role="group" [attr.aria-label]="t('story.colosseum.buyin.amount')">
-                                        @for (amount of buyInChoices(); track amount) {
-                                            <button
-                                                type="button"
-                                                class="pmd-button"
-                                                [attr.aria-pressed]="buyInAmount() === amount"
-                                                [attr.data-testid]="'colosseum-buyin-' + amount"
-                                                (click)="buyInAmount.set(amount)">
-                                                {{ fmt(amount) }}
-                                            </button>
-                                        }
-                                    </div>
-                                    <button
-                                        #primary
-                                        type="button"
-                                        class="pmd-button primary"
-                                        data-testid="colosseum-buyin"
-                                        [disabled]="store.busy() || !buyInAmount()"
-                                        (click)="buyIn()">
-                                        {{ t('story.colosseum.buyin.go', { amount: fmt(buyInAmount() ?? 0) }) }}
-                                    </button>
-                                }
-                            }
-                            @case ('bet') {
-                                @if (line(); as l) {
-                                    <div class="sides">
-                                        @for (side of sides; track side) {
-                                            <button
-                                                type="button"
-                                                class="card"
-                                                [class.red]="side === 'red'"
-                                                [class.blue]="side === 'blue'"
-                                                [attr.aria-pressed]="betSide() === side"
-                                                [attr.data-testid]="'colosseum-side-' + side"
-                                                (click)="betSide.set(side)">
-                                                <span class="card-head">
-                                                    <span class="side-name">{{ sideName(side) }}</span>
-                                                    <span class="multiple">×{{ (side === 'red' ? l.red : l.blue).toFixed(2) }}</span>
-                                                </span>
-                                                @for (g of scout()[side]; track g.species) {
-                                                    <span class="group">
-                                                        {{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}
-                                                        <small>{{ g.moves.join(' · ') }}</small>
-                                                    </span>
-                                                }
-                                            </button>
-                                        }
-                                    </div>
-                                    <div class="stake-row">
-                                        <label class="stake-label" for="colosseum-stake">
-                                            {{ t('story.colosseum.bet.stake', { min: fmt(limits().min), max: fmt(limits().max) }) }}
-                                        </label>
-                                        <input
-                                            id="colosseum-stake"
-                                            type="range"
-                                            data-testid="colosseum-stake"
-                                            [min]="limits().min"
-                                            [max]="limits().max"
-                                            [step]="stakeStep"
-                                            [value]="stake()"
-                                            [disabled]="limits().min === limits().max"
-                                            [attr.aria-valuetext]="fmt(stake())"
-                                            (input)="setStake($any($event.target).valueAsNumber)" />
-                                        <span class="stake-value" data-testid="colosseum-stake-value">{{ fmt(stake()) }}</span>
-                                        <button type="button" class="pmd-button" (click)="setStake(limits().min)">{{ t('story.colosseum.bet.ante') }}</button>
-                                        <button type="button" class="pmd-button" (click)="setStake(limits().max)">{{ t('story.colosseum.bet.max') }}</button>
-                                    </div>
-                                    @if (kitLines().length > 0) {
-                                        <p class="note" data-testid="colosseum-kit-totals">
-                                            {{ t('story.colosseum.kit.on', { side: sideName(betSide() ?? 'red') }) }}
-                                            {{ kitText(kitLines()) }}
-                                        </p>
-                                    }
-                                    <div class="row">
-                                        <button
-                                            #primary
-                                            type="button"
-                                            class="pmd-button primary"
-                                            data-testid="colosseum-lock"
-                                            [disabled]="store.busy() || !betSide()"
-                                            (click)="lockBet()">
-                                            {{
-                                                betSide()
-                                                    ? t('story.colosseum.bet.lock', { side: sideName(betSide()!), stake: fmt(stake()) })
-                                                    : t('story.colosseum.bet.pick')
-                                            }}
-                                        </button>
-                                        <button type="button" class="pmd-button" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
-                                            {{ t('story.colosseum.cashout') }}
-                                        </button>
-                                    </div>
-                                } @else {
-                                    <p class="lede">{{ t('story.colosseum.book.closed') }}</p>
-                                }
-                            }
-                            @case ('spoils') {
-                                <h2 class="panel-title">{{ t('story.colosseum.spoils.title') }}</h2>
-                                <p class="lede">{{ kitFull() ? t('story.colosseum.spoils.full') : t('story.colosseum.spoils.lede') }}</p>
-                                <div class="pieces">
-                                    @for (piece of receipt()?.spoils ?? []; track piece.id; let i = $index) {
-                                        <button
-                                            #primary
-                                            type="button"
-                                            class="piece"
-                                            [class]="'piece ' + piece.rarity"
-                                            [attr.data-testid]="'colosseum-spoils-' + i"
-                                            [disabled]="store.busy() || (kitFull() && replaceSlot() === null)"
-                                            (click)="takeSpoils(i)">
-                                            <span class="rarity">{{ rarityName(piece) }}</span>
-                                            @for (line of pieceLines(piece); track line.key + (line.type ?? '')) {
-                                                <span class="affix">{{ affixText(line) }}</span>
-                                            }
-                                        </button>
-                                    }
-                                </div>
-                                <ng-container *ngTemplateOutlet="kitSlots" />
-                                <button type="button" class="pmd-button" data-testid="colosseum-spoils-pass" [disabled]="store.busy()" (click)="passSpoils()">
-                                    {{ t('story.colosseum.spoils.pass') }}
+                                <button type="button" #continue appPmdButton="primary" data-testid="colosseum-continue" (click)="continueOn()">
+                                    {{ t('story.colosseum.continue') }}
                                 </button>
+                            </section>
+                        } @else if (store.stage() === 'ready') {
+                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [(betSide)]="betSide" />
+                        }
+                        @switch (store.panel()) {
+                            @case ('kit') {
+                                <app-colosseum-kit-panel
+                                    class="fill"
+                                    [matchup]="kitMatchup()"
+                                    [side]="kitSide()"
+                                    [hotkey]="hotkeyName(kitAction)"
+                                    (closed)="toggle('kit')" />
                             }
-                            @case ('stall') {
-                                <h2 class="panel-title">{{ t('story.colosseum.stall.title') }}</h2>
-                                <p class="lede">{{ t('story.colosseum.stall.lede') }}</p>
-                                <div class="pieces">
-                                    @for (piece of receipt()?.stall ?? []; track piece.id; let i = $index) {
-                                        <button
-                                            type="button"
-                                            [class]="'piece ' + piece.rarity"
-                                            [attr.data-testid]="'colosseum-stall-' + i"
-                                            [disabled]="store.busy() || (kitFull() && replaceSlot() === null)"
-                                            (click)="buyStall(i)">
-                                            <span class="rarity">{{ rarityName(piece) }}</span>
-                                            @for (line of pieceLines(piece); track line.key + (line.type ?? '')) {
-                                                <span class="affix">{{ affixText(line) }}</span>
-                                            }
-                                            <span class="price">{{ t('story.colosseum.stall.price', { amount: fmt(price(piece)) }) }}</span>
-                                        </button>
-                                    }
-                                </div>
-                                <ng-container *ngTemplateOutlet="kitSlots" />
-                                <button #primary type="button" class="pmd-button primary" data-testid="colosseum-stall-done" [disabled]="store.busy()" (click)="leaveStall()">
-                                    {{ t('story.colosseum.stall.done') }}
-                                </button>
-                            }
-                            @case ('finaleOffer') {
-                                <h2 class="panel-title">{{ t('story.colosseum.finale.title') }}</h2>
-                                <p class="lede">
-                                    {{ t('story.colosseum.finale.offer', { amount: fmt(finaleStake()), min: rules.finaleMultipleMin, max: rules.finaleMultipleMax }) }}
-                                </p>
-                                <div class="row">
-                                    <button #primary type="button" class="pmd-button primary" data-testid="colosseum-finale-accept" [disabled]="store.busy()" (click)="acceptFinale()">
-                                        {{ t('story.colosseum.finale.accept') }}
-                                    </button>
-                                    <button type="button" class="pmd-button" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
-                                        {{ t('story.colosseum.finale.walk', { amount: fmt(receipt()?.run?.purse ?? 0) }) }}
-                                    </button>
-                                </div>
+                            @case ('log') {
+                                <app-colosseum-log-panel class="fill" [hotkey]="hotkeyName(logAction)" (closed)="toggle('log')" />
                             }
                         }
-                        @if (refusalText(); as refusal) {
-                            <p class="refusal" data-testid="colosseum-refusal">{{ refusal }}</p>
+                    </aside>
+                }
+
+                @if (store.stage() === 'watching' && store.hop()) {
+                    <div class="hop-wrap panel">
+                        <app-colosseum-hop-panel />
+                    </div>
+                }
+
+                @if (store.stage() === 'watching' && store.watch(); as w) {
+                    <section class="scoreboard strip" data-testid="colosseum-scoreboard" [attr.aria-label]="w.title">
+                        @for (side of sides; track side) {
+                            <div class="team" [class]="'team ' + side" [attr.data-testid]="'colosseum-team-' + side">
+                                <div class="team-head">
+                                    <span class="badge" [class]="'badge ' + side">{{ sideName(side) }}</span>
+                                    @if (w.backed === side) {
+                                        <span class="backed" [attr.aria-label]="t('story.colosseum.strength.backed', { side: sideName(side) })">★</span>
+                                    }
+                                    <span class="standing" [attr.data-testid]="'colosseum-standing-' + side">
+                                        {{ t('story.colosseum.strength.standing', { n: w[side].standing, total: w[side].total }) }}
+                                    </span>
+                                    <span class="kos">{{ t('story.colosseum.strength.kos', { n: kos(side) }) }}</span>
+                                </div>
+                                <div class="hp" role="img" [attr.aria-label]="hpLabel(side)">
+                                    <span class="hpbar"><span class="fill" [style.width.%]="share(w[side].hp, w[side].maxHp)"></span></span>
+                                    <span class="pct">{{ t('story.colosseum.strength.hp', { pct: round(share(w[side].hp, w[side].maxHp)) }) }}</span>
+                                </div>
+                            </div>
+                            @if (side === 'red') {
+                                <div class="centre">
+                                    <div class="centre-head">
+                                        <span class="title">{{ w.title }}</span>
+                                        <span class="turn" data-testid="colosseum-turn">{{ t('story.colosseum.turn', { n: w.turn, limit: w.turnLimit }) }}</span>
+                                    </div>
+                                    <div class="tug" role="img" [attr.aria-label]="tugLabel()">
+                                        <span class="tug-red" [style.width.%]="tug() * 100"></span>
+                                        <span class="tug-mid" aria-hidden="true"></span>
+                                    </div>
+                                    <div class="centre-foot">
+                                        <span class="momentum" data-testid="colosseum-momentum" [attr.data-leader]="mo()?.leader ?? 'even'">
+                                            {{ momentumText() }}
+                                        </span>
+                                        <span class="speeds" role="group" [attr.aria-label]="t('story.colosseum.speed.label')">
+                                            @for (s of speeds; track s) {
+                                                <button type="button"
+                                                    appPmdButton
+                                                    class="speed"
+                                                    [attr.aria-pressed]="w.speed === s"
+                                                    [attr.data-testid]="'colosseum-speed-' + s"
+                                                    (click)="setSpeed(s)">
+                                                    {{ t('story.colosseum.speed.x', { n: s }) }}
+                                                </button>
+                                            }
+                                        </span>
+                                    </div>
+                                </div>
+                            }
                         }
                     </section>
                 }
-
-                <ng-template #kitSlots>
-                    @if (kitFull()) {
-                        <div class="row" role="group" [attr.aria-label]="t('story.colosseum.kit.replace')">
-                            @for (piece of receipt()?.run?.kit ?? []; track piece.id; let i = $index) {
-                                <button
-                                    type="button"
-                                    class="pmd-button slot"
-                                    [attr.aria-pressed]="replaceSlot() === i"
-                                    [attr.data-testid]="'colosseum-kit-slot-' + i"
-                                    (click)="replaceSlot.set(i)">
-                                    {{ t('story.colosseum.kit.slot', { n: i + 1 }) }}: {{ pieceSummary(piece) }}
-                                </button>
-                            }
-                        </div>
-                    } @else if ((receipt()?.run?.kit?.length ?? 0) > 0) {
-                        <p class="note">{{ t('story.colosseum.kit.held') }} {{ kitSummary() }}</p>
-                    }
-                </ng-template>
-                <p class="sr-only" aria-live="polite">{{ announce() }} {{ refusalText() }}</p>
+                <p class="sr-only" aria-live="polite">{{ announce() }}</p>
             </div>
         }
     `,
-    imports: [NgTemplateOutlet],
     styles: [
         `
             :host {
@@ -359,14 +229,16 @@ import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from 
             .hud {
                 position: absolute;
                 inset: 0;
+                --col-w: 560px;
+                --edge: 16px;
             }
             .panel {
                 pointer-events: auto;
                 box-sizing: border-box;
-                background: var(--pmd-menu-panel-bg, rgba(16, 24, 64, 0.88));
-                border: calc(6px * var(--ui-font-scale, 1)) solid #f8f8f8;
+                background: rgba(16, 24, 48, 0.97);
+                border: 6px solid #f8f8f8;
                 border-image: var(--pmd-menu-border);
-                border-radius: calc(8px * var(--ui-font-scale, 1));
+                border-radius: 8px;
                 text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
@@ -374,9 +246,8 @@ import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from 
             .strip {
                 pointer-events: auto;
                 box-sizing: border-box;
-                /* Near-opaque, unlike the hub's HUD: the arena's stands run on
-                   under the bars, and a see-through bar shows half a crowd
-                   member or a lantern through it. */
+                /* Near-opaque: the stands run on under the bars, and a
+                   see-through bar shows half a crowd member through it. */
                 background: rgba(22, 19, 14, 0.96);
                 border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
                 border-radius: 6px;
@@ -386,15 +257,20 @@ import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from 
             .topbar {
                 position: absolute;
                 top: 8px;
-                left: 16px;
-                right: 16px;
+                left: var(--edge);
+                right: var(--edge);
                 height: 60px;
                 display: flex;
                 align-items: center;
-                gap: 20px;
-                padding: 0 16px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 0.625;
+                gap: 18px;
+                padding: 0 12px 0 16px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+            .topbar .pmd-button {
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1;
+                padding: 8px 14px;
             }
             .venue {
                 color: var(--pmd-gold, #f8d030);
@@ -410,250 +286,36 @@ import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from 
             .money.carried {
                 color: var(--pmd-gold, #f8d030);
             }
-            .bottom {
+            .column {
                 position: absolute;
-                left: 16px;
-                right: 16px;
+                top: 80px;
+                right: var(--edge);
                 bottom: 12px;
-                max-height: 400px;
-                padding: 14px 22px;
+                width: var(--col-w);
+                padding: 16px 14px 14px 18px;
                 display: flex;
                 flex-direction: column;
-                align-items: flex-start;
-                gap: 10px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1;
-                overflow: hidden;
+                min-height: 0;
+                font-size: calc(8px * var(--ui-font-scale, 1));
+                line-height: 1.25;
             }
-            .panel-title {
-                margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                line-height: 0.625;
-                font-weight: normal;
-                color: var(--pmd-gold, #f8d030);
+            .column .away {
+                display: none;
             }
-            .lede,
-            .note {
-                margin: 0;
-            }
-            .note {
-                color: var(--pmd-info, #9fd3ff);
-            }
-            .row {
-                display: flex;
-                gap: 12px;
-                flex-wrap: wrap;
-                align-items: center;
-            }
-            .pmd-button {
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1;
-                padding: 8px 18px;
-            }
-            .pmd-button[aria-pressed='true'] {
-                background: rgba(248, 208, 48, 0.3);
-                border-color: var(--pmd-gold, #f8d030);
-            }
-            .pmd-button.primary {
-                border-color: var(--pmd-gold, #f8d030);
-            }
-            .pmd-button:focus-visible,
-            .card:focus-visible,
-            .piece:focus-visible,
-            input:focus-visible {
-                outline: 3px solid var(--pmd-gold, #f8d030);
-                outline-offset: 2px;
-            }
-            .sides {
-                align-self: stretch;
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 16px;
+            .column .fill {
+                flex: 1 1 auto;
                 min-height: 0;
             }
-            .card {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                text-align: left;
-                font: inherit;
-                color: inherit;
-                padding: 10px 14px;
-                background: rgba(255, 255, 255, 0.06);
-                border: 2px solid rgba(255, 255, 255, 0.25);
-                border-radius: 6px;
-                cursor: pointer;
-                max-height: 150px;
-                overflow: hidden;
-            }
-            .card.red {
-                border-left: 10px solid #e8483c;
-            }
-            .card.blue {
-                border-left: 10px solid #3f7ff0;
-            }
-            .card[aria-pressed='true'] {
-                border-color: var(--pmd-gold, #f8d030);
-                background: rgba(248, 208, 48, 0.16);
-            }
-            .card-head {
-                display: flex;
-                justify-content: space-between;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-            }
-            .multiple {
-                color: var(--pmd-gold, #f8d030);
-            }
-            .group small {
-                display: block;
-                opacity: 0.75;
-                font-size: calc(7px * var(--ui-font-scale, 1));
-                margin-top: 2px;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-            .stake-row {
-                align-self: stretch;
-                display: flex;
-                align-items: center;
-                gap: 14px;
-            }
-            .stake-row input {
-                flex: 1;
-                accent-color: var(--pmd-gold, #f8d030);
-                height: 28px;
-            }
-            .stake-value {
-                min-width: 120px;
-                text-align: right;
-                color: var(--pmd-gold, #f8d030);
-            }
-            .pieces {
-                display: flex;
-                gap: 16px;
-            }
-            .piece {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                min-width: 260px;
-                padding: 10px 14px;
-                font: inherit;
-                color: inherit;
-                text-align: left;
-                background: rgba(255, 255, 255, 0.06);
-                border: 2px solid rgba(255, 255, 255, 0.3);
-                border-radius: 6px;
-                cursor: pointer;
-            }
-            .piece:disabled {
-                opacity: 0.5;
-                cursor: not-allowed;
-            }
-            .piece.uncommon {
-                border-color: #6fd08c;
-            }
-            .piece.rare {
-                border-color: var(--pmd-gold, #f8d030);
-            }
-            .rarity {
-                font-size: calc(8px * var(--ui-font-scale, 1));
-                opacity: 0.8;
-            }
-            .price {
-                color: var(--pmd-gold, #f8d030);
-            }
-            .refusal {
-                margin: 0;
-                min-height: 1em;
-                color: var(--pmd-warn, #ffb347);
-            }
-            .scoreboard {
-                position: absolute;
-                bottom: 12px;
-                left: 16px;
-                right: 16px;
-                height: 84px;
-                display: grid;
-                grid-template-columns: 1fr auto 1fr;
-                align-items: center;
-                gap: 24px;
-                padding: 0 20px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-            .side {
-                display: grid;
-                grid-template-columns: auto auto 1fr;
-                align-items: center;
-                gap: 14px;
-            }
-            .side.blue {
-                grid-template-columns: 1fr auto auto;
-            }
-            .side.blue .bar {
-                order: 1;
-            }
-            .side.blue .count {
-                order: 2;
-            }
-            .side.blue .side-name {
-                order: 3;
-            }
-            .side.red .side-name {
-                color: #ff8a7e;
-            }
-            .side.blue .side-name {
-                color: #8fb8ff;
-            }
-            .bar {
-                display: block;
-                height: 16px;
-                background: #222;
-                border: 2px solid #000;
-                border-radius: 3px;
-                overflow: hidden;
-            }
-            .side.red .fill {
-                display: block;
-                height: 100%;
-                background: #ff6b5e;
-            }
-            .side.blue .fill {
-                display: block;
-                height: 100%;
-                background: #6fa3ff;
-                margin-left: auto;
-            }
-            .centre {
-                display: flex;
-                align-items: center;
-                gap: 16px;
-            }
-            .centre .title {
-                color: var(--pmd-gold, #f8d030);
-            }
-            .speeds {
-                display: flex;
-                gap: 6px;
-            }
-            .pmd-button.speed {
-                padding: 6px 10px;
+            .column .pmd-button {
+                font-size: calc(7.5px * var(--ui-font-scale, 1));
+                line-height: 1.15;
+                padding: 8px 14px;
             }
             .result {
-                position: absolute;
-                left: 50%;
-                bottom: 24px;
-                transform: translateX(-50%);
-                width: 900px;
-                padding: 18px 26px;
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
+                gap: 14px;
                 align-items: flex-start;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1;
             }
             .result p {
                 margin: 0;
@@ -662,8 +324,173 @@ import { affixLines, kitTotalLines, quickBuyIns, scoutSide, type KitLine } from 
                 margin: 0;
                 font-weight: normal;
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 0.625;
+                line-height: 0.8;
                 color: var(--pmd-gold, #f8d030);
+            }
+            .scoreboard {
+                position: absolute;
+                bottom: 12px;
+                left: var(--edge);
+                right: var(--edge);
+                height: 84px;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
+                align-items: center;
+                gap: 22px;
+                padding: 0 18px;
+                font-size: calc(7.5px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+            .side-open .scoreboard,
+            .side-open .hop-wrap {
+                right: calc(var(--col-w) + 2 * var(--edge));
+            }
+            .team {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                min-width: 0;
+            }
+            .team-head {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                white-space: nowrap;
+            }
+            .team.blue .team-head,
+            .team.blue .hp {
+                flex-direction: row-reverse;
+            }
+            .badge {
+                padding: 3px 9px;
+                border-radius: 4px;
+            }
+            .badge.red {
+                background: #b8322a;
+            }
+            .badge.blue {
+                background: #2d5fc4;
+            }
+            .backed {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .standing {
+                flex: 1;
+            }
+            .team.blue .standing {
+                text-align: right;
+            }
+            .kos {
+                color: #c9d4e8;
+            }
+            .hp {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .hpbar {
+                flex: 1;
+                display: block;
+                height: 16px;
+                background: #222;
+                border: 2px solid #000;
+                border-radius: 3px;
+                overflow: hidden;
+            }
+            .team.red .fill {
+                display: block;
+                height: 100%;
+                background: #ff6b5e;
+            }
+            .team.blue .fill {
+                display: block;
+                height: 100%;
+                background: #6fa3ff;
+                margin-left: auto;
+            }
+            .pct {
+                min-width: 5.2em;
+                text-align: center;
+            }
+            .centre {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                min-width: 0;
+            }
+            .centre-head,
+            .centre-foot {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                white-space: nowrap;
+            }
+            .centre-head .title {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .tug {
+                position: relative;
+                height: 8px;
+                background: #6fa3ff;
+                border: 2px solid #000;
+                border-radius: 3px;
+                overflow: hidden;
+            }
+            .tug-red {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                background: #ff6b5e;
+            }
+            .tug-mid {
+                position: absolute;
+                left: 50%;
+                top: 0;
+                bottom: 0;
+                width: 2px;
+                margin-left: -1px;
+                background: #fff;
+            }
+            .momentum {
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .momentum[data-leader='red'] {
+                color: #ff9a8e;
+            }
+            .momentum[data-leader='blue'] {
+                color: #9fc0ff;
+            }
+            .speeds {
+                display: flex;
+                gap: 6px;
+            }
+            .speeds .pmd-button {
+                font-size: calc(7px * var(--ui-font-scale, 1));
+                line-height: 1;
+                padding: var(--pmd-ring-clearance) 10px;
+            }
+            .hop-wrap {
+                position: absolute;
+                left: var(--edge);
+                right: var(--edge);
+                bottom: 108px;
+                max-height: 390px;
+                padding: 12px 18px;
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+            }
+            .hop-wrap app-colosseum-hop-panel {
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+            .hop-wrap .pmd-button {
+                font-size: calc(7px * var(--ui-font-scale, 1));
+                line-height: 1.15;
+                padding: var(--pmd-ring-clearance) 12px;
             }
             .sr-only {
                 position: absolute;
@@ -680,61 +507,39 @@ export class ColosseumHudComponent {
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly device = inject(InputDeviceService);
+    protected readonly t = colosseumT(this.trans);
 
-    protected readonly rules = BALANCE.colosseum;
-    protected readonly stakeStep = BALANCE.casino.betStep;
     protected readonly sides: readonly ColosseumSide[] = ['red', 'blue'];
     protected readonly speeds = [1, 2, 3] as const;
-
+    protected readonly kitAction = INPUT_ACTIONS.COLOSSEUM_KIT;
+    protected readonly logAction = INPUT_ACTIONS.COLOSSEUM_LOG;
     protected readonly receipt = this.run.receipt;
-    protected readonly buyInAmount = signal<number | null>(null);
+    /** The side picked on the bet card, before it is locked (the kit panel reads it). */
     protected readonly betSide = signal<ColosseumSide | null>(null);
-    private readonly stakeChoice = signal<number | null>(null);
-    protected readonly replaceSlot = signal<number | null>(null);
 
-    private readonly primary = viewChild<ElementRef<HTMLElement>>('primary');
+    private readonly root = viewChild<ElementRef<HTMLElement>>('root');
+    private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
+    private readonly kitToggle = viewChild<ElementRef<HTMLElement>>('kitToggle');
+    private readonly logToggle = viewChild<ElementRef<HTMLElement>>('logToggle');
 
-    protected readonly phaseKey = computed(() => {
-        if (this.run.refusal() === 'corrupt') return 'corrupt';
-        const book = this.run.book();
-        const phase = this.run.phase();
-        if (phase && phase !== 'over' && phase !== 'bout') return phase;
-        if (book === 'loading') return 'loading';
-        if (book === 'closed') return 'closed';
-        return 'buyIn';
+    protected readonly columnOpen = computed(() => {
+        const stage = this.store.stage();
+        return this.store.panel() !== null || stage === 'ready' || stage === 'settled';
     });
 
-    protected readonly line = computed(() => (this.receipt(), this.run.currentLine()));
-    protected readonly scout = computed(() => {
-        const l = this.line();
-        return l ? { red: scoutSide(l.row.matchup.red), blue: scoutSide(l.row.matchup.blue) } : { red: [], blue: [] };
+    protected readonly kitMatchup = computed(() => (this.receipt(), this.run.currentRow()?.matchup ?? null));
+    protected readonly kitSide = computed(() => this.receipt()?.bet?.side ?? this.store.watch()?.backed ?? this.betSide());
+
+    protected readonly mo = computed(() => momentum(this.store.samples()));
+    protected readonly tug = computed(() => {
+        const w = this.store.watch();
+        return w ? tugShare(w.red, w.blue) : 0.5;
     });
-    protected readonly limits = computed(() => {
-        const r = this.receipt();
-        return r ? stakeLimits(r.run) : { min: 0, max: 0 };
-    });
-    protected readonly stake = computed(() => {
-        const { min, max } = this.limits();
-        const chosen = this.stakeChoice() ?? min;
-        return Math.max(min, Math.min(max, chosen));
-    });
-    protected readonly kitFull = computed(() => (this.receipt()?.run.kit.length ?? 0) >= this.rules.kitSlots);
-    protected readonly kitLines = computed(() => {
-        const r = this.receipt();
-        const l = this.line();
-        const side = this.betSide();
-        if (!r || !l || !side) return [];
-        return kitTotalLines(r.run.kit, l.row.matchup, side);
-    });
-    protected readonly gateOpen = computed(() => gateOpenToday(this.run.day().net));
-    protected readonly buyInChoices = computed(() =>
-        quickBuyIns(this.run.money(), this.rules.minBuyIn, this.rules.maxBuyIn, this.rules.buyInStep),
-    );
-    protected readonly lastRun = computed(() => {
-        const r = this.receipt();
-        return r?.paid ? { purse: r.run.purse, net: r.run.purse - r.run.buyIn } : null;
-    });
-    protected readonly finaleStake = computed(() => Math.min(this.receipt()?.run.purse ?? 0, this.rules.maxStake));
+
     protected readonly boutLabel = computed(() => {
         const r = this.receipt();
         if (!r || r.paid) return null;
@@ -743,32 +548,149 @@ export class ColosseumHudComponent {
             ? this.t('story.colosseum.title.finale')
             : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINALE_BOUT + 1 });
     });
-    protected readonly refusalText = computed(() => {
-        const reason = this.run.refusal();
-        return reason ? this.t(`story.colosseum.refusal.${reason}`) : '';
-    });
+
     protected readonly announce = computed(() => {
         const s = this.store.settled();
-        if (this.store.stage() !== 'settled' || !s) return '';
-        return s.winner ? this.t('story.colosseum.result.winner', { side: this.sideName(s.winner) }) : this.t('story.colosseum.result.tie');
+        if (this.store.stage() === 'settled' && s) {
+            return s.winner ? this.t('story.colosseum.result.winner', { side: this.sideName(s.winner) }) : this.t('story.colosseum.result.tie');
+        }
+        const hop = this.store.hop();
+        if (hop?.phase === 'claim') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
+        if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
+        return '';
     });
 
+    /** Where focus was when a panel opened, to hand it back when it closes. */
+    private returnFocus: HTMLElement | null = null;
+
     constructor() {
-        // A new step's primary control takes focus (keyboard and pad users
-        // land on what the panel is asking for).
-        let lastKey = '';
+        const destroyRef = inject(DestroyRef);
+
+        // The pad and the arrow keys walk this overlay while it is up: one
+        // claim for the whole surface, the lib's own seam (`full-view`).
+        let releaseClaim: (() => void) | null = null;
         afterRenderEffect(() => {
-            const key = `${this.store.stage()}:${this.phaseKey()}:${this.receipt()?.rev ?? -1}`;
-            const el = this.primary()?.nativeElement;
-            if (!el || key === lastKey) return;
-            lastKey = key;
+            const el = this.root()?.nativeElement ?? null;
+            if (el && !releaseClaim) {
+                releaseClaim = this.dialogs.claimInput({ element: el, cancel: () => this.cancel() });
+            } else if (!el && releaseClaim) {
+                releaseClaim();
+                releaseClaim = null;
+            }
+        });
+
+        // The two panels on the pad, for as long as the overlay is up.
+        let registered = false;
+        effect(() => {
+            const active = this.store.active();
+            untracked(() => {
+                if (active && !registered) {
+                    for (const action of COLOSSEUM_ACTIONS) {
+                        this.gamepad.registerAction(action, { gamepad: { buttons: [...this.bindings.buttonsFor(action)] } });
+                    }
+                    registered = true;
+                } else if (!active && registered) {
+                    for (const action of COLOSSEUM_ACTIONS) this.gamepad.unregisterAction(action);
+                    registered = false;
+                }
+            });
+        });
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(destroyRef))
+            .subscribe(event => {
+                if (event.type !== 'down' || !this.store.active() || this.dialogs.hasOpenDialogs()) return;
+                if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT) this.toggle('kit');
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_LOG) this.toggle('log');
+            });
+
+        // The result's Continue takes focus when it appears.
+        let lastSettled: ColosseumSettled | null = null;
+        afterRenderEffect(() => {
+            const s = this.store.settled();
+            const el = this.continueButton()?.nativeElement;
+            if (!el || s === lastSettled) return;
+            lastSettled = s;
             el.focus({ preventScroll: true });
+        });
+
+        // A panel opening takes focus to its Close; closing hands it back.
+        let lastPanel: ColosseumPanel | null = null;
+        afterRenderEffect(() => {
+            const panel = this.store.panel();
+            const root = this.root()?.nativeElement;
+            if (panel === lastPanel || !root) return;
+            const was = lastPanel;
+            lastPanel = panel;
+            if (panel) {
+                root.querySelector<HTMLElement>(`[data-testid="colosseum-${panel}-close"]`)?.focus({ preventScroll: true });
+            } else if (was) {
+                const back = this.returnFocus?.isConnected ? this.returnFocus : (was === 'kit' ? this.kitToggle() : this.logToggle())?.nativeElement;
+                back?.focus({ preventScroll: true });
+                this.returnFocus = null;
+            }
+        });
+
+        destroyRef.onDestroy(() => {
+            releaseClaim?.();
+            if (registered) for (const action of COLOSSEUM_ACTIONS) this.gamepad.unregisterAction(action);
         });
     }
 
-    protected t(key: string, params?: Record<string, string | number>): string {
-        const value = this.trans.instant(key, params);
-        return typeof value === 'string' ? value : key;
+    /** "K", or the pad's "Y" when the pad is in use. */
+    protected hotkeyName(action: InputAction): string {
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        if (this.device.device() === 'gamepad') {
+            const button = this.bindings.buttonsFor(action)[0];
+            return button === undefined ? '' : padButtonName(button, t);
+        }
+        const key = this.bindings.keysFor(action)[0];
+        return key ? keyName(key, t) : '';
+    }
+
+    protected toggle(panel: ColosseumPanel): void {
+        if (this.store.panel() === null) {
+            const active = this.root()?.nativeElement.ownerDocument.activeElement as HTMLElement | null;
+            this.returnFocus = active && this.root()?.nativeElement.contains(active) ? active : null;
+        }
+        this.store.togglePanel(panel);
+    }
+
+    /** B on the pad, Escape on the keyboard: close a panel, or answer the hop-in. */
+    private cancel(): boolean {
+        const panel = this.store.panel();
+        if (panel) {
+            this.toggle(panel);
+            return true;
+        }
+        const hop = this.store.hop();
+        if (hop?.phase === 'claim') {
+            this.store.act()?.hopClaim(null);
+            return true;
+        }
+        if (hop?.phase === 'order') {
+            this.store.act()?.hopOrder('auto');
+            return true;
+        }
+        return false;
+    }
+
+    protected onKeydown(event: KeyboardEvent): void {
+        if (!this.store.active() || event.defaultPrevented || event.repeat) return;
+        if (this.dialogs.hasOpenDialogs() && !this.root()?.nativeElement.contains(event.target as Node)) return;
+        if (event.key === 'Escape') {
+            // Ahead of the scene's own Escape (leave), which listens on the window.
+            if (this.cancel()) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey || acceptsTypedText(event.target as HTMLElement | null)) return;
+        const action = this.bindings.actionFor(event, COLOSSEUM_ACTIONS);
+        if (!action) return;
+        event.preventDefault();
+        this.toggle(action === INPUT_ACTIONS.COLOSSEUM_KIT ? 'kit' : 'log');
     }
 
     protected fmt(n: number): string {
@@ -777,6 +699,10 @@ export class ColosseumHudComponent {
 
     protected signed(n: number): string {
         return `${n >= 0 ? '+' : '−'}${this.fmt(Math.abs(n))}`;
+    }
+
+    protected round(n: number): number {
+        return Math.round(n);
     }
 
     protected sideName(side: ColosseumSide): string {
@@ -792,96 +718,37 @@ export class ColosseumHudComponent {
         });
     }
 
-    protected rarityName(piece: KitPiece): string {
-        return this.t(`story.colosseum.rarity.${piece.rarity}`);
-    }
-
     protected share(hp: number, max: number): number {
         return max > 0 ? Math.max(0, Math.min(100, (hp / max) * 100)) : 0;
     }
 
-    protected hpLabel(side: ColosseumSide, hp: number, max: number): string {
-        return this.t('story.colosseum.hp', { side: this.sideName(side), pct: Math.round(this.share(hp, max)) });
+    /** Knock-outs a side has scored: the other side's fallen. */
+    protected kos(side: ColosseumSide): number {
+        const w = this.store.watch();
+        if (!w) return 0;
+        const other = side === 'red' ? w.blue : w.red;
+        return Math.max(0, other.total - other.standing);
     }
 
-    protected pieceLines(piece: KitPiece): KitLine[] {
-        return affixLines(piece.affixes);
+    protected hpLabel(side: ColosseumSide): string {
+        const w = this.store.watch();
+        const s = w?.[side];
+        return this.t('story.colosseum.hp', { side: this.sideName(side), pct: s ? Math.round(this.share(s.hp, s.maxHp)) : 0 });
     }
 
-    protected affixText(line: KitLine): string {
-        return this.t(`story.colosseum.affix.${line.key}`, { value: line.value, type: line.type ?? '' });
+    protected tugLabel(): string {
+        const red = Math.round(this.tug() * 100);
+        return this.t('story.colosseum.strength.tug', { red, blue: 100 - red });
     }
 
-    protected kitText(lines: readonly KitLine[]): string {
-        return lines.map(l => this.affixText(l)).join(', ');
-    }
-
-    protected pieceSummary(piece: KitPiece): string {
-        return this.kitText(this.pieceLines(piece));
-    }
-
-    protected kitSummary(): string {
-        return (this.receipt()?.run.kit ?? []).map(p => this.pieceSummary(p)).join(' · ');
-    }
-
-    protected price(piece: KitPiece): number {
-        const r = this.receipt();
-        return r ? piecePrice(r.run, piece.rarity) : 0;
-    }
-
-    protected setStake(value: number): void {
-        if (!Number.isFinite(value)) return;
-        const step = this.stakeStep;
-        const { min, max } = this.limits();
-        const snapped = value >= max ? max : value <= min ? min : Math.round(value / step) * step;
-        this.stakeChoice.set(snapped);
-    }
-
-    protected async buyIn(): Promise<void> {
-        const amount = this.buyInAmount();
-        if (!amount) return;
-        await this.store.run(a => a.buyIn(amount));
-        this.betSide.set(null);
-        this.stakeChoice.set(null);
-    }
-
-    protected async lockBet(): Promise<void> {
-        const side = this.betSide();
-        if (!side) return;
-        const ok = await this.store.run(a => a.bet(side, this.stake()));
-        if (ok) {
-            this.betSide.set(null);
-            this.stakeChoice.set(null);
-        }
-    }
-
-    protected async takeSpoils(i: number): Promise<void> {
-        const replace = this.kitFull() ? (this.replaceSlot() ?? undefined) : undefined;
-        await this.store.run(a => a.spoils(i, replace));
-        this.replaceSlot.set(null);
-    }
-
-    protected async passSpoils(): Promise<void> {
-        await this.store.run(a => a.spoils(-1));
-        this.replaceSlot.set(null);
-    }
-
-    protected async buyStall(i: number): Promise<void> {
-        const replace = this.kitFull() ? (this.replaceSlot() ?? undefined) : undefined;
-        await this.store.run(a => a.buyStall(i, replace));
-        this.replaceSlot.set(null);
-    }
-
-    protected async leaveStall(): Promise<void> {
-        await this.store.run(a => a.leaveStall());
-    }
-
-    protected async acceptFinale(): Promise<void> {
-        await this.store.run(a => a.acceptFinale());
-    }
-
-    protected async cashOut(): Promise<void> {
-        await this.store.run(a => a.cashOut());
+    protected momentumText(): string {
+        const m = this.mo();
+        const head = this.t('story.colosseum.strength.momentum');
+        if (!m || m.turns === 0) return `${head}: ${this.t('story.colosseum.strength.momentumEven')}`;
+        const lead = m.leader
+            ? this.t('story.colosseum.strength.momentumSide', { side: this.sideName(m.leader) })
+            : this.t('story.colosseum.strength.momentumEven');
+        return `${head}: ${lead}`;
     }
 
     protected continueOn(): void {

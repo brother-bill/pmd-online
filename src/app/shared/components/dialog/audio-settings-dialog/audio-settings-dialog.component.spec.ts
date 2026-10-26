@@ -164,7 +164,7 @@ describe('Settings Always daytime', () => {
         expect(box.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
         const css = readFileSync('src/styles.scss', 'utf8');
         expect(css).toMatch(
-            /\.pmd-dialog-pane :focus[^{}]+\{\s*outline: 2px solid var\(--pmd-gold\) !important;\s*outline-offset: -3px !important;/,
+            /\.pmd-dialog-pane :focus[^{}]+\{\s*outline: var\(--pmd-ring-width\) solid var\(--pmd-gold\) !important;\s*outline-offset: var\(--pmd-ring-offset\) !important;/,
         );
     });
 });

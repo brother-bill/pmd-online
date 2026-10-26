@@ -19,6 +19,7 @@ import {
     type ColosseumRun,
 } from './colosseum-run';
 import type { ColosseumSide, KitAffixKind, KitPiece, KitRarity } from './colosseum-types';
+import { isHop, type ColosseumHop } from './colosseum-hop-in';
 
 /**
  * The Colosseum's save receipts (doc 64 §1.4). Pure: `ColosseumRunService`
@@ -56,6 +57,12 @@ export interface ColosseumBet {
     /** The sealed bout seed: `crypto.getRandomValues` at lock. */
     seed: number;
     matchupId: string;
+    /**
+     * Hop-in (doc 64 §3.6): the bell's answer and the claimed fighter's
+     * orders, saved before the turn each one governs is played. Absent
+     * until the bell is answered (and on every bout it does not ring).
+     */
+    hop?: ColosseumHop;
 }
 
 export interface ColosseumSettled {
@@ -90,6 +97,8 @@ export interface ColosseumReceipt {
     finaleOffer: boolean;
     /** The purse is back in carried Poké (set with the terminal state). */
     paid: boolean;
+    /** Bouts hopped into this run (`hopInPerRun`); absent is none. */
+    hopIns?: number;
 }
 
 export interface ColosseumDay {
@@ -189,7 +198,8 @@ function isBet(v: unknown): v is ColosseumBet {
         (v['multiple'] as number) >= 1 &&
         (v['multiple'] as number) <= C.multipleMax &&
         isInt(v['seed']) &&
-        isStr(v['matchupId'])
+        isStr(v['matchupId']) &&
+        (v['hop'] === undefined || isHop(v['hop']))
     );
 }
 
@@ -223,7 +233,8 @@ function isReceipt(v: unknown): v is ColosseumReceipt {
         (r.stall === null || isPieces(r.stall, C.stallSize)) &&
         typeof r.finaleOffer === 'boolean' &&
         typeof r.paid === 'boolean' &&
-        (!r.paid || r.run.over)
+        (!r.paid || r.run.over) &&
+        (r.hopIns === undefined || (isNat(r.hopIns) && r.hopIns <= C.hopInPerRun))
     );
 }
 

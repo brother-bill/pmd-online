@@ -19,6 +19,8 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   bet locks a sealed bout the arena plays out at 3×;
  * - the settle pays exactly what the receipt says, once, and Continue moves
  *   the run on to Spoils;
+ * - the Kit and Log panels open and close on their real keys (K, L), and the
+ *   log still holds the bout after it ends;
  * - Leave lands the walker back on the Guild Grounds.
  *
  * It took the smoke tier's Guild Grounds slot from `guild-grounds-round-trip`
@@ -106,6 +108,12 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
         expect(bought.money).toBe(carriedBefore - BUY_IN);
         expect(bought.run).toMatchObject({ bout: 0, purse: BUY_IN, paid: false, bet: null });
 
+        // ── the kit panel, on its key ──
+        await page.keyboard.press('k');
+        await expect(page.getByTestId('colosseum-kit-panel')).toBeVisible();
+        await page.keyboard.press('k');
+        await expect(page.getByTestId('colosseum-kit-panel')).toBeHidden();
+
         // ── back Red at the ante ──
         await page.getByTestId('colosseum-side-red').click();
         await page.getByTestId('colosseum-lock').click();
@@ -137,6 +145,14 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
         expect(purseAfter).toBe(BUY_IN + delta);
         // Carried Poké does not move mid-run: only the buy-in left it.
         expect(settled.money).toBe(carriedBefore - BUY_IN);
+
+        // ── the log keeps the bout after it ends ──
+        await page.keyboard.press('l');
+        const log = page.getByTestId('colosseum-log');
+        await expect(log).toBeVisible();
+        await expect(log.locator('li.line.endWin, li.line.endDraw, li.line.endLimit')).toHaveCount(1);
+        await page.keyboard.press('l');
+        await expect(log).toBeHidden();
 
         // ── on to Spoils, then out ──
         await page.getByTestId('colosseum-continue').click();

@@ -21,6 +21,7 @@ import type {
 } from './entity-types';
 import { hasStatus, showsSleepPose } from './status-engine';
 import { StatusBadgeRig } from '../badges/status-badge-rig';
+import { playHitBlink } from '../hit-flash';
 import {
     playMonsterHouseDropIn,
     type MonsterHouseDropOptions,
@@ -29,8 +30,6 @@ import {
 const ATTACK_TIMEOUT_MS = 400;
 const ATTACK_TIMEOUT_FAST_MS = 150;
 const FAINT_DURATION_MS = 250;
-const BLINK_COUNT = 3;
-const BLINK_INTERVAL_MS = 60;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
@@ -375,25 +374,12 @@ export class EnemyEntity implements DungeonEntity {
             this.animationDriver.playNamed('Hurt', this.direction);
         }
 
-        for (let i = 0; i < BLINK_COUNT; i++) {
-            this.sprite.setAlpha(0);
-            this.shadow.setAlpha(0);
-            await this.delay(BLINK_INTERVAL_MS);
-            this.sprite.setAlpha(1);
-            this.shadow.setAlpha(1);
-            if (i < BLINK_COUNT - 1) {
-                await this.delay(BLINK_INTERVAL_MS);
-            }
-        }
+        await playHitBlink(this.scene, [this.sprite, this.shadow]);
 
         // Return to idle after hurt
         if (this.animationDriver.hasAnimation?.('Hurt', this.direction)) {
             this.animationDriver.setIdle(this.direction);
         }
-    }
-
-    private delay(ms: number): Promise<void> {
-        return new Promise(resolve => this.scene.time.delayedCall(ms, resolve));
     }
 
     async playSpeedUpAnim(): Promise<void> {

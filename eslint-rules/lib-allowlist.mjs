@@ -115,10 +115,6 @@ export const LIB_ALLOWLIST = {
             count: 12,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
-        'src/app/shared/components/overlays/colosseum/colosseum-hud.component.ts': {
-            count: 17,
-            reason: 'HUD lane (branch polish/colohud) is migrating the Colosseum HUD onto the lib; its PR deletes this entry.',
-        },
         'src/app/shared/components/overlays/debug-menu/debug-asset-gallery.component.ts': {
             count: 7,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
@@ -312,10 +308,6 @@ export const LIB_ALLOWLIST = {
         'src/app/shared/components/overlays/chat/chat-keyboard.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (appPmdButton + aria-pressed, cursor-list row) and delete the rule.',
-        },
-        'src/app/shared/components/overlays/colosseum/colosseum-hud.component.ts': {
-            count: 3,
-            reason: 'HUD lane (branch polish/colohud) is migrating the Colosseum HUD onto the lib; its PR deletes this entry.',
         },
         'src/app/shared/components/overlays/debug-menu/debug-asset-gallery.component.ts': {
             count: 1,

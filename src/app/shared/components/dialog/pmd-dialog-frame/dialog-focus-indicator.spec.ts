@@ -66,9 +66,16 @@ function canonicalRule(source: string): { selectors: string; body: string } {
     if (start < 0) return { selectors: '', body: '' };
     const open = css.indexOf('{', start);
     const close = css.indexOf('}', open);
+    // The ring's width and inset are custom properties (an overlay can opt
+    // into the strong cursor); read the app-wide values they default to.
+    const root = /\n:root \{([^}]*--pmd-ring-width[^}]*)\}/.exec(source.replace(/\/\/[^\n]*/g, ''))?.[1] ?? '';
+    const body = css
+        .slice(open + 1, close)
+        .trim()
+        .replace(/var\((--pmd-ring-[a-z]+)\)/g, (all, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(root)?.[1].trim() ?? all);
     return {
         selectors: css.slice(start, open).trim(),
-        body: css.slice(open + 1, close).trim(),
+        body,
     };
 }
 

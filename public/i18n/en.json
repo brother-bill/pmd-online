@@ -7553,7 +7553,8 @@
                 "dialogs": "Menus and dialogs",
                 "fishing": "Fishing",
                 "global": "Everywhere",
-                "home3d": "Home in 3D"
+                "home3d": "Home in 3D",
+                "colosseum": "Colosseum"
             },
             "action": {
                 "homeUp": "Move up",
@@ -7586,7 +7587,9 @@
                 "homeCameraZoomIn": "3D camera: zoom in",
                 "homeCameraZoomOut": "3D camera: zoom out",
                 "homeCameraRecentre": "3D camera: recentre",
-                "homeControls": "Open these controls from the editor"
+                "homeControls": "Open these controls from the editor",
+                "colosseumKit": "Colosseum: kit panel",
+                "colosseumLog": "Colosseum: battle log"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -8281,24 +8284,40 @@
                 "ante": "Ante",
                 "max": "Max",
                 "pick": "Pick a side",
-                "lock": "Back {{side}} for {{stake}} P"
+                "lock": "Back {{side}} for {{stake}} P",
+                "fighters": "{{n}} fighters",
+                "fighterOne": "1 fighter"
             },
             "kit": {
                 "on": "Your kit on {{side}}:",
                 "replace": "Replace which kit slot?",
                 "slot": "Slot {{n}}",
-                "held": "Kit:"
+                "held": "Kit:",
+                "title": "Your kit",
+                "open": "Kit",
+                "close": "Close",
+                "hotkey": "Kit ({{key}})",
+                "empty": "No kit pieces yet. You win one after each bout you back (Spoils), and Kecleon's stall sells them.",
+                "lede": "Kit pieces add to the side you back, every bout of this run. Up to {{slots}} pieces.",
+                "piece": "Piece {{n}}",
+                "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
+                "noEffect": "On {{side}}: no effect this bout.",
+                "pickSide": "Pick a side to see which fighters each piece reaches.",
+                "total": "Total",
+                "totalOn": "Total on {{side}}",
+                "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
+                "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted."
             },
             "affix": {
-                "atkPct": "+{{value}}% Attack",
-                "spAtkPct": "+{{value}}% Sp. Atk",
-                "defPct": "+{{value}}% Defense",
-                "spDefPct": "+{{value}}% Sp. Def",
-                "hpPct": "+{{value}}% max HP",
-                "regenPct": "+{{value}}% HP a turn",
-                "swarmPct": "+{{value}}% per ally past three",
-                "titanPct": "+{{value}}% when outnumbered",
-                "typePct": "+{{value}}% {{type}} moves"
+                "atkPct": "Attack +{{value}}%",
+                "spAtkPct": "Sp. Atk +{{value}}%",
+                "defPct": "Defense +{{value}}%",
+                "spDefPct": "Sp. Def +{{value}}%",
+                "hpPct": "Max HP +{{value}}%",
+                "regenPct": "Heals {{value}}% of max HP a turn",
+                "swarmPct": "Attack and Sp. Atk +{{value}}% per fighter past {{from}}",
+                "titanPct": "Max HP +{{value}}% when outnumbered",
+                "typePct": "{{type}} types: Attack and Sp. Atk +{{value}}%"
             },
             "rarity": {
                 "common": "Common",
@@ -8350,6 +8369,92 @@
                 "price": "The purse can't cover that piece.",
                 "mismatch": "The bout didn't match the ticket; nothing changed.",
                 "corrupt": "Marowak can't read your ticket."
+            },
+            "affixDetail": {
+                "atkPct": "Every fighter on the side you back, for the whole bout.",
+                "spAtkPct": "Every fighter on the side you back, for the whole bout.",
+                "defPct": "Every fighter on the side you back, for the whole bout.",
+                "spDefPct": "Every fighter on the side you back, for the whole bout.",
+                "hpPct": "Every fighter on the side you back, from the bell.",
+                "regenPct": "Every fighter on the side you back, at the end of each turn it is still standing.",
+                "swarmPct": "Every fighter on the side you back, for the whole bout: +{{value}}% for each fighter your side fields past the first {{from}}.",
+                "titanPct": "Every fighter on the side you back, from the bell, but only when the other side fields at least {{ratio}}× as many fighters.",
+                "typePct": "Only {{type}}-type fighters on the side you back, for the whole bout."
+            },
+            "log": {
+                "title": "Battle log",
+                "open": "Log",
+                "hotkey": "Log ({{key}})",
+                "empty": "Nothing has happened yet. The log fills in as the bout plays.",
+                "lede": "Every move, hit and knock-out of the last bout, newest at the bottom.",
+                "turn": "Turn {{n}}",
+                "hit": "{{who}} used {{move}} on {{target}}: {{dmg}} damage.",
+                "miss": "{{who}} used {{move}} on {{target}}, and missed.",
+                "status": "{{who}} used {{move}} on {{target}}.",
+                "used": "{{who}} used {{move}}.",
+                "healed": "{{who}} regained {{n}} HP.",
+                "tick": "{{who}} took {{dmg}} damage from its condition.",
+                "regen": "{{who}} healed {{n}} HP from your kit.",
+                "faint": "{{who}} fainted.",
+                "ko": "{{who}} was knocked out by {{by}}.",
+                "kit": "Your kit is on {{side}}: {{n}} pieces.",
+                "hopClaim": "You took control of {{who}}.",
+                "hopAuto": "You let the AI move your fighter this turn.",
+                "hopDecline": "You stayed in the stands.",
+                "endWin": "{{side}} wins the bout.",
+                "endDraw": "The bout ends in a draw.",
+                "endLimit": "The turn limit is reached: a draw.",
+                "tag": {
+                    "crit": "Critical!",
+                    "super": "Super effective",
+                    "weak": "Not very effective"
+                }
+            },
+            "strength": {
+                "standing": "{{n}} of {{total}} standing",
+                "hp": "{{pct}}% HP",
+                "kos": "KOs {{n}}",
+                "momentum": "Momentum",
+                "momentumSide": "{{side}} pressing",
+                "momentumEven": "Even",
+                "tug": "Red {{red}}% against Blue {{blue}}%",
+                "backed": "You backed {{side}}"
+            },
+            "hop": {
+                "bell": "Hop-in! Take control of one fighter on {{side}}.",
+                "claimLede": "Pick a fighter. On each of its turns the bout pauses and waits for your move. Hop-ins left this run: {{left}}.",
+                "decline": "No thanks, keep watching",
+                "fighter": "{{name}} · {{hp}}/{{max}} HP",
+                "title": "Your move: {{name}}",
+                "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
+                "move": "{{move}}",
+                "pp": "PP {{pct}}%",
+                "noPp": "No PP left",
+                "selfMove": "Used where it stands",
+                "reach": {
+                    "hit": "In range",
+                    "step": "Out of range: steps toward it",
+                    "blocked": "Can't reach it: waits"
+                },
+                "reachShort": {
+                    "hit": "Nearest foe in range",
+                    "step": "Nearest foe out of range",
+                    "blocked": "No foe reachable"
+                },
+                "target": "{{name}} · {{hp}}/{{max}} HP · {{reach}}",
+                "targets": "Target for {{move}}",
+                "pickMove": "Pick a move first.",
+                "use": "Use {{move}} on {{target}}",
+                "useSelf": "Use {{move}}",
+                "wait": "Wait this turn",
+                "auto": "Let the AI decide",
+                "keys": "{{move}} to choose · {{confirm}} to confirm · {{back}} to let the AI decide",
+                "keysClaim": "{{move}} to choose · {{confirm}} to take control · {{back}} to keep watching",
+                "arrows": "Arrow keys",
+                "dpad": "D-pad"
+            },
+            "panel": {
+                "scrollSides": "Both sides' fighters"
             }
         }
     },

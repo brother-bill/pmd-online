@@ -2377,6 +2377,16 @@ export const BALANCE = {
 
         // Gallery bets (multiplayer, doc 64 §6): real carried Poké.
         galleryMaxBet: 1000,
+
+        // Hop-in (doc 64 §3.6). The bell is drawn from the bout's sealed
+        // seed on a stream of its own (`colosseum-hop-in.ts`), so whether
+        // it rings never moves the battle's draws or the bank's odds.
+        /** Chance the hop-in bell rings, per bout (index = bout; the Finale always). */
+        hopInChance: [0, 0, 0.35, 0.35, 0.35, 0.35, 0.35, 0.35, 1],
+        /** The turn the bell rings on, inclusive range. */
+        hopInBellTurns: [3, 8],
+        /** Bouts a player may hop into per run. */
+        hopInPerRun: 2,
     },
 
     /**
@@ -2384,11 +2394,17 @@ export const BALANCE = {
      * event log is PLAYED, never what happens in it (that is the sim's).
      */
     colosseumPresenter: {
-        /** Beats per speed setting: one movement beat, then strike waves. */
+        /**
+         * Beats per speed setting: one movement beat, then strike waves.
+         * `animScale` plays the attack sheets (and so their hit frames) that
+         * much faster; a wave lasts at least `waveMs`, and longer when its
+         * slowest strike's hit frame and the dungeon's hit flash
+         * (`hit-flash.ts`) need it.
+         */
         speeds: {
-            1: { moveMs: 540, waveMs: 800 },
-            2: { moveMs: 270, waveMs: 400 },
-            3: { moveMs: 180, waveMs: 270 },
+            1: { moveMs: 540, waveMs: 800, animScale: 1 },
+            2: { moveMs: 270, waveMs: 400, animScale: 1.5 },
+            3: { moveMs: 180, waveMs: 270, animScale: 2 },
         },
         /** Solo default (doc 64 §3.4); MP fixes 2×. */
         soloSpeed: 3,

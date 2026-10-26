@@ -22,6 +22,7 @@ import {
     walkDurationMs,
 } from '../grid-walk';
 import { movementCornersClear } from '../turn-system/movement-corners';
+import { HIT_BLINK_COUNT, HIT_BLINK_INTERVAL_MS, playHitBlink } from '../hit-flash';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 
@@ -1594,7 +1595,7 @@ export class DungeonPlayer {
         });
     }
 
-    public async playDamageFlash(blinkCount = 3, intervalMs = 60): Promise<void> {
+    public async playDamageFlash(blinkCount = HIT_BLINK_COUNT, intervalMs = HIT_BLINK_INTERVAL_MS): Promise<void> {
         // Play Hurt animation if available — but never over a swing. Playing
         // another animation REPLACES the swing without its `animationcomplete`
         // (Phaser fires none for a replaced animation), and that event is the
@@ -1605,18 +1606,7 @@ export class DungeonPlayer {
         const hurt = !this.isAttacking && !!this.animationDriver?.hasAnimation?.('Hurt', dir);
         if (hurt) this.animationDriver?.playNamed('Hurt', dir);
 
-        for (let i = 0; i < blinkCount; i++) {
-            this.sprite.setAlpha(0);
-            this.shadow.setAlpha(0);
-            await new Promise<void>(resolve => this.scene.time.delayedCall(intervalMs, resolve));
-            this.sprite.setAlpha(1);
-            this.shadow.setAlpha(1);
-            if (i < blinkCount - 1) {
-                await new Promise<void>(resolve =>
-                    this.scene.time.delayedCall(intervalMs, resolve),
-                );
-            }
-        }
+        await playHitBlink(this.scene, [this.sprite, this.shadow], blinkCount, intervalMs);
 
         // Return to idle after hurt — unless a swing started during the
         // blink (a buffered move fires the moment its prompt opens, which is

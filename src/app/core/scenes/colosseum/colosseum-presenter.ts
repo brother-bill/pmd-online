@@ -1,15 +1,18 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
-import { addReadableWorldText, readableGrowth } from '../../../shared/lib/canvas-text/screen-text-size';
+import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import type { ColosseumBoutPlan } from '../../services/colosseum/colosseum-run.service';
-import type { ColosseumResult, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
+import type { ColosseumEvent, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import { PMDAnimationDriver, type Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
-import { emitMoveVfx, type MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { groupTurn, type PresenterTurn, type PresenterWave } from './colosseum-waves';
+import { emitMoveVfx, emitStrikeSfx, type MoveVfxHit, type StrikeSfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
+import { impactDelayMs } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
+import { playHitBlink } from '../../../shared/lib/dungeon/hit-flash';
+import { createDamageNumber, floatDamageNumber, styleDamageNumber } from '../../../shared/lib/dungeon/damage-number';
+import { groupTurn, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
 import { DegradeMonitor, tierBudget, type DegradeTier, type TierBudget } from './colosseum-degrade';
 import { TILE } from './colosseum-layout';
 
@@ -19,11 +22,23 @@ import { TILE } from './colosseum-layout';
  *
  * - every step of a turn tweens in ONE movement beat;
  * - strikes play in WAVES (`groupTurn`), faints at the end of their wave;
+ * - each strike lands on its attacker's own hit frame (the sheet's
+ *   `HitFrame`, `getAttackHitDelayMs`, as the dungeon times it), plus a
+ *   projectile's flight, and the hit body plays the dungeon's hit flash and
+ *   Hurt pose (`hit-flash.ts`) while the turn waits on it;
+ * - the damage number is the dungeon's (`damage-number.ts`), from a pool of
+ *   `damageNumberPool` labels built once and re-styled;
+ * - the strike's sounds are the dungeon's (`emitStrikeSfx`), a few a wave;
  * - at most `vfxMaxConcurrent` move emitters live at once, then type bursts,
  *   then nothing but the hit flash;
- * - a pool of `damageNumberPool` text objects, built once and recycled;
- * - ONE `Graphics` draws every HP bar, redrawn only when something changed;
+ * - ONE `Graphics` draws every HP bar, each above its fighter's real head
+ *   (the drawn top of its sheet, `chatBubbleAnchor`, the same point the
+ *   dungeon floats speech and status badges at), never through it;
  * - the degrade monitor steps the budget down when frames run long.
+ *
+ * Turns arrive through a `TurnSource`: a sealed plan's turns one after
+ * another, or (hop-in) a live bout that waits for the player's order before
+ * it steps.
  */
 
 const P = BALANCE.colosseumPresenter;
@@ -35,10 +50,33 @@ export const SIDE_COLOURS: Record<ColosseumSide, { ring: number; bar: number; te
     blue: { ring: 0x4f8dff, bar: 0x6fa3ff, text: '#8fb8ff' },
 };
 
+/** The hop-in pilot's gold. */
+const PILOT_GOLD = 0xf8d030;
+
 /** Fighters stand at this depth band, y-sorted inside it. */
 export const FIGHTER_DEPTH = 100;
 const RING_TEXTURE = 'colosseum-ring';
 const GLOW_TEXTURE = 'colosseum-underglow';
+const CHEVRON_TEXTURE = 'colosseum-pilot-chevron';
+const RETICLE_TEXTURE = 'colosseum-reticle';
+
+/** The HP bar: 16 px of fill inside a 1 px black and a 1 px side-coloured frame. */
+const BAR_W = 16;
+const BAR_H = 7;
+/** Clear space between a fighter's drawn top and the bottom of its bar. */
+const BAR_GAP = 1;
+
+/** What the presenter needs to stand a bout up (a sealed plan or a live bout). */
+export type BoutStaging = Pick<ColosseumBoutPlan, 'opening' | 'sides' | 'backed'>;
+
+/** The next turn's events, or null when the bout is over. */
+export type TurnSource = () => Promise<readonly ColosseumEvent[] | null>;
+
+/** A plan's turns, one after another. */
+export function planSource(plan: Pick<ColosseumBoutPlan, 'turns'>): TurnSource {
+    let i = 0;
+    return () => Promise.resolve(i < plan.turns.length ? plan.turns[i++]! : null);
+}
 
 interface Fighter {
     id: string;
@@ -56,6 +94,10 @@ interface Fighter {
     maxHp: number;
     alive: boolean;
     dir: Direction8;
+    /** Px from the sprite's y up to just above its drawn top: the bar sits here. */
+    headRise: number;
+    /** The highest `headRise` its Idle sheet has shown: the bar's resting height. */
+    restRise: number;
 }
 
 interface NumberLabel {
@@ -63,6 +105,13 @@ interface NumberLabel {
     value: number;
     busy: boolean;
     tween?: Phaser.Tweens.Tween;
+}
+
+/** A mark over a fighter while the hop-in asks something of the player. */
+export interface FighterMark {
+    id: string;
+    /** `hit`: the move reaches it. `step`: a step toward it. `pick`: a claimable fighter. */
+    kind: 'hit' | 'step' | 'blocked' | 'pick';
 }
 
 export interface PresenterDeps {
@@ -93,6 +142,14 @@ export interface PresenterFrameStats {
     numbersPeak: number;
 }
 
+/** Hooks the scene listens on while a bout plays. */
+export interface PlayHooks {
+    /** A turn is about to play (the HUD's counter). */
+    onTurn?: (n: number) => void;
+    /** A turn has finished playing: its events (the battle log reads them here). */
+    onTurnPlayed?: (events: readonly ColosseumEvent[]) => void;
+}
+
 const DIR_DELTA: Record<Direction8, { x: number; y: number }> = {
     down: { x: 0, y: 1 },
     'down-right': { x: 1, y: 1 },
@@ -111,6 +168,12 @@ function dirTowards(dx: number, dy: number): Direction8 {
     return hit ?? 'down';
 }
 
+/** Type effectiveness as the battle SFX reads it: super, not very, or plain. */
+function sfxEffectiveness(eff: number | undefined): number {
+    if (eff === undefined || eff === 1) return 1;
+    return eff > 1 ? 1.4 : 0.7;
+}
+
 export class ColosseumPresenter {
     private readonly fighters = new Map<string, Fighter>();
     private readonly bars: Phaser.GameObjects.Graphics;
@@ -121,6 +184,8 @@ export class ColosseumPresenter {
     private monitor: DegradeMonitor;
     /** A bout is playing (bars show from the first turn). */
     private live = false;
+    /** The bout is over: the survivors stand without bars until the next staging. */
+    private over = false;
     private budget: TierBudget;
     private bodies = 0;
     private backed: ColosseumSide | undefined;
@@ -130,6 +195,14 @@ export class ColosseumPresenter {
     private frameTimes: number[] = [];
     private destroyed = false;
     private stopRequested = false;
+    /** Hop-in: the fighter the player controls, and the marks over the board. */
+    private pilotId: string | null = null;
+    private readonly pilotChevron: Phaser.GameObjects.Image;
+    private readonly pilotRing: Phaser.GameObjects.Image;
+    private readonly reticles: Phaser.GameObjects.Image[] = [];
+    private marks: FighterMark[] = [];
+    private selectedMark: string | null = null;
+    private markClock = 0;
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -140,26 +213,24 @@ export class ColosseumPresenter {
         this.monitor = new DegradeMonitor('high', opts.forcedTier ?? null, opts.reducedMotion);
         this.budget = tierBudget(this.monitor.tier, 0);
         this.bars = scene.add.graphics().setDepth(FIGHTER_DEPTH + 50);
-        ColosseumPresenter.ensureRingTexture(scene);
+        ColosseumPresenter.ensureTextures(scene);
         for (let i = 0; i < P.damageNumberPool; i++) {
-            const text = addReadableWorldText(scene, scene.cameras.main.zoom, 0, 0, '0', 7, {
-                color: '#ffffff',
-                stroke: '#000000',
-                strokeThickness: 4,
-            })
-                .setOrigin(0.5, 1)
+            const text = createDamageNumber(scene, scene.cameras.main.zoom, 0, 0, false)
                 .setDepth(FIGHTER_DEPTH + 60)
                 .setVisible(false);
             this.pool.push({ text, value: 0, busy: false });
         }
+        this.pilotRing = scene.add.image(0, 0, RING_TEXTURE).setTint(PILOT_GOLD).setScale(1.3).setDepth(FIGHTER_DEPTH - 0.5).setVisible(false);
+        this.pilotChevron = scene.add.image(0, 0, CHEVRON_TEXTURE).setOrigin(0.5, 1).setDepth(FIGHTER_DEPTH + 55).setVisible(false);
     }
 
     /**
      * A bold ellipse, tinted per side (every ring is the same frame), and a
      * soft pool of light under it. At a Finale's 1.5× a two-pixel ring on a
      * brown fighter disappeared; three pixels and a filled centre do not.
+     * Plus the hop-in's pilot chevron and target reticle.
      */
-    private static ensureRingTexture(scene: Phaser.Scene): void {
+    private static ensureTextures(scene: Phaser.Scene): void {
         if (!scene.textures.exists(RING_TEXTURE)) {
             const g = scene.make.graphics({ x: 0, y: 0 }, false);
             g.fillStyle(0xffffff, 0.38);
@@ -180,6 +251,38 @@ export class ColosseumPresenter {
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, size, size);
             canvas!.refresh();
+        }
+        if (!scene.textures.exists(CHEVRON_TEXTURE)) {
+            // A pixel chevron pointing down, gold on a black outline.
+            const g = scene.make.graphics({ x: 0, y: 0 }, false);
+            g.fillStyle(0x000000, 1);
+            g.fillTriangle(0, 0, 12, 0, 6, 7);
+            g.fillStyle(PILOT_GOLD, 1);
+            g.fillTriangle(2, 1, 10, 1, 6, 5);
+            g.generateTexture(CHEVRON_TEXTURE, 12, 8);
+            g.destroy();
+        }
+        if (!scene.textures.exists(RETICLE_TEXTURE)) {
+            // Four corner brackets round a tile, white (tinted per use).
+            const s = 24;
+            const arm = 6;
+            const g = scene.make.graphics({ x: 0, y: 0 }, false);
+            const bracket = (colour: number, w: number, inset: number) => {
+                g.fillStyle(colour, 1);
+                for (const [x, y, dx, dy] of [
+                    [inset, inset, 1, 1],
+                    [s - inset, inset, -1, 1],
+                    [inset, s - inset, 1, -1],
+                    [s - inset, s - inset, -1, -1],
+                ] as const) {
+                    g.fillRect(dx > 0 ? x : x - arm, dy > 0 ? y : y - w, arm, w);
+                    g.fillRect(dx > 0 ? x : x - w, dy > 0 ? y : y - arm, w, arm);
+                }
+            };
+            bracket(0x000000, 4, 0);
+            bracket(0xffffff, 2, 1);
+            g.generateTexture(RETICLE_TEXTURE, s, s);
+            g.destroy();
         }
     }
 
@@ -219,8 +322,9 @@ export class ColosseumPresenter {
      * Load every fighter's sheet (one manager per species, shared), place
      * them in the gate corridors, and walk them out to their marks.
      */
-    async stage(plan: ColosseumBoutPlan): Promise<void> {
+    async stage(plan: BoutStaging): Promise<void> {
         this.live = false;
+        this.over = false;
         this.clearFighters();
         this.bodies = plan.opening.length;
         this.backed = plan.backed;
@@ -281,6 +385,8 @@ export class ColosseumPresenter {
                 maxHp: e.stats.maxHp,
                 alive: true,
                 dir: e.direction as Direction8,
+                headRise: TILE / 2,
+                restRise: 0,
             };
             this.fighters.set(e.id, fighter);
             const manager = managers.get(e.speciesName);
@@ -338,26 +444,38 @@ export class ColosseumPresenter {
     }
 
     private wait(ms: number): Promise<void> {
+        if (ms <= 0) return Promise.resolve();
         return new Promise(resolve => this.scene.time.delayedCall(ms, () => resolve()));
     }
 
     // ─── Playing ───────────────────────────────────────────────────────────
 
     /**
-     * Play the bout to its end. `onTurn` reports progress (the HUD's turn
-     * counter and side summaries). Resolves with the plan's own result.
+     * Play the bout to its end, pulling each turn from `next` (a sealed
+     * plan's next turn, or a live bout that may wait on the player first).
+     * Resolves with the bout's end event, or null when it was stopped.
      */
-    async play(plan: ColosseumBoutPlan, onTurn?: (n: number) => void): Promise<ColosseumResult> {
+    async play(next: TurnSource, hooks: PlayHooks = {}): Promise<Extract<ColosseumEvent, { k: 'end' }> | null> {
         this.live = true;
         this.barsDirty = true;
-        for (const events of plan.turns) {
+        let end: Extract<ColosseumEvent, { k: 'end' }> | null = null;
+        for (;;) {
             if (this.stopRequested || this.destroyed || !this.deps.isActive()) break;
+            const events = await next();
+            if (!events || this.stopRequested || this.destroyed) break;
             const turn = groupTurn(events, P.maxPerWave);
-            onTurn?.(turn.n);
+            hooks.onTurn?.(turn.n);
             await this.playTurn(turn);
+            hooks.onTurnPlayed?.(events);
+            if (turn.end) {
+                end = turn.end;
+                break;
+            }
         }
+        this.live = false;
+        this.over = end !== null;
         this.barsDirty = true;
-        return plan.result;
+        return end;
     }
 
     private async playTurn(turn: PresenterTurn): Promise<void> {
@@ -369,7 +487,7 @@ export class ColosseumPresenter {
         }
         for (const wave of turn.waves) {
             if (this.stopRequested || this.destroyed) return;
-            await this.playWave(wave, beats.waveMs);
+            await this.playWave(wave, beats);
         }
         if (turn.ticks.length > 0 || turn.tickFaints.length > 0) {
             const ticked = new Map<string, number>();
@@ -406,53 +524,103 @@ export class ColosseumPresenter {
         );
     }
 
-    private async playWave(wave: PresenterWave, ms: number): Promise<void> {
+    /**
+     * One wave: every attacker swings at once; each strike lands on its own
+     * attacker's hit frame (and a projectile after its flight), where the
+     * target flashes, flinches and takes its number while the wave waits on
+     * the flash, as a dungeon turn does. Faints wait for the whole wave.
+     */
+    private async playWave(wave: PresenterWave, beats: { waveMs: number; animScale: number }): Promise<void> {
         const now = this.scene.time.now;
         this.vfxLive = this.vfxLive.filter(end => end > now);
-        const hitDelay = Math.round(ms * 0.35);
-        const sums = new Map<string, { dmg: number; crit: boolean; eff: number }>();
+        const koIds = new Set(wave.faints.map(fa => fa.id));
+        let sounds = 0;
+        const landings: Promise<void>[] = [this.wait(beats.waveMs)];
         for (const strike of wave.strikes) {
             const f = this.fighters.get(strike.id);
             if (!f) continue;
             f.dir = strike.dir;
-            const move = getPMDMove(strike.move);
+            let move: ReturnType<typeof getPMDMove> | undefined;
+            try {
+                move = getPMDMove(strike.move);
+            } catch {
+                move = undefined;
+            }
             if (f.driver) {
                 const anim = f.driver.resolveAttackAnim(move?.animationType, strike.move, strike.dir);
                 f.driver.playNamed(anim, strike.dir);
+                if (f.sprite) f.sprite.anims.timeScale = beats.animScale;
+                if (f.shadow) f.shadow.anims.timeScale = beats.animScale;
             }
             this.emitVfx(strike, move, now);
-            for (const hit of strike.hits) {
-                if (hit.miss || hit.dmg <= 0) continue;
-                const sum = sums.get(hit.id) ?? { dmg: 0, crit: false, eff: 1 };
-                sum.dmg += hit.dmg;
-                sum.crit ||= !!hit.crit;
-                sum.eff = Math.max(sum.eff, hit.eff ?? 1);
-                sums.set(hit.id, sum);
-            }
+            // The dungeon's timing: the strike connects on the sheet's hit
+            // frame, played `animScale` times as fast at the bout's speed.
+            const hitFrameMs = f.driver?.getAttackHitDelayMs?.() ?? 0;
+            const hitMs = (hitFrameMs > 0 ? hitFrameMs : beats.waveMs * 0.35 * beats.animScale) / beats.animScale;
+            const withSound = sounds++ < 4;
+            landings.push(this.wait(hitMs).then(() => this.land(strike, move, koIds, beats.animScale, withSound)));
         }
-        await this.wait(hitDelay);
-        // The hits land: HP, hurt flinches, one number per target per wave.
-        const koIds = new Set(wave.faints.map(fa => fa.id));
-        for (const strike of wave.strikes) {
-            for (const hit of strike.hits) {
-                const f = this.fighters.get(hit.id);
-                if (!f) continue;
-                f.hp = Math.max(0, Math.min(f.maxHp, f.hp - hit.dmg + (hit.healed ?? 0)));
-                if (hit.dmg > 0 && f.driver && f.alive) f.driver.playNamed('Hurt', f.dir);
-            }
-        }
-        for (const [id, sum] of sums) this.showNumber(id, sum.dmg, sum.crit, koIds.has(id));
-        this.barsDirty = true;
-        await this.wait(ms - hitDelay);
+        await Promise.all(landings);
         this.faint(wave.faints.map(fa => fa.id));
         for (const strike of wave.strikes) {
             const f = this.fighters.get(strike.id);
-            if (f?.alive) f.driver?.setIdle(f.dir);
-            for (const hit of strike.hits) {
-                const t = this.fighters.get(hit.id);
-                if (t?.alive) t.driver?.setIdle(t.dir);
+            if (f?.alive) {
+                f.driver?.setIdle(f.dir);
+                if (f.sprite) f.sprite.anims.timeScale = 1;
+                if (f.shadow) f.shadow.anims.timeScale = 1;
             }
         }
+    }
+
+    /** One strike connects: HP, the flash and Hurt pose, the number, the sounds. */
+    private async land(
+        strike: StrikeEvent,
+        move: ReturnType<typeof getPMDMove> | undefined,
+        koIds: ReadonlySet<string>,
+        animScale: number,
+        withSound: boolean,
+    ): Promise<void> {
+        const attacker = this.fighters.get(strike.id);
+        const sfx: StrikeSfx = {};
+        const flashes: Promise<void>[] = [];
+        let firstImpact = 0;
+        for (const hit of strike.hits) {
+            const f = this.fighters.get(hit.id);
+            if (!f) continue;
+            const flight = attacker
+                ? impactDelayMs(move?.animationType, { x: attacker.tx, y: attacker.ty }, { x: f.tx, y: f.ty }) / animScale
+                : 0;
+            if (hit.miss) {
+                sfx.outcome ??= 'miss';
+                continue;
+            }
+            if (hit.dmg > 0) {
+                sfx.outcome = 'hit';
+                sfx.eff = Math.max(sfx.eff ?? 1, sfxEffectiveness(hit.eff));
+                if (flight > 0 && (sfx.impactMs === undefined || flight < sfx.impactMs)) sfx.impactMs = flight;
+                if (hit.crit) sfx.critMs = flight;
+                if (firstImpact === 0) firstImpact = flight;
+            }
+            flashes.push(
+                this.wait(flight).then(async () => {
+                    f.hp = Math.max(0, Math.min(f.maxHp, f.hp - hit.dmg + (hit.healed ?? 0)));
+                    this.barsDirty = true;
+                    if (hit.dmg <= 0 || !f.alive) return;
+                    this.showNumber(f.id, hit.dmg, !!hit.crit, koIds.has(f.id));
+                    await this.flash(f);
+                }),
+            );
+        }
+        if (withSound) emitStrikeSfx(sfx, strike.move);
+        await Promise.all(flashes);
+    }
+
+    /** The dungeon's hit flash on a fighter: its Hurt pose under three blinks. */
+    private async flash(f: Fighter): Promise<void> {
+        const hurt = !!f.driver?.hasAnimation?.('Hurt', f.dir);
+        if (hurt) f.driver!.playNamed('Hurt', f.dir);
+        await playHitBlink(this.scene, [f.sprite, f.shadow]);
+        if (hurt && f.alive) f.driver?.setIdle(f.dir);
     }
 
     private emitVfx(
@@ -510,31 +678,13 @@ export class ColosseumPresenter {
         // Big bouts: a chip under 5% of max HP is noise (doc 64 §3.7).
         if (this.bodies >= P.bigBoutBodies && !crit && !ko && dmg < f.maxHp * P.mergeNumbersBelowShare) return;
         const label = this.acquireLabel(dmg);
-        const backedHurt = this.backed !== undefined && f.side === this.backed;
-        label.text
-            .setText(crit ? `${dmg}!` : `${dmg}`)
-            .setColor(backedHurt ? '#ff6b6b' : crit ? '#ffe066' : '#ffffff')
-            .setAlpha(1)
-            .setVisible(true);
-        const growth = readableGrowth(label.text);
-        const x = f.sprite?.x ?? f.ring.x;
-        const y = (f.sprite?.y ?? f.ring.y) - TILE / 2 - 2;
-        label.text.setPosition(Math.round(x), Math.round(y));
-        const float = { p: 0 };
+        // The dungeon's colours: red when the side you backed is hurt.
+        styleDamageNumber(label.text, dmg, this.backed !== undefined && f.side === this.backed);
+        label.text.setX(Math.round(f.sprite?.x ?? f.ring.x));
         label.tween?.stop();
-        label.tween = this.scene.tweens.add({
-            targets: float,
-            p: 1,
-            duration: 900,
-            ease: 'Cubic.easeOut',
-            onUpdate: () => {
-                label.text.y = Math.round(y - 12 * growth * float.p);
-                label.text.setAlpha(1 - float.p * float.p);
-            },
-            onComplete: () => {
-                label.busy = false;
-                label.text.setVisible(false);
-            },
+        label.tween = floatDamageNumber(this.scene, label.text, this.barTop(f) - 1, 0, () => {
+            label.busy = false;
+            label.text.setVisible(false);
         });
         this.numbersPeak = Math.max(this.numbersPeak, this.pool.filter(l => l.busy).length);
     }
@@ -551,9 +701,56 @@ export class ColosseumPresenter {
         return label;
     }
 
+    // ─── Hop-in marks ──────────────────────────────────────────────────────
+
+    /** The fighter the player controls (a gold ring and a chevron), or none. */
+    setPilot(id: string | null): void {
+        this.pilotId = id;
+        this.barsDirty = true;
+    }
+
+    /** Marks over fighters the player is choosing between; `selected` pulses. */
+    setMarks(marks: readonly FighterMark[], selected: string | null): void {
+        this.marks = [...marks];
+        this.selectedMark = selected;
+        while (this.reticles.length < this.marks.length) {
+            this.reticles.push(this.scene.add.image(0, 0, RETICLE_TEXTURE).setDepth(FIGHTER_DEPTH + 54).setVisible(false));
+        }
+    }
+
+    private drawMarks(delta: number): void {
+        this.markClock = (this.markClock + delta) % 1200;
+        const pulse = this.opts.reducedMotion ? 1 : 0.75 + 0.25 * Math.sin((this.markClock / 1200) * Math.PI * 2);
+        const pilot = this.pilotId ? this.fighters.get(this.pilotId) : undefined;
+        const showPilot = !this.over && !!pilot && pilot.alive && !!pilot.sprite;
+        this.pilotRing.setVisible(showPilot);
+        this.pilotChevron.setVisible(showPilot);
+        if (showPilot) {
+            const x = Math.round(pilot.sprite!.x);
+            this.pilotRing.setPosition(x, Math.round(pilot.sprite!.y + 8)).setAlpha(pulse);
+            this.pilotChevron.setPosition(x, Math.round(this.barTop(pilot) - 2 - (this.opts.reducedMotion ? 0 : Math.round(pulse * 2))));
+        }
+        this.reticles.forEach((reticle, i) => {
+            const mark = this.marks[i];
+            const f = mark ? this.fighters.get(mark.id) : undefined;
+            if (!mark || !f || !f.alive || !f.sprite) {
+                reticle.setVisible(false);
+                return;
+            }
+            const selected = mark.id === this.selectedMark;
+            const tint = selected ? PILOT_GOLD : mark.kind === 'hit' ? 0xffffff : mark.kind === 'pick' ? 0xbfe3ff : 0x9a9a9a;
+            reticle
+                .setVisible(true)
+                .setTint(tint)
+                .setAlpha(selected ? 1 : 0.8)
+                .setScale(selected ? 1.15 + (pulse - 0.75) * 0.4 : 1)
+                .setPosition(Math.round(f.sprite.x), Math.round(f.sprite.y - 4));
+        });
+    }
+
     // ─── Per frame ─────────────────────────────────────────────────────────
 
-    /** Called from the scene's update: frame accounting and the HP bars. */
+    /** Called from the scene's update: frame accounting, the HP bars, the marks. */
     update(time: number, delta: number): void {
         if (this.destroyed) return;
         if (this.fighters.size > 0) {
@@ -565,34 +762,68 @@ export class ColosseumPresenter {
                 this.budget = tierBudget(after, this.bodies);
                 this.barsDirty = true;
             }
+            // A sheet change can raise a head (an Attack pose taller than
+            // Idle): the bar rises with it for that move and comes back to
+            // the Idle sheet's top after, so it never cuts through the
+            // sprite and never floats into the fighter standing above.
+            for (const f of this.fighters.values()) {
+                if (f.alive && f.sprite && this.measureHead(f)) this.barsDirty = true;
+            }
         }
         if (this.barsDirty || this.moving) this.drawBars();
+        if (this.pilotId || this.marks.length > 0) this.drawMarks(delta);
+    }
+
+    /**
+     * Put `headRise` just above the drawn top of the sheet the sprite shows
+     * now (every frame and direction of it, `chatBubbleAnchor`), never below
+     * the Idle sheet's: a flier's whole-run highest pose (its Attack lunge)
+     * sat a tile above its idle head, inside the neighbour's sprite one row
+     * up (owner 2026-10-26). True when it moved.
+     */
+    private measureHead(f: Fighter): boolean {
+        const sprite = f.sprite;
+        if (!sprite?.texture) return false;
+        const anchor = chatBubbleAnchor(sprite);
+        const rise = Math.round(sprite.y - anchor.y) + BAR_GAP;
+        if (String(sprite.texture.key).startsWith('Idle_') && rise > f.restRise) f.restRise = rise;
+        const next = Math.max(rise, f.restRise);
+        if (next === f.headRise) return false;
+        f.headRise = next;
+        return true;
+    }
+
+    /** World y of the top of a fighter's bar. */
+    private barTop(f: Fighter): number {
+        const y = f.sprite?.y ?? f.ring.y - 8;
+        return Math.round(y - f.headRise) - BAR_H;
     }
 
     private drawBars(): void {
         this.barsDirty = false;
         const g = this.bars;
         g.clear();
+        if (this.over) return;
         // Before the first turn every bar is full and says nothing; at the
         // gates they would only crowd the line-up.
         const hideFull = this.budget.hideFullBars || !this.live;
         for (const f of this.fighters.values()) {
             if (!f.alive || !f.sprite?.visible) continue;
-            if (hideFull && f.hp >= f.maxHp) continue;
-            const w = 16;
-            const x = Math.round(f.sprite.x - w / 2);
-            const y = Math.round(f.sprite.y - TILE / 2 - 6);
+            const pilot = f.id === this.pilotId;
+            if (hideFull && f.hp >= f.maxHp && !pilot) continue;
+            const x = Math.round(f.sprite.x - BAR_W / 2);
+            const y = this.barTop(f) + 2;
             const share = Math.max(0, Math.min(1, f.hp / Math.max(1, f.maxHp)));
-            // The frame is the side's colour, so even a yellow (low) bar
-            // still says whose it is.
-            g.fillStyle(SIDE_COLOURS[f.side].ring, 1);
-            g.fillRect(x - 2, y - 2, w + 4, 7);
+            // The frame is the side's colour (gold for the pilot), so even a
+            // yellow (low) bar still says whose it is.
+            g.fillStyle(pilot ? PILOT_GOLD : SIDE_COLOURS[f.side].ring, 1);
+            g.fillRect(x - 2, y - 2, BAR_W + 4, BAR_H);
             g.fillStyle(0x000000, 0.9);
-            g.fillRect(x - 1, y - 1, w + 2, 5);
+            g.fillRect(x - 1, y - 1, BAR_W + 2, BAR_H - 2);
             g.fillStyle(0x2a2a2a, 1);
-            g.fillRect(x, y, w, 3);
+            g.fillRect(x, y, BAR_W, BAR_H - 4);
             g.fillStyle(share > 0.25 ? SIDE_COLOURS[f.side].bar : 0xffd04a, 1);
-            g.fillRect(x, y, Math.max(1, Math.round(w * share)), 3);
+            g.fillRect(x, y, Math.max(1, Math.round(BAR_W * share)), BAR_H - 4);
         }
     }
 
@@ -603,10 +834,12 @@ export class ColosseumPresenter {
             if (!f.alive) continue;
             const x = f.sprite?.x ?? f.ring.x;
             const y = f.sprite?.y ?? f.ring.y - 8;
-            if (!box) box = { x0: x, y0: y, x1: x, y1: y };
+            // The head and its bar count: a tall fighter's bar stays in frame.
+            const top = this.barTop(f);
+            if (!box) box = { x0: x, y0: top, x1: x, y1: y };
             else {
                 box.x0 = Math.min(box.x0, x);
-                box.y0 = Math.min(box.y0, y);
+                box.y0 = Math.min(box.y0, top);
                 box.x1 = Math.max(box.x1, x);
                 box.y1 = Math.max(box.y1, y);
             }
@@ -630,6 +863,12 @@ export class ColosseumPresenter {
             }
         }
         return out;
+    }
+
+    /** One fighter as the screen shows it (the hop-in's claim and target lists). */
+    fighterView(id: string): { id: string; side: ColosseumSide; species: string; hp: number; maxHp: number; alive: boolean } | null {
+        const f = this.fighters.get(id);
+        return f ? { id: f.id, side: f.side, species: f.species, hp: f.hp, maxHp: f.maxHp, alive: f.alive } : null;
     }
 
     /**
@@ -689,6 +928,12 @@ export class ColosseumPresenter {
         this.fighters.clear();
         this.bars.clear();
         this.stopRequested = false;
+        this.pilotId = null;
+        this.marks = [];
+        this.selectedMark = null;
+        for (const r of this.reticles) r.setVisible(false);
+        this.pilotRing.setVisible(false);
+        this.pilotChevron.setVisible(false);
     }
 
     destroy(): void {
@@ -700,6 +945,10 @@ export class ColosseumPresenter {
             l.text.destroy();
         }
         this.pool.length = 0;
+        for (const r of this.reticles) r.destroy();
+        this.reticles.length = 0;
+        this.pilotRing.destroy();
+        this.pilotChevron.destroy();
     }
 }
 
