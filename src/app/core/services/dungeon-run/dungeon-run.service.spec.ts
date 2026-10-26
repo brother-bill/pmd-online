@@ -33,15 +33,18 @@ describe('DungeonRunService', () => {
         service.startRun(getDungeonByIndex(1)!); // Tiny Woods, DL 3
         expect(service.dl()).toBe(3);
         // Regen rebalance 2026-07-15: floors span DL..DL+4 (was DL−2..DL+2)
+        // Tiny Woods is three regular floors (PMD's 3F, 2026-10-26), and the
+        // ramp is proportional, so floor 3 is the top of the band.
         expect(service.enemyLevelFor(1)).toBe(3);
-        expect(service.enemyLevelFor(5)).toBe(7);
+        expect(service.enemyLevelFor(2)).toBe(5);
+        expect(service.enemyLevelFor(3)).toBe(7);
         expect(service.bossLevel()).toBe(8);
     });
 
-    it('routes floor 5 stairs to the boss floor', () => {
-        service.startRun(getDungeonByIndex(1)!);
-        expect(service.stairsLeadToBoss(4)).toBe(false);
-        expect(service.stairsLeadToBoss(5)).toBe(true);
+    it("routes the last regular floor's stairs to the boss floor", () => {
+        service.startRun(getDungeonByIndex(1)!); // Tiny Woods: B1F–B3F, boss on B4F
+        expect(service.stairsLeadToBoss(2)).toBe(false);
+        expect(service.stairsLeadToBoss(3)).toBe(true);
         expect(service.onBossFloor()).toBe(false);
         service.enterBossFloor();
         expect(service.onBossFloor()).toBe(true);

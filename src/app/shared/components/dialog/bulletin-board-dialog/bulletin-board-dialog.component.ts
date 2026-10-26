@@ -16,7 +16,7 @@ import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
-import { getDungeonById } from '../../../config/dungeon-registry';
+import { getDungeonById, missionFloorFor } from '../../../config/dungeon-registry';
 import { getItemDef } from '../../../config/item-registry';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../core/services/database/database.service';
@@ -631,7 +631,7 @@ export class BulletinBoardDialogComponent {
                         id: mission.id,
                         title,
                         detail:
-                            `${this.dungeonName(mission.dungeonId)} · B${mission.targetFloor}F · ` +
+                            `${this.dungeonName(mission.dungeonId)} · ${this.jobFloor(mission)} · ` +
                             `${'★'.repeat(mission.difficulty)} · ${mission.reward.money}P + ` +
                             `${mission.reward.rp} RP`,
                         bonus: this.bonusLabel(mission.reward.item),
@@ -652,7 +652,7 @@ export class BulletinBoardDialogComponent {
                     title: `📜 ${quest.title}`,
                     detail:
                         `${this.dungeonName(quest.mission.dungeonId)} · ` +
-                        `B${quest.mission.targetFloor}F · ${quest.reward.money}P + ` +
+                        `${this.jobFloor(quest.mission)} · ${quest.reward.money}P + ` +
                         `${quest.reward.rp} RP`,
                     bonus: this.bonusLabel(quest.reward.item),
                     action: 'Accept',
@@ -670,7 +670,7 @@ export class BulletinBoardDialogComponent {
                         id: doc.id,
                         title,
                         detail:
-                            `${this.dungeonName(mission.dungeonId)} · B${mission.targetFloor}F · ` +
+                            `${this.dungeonName(mission.dungeonId)} · ${this.jobFloor(mission)} · ` +
                             `${mission.reward.money}P + ${mission.reward.rp} RP` +
                             this.claimDetail(this.mineJobs().find(job => job.id === rescueJobIdFrom(doc.id))),
                         bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem),
@@ -1378,6 +1378,12 @@ export class BulletinBoardDialogComponent {
 
     protected dungeonName(id: string): string {
         return getDungeonById(id)?.displayName ?? id;
+    }
+
+    /** "B3F": the floor the job is staged on in that dungeon (`missionFloorFor`). */
+    private jobFloor(mission: Pick<Mission, 'dungeonId' | 'targetFloor'>): string {
+        const def = getDungeonById(mission.dungeonId);
+        return `B${def ? missionFloorFor(mission.targetFloor, def.floors) : mission.targetFloor}F`;
     }
 
     /** The item's registry name — a notice that says "heal_seed" names nothing you own. */

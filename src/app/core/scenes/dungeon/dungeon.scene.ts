@@ -190,7 +190,7 @@ import {
 import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { darknessForFloor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
+import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { UnstuckService } from '../../services/dungeon-action/unstuck.service';
 import { MpEventLogService } from '../../services/party/mp-event-log.service';
@@ -10266,8 +10266,18 @@ export class DungeonScene extends BaseScene {
         return ownsRunMission(this.activeMissions, missionId);
     }
 
+    /**
+     * The floor this job's objective is staged on: its `targetFloor`, pulled
+     * back to the job dungeon's last regular floor when the dungeon is
+     * shorter than that (`missionFloorFor`).
+     */
+    private missionFloor(m: Mission): number {
+        const def = getDungeonById(m.dungeonId);
+        return def ? missionFloorFor(m.targetFloor, def.floors) : m.targetFloor;
+    }
+
     private missionObjectiveLabel(m: Mission): string {
-        const floor = `B${m.targetFloor}F`;
+        const floor = `B${this.missionFloor(m)}F`;
         const itemName = (key?: string) =>
             (key && ITEM_CONFIGS[key]?.name) || key || 'the item';
         switch (m.type) {
@@ -10309,7 +10319,7 @@ export class DungeonScene extends BaseScene {
 
         for (const entry of this.activeMissions) {
             const { mission } = entry;
-            if (mission.targetFloor !== floor) continue;
+            if (this.missionFloor(mission) !== floor) continue;
             if (mission.type === 'escort') continue; // handled above
 
             if (mission.type === 'defeat-outlaw' && mission.target) {
@@ -10477,7 +10487,7 @@ export class DungeonScene extends BaseScene {
             }
 
             // Reached the destination floor alive → mission complete
-            if (floor >= mission.targetFloor) {
+            if (floor >= this.missionFloor(mission)) {
                 if (floor > 1 && carried) {
                     if (multiplayer) {
                         this.pendingEscortCompletions.push(mission.id);
@@ -10551,7 +10561,7 @@ export class DungeonScene extends BaseScene {
             if (floor === 1 && !carried) {
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-start', {
                     name: mission.client,
-                    floor: mission.targetFloor,
+                    floor: this.missionFloor(mission),
                 });
             }
         }

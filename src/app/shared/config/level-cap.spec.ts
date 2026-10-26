@@ -4,7 +4,7 @@ import { MAX_LEVEL } from '../types/pokemon';
 import { BALANCE } from './balance.config';
 import {
     DUNGEON_REGISTRY,
-    MIN_DUNGEON_FLOORS,
+    DEFAULT_RAMP_FLOORS,
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
@@ -37,7 +37,7 @@ const legacyLevelForXp = (xp: number): number => {
 const legacyDungeonLevel = (index: number): number =>
     Math.min(100, 3 + Math.round((index - 1) * BALANCE.dungeonLevelSlope));
 
-const legacyEnemyLevelForFloor = (dl: number, floor: number, floors: number = MIN_DUNGEON_FLOORS): number => {
+const legacyEnemyLevelForFloor = (dl: number, floor: number, floors: number = DEFAULT_RAMP_FLOORS): number => {
     const lastFloor = Math.max(1, floors);
     const progress = lastFloor > 1 ? (Math.max(1, floor) - 1) / (lastFloor - 1) : 0;
     return Math.max(1, Math.min(100, dl + Math.floor(progress * BALANCE.dungeonFloorLevelSpan)));
@@ -134,7 +134,7 @@ describe('level ramps before/after', () => {
     });
 
     it('the default floor count is unchanged', () => {
-        const inputs = range(0, MIN_DUNGEON_FLOORS + 1).map(f => [30, f] as [number, number]);
+        const inputs = range(0, DEFAULT_RAMP_FLOORS + 1).map(f => [30, f] as [number, number]);
         expect(mismatches(inputs, (dl, f) => enemyLevelForFloor(dl, f), (dl, f) => legacyEnemyLevelForFloor(dl, f))).toEqual(
             [],
         );

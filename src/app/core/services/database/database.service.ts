@@ -15,6 +15,7 @@ import type {
     SignedAttestation,
 } from '../../../shared/lib/registry/registry-types';
 import { LoggerService } from '../logger/logger.service';
+import { getDungeonById, parkedFloorFor } from '../../../shared/config/dungeon-registry';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import {
     openLockName,
@@ -423,6 +424,27 @@ export interface PmdPitPartyMember {
     xp: number;
     moves: string[];
     heldItem?: string | null;
+}
+
+/**
+ * A parked run as it reads against TODAY's dungeon lengths (2026-10-26
+ * floor rebalance). Floor counts are authored now and most got shorter, so a
+ * run parked deeper than its dungeon's boss floor has walked every floor the
+ * dungeon still has: it reads as standing at the boss floor (`parkedFloorFor`),
+ * and `launchFrozenRun` resumes it on the last regular floor, one staircase
+ * from the boss. The board, the SOS code and the resume all read this one
+ * value, so none of them can name a floor that no longer exists.
+ *
+ * Read-side, not a schema migration: `floorNumber` keeps its type and range,
+ * the clamp is idempotent, and the stored row is rewritten by the next
+ * quicksave anyway. The Pit, a raid and any id outside the registry keep
+ * their own floor rules and pass through untouched.
+ */
+export function withParkedFloorInRange(state: PmdRunState): PmdRunState {
+    const def = getDungeonById(state.dungeonId);
+    if (!def) return state;
+    const floorNumber = parkedFloorFor(state.floorNumber, def.floors);
+    return floorNumber === state.floorNumber ? state : { ...state, floorNumber };
 }
 
 /**
@@ -1129,7 +1151,7 @@ export class DatabaseService {
         await this.ready;
         const docs = await this.database!.pmdRunState.find().exec();
         return docs
-            .map(d => d.toJSON() as PmdRunState)
+            .map(d => withParkedFloorInRange(d.toJSON() as PmdRunState))
             .filter(row => !row.tutorialSkipSettlement && row.dungeonId !== TUTORIAL_SKIP_ACTIVITY)
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     }

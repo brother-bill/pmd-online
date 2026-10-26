@@ -720,7 +720,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -729,7 +729,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -738,7 +738,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 1,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -747,7 +747,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -756,7 +756,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -765,7 +765,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -774,7 +774,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -783,7 +783,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -792,7 +792,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -801,7 +801,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -810,7 +810,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -819,7 +819,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -828,7 +828,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -837,7 +837,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                3
             ]
         },
         {
@@ -846,268 +846,268 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
+                3
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 17,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 27,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 9,
+            "level": 44,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 17,
+            "level": 45,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                3,
+                4
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 2,
+            "level": 27,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 10,
+            "level": 44,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 18,
+            "level": 45,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Carvanha",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 2,
+            "level": 16,
+            "floors": [
+                4,
+                5
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 2,
+            "level": 12,
+            "floors": [
+                4,
                 5
             ]
         },
         {
             "species": "Tentacruel",
-            "weight": 9,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Slowbro",
-            "weight": 9,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Horsea",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Seadra",
-            "weight": 9,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Starmie",
-            "weight": 17,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Slowking",
-            "weight": 9,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Qwilfish",
-            "weight": 9,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Remoraid",
-            "weight": 2,
-            "level": 27,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Octillery",
-            "weight": 9,
-            "level": 44,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Kingdra",
-            "weight": 17,
-            "level": 45,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Carvanha",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Wailmer",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Clamperl",
-            "weight": 2,
-            "level": 16,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Finneon",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                6,
-                6
-            ]
-        },
-        {
-            "species": "Tentacruel",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Slowbro",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Horsea",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Seadra",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Starmie",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Slowking",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Qwilfish",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Remoraid",
-            "weight": 2,
-            "level": 27,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Octillery",
-            "weight": 10,
-            "level": 44,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Kingdra",
-            "weight": 18,
-            "level": 45,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Carvanha",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Wailmer",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Clamperl",
-            "weight": 2,
-            "level": 16,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Finneon",
-            "weight": 2,
-            "level": 12,
-            "floors": [
-                7,
-                9
-            ]
-        },
-        {
-            "species": "Tentacruel",
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1115,8 +1115,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1124,8 +1124,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1133,8 +1133,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1142,8 +1142,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1151,8 +1151,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1160,8 +1160,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1169,8 +1169,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1178,8 +1178,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 28,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1187,8 +1187,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1196,8 +1196,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 46,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1205,8 +1205,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1214,8 +1214,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1223,8 +1223,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 17,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1232,8 +1232,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                12
+                5,
+                7
             ]
         },
         {
@@ -1241,8 +1241,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1250,8 +1250,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1259,8 +1259,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1268,8 +1268,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1277,8 +1277,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1286,8 +1286,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1295,8 +1295,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1304,8 +1304,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1313,8 +1313,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 28,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1322,8 +1322,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 45,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1331,8 +1331,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1340,8 +1340,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1349,8 +1349,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1358,8 +1358,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 17,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1367,8 +1367,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                13,
-                14
+                7,
+                8
             ]
         },
         {
@@ -1376,8 +1376,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1385,8 +1385,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1394,8 +1394,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1403,8 +1403,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1412,8 +1412,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1421,8 +1421,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 45,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1430,8 +1430,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1439,8 +1439,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1448,8 +1448,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 29,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1457,8 +1457,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 46,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1466,8 +1466,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1475,8 +1475,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1484,8 +1484,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 18,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1493,8 +1493,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                8,
+                8
             ]
         },
         {
@@ -1502,8 +1502,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1511,8 +1511,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1520,8 +1520,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1529,8 +1529,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1538,8 +1538,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1547,8 +1547,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1556,8 +1556,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1565,8 +1565,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 29,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1574,8 +1574,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1583,8 +1583,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1592,8 +1592,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 46,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1601,8 +1601,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 18,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1610,8 +1610,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                16,
-                16
+                8,
+                9
             ]
         },
         {
@@ -1619,8 +1619,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1628,8 +1628,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1637,8 +1637,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1646,8 +1646,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1655,8 +1655,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1664,8 +1664,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1673,8 +1673,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1682,8 +1682,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 29,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1691,8 +1691,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 46,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1700,8 +1700,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1709,8 +1709,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1718,8 +1718,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                17,
-                17
+                9,
+                9
             ]
         },
         {
@@ -1727,8 +1727,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1736,8 +1736,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1745,8 +1745,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1754,8 +1754,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1763,8 +1763,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1772,8 +1772,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1781,8 +1781,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1790,8 +1790,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 29,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1799,8 +1799,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 46,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1808,8 +1808,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1817,8 +1817,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 45,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1826,8 +1826,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1835,8 +1835,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                18,
-                18
+                9,
+                10
             ]
         },
         {
@@ -1844,8 +1844,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1853,8 +1853,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1862,8 +1862,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1871,8 +1871,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1880,8 +1880,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1889,8 +1889,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1898,8 +1898,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1907,8 +1907,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 29,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1916,8 +1916,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 46,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1925,8 +1925,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1934,8 +1934,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -1943,8 +1943,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                19,
-                19
+                10,
+                10
             ]
         },
         {
@@ -2747,7 +2747,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2756,7 +2756,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2765,7 +2765,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2774,7 +2774,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2783,7 +2783,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2792,7 +2792,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2801,7 +2801,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -2810,7 +2810,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 6,
-                6
+                8
             ]
         },
         {
@@ -2819,7 +2819,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 6,
-                6
+                8
             ]
         },
         {
@@ -2828,7 +2828,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 6,
-                6
+                8
             ]
         },
         {
@@ -2837,7 +2837,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 6,
-                6
+                8
             ]
         },
         {
@@ -2846,7 +2846,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 6,
-                6
+                8
             ]
         },
         {
@@ -2855,7 +2855,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 6,
-                6
+                8
             ]
         },
         {
@@ -2863,8 +2863,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 15,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2872,8 +2872,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 14,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2881,8 +2881,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 14,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2890,8 +2890,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 14,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2899,8 +2899,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 15,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2908,8 +2908,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 15,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2917,8 +2917,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 15,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2926,8 +2926,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                7,
-                9
+                8,
+                11
             ]
         },
         {
@@ -2935,8 +2935,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 16,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2944,8 +2944,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 15,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2953,8 +2953,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 15,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2962,8 +2962,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 15,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2971,8 +2971,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 16,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2980,8 +2980,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 16,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2989,8 +2989,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 16,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -2998,8 +2998,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 16,
             "floors": [
-                10,
-                11
+                11,
+                13
             ]
         },
         {
@@ -3026,7 +3026,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 23,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -3035,7 +3035,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 23,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -3044,7 +3044,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 23,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -3053,7 +3053,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -3062,7 +3062,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -3071,7 +3071,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 6,
-                7
+                8
             ]
         },
         {
@@ -3080,7 +3080,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 6,
-                7
+                8
             ]
         },
         {
@@ -3089,7 +3089,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 6,
-                7
+                8
             ]
         },
         {
@@ -3098,7 +3098,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 6,
-                7
+                8
             ]
         },
         {
@@ -3107,7 +3107,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 6,
-                7
+                8
             ]
         },
         {
@@ -3116,7 +3116,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 8,
-                8
+                9
             ]
         },
         {
@@ -3125,7 +3125,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 8,
-                8
+                9
             ]
         },
         {
@@ -3134,7 +3134,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 8,
-                8
+                9
             ]
         },
         {
@@ -3143,7 +3143,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 8,
-                8
+                9
             ]
         },
         {
@@ -3152,7 +3152,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 8,
-                8
+                9
             ]
         },
         {
@@ -3161,7 +3161,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 9,
-                9
+                10
             ]
         },
         {
@@ -3170,7 +3170,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 9,
-                9
+                10
             ]
         },
         {
@@ -3179,7 +3179,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 9,
-                9
+                10
             ]
         },
         {
@@ -3188,7 +3188,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 9,
-                9
+                10
             ]
         },
         {
@@ -3197,42 +3197,6 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 9,
-                9
-            ]
-        },
-        {
-            "species": "Sandslash",
-            "weight": 32,
-            "level": 25,
-            "floors": [
-                10,
-                10
-            ]
-        },
-        {
-            "species": "Pupitar",
-            "weight": 17,
-            "level": 25,
-            "floors": [
-                10,
-                10
-            ]
-        },
-        {
-            "species": "Mawile",
-            "weight": 26,
-            "level": 25,
-            "floors": [
-                10,
-                10
-            ]
-        },
-        {
-            "species": "Skorupi",
-            "weight": 26,
-            "level": 26,
-            "floors": [
-                10,
                 10
             ]
         },
@@ -3242,16 +3206,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
-            "species": "Tyranitar",
+            "species": "Pupitar",
             "weight": 17,
-            "level": 28,
+            "level": 25,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3260,7 +3224,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3269,7 +3233,43 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 10,
-                10
+                11
+            ]
+        },
+        {
+            "species": "Sandslash",
+            "weight": 32,
+            "level": 25,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Tyranitar",
+            "weight": 17,
+            "level": 28,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Mawile",
+            "weight": 26,
+            "level": 25,
+            "floors": [
+                10,
+                11
+            ]
+        },
+        {
+            "species": "Skorupi",
+            "weight": 26,
+            "level": 26,
+            "floors": [
+                10,
+                11
             ]
         },
         {
@@ -3278,7 +3278,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3287,7 +3287,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3296,7 +3296,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 25,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3305,7 +3305,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3314,7 +3314,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3323,7 +3323,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3332,7 +3332,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 29,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3341,7 +3341,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3350,7 +3350,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3359,7 +3359,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3368,7 +3368,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3377,7 +3377,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3386,7 +3386,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 29,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3395,7 +3395,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3404,7 +3404,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3413,7 +3413,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3422,7 +3422,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3431,7 +3431,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3440,7 +3440,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3449,7 +3449,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 52,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3458,7 +3458,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 52,
             "floors": [
                 10,
-                10
+                11
             ]
         },
         {
@@ -3701,7 +3701,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -3710,7 +3710,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -3719,7 +3719,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -3728,7 +3728,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -3736,8 +3736,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 41,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -3745,8 +3745,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 40,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -3754,8 +3754,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 40,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -3763,8 +3763,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 33,
             "level": 39,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -3772,8 +3772,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 42,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3781,8 +3781,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 41,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3790,8 +3790,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 41,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3799,8 +3799,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 33,
             "level": 40,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3808,8 +3808,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 42,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3817,8 +3817,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3826,8 +3826,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 44,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3835,8 +3835,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 43,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3844,8 +3844,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 43,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3853,8 +3853,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3862,8 +3862,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3871,8 +3871,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 44,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3880,8 +3880,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 43,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3889,8 +3889,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3898,8 +3898,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3907,8 +3907,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3916,8 +3916,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3925,8 +3925,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3934,8 +3934,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3943,8 +3943,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 44,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3952,8 +3952,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 44,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3961,8 +3961,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 47,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3970,8 +3970,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 47,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3979,8 +3979,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3988,8 +3988,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -3997,8 +3997,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4006,8 +4006,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4015,8 +4015,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4024,8 +4024,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 44,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4033,8 +4033,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4042,8 +4042,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4051,8 +4051,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4060,8 +4060,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4069,8 +4069,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 46,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4078,8 +4078,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 45,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4087,8 +4087,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 49,
             "floors": [
-                10,
-                13
+                16,
+                23
             ]
         },
         {
@@ -4097,7 +4097,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4106,7 +4106,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4115,7 +4115,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4124,7 +4124,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4133,7 +4133,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4142,7 +4142,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4151,7 +4151,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4160,7 +4160,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4169,7 +4169,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 1,
-                6
+                11
             ]
         },
         {
@@ -4177,8 +4177,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 37,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4186,8 +4186,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 33,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4195,8 +4195,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 38,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4204,8 +4204,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 33,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4213,8 +4213,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 35,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4222,8 +4222,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 31,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4231,8 +4231,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 33,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4240,8 +4240,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4249,8 +4249,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4258,8 +4258,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 37,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4267,8 +4267,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 38,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4276,8 +4276,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 41,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4285,8 +4285,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 33,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4294,8 +4294,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4303,8 +4303,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 31,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4312,8 +4312,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 33,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4321,8 +4321,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4330,8 +4330,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4339,8 +4339,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 38,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4348,8 +4348,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4357,8 +4357,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 42,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4366,8 +4366,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4375,8 +4375,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4384,8 +4384,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 32,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4393,8 +4393,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4402,8 +4402,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 35,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4411,8 +4411,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4420,8 +4420,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 38,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4429,8 +4429,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4438,8 +4438,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 42,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4447,8 +4447,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4456,8 +4456,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4465,8 +4465,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 32,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4474,8 +4474,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 41,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4483,8 +4483,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4492,8 +4492,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 35,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4501,8 +4501,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4510,8 +4510,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4519,8 +4519,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 42,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4528,8 +4528,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4537,8 +4537,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4546,8 +4546,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 32,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4555,8 +4555,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 41,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4564,8 +4564,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4573,8 +4573,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 35,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4582,8 +4582,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4591,8 +4591,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 39,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4600,8 +4600,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 42,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4609,8 +4609,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4618,8 +4618,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4627,8 +4627,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 32,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4636,8 +4636,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4645,8 +4645,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 41,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4654,8 +4654,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 34,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4663,8 +4663,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 35,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4672,8 +4672,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 40,
             "floors": [
-                7,
-                10
+                11,
+                18
             ]
         },
         {
@@ -4700,7 +4700,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 49,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4709,7 +4709,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 49,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4718,7 +4718,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4727,7 +4727,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4736,7 +4736,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4745,7 +4745,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 49,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4754,7 +4754,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 49,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4763,7 +4763,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4772,7 +4772,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4781,7 +4781,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4790,7 +4790,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -4798,8 +4798,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4807,8 +4807,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4816,8 +4816,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4825,8 +4825,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4834,8 +4834,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4843,8 +4843,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 10,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4852,8 +4852,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4861,8 +4861,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4870,8 +4870,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4879,8 +4879,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4888,8 +4888,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4897,8 +4897,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                4,
-                4
+                5,
+                7
             ]
         },
         {
@@ -4906,8 +4906,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 49,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4915,8 +4915,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4924,8 +4924,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4933,8 +4933,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4942,8 +4942,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4951,8 +4951,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 10,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4960,8 +4960,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4969,8 +4969,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4978,8 +4978,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4987,8 +4987,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -4996,8 +4996,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -5005,8 +5005,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -5014,8 +5014,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 48,
             "floors": [
-                5,
-                5
+                7,
+                8
             ]
         },
         {
@@ -5023,8 +5023,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 50,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5032,8 +5032,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 50,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5041,8 +5041,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5050,8 +5050,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5059,8 +5059,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5068,8 +5068,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5077,8 +5077,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5086,8 +5086,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5095,8 +5095,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 50,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5104,8 +5104,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 50,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5113,8 +5113,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5122,8 +5122,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5131,8 +5131,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5140,8 +5140,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                6,
-                6
+                8,
+                10
             ]
         },
         {
@@ -5149,8 +5149,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 50,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5158,8 +5158,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 50,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5167,8 +5167,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5176,8 +5176,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5185,8 +5185,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5194,8 +5194,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5203,8 +5203,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5212,8 +5212,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5221,8 +5221,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 50,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5230,8 +5230,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5239,8 +5239,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5248,8 +5248,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5257,8 +5257,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5266,8 +5266,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                7,
-                7
+                10,
+                11
             ]
         },
         {
@@ -5275,8 +5275,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5284,8 +5284,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5293,8 +5293,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5302,8 +5302,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5311,8 +5311,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5320,8 +5320,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 11,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5329,8 +5329,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5338,8 +5338,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5347,8 +5347,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5356,8 +5356,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5365,8 +5365,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5374,8 +5374,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5383,8 +5383,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 49,
             "floors": [
-                8,
-                9
+                11,
+                14
             ]
         },
         {
@@ -5392,8 +5392,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 51,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5401,8 +5401,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 50,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5410,8 +5410,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 50,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5419,8 +5419,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 12,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5428,8 +5428,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5437,8 +5437,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5446,8 +5446,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 8,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5455,8 +5455,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5464,8 +5464,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 50,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5473,8 +5473,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                10,
-                10
+                14,
+                16
             ]
         },
         {
@@ -5482,8 +5482,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 51,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5491,8 +5491,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5500,8 +5500,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5509,8 +5509,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5518,8 +5518,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5527,8 +5527,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5536,8 +5536,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5545,8 +5545,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 8,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5554,8 +5554,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5563,8 +5563,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5572,8 +5572,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                11,
-                11
+                16,
+                17
             ]
         },
         {
@@ -5581,8 +5581,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 51,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5590,8 +5590,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5599,8 +5599,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5608,8 +5608,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5617,8 +5617,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5626,8 +5626,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5635,8 +5635,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5644,8 +5644,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5653,8 +5653,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 8,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5662,8 +5662,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5671,8 +5671,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5680,8 +5680,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                12,
-                12
+                17,
+                19
             ]
         },
         {
@@ -5689,8 +5689,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 51,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5698,8 +5698,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5707,8 +5707,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5716,8 +5716,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5725,8 +5725,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5734,8 +5734,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5743,8 +5743,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5752,8 +5752,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5761,8 +5761,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5770,8 +5770,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5779,8 +5779,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                13,
-                13
+                19,
+                20
             ]
         },
         {
@@ -5788,8 +5788,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 51,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5797,8 +5797,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5806,8 +5806,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5815,8 +5815,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5824,8 +5824,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5833,8 +5833,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5842,8 +5842,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5851,8 +5851,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5860,8 +5860,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5869,8 +5869,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5878,8 +5878,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5887,8 +5887,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 49,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5896,8 +5896,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 53,
             "floors": [
-                14,
-                14
+                20,
+                22
             ]
         },
         {
@@ -5905,8 +5905,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5914,8 +5914,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5923,8 +5923,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 15,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5932,8 +5932,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5941,8 +5941,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5950,8 +5950,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5959,8 +5959,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5968,8 +5968,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5977,8 +5977,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5986,8 +5986,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -5995,8 +5995,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6004,8 +6004,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6013,8 +6013,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6022,8 +6022,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 50,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6031,8 +6031,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6040,8 +6040,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6049,8 +6049,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 15,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6058,8 +6058,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6067,8 +6067,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6076,8 +6076,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6085,8 +6085,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6094,8 +6094,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6103,8 +6103,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6112,8 +6112,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6121,8 +6121,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6130,8 +6130,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6139,8 +6139,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6148,8 +6148,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 50,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6157,8 +6157,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6166,8 +6166,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6175,8 +6175,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 15,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6184,8 +6184,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6193,8 +6193,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6202,8 +6202,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6211,8 +6211,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6220,8 +6220,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6229,8 +6229,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6238,8 +6238,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6247,8 +6247,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6256,8 +6256,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6265,8 +6265,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 51,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6274,8 +6274,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 50,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6283,8 +6283,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6292,8 +6292,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6301,8 +6301,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6310,8 +6310,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6319,8 +6319,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6328,8 +6328,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6337,8 +6337,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6346,8 +6346,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6355,8 +6355,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6364,8 +6364,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6373,8 +6373,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6382,8 +6382,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6391,8 +6391,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6400,8 +6400,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6409,8 +6409,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6418,8 +6418,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6427,8 +6427,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6436,8 +6436,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6445,8 +6445,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6454,8 +6454,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6463,8 +6463,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6472,8 +6472,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6481,8 +6481,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6490,8 +6490,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6499,8 +6499,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6508,8 +6508,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6517,8 +6517,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6526,8 +6526,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6535,8 +6535,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6544,8 +6544,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 14,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6553,8 +6553,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6562,8 +6562,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6571,8 +6571,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6580,8 +6580,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6589,8 +6589,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6598,8 +6598,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 54,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6607,8 +6607,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 54,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6616,8 +6616,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6625,8 +6625,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 15,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6634,8 +6634,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6643,8 +6643,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6652,8 +6652,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6661,8 +6661,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 53,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -6743,7 +6743,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6752,7 +6752,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6761,7 +6761,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6770,7 +6770,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6779,7 +6779,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 45,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6788,7 +6788,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6797,7 +6797,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6806,7 +6806,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6815,7 +6815,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                4
             ]
         },
         {
@@ -6823,8 +6823,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6832,8 +6832,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 43,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6841,8 +6841,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 14,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6850,8 +6850,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 31,
             "level": 43,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6859,8 +6859,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 46,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6868,8 +6868,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 23,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6877,8 +6877,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 16,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6886,8 +6886,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 17,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6895,8 +6895,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 43,
             "floors": [
-                6,
-                7
+                4,
+                6
             ]
         },
         {
@@ -6904,8 +6904,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 43,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6913,8 +6913,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 43,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6922,8 +6922,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6931,8 +6931,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 43,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6940,8 +6940,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6949,8 +6949,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 23,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6958,8 +6958,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6967,8 +6967,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6976,8 +6976,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 43,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6985,8 +6985,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                8,
-                9
+                6,
+                7
             ]
         },
         {
@@ -6994,8 +6994,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 44,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7003,8 +7003,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 44,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7012,8 +7012,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 15,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7021,8 +7021,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 44,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7030,8 +7030,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7039,8 +7039,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 24,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7048,8 +7048,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7057,8 +7057,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7066,8 +7066,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 44,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7075,8 +7075,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                10,
-                10
+                7,
+                8
             ]
         },
         {
@@ -7084,8 +7084,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7093,8 +7093,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7102,8 +7102,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 15,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7111,8 +7111,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 44,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7120,8 +7120,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7129,8 +7129,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 24,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7138,8 +7138,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7147,8 +7147,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7156,8 +7156,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 44,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7165,8 +7165,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 48,
             "floors": [
-                11,
-                11
+                8,
+                9
             ]
         },
         {
@@ -7174,8 +7174,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7183,8 +7183,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 44,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7192,8 +7192,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 15,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7201,8 +7201,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 44,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7210,8 +7210,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7219,8 +7219,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 24,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7228,8 +7228,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7237,8 +7237,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7246,8 +7246,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 44,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7255,8 +7255,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                12,
-                14
+                9,
+                11
             ]
         },
         {
@@ -7264,8 +7264,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7273,8 +7273,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7282,8 +7282,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7291,8 +7291,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7300,8 +7300,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7309,8 +7309,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 25,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7318,8 +7318,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7327,8 +7327,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 19,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7336,8 +7336,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 45,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7345,8 +7345,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                15,
-                15
+                11,
+                12
             ]
         },
         {
@@ -7354,8 +7354,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7363,8 +7363,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7372,8 +7372,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 45,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7381,8 +7381,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7390,8 +7390,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7399,8 +7399,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 25,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7408,8 +7408,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7417,8 +7417,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7426,8 +7426,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7435,8 +7435,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                16,
-                19
+                12,
+                15
             ]
         },
         {
@@ -7444,8 +7444,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7453,8 +7453,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7462,8 +7462,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 46,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7471,8 +7471,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7480,8 +7480,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7489,8 +7489,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 26,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7498,8 +7498,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7507,8 +7507,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7516,8 +7516,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                20,
-                20
+                15,
+                16
             ]
         },
         {
@@ -7525,8 +7525,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7534,8 +7534,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7543,8 +7543,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 46,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7552,8 +7552,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7561,8 +7561,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7570,8 +7570,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 26,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7579,8 +7579,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7588,8 +7588,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7597,8 +7597,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                21,
-                24
+                16,
+                19
             ]
         },
         {
@@ -7606,8 +7606,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7615,8 +7615,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7624,8 +7624,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 47,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7633,8 +7633,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7642,8 +7642,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 50,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7651,8 +7651,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 27,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7660,8 +7660,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 50,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7669,8 +7669,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7678,8 +7678,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                25,
-                29
+                19,
+                22
             ]
         },
         {
@@ -7804,8 +7804,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7813,8 +7813,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 44,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7822,8 +7822,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 43,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7831,8 +7831,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 14,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7840,8 +7840,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 43,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7849,8 +7849,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 43,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7858,8 +7858,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 46,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7867,8 +7867,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 23,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7876,8 +7876,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 16,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7885,8 +7885,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 17,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7894,8 +7894,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 43,
             "floors": [
-                6,
-                7
+                5,
+                6
             ]
         },
         {
@@ -7903,8 +7903,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 43,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7912,8 +7912,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7921,8 +7921,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 43,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7930,8 +7930,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7939,8 +7939,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 43,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7948,8 +7948,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 43,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7957,8 +7957,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7966,8 +7966,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 23,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7975,8 +7975,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7984,8 +7984,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -7993,8 +7993,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 43,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -8002,8 +8002,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                8,
-                8
+                6,
+                7
             ]
         },
         {
@@ -8011,8 +8011,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 43,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8020,8 +8020,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8029,8 +8029,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 43,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8038,8 +8038,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8047,8 +8047,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 43,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8056,8 +8056,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 43,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8065,8 +8065,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 46,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8074,8 +8074,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 23,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8083,8 +8083,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8092,8 +8092,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 43,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8101,8 +8101,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 43,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8110,8 +8110,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 47,
             "floors": [
-                9,
-                9
+                7,
+                8
             ]
         },
         {
@@ -8119,8 +8119,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 44,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8128,8 +8128,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8137,8 +8137,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8146,8 +8146,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 15,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8155,8 +8155,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8164,8 +8164,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8173,8 +8173,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8182,8 +8182,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 24,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8191,8 +8191,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8200,8 +8200,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8209,8 +8209,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8218,8 +8218,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 48,
             "floors": [
-                10,
-                10
+                8,
+                9
             ]
         },
         {
@@ -8227,8 +8227,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8236,8 +8236,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8245,8 +8245,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 15,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8254,8 +8254,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8263,8 +8263,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8272,8 +8272,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 47,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8281,8 +8281,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 24,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8290,8 +8290,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8299,8 +8299,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8308,8 +8308,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 44,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8317,8 +8317,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 48,
             "floors": [
-                11,
-                14
+                9,
+                12
             ]
         },
         {
@@ -8326,8 +8326,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8335,8 +8335,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8344,8 +8344,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 16,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8353,8 +8353,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8362,8 +8362,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8371,8 +8371,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 48,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8380,8 +8380,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8389,8 +8389,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8398,8 +8398,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 45,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8407,8 +8407,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                15,
-                15
+                12,
+                13
             ]
         },
         {
@@ -8416,8 +8416,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8425,8 +8425,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8434,8 +8434,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8443,8 +8443,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8452,8 +8452,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8461,8 +8461,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 48,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8470,8 +8470,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8479,8 +8479,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 45,
             "floors": [
-                16,
-                19
+                13,
+                16
             ]
         },
         {
@@ -8488,7 +8488,79 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                20,
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Nidoqueen",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Electrode",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Weezing",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Umbreon",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Mightyena",
+            "weight": 13,
+            "level": 49,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Swellow",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Exploud",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                16,
+                17
+            ]
+        },
+        {
+            "species": "Pidgeot",
+            "weight": 13,
+            "level": 46,
+            "floors": [
+                17,
                 20
             ]
         },
@@ -8497,7 +8569,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
@@ -8506,7 +8578,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
@@ -8515,7 +8587,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
@@ -8524,7 +8596,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
@@ -8533,7 +8605,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 49,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
@@ -8542,7 +8614,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
@@ -8551,89 +8623,17 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 46,
             "floors": [
-                20,
+                17,
                 20
             ]
         },
         {
             "species": "Pidgeot",
             "weight": 13,
-            "level": 46,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Nidoqueen",
-            "weight": 13,
-            "level": 46,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Electrode",
-            "weight": 13,
-            "level": 46,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Weezing",
-            "weight": 13,
-            "level": 46,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Umbreon",
-            "weight": 13,
-            "level": 49,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Mightyena",
-            "weight": 13,
-            "level": 49,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Swellow",
-            "weight": 13,
-            "level": 46,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Exploud",
-            "weight": 13,
-            "level": 46,
-            "floors": [
-                21,
-                24
-            ]
-        },
-        {
-            "species": "Pidgeot",
-            "weight": 13,
             "level": 47,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8641,8 +8641,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8650,8 +8650,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8659,8 +8659,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8668,8 +8668,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8677,8 +8677,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 50,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8686,8 +8686,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8695,8 +8695,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 47,
             "floors": [
-                25,
-                27
+                20,
+                23
             ]
         },
         {
@@ -8704,8 +8704,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -8713,8 +8713,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -8722,8 +8722,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -8731,8 +8731,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -8740,8 +8740,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 50,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -8749,8 +8749,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 50,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -8758,8 +8758,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 47,
             "floors": [
-                28,
-                29
+                23,
+                24
             ]
         },
         {
@@ -10432,8 +10432,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10441,8 +10441,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10450,8 +10450,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10459,8 +10459,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10468,8 +10468,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10477,8 +10477,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10486,8 +10486,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10495,8 +10495,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10504,8 +10504,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10513,8 +10513,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10522,8 +10522,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 26,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10531,8 +10531,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10540,8 +10540,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 42,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10549,8 +10549,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10558,8 +10558,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10567,8 +10567,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10576,8 +10576,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10585,8 +10585,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10594,8 +10594,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10603,8 +10603,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10612,8 +10612,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10621,8 +10621,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10630,8 +10630,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 2,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10639,8 +10639,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10648,8 +10648,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 44,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10657,8 +10657,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10666,8 +10666,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 53,
             "floors": [
-                3,
-                3
+                2,
+                2
             ]
         },
         {
@@ -10675,8 +10675,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10684,8 +10684,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10693,8 +10693,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10702,8 +10702,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10711,8 +10711,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10720,8 +10720,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10729,8 +10729,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10738,8 +10738,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10747,8 +10747,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10756,8 +10756,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10765,8 +10765,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 26,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10774,8 +10774,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10783,8 +10783,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 42,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10792,8 +10792,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10801,8 +10801,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10810,8 +10810,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10819,8 +10819,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10828,8 +10828,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10837,8 +10837,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10846,8 +10846,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10855,8 +10855,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10864,8 +10864,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10873,8 +10873,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 2,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10882,8 +10882,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10891,8 +10891,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 44,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10900,8 +10900,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                4,
-                5
+                3,
+                4
             ]
         },
         {
@@ -10909,7 +10909,232 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Slowbro",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Cloyster",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Horsea",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Seadra",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Starmie",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Chinchou",
+            "weight": 1,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Lanturn",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Slowking",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Qwilfish",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Remoraid",
+            "weight": 1,
+            "level": 27,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Octillery",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Mantine",
+            "weight": 5,
+            "level": 43,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Kingdra",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Sharpedo",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Wailmer",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Cradily",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Clamperl",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Huntail",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Gorebyss",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Relicanth",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Luvdisc",
+            "weight": 5,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Finneon",
+            "weight": 1,
+            "level": 12,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Lumineon",
+            "weight": 9,
+            "level": 45,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Mantyke",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                4,
+                4
+            ]
+        },
+        {
+            "species": "Tentacruel",
+            "weight": 5,
+            "level": 44,
+            "floors": [
+                5,
                 6
             ]
         },
@@ -10918,7 +11143,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10927,7 +11152,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10936,7 +11161,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10945,7 +11170,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10954,7 +11179,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10963,7 +11188,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10972,7 +11197,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10981,7 +11206,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10990,7 +11215,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -10999,7 +11224,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 27,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11008,7 +11233,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11017,7 +11242,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11026,7 +11251,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11035,7 +11260,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11044,7 +11269,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11053,7 +11278,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11062,7 +11287,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11071,7 +11296,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11080,7 +11305,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11089,7 +11314,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11098,7 +11323,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11107,16 +11332,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
         {
             "species": "Lumineon",
-            "weight": 9,
+            "weight": 5,
             "level": 45,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
@@ -11125,233 +11350,242 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                6,
+                5,
                 6
             ]
         },
         {
             "species": "Tentacruel",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Slowbro",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Cloyster",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Horsea",
             "weight": 1,
-            "level": 12,
+            "level": 13,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Seadra",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Starmie",
             "weight": 5,
+            "level": 45,
+            "floors": [
+                7,
+                7
+            ]
+        },
+        {
+            "species": "Lapras",
+            "weight": 1,
             "level": 44,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Chinchou",
             "weight": 1,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Lanturn",
             "weight": 9,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Slowking",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Qwilfish",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Remoraid",
             "weight": 1,
-            "level": 27,
+            "level": 28,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Octillery",
             "weight": 5,
-            "level": 44,
+            "level": 45,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Mantine",
             "weight": 5,
-            "level": 43,
+            "level": 44,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Kingdra",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Sharpedo",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Wailmer",
             "weight": 1,
-            "level": 12,
+            "level": 13,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Cradily",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Clamperl",
             "weight": 1,
-            "level": 16,
+            "level": 17,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Huntail",
-            "weight": 5,
-            "level": 45,
+            "weight": 9,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Gorebyss",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Relicanth",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Luvdisc",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Finneon",
             "weight": 1,
-            "level": 12,
+            "level": 13,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Lumineon",
             "weight": 5,
-            "level": 45,
+            "level": 46,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
             "species": "Mantyke",
             "weight": 1,
-            "level": 16,
+            "level": 17,
             "floors": [
                 7,
-                9
+                7
             ]
         },
         {
@@ -11359,7 +11593,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11368,7 +11602,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11377,7 +11611,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11386,7 +11620,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11395,7 +11629,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11404,7 +11638,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11413,7 +11647,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11422,16 +11656,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
         {
             "species": "Lanturn",
-            "weight": 9,
+            "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11440,7 +11674,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11449,7 +11683,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11458,7 +11692,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 28,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11467,7 +11701,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11476,7 +11710,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11485,7 +11719,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11494,7 +11728,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11503,7 +11737,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11512,7 +11746,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11521,7 +11755,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11530,7 +11764,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11539,7 +11773,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11548,7 +11782,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11557,7 +11791,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11566,7 +11800,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11575,7 +11809,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
@@ -11584,251 +11818,17 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                10,
+                7,
                 10
             ]
         },
         {
             "species": "Tentacruel",
             "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Slowbro",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Cloyster",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Horsea",
-            "weight": 1,
-            "level": 13,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Seadra",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Starmie",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Lapras",
-            "weight": 1,
-            "level": 44,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Chinchou",
-            "weight": 1,
             "level": 46,
             "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Lanturn",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Slowking",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Qwilfish",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Remoraid",
-            "weight": 1,
-            "level": 28,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Octillery",
-            "weight": 5,
-            "level": 45,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Mantine",
-            "weight": 5,
-            "level": 44,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Kingdra",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Sharpedo",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Wailmer",
-            "weight": 1,
-            "level": 13,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Cradily",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Clamperl",
-            "weight": 1,
-            "level": 17,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Huntail",
-            "weight": 9,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Gorebyss",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Relicanth",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Luvdisc",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Finneon",
-            "weight": 1,
-            "level": 13,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Lumineon",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Mantyke",
-            "weight": 1,
-            "level": 17,
-            "floors": [
-                11,
-                14
-            ]
-        },
-        {
-            "species": "Tentacruel",
-            "weight": 5,
-            "level": 46,
-            "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11836,8 +11836,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11845,8 +11845,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11854,8 +11854,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11863,8 +11863,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11872,8 +11872,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11881,8 +11881,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 45,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11890,8 +11890,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11899,8 +11899,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11908,8 +11908,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11917,8 +11917,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11926,8 +11926,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 29,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11935,8 +11935,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11944,8 +11944,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11953,8 +11953,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11962,8 +11962,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11971,8 +11971,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11980,8 +11980,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11989,8 +11989,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -11998,8 +11998,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12007,8 +12007,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12016,8 +12016,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12025,8 +12025,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12034,8 +12034,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12043,8 +12043,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12052,8 +12052,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                15,
-                17
+                10,
+                12
             ]
         },
         {
@@ -12061,8 +12061,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12070,8 +12070,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12079,8 +12079,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12088,8 +12088,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12097,8 +12097,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12106,8 +12106,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12115,8 +12115,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12124,8 +12124,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12133,8 +12133,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12142,8 +12142,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12151,8 +12151,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 29,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12160,8 +12160,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12169,8 +12169,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12178,8 +12178,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12187,8 +12187,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12196,8 +12196,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12205,8 +12205,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12214,8 +12214,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12223,8 +12223,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12232,8 +12232,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12241,8 +12241,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12250,8 +12250,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12259,8 +12259,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12268,8 +12268,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12277,8 +12277,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12286,8 +12286,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12295,8 +12295,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12304,8 +12304,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12313,8 +12313,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12322,8 +12322,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12331,8 +12331,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12340,8 +12340,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12349,8 +12349,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12358,8 +12358,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12367,8 +12367,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12376,8 +12376,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 30,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12385,8 +12385,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12394,8 +12394,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12403,8 +12403,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12412,8 +12412,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12421,8 +12421,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12430,8 +12430,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12439,8 +12439,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12448,8 +12448,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12457,8 +12457,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12466,8 +12466,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12475,8 +12475,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12484,8 +12484,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12493,8 +12493,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12502,8 +12502,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12511,8 +12511,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12520,8 +12520,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12529,8 +12529,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12538,8 +12538,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12547,8 +12547,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12556,8 +12556,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12565,8 +12565,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12574,8 +12574,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12583,8 +12583,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12592,8 +12592,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12601,8 +12601,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12610,8 +12610,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 30,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12619,8 +12619,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12628,8 +12628,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12637,8 +12637,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12646,8 +12646,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12655,8 +12655,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12664,8 +12664,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12673,8 +12673,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12682,8 +12682,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12691,8 +12691,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12700,8 +12700,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12709,8 +12709,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12718,8 +12718,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12727,8 +12727,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12736,8 +12736,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12745,8 +12745,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12754,8 +12754,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12763,8 +12763,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 19,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12772,8 +12772,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12781,8 +12781,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12790,8 +12790,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12799,8 +12799,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 48,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12808,8 +12808,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 100,
             "level": 46,
             "floors": [
-                18,
-                18
+                12,
+                12
             ]
         },
         {
@@ -12886,7 +12886,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12895,7 +12895,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12904,7 +12904,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12913,7 +12913,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12922,7 +12922,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 49,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12931,7 +12931,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12940,7 +12940,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12949,7 +12949,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12958,7 +12958,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 45,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12967,7 +12967,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12976,7 +12976,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12985,7 +12985,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -12994,7 +12994,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -13002,8 +13002,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13011,8 +13011,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 43,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13020,8 +13020,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13029,8 +13029,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 17,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13038,8 +13038,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 49,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13047,8 +13047,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13056,8 +13056,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 15,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13065,8 +13065,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13074,8 +13074,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 45,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13083,8 +13083,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13092,8 +13092,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 46,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13101,8 +13101,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13110,8 +13110,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 43,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13119,8 +13119,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 33,
             "floors": [
-                3,
-                3
+                4,
+                6
             ]
         },
         {
@@ -13128,8 +13128,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13137,8 +13137,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 43,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13146,8 +13146,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13155,8 +13155,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 17,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13164,8 +13164,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13173,8 +13173,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13182,8 +13182,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13191,8 +13191,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 15,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13200,8 +13200,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13209,8 +13209,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 45,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13218,8 +13218,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 14,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13227,8 +13227,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13236,8 +13236,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 5,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13245,8 +13245,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 43,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13254,8 +13254,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 33,
             "floors": [
-                4,
-                5
+                6,
+                9
             ]
         },
         {
@@ -13263,8 +13263,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 6,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13272,8 +13272,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 44,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13281,8 +13281,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 17,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13290,8 +13290,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 49,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13299,8 +13299,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 18,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13308,8 +13308,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 49,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13317,8 +13317,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13326,8 +13326,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 6,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13335,8 +13335,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 16,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13344,8 +13344,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 6,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13353,8 +13353,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 46,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13362,8 +13362,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 15,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13371,8 +13371,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 47,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13380,8 +13380,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 6,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13389,8 +13389,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 44,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13398,8 +13398,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 34,
             "floors": [
-                6,
-                9
+                9,
+                16
             ]
         },
         {
@@ -13407,8 +13407,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13416,8 +13416,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 45,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13425,8 +13425,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 18,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13434,8 +13434,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13443,8 +13443,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 19,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13452,8 +13452,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13461,8 +13461,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 51,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13470,8 +13470,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13479,8 +13479,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 17,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13488,8 +13488,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13497,8 +13497,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 47,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13506,8 +13506,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 16,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13515,8 +13515,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 48,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13524,8 +13524,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13533,8 +13533,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 45,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13542,8 +13542,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 35,
             "floors": [
-                10,
-                10
+                16,
+                18
             ]
         },
         {
@@ -13551,8 +13551,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13560,8 +13560,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 18,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13569,8 +13569,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13578,8 +13578,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 19,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13587,8 +13587,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13596,8 +13596,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13605,8 +13605,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13614,8 +13614,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 17,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13623,8 +13623,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13632,8 +13632,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 47,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13641,8 +13641,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 16,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13650,8 +13650,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13659,8 +13659,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                11,
-                11
+                18,
+                20
             ]
         },
         {
@@ -13668,8 +13668,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13677,8 +13677,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 18,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13686,8 +13686,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13695,8 +13695,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 19,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13704,8 +13704,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13713,8 +13713,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13722,8 +13722,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13731,8 +13731,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 17,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13740,8 +13740,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13749,8 +13749,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 47,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13758,8 +13758,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13767,8 +13767,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                12,
-                12
+                20,
+                21
             ]
         },
         {
@@ -13776,8 +13776,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 45,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13785,8 +13785,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 18,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13794,8 +13794,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13803,8 +13803,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 19,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13812,8 +13812,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13821,8 +13821,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 51,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13830,8 +13830,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 50,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13839,8 +13839,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 51,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13848,8 +13848,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13857,8 +13857,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 47,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13866,8 +13866,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 48,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13875,8 +13875,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 45,
             "floors": [
-                13,
-                13
+                21,
+                23
             ]
         },
         {
@@ -13884,8 +13884,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13893,8 +13893,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13902,8 +13902,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13911,8 +13911,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13920,8 +13920,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 50,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13929,8 +13929,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13938,8 +13938,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 7,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13947,8 +13947,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 47,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13956,8 +13956,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13965,8 +13965,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 45,
             "floors": [
-                14,
-                14
+                23,
+                25
             ]
         },
         {
@@ -13974,8 +13974,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -13983,8 +13983,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -13992,8 +13992,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14001,8 +14001,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14010,8 +14010,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 51,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14019,8 +14019,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14028,8 +14028,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 48,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14037,8 +14037,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14046,8 +14046,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14055,8 +14055,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 47,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14064,8 +14064,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14073,8 +14073,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14082,8 +14082,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14091,8 +14091,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14100,8 +14100,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14109,8 +14109,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 49,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14118,8 +14118,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14127,8 +14127,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 47,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14136,8 +14136,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14145,8 +14145,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14154,8 +14154,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14163,8 +14163,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14172,8 +14172,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14181,8 +14181,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14190,8 +14190,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14199,8 +14199,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14208,8 +14208,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 49,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14217,8 +14217,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 50,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14226,8 +14226,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14235,8 +14235,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14244,8 +14244,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14253,8 +14253,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14262,8 +14262,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14271,8 +14271,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14280,8 +14280,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14289,8 +14289,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14298,8 +14298,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14307,8 +14307,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 49,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14316,8 +14316,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14325,8 +14325,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14334,8 +14334,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14343,8 +14343,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14352,8 +14352,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14361,8 +14361,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14370,8 +14370,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14379,8 +14379,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14388,8 +14388,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14397,8 +14397,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14406,8 +14406,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14415,8 +14415,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14424,8 +14424,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14433,8 +14433,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14442,8 +14442,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14451,8 +14451,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14460,8 +14460,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14469,8 +14469,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 52,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14478,8 +14478,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14487,8 +14487,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14496,8 +14496,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14505,8 +14505,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14514,8 +14514,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14523,8 +14523,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14532,8 +14532,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14541,8 +14541,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14550,8 +14550,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14559,8 +14559,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14568,8 +14568,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14577,8 +14577,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14586,8 +14586,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14595,8 +14595,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14604,8 +14604,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14613,8 +14613,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14622,8 +14622,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14631,8 +14631,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14640,8 +14640,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14649,8 +14649,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14658,8 +14658,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14667,8 +14667,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14676,8 +14676,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14685,8 +14685,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14694,8 +14694,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14703,8 +14703,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14712,8 +14712,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14721,8 +14721,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14730,8 +14730,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14739,8 +14739,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14748,8 +14748,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14757,8 +14757,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14766,8 +14766,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14775,8 +14775,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14784,8 +14784,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 55,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14793,8 +14793,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14802,8 +14802,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14811,8 +14811,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 55,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14820,8 +14820,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 54,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14829,8 +14829,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 53,
             "floors": [
-                15,
-                15
+                25,
+                26
             ]
         },
         {
@@ -14907,7 +14907,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 37,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14916,7 +14916,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14925,7 +14925,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14934,7 +14934,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14943,7 +14943,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14952,7 +14952,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 37,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14961,7 +14961,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 37,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14970,7 +14970,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14979,7 +14979,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 36,
             "floors": [
                 1,
-                5
+                8
             ]
         },
         {
@@ -14987,8 +14987,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 38,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -14996,8 +14996,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 29,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15005,8 +15005,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 36,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15014,8 +15014,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 41,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15023,8 +15023,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 36,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15032,8 +15032,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 38,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15041,8 +15041,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 38,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15050,8 +15050,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 41,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15059,8 +15059,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 37,
             "floors": [
-                6,
-                9
+                8,
+                14
             ]
         },
         {
@@ -15068,8 +15068,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 39,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15077,8 +15077,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 30,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15086,8 +15086,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 37,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15095,8 +15095,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 42,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15104,8 +15104,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 37,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15113,8 +15113,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 39,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15122,8 +15122,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 39,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15131,8 +15131,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 42,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15140,8 +15140,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 38,
             "floors": [
-                10,
-                14
+                14,
+                22
             ]
         },
         {
@@ -15149,8 +15149,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 40,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15158,8 +15158,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 31,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15167,8 +15167,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 38,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15176,8 +15176,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 43,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15185,8 +15185,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 38,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15194,8 +15194,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 40,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15203,8 +15203,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 40,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15212,8 +15212,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15221,8 +15221,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 39,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15230,8 +15230,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 41,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15239,8 +15239,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 32,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15248,8 +15248,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 39,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15257,8 +15257,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 44,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15266,8 +15266,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 39,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15275,8 +15275,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 41,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15284,8 +15284,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 41,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15293,8 +15293,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15302,8 +15302,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 40,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15311,8 +15311,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 40,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15320,8 +15320,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 45,
             "floors": [
-                15,
-                15
+                22,
+                23
             ]
         },
         {
@@ -15498,7 +15498,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 1,
-                5
+                17
             ]
         },
         {
@@ -15507,7 +15507,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                17
             ]
         },
         {
@@ -15516,7 +15516,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                17
             ]
         },
         {
@@ -15525,7 +15525,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                17
             ]
         },
         {
@@ -15534,7 +15534,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                17
             ]
         },
         {
@@ -15543,7 +15543,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                17
             ]
         },
         {
@@ -15551,8 +15551,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 18,
             "floors": [
-                6,
-                6
+                17,
+                20
             ]
         },
         {
@@ -15560,8 +15560,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 14,
             "floors": [
-                6,
-                6
+                17,
+                20
             ]
         },
         {
@@ -15569,8 +15569,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 16,
             "floors": [
-                6,
-                6
+                17,
+                20
             ]
         },
         {
@@ -15578,8 +15578,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 14,
             "floors": [
-                6,
-                6
+                17,
+                20
             ]
         },
         {
@@ -15587,8 +15587,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 14,
             "floors": [
-                6,
-                6
+                17,
+                20
             ]
         },
         {
@@ -15596,8 +15596,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 14,
             "floors": [
-                6,
-                6
+                17,
+                20
             ]
         },
         {
@@ -15678,7 +15678,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -15687,7 +15687,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -15696,7 +15696,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -15705,7 +15705,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 19,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -15714,7 +15714,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 19,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -15722,8 +15722,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 17,
             "floors": [
-                4,
-                4
+                7,
+                9
             ]
         },
         {
@@ -15731,8 +15731,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 17,
             "floors": [
-                4,
-                4
+                7,
+                9
             ]
         },
         {
@@ -15740,8 +15740,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 14,
             "floors": [
-                4,
-                4
+                7,
+                9
             ]
         },
         {
@@ -15749,8 +15749,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 19,
             "floors": [
-                4,
-                4
+                7,
+                9
             ]
         },
         {
@@ -15758,8 +15758,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 19,
             "floors": [
-                4,
-                4
+                7,
+                9
             ]
         },
         {
@@ -15767,8 +15767,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 16,
             "floors": [
-                4,
-                4
+                7,
+                9
             ]
         },
         {
@@ -15776,8 +15776,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 17,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15785,8 +15785,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 17,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15794,8 +15794,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 17,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15803,8 +15803,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 14,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15812,8 +15812,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 19,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15821,8 +15821,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 19,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15830,8 +15830,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 16,
             "floors": [
-                5,
-                5
+                9,
+                11
             ]
         },
         {
@@ -15839,8 +15839,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -15848,8 +15848,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -15857,8 +15857,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -15866,8 +15866,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 15,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -15875,8 +15875,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 17,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -15884,8 +15884,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 49,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -15893,8 +15893,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -15902,8 +15902,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -15911,8 +15911,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -15920,8 +15920,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 15,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -15929,8 +15929,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 17,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -15938,8 +15938,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                8,
-                8
+                16,
+                18
             ]
         },
         {
@@ -15947,8 +15947,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                8,
-                8
+                16,
+                18
             ]
         },
         {
@@ -15956,8 +15956,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 18,
             "floors": [
-                8,
-                8
+                16,
+                18
             ]
         },
         {
@@ -15965,8 +15965,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 15,
             "floors": [
-                8,
-                8
+                16,
+                18
             ]
         },
         {
@@ -15974,8 +15974,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 17,
             "floors": [
-                8,
-                8
+                16,
+                18
             ]
         },
         {
@@ -15983,8 +15983,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 36,
             "floors": [
-                9,
-                9
+                18,
+                20
             ]
         },
         {
@@ -15992,8 +15992,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 3,
             "level": 12,
             "floors": [
-                9,
-                9
+                18,
+                20
             ]
         },
         {
@@ -16001,8 +16001,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 18,
             "floors": [
-                9,
-                9
+                18,
+                20
             ]
         },
         {
@@ -16010,8 +16010,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 18,
             "floors": [
-                9,
-                9
+                18,
+                20
             ]
         },
         {
@@ -16019,8 +16019,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 17,
             "floors": [
-                9,
-                9
+                18,
+                20
             ]
         },
         {
@@ -16028,8 +16028,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 19,
             "floors": [
-                9,
-                9
+                18,
+                20
             ]
         },
         {
@@ -16037,8 +16037,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 37,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16046,8 +16046,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 21,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16055,8 +16055,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16064,8 +16064,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16073,8 +16073,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16082,8 +16082,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 18,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16091,8 +16091,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16100,8 +16100,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 37,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16109,8 +16109,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 21,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16118,8 +16118,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16127,8 +16127,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16136,8 +16136,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16145,8 +16145,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16154,8 +16154,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 18,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16163,8 +16163,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16172,8 +16172,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 37,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16181,8 +16181,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 22,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16190,8 +16190,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 21,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16199,8 +16199,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16208,8 +16208,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16217,8 +16217,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16226,8 +16226,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16235,8 +16235,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16244,8 +16244,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 37,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16253,8 +16253,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 22,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16262,8 +16262,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 21,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16271,8 +16271,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16280,8 +16280,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 13,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16289,8 +16289,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 19,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16298,8 +16298,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16307,8 +16307,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16316,8 +16316,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 23,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16325,8 +16325,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 22,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16334,8 +16334,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16343,8 +16343,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16352,8 +16352,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 21,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16361,8 +16361,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 13,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16370,8 +16370,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 43,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16379,8 +16379,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 23,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16388,8 +16388,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 22,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16397,8 +16397,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16406,8 +16406,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 20,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16415,8 +16415,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 21,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16424,8 +16424,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 13,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16433,8 +16433,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 43,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16442,8 +16442,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 22,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16451,8 +16451,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 32,
             "floors": [
-                10,
-                10
+                20,
+                22
             ]
         },
         {
@@ -16595,7 +16595,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16604,7 +16604,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16613,7 +16613,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16622,7 +16622,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16631,7 +16631,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16640,7 +16640,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16649,7 +16649,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 23,
             "floors": [
                 1,
-                5
+                9
             ]
         },
         {
@@ -16657,8 +16657,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 21,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16666,8 +16666,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 21,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16675,8 +16675,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 23,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16684,8 +16684,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 23,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16693,8 +16693,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 23,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16702,8 +16702,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 23,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16711,8 +16711,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 24,
             "floors": [
-                6,
-                6
+                9,
+                10
             ]
         },
         {
@@ -16720,8 +16720,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 21,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16729,8 +16729,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 21,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16738,8 +16738,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 23,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16747,8 +16747,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 23,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16756,8 +16756,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 23,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16765,8 +16765,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 23,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16774,8 +16774,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 24,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16783,8 +16783,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 24,
             "floors": [
-                7,
-                7
+                11,
+                12
             ]
         },
         {
@@ -16792,8 +16792,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 21,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16801,8 +16801,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 23,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16810,8 +16810,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 23,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16819,8 +16819,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 23,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16828,8 +16828,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 23,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16837,8 +16837,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 23,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16846,8 +16846,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 24,
             "floors": [
-                8,
-                8
+                12,
+                14
             ]
         },
         {
@@ -16855,8 +16855,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 28,
             "level": 21,
             "floors": [
-                9,
-                9
+                14,
+                15
             ]
         },
         {
@@ -16864,8 +16864,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 23,
             "floors": [
-                9,
-                9
+                14,
+                15
             ]
         },
         {
@@ -16873,8 +16873,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 23,
             "floors": [
-                9,
-                9
+                14,
+                15
             ]
         },
         {
@@ -16882,8 +16882,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 23,
             "floors": [
-                9,
-                9
+                14,
+                15
             ]
         },
         {
@@ -16891,8 +16891,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 23,
             "floors": [
-                9,
-                9
+                14,
+                15
             ]
         },
         {
@@ -16900,8 +16900,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 24,
             "floors": [
-                9,
-                9
+                14,
+                15
             ]
         },
         {
@@ -16909,8 +16909,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 28,
             "level": 22,
             "floors": [
-                10,
-                14
+                16,
+                24
             ]
         },
         {
@@ -16918,8 +16918,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 24,
             "floors": [
-                10,
-                14
+                16,
+                24
             ]
         },
         {
@@ -16927,8 +16927,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 24,
             "floors": [
-                10,
-                14
+                16,
+                24
             ]
         },
         {
@@ -16936,8 +16936,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 24,
             "floors": [
-                10,
-                14
+                16,
+                24
             ]
         },
         {
@@ -16945,8 +16945,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 24,
             "floors": [
-                10,
-                14
+                16,
+                24
             ]
         },
         {
@@ -16954,8 +16954,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 25,
             "floors": [
-                10,
-                14
+                16,
+                24
             ]
         },
         {
@@ -16963,8 +16963,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 28,
             "level": 23,
             "floors": [
-                15,
-                15
+                24,
+                25
             ]
         },
         {
@@ -16972,8 +16972,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 25,
             "floors": [
-                15,
-                15
+                24,
+                25
             ]
         },
         {
@@ -16981,8 +16981,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 25,
             "floors": [
-                15,
-                15
+                24,
+                25
             ]
         },
         {
@@ -16990,8 +16990,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 25,
             "floors": [
-                15,
-                15
+                24,
+                25
             ]
         },
         {
@@ -16999,8 +16999,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 25,
             "floors": [
-                15,
-                15
+                24,
+                25
             ]
         },
         {
@@ -17008,8 +17008,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 26,
             "floors": [
-                15,
-                15
+                24,
+                25
             ]
         },
         {
@@ -17036,7 +17036,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17045,7 +17045,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17054,7 +17054,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17063,7 +17063,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17072,7 +17072,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17081,7 +17081,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17090,7 +17090,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 45,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17099,7 +17099,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17108,7 +17108,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                9
+                26
             ]
         },
         {
@@ -17143,7 +17143,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                12
             ]
         },
         {
@@ -17152,7 +17152,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                12
             ]
         },
         {
@@ -17161,7 +17161,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                12
             ]
         },
         {
@@ -17170,7 +17170,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                12
             ]
         },
         {
@@ -17179,7 +17179,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                12
             ]
         },
         {
@@ -17187,8 +17187,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 12,
             "floors": [
-                6,
-                9
+                12,
+                20
             ]
         },
         {
@@ -17196,8 +17196,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 12,
             "floors": [
-                6,
-                9
+                12,
+                20
             ]
         },
         {
@@ -17205,8 +17205,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 12,
             "floors": [
-                6,
-                9
+                12,
+                20
             ]
         },
         {
@@ -17214,8 +17214,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 12,
             "floors": [
-                6,
-                9
+                12,
+                20
             ]
         },
         {
@@ -17223,8 +17223,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 12,
             "floors": [
-                6,
-                9
+                12,
+                20
             ]
         },
         {
@@ -17271,7 +17271,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17280,7 +17280,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17289,7 +17289,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17298,7 +17298,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17307,7 +17307,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17316,7 +17316,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17325,7 +17325,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17334,7 +17334,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17343,7 +17343,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17352,7 +17352,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17361,7 +17361,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17370,7 +17370,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17379,7 +17379,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17388,7 +17388,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 9,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17397,7 +17397,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17406,7 +17406,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17415,7 +17415,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17424,7 +17424,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17433,7 +17433,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17442,7 +17442,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 8,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17451,7 +17451,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17460,7 +17460,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17469,7 +17469,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17478,7 +17478,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17487,7 +17487,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17496,7 +17496,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17505,7 +17505,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17514,7 +17514,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17523,7 +17523,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17532,7 +17532,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17541,7 +17541,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                2
+                4
             ]
         },
         {
@@ -17549,8 +17549,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 5,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17558,8 +17558,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17567,8 +17567,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17576,8 +17576,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17585,8 +17585,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17594,8 +17594,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17603,8 +17603,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17612,8 +17612,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17621,8 +17621,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17630,8 +17630,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17639,8 +17639,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17648,8 +17648,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17657,8 +17657,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 20,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17666,8 +17666,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 9,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17675,8 +17675,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 5,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17684,8 +17684,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 38,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17693,8 +17693,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17702,8 +17702,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17711,8 +17711,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17720,8 +17720,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17729,8 +17729,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 11,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17738,8 +17738,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17747,8 +17747,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17756,8 +17756,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17765,8 +17765,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 5,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17774,8 +17774,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 38,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17783,8 +17783,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17792,8 +17792,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17801,8 +17801,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17810,8 +17810,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17819,8 +17819,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 40,
             "floors": [
-                3,
-                5
+                4,
+                9
             ]
         },
         {
@@ -17828,296 +17828,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 5,
             "floors": [
-                3,
-                5
-            ]
-        },
-        {
-            "species": "Bulbasaur",
-            "weight": 1,
-            "level": 6,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Ivysaur",
-            "weight": 6,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Metapod",
-            "weight": 7,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Rattata",
-            "weight": 1,
-            "level": 14,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Raticate",
-            "weight": 7,
-            "level": 43,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Spearow",
-            "weight": 1,
-            "level": 13,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Nidoran-F",
-            "weight": 1,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Venonat",
-            "weight": 1,
-            "level": 13,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Bellsprout",
-            "weight": 1,
-            "level": 16,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Weepinbell",
-            "weight": 6,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Exeggcute",
-            "weight": 1,
-            "level": 11,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Koffing",
-            "weight": 1,
-            "level": 14,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Scyther",
-            "weight": 1,
-            "level": 21,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Eevee",
-            "weight": 1,
-            "level": 10,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Chikorita",
-            "weight": 1,
-            "level": 6,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Bayleef",
-            "weight": 6,
-            "level": 39,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Aipom",
-            "weight": 1,
-            "level": 15,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Teddiursa",
-            "weight": 1,
-            "level": 16,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Wurmple",
-            "weight": 1,
-            "level": 16,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Seedot",
-            "weight": 1,
-            "level": 9,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Nuzleaf",
-            "weight": 6,
-            "level": 12,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Roselia",
-            "weight": 6,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Gulpin",
-            "weight": 1,
-            "level": 11,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Flygon",
-            "weight": 7,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Turtwig",
-            "weight": 1,
-            "level": 6,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Grotle",
-            "weight": 7,
-            "level": 39,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Torterra",
-            "weight": 6,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Bidoof",
-            "weight": 1,
-            "level": 11,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Kricketot",
-            "weight": 1,
-            "level": 9,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Stunky",
-            "weight": 1,
-            "level": 14,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Skuntank",
-            "weight": 6,
-            "level": 41,
-            "floors": [
-                6,
-                8
-            ]
-        },
-        {
-            "species": "Munchlax",
-            "weight": 1,
-            "level": 6,
-            "floors": [
-                6,
-                8
+                4,
+                9
             ]
         },
         {
@@ -18126,16 +17838,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Ivysaur",
-            "weight": 7,
+            "weight": 6,
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18144,7 +17856,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18153,7 +17865,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18162,7 +17874,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18171,7 +17883,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18180,7 +17892,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18189,7 +17901,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18198,16 +17910,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Weepinbell",
-            "weight": 7,
+            "weight": 6,
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18216,7 +17928,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18225,7 +17937,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18234,7 +17946,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 21,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18243,7 +17955,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18252,16 +17964,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Bayleef",
-            "weight": 7,
+            "weight": 6,
             "level": 39,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18270,7 +17982,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18279,7 +17991,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18288,7 +18000,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18297,25 +18009,25 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 9,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Nuzleaf",
-            "weight": 7,
+            "weight": 6,
             "level": 12,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Roselia",
-            "weight": 7,
+            "weight": 6,
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18324,7 +18036,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18333,7 +18045,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18342,7 +18054,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18351,16 +18063,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Torterra",
-            "weight": 7,
+            "weight": 6,
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18369,7 +18081,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 9,
-                9
+                14
+            ]
+        },
+        {
+            "species": "Kricketot",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                9,
+                14
             ]
         },
         {
@@ -18378,16 +18099,16 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
             "species": "Skuntank",
-            "weight": 7,
+            "weight": 6,
             "level": 41,
             "floors": [
                 9,
-                9
+                14
             ]
         },
         {
@@ -18396,7 +18117,286 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 9,
-                9
+                14
+            ]
+        },
+        {
+            "species": "Bulbasaur",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Ivysaur",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Metapod",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Rattata",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Raticate",
+            "weight": 7,
+            "level": 43,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Spearow",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Nidoran-F",
+            "weight": 1,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Venonat",
+            "weight": 1,
+            "level": 13,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Bellsprout",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Weepinbell",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Exeggcute",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Koffing",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Scyther",
+            "weight": 1,
+            "level": 21,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Eevee",
+            "weight": 1,
+            "level": 10,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Chikorita",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Bayleef",
+            "weight": 7,
+            "level": 39,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Aipom",
+            "weight": 1,
+            "level": 15,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Teddiursa",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Wurmple",
+            "weight": 1,
+            "level": 16,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Seedot",
+            "weight": 1,
+            "level": 9,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Nuzleaf",
+            "weight": 7,
+            "level": 12,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Roselia",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Gulpin",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Flygon",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Turtwig",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Grotle",
+            "weight": 7,
+            "level": 39,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Torterra",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Bidoof",
+            "weight": 1,
+            "level": 11,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Stunky",
+            "weight": 1,
+            "level": 14,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Skuntank",
+            "weight": 7,
+            "level": 41,
+            "floors": [
+                14,
+                16
+            ]
+        },
+        {
+            "species": "Munchlax",
+            "weight": 1,
+            "level": 6,
+            "floors": [
+                14,
+                16
             ]
         },
         {
@@ -18404,8 +18404,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18413,8 +18413,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18422,8 +18422,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18431,8 +18431,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18440,8 +18440,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 44,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18449,8 +18449,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18458,8 +18458,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18467,8 +18467,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18476,8 +18476,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18485,8 +18485,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18494,8 +18494,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18503,8 +18503,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18512,8 +18512,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 22,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18521,8 +18521,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18530,8 +18530,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18539,8 +18539,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18548,8 +18548,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18557,8 +18557,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18566,8 +18566,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18575,8 +18575,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18584,8 +18584,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18593,8 +18593,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 13,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18602,8 +18602,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18611,8 +18611,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18620,8 +18620,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18629,8 +18629,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18638,8 +18638,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18647,8 +18647,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18656,8 +18656,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18665,8 +18665,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18674,8 +18674,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18683,8 +18683,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                10,
-                10
+                16,
+                17
             ]
         },
         {
@@ -18692,8 +18692,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18701,8 +18701,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18710,8 +18710,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18719,8 +18719,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18728,8 +18728,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 44,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18737,8 +18737,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18746,8 +18746,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18755,8 +18755,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18764,8 +18764,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18773,8 +18773,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18782,8 +18782,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18791,8 +18791,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18800,8 +18800,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 22,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18809,8 +18809,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18818,8 +18818,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18827,8 +18827,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18836,8 +18836,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18845,8 +18845,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18854,8 +18854,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18863,8 +18863,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18872,8 +18872,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 13,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18881,8 +18881,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18890,8 +18890,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18899,8 +18899,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18908,8 +18908,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18917,8 +18917,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18926,8 +18926,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18935,8 +18935,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18944,8 +18944,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18953,8 +18953,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18962,8 +18962,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                11,
-                12
+                17,
+                21
             ]
         },
         {
@@ -18971,8 +18971,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -18980,8 +18980,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -18989,8 +18989,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -18998,8 +18998,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19007,8 +19007,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 44,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19016,8 +19016,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19025,8 +19025,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19034,8 +19034,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19043,8 +19043,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19052,8 +19052,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19061,8 +19061,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19070,8 +19070,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19079,8 +19079,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 22,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19088,8 +19088,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19097,8 +19097,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19106,8 +19106,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 40,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19115,8 +19115,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19124,8 +19124,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19133,8 +19133,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19142,8 +19142,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19151,8 +19151,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 13,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19160,8 +19160,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19169,8 +19169,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19178,8 +19178,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19187,8 +19187,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19196,8 +19196,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 40,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19205,8 +19205,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19214,8 +19214,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19223,8 +19223,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19232,8 +19232,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 42,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19241,8 +19241,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 7,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19250,8 +19250,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 53,
             "floors": [
-                13,
-                13
+                21,
+                22
             ]
         },
         {
@@ -19336,7 +19336,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -19345,7 +19345,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -19354,7 +19354,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -19363,7 +19363,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -19371,8 +19371,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 28,
             "level": 36,
             "floors": [
-                6,
-                9
+                7,
+                11
             ]
         },
         {
@@ -19380,8 +19380,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 28,
             "level": 31,
             "floors": [
-                6,
-                9
+                7,
+                11
             ]
         },
         {
@@ -19389,8 +19389,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 32,
             "floors": [
-                6,
-                9
+                7,
+                11
             ]
         },
         {
@@ -19398,8 +19398,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 28,
             "level": 36,
             "floors": [
-                6,
-                9
+                7,
+                11
             ]
         },
         {
@@ -19407,8 +19407,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 37,
             "floors": [
-                10,
-                10
+                11,
+                12
             ]
         },
         {
@@ -19416,8 +19416,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 32,
             "floors": [
-                10,
-                10
+                11,
+                12
             ]
         },
         {
@@ -19425,8 +19425,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 37,
             "floors": [
-                10,
-                10
+                11,
+                12
             ]
         },
         {
@@ -19434,8 +19434,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 33,
             "floors": [
-                10,
-                10
+                11,
+                12
             ]
         },
         {
@@ -19443,8 +19443,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 30,
             "level": 37,
             "floors": [
-                11,
-                14
+                13,
+                17
             ]
         },
         {
@@ -19452,8 +19452,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 37,
             "floors": [
-                11,
-                14
+                13,
+                17
             ]
         },
         {
@@ -19461,8 +19461,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 30,
             "level": 33,
             "floors": [
-                11,
-                14
+                13,
+                17
             ]
         },
         {
@@ -19470,8 +19470,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 30,
             "level": 38,
             "floors": [
-                15,
-                19
+                17,
+                23
             ]
         },
         {
@@ -19479,8 +19479,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 38,
             "floors": [
-                15,
-                19
+                17,
+                23
             ]
         },
         {
@@ -19488,8 +19488,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 30,
             "level": 34,
             "floors": [
-                15,
-                19
+                17,
+                23
             ]
         },
         {
@@ -19497,8 +19497,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 30,
             "level": 39,
             "floors": [
-                20,
-                20
+                23,
+                24
             ]
         },
         {
@@ -19506,8 +19506,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 39,
             "floors": [
-                20,
-                20
+                23,
+                24
             ]
         },
         {
@@ -19515,8 +19515,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 30,
             "level": 35,
             "floors": [
-                20,
-                20
+                23,
+                24
             ]
         },
         {
@@ -19543,7 +19543,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19552,7 +19552,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 29,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19561,7 +19561,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19570,7 +19570,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19579,7 +19579,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19588,7 +19588,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19597,7 +19597,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                3
+                5
             ]
         },
         {
@@ -19605,8 +19605,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 32,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19614,8 +19614,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 30,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19623,8 +19623,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 32,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19632,8 +19632,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 29,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19641,8 +19641,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19650,8 +19650,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 35,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19659,8 +19659,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 29,
             "floors": [
-                4,
-                7
+                5,
+                12
             ]
         },
         {
@@ -19668,8 +19668,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 32,
             "floors": [
-                8,
-                13
+                12,
+                22
             ]
         },
         {
@@ -19677,8 +19677,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 30,
             "floors": [
-                8,
-                13
+                12,
+                22
             ]
         },
         {
@@ -19686,8 +19686,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 32,
             "floors": [
-                8,
-                13
+                12,
+                22
             ]
         },
         {
@@ -19695,8 +19695,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                8,
-                13
+                12,
+                22
             ]
         },
         {
@@ -19704,8 +19704,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 35,
             "floors": [
-                8,
-                13
+                12,
+                22
             ]
         },
         {
@@ -19713,8 +19713,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 32,
             "floors": [
-                8,
-                13
+                12,
+                22
             ]
         },
         {
@@ -19722,8 +19722,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 33,
             "floors": [
-                14,
-                16
+                22,
+                26
             ]
         },
         {
@@ -19731,8 +19731,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 31,
             "floors": [
-                14,
-                16
+                22,
+                26
             ]
         },
         {
@@ -19740,8 +19740,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 33,
             "floors": [
-                14,
-                16
+                22,
+                26
             ]
         },
         {
@@ -19749,8 +19749,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                14,
-                16
+                22,
+                26
             ]
         },
         {
@@ -19758,8 +19758,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 36,
             "floors": [
-                14,
-                16
+                22,
+                26
             ]
         },
         {
@@ -19767,8 +19767,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 33,
             "floors": [
-                14,
-                16
+                22,
+                26
             ]
         },
         {
@@ -19849,7 +19849,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -19858,7 +19858,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -19867,7 +19867,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 1,
-                3
+                7
             ]
         },
         {
@@ -19875,8 +19875,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 24,
             "floors": [
-                4,
-                4
+                7,
+                10
             ]
         },
         {
@@ -19884,8 +19884,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 24,
             "floors": [
-                4,
-                4
+                7,
+                10
             ]
         },
         {
@@ -19893,8 +19893,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 22,
             "floors": [
-                4,
-                4
+                7,
+                10
             ]
         },
         {
@@ -19902,8 +19902,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 26,
             "floors": [
-                4,
-                4
+                7,
+                10
             ]
         },
         {
@@ -19911,8 +19911,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 24,
             "floors": [
-                5,
-                5
+                10,
+                12
             ]
         },
         {
@@ -19920,8 +19920,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 24,
             "floors": [
-                5,
-                5
+                10,
+                12
             ]
         },
         {
@@ -19929,8 +19929,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 22,
             "floors": [
-                5,
-                5
+                10,
+                12
             ]
         },
         {
@@ -19938,8 +19938,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 25,
             "floors": [
-                5,
-                5
+                10,
+                12
             ]
         },
         {
@@ -19947,8 +19947,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 26,
             "floors": [
-                5,
-                5
+                10,
+                12
             ]
         },
         {
@@ -19956,8 +19956,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 25,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -19965,8 +19965,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 25,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -19974,8 +19974,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 25,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -19983,8 +19983,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 23,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -19992,8 +19992,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 26,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -20001,8 +20001,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 27,
             "floors": [
-                6,
-                6
+                12,
+                14
             ]
         },
         {
@@ -20010,8 +20010,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 25,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -20019,8 +20019,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 25,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -20028,8 +20028,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 23,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -20037,8 +20037,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 26,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -20046,8 +20046,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 26,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -20055,8 +20055,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 27,
             "floors": [
-                7,
-                7
+                14,
+                16
             ]
         },
         {
@@ -20064,8 +20064,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 27,
             "floors": [
-                8,
-                8
+                16,
+                19
             ]
         },
         {
@@ -20073,8 +20073,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 25,
             "floors": [
-                8,
-                8
+                16,
+                19
             ]
         },
         {
@@ -20082,8 +20082,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 26,
             "floors": [
-                8,
-                8
+                16,
+                19
             ]
         },
         {
@@ -20091,8 +20091,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 26,
             "floors": [
-                8,
-                8
+                16,
+                19
             ]
         },
         {
@@ -20100,8 +20100,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 27,
             "floors": [
-                8,
-                8
+                16,
+                19
             ]
         },
         {
@@ -20109,8 +20109,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 27,
             "floors": [
-                9,
-                9
+                19,
+                21
             ]
         },
         {
@@ -20118,8 +20118,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 25,
             "floors": [
-                9,
-                9
+                19,
+                21
             ]
         },
         {
@@ -20127,8 +20127,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 26,
             "floors": [
-                9,
-                9
+                19,
+                21
             ]
         },
         {
@@ -20136,8 +20136,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 26,
             "floors": [
-                9,
-                9
+                19,
+                21
             ]
         },
         {
@@ -20145,8 +20145,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 28,
             "floors": [
-                10,
-                11
+                21,
+                25
             ]
         },
         {
@@ -20154,8 +20154,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 26,
             "floors": [
-                10,
-                11
+                21,
+                25
             ]
         },
         {
@@ -20163,8 +20163,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 27,
             "floors": [
-                10,
-                11
+                21,
+                25
             ]
         },
         {
@@ -20249,7 +20249,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20258,7 +20258,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20267,7 +20267,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20276,7 +20276,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20285,7 +20285,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20294,7 +20294,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20303,7 +20303,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 1,
-                5
+                18
             ]
         },
         {
@@ -20311,8 +20311,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20320,8 +20320,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 16,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20329,8 +20329,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20338,8 +20338,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 16,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20347,8 +20347,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 16,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20356,8 +20356,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 14,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20365,8 +20365,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20374,8 +20374,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20383,8 +20383,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 16,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20392,8 +20392,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20401,8 +20401,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20410,8 +20410,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 16,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20419,8 +20419,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20428,8 +20428,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20437,8 +20437,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20446,8 +20446,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20455,8 +20455,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20464,8 +20464,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20473,8 +20473,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20482,8 +20482,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20491,8 +20491,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20500,8 +20500,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20509,8 +20509,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20518,8 +20518,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 17,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20527,8 +20527,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20536,8 +20536,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 19,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20545,8 +20545,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 19,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20554,8 +20554,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 19,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20563,8 +20563,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 18,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20572,8 +20572,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 19,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20581,8 +20581,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 51,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20590,8 +20590,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 50,
             "level": 51,
             "floors": [
-                6,
-                8
+                18,
+                28
             ]
         },
         {
@@ -20928,7 +20928,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -20937,7 +20937,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 32,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -20946,7 +20946,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -20955,7 +20955,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -20964,7 +20964,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -20973,7 +20973,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 37,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -20982,7 +20982,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                10
+                32
             ]
         },
         {
@@ -21191,7 +21191,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 1,
-                1
+                4
             ]
         },
         {
@@ -21200,7 +21200,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                1
+                4
             ]
         },
         {
@@ -21209,7 +21209,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 23,
             "floors": [
                 1,
-                1
+                4
             ]
         },
         {
@@ -21218,7 +21218,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 24,
             "floors": [
                 1,
-                1
+                4
             ]
         },
         {
@@ -21226,8 +21226,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 20,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21235,8 +21235,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 30,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21244,8 +21244,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 33,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21253,8 +21253,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 30,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21262,8 +21262,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 23,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21271,8 +21271,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 24,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21280,8 +21280,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 24,
             "floors": [
-                2,
-                2
+                4,
+                7
             ]
         },
         {
@@ -21289,8 +21289,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 20,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21298,8 +21298,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 30,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21307,8 +21307,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 33,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21316,8 +21316,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 30,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21325,8 +21325,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 23,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21334,8 +21334,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 24,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21343,8 +21343,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 24,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21352,8 +21352,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 26,
             "floors": [
-                3,
-                3
+                7,
+                10
             ]
         },
         {
@@ -21361,8 +21361,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 20,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21370,8 +21370,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 30,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21379,8 +21379,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 33,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21388,8 +21388,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 30,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21397,8 +21397,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 23,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21406,8 +21406,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 24,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21415,8 +21415,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 24,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21424,8 +21424,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 28,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21433,8 +21433,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 26,
             "floors": [
-                4,
-                5
+                10,
+                16
             ]
         },
         {
@@ -21442,8 +21442,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 21,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21451,8 +21451,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 34,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21460,8 +21460,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 31,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21469,8 +21469,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 24,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21478,8 +21478,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 25,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21487,8 +21487,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 36,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21496,8 +21496,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 29,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21505,8 +21505,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 27,
             "floors": [
-                6,
-                6
+                16,
+                19
             ]
         },
         {
@@ -21514,8 +21514,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 34,
             "floors": [
-                7,
-                7
+                19,
+                22
             ]
         },
         {
@@ -21523,8 +21523,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 23,
             "floors": [
-                7,
-                7
+                19,
+                22
             ]
         },
         {
@@ -21532,8 +21532,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 25,
             "floors": [
-                7,
-                7
+                19,
+                22
             ]
         },
         {
@@ -21541,8 +21541,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 36,
             "floors": [
-                7,
-                7
+                19,
+                22
             ]
         },
         {
@@ -21550,8 +21550,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 29,
             "floors": [
-                7,
-                7
+                19,
+                22
             ]
         },
         {
@@ -21559,8 +21559,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 34,
             "floors": [
-                8,
-                8
+                22,
+                25
             ]
         },
         {
@@ -21568,8 +21568,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 23,
             "floors": [
-                8,
-                8
+                22,
+                25
             ]
         },
         {
@@ -21577,8 +21577,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 25,
             "floors": [
-                8,
-                8
+                22,
+                25
             ]
         },
         {
@@ -21586,8 +21586,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 36,
             "floors": [
-                8,
-                8
+                22,
+                25
             ]
         },
         {
@@ -21595,8 +21595,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 36,
             "floors": [
-                8,
-                8
+                22,
+                25
             ]
         },
         {
@@ -21604,8 +21604,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 29,
             "floors": [
-                8,
-                8
+                22,
+                25
             ]
         },
         {
@@ -21613,8 +21613,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 34,
             "floors": [
-                9,
-                9
+                25,
+                28
             ]
         },
         {
@@ -21622,8 +21622,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 23,
             "floors": [
-                9,
-                9
+                25,
+                28
             ]
         },
         {
@@ -21631,8 +21631,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 25,
             "floors": [
-                9,
-                9
+                25,
+                28
             ]
         },
         {
@@ -21640,8 +21640,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 36,
             "floors": [
-                9,
-                9
+                25,
+                28
             ]
         },
         {
@@ -21649,8 +21649,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 36,
             "floors": [
-                9,
-                9
+                25,
+                28
             ]
         },
         {
@@ -21658,8 +21658,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 35,
             "floors": [
-                10,
-                10
+                28,
+                31
             ]
         },
         {
@@ -21667,8 +21667,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 24,
             "floors": [
-                10,
-                10
+                28,
+                31
             ]
         },
         {
@@ -21676,8 +21676,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 26,
             "floors": [
-                10,
-                10
+                28,
+                31
             ]
         },
         {
@@ -21685,8 +21685,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 36,
             "floors": [
-                10,
-                10
+                28,
+                31
             ]
         },
         {
@@ -21694,8 +21694,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 37,
             "floors": [
-                10,
-                10
+                28,
+                31
             ]
         },
         {
@@ -21722,7 +21722,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21731,7 +21731,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21740,7 +21740,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21749,7 +21749,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21758,7 +21758,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21767,7 +21767,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21776,7 +21776,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21785,7 +21785,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21794,7 +21794,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21803,7 +21803,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21812,7 +21812,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21821,7 +21821,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21830,7 +21830,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21839,7 +21839,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21848,7 +21848,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21857,7 +21857,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21866,7 +21866,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 9,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21875,7 +21875,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21884,7 +21884,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21893,7 +21893,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21902,7 +21902,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21911,7 +21911,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21920,7 +21920,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 18,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21929,7 +21929,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21938,7 +21938,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21947,7 +21947,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21956,7 +21956,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21965,7 +21965,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21974,7 +21974,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21983,7 +21983,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -21992,7 +21992,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22001,7 +22001,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 8,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22010,7 +22010,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22019,7 +22019,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22028,7 +22028,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22037,7 +22037,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22046,7 +22046,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22055,7 +22055,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22064,7 +22064,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22073,7 +22073,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22082,7 +22082,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22091,7 +22091,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 38,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22100,7 +22100,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22109,7 +22109,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22118,7 +22118,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 5,
             "floors": [
                 1,
-                5
+                6
             ]
         },
         {
@@ -22127,7 +22127,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22136,7 +22136,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22145,7 +22145,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22154,7 +22154,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22163,7 +22163,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22172,7 +22172,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22181,7 +22181,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22190,7 +22190,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22199,7 +22199,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22208,7 +22208,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22217,7 +22217,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22226,7 +22226,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22235,7 +22235,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22244,7 +22244,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22253,7 +22253,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22262,7 +22262,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 21,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22271,7 +22271,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22280,7 +22280,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22289,7 +22289,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22298,7 +22298,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22307,7 +22307,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22316,7 +22316,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22325,7 +22325,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 19,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22334,7 +22334,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22343,7 +22343,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22352,7 +22352,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22361,7 +22361,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22370,7 +22370,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 47,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22379,7 +22379,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22388,7 +22388,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22397,7 +22397,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22406,7 +22406,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 9,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22415,7 +22415,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22424,7 +22424,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22433,7 +22433,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22442,7 +22442,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22451,7 +22451,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22460,7 +22460,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22469,7 +22469,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22478,7 +22478,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22487,7 +22487,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 43,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22496,7 +22496,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 39,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22505,7 +22505,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22514,7 +22514,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 41,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22523,7 +22523,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 6,
             "floors": [
                 6,
-                9
+                10
             ]
         },
         {
@@ -22532,7 +22532,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 7,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22541,7 +22541,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22550,7 +22550,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 45,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22559,7 +22559,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22568,7 +22568,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22577,7 +22577,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22586,7 +22586,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22595,7 +22595,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22604,7 +22604,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22613,7 +22613,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22622,7 +22622,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22631,7 +22631,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22640,7 +22640,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22649,7 +22649,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22658,7 +22658,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22667,7 +22667,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 22,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22676,7 +22676,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22685,7 +22685,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22694,7 +22694,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 7,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22703,7 +22703,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22712,7 +22712,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22721,7 +22721,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 16,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22730,7 +22730,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22739,7 +22739,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22748,7 +22748,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22757,7 +22757,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 7,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22766,7 +22766,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22775,7 +22775,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 48,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22784,7 +22784,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 17,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22793,7 +22793,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22802,7 +22802,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22811,7 +22811,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22820,7 +22820,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22829,7 +22829,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22838,7 +22838,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22847,7 +22847,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22856,7 +22856,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 7,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22865,7 +22865,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22874,7 +22874,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22883,7 +22883,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22892,7 +22892,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 44,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22901,7 +22901,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22910,7 +22910,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22919,7 +22919,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22928,7 +22928,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 7,
             "floors": [
                 10,
-                14
+                16
             ]
         },
         {
@@ -22936,8 +22936,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22945,8 +22945,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22954,8 +22954,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22963,8 +22963,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22972,8 +22972,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22981,8 +22981,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22990,8 +22990,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -22999,8 +22999,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23008,8 +23008,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23017,8 +23017,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23026,8 +23026,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23035,8 +23035,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23044,8 +23044,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23053,8 +23053,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23062,8 +23062,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23071,8 +23071,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 23,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23080,8 +23080,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23089,8 +23089,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23098,8 +23098,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23107,8 +23107,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 41,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23116,8 +23116,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23125,8 +23125,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23134,8 +23134,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 21,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23143,8 +23143,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23152,8 +23152,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23161,8 +23161,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23170,8 +23170,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23179,8 +23179,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 49,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23188,8 +23188,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23197,8 +23197,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23206,8 +23206,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23215,8 +23215,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23224,8 +23224,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 14,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23233,8 +23233,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23242,8 +23242,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23251,8 +23251,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23260,8 +23260,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23269,8 +23269,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 41,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23278,8 +23278,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23287,8 +23287,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23296,8 +23296,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23305,8 +23305,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 41,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23314,8 +23314,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23323,8 +23323,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23332,8 +23332,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 8,
             "floors": [
-                15,
-                19
+                16,
+                21
             ]
         },
         {
@@ -23341,8 +23341,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 9,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23350,8 +23350,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23359,8 +23359,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23368,8 +23368,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23377,8 +23377,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23386,8 +23386,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23395,8 +23395,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23404,8 +23404,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23413,8 +23413,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23422,8 +23422,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23431,8 +23431,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23440,8 +23440,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23449,8 +23449,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23458,8 +23458,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23467,8 +23467,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23476,8 +23476,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 24,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23485,8 +23485,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23494,8 +23494,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23503,8 +23503,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 9,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23512,8 +23512,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 42,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23521,8 +23521,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23530,8 +23530,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23539,8 +23539,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 22,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23548,8 +23548,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23557,8 +23557,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23566,8 +23566,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 9,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23575,8 +23575,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23584,8 +23584,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 50,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23593,8 +23593,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23602,8 +23602,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23611,8 +23611,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23620,8 +23620,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23629,8 +23629,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 15,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23638,8 +23638,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23647,8 +23647,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23656,8 +23656,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23665,8 +23665,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 9,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23674,8 +23674,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 42,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23683,8 +23683,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23692,8 +23692,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23701,8 +23701,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 46,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23710,8 +23710,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 42,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23719,8 +23719,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23728,8 +23728,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 44,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23737,8 +23737,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 9,
             "floors": [
-                20,
-                24
+                21,
+                27
             ]
         },
         {
@@ -23746,8 +23746,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23755,8 +23755,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23764,8 +23764,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 48,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23773,8 +23773,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23782,8 +23782,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23791,8 +23791,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23800,8 +23800,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23809,8 +23809,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23818,8 +23818,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23827,8 +23827,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23836,8 +23836,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 20,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23845,8 +23845,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23854,8 +23854,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23863,8 +23863,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23872,8 +23872,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23881,8 +23881,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 25,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23890,8 +23890,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 14,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23899,8 +23899,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23908,8 +23908,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23917,8 +23917,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23926,8 +23926,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23935,8 +23935,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 19,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23944,8 +23944,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 23,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23953,8 +23953,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23962,8 +23962,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 20,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23971,8 +23971,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23980,8 +23980,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23989,8 +23989,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 51,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -23998,8 +23998,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 20,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24007,8 +24007,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24016,8 +24016,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 2,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24025,8 +24025,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24034,8 +24034,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 16,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24043,8 +24043,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24052,8 +24052,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24061,8 +24061,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24070,8 +24070,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24079,8 +24079,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24088,8 +24088,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24097,8 +24097,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24106,8 +24106,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 47,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24115,8 +24115,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 43,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24124,8 +24124,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 18,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24133,8 +24133,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 45,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24142,8 +24142,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 10,
             "floors": [
-                25,
-                29
+                27,
+                32
             ]
         },
         {
@@ -24402,7 +24402,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                4
+                11
             ]
         },
         {
@@ -24411,7 +24411,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                4
+                11
             ]
         },
         {
@@ -24420,7 +24420,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                4
+                11
             ]
         },
         {
@@ -24429,7 +24429,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                4
+                11
             ]
         },
         {
@@ -24437,8 +24437,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 30,
             "floors": [
-                5,
-                5
+                11,
+                14
             ]
         },
         {
@@ -24446,8 +24446,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 30,
             "floors": [
-                5,
-                5
+                11,
+                14
             ]
         },
         {
@@ -24455,8 +24455,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 30,
             "floors": [
-                5,
-                5
+                11,
+                14
             ]
         },
         {
@@ -24464,8 +24464,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 30,
             "floors": [
-                5,
-                5
+                11,
+                14
             ]
         },
         {
@@ -24473,8 +24473,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 28,
             "floors": [
-                5,
-                5
+                11,
+                14
             ]
         },
         {
@@ -24482,8 +24482,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                6,
-                6
+                14,
+                17
             ]
         },
         {
@@ -24491,8 +24491,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 31,
             "floors": [
-                6,
-                6
+                14,
+                17
             ]
         },
         {
@@ -24500,8 +24500,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 31,
             "floors": [
-                6,
-                6
+                14,
+                17
             ]
         },
         {
@@ -24509,8 +24509,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                6,
-                6
+                14,
+                17
             ]
         },
         {
@@ -24518,8 +24518,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 29,
             "floors": [
-                6,
-                6
+                14,
+                17
             ]
         },
         {
@@ -24527,8 +24527,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                7,
-                7
+                17,
+                20
             ]
         },
         {
@@ -24536,8 +24536,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 31,
             "floors": [
-                7,
-                7
+                17,
+                20
             ]
         },
         {
@@ -24545,8 +24545,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 31,
             "floors": [
-                7,
-                7
+                17,
+                20
             ]
         },
         {
@@ -24554,8 +24554,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                7,
-                7
+                17,
+                20
             ]
         },
         {
@@ -24563,8 +24563,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 29,
             "floors": [
-                7,
-                7
+                17,
+                20
             ]
         },
         {
@@ -24572,8 +24572,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 31,
             "floors": [
-                8,
-                8
+                20,
+                22
             ]
         },
         {
@@ -24581,8 +24581,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 31,
             "floors": [
-                8,
-                8
+                20,
+                22
             ]
         },
         {
@@ -24590,8 +24590,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 31,
             "floors": [
-                8,
-                8
+                20,
+                22
             ]
         },
         {
@@ -24599,8 +24599,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 31,
             "floors": [
-                8,
-                8
+                20,
+                22
             ]
         },
         {
@@ -24608,8 +24608,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 29,
             "floors": [
-                8,
-                8
+                20,
+                22
             ]
         },
         {
@@ -24617,8 +24617,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 31,
             "floors": [
-                9,
-                9
+                22,
+                25
             ]
         },
         {
@@ -24626,8 +24626,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 31,
             "floors": [
-                9,
-                9
+                22,
+                25
             ]
         },
         {
@@ -24635,8 +24635,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 31,
             "floors": [
-                9,
-                9
+                22,
+                25
             ]
         },
         {
@@ -24644,8 +24644,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 29,
             "floors": [
-                9,
-                9
+                22,
+                25
             ]
         },
         {
@@ -24653,8 +24653,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 32,
             "floors": [
-                10,
-                11
+                25,
+                31
             ]
         },
         {
@@ -24662,8 +24662,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 32,
             "floors": [
-                10,
-                11
+                25,
+                31
             ]
         },
         {
@@ -24671,8 +24671,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 32,
             "floors": [
-                10,
-                11
+                25,
+                31
             ]
         },
         {
@@ -24680,8 +24680,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 27,
             "level": 30,
             "floors": [
-                10,
-                11
+                25,
+                31
             ]
         },
         {
@@ -24689,8 +24689,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 32,
             "floors": [
-                12,
-                14
+                31,
+                39
             ]
         },
         {
@@ -24698,8 +24698,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 32,
             "floors": [
-                12,
-                14
+                31,
+                39
             ]
         },
         {
@@ -24707,8 +24707,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 32,
             "floors": [
-                12,
-                14
+                31,
+                39
             ]
         },
         {
@@ -24716,8 +24716,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 30,
             "floors": [
-                12,
-                14
+                31,
+                39
             ]
         },
         {
@@ -24725,8 +24725,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 33,
             "floors": [
-                15,
-                15
+                39,
+                41
             ]
         },
         {
@@ -24734,8 +24734,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 33,
             "floors": [
-                15,
-                15
+                39,
+                41
             ]
         },
         {
@@ -24743,8 +24743,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 33,
             "floors": [
-                15,
-                15
+                39,
+                41
             ]
         },
         {
@@ -24752,8 +24752,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 29,
             "level": 31,
             "floors": [
-                15,
-                15
+                39,
+                41
             ]
         },
         {
@@ -24838,7 +24838,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                1
+                6
             ]
         },
         {
@@ -24847,7 +24847,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                1
+                6
             ]
         },
         {
@@ -24856,7 +24856,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                1
+                6
             ]
         },
         {
@@ -24864,8 +24864,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 7,
             "floors": [
-                2,
-                2
+                7,
+                12
             ]
         },
         {
@@ -24873,8 +24873,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 10,
             "floors": [
-                2,
-                2
+                7,
+                12
             ]
         },
         {
@@ -24882,8 +24882,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 35,
             "level": 10,
             "floors": [
-                2,
-                2
+                7,
+                12
             ]
         },
         {
@@ -24891,8 +24891,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 24,
             "level": 11,
             "floors": [
-                2,
-                2
+                7,
+                12
             ]
         },
         {
@@ -24900,8 +24900,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 11,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24909,8 +24909,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 7,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24918,8 +24918,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 10,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24927,8 +24927,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 10,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24936,8 +24936,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 7,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24945,8 +24945,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 14,
             "level": 11,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24954,8 +24954,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 15,
             "floors": [
-                3,
-                3
+                13,
+                18
             ]
         },
         {
@@ -24963,8 +24963,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 11,
             "floors": [
-                4,
-                4
+                19,
+                24
             ]
         },
         {
@@ -24972,8 +24972,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 7,
             "floors": [
-                4,
-                4
+                19,
+                24
             ]
         },
         {
@@ -24981,8 +24981,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 7,
             "floors": [
-                4,
-                4
+                19,
+                24
             ]
         },
         {
@@ -24990,8 +24990,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 21,
             "level": 11,
             "floors": [
-                4,
-                4
+                19,
+                24
             ]
         },
         {
@@ -24999,8 +24999,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 15,
             "floors": [
-                4,
-                4
+                19,
+                24
             ]
         },
         {
@@ -25008,8 +25008,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 31,
             "level": 11,
             "floors": [
-                5,
-                5
+                25,
+                30
             ]
         },
         {
@@ -25017,8 +25017,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 7,
             "floors": [
-                5,
-                5
+                25,
+                30
             ]
         },
         {
@@ -25026,8 +25026,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 11,
             "floors": [
-                5,
-                5
+                25,
+                30
             ]
         },
         {
@@ -25035,8 +25035,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 15,
             "floors": [
-                5,
-                5
+                25,
+                30
             ]
         },
         {
@@ -25044,8 +25044,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 31,
             "level": 12,
             "floors": [
-                6,
-                7
+                31,
+                42
             ]
         },
         {
@@ -25053,8 +25053,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 8,
             "floors": [
-                6,
-                7
+                31,
+                42
             ]
         },
         {
@@ -25062,8 +25062,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 12,
             "floors": [
-                6,
-                7
+                31,
+                42
             ]
         },
         {
@@ -25071,8 +25071,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 16,
             "floors": [
-                6,
-                7
+                31,
+                42
             ]
         },
         {
@@ -25099,7 +25099,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                2
+                11
             ]
         },
         {
@@ -25108,7 +25108,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                2
+                11
             ]
         },
         {
@@ -25117,7 +25117,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                2
+                11
             ]
         },
         {
@@ -25126,7 +25126,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 26,
             "floors": [
                 1,
-                2
+                11
             ]
         },
         {
@@ -25135,7 +25135,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                2
+                11
             ]
         },
         {
@@ -25143,8 +25143,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                3,
-                4
+                11,
+                22
             ]
         },
         {
@@ -25152,8 +25152,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                3,
-                4
+                11,
+                22
             ]
         },
         {
@@ -25161,8 +25161,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 28,
             "floors": [
-                3,
-                4
+                11,
+                22
             ]
         },
         {
@@ -25170,8 +25170,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                3,
-                4
+                11,
+                22
             ]
         },
         {
@@ -25179,8 +25179,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 26,
             "floors": [
-                3,
-                4
+                11,
+                22
             ]
         },
         {
@@ -25188,8 +25188,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                3,
-                4
+                11,
+                22
             ]
         },
         {
@@ -25197,8 +25197,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                5,
-                5
+                22,
+                27
             ]
         },
         {
@@ -25206,8 +25206,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                5,
-                5
+                22,
+                27
             ]
         },
         {
@@ -25215,8 +25215,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 28,
             "floors": [
-                5,
-                5
+                22,
+                27
             ]
         },
         {
@@ -25224,8 +25224,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                5,
-                5
+                22,
+                27
             ]
         },
         {
@@ -25233,8 +25233,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 26,
             "floors": [
-                5,
-                5
+                22,
+                27
             ]
         },
         {
@@ -25242,8 +25242,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 19,
             "level": 28,
             "floors": [
-                5,
-                5
+                22,
+                27
             ]
         },
         {
@@ -25251,8 +25251,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 29,
             "floors": [
-                6,
-                8
+                27,
+                43
             ]
         },
         {
@@ -25260,8 +25260,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 29,
             "floors": [
-                6,
-                8
+                27,
+                43
             ]
         },
         {
@@ -25269,8 +25269,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 29,
             "floors": [
-                6,
-                8
+                27,
+                43
             ]
         },
         {
@@ -25278,8 +25278,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 27,
             "floors": [
-                6,
-                8
+                27,
+                43
             ]
         },
         {
@@ -25287,8 +25287,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 23,
             "level": 29,
             "floors": [
-                6,
-                8
+                27,
+                43
             ]
         },
         {
@@ -25771,7 +25771,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25780,7 +25780,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25789,7 +25789,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25798,7 +25798,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25807,7 +25807,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25816,7 +25816,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25825,7 +25825,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 32,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25834,7 +25834,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25843,7 +25843,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25852,7 +25852,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25861,7 +25861,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25870,7 +25870,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25879,7 +25879,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25888,7 +25888,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25897,7 +25897,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25906,7 +25906,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25915,7 +25915,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25924,7 +25924,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25933,7 +25933,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25942,7 +25942,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25951,7 +25951,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25960,7 +25960,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 36,
             "floors": [
                 1,
-                5
+                52
             ]
         },
         {
@@ -25987,7 +25987,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 45,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -25996,7 +25996,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26005,7 +26005,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26014,7 +26014,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26023,7 +26023,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26032,7 +26032,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26041,7 +26041,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26050,7 +26050,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26059,7 +26059,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26068,7 +26068,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26077,7 +26077,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26086,7 +26086,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26095,7 +26095,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26104,7 +26104,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26113,7 +26113,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26122,7 +26122,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 42,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26131,7 +26131,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26140,7 +26140,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26149,7 +26149,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 46,
             "floors": [
                 1,
-                5
+                11
             ]
         },
         {
@@ -26157,8 +26157,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26166,8 +26166,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26175,8 +26175,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26184,8 +26184,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26193,8 +26193,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26202,8 +26202,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26211,8 +26211,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26220,8 +26220,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26229,8 +26229,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26238,8 +26238,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26247,8 +26247,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26256,8 +26256,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26265,8 +26265,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26274,8 +26274,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26283,8 +26283,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26292,8 +26292,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26301,8 +26301,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26310,8 +26310,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26319,8 +26319,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                6,
-                7
+                11,
+                15
             ]
         },
         {
@@ -26328,8 +26328,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 46,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26337,8 +26337,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26346,8 +26346,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26355,8 +26355,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 29,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26364,8 +26364,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26373,8 +26373,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26382,8 +26382,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26391,8 +26391,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26400,8 +26400,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 11,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26409,8 +26409,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26418,8 +26418,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26427,8 +26427,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26436,8 +26436,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26445,8 +26445,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26454,8 +26454,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26463,8 +26463,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26472,8 +26472,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 43,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26481,8 +26481,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 15,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26490,8 +26490,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26499,8 +26499,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 47,
             "floors": [
-                8,
-                9
+                15,
+                19
             ]
         },
         {
@@ -26508,8 +26508,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 47,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26517,8 +26517,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26526,8 +26526,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26535,8 +26535,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 30,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26544,8 +26544,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26553,8 +26553,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26562,8 +26562,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26571,8 +26571,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26580,8 +26580,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 12,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26589,8 +26589,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26598,8 +26598,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26607,8 +26607,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26616,8 +26616,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26625,8 +26625,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26634,8 +26634,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26643,8 +26643,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26652,8 +26652,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 44,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26661,8 +26661,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 16,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26670,8 +26670,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26679,8 +26679,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 48,
             "floors": [
-                10,
-                14
+                19,
+                30
             ]
         },
         {
@@ -26688,8 +26688,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26697,8 +26697,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26706,8 +26706,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26715,8 +26715,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26724,8 +26724,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26733,8 +26733,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26742,8 +26742,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26751,8 +26751,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26760,8 +26760,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26769,8 +26769,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26778,8 +26778,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26787,8 +26787,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26796,8 +26796,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26805,8 +26805,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26814,8 +26814,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26823,8 +26823,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 45,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26832,8 +26832,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26841,8 +26841,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26850,8 +26850,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 5,
             "level": 49,
             "floors": [
-                15,
-                15
+                30,
+                32
             ]
         },
         {
@@ -26859,8 +26859,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26868,8 +26868,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26877,8 +26877,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26886,8 +26886,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26895,8 +26895,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26904,8 +26904,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26913,8 +26913,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26922,8 +26922,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26931,8 +26931,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26940,8 +26940,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26949,8 +26949,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26958,8 +26958,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26967,8 +26967,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26976,8 +26976,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26985,8 +26985,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -26994,8 +26994,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 45,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -27003,8 +27003,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -27012,8 +27012,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -27021,8 +27021,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                16,
-                16
+                32,
+                34
             ]
         },
         {
@@ -27030,8 +27030,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27039,8 +27039,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27048,8 +27048,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27057,8 +27057,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27066,8 +27066,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27075,8 +27075,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27084,8 +27084,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27093,8 +27093,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27102,8 +27102,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27111,8 +27111,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27120,8 +27120,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27129,8 +27129,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27138,8 +27138,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27147,8 +27147,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27156,8 +27156,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27165,8 +27165,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 45,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27174,8 +27174,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27183,8 +27183,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27192,8 +27192,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27201,8 +27201,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 53,
             "floors": [
-                17,
-                17
+                34,
+                36
             ]
         },
         {
@@ -27210,8 +27210,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 48,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27219,8 +27219,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27228,8 +27228,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27237,8 +27237,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27246,8 +27246,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27255,8 +27255,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27264,8 +27264,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27273,8 +27273,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 13,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27282,8 +27282,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27291,8 +27291,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27300,8 +27300,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27309,8 +27309,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27318,8 +27318,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27327,8 +27327,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27336,8 +27336,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27345,8 +27345,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 45,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27354,8 +27354,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 1,
             "level": 17,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27363,8 +27363,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27372,8 +27372,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 49,
             "floors": [
-                18,
-                19
+                36,
+                40
             ]
         },
         {
@@ -27400,7 +27400,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                1
+                3
             ]
         },
         {
@@ -27409,7 +27409,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                1
+                3
             ]
         },
         {
@@ -27418,7 +27418,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                1
+                3
             ]
         },
         {
@@ -27427,7 +27427,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                1
+                3
             ]
         },
         {
@@ -27436,7 +27436,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                1
+                3
             ]
         },
         {
@@ -27444,8 +27444,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                2,
-                2
+                4,
+                6
             ]
         },
         {
@@ -27453,8 +27453,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                2,
-                2
+                4,
+                6
             ]
         },
         {
@@ -27462,8 +27462,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                2,
-                2
+                4,
+                6
             ]
         },
         {
@@ -27471,8 +27471,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                2,
-                2
+                4,
+                6
             ]
         },
         {
@@ -27480,8 +27480,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                2,
-                2
+                4,
+                6
             ]
         },
         {
@@ -27489,8 +27489,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                2,
-                2
+                4,
+                6
             ]
         },
         {
@@ -27498,8 +27498,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                3,
-                3
+                7,
+                9
             ]
         },
         {
@@ -27507,8 +27507,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                3,
-                3
+                7,
+                9
             ]
         },
         {
@@ -27516,8 +27516,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                3,
-                3
+                7,
+                9
             ]
         },
         {
@@ -27525,8 +27525,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                3,
-                3
+                7,
+                9
             ]
         },
         {
@@ -27534,8 +27534,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                3,
-                3
+                7,
+                9
             ]
         },
         {
@@ -27543,8 +27543,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                4,
-                5
+                10,
+                15
             ]
         },
         {
@@ -27552,8 +27552,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                4,
-                5
+                10,
+                15
             ]
         },
         {
@@ -27561,8 +27561,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                4,
-                5
+                10,
+                15
             ]
         },
         {
@@ -27570,8 +27570,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                4,
-                5
+                10,
+                15
             ]
         },
         {
@@ -27579,8 +27579,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 13,
             "floors": [
-                4,
-                5
+                10,
+                15
             ]
         },
         {
@@ -27588,8 +27588,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                6,
-                6
+                16,
+                18
             ]
         },
         {
@@ -27597,8 +27597,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                6,
-                6
+                16,
+                18
             ]
         },
         {
@@ -27606,8 +27606,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                6,
-                6
+                16,
+                18
             ]
         },
         {
@@ -27615,8 +27615,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                6,
-                6
+                16,
+                18
             ]
         },
         {
@@ -27624,8 +27624,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                6,
-                6
+                16,
+                18
             ]
         },
         {
@@ -27633,8 +27633,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                7,
-                7
+                19,
+                21
             ]
         },
         {
@@ -27642,8 +27642,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                7,
-                7
+                19,
+                21
             ]
         },
         {
@@ -27651,8 +27651,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                7,
-                7
+                19,
+                21
             ]
         },
         {
@@ -27660,8 +27660,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                7,
-                7
+                19,
+                21
             ]
         },
         {
@@ -27669,8 +27669,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 20,
             "level": 14,
             "floors": [
-                7,
-                7
+                19,
+                21
             ]
         },
         {
@@ -27678,8 +27678,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                8,
-                8
+                22,
+                24
             ]
         },
         {
@@ -27687,8 +27687,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                8,
-                8
+                22,
+                24
             ]
         },
         {
@@ -27696,8 +27696,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                8,
-                8
+                22,
+                24
             ]
         },
         {
@@ -27705,8 +27705,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                8,
-                8
+                22,
+                24
             ]
         },
         {
@@ -27714,8 +27714,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 14,
             "floors": [
-                8,
-                8
+                22,
+                24
             ]
         },
         {
@@ -27723,8 +27723,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                9,
-                9
+                25,
+                27
             ]
         },
         {
@@ -27732,8 +27732,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                9,
-                9
+                25,
+                27
             ]
         },
         {
@@ -27741,8 +27741,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                9,
-                9
+                25,
+                27
             ]
         },
         {
@@ -27750,8 +27750,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 14,
             "floors": [
-                9,
-                9
+                25,
+                27
             ]
         },
         {
@@ -27759,8 +27759,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 14,
             "floors": [
-                9,
-                9
+                25,
+                27
             ]
         },
         {
@@ -27768,8 +27768,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                10,
-                10
+                28,
+                30
             ]
         },
         {
@@ -27777,8 +27777,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                10,
-                10
+                28,
+                30
             ]
         },
         {
@@ -27786,8 +27786,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                10,
-                10
+                28,
+                30
             ]
         },
         {
@@ -27795,8 +27795,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                10,
-                10
+                28,
+                30
             ]
         },
         {
@@ -27804,8 +27804,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                10,
-                10
+                28,
+                30
             ]
         },
         {
@@ -27813,8 +27813,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 15,
             "floors": [
-                10,
-                10
+                28,
+                30
             ]
         },
         {
@@ -27822,8 +27822,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                11,
-                11
+                31,
+                33
             ]
         },
         {
@@ -27831,8 +27831,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                11,
-                11
+                31,
+                33
             ]
         },
         {
@@ -27840,8 +27840,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                11,
-                11
+                31,
+                33
             ]
         },
         {
@@ -27849,8 +27849,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                11,
-                11
+                31,
+                33
             ]
         },
         {
@@ -27858,8 +27858,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 15,
             "floors": [
-                11,
-                11
+                31,
+                33
             ]
         },
         {
@@ -27867,8 +27867,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                12,
-                12
+                34,
+                36
             ]
         },
         {
@@ -27876,8 +27876,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                12,
-                12
+                34,
+                36
             ]
         },
         {
@@ -27885,8 +27885,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                12,
-                12
+                34,
+                36
             ]
         },
         {
@@ -27894,8 +27894,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 15,
             "floors": [
-                12,
-                12
+                34,
+                36
             ]
         },
         {
@@ -27903,8 +27903,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 11,
             "level": 15,
             "floors": [
-                12,
-                12
+                34,
+                36
             ]
         },
         {
@@ -27912,8 +27912,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                13,
-                14
+                37,
+                42
             ]
         },
         {
@@ -27921,8 +27921,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                13,
-                14
+                37,
+                42
             ]
         },
         {
@@ -27930,8 +27930,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                13,
-                14
+                37,
+                42
             ]
         },
         {
@@ -27939,8 +27939,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                13,
-                14
+                37,
+                42
             ]
         },
         {
@@ -27948,8 +27948,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                13,
-                14
+                37,
+                42
             ]
         },
         {
@@ -27957,8 +27957,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 15,
             "floors": [
-                13,
-                14
+                37,
+                42
             ]
         },
         {
@@ -28043,7 +28043,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                34
             ]
         },
         {
@@ -28052,7 +28052,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                34
             ]
         },
         {
@@ -28061,7 +28061,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 27,
             "floors": [
                 1,
-                5
+                34
             ]
         },
         {
@@ -28070,7 +28070,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 29,
             "floors": [
                 1,
-                5
+                34
             ]
         },
         {
@@ -28079,7 +28079,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 28,
             "floors": [
                 1,
-                5
+                34
             ]
         },
         {
@@ -28088,7 +28088,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                34
             ]
         },
         {
@@ -28096,8 +28096,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28105,8 +28105,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28114,8 +28114,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 28,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28123,8 +28123,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 30,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28132,8 +28132,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 29,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28141,8 +28141,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28150,8 +28150,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 32,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28159,8 +28159,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 32,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28168,8 +28168,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 29,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28177,8 +28177,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28186,8 +28186,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 30,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28195,8 +28195,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 32,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28204,8 +28204,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 100,
             "level": 51,
             "floors": [
-                6,
-                8
+                34,
+                54
             ]
         },
         {
@@ -28340,7 +28340,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28349,7 +28349,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28358,7 +28358,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28367,7 +28367,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 33,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28375,8 +28375,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 34,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28384,8 +28384,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 31,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28393,8 +28393,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 32,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28402,8 +28402,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 25,
             "level": 34,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28412,7 +28412,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28421,7 +28421,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 37,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28430,7 +28430,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 32,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28439,7 +28439,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 34,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28448,7 +28448,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 45,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28457,7 +28457,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 35,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28466,7 +28466,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 32,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28475,7 +28475,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 40,
             "floors": [
                 1,
-                5
+                35
             ]
         },
         {
@@ -28483,8 +28483,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 34,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28492,8 +28492,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 37,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28501,8 +28501,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 32,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28510,8 +28510,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 10,
             "level": 34,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28519,8 +28519,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 45,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28528,8 +28528,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 32,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28537,8 +28537,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 4,
             "level": 35,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28546,8 +28546,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 32,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28555,8 +28555,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 16,
             "level": 40,
             "floors": [
-                6,
-                8
+                36,
+                56
             ]
         },
         {
@@ -28583,7 +28583,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 10,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -28592,7 +28592,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -28601,7 +28601,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -28610,7 +28610,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -28619,7 +28619,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -28628,7 +28628,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -28636,8 +28636,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 10,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28645,8 +28645,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 14,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28654,8 +28654,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 6,
             "level": 11,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28663,8 +28663,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 11,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28672,8 +28672,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 11,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28681,8 +28681,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 11,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28690,8 +28690,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 11,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28699,8 +28699,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 12,
             "level": 11,
             "floors": [
-                4,
-                4
+                15,
+                20
             ]
         },
         {
@@ -28708,8 +28708,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 14,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28717,8 +28717,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 7,
             "level": 11,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28726,8 +28726,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 11,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28735,8 +28735,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 11,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28744,8 +28744,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 11,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28753,8 +28753,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 11,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28762,8 +28762,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 13,
             "level": 11,
             "floors": [
-                5,
-                5
+                20,
+                25
             ]
         },
         {
@@ -28771,8 +28771,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                6,
-                6
+                25,
+                29
             ]
         },
         {
@@ -28780,8 +28780,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 12,
             "floors": [
-                6,
-                6
+                25,
+                29
             ]
         },
         {
@@ -28789,8 +28789,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                6,
-                6
+                25,
+                29
             ]
         },
         {
@@ -28798,8 +28798,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                6,
-                6
+                25,
+                29
             ]
         },
         {
@@ -28807,8 +28807,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                6,
-                6
+                25,
+                29
             ]
         },
         {
@@ -28816,8 +28816,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                6,
-                6
+                25,
+                29
             ]
         },
         {
@@ -28825,8 +28825,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 15,
             "floors": [
-                7,
-                7
+                30,
+                34
             ]
         },
         {
@@ -28834,8 +28834,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 12,
             "floors": [
-                7,
-                7
+                30,
+                34
             ]
         },
         {
@@ -28843,8 +28843,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                7,
-                7
+                30,
+                34
             ]
         },
         {
@@ -28852,8 +28852,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                7,
-                7
+                30,
+                34
             ]
         },
         {
@@ -28861,8 +28861,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                7,
-                7
+                30,
+                34
             ]
         },
         {
@@ -28870,8 +28870,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 18,
             "level": 12,
             "floors": [
-                7,
-                7
+                30,
+                34
             ]
         },
         {
@@ -28879,8 +28879,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 8,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28888,8 +28888,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28897,8 +28897,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28906,8 +28906,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28915,8 +28915,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28924,8 +28924,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28933,8 +28933,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 15,
             "level": 12,
             "floors": [
-                8,
-                9
+                34,
+                44
             ]
         },
         {
@@ -28942,8 +28942,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                10,
-                12
+                44,
+                58
             ]
         },
         {
@@ -28951,8 +28951,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                10,
-                12
+                44,
+                58
             ]
         },
         {
@@ -28960,8 +28960,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                10,
-                12
+                44,
+                58
             ]
         },
         {
@@ -28969,8 +28969,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                10,
-                12
+                44,
+                58
             ]
         },
         {
@@ -28978,8 +28978,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                10,
-                12
+                44,
+                58
             ]
         },
         {
@@ -28987,8 +28987,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 13,
             "floors": [
-                10,
-                12
+                44,
+                58
             ]
         },
         {
@@ -29015,7 +29015,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                55
             ]
         },
         {
@@ -29024,7 +29024,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                55
             ]
         },
         {
@@ -29033,7 +29033,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 20,
             "floors": [
                 1,
-                5
+                55
             ]
         },
         {
@@ -29088,7 +29088,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -29097,7 +29097,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -29106,7 +29106,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 31,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -29115,7 +29115,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 30,
             "floors": [
                 1,
-                3
+                15
             ]
         },
         {
@@ -29123,8 +29123,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 30,
             "floors": [
-                4,
-                5
+                16,
+                25
             ]
         },
         {
@@ -29132,8 +29132,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 30,
             "floors": [
-                4,
-                5
+                16,
+                25
             ]
         },
         {
@@ -29141,8 +29141,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 31,
             "floors": [
-                4,
-                5
+                16,
+                25
             ]
         },
         {
@@ -29150,8 +29150,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 28,
             "floors": [
-                4,
-                5
+                16,
+                25
             ]
         },
         {
@@ -29159,8 +29159,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 30,
             "floors": [
-                4,
-                5
+                16,
+                25
             ]
         },
         {
@@ -29168,8 +29168,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 31,
             "floors": [
-                6,
-                9
+                26,
+                45
             ]
         },
         {
@@ -29177,8 +29177,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 31,
             "floors": [
-                6,
-                9
+                26,
+                45
             ]
         },
         {
@@ -29186,8 +29186,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 32,
             "floors": [
-                6,
-                9
+                26,
+                45
             ]
         },
         {
@@ -29195,8 +29195,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 29,
             "floors": [
-                6,
-                9
+                26,
+                45
             ]
         },
         {
@@ -29204,8 +29204,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 31,
             "floors": [
-                6,
-                9
+                26,
+                45
             ]
         },
         {
@@ -29213,8 +29213,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 32,
             "floors": [
-                10,
-                12
+                46,
+                60
             ]
         },
         {
@@ -29222,8 +29222,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 26,
             "level": 32,
             "floors": [
-                10,
-                12
+                46,
+                60
             ]
         },
         {
@@ -29231,8 +29231,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 17,
             "level": 33,
             "floors": [
-                10,
-                12
+                46,
+                60
             ]
         },
         {
@@ -29240,8 +29240,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 9,
             "level": 30,
             "floors": [
-                10,
-                12
+                46,
+                60
             ]
         },
         {
@@ -29249,8 +29249,8 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "weight": 22,
             "level": 32,
             "floors": [
-                10,
-                12
+                46,
+                60
             ]
         },
         {
@@ -29571,7 +29571,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                74
             ]
         },
         {
@@ -29580,7 +29580,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                74
             ]
         },
         {
@@ -29589,7 +29589,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 13,
             "floors": [
                 1,
-                5
+                74
             ]
         },
         {
@@ -29636,7 +29636,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                76
             ]
         },
         {
@@ -29645,7 +29645,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                76
             ]
         },
         {
@@ -29654,7 +29654,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 11,
             "floors": [
                 1,
-                5
+                76
             ]
         },
         {
@@ -29709,7 +29709,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                80
             ]
         },
         {
@@ -29718,7 +29718,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                80
             ]
         },
         {
@@ -29727,7 +29727,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                80
             ]
         },
         {
@@ -29736,7 +29736,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 14,
             "floors": [
                 1,
-                5
+                80
             ]
         },
         {
@@ -29745,7 +29745,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 15,
             "floors": [
                 1,
-                5
+                80
             ]
         },
         {
@@ -29754,7 +29754,7 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
             "level": 12,
             "floors": [
                 1,
-                5
+                80
             ]
         },
         {

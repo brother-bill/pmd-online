@@ -178,4 +178,26 @@ describe('run-state quicksave (doc 05 §4)', () => {
         expect((await db.getRunState())?.collapseSettlementId).not.toBe(first.collapseSettlementId);
     });
 
+    it('reads a run parked past a shortened dungeon as standing at its boss floor (2026-10-26)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        // Parked on B9F of Surrounded Sea, which had ten regular floors and
+        // still has: that floor exists and is left alone.
+        await db.saveRunState({ dungeonId: 'surrounded-sea', runSeed: 7, floorNumber: 9, belly: 40,
+            inventory: [], status: 'active', rescueJobId: null });
+        // Parked on B25F of Mt. Faraway when it had fifteen (B16F boss): it
+        // has eleven regular floors now, so B25F is past the boss floor (B12F).
+        await db.saveRunState({ dungeonId: 'mt-faraway', runSeed: 8, floorNumber: 25, belly: 40,
+            inventory: [], status: 'awaiting-rescue', rescueJobId: 5 });
+        // The Pit is endless: its depth is never clamped.
+        await db.saveRunState({ dungeonId: 'the-pit', runSeed: 9, floorNumber: 140, belly: 40,
+            inventory: [], status: 'active', rescueJobId: null });
+
+        db = await h.reload();
+        expect((await db.getRunState('surrounded-sea'))?.floorNumber).toBe(9);
+        const faraway = (await db.getRunState('mt-faraway'))!;
+        expect(faraway.floorNumber).toBe(12);
+        expect(faraway.status).toBe('awaiting-rescue');
+        expect((await db.getRunState('the-pit'))?.floorNumber).toBe(140);
+    });
 });
