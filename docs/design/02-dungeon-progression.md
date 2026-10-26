@@ -22,11 +22,19 @@ _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have s
   Clearing dungeon _t_ for the first time unlocks dungeon _t+1_. Previously
   cleared dungeons stay open forever (needed for revisit-recruit, missions,
   and story quests).
-- **Every dungeon is 5 floors + a boss floor.** Floors 1–5 follow standard
-  mystery-dungeon rules (PIGO generation, stairs, traps, items, wild spawns,
-  monster houses, Kecleon shops). Stepping on floor 5's stairs leads to a
-  fixed **boss floor**: a single arena room, a brief scripted interaction,
-  then the fight (doc 03).
+- **Every dungeon is N regular floors + a boss floor.** _Was a flat 5, then
+  `5 + 5 × ⌊(index − 1) / 5⌋` (to 100); since 2026-10-26 N is **authored per
+  dungeon** in `DUNGEON_FLOORS` (`dungeon-registry.ts`), modelled on PMD's own
+  lengths: Act 1 runs 3 → 10 regular floors (Tiny Woods 4F to Surrounded Sea
+  11F, boss included), every dungeon through Act 4 (D1–55, just over half)
+  is under 30F, and Acts 5–8 climb to Silent Chasm's 99F. The rules are
+  pinned in `dungeon-registry.spec.ts`; jobs past a short dungeon's end are
+  staged on its last regular floor (`missionFloorFor`), and a run parked
+  past a shortened dungeon reads back at its boss floor (`parkedFloorFor`)._
+  The regular floors follow standard mystery-dungeon rules (PIGO generation,
+  stairs, traps, items, wild spawns, monster houses, Kecleon shops). Stepping
+  on the last regular floor's stairs leads to a fixed **boss floor**: a single
+  arena room, a brief scripted interaction, then the fight (doc 03).
 - **Dungeon 1's boss is Bidoof** (brief dialogue, then 4 Bidoof spawn).
   **Every dungeon after that has a legendary/mythical/UB boss, in strict
   National Dex order**, and the dungeon's tileset/spawn theme is chosen to
@@ -48,7 +56,7 @@ export interface DungeonDef {
   index: number;           // 1..104, unlock order
   displayName: string;     // i18n key
   tileset: string;         // one of the 141 CDN tileset names
-  floors: 5;               // main-quest dungeons are always 5 + boss
+  floors: number;          // regular floors before the boss floor (DUNGEON_FLOORS, authored)
   boss: { species: string; dexNo: number; count?: number };  // count for Bidoof×4-style fights
   themeTags: ThemeTag[];           // drives spawn-table generation (§5) + weather
   weatherPool?: WeatherType[];     // floor weather candidates (else derived from themes)
@@ -68,7 +76,7 @@ One linear ramp across the whole quest:
 
 ```
 DL(index)        = min(100, 3 + round((index − 1) × 0.95))   // dungeon level
-enemyLevel(f)    = max(1, min(100, DL + (f − 1)))            // floors 1..5 span DL .. DL+4 (2026-07-15: was DL−2..DL+2 — walking regen made under-DL mobs free XP; floors now ramp into the DL+5 boss)
+enemyLevel(f)    = max(1, min(100, DL + ⌊(f − 1)/(N − 1) × 4⌋)) // floors 1..N span DL .. DL+4, whatever N is (2026-07-15: was DL−2..DL+2 — walking regen made under-DL mobs free XP; floors now ramp into the DL+5 boss)
 bossLevel        = min(100, DL + 5)
 recommendedLevel = DL                                        // shown on dungeon select
 ```

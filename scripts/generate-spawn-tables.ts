@@ -21,6 +21,7 @@ import { Dex } from '@pkmn/dex';
 import {
     DUNGEON_REGISTRY,
     dungeonLevel,
+    rescaleFloorBand,
     type DungeonDef,
     type SpawnEntry,
     type ThemeTag,
@@ -221,11 +222,22 @@ for (const dungeon of DUNGEON_REGISTRY) {
     // Unified format (doc 16): when this dungeon's name matches an Explorers of
     // Sky dungeon, use its faithful per-floor bands as the CORE (A), then blend
     // a small type-matched newer-gen TAIL (B) so gen 5+ mons still appear.
+    //
+    // The EoS bands are that game's floor numbers. They are mapped onto THIS
+    // dungeon's authored length by proportion (`rescaleFloorBand`), so a
+    // dungeon shorter than its namesake still reaches the deep species and a
+    // longer one is not left with only the tail on its last floors.
     const eos = eosSpawns[normName(dungeon.displayName)];
     if (eos && eos.length) {
+        const eosFloors = Math.max(...eos.map(e => e.floors[1]));
         const core: SpawnEntry[] = eos.map(e => {
             assigned.add(e.species);
-            return { species: e.species, weight: e.weight, level: e.level, floors: e.floors };
+            return {
+                species: e.species,
+                weight: e.weight,
+                level: e.level,
+                floors: rescaleFloorBand(e.floors, eosFloors, dungeon.floors),
+            };
         });
         const coreNames = new Set(eos.map(e => e.species));
         const tail: SpawnEntry[] = candidates

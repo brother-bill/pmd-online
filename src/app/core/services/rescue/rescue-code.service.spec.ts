@@ -146,13 +146,13 @@ describe('SOS codes', () => {
 
     it('clamps a boss-floor collapse onto a floor that exists', () => {
         const { codes } = harness();
-        // Tiny Woods is five floors; a collapse on the boss floor reports 6.
+        // Tiny Woods is three floors; a collapse on the boss floor reports 4.
         const code = codes.sosCodeFor(
             runState({ dungeonId: 'tiny-woods', floorNumber: 99 }),
             'Bidoof',
         )!;
         const reading = codes.read(code);
-        expect(reading.ok && reading.code.floor).toBe(6);
+        expect(reading.ok && reading.code.floor).toBe(4);
     });
 });
 

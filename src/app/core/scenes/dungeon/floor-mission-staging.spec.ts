@@ -183,4 +183,18 @@ describe('mission staging is torn down with its floor', () => {
         expect(draw).not.toHaveBeenCalled();
         expect(h.scene.missionClientSprites.size).toBe(0);
     });
+
+    it('stages a B5F job in a three-floor dungeon on its last regular floor (2026-10-26 floor rebalance)', async () => {
+        // Board jobs name B1F–B5F; Tiny Woods now has three regular floors.
+        const deep: Mission = { ...rescue, id: 'daily-rescue-deep', targetFloor: 5 };
+        const h = makeScene([{ mission: deep }]);
+        await call(h.scene, 'spawnMissionObjectives'); // B1F
+        store.advanceFloor();
+        await call(h.scene, 'spawnMissionObjectives'); // B2F
+        expect(h.dungeonState.setMissionClient).not.toHaveBeenCalled();
+        store.advanceFloor();
+        await call(h.scene, 'spawnMissionObjectives'); // B3F, whose stairs lead to the boss
+        expect(h.dungeonState.setMissionClient).toHaveBeenCalledOnce();
+        expect(call(h.scene, 'missionObjectiveLabel', deep)).toBe('Rescue Caterpie — B3F');
+    });
 });

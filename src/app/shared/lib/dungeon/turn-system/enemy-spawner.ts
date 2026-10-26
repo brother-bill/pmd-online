@@ -32,7 +32,7 @@ export interface SpawnOptions {
     dungeonLevel?: number;
     floorNumber?: number;
     /** Total regular floors, so the level ramp is fitted to THIS dungeon's
-     *  length (they vary from 5 to 100 — see floorsForDungeon). */
+     *  length (they vary from 3 to 98 — see floorsForDungeon). */
     totalFloors?: number;
     /**
      * What this dungeon's secondary tiles are (doc 30 §1.3). Present →

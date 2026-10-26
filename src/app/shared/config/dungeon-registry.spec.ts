@@ -1,15 +1,23 @@
 import {
+    DUNGEON_FLOORS,
     DUNGEON_REGISTRY,
+    MAX_DUNGEON_FLOORS,
+    MIN_DUNGEON_FLOORS,
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
     floorsForDungeon,
     getDungeonById,
     getDungeonByIndex,
+    missionFloorFor,
+    parkedFloorFor,
     rankBand,
+    rescaleFloorBand,
     weatherPoolFor,
 } from './dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
+import { THREADS } from './regions.config';
+import { STORY_QUESTS } from './story-quests';
 
 describe('dungeon registry', () => {
     it('has 104 contiguous entries in unlock order', () => {
@@ -58,24 +66,128 @@ describe('dungeon registry', () => {
         expect(bossLevel(100)).toBe(100);
     });
 
-    it('grows the floor count every 5 dungeons, from 5 up to a 100 cap', () => {
-        expect(floorsForDungeon(1)).toBe(5);
-        expect(floorsForDungeon(5)).toBe(5);
-        expect(floorsForDungeon(6)).toBe(10);
-        expect(floorsForDungeon(11)).toBe(15);
-        expect(floorsForDungeon(50)).toBe(50);
-        expect(floorsForDungeon(96)).toBe(100);
-        expect(floorsForDungeon(104)).toBe(100); // capped, not 105
-        // The registry entries carry it.
-        expect(getDungeonByIndex(1)?.floors).toBe(5);
-        expect(getDungeonByIndex(104)?.floors).toBe(100);
+    describe('floor counts (PMD-scaled, owner 2026-10-26)', () => {
+        /** A dungeon's floors counting its boss floor — what a player counts. */
+        const total = (index: number): number => floorsForDungeon(index) + 1;
+        /** Doc 13 §6's acts, by dungeon index. */
+        const ACT_1 = [1, 10] as const;
+        const ACT_4_END = 55;
+
+        it('authors one length per dungeon, and the registry rows carry it', () => {
+            expect(DUNGEON_FLOORS).toHaveLength(DUNGEON_REGISTRY.length);
+            for (const d of DUNGEON_REGISTRY) expect(d.floors).toBe(floorsForDungeon(d.index));
+            expect(getDungeonById('tiny-woods')?.floors).toBe(3); // PMD Rescue Team: 3F
+            expect(getDungeonById('magma-cavern')?.floors).toBe(22); // + boss = 23F, like PMD's
+            expect(getDungeonById('sky-tower')?.floors).toBe(24); // + boss = 25F, like PMD's
+            expect(getDungeonById('silent-chasm')?.floors).toBe(98); // + boss = 99F, the post-game marathon
+            expect(MIN_DUNGEON_FLOORS).toBe(3);
+            expect(MAX_DUNGEON_FLOORS).toBe(98);
+        });
+
+        it('keeps every Act 1 dungeon at 25 floors or fewer, its finale included', () => {
+            for (let index = ACT_1[0]; index <= ACT_1[1]; index++) {
+                expect(total(index), `D${index}`).toBeLessThanOrEqual(25);
+            }
+        });
+
+        it('opens Act 1 much shorter than it closes, and never longer than the old formula', () => {
+            expect(total(1)).toBeLessThanOrEqual(5);
+            expect(floorsForDungeon(ACT_1[1])).toBeGreaterThanOrEqual(3 * floorsForDungeon(ACT_1[0]));
+            for (let index = ACT_1[0]; index <= ACT_1[1]; index++) {
+                if (index > ACT_1[0]) {
+                    expect(floorsForDungeon(index), `D${index}`).toBeGreaterThanOrEqual(floorsForDungeon(index - 1));
+                }
+                // The formula this replaced: 5 regular floors for D1–5, 10 for D6–10.
+                expect(floorsForDungeon(index), `D${index}`).toBeLessThanOrEqual(index <= 5 ? 5 : 10);
+            }
+        });
+
+        it('puts close to half of all dungeons under 30 floors in total', () => {
+            const under = DUNGEON_REGISTRY.filter(d => d.floors + 1 < 30).length;
+            const share = under / DUNGEON_REGISTRY.length;
+            expect(share).toBeGreaterThanOrEqual(0.45);
+            expect(share).toBeLessThanOrEqual(0.6);
+            // Which half: every dungeon through Act 4, and none after it.
+            for (const d of DUNGEON_REGISTRY) {
+                expect(d.floors + 1 < 30, `${d.id} (D${d.index})`).toBe(d.index <= ACT_4_END);
+            }
+        });
+
+        it('lets the late game run long, ending on a 99F marathon', () => {
+            expect(total(DUNGEON_REGISTRY.length)).toBe(99);
+            // Each act's longest dungeon is longer than the previous act's.
+            const acts: readonly (readonly [number, number])[] = [
+                [1, 10], [11, 25], [26, 40], [41, 55], [56, 70], [71, 85], [86, 95], [96, 104],
+            ];
+            const longest = acts.map(([a, b]) => Math.max(...DUNGEON_FLOORS.slice(a - 1, b)));
+            for (let i = 1; i < longest.length; i++) expect(longest[i]).toBeGreaterThan(longest[i - 1]);
+        });
+
+        it("keeps a side route shorter than the act's spine dungeons around it", () => {
+            for (const thread of THREADS) {
+                if (thread.role === 'challenge') continue; // a dare may run long
+                for (const id of thread.dungeonIds) {
+                    const def = getDungeonById(id)!;
+                    const spine = DUNGEON_REGISTRY.filter(
+                        d => Math.abs(d.index - def.index) <= 6 && !THREADS.some(t => t.dungeonIds.includes(d.id)),
+                    );
+                    const spineMax = Math.max(...spine.map(d => d.floors));
+                    expect(def.floors, `${id} vs nearby spine`).toBeLessThanOrEqual(spineMax);
+                }
+            }
+        });
+
+        it('keeps every story quest objective inside its dungeon', () => {
+            for (const quest of STORY_QUESTS) {
+                const def = getDungeonById(quest.mission.dungeonId)!;
+                expect(quest.mission.targetFloor, quest.id).toBeLessThanOrEqual(def.floors);
+            }
+        });
+    });
+
+    describe('rescaleFloorBand', () => {
+        it('is the identity when the lengths match', () => {
+            expect(rescaleFloorBand([1, 5], 13, 13)).toEqual([1, 5]);
+            expect(rescaleFloorBand([6, 13], 13, 13)).toEqual([6, 13]);
+        });
+
+        it('keeps the first and last floor, and adjacent bands tiling, when squeezed or stretched', () => {
+            const bands: [number, number][] = [[1, 4], [5, 9], [10, 13]];
+            for (const target of [3, 5, 9, 13, 23, 40, 98]) {
+                const out = bands.map(b => rescaleFloorBand(b, 13, target));
+                expect(out[0][0]).toBe(1);
+                expect(out[out.length - 1][1]).toBe(target);
+                for (let i = 1; i < out.length; i++) expect(out[i][0]).toBeLessThanOrEqual(out[i - 1][1] + 1);
+                for (const [lo, hi] of out) {
+                    expect(lo).toBeLessThanOrEqual(hi);
+                    expect(hi).toBeLessThanOrEqual(target);
+                }
+            }
+        });
+
+        it('never leaves a band past the end of the dungeon it was written for', () => {
+            expect(rescaleFloorBand([20, 40], 29, 10)).toEqual([7, 10]);
+        });
+    });
+
+    it('stages a job past the last regular floor ON the last regular floor', () => {
+        expect(missionFloorFor(5, 3)).toBe(3); // a B5F board job in 3-floor Tiny Woods
+        expect(missionFloorFor(3, 3)).toBe(3);
+        expect(missionFloorFor(2, 22)).toBe(2);
+        expect(missionFloorFor(0, 5)).toBe(1);
+    });
+
+    it('reads a run parked past the new boss floor as standing at the boss floor', () => {
+        expect(parkedFloorFor(40, 15)).toBe(16); // parked on old B40F of a now-15-floor dungeon
+        expect(parkedFloorFor(16, 15)).toBe(16); // a boss-floor collapse stays one
+        expect(parkedFloorFor(7, 15)).toBe(7); // a floor that still exists is untouched
+        expect(parkedFloorFor(0, 15)).toBe(1);
     });
 
     it('leaves no floor without a spawn pool at the longer lengths', () => {
-        // 39 dungeons carry EoS floor bands like [1,5]. Those were written when
-        // every dungeon was 5 floors; now that a late dungeon runs to 100, a
-        // fully-banded table would leave its deep floors with nothing to spawn.
-        // Every table keeps some floorless entries, and this holds it that way.
+        // 39 dungeons carry EoS floor bands, rescaled onto the authored
+        // lengths (rescaleFloorBand). Every table also keeps some floorless
+        // entries, and this holds every floor of every dungeon stocked.
         const thin: string[] = [];
         for (const d of DUNGEON_REGISTRY) {
             const entries = DUNGEON_SPAWN_TABLES[d.id];

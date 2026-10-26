@@ -126,31 +126,130 @@ export interface DungeonDef {
     darkness?: DungeonDarkness;
 }
 
-// ─── Floor count (doc 02 §3) ───
-
-/** Every dungeon opens with at least this many regular floors. */
-export const MIN_DUNGEON_FLOORS = 5;
-/** Ceiling on regular floors — reached at dungeon 96. */
-export const MAX_DUNGEON_FLOORS = 100;
-/** Dungeons per step, and floors added per step. */
-export const FLOORS_STEP_EVERY = 5;
+// ─── Floor count (doc 02 §3, doc 21 M-C) ───
 
 /**
- * Regular floors before the boss floor, by unlock index.
+ * Regular floors before the boss floor, AUTHORED per dungeon and modelled on
+ * Pokémon Mystery Dungeon's own lengths (owner, 2026-10-26).
  *
- * A flat 5 everywhere meant the 104th dungeon was the same length as the
- * first. Expeditions now grow one floor per dungeon on average, applied in
- * blocks of five so a run's length is a property of its whole tier rather
- * than changing under you every single unlock:
+ * This used to be a formula, `5 + 5 × floor((index − 1) / 5)` capped at 100:
+ * five floors for D1–5, ten for D6–10, and 25 regular floors by the end of
+ * Act 2. The owner's call was that it climbed far too fast early on, so the
+ * table below follows PMD instead. A dungeon's TOTAL is this plus its boss
+ * floor (Tiny Woods: 3 + 1 = "B4F is the boss"). The rules it is written to:
  *
- *   D1–5 → 5    D6–10 → 10    D11–15 → 15    …    D96+ → 100 (cap)
+ *  - Act 1 (D1–10) opens at Tiny Woods' 3 floors and no Act 1 dungeon has
+ *    more than 25 floors in total, its finale included (Surrounded Sea: 11).
+ *    None is longer than it was under the formula, and the first ones are
+ *    shorter (the owner's "too high early on").
+ *  - Every dungeon through Act 4 (D1–55) is under 30 floors in total — 55 of
+ *    the 104, just over half — the length of a PMD story dungeon (Sky Tower
+ *    25F, Temporal Tower 24F, Dark Crater 29F).
+ *  - Acts 5–8 grow into PMD's post-game lengths, and the last dungeon is the
+ *    99F of Wish Cave or Purity Forest (98 regular floors + the boss).
+ *  - Within an act, a side route (`regions.config.ts` threads) is shorter
+ *    than the spine dungeons around it.
  *
- * The cap matters: uncapped, this reaches 105 floors, and the last block
- * would be longer than the Pit's boss interval for no design reason.
+ * `dungeon-registry.spec.ts` pins those rules, so an edit here that breaks
+ * one is red in review rather than in a playtest. The level ramp is
+ * proportional (`enemyLevelForFloor`), so every length keeps its DL..DL+4
+ * band into the DL+5 boss.
+ *
+ * The EoS spawn bands in `dungeon-spawn-tables.generated.ts` are laid onto
+ * these lengths by `rescaleFloorBand`, so an edit here is followed by
+ * `pnpm run generate:spawn-tables` (it needs the EoS guide, docs/faq) and,
+ * once merged, the contracts' acquisition catalog regeneration — the
+ * server checks a recruit's floor against that catalog's pools.
+ *
+ * Indexed by `DungeonDef.index − 1`; one row per act.
+ */
+export const DUNGEON_FLOORS: readonly number[] = [
+    // Act 1 "Wake Up" (1–10), 4–11F: Tiny Woods' 4F, then Thunderwave Cave and Mt. Steel lengths
+    3, 4, 5, 5, 5, 6, 7, 8, 9, 10,
+    // Act 2 "The Toll" (11–25), 9–25F: Aegis + lake-guardian routes short; Magma Cavern 23F, Sky Tower 25F
+    11, 12, 8, 9, 10, 14, 16, 17, 22, 24, 15, 19, 13, 11, 13,
+    // Act 3 "Not Chosen. Called." (26–40), 13–27F: Temporal Tower / Spacial Rift / Hidden Land 24F
+    23, 23, 18, 22, 24, 17, 12, 12, 26, 25, 23, 24, 18, 19, 20,
+    // Act 4 "The Dimming" (41–55), 21–29F: the last act under 30 floors in total
+    25, 22, 27, 24, 25, 26, 20, 22, 28, 24, 26, 28, 25, 27, 28,
+    // Act 5 "Something Small" (56–70), 31–41F: into post-game lengths (Fiery Field / Wyvern Hill 30F)
+    30, 34, 30, 30, 34, 32, 33, 35, 30, 31, 32, 36, 38, 38, 40,
+    // Act 6 "The Light-Eater" (71–85), 41–53F: Mt. Travail / Mt. Horn are the breather (doc 13 §6)
+    41, 42, 42, 43, 45, 44, 46, 47, 46, 48, 48, 50, 52, 40, 42,
+    // Act 7 "The Night of the Wish" (86–95), 53–63F: Southern Cavern 50F, Zero Isle Center 50F
+    52, 54, 56, 54, 56, 58, 55, 60, 60, 62,
+    // Act 8 "The Silent Chasm" (96–104), 65–99F: Far-off Sea 75F up to the 99F marathons
+    64, 68, 72, 74, 76, 80, 84, 90, 98,
+];
+
+/** The shortest dungeon's regular floors (Tiny Woods). */
+export const MIN_DUNGEON_FLOORS = Math.min(...DUNGEON_FLOORS);
+/** The longest dungeon's regular floors (Silent Chasm, 99F with its boss). */
+export const MAX_DUNGEON_FLOORS = Math.max(...DUNGEON_FLOORS);
+
+/**
+ * The ramp length a caller gets when it names no dungeon (`enemyLevelForFloor`
+ * without `floors`, the debug free-roam run): the old flat five, kept so a
+ * defaulted call reads the same as it always has.
+ */
+export const DEFAULT_RAMP_FLOORS = 5;
+
+/**
+ * Regular floors before the boss floor, by unlock index. An index outside
+ * the table (there is none in the registry) takes the nearest end of it.
  */
 export function floorsForDungeon(index: number): number {
-    const step = Math.floor((Math.max(1, index) - 1) / FLOORS_STEP_EVERY);
-    return Math.min(MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS + FLOORS_STEP_EVERY * step);
+    const slot = Math.min(DUNGEON_FLOORS.length, Math.max(1, Math.floor(index))) - 1;
+    return DUNGEON_FLOORS[slot];
+}
+
+/**
+ * A floor band written for a dungeon of `sourceFloors`, stretched or squeezed
+ * onto one of `targetFloors`, so the band covers the same SHARE of the run.
+ *
+ * The EoS spawn bands (`SpawnEntry.floors`) are the original games' floor
+ * numbers: Temporal Tower's run 1–13, Mystery Jungle's 1–29. Copied as they
+ * are, a dungeon shorter than its EoS namesake never reached its deep
+ * species, and a longer one spent its last floors on the four-species tail.
+ * Mapped by proportion, the first floor stays the first, the last band ends
+ * on the last floor, and adjacent bands still tile with no gap (a squeeze can
+ * overlap them by a floor, which only widens a pool).
+ */
+export function rescaleFloorBand(
+    band: readonly [number, number],
+    sourceFloors: number,
+    targetFloors: number,
+): readonly [number, number] {
+    const source = Math.max(1, Math.floor(sourceFloors));
+    const target = Math.max(1, Math.floor(targetFloors));
+    const lo = Math.max(1, Math.min(source, Math.floor(band[0])));
+    const hi = Math.max(lo, Math.min(source, Math.floor(band[1])));
+    const start = Math.min(target, Math.floor(((lo - 1) * target) / source) + 1);
+    const end = Math.max(start, Math.min(target, Math.ceil((hi * target) / source)));
+    return [start, end];
+}
+
+/**
+ * The floor a job's objective sits on in this dungeon. Board and rescue jobs
+ * name B1F–B5F (`MissionSchema.targetFloor`), and a dungeon can now be
+ * shorter than that (Tiny Woods has three regular floors), so a target past
+ * the last regular floor is staged ON the last regular floor — never on the
+ * boss floor, which stages no jobs.
+ */
+export function missionFloorFor(targetFloor: number, floors: number): number {
+    return Math.max(1, Math.min(Math.max(1, floors), Math.floor(targetFloor) || 1));
+}
+
+/**
+ * The floor a parked run (quicksave, frozen collapse, SOS) names in this
+ * dungeon. A save made when the dungeon was longer can stand past today's
+ * boss floor: it has walked every floor the dungeon now has, so it counts as
+ * having reached the boss — clamped to the boss floor (`floors + 1`), which
+ * the resume path then lands one staircase short of (`launchFrozenRun`).
+ * A floor inside the dungeon is left exactly as saved.
+ */
+export function parkedFloorFor(savedFloor: number, floors: number): number {
+    return Math.max(1, Math.min(Math.max(1, floors) + 1, Math.floor(savedFloor) || 1));
 }
 
 // ─── Level scaling (doc 02 §3) ───
@@ -171,9 +270,9 @@ export function dungeonLevel(index: number): number {
  *
  * 2026-08-01: `floors` arrives with the scaled floor counts. This used to
  * be a bare `dl + (floor - 1)`, which is identical for a 5-floor dungeon
- * but would have put floor 100 at DL+99 — an 80-floor dungeon would have
+ * but would have put floor 98 at DL+97 — an 80-floor dungeon would have
  * ended 90 levels above its own boss. The ramp is proportional now, so the
- * band is the same shape at every length.
+ * band is the same shape at every length (3 floors or 98).
  *
  * `span` is how many levels the ramp climbs from first floor to last. It is
  * the main quest's `dungeonFloorLevelSpan` unless a mode has its own (the
@@ -182,7 +281,7 @@ export function dungeonLevel(index: number): number {
 export function enemyLevelForFloor(
     dl: number,
     floor: number,
-    floors: number = MIN_DUNGEON_FLOORS,
+    floors: number = DEFAULT_RAMP_FLOORS,
     span: number = BALANCE.dungeonFloorLevelSpan,
 ): number {
     const lastFloor = Math.max(1, floors);
@@ -218,7 +317,7 @@ export function clampSpawnLevel(
     explicit: number,
     dl: number,
     floor: number,
-    floors: number = MIN_DUNGEON_FLOORS,
+    floors: number = DEFAULT_RAMP_FLOORS,
 ): number {
     const floorLevel = enemyLevelForFloor(dl, floor, floors);
     const lo = Math.max(1, floorLevel - SPAWN_LEVEL_VARIANCE);

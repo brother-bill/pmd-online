@@ -12,7 +12,7 @@ import {
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
-    MIN_DUNGEON_FLOORS,
+    DEFAULT_RAMP_FLOORS,
 } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -819,7 +819,7 @@ export class DungeonRunService {
     /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */
     totalFloors(): number {
         if (this.isTutorial()) return 2;
-        return this._dungeon()?.floors ?? MIN_DUNGEON_FLOORS;
+        return this._dungeon()?.floors ?? DEFAULT_RAMP_FLOORS;
     }
 
     bossLevel(): number {
