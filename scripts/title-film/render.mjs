@@ -8,6 +8,7 @@
  *   node scripts/title-film/render.mjs intro --stills 1,4.5,9
  *   node scripts/title-film/render.mjs trailer --sheet  # contact sheet, every 0.5 s
  *   node scripts/title-film/render.mjs trailer --from 20 --to 30 --preview
+ *   node scripts/title-film/render.mjs intro --encode-only  # re-encode the last render's segments
  *
  * Every frame is a pure function of its time (page/engine.js), so the film
  * is split into `--workers` contiguous ranges, each rendered by its own
@@ -235,27 +236,35 @@ async function main() {
         const f0 = Math.round(from * fps);
         const f1 = Math.round(to * fps);
         const segDir = join(OUT_DIR, 'segments', cutName);
-        rmSync(segDir, { recursive: true, force: true });
-        mkdirSync(segDir, { recursive: true });
-
-        const n = Math.min(workers, f1 - f0);
-        const per = Math.ceil((f1 - f0) / n);
-        console.log(`rendering ${cutName}: ${f1 - f0} frames @ ${fps} fps${blur > 1 ? ` (motion blur ${blur}× @ ${shutter * 360}°)` : ''}, ${n} workers`);
-        const t0 = Date.now();
-        const segs = [];
-        await Promise.all(
-            Array.from({ length: n }, (_, k) => {
-                const a = f0 + k * per;
-                const b = Math.min(f1, a + per);
-                const seg = join(segDir, `seg-${String(k).padStart(2, '0')}.mkv`);
-                segs.push(seg);
-                return renderRange(chromium, port, a, b, seg, `w${k}`);
-            }),
-        );
-        console.log(`frames done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-        segs.sort();
         const list = join(segDir, 'list.txt');
-        writeFileSync(list, segs.map(s => `file '${s}'`).join('\n'));
+        // --encode-only: re-encode the last render's near-lossless segments
+        // (tuning the encode costs minutes, not a half-hour re-render). The
+        // page must not have changed since, or the film is stale.
+        if (flag('encode-only', false)) {
+            if (!existsSync(list)) throw new Error(`--encode-only: no segments for ${cutName}; render it once first`);
+            console.log(`encoding ${cutName} from the existing segments`);
+        } else {
+            rmSync(segDir, { recursive: true, force: true });
+            mkdirSync(segDir, { recursive: true });
+
+            const n = Math.min(workers, f1 - f0);
+            const per = Math.ceil((f1 - f0) / n);
+            console.log(`rendering ${cutName}: ${f1 - f0} frames @ ${fps} fps${blur > 1 ? ` (motion blur ${blur}× @ ${shutter * 360}°)` : ''}, ${n} workers`);
+            const t0 = Date.now();
+            const segs = [];
+            await Promise.all(
+                Array.from({ length: n }, (_, k) => {
+                    const a = f0 + k * per;
+                    const b = Math.min(f1, a + per);
+                    const seg = join(segDir, `seg-${String(k).padStart(2, '0')}.mkv`);
+                    segs.push(seg);
+                    return renderRange(chromium, port, a, b, seg, `w${k}`);
+                }),
+            );
+            console.log(`frames done in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+            segs.sort();
+            writeFileSync(list, segs.map(s => `file '${s}'`).join('\n'));
+        }
 
         const song = await buildSong(cutName, cut, { from, to });
         // A partial range never overwrites the real cut.
@@ -263,12 +272,23 @@ async function main() {
         const base = join(OUT_DIR, preview ? `${cutName}-preview` : partial ? `${cut.output}-range` : cut.output);
         const common = ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', song];
 
+        // `bitrate`: two-pass ABR aimed at a size cap (the owner's 5.0 MB per
+        // file), so the whole budget is spent; otherwise CRF.
+        const twoPass = Boolean(cut.bitrate) && !preview;
+        const x264 = [
+            '-c:v', 'libx264', '-profile:v', 'high', '-preset', preview ? 'veryfast' : cut.preset ?? 'slow',
+            ...(twoPass ? ['-b:v', cut.bitrate] : ['-crf', String(cut.crf ?? 19)]),
+            '-maxrate', cut.maxrate ?? '6M', '-bufsize', cut.bufsize ?? '12M',
+            '-pix_fmt', 'yuv420p', '-tune', 'animation', '-g', String(fps * 2),
+            ...(cut.x264Params ? ['-x264-params', cut.x264Params] : []),
+        ];
+        const passlog = join(segDir, 'x264-2pass');
+        if (twoPass) await run(ffmpegBin(), [...common, '-map', '0:v', ...x264, '-pass', '1', '-passlogfile', passlog, '-an', '-f', 'null', '-']);
         await run(ffmpegBin(), [
             ...common,
             '-map', '0:v', '-map', '1:a',
-            '-c:v', 'libx264', '-profile:v', 'high', '-preset', preview ? 'veryfast' : cut.preset ?? 'slow',
-            '-crf', String(cut.crf ?? 19), '-maxrate', cut.maxrate ?? '6M', '-bufsize', cut.bufsize ?? '12M',
-            '-pix_fmt', 'yuv420p', '-tune', 'animation', '-g', String(fps * 2),
+            ...x264,
+            ...(twoPass ? ['-pass', '2', '-passlogfile', passlog] : []),
             '-c:a', 'aac', '-b:a', cut.audioBitrate ?? '160k', '-movflags', '+faststart', '-shortest',
             `${base}.mp4`,
         ]);
@@ -278,7 +298,8 @@ async function main() {
         await run(ffmpegBin(), [
             ...common,
             '-map', '0:v', '-map', '1:a',
-            '-c:v', 'libvpx-vp9', '-b:v', cut.webmBitrate ?? '3M', '-maxrate', cut.maxrate ?? '6M', '-crf', String(cut.webmCrf ?? 36), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2',
+            // constant quality (-b:v 0) takes no -maxrate: libvpx refuses rate-control limits without a bitrate
+            '-c:v', 'libvpx-vp9', '-b:v', cut.webmBitrate ?? '3M', ...(cut.webmBitrate === '0' ? [] : ['-maxrate', cut.maxrate ?? '6M']), '-crf', String(cut.webmCrf ?? 36), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2',
             '-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', cut.audioBitrate ?? '128k', '-shortest',
             `${base}.webm`,
         ]);
