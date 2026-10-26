@@ -812,7 +812,7 @@ because a big army turns a small edge into a result the way a casino
 turns a small edge into a profit. The average kit was worth +18pp at the
 Finale and the strongest +32pp, which with real Poké is a tap. At a fifth
 (+0.2% a point) the oracle bot that hunts the side its kit fits still
-returned 1.01 per Poké staked; at **+0.12% a point** it returns 0.99 and
+returned 1.01 per Poké staked; at **+0.12% a point** it returns 0.97–0.98 and
 every other bot less (§9.2). A whole kit reads as "+0.36% Atk, +0.24%
 SpDef" and moves a Finale by a point or two.
 
