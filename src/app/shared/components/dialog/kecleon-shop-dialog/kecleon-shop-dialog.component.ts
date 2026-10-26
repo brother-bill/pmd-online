@@ -85,6 +85,7 @@ import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.s
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 interface BagRow {
     itemId: string;
@@ -235,7 +236,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         Grid,
@@ -381,7 +382,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     (keydown)="onPanelKeydown($event)">
                     <button
                         type="button"
-                        class="pmd-button panel-close"
+                        appPmdButton class="panel-close"
                         [attr.aria-label]="t('story.shop.grid.back')"
                         (click)="closePanel()">
                         <span aria-hidden="true">×</span>
@@ -407,7 +408,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     <div class="panel-actions">
                         <button
                             type="button"
-                            class="pmd-button action"
+                            appPmdButton class="action"
                             [disabled]="row.disabled"
                             [attr.aria-label]="row.actionAria"
                             (click)="act(row)">
@@ -439,14 +440,14 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                         @if (kind !== 'megas') {
                         <button
                             type="button"
-                            class="pmd-button refresh"
+                            appPmdButton class="refresh"
                             (click)="performRefresh()"
                             [attr.aria-label]="refreshAria()"
                             [title]="refreshAria()">
                             {{ refreshLabel() }}
                         </button>
                         }
-                        <button type="button" class="pmd-button close" (click)="dialogRef.close()">
+                        <button type="button" appPmdButton class="close" (click)="dialogRef.close()">
                             Leave
                         </button>
                     </div>

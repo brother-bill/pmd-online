@@ -6,12 +6,13 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { Home3dWalkService } from '../../../../core/services/home/home-3d-walk.service';
 import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** In-place renderer below the HUD, without a modal gate or a pad claim. */
 @Component({
     selector: 'app-home-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Home3dViewComponent],
+    imports: [PmdButtonDirective, Home3dViewComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
@@ -20,20 +21,20 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
                 <p role="status">{{ t('story.home.view3d.loading') }}</p>
             } @error {
                 <p role="alert">{{ t('story.home.view3d.load-failed') }}</p>
-                <button class="pmd-button" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
+                <button appPmdButton type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
             }
         }
         @if (walk.isOpen() && hint.visible()) {
             <aside class="walk-hint">
                 <p role="status" aria-live="polite" aria-atomic="true">{{ hintText() }}</p>
-                <button class="pmd-button" type="button" (click)="hint.dismiss()"
+                <button appPmdButton type="button" (click)="hint.dismiss()"
                     [attr.aria-label]="t('story.home.view3d.walk-hint-dismiss')">{{ t('story.home.view3d.walk-hint-dismiss') }}</button>
             </aside>
         }
         @if (walk.interrupted()) {
             <div class="interrupted" role="alert">
                 <p>{{ t('story.home.view3d.interrupted') }}</p>
-                <button class="pmd-button" type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
+                <button appPmdButton type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
             </div>
         }
     `,
@@ -46,7 +47,6 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
         .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 12px; line-height: 1.35; }
         .walk-hint { position: absolute; left: 12px; bottom: 12px; max-width: min(420px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--hud-panel-bg); color: var(--pmd-gold); pointer-events: auto; line-height: 1.35; }
         .walk-hint p { margin: 0; }
-        .walk-hint button:focus-visible { outline: 3px solid var(--pmd-gold); outline-offset: 3px; }
         button { min-width: 44px; min-height: 44px; }
     `],
 })

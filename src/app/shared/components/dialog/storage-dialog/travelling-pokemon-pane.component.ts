@@ -47,6 +47,7 @@ import {
     travellingRows,
 } from './travelling-rows';
 import type { TravelOrigin, TravellingFilter, TravellingRow } from './travelling-rows';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 type BrobotState = TravellingListState | { kind: 'loading' };
 type MinecraftState = MinecraftListState | { kind: 'loading' };
@@ -101,7 +102,7 @@ interface Candidate {
     selector: 'app-travelling-pokemon-pane',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -159,7 +160,7 @@ interface Candidate {
         <div class="info" role="note">{{ pickerInfo() }}</div>
         <p class="art-line" appAutoScrollLine><app-species-art-note [status]="pickerArt()" /></p>
         <div class="actions foot">
-            <button type="button" class="pmd-button action" (click)="closePicker()">
+            <button type="button" appPmdButton class="action" (click)="closePicker()">
                 {{ t('minecraftTravel.action.back') }}
             </button>
         </div>
@@ -170,7 +171,7 @@ interface Candidate {
             @for (option of filters; track option) {
             <button
                 type="button"
-                class="pmd-button filter-chip"
+                appPmdButton class="filter-chip"
                 [attr.aria-pressed]="filter() === option ? 'true' : 'false'"
                 (click)="setFilter(option)">
                 @if (option === 'brobot') {
@@ -195,7 +196,7 @@ interface Candidate {
         @case ('offline') {
         <p class="note">{{ t('transfer.pane.offline') }}</p>
         <div class="actions">
-            <button type="button" class="pmd-button action" (click)="refreshBrobot()">
+            <button type="button" appPmdButton class="action" (click)="refreshBrobot()">
                 {{ t('transfer.pane.retry') }}
             </button>
         </div>
@@ -203,7 +204,7 @@ interface Candidate {
         @case ('unavailable') {
         <p class="note">{{ t('transfer.pane.unavailable') }}</p>
         <div class="actions">
-            <button type="button" class="pmd-button action" (click)="refreshBrobot()">
+            <button type="button" appPmdButton class="action" (click)="refreshBrobot()">
                 {{ t('transfer.pane.retry') }}
             </button>
         </div>
@@ -214,7 +215,7 @@ interface Candidate {
         <div class="actions">
             <button
                 type="button"
-                class="pmd-button action"
+                appPmdButton class="action"
                 [attr.aria-disabled]="linking() ? 'true' : null"
                 (click)="link()">
                 {{ t('transfer.link.button') }}
@@ -238,7 +239,7 @@ interface Candidate {
         @case ('offline') {
         <p class="note">{{ t('minecraftTravel.pane.offline') }}</p>
         <div class="actions">
-            <button type="button" class="pmd-button action" (click)="refreshMinecraft()">
+            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
             </button>
         </div>
@@ -246,7 +247,7 @@ interface Candidate {
         @case ('unavailable') {
         <p class="note">{{ t('minecraftTravel.pane.unavailable') }}</p>
         <div class="actions">
-            <button type="button" class="pmd-button action" (click)="refreshMinecraft()">
+            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
             </button>
         </div>
@@ -254,7 +255,7 @@ interface Candidate {
         @case ('not-available') {
         <p class="note">{{ t('minecraftTravel.pane.notAvailable') }}</p>
         <div class="actions">
-            <button type="button" class="pmd-button action" (click)="refreshMinecraft()">
+            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
             </button>
         </div>
@@ -263,7 +264,7 @@ interface Candidate {
         <p class="note">{{ t('minecraftTravel.pane.unlinked') }}</p>
         <p class="note dim">{{ t('minecraftTravel.pane.capNote', { cap: levelCap }) }}</p>
         <div class="actions">
-            <button type="button" class="pmd-button action" (click)="refreshMinecraft()">
+            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.checkAgain') }}
             </button>
         </div>
@@ -332,7 +333,7 @@ interface Candidate {
         <div class="actions foot">
             <button
                 type="button"
-                class="pmd-button action"
+                appPmdButton class="action"
                 [attr.aria-disabled]="busy() ? 'true' : null"
                 (click)="openPicker()">
                 {{ t('minecraftTravel.pane.send') }}

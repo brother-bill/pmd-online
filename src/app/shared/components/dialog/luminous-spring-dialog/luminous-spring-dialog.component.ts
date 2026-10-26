@@ -14,6 +14,7 @@ import {
 import type { EvolutionOption } from '../../../lib/dungeon/progression';
 import { emitColumn } from '../../../lib/dungeon/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../config/column-vfx.config';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 interface EvolutionRow {
     member: PmdRosterEntry;
@@ -30,7 +31,7 @@ interface EvolutionRow {
     selector: 'app-luminous-spring-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Luminous Spring">
             <h2 class="title fallback-face" pmdDialogHeader>✨ Luminous Spring</h2>
@@ -48,7 +49,7 @@ interface EvolutionRow {
                         @for (option of row.options; track option.toSpecies) {
                         <button
                             type="button"
-                            class="pmd-button action"
+                            appPmdButton class="action"
                             [attr.aria-label]="
                                 'Evolve ' + row.member.species + ' into ' + option.toSpecies
                             "
@@ -78,7 +79,7 @@ interface EvolutionRow {
             <button
                 pmdDialogFooter
                 type="button"
-                class="pmd-button action close"
+                appPmdButton class="action close"
                 (click)="dialogRef.close()">
                 Leave
             </button>

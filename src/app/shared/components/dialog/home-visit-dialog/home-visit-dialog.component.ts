@@ -40,6 +40,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { FriendActionComponent, friendCardName } from '../friend-action/friend-action.component';
 import { FriendPlotsService } from '../../../../core/services/home/friend-plots.service';
 import type { MyDeed } from '../../../../core/services/home/friend-plots.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The road sign (design doc 22 §6, T2c): "Visit — <team name>".
@@ -140,7 +141,7 @@ interface VisitRow {
     selector: 'app-home-visit-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -232,7 +233,7 @@ interface VisitRow {
                     @if (row.kind === 'visit' && tab() === 'friends') {
                     <button
                         type="button"
-                        class="pmd-button action"
+                        appPmdButton class="action"
                         [attr.aria-label]="t('story.home.visit.friends.remove.name', { team: row.teamName })"
                         [attr.aria-disabled]="removing() ? 'true' : null"
                         [attr.aria-describedby]="removing() ? 'pmd-visit-remove-reason' : null"
@@ -252,7 +253,7 @@ interface VisitRow {
                 @if (friendsRetry()) {
                 <button
                     type="button"
-                    class="pmd-button action retry"
+                    appPmdButton class="action retry"
                     [attr.aria-disabled]="friends.loading() ? 'true' : null"
                     (click)="retryFriends()">
                     {{ t('story.home.visit.friends.retry') }}
@@ -275,14 +276,14 @@ interface VisitRow {
                             <div class="deed-actions" role="group" [attr.aria-label]="deedName(deed)">
                                 <button
                                     type="button"
-                                    class="pmd-button action"
+                                    appPmdButton class="action"
                                     [attr.aria-label]="t('story.home.plots.visit.name', deedParams(deed))"
                                     (click)="visitDeed(deed)">
                                     {{ t('story.home.plots.visit.label') }}
                                 </button>
                                 <button
                                     type="button"
-                                    class="pmd-button action"
+                                    appPmdButton class="action"
                                     [attr.aria-label]="t('story.home.plots.pack-up.name', deedParams(deed))"
                                     [attr.aria-disabled]="deedBusy(deed) ? 'true' : null"
                                     (click)="packUpDeed(deed)">
@@ -290,7 +291,7 @@ interface VisitRow {
                                 </button>
                                 <button
                                     type="button"
-                                    class="pmd-button action"
+                                    appPmdButton class="action"
                                     [attr.aria-label]="t('story.home.plots.give-up.name', deedParams(deed))"
                                     [attr.aria-disabled]="deedBusy(deed) ? 'true' : null"
                                     (click)="giveUpDeed(deed)">
@@ -305,7 +306,7 @@ interface VisitRow {
                     } @else {
                     <p class="quiet">{{ t(plots.deedsLoading() ? 'story.home.plots.deeds.loading' : plots.deedsFailure()?.key ?? 'story.home.plots.deeds.unknown') }}</p>
                     @if (!plots.deedsLoading()) {
-                    <button type="button" class="pmd-button action deeds-retry" (click)="retryDeeds()">
+                    <button type="button" appPmdButton class="action deeds-retry" (click)="retryDeeds()">
                         {{ t('story.home.visit.friends.retry') }}
                     </button>
                     }
@@ -327,7 +328,7 @@ interface VisitRow {
                     @for (option of visibilityOptions; track option) {
                     <button
                         type="button"
-                        class="pmd-button chip"
+                        appPmdButton class="chip"
                         [attr.aria-pressed]="visibility() === option"
                         [class.active]="visibility() === option"
                         (click)="setVisibility(option)">
@@ -348,11 +349,11 @@ interface VisitRow {
 
                 <div class="actions">
                     @if (visiting()) {
-                    <button type="button" class="pmd-button action" (click)="goHome()">
+                    <button type="button" appPmdButton class="action" (click)="goHome()">
                         {{ t('story.home.visit.go-home') }}
                     </button>
                     }
-                    <button type="button" class="pmd-button action" (click)="dialogRef.close()">
+                    <button type="button" appPmdButton class="action" (click)="dialogRef.close()">
                         {{ t('story.home.visit.close') }}
                     </button>
                 </div>

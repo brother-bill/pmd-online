@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** What the invitee chose. ESC, B or a scene handoff closes with neither, which reads as a decline. */
 export type PartyInviteAnswer = 'accept' | 'decline';
@@ -27,7 +28,7 @@ export type PartyInviteDialogData =
     selector: 'app-party-invite-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         @switch (data.kind) {
             @case ('ask') {
@@ -38,10 +39,10 @@ export type PartyInviteDialogData =
                 <p class="body warn">{{ t('story.zosma.invite.leaves-party') }}</p>
                 }
                 <div class="actions" pmdDialogFooter>
-                    <button type="button" class="pmd-button accept" (click)="answer('accept')">
+                    <button type="button" appPmdButton class="accept" (click)="answer('accept')">
                         {{ t('story.zosma.invite.accept') }}
                     </button>
-                    <button type="button" class="pmd-button decline" cdkFocusInitial (click)="answer('decline')">
+                    <button type="button" appPmdButton class="decline" cdkFocusInitial (click)="answer('decline')">
                         {{ t('story.zosma.invite.decline') }}
                     </button>
                 </div>
@@ -52,7 +53,7 @@ export type PartyInviteDialogData =
                 <h2 class="title" pmdDialogHeader>{{ t('story.zosma.invite.title') }}</h2>
                 <p class="body">{{ fullMessage }}</p>
                 <div class="actions" pmdDialogFooter>
-                    <button type="button" class="pmd-button close" (click)="dialogRef.close()">
+                    <button type="button" appPmdButton class="close" (click)="dialogRef.close()">
                         {{ t('story.status.close') }}
                     </button>
                 </div>

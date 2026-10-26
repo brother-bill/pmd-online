@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { ShopCheckoutChoice, ShopCheckoutSheet } from '../../../lib/dungeon/kecleon-shop';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The in-dungeon counter's two sheets (doc 30 §1.3): Kecleon asking to be
@@ -99,7 +100,7 @@ export const COUNTER_STYLES = `
     selector: 'app-kecleon-checkout-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.shop.checkout.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.shop.checkout.title') }}</h2>
@@ -123,15 +124,15 @@ export const COUNTER_STYLES = `
             <div class="actions" pmdDialogFooter>
                 <button
                     type="button"
-                    class="pmd-button action"
+                    appPmdButton class="action"
                     [disabled]="!data.canPay"
                     (click)="dialogRef.close('pay')">
                     {{ t('story.shop.checkout.pay') }}
                 </button>
-                <button type="button" class="pmd-button action" (click)="dialogRef.close('put-back')">
+                <button type="button" appPmdButton class="action" (click)="dialogRef.close('put-back')">
                     {{ t('story.shop.checkout.put-back') }}
                 </button>
-                <button type="button" class="pmd-button action" (click)="dialogRef.close('steal')">
+                <button type="button" appPmdButton class="action" (click)="dialogRef.close('steal')">
                     {{ t('story.shop.checkout.steal') }}
                 </button>
             </div>
@@ -161,16 +162,16 @@ export interface KecleonSellOffer {
     selector: 'app-kecleon-sell-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.shop.sell.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.shop.sell.title') }}</h2>
             <p class="body">{{ offer() }}</p>
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button action" (click)="dialogRef.close(true)">
+                <button type="button" appPmdButton class="action" (click)="dialogRef.close(true)">
                     {{ t('story.shop.sell.accept') }}
                 </button>
-                <button type="button" class="pmd-button action" (click)="dialogRef.close(false)">
+                <button type="button" appPmdButton class="action" (click)="dialogRef.close(false)">
                     {{ t('story.shop.sell.decline') }}
                 </button>
             </div>

@@ -13,6 +13,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The world roster (doc 50 §7a.2, §10.3, §13 `roster`): everyone in this
@@ -38,7 +39,7 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
     selector: 'app-world-roster-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, ZosmaRowComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, ZosmaRowComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.zosma.roster.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.zosma.roster.title') }}</h2>
@@ -72,7 +73,7 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
                             @if (row.canMute) {
                             <button
                                 type="button"
-                                class="pmd-button mute"
+                                appPmdButton class="mute"
                                 [attr.aria-pressed]="row.muted"
                                 [attr.aria-label]="t('story.zosma.roster.mute-aria', { name: row.alias })"
                                 (click)="toggleMute(row)">
@@ -85,7 +86,7 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
                                  ignores the second press. -->
                             <button
                                 type="button"
-                                class="pmd-button invite"
+                                appPmdButton class="invite"
                                 [attr.aria-disabled]="outcomeOf(row) === 'pending'"
                                 [attr.aria-label]="t('story.zosma.invite.button-aria', { name: row.alias })"
                                 (click)="invite(row)">
@@ -103,7 +104,7 @@ import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
                 <p class="notice">{{ t('story.zosma.roster.not-in') }}</p>
                 }
             </div>
-            <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" appPmdButton class="close" pmdDialogFooter (click)="dialogRef.close()">
                 {{ t('story.status.close') }}
             </button>
         </app-pmd-dialog-frame>

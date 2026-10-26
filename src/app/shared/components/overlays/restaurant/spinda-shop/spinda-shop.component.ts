@@ -26,6 +26,7 @@ import {
     questParams,
     slotKey,
 } from '../summary/restaurant-summary.model';
+import { PmdButtonDirective } from '../../../button/pmd-button.directive';
 
 /** How Spinda's board closes: nothing more, or "show me the records" (the scene's dialog). */
 export type SpindaShopChoice = 'close' | 'records';
@@ -48,7 +49,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
     selector: 'app-spinda-shop',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.reward.boardTitle')">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.reward.boardTitle') }}</h2>
@@ -84,7 +85,7 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                     } @else {
                                         <button
                                             type="button"
-                                            class="pmd-button"
+                                            appPmdButton
                                             [disabled]="!row.done || busy()"
                                             (click)="claim(row)">
                                             {{ t(row.done ? 'story.restaurant.quest.claim' : 'story.restaurant.quest.notYet') }}
@@ -125,13 +126,13 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
                                         @if (wearing(c)) {
                                             <span class="done">{{ t('story.restaurant.cosmetic.wearing') }}</span>
                                         } @else if (owns(c)) {
-                                            <button type="button" class="pmd-button" [disabled]="busy()" (click)="wear(c)">
+                                            <button type="button" appPmdButton [disabled]="busy()" (click)="wear(c)">
                                                 {{ t('story.restaurant.cosmetic.wear') }}
                                             </button>
                                         } @else {
                                             <button
                                                 type="button"
-                                                class="pmd-button"
+                                                appPmdButton
                                                 [disabled]="busy() || money() < c.price"
                                                 (click)="buy(c)">
                                                 {{ t('story.restaurant.cosmetic.buy') }}
@@ -148,10 +149,10 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
 
             <p class="status" role="status" aria-live="polite">{{ status() }}</p>
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" (click)="close('records')">
+                <button type="button" appPmdButton (click)="close('records')">
                     {{ t('story.restaurant.reward.records') }}
                 </button>
-                <button type="button" class="pmd-button" (click)="close('close')">
+                <button type="button" appPmdButton (click)="close('close')">
                     {{ t('story.restaurant.spinda.close') }}
                 </button>
             </div>

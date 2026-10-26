@@ -129,6 +129,7 @@ interface Hole {
         </div>
 
         <div class="play">
+            <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a role=grid composite: keydown is delegated from its focused gridcells -->
             <div
                 class="board"
                 ngGrid

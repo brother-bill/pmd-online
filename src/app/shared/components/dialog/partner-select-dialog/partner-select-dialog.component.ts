@@ -19,6 +19,7 @@ import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 export interface PartnerSelectData {
     /** The quiz-assigned starter — can't also be the partner. */
@@ -62,7 +63,7 @@ interface PartnerCard {
     selector: 'app-partner-select-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
         PmdIconGridDirective,
@@ -124,7 +125,7 @@ interface PartnerCard {
                 #confirmButton
                 type="button"
                 pmdDialogFooter
-                class="pmd-button pmd-button--primary confirm"
+                appPmdButton="primary" class="confirm"
                 [class.blocked]="!selected()"
                 [attr.aria-disabled]="selected() ? null : 'true'"
                 (click)="confirm()">

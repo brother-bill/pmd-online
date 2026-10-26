@@ -20,6 +20,7 @@ import { CraftingService } from '../../../../core/services/crafting/crafting.ser
 import type { CraftDelivery, CraftResult } from '../../../../core/services/crafting/crafting.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 export interface CraftingDialogData {
     /** The station the player walked up to: its tab is the one selected. */
@@ -100,7 +101,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     selector: 'app-crafting-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -211,7 +212,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         <button
                             #craftButton
                             type="button"
-                            class="pmd-button craft"
+                            appPmdButton class="craft"
                             [attr.aria-disabled]="canCraft() ? null : 'true'"
                             [attr.aria-describedby]="whyId"
                             (click)="craft()">
@@ -224,7 +225,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             <div class="footer" pmdDialogFooter>
                 <p class="announce" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
-                <button type="button" class="pmd-button" (click)="dialogRef.close()">
+                <button type="button" appPmdButton (click)="dialogRef.close()">
                     {{ t('story.crafting.close') }}
                 </button>
             </div>

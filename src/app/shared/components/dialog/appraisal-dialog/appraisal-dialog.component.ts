@@ -8,6 +8,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { DEPOSIT_BOX_IDS } from '../../../config/deposit-box.config';
 import { getItemDef } from '../../../config/item-registry';
 import { openDepositBox } from '../../../lib/items/deposit-box';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * Xatu's appraisal (doc 30 §1.3.4) — the counter that opens the deposit boxes
@@ -72,7 +73,7 @@ interface BoxRow {
     selector: 'app-appraisal-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.appraisal.title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.appraisal.title') }}</h2>
@@ -82,7 +83,7 @@ interface BoxRow {
                     @for (row of boxes(); track row.itemId) {
                     <button
                         type="button"
-                        class="pmd-button action"
+                        appPmdButton class="action"
                         [disabled]="busy()"
                         (click)="open(row)">
                         {{ t('story.square.appraisal.open', { item: row.name }) }}
@@ -99,7 +100,7 @@ interface BoxRow {
             <button
                 pmdDialogFooter
                 type="button"
-                class="pmd-button action"
+                appPmdButton class="action"
                 (click)="dialogRef.close()">
                 {{ t('story.square.appraisal.close') }}
             </button>

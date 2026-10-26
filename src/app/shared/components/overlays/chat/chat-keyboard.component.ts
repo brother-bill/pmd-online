@@ -16,6 +16,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 const PAD = {
     chatKeyUp: { button: LibGamepadButton.DPAD_UP, key: 'ArrowUp' },
@@ -31,14 +32,14 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
 @Component({
     selector: 'app-chat-keyboard',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Grid, GridRow, GridCell, GridCellWidget],
+    imports: [PmdButtonDirective, Grid, GridRow, GridCell, GridCellWidget],
     template: `
         <p class="hint">{{ t('hint') }}</p>
         <div ngGrid [disabled]="disabled()" [attr.aria-label]="t('title')">
             @for (row of rows(); track $index) {
                 <div ngGridRow class="key-row">
                     @for (character of row; track $index) {
-                        <span ngGridCell><button ngGridCellWidget type="button" class="pmd-button"
+                        <span ngGridCell><button ngGridCellWidget type="button" appPmdButton
                             [disabled]="disabled()"
                             (click)="append(character)">{{ character }}</button></span>
                     }
@@ -47,7 +48,7 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
             @for (row of editRows; track $index) {
                 <div ngGridRow class="key-row edit-row">
                     @for (key of row; track key) {
-                        <span ngGridCell><button ngGridCellWidget type="button" class="pmd-button"
+                        <span ngGridCell><button ngGridCellWidget type="button" appPmdButton
                             [disabled]="disabled()"
                             [attr.data-edit-key]="key"
                             [attr.aria-pressed]="key === 'shift' ? shifted() : key === 'symbols' ? symbols() : null"
@@ -63,7 +64,6 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
         .key-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.2em; margin-bottom: 0.2em; }
         .edit-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .pmd-button { width: 100%; min-width: 0; min-height: 44px; padding: 0.25em; font: inherit; line-height: 1.25; overflow-wrap: anywhere; }
-        .pmd-button:focus { outline: max(2px, 0.06em) solid var(--pmd-gold, #ffd76a); outline-offset: 1px; }
         [aria-pressed="true"] { color: var(--pmd-gold, #ffd76a); border-color: currentColor; }
     `],
 })

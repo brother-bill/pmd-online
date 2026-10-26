@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { pauseOptions } from './restaurant-pause.model';
 import type { RestaurantPauseChoice, RestaurantPauseData } from './restaurant-pause.model';
+import { PmdButtonDirective } from '../../../button/pmd-button.directive';
 
 /**
  * The café's solo pause menu (doc 45 §12, §16.5): *Resume*, *Settings*,
@@ -20,7 +21,7 @@ import type { RestaurantPauseChoice, RestaurantPauseData } from './restaurant-pa
     selector: 'app-restaurant-pause',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.pause.title')">
             <div pmdDialogHeader>
@@ -33,7 +34,7 @@ import type { RestaurantPauseChoice, RestaurantPauseData } from './restaurant-pa
                 @for (row of rows; track row.choice; let first = $first) {
                     <button
                         type="button"
-                        class="pmd-button row"
+                        appPmdButton class="row"
                         [attr.cdkFocusInitial]="first ? '' : null"
                         (click)="pick(row.choice)"
                     >

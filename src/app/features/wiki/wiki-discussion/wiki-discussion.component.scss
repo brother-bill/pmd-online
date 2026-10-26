@@ -52,24 +52,10 @@
     color: var(--pmd-gold);
 }
 
-.tab:focus {
-    outline: none;
-}
-
-.tab:focus-visible {
-    outline: 3px solid var(--pmd-gold);
-    outline-offset: 3px;
-}
-
 // Angular Aria hides an unselected panel with `inert` only; what makes it
 // disappear is this rule. An instant swap, never a transition.
 .panel[inert] {
     display: none;
-}
-
-.panel:focus-visible {
-    outline: 3px solid var(--pmd-gold);
-    outline-offset: 3px;
 }
 
 .visually-hidden {
@@ -94,10 +80,5 @@
     .tab[aria-selected='true'] {
         border-top-color: Highlight;
         border-bottom-color: Canvas;
-    }
-
-    .tab:focus-visible,
-    .panel:focus-visible {
-        outline-color: Highlight;
     }
 }

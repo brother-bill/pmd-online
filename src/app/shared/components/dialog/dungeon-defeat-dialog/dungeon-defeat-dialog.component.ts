@@ -6,13 +6,14 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent } from './dungeon-log-pages.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** Frozen final-turn evidence, using the shared dialog keyboard/gamepad bridge. */
 @Component({
     selector: 'app-dungeon-defeat-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, AccordionGroup, AccordionPanel, AccordionTrigger, DungeonLogPagesComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, AccordionGroup, AccordionPanel, AccordionTrigger, DungeonLogPagesComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.dungeon.defeat.title')">
             <h2 class="title" id="defeat-title">{{ headline() }}</h2>
@@ -26,7 +27,7 @@ import { DungeonLogPagesComponent } from './dungeon-log-pages.component';
             @if (messages.length) {
                 <div ngAccordionGroup>
                     <h3>
-                        <button type="button" class="pmd-button" ngAccordionTrigger
+                        <button type="button" appPmdButton ngAccordionTrigger
                             [panel]="logPanel" [(expanded)]="expanded">
                             {{ t('story.dungeon.defeat.log') }}
                         </button>
@@ -40,7 +41,7 @@ import { DungeonLogPagesComponent } from './dungeon-log-pages.component';
                 </div>
             }
             <div pmdDialogFooter class="actions">
-                <button type="button" class="pmd-button" (click)="dialogRef.close(true)">
+                <button type="button" appPmdButton (click)="dialogRef.close(true)">
                     {{ t('story.dungeon.defeat.return') }}
                 </button>
             </div>

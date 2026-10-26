@@ -60,7 +60,6 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
         .tutorial-menu h2, .tutorial-menu p { margin: 0 0 8px; line-height: 1.2; }
         .tutorial-menu button { display: block; margin: 8px 0; }
         .tutorial-skip-failure { position: absolute; right: var(--skip-right); bottom: calc(var(--skip-bottom) + 64px); max-width: min(320px, calc(100% - 24px)); padding: 8px; line-height: 1.2; background: var(--hud-panel-bg); color: var(--pmd-button-text); border: var(--hud-panel-border); }
-        button:focus-visible { outline: 2px solid var(--pmd-gold); outline-offset: 3px; }
     `,
 })
 export class TutorialSkipComponent {

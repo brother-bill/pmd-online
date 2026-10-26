@@ -19,6 +19,7 @@ import {
 } from '../../../../core/services/issue-report/issue-report.service';
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
@@ -43,7 +44,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
     selector: 'app-issue-report-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.issueReport.title')" [title]="t('story.issueReport.title')">
             <div class="content">
@@ -83,7 +84,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                         readonly
                         spellcheck="false"
                         [value]="reportText()"></textarea>
-                    <button type="button" class="pmd-button select-report" (click)="fallbackField.select()">
+                    <button type="button" appPmdButton class="select-report" (click)="fallbackField.select()">
                         {{ t('story.issueReport.select') }}
                     </button>
                 </div>
@@ -92,14 +93,14 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
             <div class="actions" pmdDialogFooter>
                 @if (failed()) {
-                <button #copyButton type="button" class="pmd-button copy-report" (click)="copyReport()">
+                <button #copyButton type="button" appPmdButton class="copy-report" (click)="copyReport()">
                     {{ t('story.issueReport.copy') }}
                 </button>
                 }
                 @if (canSend()) {
                 <button
                     type="button"
-                    class="pmd-button send-report"
+                    appPmdButton class="send-report"
                     [disabled]="phase() === 'sending'"
                     (click)="send()">
                     {{
@@ -113,7 +114,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                     }}
                 </button>
                 }
-                <button #closeButton type="button" class="pmd-button close" (click)="close()">
+                <button #closeButton type="button" appPmdButton class="close" (click)="close()">
                     {{ t('story.issueReport.close') }}
                 </button>
             </div>

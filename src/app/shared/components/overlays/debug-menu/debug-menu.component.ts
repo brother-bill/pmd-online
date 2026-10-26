@@ -80,98 +80,98 @@ const GARDEN_KIT_CANS = 3;
                 @if (assetOverride(); as base) {
                     <div class="debug-override" role="status">
                         assets → {{ base }}
-                        <button class="debug-link" (click)="clearAssetOverride()">
+                        <button type="button" class="debug-link" (click)="clearAssetOverride()">
                             clear &amp; reload
                         </button>
                     </div>
                 }
 
                 <div class="debug-section">Story</div>
-                <button class="debug-btn" (click)="run('Story reset (all)', resetStoryAll)">
+                <button type="button" class="debug-btn" (click)="run('Story reset (all)', resetStoryAll)">
                     Reset story — everything
                 </button>
-                <button class="debug-btn" (click)="run('Story reset (Act 1)', resetStoryAct1)">
+                <button type="button" class="debug-btn" (click)="run('Story reset (Act 1)', resetStoryAct1)">
                     Reset story — Act 1 only
                 </button>
-                <button class="debug-btn" (click)="run('Missions reset', resetMissions)">
+                <button type="button" class="debug-btn" (click)="run('Missions reset', resetMissions)">
                     Reset missions — every accepted job
                 </button>
 
                 <div class="debug-section">Progression</div>
-                <button class="debug-btn" (click)="run('Dungeon progress reset', resetProgress)">
+                <button type="button" class="debug-btn" (click)="run('Dungeon progress reset', resetProgress)">
                     Reset dungeon progression
                 </button>
-                <button class="debug-btn" (click)="run('Cleared next dungeon', clearNextDungeon)">
+                <button type="button" class="debug-btn" (click)="run('Cleared next dungeon', clearNextDungeon)">
                     Mark next dungeon cleared
                 </button>
-                <button class="debug-btn" (click)="run('All dungeons cleared', clearAllDungeons)">
+                <button type="button" class="debug-btn" (click)="run('All dungeons cleared', clearAllDungeons)">
                     Mark every dungeon cleared
                 </button>
-                <button class="debug-btn" (click)="run('Rank maxed', maxRank)">
+                <button type="button" class="debug-btn" (click)="run('Rank maxed', maxRank)">
                     Rank up to {{ topRank.name }}
                 </button>
 
                 <div class="debug-section">Team</div>
-                <button class="debug-btn" (click)="run('Team reset to Lv 5', resetLevels)">
+                <button type="button" class="debug-btn" (click)="run('Team reset to Lv 5', resetLevels)">
                     Reset team levels to 5
                 </button>
-                <button class="debug-btn" (click)="run('Team +10 levels', levelUp10)">
+                <button type="button" class="debug-btn" (click)="run('Team +10 levels', levelUp10)">
                     Team +10 levels
                 </button>
-                <button class="debug-btn" (click)="run('Team set to Lv 50', setLevel50)">
+                <button type="button" class="debug-btn" (click)="run('Team set to Lv 50', setLevel50)">
                     Set team to Lv 50
                 </button>
-                <button class="debug-btn" (click)="run('Team rested', restTeam)">
+                <button type="button" class="debug-btn" (click)="run('Team rested', restTeam)">
                     Rest team (full PP)
                 </button>
-                <button class="debug-btn" (click)="run('+1,000 Poké', addMoney)">
+                <button type="button" class="debug-btn" (click)="run('+1,000 Poké', addMoney)">
                     +1,000 Poké
                 </button>
-                <button class="debug-btn" (click)="run('+100,000 Poké', addBigMoney)">
+                <button type="button" class="debug-btn" (click)="run('+100,000 Poké', addBigMoney)">
                     +100,000 Poké
                 </button>
 
                 <div class="debug-section">Base building</div>
-                <button class="debug-btn" (click)="run('Plot granted', unlockPlot)">
+                <button type="button" class="debug-btn" (click)="run('Plot granted', unlockPlot)">
                     Unlock the plot (campsite)
                 </button>
-                <button class="debug-btn" (click)="run('Deeds bought', buyAllDeeds)">
+                <button type="button" class="debug-btn" (click)="run('Deeds bought', buyAllDeeds)">
                     Buy every home deed (→ yard)
                 </button>
-                <button class="debug-btn" (click)="run('Furniture granted', grantFurniture)">
+                <button type="button" class="debug-btn" (click)="run('Furniture granted', grantFurniture)">
                     Grant every furniture piece
                 </button>
-                <button class="debug-btn" (click)="run('Swatches granted', grantSwatches)">
+                <button type="button" class="debug-btn" (click)="run('Swatches granted', grantSwatches)">
                     Grant starter wall / floor swatches
                 </button>
 
                 <div class="debug-section">Garden</div>
-                <button class="debug-btn" (click)="run('Garden kit granted', grantGardenKit)">
+                <button type="button" class="debug-btn" (click)="run('Garden kit granted', grantGardenKit)">
                     Grant flower beds + watering can
                 </button>
-                <button class="debug-btn" (click)="run('Starter garden planted', plantGarden)">
+                <button type="button" class="debug-btn" (click)="run('Starter garden planted', plantGarden)">
                     Plant a starter garden (needs the plot open)
                 </button>
-                <button class="debug-btn" (click)="run('Garden day advanced', advanceGardenDay)">
+                <button type="button" class="debug-btn" (click)="run('Garden day advanced', advanceGardenDay)">
                     Advance the garden one day
                 </button>
-                <button class="debug-btn" (click)="run('Night slept', sleepNight)">
+                <button type="button" class="debug-btn" (click)="run('Night slept', sleepNight)">
                     Sleep a night (once per real day)
                 </button>
 
                 <div class="debug-section">Assets</div>
-                <button class="debug-btn" (click)="toggleAssetMap()">
+                <button type="button" class="debug-btn" (click)="toggleAssetMap()">
                     {{ assetMapOpen() ? 'Close asset map' : 'Asset map (items / music / …)' }}
                 </button>
                 <!-- The map's moving half (doc 30 §4): every sheet PLAYED in
                      the hub at game scale, which a table of <img> cannot do. -->
-                <button class="debug-btn" (click)="toggleGallery()">
+                <button type="button" class="debug-btn" (click)="toggleGallery()">
                     {{ gallery.open() ? 'Close asset gallery' : 'Asset gallery (play any sheet)' }}
                 </button>
                 <!-- Dev and e2e builds only: NOT the admin-under-?debug path
                      that opens the rest of this menu in production. -->
                 @if (zoneBrowserAllowed) {
-                    <button class="debug-btn" (click)="toggleZoneBrowser()">
+                    <button type="button" class="debug-btn" (click)="toggleZoneBrowser()">
                         {{ zoneBrowserOpen() ? 'Close zone browser' : 'Zone browser (paintings + maps)' }}
                     </button>
                 }
@@ -182,13 +182,13 @@ const GARDEN_KIT_CANS = 3;
                      to the console and the clipboard and the status line
                      says how big it was. -->
                 <div class="debug-section">Renderer</div>
-                <button class="debug-btn" (click)="dumpRenderGraph()">
+                <button type="button" class="debug-btn" (click)="dumpRenderGraph()">
                     Render graph (next frame → console)
                 </button>
 
                 <div class="debug-section">Session</div>
-                <button class="debug-btn" (click)="reload()">Reload page (apply resets)</button>
-                <button
+                <button type="button" class="debug-btn" (click)="reload()">Reload page (apply resets)</button>
+                <button type="button"
                     class="debug-btn danger"
                     (click)="wipeArmed() ? run('Save wiped', wipeSave) : wipeArmed.set(true)">
                     {{ wipeArmed() ? 'Click again to WIPE SAVE' : 'Wipe save (dev only)' }}
@@ -289,11 +289,6 @@ const GARDEN_KIT_CANS = 3;
                 cursor: pointer;
             }
 
-            .debug-link:focus {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: -3px;
-            }
-
             .debug-section {
                 margin-top: 6px;
                 color: #8892a8;
@@ -315,17 +310,6 @@ const GARDEN_KIT_CANS = 3;
 
             .debug-btn:hover {
                 background: #263352;
-            }
-
-            /* Same indicator as the dialogs, but this overlay is neither a CDK
-               pane nor an app-pmd-dialog-frame, so it states it itself.
-               Matches the canonical rule in styles.scss: :focus (a pad move
-               is not a modality :focus-visible models) and a NEGATIVE offset
-               (the menu's own scroll region clips anything drawn outside the
-               border box). */
-            .debug-btn:focus {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: -3px;
             }
 
             .debug-btn.danger {

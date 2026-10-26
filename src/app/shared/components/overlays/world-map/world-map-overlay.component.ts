@@ -216,7 +216,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
             <!-- The letterbox around the fitted stage. Tapping it is Back,
                  like the scrim of any dialog; the stage itself absorbs taps,
                  so a near miss on a node never closes the map. -->
-            <div class="scrim" (click)="close()"></div>
+            <div class="scrim" aria-hidden="true" (click)="close()"></div>
 
             @if (artView() === 'loading') {
             <!-- The painting is still decoding: a dim panel where the map
@@ -846,14 +846,12 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
                 touch-action: manipulation;
             }
 
-            /* The cursor: the one focus idiom, gold, drawn inside the hit
-               box so it never lands on the label. On the ROW rather than on
-               :focus alone, so a tap or a pad move that left DOM focus
-               elsewhere still shows where the cursor is. */
-            .node:focus,
+            /* The cursor where DOM focus is not (a tap or a pad move that
+               left focus elsewhere): the global ring's look, so it reads
+               the same as a focused node, which styles.scss rings. */
             .node-slot.pmd-cursor-active .node {
-                outline: calc(2px * var(--ui-font-scale, 1)) solid var(--pmd-gold, #ffd76a);
-                outline-offset: calc(-1px * var(--ui-font-scale, 1));
+                outline: 2px solid var(--pmd-gold, #ffd76a);
+                outline-offset: -3px;
             }
 
             /* Label plates (§8): white on an opaque panel, so the contrast

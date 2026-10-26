@@ -6,6 +6,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { milestoneKey } from '../summary/restaurant-summary.model';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { RecordsBoardView } from './restaurant-records-board.model';
+import { PmdButtonDirective } from '../../../button/pmd-button.directive';
 
 /**
  * Spinda's records board (doc 45 §16.5) — the café's walk-up station of
@@ -21,7 +22,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
     selector: 'app-restaurant-records-board',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.records.title')">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
@@ -83,7 +84,7 @@ import type { RecordsBoardView } from './restaurant-records-board.model';
                 </section>
             </div>
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" cdkFocusInitial (click)="close()">
+                <button type="button" appPmdButton cdkFocusInitial (click)="close()">
                     {{ t('story.restaurant.records.close') }}
                 </button>
             </div>

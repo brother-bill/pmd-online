@@ -8,6 +8,7 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
 import { FullViewComponent } from '../full-view/full-view.component';
 import { HomeEditorComponent } from '../home-editor/home-editor.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The home in 3D, full view (ticket #1583) — the 3D half of the home
@@ -42,7 +43,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
     selector: 'app-home-3d-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FullViewComponent, Home3dViewComponent, HomeEditorComponent],
+    imports: [PmdButtonDirective, FullViewComponent, Home3dViewComponent, HomeEditorComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -62,7 +63,7 @@ import { HomeEditorComponent } from '../home-editor/home-editor.component';
                          second row on a phone. -->
                     <p id="home3d-intro" hidden>{{ t('story.home.view3d.intro') }}</p>
                 </div>
-                <button type="button" class="pmd-button bar-button to-2d" (click)="to2d()">
+                <button type="button" appPmdButton class="bar-button to-2d" (click)="to2d()">
                     @if (glyph()) {
                         <span class="glyph" aria-hidden="true">{{ glyph() }}</span>
                     }

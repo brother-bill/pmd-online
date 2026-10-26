@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 export interface ConfirmData {
     title: string;
@@ -30,7 +31,7 @@ export interface ConfirmData {
     selector: 'app-confirm-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="data.title">
             <h2 class="title">{{ data.title }}</h2>
@@ -39,12 +40,12 @@ export interface ConfirmData {
             <p class="note">{{ data.note }}</p>
             }
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" (click)="dialogRef.close(true)">
+                <button type="button" appPmdButton (click)="dialogRef.close(true)">
                     {{ data.confirmLabel ?? 'Yes' }}
                 </button>
                 <button
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     [attr.cdkFocusInitial]="data.defaultTo === 'cancel' ? '' : null"
                     (click)="dialogRef.close(false)"
                 >

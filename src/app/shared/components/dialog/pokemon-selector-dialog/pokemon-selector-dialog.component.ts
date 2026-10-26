@@ -75,14 +75,14 @@ interface PokemonDisplay {
             <div class="dialog-header" cdkDragHandle>
                 <h2>Pokemon Selector</h2>
                 <div class="header-actions">
-                    <button
+                    <button type="button"
                         class="close-btn"
                         (click)="toggleMaximize()"
                         [attr.aria-label]="maximized ? 'Restore window size' : 'Maximize'"
                         [title]="maximized ? 'Restore' : 'Maximize'">
                         {{ maximized ? '❐' : '⛶' }}
                     </button>
-                    <button class="close-btn" (click)="close()" aria-label="Close">✕</button>
+                    <button type="button" class="close-btn" (click)="close()" aria-label="Close">✕</button>
                 </div>
             </div>
             <details class="variants-section dungeon-details">
@@ -135,7 +135,7 @@ interface PokemonDisplay {
                             ariaLabel="Available Pokemon">
                             @for (slot of list.window(); track slot.item.id) {
                             <li [appPmdCursorRow]="slot">
-                                <button
+                                <button type="button"
                                     class="pokemon-item"
                                     [class.selected]="selectedPokemon?.id === slot.item.id"
                                     [attr.aria-current]="slot.active ? 'true' : null"
@@ -158,7 +158,7 @@ interface PokemonDisplay {
                     <div class="pokemon-details" *ngIf="selectedPokemon">
                         <div class="details-header">
                             <h3>{{ selectedPokemon.name }} Details</h3>
-                            <button
+                            <button type="button"
                                 class="apply-btn"
                                 (click)="applySelection()"
                                 [disabled]="selectedPokemon.isLoading">
@@ -169,7 +169,7 @@ interface PokemonDisplay {
                         <div class="variants-section" *ngIf="selectedPokemon.variants.length > 0">
                             <h4>Variants</h4>
                             <div class="variant-buttons">
-                                <button
+                                <button type="button"
                                     *ngFor="let variant of selectedPokemon.variants"
                                     class="variant-btn"
                                     [class.active]="selectedPokemon.currentVariant === variant.id"
@@ -183,7 +183,7 @@ interface PokemonDisplay {
                         <div class="animations-section">
                             <h4>Animations</h4>
                             <div class="animation-grid">
-                                <button
+                                <button type="button"
                                     *ngFor="let anim of selectedPokemon.animations"
                                     class="animation-btn"
                                     (click)="playAnimation(anim)"
@@ -196,15 +196,15 @@ interface PokemonDisplay {
                                 <div class="particle-item" *ngFor="let p of allParticles">
                                     <span class="particle-name">{{ p.key }}</span>
                                     <div class="particle-actions">
-                                        <button class="mini-btn" (click)="playParticleOnce(p.key)">
+                                        <button type="button" class="mini-btn" (click)="playParticleOnce(p.key)">
                                             Once
                                         </button>
-                                        <button
+                                        <button type="button"
                                             class="mini-btn"
                                             (click)="playParticleTimed(p.key, 2000)">
                                             2s
                                         </button>
-                                        <button class="mini-btn" (click)="playParticleTo(p.key)">
+                                        <button type="button" class="mini-btn" (click)="playParticleTo(p.key)">
                                             To(3)
                                         </button>
                                     </div>
@@ -241,7 +241,7 @@ interface PokemonDisplay {
                             <h4>Portraits</h4>
 
                             <div class="portrait-grid">
-                                <button
+                                <button type="button"
                                     *ngFor="let trait of selectedPokemon.portraits!.traits"
                                     class="portrait-btn"
                                     [class.active]="

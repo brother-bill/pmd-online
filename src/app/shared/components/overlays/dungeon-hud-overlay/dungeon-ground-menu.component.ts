@@ -149,18 +149,19 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
     imports: [Listbox, Option, PmdCursorListDirective, PmdCursorRailComponent, PmdCursorRowDirective],
     template: `
         @if (menuState() !== 'closed') {
-        <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
+        <!-- A pointer convenience: Escape / B close the menu. -->
+        <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
         <div class="ground-menu">
             @switch (menuState()) { @case ('main') {
             <div class="menu-title">{{ t('dungeon.hud.menu.actions') }}</div>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 0"
                 (mouseenter)="selectIndex(0)"
                 (click)="openMoves()">
                 Moves
             </button>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 1"
                 (mouseenter)="selectIndex(1)"
@@ -168,7 +169,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 [disabled]="store.inventory().length === 0">
                 Items
             </button>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 2"
                 (mouseenter)="selectIndex(2)"
@@ -176,21 +177,21 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 [disabled]="store.inventory().length === 0">
                 Throw
             </button>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 3"
                 (mouseenter)="selectIndex(3)"
                 (click)="doWait()">
                 Wait
             </button>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 4"
                 (mouseenter)="selectIndex(4)"
                 (click)="openAudioSettings()">
                 Options
             </button>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 5"
                 (mouseenter)="selectIndex(5)"
@@ -200,7 +201,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             <!-- The numbers behind the HUD's two arrows (doc 30 §3.1): every
                  stage, the action-speed rule in words, and each active
                  modifier with what it contributes. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 6"
                 (mouseenter)="selectIndex(6)"
@@ -210,7 +211,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             <!-- Co-op party status: human teammates' HP, conditions and the
                  measured ping to each. "Party" above is the recruited team;
                  this is the online one, hence its own word. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 7"
                 (mouseenter)="selectIndex(7)"
@@ -221,7 +222,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                  game stops answering — never a turn, never a step. Cooling
                  down it stays readable (aria-disabled, never the disabled
                  attribute) and says how long is left. -->
-            <button
+            <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === 8"
                 [class.refused]="unstuckWaitSecs() > 0"
@@ -236,7 +237,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 }
             </button>
             @if (canRest()) {
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 9"
                 (mouseenter)="selectIndex(9)"
@@ -245,7 +246,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             </button>
             }
             @if (canMega()) {
-            <button
+            <button type="button"
                 class="menu-item mega-item"
                 [class.selected]="selectedIndex() === megaIndex()"
                 (mouseenter)="selectIndex(megaIndex())"
@@ -254,14 +255,14 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             </button>
             }
             @if (tutorialSkip.eligible()) {
-                <button class="menu-item" [class.selected]="selectedIndex() === skipIndex()"
+                <button type="button" class="menu-item" [class.selected]="selectedIndex() === skipIndex()"
                     [disabled]="tutorialSkip.busy()" (mouseenter)="selectIndex(skipIndex())"
                     (click)="skipTutorial()">{{ t('story.tutorial.skip.label') }}</button>
             }
             } @case ('party') {
             <div class="menu-title">{{ t('story.party.menu.title') }}</div>
             @for (member of partyMembers(); track member.id; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
@@ -273,7 +274,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             <div class="menu-info">{{ t('story.party.menu.empty') }}</div>
             } } @case ('party-member') {
             <div class="menu-title">{{ selectedMemberName() }}</div>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 0"
                 (mouseenter)="selectIndex(0)"
@@ -285,7 +286,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                  player needs to read, and a disabled button hides the row
                  from the screen reader that would have announced it
                  (doc 29 §3.2, same call). -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 1"
                 [class.refused]="!!switchRefusal()"
@@ -325,7 +326,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             } @case ('moves') {
             <div class="menu-title">{{ t('dungeon.hud.menu.moves') }}</div>
             @for (slot of moveSlots(); track slot.name; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item move-item"
                 [class.selected]="selectedIndex() === i"
                 [attr.aria-label]="moveAriaLabel(i)"
@@ -354,7 +355,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 </span>
             </button>
             } @if (canArrangeLinks()) {
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === moveSlots().length"
                 (mouseenter)="selectIndex(moveSlots().length)"
@@ -364,7 +365,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             } } @case ('link-moves') {
             <div class="menu-title">{{ t('story.moves.link.title') }}</div>
             @for (gap of linkGaps(); track gap.index; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
                 [class.refused]="!gap.linked && (!gap.canLink || gap.needsBox)"
@@ -398,7 +399,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             } @case ('item-action') {
             <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
             @for (action of itemActions(); track action; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
@@ -413,7 +414,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                  which is information, not a refusal. -->
             <div class="menu-title">{{ useTargetTitle() }}</div>
             @for (row of useTargets(); track row.id; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
                 [class.refused]="row.disabled"
@@ -432,7 +433,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                  PP a move already has is exactly what a player is comparing. -->
             <div class="menu-title">{{ t('story.bag.restore.title') }}</div>
             @for (row of restoreRows(); track row.name; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item move-item"
                 [class.selected]="selectedIndex() === i"
                 [class.refused]="row.disabled"
@@ -446,7 +447,7 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             } } @case ('give-target') {
             <div class="menu-title">{{ t('dungeon.hud.menu.give_to') }}</div>
             @for (member of giveTargets(); track member.id; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
                 [class.stuck]="member.stuck"

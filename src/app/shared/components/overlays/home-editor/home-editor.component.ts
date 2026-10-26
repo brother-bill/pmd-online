@@ -1127,11 +1127,6 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 color: #fff;
             }
 
-            .cursor-pane:focus-visible {
-                outline: 2px solid var(--pmd-gold-bright, #ffd54f);
-                outline-offset: -2px;
-            }
-
             .footer {
                 display: flex;
                 flex-direction: column;

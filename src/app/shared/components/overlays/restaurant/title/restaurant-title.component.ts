@@ -6,6 +6,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { titleOptions } from './restaurant-title.model';
 import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-title.model';
+import { PmdButtonDirective } from '../../../button/pmd-button.directive';
 
 /**
  * Spinda's Café's title card (doc 45 §13.1, §16.5) — what walking in shows:
@@ -25,7 +26,7 @@ import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-ti
     selector: 'app-restaurant-title',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="cafeName()">
             <div class="logo" pmdDialogHeader>
@@ -36,7 +37,7 @@ import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-ti
                 @for (row of rows; track row.choice; let first = $first) {
                     <button
                         type="button"
-                        class="pmd-button row"
+                        appPmdButton class="row"
                         [class.lead]="first"
                         [attr.cdkFocusInitial]="first ? '' : null"
                         (click)="pick(row.choice)"
@@ -49,7 +50,7 @@ import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-ti
                 }
             </div>
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" (click)="dialogRef.close()">
+                <button type="button" appPmdButton (click)="dialogRef.close()">
                     {{ t('story.restaurant.title.lookAround') }}
                 </button>
             </div>

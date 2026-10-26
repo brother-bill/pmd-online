@@ -1,0 +1,138 @@
+/**
+ * The shared-lib rules: `pmd/no-raw-interactive`, `pmd/no-component-
+ * interaction-styles`, `pmd/focusable-has-ring`, and the counted allowlist.
+ * Run: `pnpm run test:lint-rules` (part of `pnpm run lint`).
+ */
+import process from 'node:process';
+import { URL } from 'node:url';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { RuleTester } from 'eslint';
+import angular from 'angular-eslint';
+import tseslint from 'typescript-eslint';
+import noRawInteractive from './no-raw-interactive.mjs';
+import interactionStyles, { plainTextParser } from './no-component-interaction-styles.mjs';
+import focusableHasRing, { INTERACTIVE_ROLES } from './focusable-has-ring.mjs';
+import { LIB_ALLOWLIST } from './lib-allowlist.mjs';
+import { readFileSync } from 'node:fs';
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+RuleTester.itOnly = it.only;
+
+const cwd = process.cwd();
+const feature = `${cwd}/src/app/features/x/x.component.html`;
+const lib = `${cwd}/src/app/shared/components/cursor-list/x.component.html`;
+const templates = new RuleTester({ languageOptions: { parser: angular.templateParser } });
+
+templates.run('no-raw-interactive', noRawInteractive, {
+    valid: [
+        { code: '<button type="button" appPmdButton (click)="go()">Go</button>', filename: feature },
+        { code: '<button type="button" appPmdButton="card" [attr.aria-pressed]="on">Red</button>', filename: feature },
+        { code: '<li [appPmdCursorRow]="slot"><button type="button">Row</button></li>', filename: feature },
+        { code: '<a href="/wiki">Wiki</a><input type="range" appPmdRange>', filename: feature },
+        { code: '<app-thing (click)="x()"></app-thing>', filename: feature },
+        // Inside the lib, controls are built from raw elements.
+        { code: '<button type="button" class="row" (click)="x()">x</button>', filename: lib },
+        // Allowlisted at its exact count.
+        {
+            code: '<button type="button">a</button>',
+            filename: feature,
+
+            options: [{ allow: { 'src/app/features/x/x.component.html': 1 } }],
+        },
+    ],
+    invalid: [
+        { code: '<button type="button" class="pmd-button">Go</button>', filename: feature, errors: [{ messageId: 'rawButton' }] },
+        { code: '<a (click)="go()">Go</a>', filename: feature, errors: [{ messageId: 'anchorWithoutHref' }] },
+        { code: '<div class="card" tabindex="0" (click)="pick()">x</div>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
+        { code: '<span role="button">x</span>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
+        // Over its count: every violation is reported.
+        {
+            code: '<button type="button">a</button><button type="button">b</button>',
+            filename: feature,
+
+            options: [{ allow: { 'src/app/features/x/x.component.html': 1 } }],
+            errors: [{ messageId: 'rawButton' }, { messageId: 'rawButton' }],
+        },
+        // Under its count: the allowlist must shrink.
+        {
+            code: '<button type="button" appPmdButton>a</button>',
+            filename: feature,
+
+            options: [{ allow: { 'src/app/features/x/x.component.html': 2 } }],
+            errors: [{ messageId: 'staleAllowance' }],
+        },
+    ],
+});
+
+templates.run('focusable-has-ring', focusableHasRing, {
+    valid: [
+        '<div tabindex="0">a tab stop: the ring sees it</div>',
+        '<li tabindex="-1" role="option">x</li>',
+        '<li [attr.tabindex]="active ? 0 : -1" data-pmd-cursor>x</li>',
+        '<h2 tabindex="-1" data-pmd-focus-target>x</h2>',
+        '<canvas tabindex="0"></canvas>',
+    ],
+    invalid: [
+        { code: '<li [attr.tabindex]="active ? 0 : -1">x</li>', errors: [{ messageId: 'noRing' }] },
+        { code: '<div tabindex="-1" role="dialog">x</div>', errors: [{ messageId: 'noRing' }] },
+    ],
+});
+
+const scss = new RuleTester({ languageOptions: { parser: plainTextParser } });
+const featureScss = `${cwd}/src/app/features/x/x.component.scss`;
+const libScss = `${cwd}/src/app/shared/components/menu/x.component.scss`;
+
+scss.run('no-component-interaction-styles (scss)', interactionStyles, {
+    valid: [
+        { code: '.card { padding: 8px; }', filename: featureScss },
+        { code: 'h2[data-pmd-focus-target] { outline: none; }', filename: featureScss },
+        // The lib styles its own states; it may not re-gate or re-draw the ring.
+        { code: '.row:hover { background: #333; } .row.selected { color: gold; }', filename: libScss },
+        { code: 'canvas:focus { outline: 2px solid white; }', filename: libScss },
+    ],
+    invalid: [
+        { code: '.card:focus-visible { outline: 3px solid gold; }', filename: featureScss, errors: [{ messageId: 'interactionState' }] },
+        { code: '.card { &:hover { background: red; } }', filename: featureScss, errors: [{ messageId: 'interactionState' }] },
+        { code: ".card[aria-pressed='true'] { border-color: gold; }", filename: featureScss, errors: [{ messageId: 'interactionState' }] },
+        { code: '.row.selected { color: gold; }', filename: featureScss, errors: [{ messageId: 'interactionState' }] },
+        { code: '.card { outline: none; }', filename: featureScss, errors: [{ messageId: 'outlineRemoved' }] },
+        { code: '.row:focus-visible { background: #333; }', filename: libScss, errors: [{ messageId: 'focusVisible' }] },
+        { code: '.row:focus { outline: 2px solid gold; }', filename: libScss, errors: [{ messageId: 'inlineRing' }] },
+        { code: '.row { outline: 0 !important; }', filename: libScss, errors: [{ messageId: 'importantOutline' }] },
+    ],
+});
+
+const ts = new RuleTester({ languageOptions: { parser: tseslint.parser } });
+const featureTs = `${cwd}/src/app/features/x/x.component.ts`;
+ts.run('no-component-interaction-styles (inline styles)', interactionStyles, {
+    valid: [{ code: '@Component({ styles: [`.a { color: red; }`] }) class A {}', filename: featureTs }],
+    invalid: [
+        {
+            code: '@Component({ styles: [`.a { color: ${X}; }\n.a:focus-visible { outline: 1px solid; }`] }) class A {}',
+            filename: featureTs,
+
+            errors: [{ messageId: 'interactionState', line: 2 }],
+        },
+    ],
+});
+
+describe('lib allowlist', () => {
+    it('every entry names a file that exists and gives a reason', () => {
+        const appRoot = new URL('..', import.meta.url).pathname;
+        for (const entries of Object.values(LIB_ALLOWLIST)) {
+            for (const [path, entry] of Object.entries(entries)) {
+                assert.ok(existsSync(appRoot + path), `${path} is allowlisted but does not exist`);
+                assert.ok(entry.count > 0 && entry.reason.length > 20, `${path} needs a count and a reason`);
+            }
+        }
+    });
+
+    it('the ring rule in styles.scss lists exactly the roles focusable-has-ring trusts', () => {
+        const css = readFileSync(new URL('../src/styles.scss', import.meta.url), 'utf8');
+        const roles = [...css.matchAll(/\[role='([a-z]+)'\]/g)].map(m => m[1]).sort();
+        assert.deepEqual([...new Set(roles)], [...INTERACTIVE_ROLES].sort());
+    });
+});

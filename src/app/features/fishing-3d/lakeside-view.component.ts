@@ -450,7 +450,9 @@ const SCENE_KEYS = {
                 height: 100%;
                 touch-action: none;
             }
-            .lake-canvas:focus-visible {
+            /* The global ring (styles.scss) never draws on a canvas, so the
+               scene draws its own, on :focus so the pad sees it too. */
+            canvas.lake-canvas:focus {
                 outline: 2px solid var(--pmd-gold, #ffd54a);
                 outline-offset: -2px;
             }

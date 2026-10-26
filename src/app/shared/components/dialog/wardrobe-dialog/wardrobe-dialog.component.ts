@@ -18,6 +18,7 @@ import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { ACCESSORY_SLOTS } from '../../../lib/dungeon/dungeon-player/accessory-pose';
 import type { AccessoryDefinition } from '../../../lib/dungeon/dungeon-player/accessory-pose';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 export interface WardrobeData { rosterId: string; species: string; }
 
@@ -33,7 +34,7 @@ interface WardrobeChoice {
 @Component({
     selector: 'app-wardrobe-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('title')" scroll="none">
             <h2 class="title fallback-face" pmdDialogHeader>{{ t('title') }} — {{ data.species }}</h2>
@@ -75,8 +76,8 @@ interface WardrobeChoice {
             </div>
             <div class="actions" pmdDialogFooter>
                 <p role="status" aria-live="polite">{{ notice() }}</p>
-                <button type="button" class="pmd-button" [disabled]="busy() || !loaded()" (click)="save()">{{ t('save') }}</button>
-                <button type="button" class="pmd-button" (click)="dialogRef.close()">{{ t('cancel') }}</button>
+                <button type="button" appPmdButton [disabled]="busy() || !loaded()" (click)="save()">{{ t('save') }}</button>
+                <button type="button" appPmdButton (click)="dialogRef.close()">{{ t('cancel') }}</button>
             </div>
         </app-pmd-dialog-frame>
     `,

@@ -308,6 +308,7 @@ function itemName(itemId: string): string {
                                  there is nothing to press on it. -->
                             <li
                                 class="row their-row"
+                                data-pmd-cursor
                                 [appPmdCursorRow]="slot"
                                 [attr.tabindex]="slot.active ? 0 : -1"
                                 (focus)="theirList.pointTo(slot.index)">
@@ -336,7 +337,7 @@ function itemName(itemId: string): string {
                      one thing would say it twice. tabindex -1 so focus has
                      somewhere to land when the buttons it was on go away. -->
                 @if (stateText(); as state) {
-                <p class="state" tabindex="-1">{{ state }}</p>
+                <p class="state" tabindex="-1" data-pmd-focus-target>{{ state }}</p>
                 }
                 <div class="foot-row">
                     @if (stage() === 'negotiate') {

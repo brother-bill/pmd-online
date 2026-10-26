@@ -19,6 +19,7 @@ import {
     relearnableMoves,
 } from '../../../lib/dungeon/progression';
 import { describeMove } from '../../../lib/pokemon-data';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** Which stock the counter is showing — the two prices are its two pages. */
 type Page = 'relearn' | 'egg';
@@ -69,7 +70,7 @@ type Step = 'member' | 'page' | 'move' | 'forget';
     selector: 'app-move-relearner-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, LibGameMenuComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.relearner.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
@@ -87,7 +88,7 @@ type Step = 'member' | 'page' | 'move' | 'forget';
 
             <div pmdDialogFooter class="foot">
                 <span class="purse">{{ t('story.relearner.purse', { money: money() }) }}</span>
-                <button type="button" class="pmd-button action" (click)="goBack()">
+                <button type="button" appPmdButton class="action" (click)="goBack()">
                     {{
                         step() === 'member'
                             ? t('story.relearner.leave')

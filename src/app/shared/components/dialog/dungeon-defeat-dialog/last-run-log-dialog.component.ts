@@ -8,6 +8,7 @@ import {
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-pages.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The hub's "Last Expedition" page: the previous run's combat log, opened
@@ -29,7 +30,7 @@ import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-p
     selector: 'app-last-run-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, DungeonLogPagesComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, DungeonLogPagesComponent],
     template: `
         <app-pmd-dialog-frame [label]="text().title" [title]="text().title" [subtitle]="text().subtitle">
             @if (log(); as run) {
@@ -47,7 +48,7 @@ import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-p
                 <p class="empty">{{ text().empty }}</p>
             }
             <div pmdDialogFooter class="actions">
-                <button type="button" class="pmd-button" (click)="dialogRef.close()">
+                <button type="button" appPmdButton (click)="dialogRef.close()">
                     {{ text().close }}
                 </button>
             </div>

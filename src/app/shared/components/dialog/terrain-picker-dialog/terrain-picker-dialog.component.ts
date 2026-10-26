@@ -21,6 +21,7 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { SaveService } from '../../../../core/services/save/save.service';
 import { TERRAIN_HABITATS, terrainHabitat } from '../../../config/terrain-registry';
 import type { TerrainHabitat, TerrainId } from '../../../config/terrain-registry';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * "Which ground?" (design doc 33 §3, W5a).
@@ -103,7 +104,7 @@ interface HabitatRow {
     selector: 'app-terrain-picker-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
@@ -188,7 +189,7 @@ interface HabitatRow {
 
             <div class="footer" pmdDialogFooter>
                 <p class="notice" role="status">{{ notice() }}</p>
-                <button type="button" class="pmd-button action" (click)="dialogRef.close()">
+                <button type="button" appPmdButton class="action" (click)="dialogRef.close()">
                     {{ t('story.home.terrain.close') }}
                 </button>
             </div>

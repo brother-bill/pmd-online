@@ -77,6 +77,7 @@ import {
 } from '../../../lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 interface MemberMoveDetail {
     name: string;
@@ -213,7 +214,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
     selector: 'app-team-management-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         RegisteredSealComponent,
@@ -281,7 +282,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @if (panel() === 'list') {
                     <button
                         type="button"
-                        class="pmd-button action filter-toggle"
+                        appPmdButton class="action filter-toggle"
                         [class.on]="filterCount() > 0"
                         [attr.aria-expanded]="filtersOpen()"
                         aria-controls="roster-filters"
@@ -329,7 +330,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 @if (d.held) {
                 <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
                 }
-                <button type="button" class="pmd-button action" (click)="openWardrobe()">
+                <button type="button" appPmdButton class="action" (click)="openWardrobe()">
                     {{ t('story.wardrobe.title') }}
                 </button>
                 <ul class="detail-moves">
@@ -346,7 +347,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 </ul>
                 <p class="detail-line detail-footer">{{ d.footer }}</p>
                 }
-                <button type="button" class="pmd-button action back" (click)="closePanel()">
+                <button type="button" appPmdButton class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
             </div>
@@ -357,7 +358,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @for (entry of bagHeldItems(); track entry.itemId) {
                     <button
                         type="button"
-                        class="pmd-button action"
+                        appPmdButton class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
                         {{ entry.name }} ×{{ entry.qty }}
@@ -366,7 +367,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     <span class="empty-hint">{{ t('story.register.give.empty') }}</span>
                     }
                 </div>
-                <button type="button" class="pmd-button action back" (click)="closePanel()">
+                <button type="button" appPmdButton class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
             </div>
@@ -454,7 +455,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         }
                     </select>
                 </label>
-                <button type="button" class="pmd-button action" (click)="clearFilters()">
+                <button type="button" appPmdButton class="action" (click)="clearFilters()">
                     {{ t('story.register.filter.clear') }}
                 </button>
             </div>
@@ -468,7 +469,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 </span>
                 <button
                     type="button"
-                    class="pmd-button action"
+                    appPmdButton class="action"
                     [attr.aria-label]="
                         t('story.register.prize.claim_aria', { species: prize.species })
                     "
@@ -673,7 +674,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @if (panel() === 'list') {
                     <button
                         type="button"
-                        class="pmd-button action select-toggle"
+                        appPmdButton class="action select-toggle"
                         [attr.aria-pressed]="selectMode()"
                         (click)="toggleSelectMode()">
                         {{ t('story.register.free.select') }}
@@ -681,14 +682,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     }
                     <button
                         type="button"
-                        class="pmd-button action free"
+                        appPmdButton class="action free"
                         [disabled]="selected().size === 0"
                         (click)="setFree()">
                         {{ t('story.register.free.button_count', { count: selected().size }) }}
                     </button>
                     <button
                         type="button"
-                        class="pmd-button action close"
+                        appPmdButton class="action close"
                         (click)="dialogRef.close()">
                         Close
                     </button>

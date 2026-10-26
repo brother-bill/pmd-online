@@ -22,6 +22,7 @@ import {
     OTHER_TAB_CODES,
     type SaveDatabaseOpenError,
 } from '../../../../core/services/database/open-save-database';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * Where the "Restore from your cloud save" branch is.
@@ -74,7 +75,7 @@ export type RecoveryStep =
     selector: 'app-save-database-failure-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Your save couldn't be opened">
             <h2 class="title">Your save couldn't be opened</h2>
@@ -167,30 +168,30 @@ export type RecoveryStep =
             <div class="actions" pmdDialogFooter #actions>
                 @switch (step()) {
                     @case ('confirm') {
-                        <button type="button" class="pmd-button action" (click)="restore()">
+                        <button type="button" appPmdButton class="action" (click)="restore()">
                             Replace this device's save
                         </button>
-                        <button type="button" class="pmd-button action" (click)="back()">
+                        <button type="button" appPmdButton class="action" (click)="back()">
                             Back
                         </button>
                     }
                     @case ('restoring') {
-                        <button type="button" class="pmd-button action" disabled>
+                        <button type="button" appPmdButton class="action" disabled>
                             Restoring…
                         </button>
                     }
                     @case ('restored') {
-                        <button type="button" class="pmd-button action" disabled>
+                        <button type="button" appPmdButton class="action" disabled>
                             Reloading…
                         </button>
                     }
                     @default {
-                        <button type="button" class="pmd-button action" (click)="reload()">
+                        <button type="button" appPmdButton class="action" (click)="reload()">
                             Reload
                         </button>
                         <button
                             type="button"
-                            class="pmd-button action"
+                            appPmdButton class="action"
                             [disabled]="step() === 'fetching' || (step() === 'sign-in' && !auth.isSignedIn())"
                             (click)="fetchCloudSave()">
                             @if (step() === 'none' || step() === 'failed') {

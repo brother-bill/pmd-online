@@ -32,6 +32,7 @@ import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portr
 import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** Which list a cell came from — the action it offers is the difference. */
 type ResidentSide = 'here' | 'waiting';
@@ -91,7 +92,7 @@ type ResidentSide = 'here' | 'waiting';
     selector: 'app-home-residents-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
         PmdHoverDetailDirective,
@@ -210,7 +211,7 @@ type ResidentSide = 'here' | 'waiting';
                         (keydown)="onPanelKeydown($event)">
                         <button
                             type="button"
-                            class="pmd-button panel-close"
+                            appPmdButton class="panel-close"
                             [attr.aria-label]="t('story.home.residents.back')"
                             (click)="closePanel()">
                             <span aria-hidden="true">×</span>
@@ -230,7 +231,7 @@ type ResidentSide = 'here' | 'waiting';
                             @if (side() === 'here') {
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                appPmdButton class="action"
                                 [attr.aria-label]="
                                     t('story.home.residents.move-out-label', { item: entry.species })
                                 "
@@ -244,7 +245,7 @@ type ResidentSide = 'here' | 'waiting';
                                  in" is answered by pressing it. -->
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                appPmdButton class="action"
                                 [class.blocked]="full()"
                                 [attr.aria-disabled]="full() ? 'true' : null"
                                 [attr.aria-label]="
@@ -276,7 +277,7 @@ type ResidentSide = 'here' | 'waiting';
                     }
                     <button
                         type="button"
-                        class="pmd-button action close"
+                        appPmdButton class="action close"
                         (click)="dialogRef.close()">
                         {{ t('story.home.residents.done') }}
                     </button>

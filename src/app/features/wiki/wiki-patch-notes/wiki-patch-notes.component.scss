@@ -125,11 +125,6 @@ h3 {
         text-underline-offset: 0.2em;
     }
 
-    a:focus {
-        outline: 3px solid var(--pmd-gold);
-        outline-offset: 3px;
-    }
-
     .visually-hidden {
         position: absolute;
         width: 1px;
@@ -153,18 +148,8 @@ button:disabled {
     opacity: 0.6;
 }
 
-:focus {
-    outline: 3px solid var(--pmd-gold);
-    outline-offset: 3px;
-}
-
 @media (forced-colors: active) {
     .note {
         border-color: CanvasText;
-    }
-
-    :focus,
-    .note-body ::ng-deep a:focus {
-        outline-color: Highlight;
     }
 }

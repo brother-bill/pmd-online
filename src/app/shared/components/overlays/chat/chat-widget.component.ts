@@ -211,6 +211,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [style.right]="position() ? 'auto' : null"
             [style.bottom]="position() ? 'auto' : null"
             tabindex="-1"
+            data-pmd-focus-target
             (keydown)="onPanelKeydown($event)"
             (focusin)="chat.setInputFocused(true)"
             (focusout)="onPanelFocusOut($event)"
@@ -261,6 +262,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 #logBox
                 class="chat-log"
                 role="log"
+                data-pmd-cursor
                 aria-live="off"
                 (scroll)="onLogScroll($event)"
                 [attr.tabindex]="chat.panelOpen() ? 0 : -1"
@@ -512,11 +514,6 @@ const LOG_STICK_EPSILON_PX = 24;
                 cursor: pointer;
             }
 
-            .chat-pill:focus-visible {
-                outline: max(3px, 0.08em) solid var(--pmd-gold, #ffd76a);
-                outline-offset: 2px;
-            }
-
             .pill-glyph {
                 font-size: 1.15em;
             }
@@ -690,11 +687,6 @@ const LOG_STICK_EPSILON_PX = 24;
 
             summary {
                 cursor: pointer;
-            }
-
-            .chat-panel :focus-visible {
-                outline: max(2px, 0.06em) solid var(--pmd-gold, #ffd76a);
-                outline-offset: 2px;
             }
 
             .message {

@@ -232,11 +232,51 @@
     }
 }
 
-// The ONE selection indicator. Every control the dialog's roving nav can
-// land on gets this ring, and nothing re-inlines it. There used to be five
-// declarations of it — this .pmd-button rule plus four component copies —
-// and four of the five drew outside the border box, where the clipping
-// described below ate them.
+app-pmd-scroll-shell > [data-pmd-scroll-region] {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    scrollbar-width: none;
+    // The frame's bleed (pmd-scroll-shell.component.ts) is for the shell at
+    // its edge; nothing nested inside a scroll region is at that edge.
+    --pmd-scroll-shell-bleed: 0px;
+}
+
+app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+}
+
+// The ONE selection indicator, for the WHOLE app. Every control a keyboard,
+// a pad or a pointer can put focus on gets this ring, and nothing re-inlines,
+// hides or re-gates it. There used to be five declarations of it in dialogs
+// — this .pmd-button rule plus four component copies — and four of the five
+// drew outside the border box, where the clipping described below ate them.
+//
+// It was then scoped to dialog panes, and on 2026-10-26 the Colosseum HUD (an
+// overlay, not a dialog) shipped with its own `:focus-visible` ring that a
+// pad player never saw. So the scope is now everything focusable, keyed on
+// what an element IS rather than where it sits or which class it remembered:
+//
+// - a native control, an element with an interactive ARIA role, or a tab
+//   stop (`tabindex` other than -1) — anywhere in the document;
+// - anything focused inside a dialog pane or a bare dialog frame, as before;
+// - an element marked `[data-pmd-cursor]`: a roving row focused from code
+//   (`tabindex="-1"`) that has no interactive role to be recognised by;
+// - never a `canvas` (the game view; components that make one focusable draw
+//   their own indicator), a CDK container, a focus-trap anchor, an element
+//   marked `[data-pmd-focus-target]` (a panel or heading focused so keys land
+//   there, which is not a cursor), or an `aria-activedescendant` composite,
+//   whose cursor is its active option.
+//
+// `!important`, so a component's styles cannot remove or restyle it, by
+// accident or otherwise; `pmd/no-component-interaction-styles` (eslint-rules/) reports a component
+// that tries, and `focus-ring.contract.spec.ts` locks this rule's shape. A
+// `tabindex="-1"` element with no role is the one shape it cannot see:
+// `pmd/focusable-has-ring` makes templates give it its role. And
+// e2e/tests/focus-visible-guard.spec.ts walks the real overlays by keyboard
+// and pad and measures that the cursor is painted.
 //
 // Both halves of the declaration are load-bearing:
 //
@@ -272,27 +312,56 @@
 // Excluded: `cdk-dialog-container` (CDK parks focus on the pane itself
 // before autofocus lands — ringing the whole dialog is not a cursor) and
 // the focus-trap anchors, which are 1px and off-screen by design.
-app-pmd-scroll-shell > [data-pmd-scroll-region] {
-    grid-column: 1;
-    grid-row: 1;
-    min-width: 0;
-    min-height: 0;
-    scrollbar-width: none;
-    // The frame's bleed (pmd-scroll-shell.component.ts) is for the shell at
-    // its edge; nothing nested inside a scroll region is at that edge.
-    --pmd-scroll-shell-bleed: 0px;
+.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden, [data-pmd-focus-target], [aria-activedescendant]),
+app-pmd-dialog-frame :focus:not(.cdk-visually-hidden, [data-pmd-focus-target], [aria-activedescendant]),
+.pmd-button:focus,
+:is(
+        button,
+        a[href],
+        input,
+        select,
+        textarea,
+        summary,
+        [contenteditable='true'],
+        [tabindex]:not([tabindex='-1']),
+        [data-pmd-cursor],
+        [role='button'],
+        [role='checkbox'],
+        [role='combobox'],
+        [role='gridcell'],
+        [role='link'],
+        [role='menuitem'],
+        [role='menuitemcheckbox'],
+        [role='menuitemradio'],
+        [role='option'],
+        [role='radio'],
+        [role='scrollbar'],
+        [role='searchbox'],
+        [role='slider'],
+        [role='spinbutton'],
+        [role='switch'],
+        [role='tab'],
+        [role='textbox'],
+        [role='treeitem']
+    ):focus:not(canvas, cdk-dialog-container, .cdk-visually-hidden, [data-pmd-focus-target], [aria-activedescendant]) {
+    outline: 2px solid var(--pmd-gold) !important;
+    outline-offset: -3px !important;
+
+    // Windows High Contrast: the system's own focus colour.
+    @media (forced-colors: active) {
+        outline-color: Highlight !important;
+    }
 }
 
-app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-}
-
-.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden),
-app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
-.pmd-button:focus {
-    outline: 2px solid var(--pmd-gold);
-    outline-offset: -3px;
+// What the ring deliberately skips is not a cursor, so the browser's own
+// focus outline is removed for it here, once, rather than in each component:
+// a focus TARGET (a panel, heading or status line focus is parked on so keys
+// land there), and a composite that keeps DOM focus on itself and moves an
+// `aria-activedescendant` instead — there the cursor is the active option's
+// own highlight, which the focus guard e2e measures.
+[data-pmd-focus-target]:focus,
+[aria-activedescendant]:focus {
+    outline: none;
 }
 
 // …and the room the ring above needs, which is the other half of that fix.
@@ -343,6 +412,48 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden),
 
     &:hover:not(:disabled) {
         background: #3a5590;
+    }
+}
+
+// The ONE selected state, for every lib button (`appPmdButton`): a choice or
+// toggle binds `aria-pressed`, and this draws it — a gold border plus a gold
+// wash, so it never rests on colour alone against the unselected fill
+// (1.4.1) and it reads apart from the focus ring, which is a separate inset
+// line. Components do not restyle it (`pmd/no-component-interaction-styles`).
+.pmd-button[aria-pressed='true'] {
+    background: rgba(248, 208, 48, 0.3);
+    border-color: var(--pmd-gold);
+
+    &:hover:not(:disabled, [aria-disabled='true']) {
+        background: rgba(248, 208, 48, 0.42);
+    }
+}
+
+// A choice tile (`appPmdButton="card"`): a bet side, a loot piece, anything a
+// grid of cards offers. Block layout and room for several lines; hover,
+// focus and selected are the button's own, above.
+.pmd-button--card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    padding: 10px 12px;
+    border-width: 2px;
+    border-radius: 6px;
+    text-align: left;
+}
+
+// The lib's range input (`appPmdRange`): a visible track and thumb in the UI
+// palette. Focus is the global ring like every other control.
+.pmd-range {
+    accent-color: var(--pmd-gold);
+    min-height: 24px;
+    cursor: pointer;
+
+    &:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
     }
 }
 

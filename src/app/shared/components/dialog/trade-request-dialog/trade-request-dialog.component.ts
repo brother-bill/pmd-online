@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** What the asked player chose. ESC, B or a scene handoff closes with neither, which reads as a decline. */
 export type TradeRequestAnswer = 'look' | 'decline';
@@ -28,17 +29,17 @@ export interface TradeRequestDialogData {
     selector: 'app-trade-request-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.trade.request.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.trade.request.title') }}</h2>
             <p class="body">{{ t('story.trade.request.body', { name: data.name }) }}</p>
             <p class="body hint">{{ t('story.trade.request.timeout', { seconds: timeoutSeconds }) }}</p>
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button look" (click)="answer('look')">
+                <button type="button" appPmdButton class="look" (click)="answer('look')">
                     {{ t('story.trade.request.look') }}
                 </button>
-                <button type="button" class="pmd-button decline" cdkFocusInitial (click)="answer('decline')">
+                <button type="button" appPmdButton class="decline" cdkFocusInitial (click)="answer('decline')">
                     {{ t('story.trade.request.decline') }}
                 </button>
             </div>

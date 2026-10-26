@@ -88,6 +88,15 @@ describe('dialog focus indicator', () => {
             expect(rule.selectors).toContain('.pmd-button:focus');
         });
 
+        it('reaches EVERY focusable element, not just dialogs (the Colosseum HUD, 2026-10-26)', () => {
+            // An overlay is not a pane; scoping the ring to panes is what let
+            // a HUD ship with a cursor nobody could see.
+            expect(rule.selectors).toMatch(/:is\(\s*button,\s*a\[href\],\s*input,/);
+            expect(rule.selectors).toContain("[tabindex]:not([tabindex='-1'])");
+            expect(rule.selectors).toContain('[data-pmd-cursor]');
+            expect(rule.body).toMatch(/!important/);
+        });
+
         it('keys off :focus, not the :focus-visible modality heuristic', () => {
             // A gamepad press is neither a key nor a pointer event, so
             // :focus-visible is free not to match the focus() the pad drives —
@@ -303,6 +312,8 @@ describe('dialog focus indicator', () => {
                 if (!focusable) continue;
                 for (const c of /\bclass="([^"]*)"/.exec(tag)?.[1].split(/\s+/) ?? [])
                     if (c) classes.add(c);
+                // appPmdButton puts .pmd-button on its host.
+                if (/\bappPmdButton\b/.test(tag)) classes.add('pmd-button');
                 for (const bound of tag.match(/\[class\.([a-zA-Z0-9_-]+)\]/g) ?? [])
                     classes.add(/\[class\.([a-zA-Z0-9_-]+)\]/.exec(bound)![1]);
             }

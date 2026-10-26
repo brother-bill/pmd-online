@@ -1,9 +1,9 @@
 <a class="skip-link" href="/wiki#wiki-content">Skip to wiki content</a>
 <div class="page">
-    <header id="wiki-top" tabindex="-1">
+    <header id="wiki-top" tabindex="-1" data-pmd-focus-target>
         @if (!embedded()) { <a class="game-link" href="/">Play PMD Online</a> }
         <p class="eyebrow">PMD Online · Player handbook</p>
-        <h1 id="wiki-title" tabindex="-1">How PMD Online works</h1>
+        <h1 id="wiki-title" tabindex="-1" data-pmd-focus-target>How PMD Online works</h1>
         <p class="intro">Plan your next expedition, grow a garden, or find out why that move hit so hard.
             This guide describes PMD Online’s code, including its differences from the original games.</p>
         <p>English edition · Mechanics reviewed 13 October 2026. Contains progression spoilers.
@@ -33,10 +33,10 @@
                 }
             </ul>
         </nav>
-        <main id="wiki-content" tabindex="-1">
+        <main id="wiki-content" tabindex="-1" data-pmd-focus-target>
             @for (section of sections; track section.id) {
                 <section [attr.aria-labelledby]="section.id">
-                    <h2 [id]="section.id" tabindex="-1">{{ section.title }}</h2>
+                    <h2 [id]="section.id" tabindex="-1" data-pmd-focus-target>{{ section.title }}</h2>
                     <p class="summary">{{ section.summary }}</p>
                     @for (topic of section.topics; track topic.title) {
                         <h3 [attr.lang]="embedded() && topic.title === 'Co-op turns' ? journalLanguage() : null">{{ embedded() && topic.title === 'Co-op turns' ? t('story.journal.coop_title') : topic.title }}</h3>
