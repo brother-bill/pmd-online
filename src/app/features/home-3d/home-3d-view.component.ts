@@ -41,6 +41,7 @@ import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader
 import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
 import { isOutdoorRoom } from '../../shared/lib/home/yard-ground';
 import { lightingAtTime } from '../../shared/lib/lighting/lighting-clock';
+import { emojiInkSegments, type InkSegment } from '../../shared/lib/canvas-text/ink-bounds';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
@@ -94,6 +95,15 @@ function ariaKey(token: string): string {
         .split('+')
         .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
         .join('+');
+}
+
+/** A chat line floated over its speaker, split into runs for the ink rule. */
+interface ChatChip {
+    speaker: string;
+    text: string;
+    runs: readonly InkSegment[];
+    x: number;
+    y: number;
 }
 
 /** One camera button: its command, its glyph and its name's key. */
@@ -219,7 +229,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
                     <!-- A chat line over its speaker, as the 2D room floats
                          it (doc 23 §2). The chat log already carries it to
                          assistive tech; this is its visual twin. -->
-                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">{{ line.text }}</span>
+                    <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
                 }
             }
             @if (walk() && signChip(); as sign) {
@@ -274,6 +284,8 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
         .sign-chip { color: var(--pmd-info); }
         /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
+        /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
+        .chat-chip .ink-shift { position: relative; }
         .walk-toggle { position: absolute; right: 8px; bottom: 8px; min-width: 44px; min-height: 44px; line-height: 1.35; }
         /* The stage-tools fill, at the same specificity so the hover wash
            cannot replace it: the default translucent wash sits over the room
@@ -413,7 +425,9 @@ export class Home3dViewComponent {
     /** The editor's twin of the prompt chip: the name of the piece the cursor is on, empty-handed. Set as sparingly. */
     protected readonly nameChip = signal<{ text: string; x: number; y: number } | null>(null);
     /** Chat lines over their speakers, walk mode only (doc 23 §2). Set only when one moves or changes. */
-    protected readonly chatChips = signal<readonly { speaker: string; text: string; x: number; y: number }[]>([]);
+    protected readonly chatChips = signal<readonly ChatChip[]>([]);
+    /** The chips' font, read once: what an emoji run's shift is measured in. */
+    private chipFontFamily: string | null = null;
     private readonly chatPoint = new THREE.Vector3();
     /** The slot sign's words over it, walk mode only. Set as sparingly. */
     protected readonly signChip = signal<{ text: string; x: number; y: number } | null>(null);
@@ -866,13 +880,18 @@ export class Home3dViewComponent {
         this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
     }
 
+    private chipFont(): string {
+        this.chipFontFamily ??= getComputedStyle(this.host.nativeElement).fontFamily || 'sans-serif';
+        return this.chipFontFamily;
+    }
+
     /**
      * Each chat line over its speaker's head — the walker for 'self', else
      * that ghost — through the prompt's camera. Whole px, and set only when
      * a line or a spot changes, as the prompt chip is.
      */
     private updateChatChips(frame: Home3dRoomFrame, room: { w: number; h: number }, canvas: HTMLCanvasElement): void {
-        const chips: { speaker: string; text: string; x: number; y: number }[] = [];
+        const chips: ChatChip[] = [];
         for (const line of frame.chat ?? []) {
             const body = line.speaker === 'self' ? frame.leader : frame.ghosts.find(ghost => ghost.id === line.speaker);
             if (!body) continue;
@@ -881,9 +900,13 @@ export class Home3dViewComponent {
                 HOME_3D.chatHeadWorld,
                 body.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
             ).project(this.promptCamera);
+            const known = this.chatChips().find(chip => chip.speaker === line.speaker && chip.text === line.text);
             chips.push({
                 speaker: line.speaker,
                 text: line.text,
+                // The ink rule the 2D bubble keeps (`ink-bounds.ts`): emoji on
+                // the capitals' middle. Measured once per line, not per frame.
+                runs: known?.runs ?? emojiInkSegments(line.text, this.chipFont()),
                 x: Math.round((this.chatPoint.x + 1) / 2 * canvas.clientWidth),
                 y: Math.round((1 - this.chatPoint.y) / 2 * canvas.clientHeight),
             });

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { addCrispText } from '../../canvas-text/canvas-text';
+import { inkOriginY } from '../../canvas-text/ink-bounds';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 
@@ -189,8 +190,12 @@ export class CutsceneDirector {
             color,
             stroke: '#20242c',
             strokeThickness: 4,
-        })
-            .setOrigin(0.5, 1)
+        });
+        // The glyph's inked bottom on the head, not its font box's: an
+        // emoji's box can carry its colour font's transparent margin below
+        // the glyph (`ink-bounds.ts`), which stands it off the head where a
+        // Pokemon-MD '!' sits on it. For the game face the two are the same.
+        mark.setOrigin(0.5, inkOriginY(mark, 'bottom'))
             .setScale(0)
             .setDepth(8000);
 

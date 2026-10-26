@@ -12,6 +12,7 @@ import {
 } from './device-pixel-canvas';
 import { setCanvasTextScale } from './screen-text-size';
 import { BALANCE } from '../../config/balance.config';
+import { clearInkCache } from './ink-bounds';
 
 /**
  * The bubble's geometry and raster, against a scene double (W7a).
@@ -44,6 +45,11 @@ function stubScene(
         textHeight?: (value: string) => number;
         /** Unscaled Text width for a given string. */
         textWidth?: (value: string) => number;
+        /**
+         * The rows the Text's raster inks, in its unscaled px — a raster the
+         * bubble can read (`ink-bounds.ts`). Omitted: no raster, the font box.
+         */
+        ink?: (value: string) => { top: number; bottom: number };
     } = {},
 ) {
     const draws: DrawCall[] = [];
@@ -155,6 +161,20 @@ function stubScene(
                 if (options.textHeight) text.height = options.textHeight(value);
                 if (options.textWidth) text.width = options.textWidth(value);
                 text.style.resolution = style['resolution'] as number;
+                if (options.ink) {
+                    const ink = options.ink(value);
+                    // One texel column, `height × resolution` rows, alpha on the inked ones.
+                    Object.assign(text, {
+                        text: value,
+                        get canvas() {
+                            const res = text.style.resolution || 1;
+                            const rows = Math.round(text.height * res);
+                            const data = new Uint8ClampedArray(rows * 4);
+                            for (let y = Math.round(ink.top * res); y < Math.round(ink.bottom * res); y++) data[y * 4 + 3] = 255;
+                            return { width: 1, height: rows, getContext: () => ({ getImageData: () => ({ data }) }) };
+                        },
+                    });
+                }
                 created.push({ style, text });
                 return text;
             },
@@ -1031,5 +1051,56 @@ describe('createSpeechBubble — readable on a small phone (owner 2026-10-05)', 
         // Walking back into the middle undoes it.
         bubble.setPosition(view.x + 300, 100);
         expect(bubble.metrics().shiftX).toBe(0);
+    });
+});
+
+describe('createSpeechBubble — the ink in the middle of the box (owner 2026-10-25)', () => {
+    afterEach(() => clearInkCache());
+
+    /** World-px rows of the box interior and of the label's ink, at rest. */
+    const layoutOf = (text: string, ink: { top: number; bottom: number } | undefined, height = 19) => {
+        const stub = stubScene({ textHeight: () => height, ...(ink ? { ink: () => ink } : {}) });
+        const bubble = createSpeechBubble(stub.scene, text, { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+        bubble.setPosition(200, 120);
+        const m = bubble.metrics();
+        const label = stub.created[0].text;
+        // Origin (0.5, 1): the label's top is its y less its scaled height.
+        const labelTop = label.y - label.height * label.scaleY;
+        const boxTop = m.boxTop - m.y;
+        return {
+            m,
+            boxMiddle: boxTop + m.boxH / 2,
+            inkMiddle: ink ? labelTop + ((ink.top + ink.bottom) / 2) * label.scaleY : labelTop + (label.height * label.scaleY) / 2,
+            labelY: label.y,
+        };
+    };
+
+    it("centres an emoji's ink, which its font box does not", () => {
+        // A colour emoji's 19 px font box inked on rows 2..15 only: two
+        // spare rows above, four below.
+        const emoji = layoutOf('💤', { top: 2, bottom: 15 });
+        expect(emoji.inkMiddle).toBe(emoji.boxMiddle);
+        // The box hugs the ink: 13 px of ink at 0.5 is 6.5 world px, plus padding.
+        expect(emoji.m.boxH).toBe(Math.ceil(6.5 + 6));
+        // With no raster to read, the font box sizes it, as it always did.
+        const byFontBox = layoutOf('💤', undefined);
+        expect(byFontBox.m.boxH).toBe(Math.ceil(9.5 + 6));
+    });
+
+    it('leaves a plain line where it was when its ink is its font box', () => {
+        // Pokemon-MD's box is its ink: an 8 px line, 4 world px at zoom 4.
+        const read = layoutOf('Hello', { top: 0, bottom: 8 }, 8);
+        const unread = layoutOf('Hello', undefined, 8);
+        expect(read.labelY).toBe(unread.labelY);
+        expect(read.m.boxH).toBe(unread.m.boxH);
+        expect(read.inkMiddle).toBe(read.boxMiddle);
+        // …and that is exactly where the bottom-pinned layout put it.
+        expect(read.labelY).toBe(-(4 + 3));
+    });
+
+    it('centres a mixed text + emoji line on the union of its ink', () => {
+        // 'gg 👍 wp': the emoji's ink sets the top, the descenders the bottom.
+        const mixed = layoutOf('gg 👍 wp', { top: 1, bottom: 18 });
+        expect(mixed.inkMiddle).toBe(mixed.boxMiddle);
     });
 });
