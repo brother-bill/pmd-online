@@ -95,6 +95,41 @@ function alongOn(path, d, len) {
     return { x: ox + ((b[0] - a[0]) / sl) * k, y: oy + ((b[1] - a[1]) / sl) * k, dx: b[0] - a[0], dy: b[1] - a[1] };
 }
 
+/**
+ * Where a glyph's ink sits relative to its draw point (textAlign centre,
+ * alphabetic baseline): the centre of its inked pixels, found by drawing it
+ * on a scratch canvas and scanning the alpha, not from font metrics (which
+ * describe the line, not the glyph, and say nothing true of a fallback or
+ * emoji face).
+ */
+function glyphInk(sym, font) {
+    const N = 128;
+    const O = N / 2;
+    const c = document.createElement('canvas');
+    c.width = N;
+    c.height = N;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#000';
+    g.fillText(sym, O, O);
+    const d = g.getImageData(0, 0, N, N).data;
+    let x0 = N, y0 = N, x1 = -1, y1 = -1;
+    for (let y = 0; y < N; y++) {
+        for (let x = 0; x < N; x++) {
+            if (d[(y * N + x) * 4 + 3] > 24) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+        }
+    }
+    if (x1 < 0) return { cx: 0, cy: 0, w: 0, h: 0 };
+    return { cx: (x0 + x1 + 1) / 2 - O, cy: (y0 + y1 + 1) / 2 - O, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
 class Crowd {
     constructor(town, root, cast) {
         this.town = town;
@@ -131,12 +166,37 @@ class Crowd {
         return box;
     }
 
+    /**
+     * A head emote: the glyph in a round cream bubble, centred by its INKED
+     * bounds (2026-10-25: as text on a 44 px line, '♪', '!' and '…' sat a few
+     * px below the bubble's middle — a line box centres the font's ascent and
+     * descent, not the glyph). The glyph is drawn once on a scratch canvas,
+     * its ink box found from the pixels, and drawn again so that box's centre
+     * is the bubble's centre.
+     */
     emote(sym) {
+        const SIZE = 44; // outer, border included (border-box)
+        const BORDER = 3;
+        const inner = SIZE - 2 * BORDER;
         const box = el('div', 'abs', this.layer, {
-            width: '44px', height: '44px', borderRadius: '50%', background: CREAM, border: `3px solid ${INK}`, boxShadow: '0 3px 0 rgba(42,26,51,0.55)',
-            color: sym === '♥' ? '#D9405A' : INK, fontFamily: 'Display', fontWeight: '800', fontSize: '30px', lineHeight: '44px', textAlign: 'center', opacity: '0',
+            width: `${SIZE}px`, height: `${SIZE}px`, borderRadius: '50%', background: CREAM, border: `${BORDER}px solid ${INK}`, boxShadow: '0 3px 0 rgba(42,26,51,0.55)', opacity: '0',
         });
-        box.textContent = sym;
+        const font = '800 30px Display';
+        const colour = sym === '♥' ? '#D9405A' : INK;
+        const ink = glyphInk(sym, font);
+        const c = document.createElement('canvas');
+        c.width = inner;
+        c.height = inner;
+        c.className = 'smooth';
+        Object.assign(c.style, { position: 'absolute', left: '0', top: '0', width: `${inner}px`, height: `${inner}px` });
+        const g = c.getContext('2d');
+        g.font = font;
+        g.textAlign = 'center';
+        g.textBaseline = 'alphabetic';
+        g.fillStyle = colour;
+        g.fillText(sym, inner / 2 - ink.cx, inner / 2 - ink.cy);
+        box.appendChild(c);
+        box.ink = ink;
         return box;
     }
 

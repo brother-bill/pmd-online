@@ -269,6 +269,7 @@ async function main() {
             '-c:v', 'libx264', '-profile:v', 'high', '-preset', preview ? 'veryfast' : cut.preset ?? 'slow',
             '-crf', String(cut.crf ?? 19), '-maxrate', cut.maxrate ?? '6M', '-bufsize', cut.bufsize ?? '12M',
             '-pix_fmt', 'yuv420p', '-tune', 'animation', '-g', String(fps * 2),
+            ...(cut.x264Params ? ['-x264-params', cut.x264Params] : []),
             '-c:a', 'aac', '-b:a', cut.audioBitrate ?? '160k', '-movflags', '+faststart', '-shortest',
             `${base}.mp4`,
         ]);
@@ -278,7 +279,8 @@ async function main() {
         await run(ffmpegBin(), [
             ...common,
             '-map', '0:v', '-map', '1:a',
-            '-c:v', 'libvpx-vp9', '-b:v', cut.webmBitrate ?? '3M', '-maxrate', cut.maxrate ?? '6M', '-crf', String(cut.webmCrf ?? 36), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2',
+            // constant quality (-b:v 0) takes no -maxrate: libvpx refuses rate-control limits without a bitrate
+            '-c:v', 'libvpx-vp9', '-b:v', cut.webmBitrate ?? '3M', ...(cut.webmBitrate === '0' ? [] : ['-maxrate', cut.maxrate ?? '6M']), '-crf', String(cut.webmCrf ?? 36), '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2',
             '-pix_fmt', 'yuv420p', '-c:a', 'libopus', '-b:a', cut.audioBitrate ?? '128k', '-shortest',
             `${base}.webm`,
         ]);

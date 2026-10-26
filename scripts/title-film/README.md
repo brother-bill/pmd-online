@@ -287,6 +287,50 @@ quality, 4.6 / 4.0 MB), so a re-render produces them directly. The app
 loads only the mp4. 30 fps was tried and rejected: the camera's whole-pixel
 pans judder at half the rate.
 
+### Encoding the v5 cuts (2026-10-25)
+
+The owner found the v5 videos (`2026-10-24.2`) softer than the old ones.
+What it was, measured on the title loop's frame 0:
+
+- **Not the render.** K = 3 and the camera translate are whole pixels, every
+  art canvas is a nearest ×3 copy (`crispOf`), and in the lossless stills
+  88–95 % of the horizontal and vertical edge energy falls on one phase of the
+  3 px grid (intro at 1.5, 12.6 under the sunset filter, 13.5 mid-pan, 16.0;
+  the title at 0 and 10). The near-lossless master (x264 4:4:4 CRF 8) keeps
+  83 % and 44 dB against the still. The smooth light map and its dither sit
+  inside the blocks (|dx| inside a block 0.43, the same as the r3 town).
+- **The final encode.** CRF 29 kept 67 % on the grid and 33.9 dB against the
+  still; the 10-03 r3 town at the same CRF kept 35.8 dB, because v5 has more
+  fine detail and more red and dark edges, which 4:2:0 and a high CRF smear
+  together. At 4× nearest the CRF 29 frame visibly bleeds the reds and
+  rounds the grass.
+- **The fix.** `crf: 21` and `x264Params: 'chroma-qp-offset=-4'` (render.mjs
+  passes `-x264-params` through) on both v5 cuts. The title loop against its
+  master:
+
+| encode | size | SSIM | PSNR |
+|---|---|---|---|
+| CRF 29 (shipped `.2`) | 4.98 MB | 0.964 | 40.2 |
+| CRF 24 | 7.99 MB | 0.976 | 42.1 |
+| CRF 24, chroma −4 | 8.95 MB | 0.980 | 42.6 |
+| CRF 21 | 10.5 MB | 0.980 | 42.9 |
+| **CRF 21, chroma −4** | **11.8 MB** | **0.982** | **43.3** |
+| CRF 18 | 14.0 MB | 0.983 | 43.5 |
+
+  CRF 24 + chroma −4 is the lighter fallback. The VP9 step's `-maxrate` is
+  dropped for constant quality (`webmBitrate: '0'`), which newer libvpx
+  refused, so the WebM is written again.
+
+- **The intro's moving camera (a second cause, intro only).** `camAt` rounded
+  the camera per motion-blur sub-frame, so during the opening drift
+  (~1–2 screen px a frame) and the 13–14 s pan each output frame averaged two
+  whole-pixel positions: a half-weight ghost one pixel over, before the
+  encode touched it. Mid-move only 43–48 % of the edge energy stayed on the
+  grid (10-03 intro: 61–74 %). `camAt` now snaps t to the 60 fps frame before
+  rounding, so all sub-frames of a frame share one camera; the crowd still
+  blurs. Mid-move it is now 75–88 %. The camera still steps 0/1/2 px a frame
+  on the drift and 2–5 px on the pan, monotone, like the 10-03 drift.
+
 ## Square v5 title loop (2026-10-23): `v-town-v5-title`
 
 The title loop re-shot on hub-world **square v5** at night, the way the game
@@ -437,3 +481,7 @@ instead of opening at dusk, the lamps light with a soft ease-in, and the
 flicker (both cuts) is the slow `LAMP_FLICKER` noise. Same keys, same
 encode; both versions = `2026-10-24.2`. Before upload the intro's evening was re-graded (the `SUNSET`
 matrix, dusk sooner); the title loop is the same file.
+
+**2026-10-25**: both re-encoded sharper (CRF 21 + chroma −4, see "Encoding the
+v5 cuts"), the intro camera snapped to the frame, and the head emotes' glyphs
+centred on their ink. Both versions = `2026-10-25.1`.

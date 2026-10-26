@@ -196,10 +196,22 @@ function camX(t) {
     return lerp(CAM.board, CAM.rest, ease.inOutSine(clamp((t - CAM.panFrom) / (CAM.panTo - CAM.panFrom))));
 }
 
-/** The world translate at film time t, on whole screen px (town-r3 core.js `camera` explains why). */
+/**
+ * The world translate at film time t, on whole screen px (town-r3 core.js
+ * `camera` explains why), and held for the whole of an output frame
+ * (2026-10-25): the render's motion blur averages 10 sub-frames, and the
+ * opening drift moves ~1.5 screen px a frame, so a camera rounded per
+ * sub-frame averaged two whole-pixel positions into every frame, doubling
+ * every art edge (on-grid edge energy 0.43–0.46 mid-move, against 0.6–0.7 in
+ * the 10-03 film). Snapped to the frame, the town is one crisp image a frame
+ * and steps whole pixels between frames, the way the game scrolls; only what
+ * moves in the world (the crowd, Pelipper, the letter) is blurred.
+ */
+const FRAME = 1 / 60;
 function camAt(t) {
     if (t >= CAM.panTo) return { tx: REST_CAM.tx, ty: REST_CAM.ty };
-    return { tx: Math.round(W / 2 - camX(t) * K), ty: REST_CAM.ty };
+    const tf = Math.round(t / FRAME) * FRAME;
+    return { tx: Math.round(W / 2 - camX(tf) * K), ty: REST_CAM.ty };
 }
 
 // ---------------------------------------------------------------- the story's props
