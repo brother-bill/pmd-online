@@ -35,6 +35,7 @@ interface Api {
     bagContents(): Promise<{ itemId: string; qty: number }[]>;
     offerRescueThanks(jobId: number, rescuerName: string | null): boolean;
     receiveRescueThanks(): Promise<number[]>;
+    settleResetLifecycle(): Promise<void>;
 }
 
 const JOB_ID = 77;
@@ -104,6 +105,15 @@ test('the rescued player sends a thank-you and the rescuer receives it once', as
     await openApp(page);
     test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here');
     await playFromMenu(page);
+    // The square's own arrival pass is the rescuer's town visit: it runs
+    // `receivePending` after its repairs, and player control comes BEFORE
+    // that. Left running, it picked up the gift sent below, added it and spent
+    // the stub's one failing collect, so the test's first pass collected at
+    // once (`[900]`, not `[]`) or the berry was back before the sender's
+    // count. One browser plays both players here; in the game they are two.
+    // `settleResetLifecycle` awaits that entry flow, as the shared fixture
+    // does for every warm arrival.
+    await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.settleResetLifecycle());
     await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.addToBag('oran_berry', 2));
     const before = await berries(page);
 
