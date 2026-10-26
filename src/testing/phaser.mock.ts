@@ -110,6 +110,7 @@ export const PHASER_EVENTS = {
     Scenes: {
         Events: {
             CREATE: 'create',
+            UPDATE: 'update',
             POST_UPDATE: 'postupdate',
             SLEEP: 'sleep',
             PAUSE: 'pause',
@@ -121,6 +122,7 @@ export const PHASER_EVENTS = {
     },
     Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
     GameObjects: { Events: { DESTROY: 'destroy' } },
+    Textures: { Events: { REMOVE: 'removetexture' } },
     Loader: {
         Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' },
         // Phaser.Loader lifecycle states (src/loader/const.js), available before any spec extends the mock.

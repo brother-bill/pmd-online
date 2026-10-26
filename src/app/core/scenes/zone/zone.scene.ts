@@ -21,6 +21,7 @@ import type { DistrictExit } from '../district/district-descriptor';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CAMP_TALK_LINES, isCampSlug, type CampSlug } from '../../../shared/config/camps.config';
 import { campGroundOf } from '../../../shared/lib/camps/camp-layout';
+import { campSwims } from '../../../shared/lib/camps/camp-housing';
 import { CampsService } from '../../services/home/camps.service';
 import { SyncService } from '../../services/sync/sync.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -127,6 +128,7 @@ export class ZoneScene extends DistrictScene {
             zoom: () => this.cameras.main?.zoom ?? this.descriptor.zoom,
             translate: key => String(this.trans.instant(key)),
             talking: () => this.residentTalk || this.dialogBusy,
+            swims: entry => campSwims(entry.species, slug),
         }, `${slug}:${this.interactableClockDay()}`);
         if (!residents) return;
         if (!current()) {

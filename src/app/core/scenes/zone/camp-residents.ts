@@ -18,6 +18,7 @@ import {
     campLettersFit,
     campRandom,
     campReach,
+    campSwimReach,
     campWanderTarget,
     type CampExtent,
     type CampGround,
@@ -77,6 +78,8 @@ export interface CampResidentsDeps {
     translate(key: string): string;
     /** Called when a resident is busy talking: nobody wanders off mid-line. */
     talking(): boolean;
+    /** Whether this resident may stand in the camp's water (`campSwims`). */
+    swims(entry: PmdRosterEntry): boolean;
 }
 
 /** What `__pmdTestApi.campResidents()` reads back. */
@@ -102,6 +105,10 @@ interface Resident {
     readonly home: CampPoint;
     /** How far its frames reach: its whole drawing and bubble stay on the painting. */
     readonly extent: CampExtent;
+    /** Where it may stroll: the player's ground, plus the water for a swimmer. */
+    readonly reach: ReadonlySet<string>;
+    /** The sheet it draws from; its eviction takes the resident down. */
+    readonly manager: PokemonSpriteManager;
     at: CampPoint;
     facing: Direction8;
     asleep: boolean;
@@ -118,6 +125,7 @@ const FACINGS: readonly Direction8[] = ['down', 'down-left', 'left', 'up-left', 
 export class CampResidents {
     private readonly residents = new Map<string, Resident>();
     private readonly reach: ReadonlySet<string>;
+    private readonly swimReach: ReadonlySet<string>;
     private readonly rand: () => number;
     private wanderTimer?: Phaser.Time.TimerEvent;
     private chatterTimer?: Phaser.Time.TimerEvent;
@@ -129,11 +137,13 @@ export class CampResidents {
      * and a dungeon's) while this scene, on its way out, still updates for a
      * frame, and a sprite stepping its animation onto a destroyed frame threw
      * in the game loop (seen leaving a camp of ten Groudon for the square).
-     * The camp is leaving anyway: those residents go now.
+     * The camp is leaving anyway: those residents go now. An eviction
+     * destroys the sheet's manager before it removes the atlas, so a
+     * resident whose manager is no longer ready is one whose frames are gone.
      */
-    private readonly textureRemoved = (key: string): void => {
+    private readonly textureRemoved = (): void => {
         for (const [id, r] of [...this.residents.entries()]) {
-            if (r.sprite.texture?.key === key || r.shadow.texture?.key === key) this.remove(id);
+            if (!r.manager.isReady()) this.remove(id);
         }
     };
 
@@ -144,6 +154,7 @@ export class CampResidents {
         seed: number,
     ) {
         this.reach = campReach(ground);
+        this.swimReach = campSwimReach(ground, this.reach);
         this.rand = campRandom(seed ^ 0x5bd1e995);
     }
 
@@ -168,7 +179,7 @@ export class CampResidents {
                     shiny: entry.shiny === true,
                     animations: CAMP_RESIDENT_ANIMATIONS,
                 });
-                return manager ? { entry, manager, extent: residentExtent(manager), index } : null;
+                return manager ? { entry, manager, extent: residentExtent(manager), swims: deps.swims(entry), index } : null;
             } catch {
                 return null;
             }
@@ -177,14 +188,21 @@ export class CampResidents {
         // Placed by size, once every frame size is known: the biggest first,
         // each only where its widest frame and its bubble stay on the painting.
         const rows = loaded.filter((row): row is NonNullable<typeof row> => row !== null);
-        const spots = campCast(ground, rows.map(row => row.extent), seed);
+        const spots = campCast(ground, rows.map(row => row.extent), seed, rows.map(row => row.swims));
         const placed = rows.flatMap((row, i) => (spots[i] ? [{ ...row, spot: spots[i]! }] : []));
-        for (const row of placed) camp.stand(row.entry, row.manager, row.spot, row.extent, row.index);
+        for (const row of placed) camp.stand(row.entry, row.manager, row.spot, row.extent, row.swims, row.index);
         camp.start();
         return camp;
     }
 
-    private stand(entry: PmdRosterEntry, manager: PokemonSpriteManager, spot: CampPoint, extent: CampExtent, index: number): void {
+    private stand(
+        entry: PmdRosterEntry,
+        manager: PokemonSpriteManager,
+        spot: CampPoint,
+        extent: CampExtent,
+        swims: boolean,
+        index: number,
+    ): void {
         const driver = new PMDAnimationDriver(this.scene, manager);
         const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
         driver.ensureAnimations();
@@ -204,7 +222,7 @@ export class CampResidents {
                 .setDepth(DISTRICT_DEPTHS.above + 1))
             : [];
         this.residents.set(entry.id, {
-            entry, driver, sprite, shadow, home: spot, extent, at: spot, facing, asleep: sleepy, letters, bubbleText: null,
+            entry, driver, sprite, shadow, home: spot, extent, reach: swims ? this.swimReach : this.reach, manager, at: spot, facing, asleep: sleepy, letters, bubbleText: null,
         });
     }
 
@@ -305,7 +323,7 @@ export class CampResidents {
         for (const r of residents) {
             if (r.asleep || r.walking || r.bubble || this.rand() < 0.5) continue;
             const others = residents.filter(o => o !== r).map(o => o.target ?? o.at);
-            const next = campWanderTarget(r.at, r.home, BALANCE.camps.wanderRadiusPx, this.ground, this.reach, others, this.rand, r.extent);
+            const next = campWanderTarget(r.at, r.home, BALANCE.camps.wanderRadiusPx, this.ground, r.reach, others, this.rand, r.extent);
             if (!next) continue;
             const distance = Math.hypot(next.x - r.at.x, next.y - r.at.y);
             r.facing = deltaToDir(next.x - r.at.x, next.y - r.at.y);

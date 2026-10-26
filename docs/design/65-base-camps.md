@@ -147,13 +147,26 @@ Nothing a resident draws goes past the painting (owner art bar, 2026-10-26):
   long body lying down counts. The camp is cast biggest first, each only
   where that whole box is on the painting (`campCast`), and its strolls
   stay there. A resident the ground has no room for is not shown rather
-  than cut off: Waterfall Lake's one standing spot is under the painting's
-  top edge, too high for a Gyarados.
+  than cut off, and every camp has room for its largest resident.
 - **Its bubble.** A chat bubble slides along the painting to stay on it
   (`createSpeechBubble`'s `bounds`, for a painting narrower than the view),
   and only a resident with room for it over its head speaks
   (`campBubbleFits`).
 - **Its "zzZ".** A resident sleeps only where its letters stay on.
+
+**Waterfall Lake's water** (2026-10-26). The zone's walkable ground is a
+grass strip under the painting's top edge, too shallow for a Gyarados, and
+the obstacles layer closes the whole lake. The map carries a second,
+camp-only layer, `Camp water`: rects over the open water (not the
+waterfall), read as `DistrictMapData.campWater`. It is not collision and the
+native home zone never reads it, so the zone walks exactly as before. On a
+camp visit a swimmer (a Water type, or anything native to the camp:
+`campSwims`, so Gyarados, Magikarp, Feebas and Milotic) may also stand where
+its feet are wholly in that water and within `CAMP_TALK_REACH` (48px, inside
+the walk-up prompt's radius) of ground the player reaches, so it can still
+be talked to from the shore (`campSwim`). Anyone else stays on the grass.
+The ground is small: two or three residents show there at once, the
+biggest first.
 
 `camp-layout.spec.ts` stands every camp's largest possible resident (of
 the species that live there, by the real frame sizes in
@@ -162,7 +175,9 @@ the painting.
 
 Leaving a camp for the square or a dungeon evicts the residents' atlases
 while the camp still draws for a frame; the residents are taken down the
-moment their atlas goes, so none steps its animation onto a destroyed frame.
+moment their atlas goes, so none steps its animation onto a destroyed frame
+(the `sourceSize` crash). `camp-residents.spec.ts` unloads a mounted camp's
+sheet and fails without that.
 
 ## 6. Buying
 

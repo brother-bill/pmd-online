@@ -1,3 +1,5 @@
+import { BALANCE } from '../../config/balance.config';
+
 /**
  * Where a camp's residents stand and walk (doc 65 §5). Phaser-free, so
  * `camp-layout.spec.ts` stands every shipped camp map's cast on the map's own
@@ -42,6 +44,12 @@ export interface CampGround {
     readonly stations: readonly CampPoint[];
     /** Where the player arrives; the flood starts here. */
     readonly spawn: CampPoint;
+    /**
+     * Open water only a swimmer may stand in (the map's camp-only "Camp
+     * water" layer): the player still cannot walk it, so a swimmer stands
+     * within talking distance of ground the player can (`campSwim`).
+     */
+    readonly water?: readonly CampRect[];
 }
 
 /** The flood's grid, px. Finer than a body, so narrow paths still connect. */
@@ -163,27 +171,39 @@ export function campSpots(ground: CampGround, count: number, seed: number): Camp
  * farthest from the arrival and from everyone already placed, and only
  * where every frame it can show stays on the painting (`campShowsWhole`). Null for a resident the ground has no room left for —
  * a crowded camp shows fewer residents, never two in one spot and never one
- * cut off by the edge.
+ * cut off by the edge. A resident `swims` may also stand in the camp's
+ * water (`campSwim`).
  */
-export function campCast(ground: CampGround, extents: readonly CampExtent[], seed: number): (CampPoint | null)[] {
+export function campCast(
+    ground: CampGround,
+    extents: readonly CampExtent[],
+    seed: number,
+    swims: readonly boolean[] = [],
+): (CampPoint | null)[] {
     const reach = campReach(ground);
-    const candidates: CampPoint[] = [];
-    for (const id of reach) {
-        const [x, y] = id.split(',').map(Number);
-        const p = { x, y };
-        // Every other grid point is plenty of choice and halves the search.
-        if ((x / CAMP_CELL) % 2 !== 0 || (y / CAMP_CELL) % 2 !== 0) continue;
-        if (campSpotAllowed(p, ground, reach)) candidates.push(p);
-    }
-    // Reach is a Set in flood order; sort so the layout does not depend on it.
-    candidates.sort((a, b) => a.y - b.y || a.x - b.x);
+    const swimReach = swims.some(Boolean) ? campSwimReach(ground, reach) : reach;
+    const pick = (ids: Iterable<string>, allowed: ReadonlySet<string>): CampPoint[] => {
+        const out: CampPoint[] = [];
+        for (const id of ids) {
+            const [x, y] = id.split(',').map(Number);
+            const p = { x, y };
+            // Every other grid point is plenty of choice and halves the search.
+            if ((x / CAMP_CELL) % 2 !== 0 || (y / CAMP_CELL) % 2 !== 0) continue;
+            if (campSpotAllowed(p, ground, allowed)) out.push(p);
+        }
+        // Reach is a Set in flood order; sort so the layout does not depend on it.
+        return out.sort((a, b) => a.y - b.y || a.x - b.x);
+    };
+    const land = pick(reach, reach);
+    const water = swimReach === reach ? [] : pick([...swimReach].filter(id => !reach.has(id)), swimReach);
     const spots: (CampPoint | null)[] = extents.map(() => null);
-    if (candidates.length === 0) return spots;
+    if (land.length === 0 && water.length === 0) return spots;
     const size = (e: CampExtent) => e.halfWidth * (e.up + e.down);
     const order = extents.map((_, i) => i).sort((a, b) => size(extents[b]) - size(extents[a]) || a - b);
     const rand = campRandom(seed);
     const placed: CampPoint[] = [];
     for (const i of order) {
+        const candidates = swims[i] ? [...land, ...water] : land;
         const fits = candidates.filter(p => campShowsWhole(p, extents[i], ground));
         let best: CampPoint | null = null;
         if (placed.length === 0) {
@@ -208,6 +228,48 @@ export function campCast(ground: CampGround, extents: readonly CampExtent[], see
         placed.push(best);
     }
     return spots;
+}
+
+/**
+ * How far into the water a swimmer may stand from ground the player can walk:
+ * inside the walk-up prompt's radius, a cell short of it, so the player can
+ * always reach one to talk to.
+ */
+export const CAMP_TALK_REACH = BALANCE.walkUpPromptRadiusPx - 2 * CAMP_CELL;
+
+function inWater(x: number, y: number, water: readonly CampRect[]): boolean {
+    return water.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+}
+
+/**
+ * The grid points a swimmer may stand on besides `reach`: its feet box wholly
+ * in the camp's water, inside the painting, and within `CAMP_TALK_REACH` of a
+ * point the player can stand on. Empty for a camp with no water.
+ */
+export function campSwim(ground: CampGround, reach: ReadonlySet<string>): Set<string> {
+    const water = ground.water ?? [];
+    const out = new Set<string>();
+    if (water.length === 0 || reach.size === 0) return out;
+    const shore = [...reach].map(id => id.split(',').map(Number));
+    for (let y = 0; y + BODY.bottom <= ground.height; y += CAMP_CELL) {
+        for (let x = -BODY.left; x + BODY.right <= ground.width; x += CAMP_CELL) {
+            if (reach.has(`${x},${y}`)) continue;
+            let wet = true;
+            for (let dy = BODY.top; dy < BODY.bottom && wet; dy += CAMP_CELL) {
+                for (let dx = BODY.left; dx < BODY.right && wet; dx += CAMP_CELL) {
+                    wet = inWater(x + dx, y + dy, water) && inWater(x + dx + CAMP_CELL - 1, y + dy + CAMP_CELL - 1, water);
+                }
+            }
+            if (!wet) continue;
+            if (shore.some(([sx, sy]) => Math.hypot(sx - x, sy - y) <= CAMP_TALK_REACH)) out.add(`${x},${y}`);
+        }
+    }
+    return out;
+}
+
+/** Where a swimmer may be: the player's ground and the water beside it. */
+export function campSwimReach(ground: CampGround, reach: ReadonlySet<string>): Set<string> {
+    return new Set([...reach, ...campSwim(ground, reach)]);
 }
 
 /** Is the straight walk from `a` to `b` on reachable ground the whole way? */
@@ -341,6 +403,7 @@ export function campLettersFit(p: CampPoint, extent: CampExtent, ground: CampGro
 export interface CampMapLike {
     readonly widthPx: number;
     readonly heightPx: number;
+    readonly campWater?: readonly CampRect[];
     readonly colliders: readonly CampCollider[];
     readonly exits: ReadonlyMap<string, CampRect>;
     readonly stations: readonly (CampPoint & { readonly name: string })[];
@@ -355,5 +418,6 @@ export function campGroundOf(map: CampMapLike, spawn: CampPoint): CampGround {
         exits: [...map.exits.values()],
         stations: map.stations.filter(station => station.name !== 'spawn'),
         spawn,
+        water: map.campWater ?? [],
     };
 }
