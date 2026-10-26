@@ -10,6 +10,7 @@ import {
 } from './canvas-text';
 import type { WorldTextRaster } from './canvas-text';
 import { renderScaleOf } from './device-pixel-canvas';
+import { inkCentredTop, textInkRows } from './ink-bounds';
 import type { RenderScale } from './device-pixel-canvas';
 import {
     bubbleShift,
@@ -129,6 +130,19 @@ import {
  *    the view slides its box inward (`bubbleShift`); the tail stays on the
  *    speaker, and the slide stops where the tail would leave the box.
  *
+ * **Emoji sat low (owner 2026-10-25: "emoji in chat and speech bubbles sit
+ * slightly below centre", every bubble in the game).**
+ *
+ * 10. *Centre the ink, not the font box.* The box was sized from the label's
+ *    font box and the text pinned by its bottom edge, so the whole of the
+ *    box's round-up to a frame px went above the text, and an emoji's font
+ *    box is its colour font's bitmap or em box, transparent margin and all
+ *    (`ink-bounds.ts` has the measurements). The box is now sized from the
+ *    rows the label's own raster actually inks, and those rows are centred
+ *    in it. For the game face the ink IS the font box, so a plain line is
+ *    sized exactly as before and moves only where the round-up used to push
+ *    it low; a spec double with no raster keeps the font box.
+ *
  * The frame is still drawn with `Graphics`. Doc 31 §7 wants it lifted from
  * `DumpAsset/Content/UI/MenuBorder.png` (fifteen ready-made nine-patch
  * frames), which is an art upload, not code — so `frame` below is the seam:
@@ -218,6 +232,13 @@ export interface SpeechBubbleMetrics {
     /** Frame box in world px — whole numbers, and `boxW` even. */
     boxW: number;
     boxH: number;
+    /**
+     * The frame box's top-left corner in world px (the slide included), so
+     * a probe can find the box on screen without re-deriving the tail —
+     * what `bubble-ink-centre.spec.ts` measures the ink against (10).
+     */
+    boxLeft: number;
+    boxTop: number;
     /** World px per frame px — padding, tail and corners multiply by it (8). */
     unit: number;
     /** Wrap width in world px, after growing with the text and the view cap (8). */
@@ -423,7 +444,12 @@ export function createSpeechBubble(
     const layout = (): void => {
         const unit = sizing.unit;
         const contentW = icon ? options.icon!.sizeWorldPx : label!.width * raster.scale;
-        const contentH = icon ? options.icon!.sizeWorldPx : label!.height * raster.scaleY;
+        // (10): the text's INK, not its font box — an emoji's box carries
+        // its colour font's transparent margin, unevenly.
+        const ink = label ? textInkRows(label) : null;
+        const contentH = icon
+            ? options.icon!.sizeWorldPx
+            : (ink ? ink.bottom - ink.top : label!.height) * raster.scaleY;
         boxWUnits = evenCeil(contentW / unit + PADDING_X * 2);
         boxHUnits = Math.ceil(contentH / unit + PADDING_Y * 2);
         const boxTop = -TAIL_HEIGHT - boxHUnits;
@@ -455,7 +481,14 @@ export function createSpeechBubble(
             graphics.lineBetween(-tailW, -tailH, 0, 0);
             graphics.lineBetween(tailW, -tailH, 0, 0);
         }
-        (icon ?? label)?.setPosition(shiftUnits * unit, -(TAIL_HEIGHT + PADDING_Y) * unit);
+        if (icon) {
+            icon.setPosition(shiftUnits * unit, -(TAIL_HEIGHT + PADDING_Y) * unit);
+        } else if (label) {
+            // (10): the ink's middle on the box's middle. The label hangs
+            // from its bottom edge (origin 0.5, 1), so place that edge.
+            const top = inkCentredTop(boxTop * unit, boxH(), label.height, raster.scaleY, ink);
+            label.setPosition(shiftUnits * unit, top + label.height * raster.scaleY);
+        }
     };
 
     /**
@@ -574,6 +607,8 @@ export function createSpeechBubble(
                 scale: container.scale ?? 1,
                 boxW: boxW(),
                 boxH: boxH(),
+                boxLeft: position.x + shiftUnits * sizing.unit - boxW() / 2,
+                boxTop: position.y - TAIL_HEIGHT * sizing.unit - boxH(),
                 unit: sizing.unit,
                 wrapWidthPx: sizing.wrapWidthPx,
                 cssGlyphPx:
