@@ -941,15 +941,22 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             loader: this.poiSheets,
             reducedMotion: prefersReducedMotion(),
             alive,
-            addSolid: rect => this.addPoiSolid(rect),
+            addSolid: rect => { this.addSolidRect(rect); },
             addInteractable: (def, body) => this.addInteractable(def, body),
             standNpc: placed => this.standPoiNpc(placed, alive),
         });
         if (alive()) this.poiProps = props;
     }
 
-    /** One footprint, as the map's own rect colliders are built. */
-    private addPoiSolid(rect: MapRect): void {
+    /**
+     * One solid footprint, as the map's own rect colliders are built: a
+     * point of interest's prop, or a building a subclass stands up (the
+     * Guild Grounds' Colosseum). It joins the obstacle group, so the
+     * walker's existing collider bumps into it and it goes with the visit.
+     * A runtime solid must also reach `station-reach.ts` as `extra` in the
+     * spec that proves its map is still walkable.
+     */
+    protected addSolidRect(rect: MapRect): void {
         if (!this.obstacles) return;
         const collider = this.add.rectangle(
             rect.x + rect.w / 2,

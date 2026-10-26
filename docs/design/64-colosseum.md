@@ -1115,6 +1115,20 @@ reach the keeper (doc 32 §7).
   and its keeper is **Hitmonchan** as the gate announcer. Walking in loads
   `ColosseumScene`. The arch is a hole, not a collider, as doc 32 §7
   requires.
+  - **Built (2026-10-26, owner: "a COLOSSEUM BUILDING outside it in the
+    overworld, not just a lone Marowak standing there").** The gate is now
+    a round sandstone arena on the east lawn (`colosseum-building.ts`,
+    `feature/district/colosseum-facade.png`, PixelLab): crenellated rim,
+    Marowak's bone on three banners, one arched gate. Hitmonchan stands on
+    its threshold step (the `colosseum` marker moved from the road at
+    (688, 440) to (770, 352); `colosseum-gate` to (770, 418)), and `[E]` at
+    him walks in as before. Unlike the café and the club its footprint IS
+    solid: a stone drum a player walks through reads as broken. The solid
+    stops 8px short of the ground line, so a walker at the wall always
+    draws in front of it; behind the drum the building fades and the gate
+    is not offered. It shows only while `ColosseumGateService.open()` (the
+    building is a Colosseum affordance; dark, the lawn is the painting),
+    and `colosseum-building.spec.ts` floods the map with its solids.
 - **From the square:**
   - a signpost on the north road ("Colosseum ↑"), per doc 32 §4's
     wayfinding;

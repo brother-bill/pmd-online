@@ -2079,8 +2079,8 @@
     {
      "id": 281,
      "name": "colosseum",
-     "x": 688.0,
-     "y": 440.0,
+     "x": 770.0,
+     "y": 352.0,
      "point": true,
      "rotation": 0,
      "visible": true
@@ -2088,8 +2088,8 @@
     {
      "id": 282,
      "name": "colosseum-gate",
-     "x": 688.0,
-     "y": 504.0,
+     "x": 770.0,
+     "y": 418.0,
      "point": true,
      "rotation": 0,
      "visible": true

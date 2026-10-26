@@ -277,9 +277,13 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
         // picnic ground's stump table and the guildhall's east side, so those
         // arrivals come round — the juice bar's situation, one lawn east.
         restaurant: ['S'],
-        // Marowak's Colosseum arch (doc 64 §1.2), on the east road by the
-        // forest: a straight walk down the road from the north gate.
-        colosseum: ['N'],
+        // Marowak's Colosseum (doc 64 §7): the gate step of the arena on the
+        // east lawn since 2026-10-26. No gate's straight walk-in reaches it:
+        // down from the north gate ends in the café's picnic stump table,
+        // and the south and west arrivals come up the east road and turn in,
+        // a straight hold from the road that `colosseum-building.spec.ts`
+        // walks with the building's solids standing.
+        colosseum: [],
     };
 
     const SOUTH_LANES: Record<string, string[]> = {

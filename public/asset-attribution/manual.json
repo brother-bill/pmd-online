@@ -227,6 +227,17 @@
       "sha256": "45ffbe1ac74a6f17e9364c305959cc3ccdb16f76ade5b9418e6ca2cf40d68696"
     },
     {
+      "path": "feature/district/colosseum-facade.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "Marowak's Colosseum building on the Guild Grounds (docs/design/64-colosseum.md §7), 106x109. Made for this project on 2026-10-26 by the project's operator with PixelLab (create_image_pro, job 5cb311b3-6ac1-4fcf-8d89-16e6553f9a3c, candidate 0 of 4), with a crop of north-v3.png's own Voltorb dome and guild tree hut as the style reference; cropped and quantised to 31 flat colours by script (pokemon-assets/custom/wip/colosseum-building/build.py, which keeps the other candidates). PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "13586bc2682fdf962a01f8f5e0c02b7779c77ee578e6a7aad56769f7a6cff355"
+    },
+    {
       "path": "feature/district/restaurant-facade.png",
       "kind": "art",
       "contributors": [],
