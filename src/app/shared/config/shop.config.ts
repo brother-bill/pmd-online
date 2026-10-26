@@ -74,7 +74,15 @@ export type WaresCategory = FurnitureCategory | 'wallpaper' | 'emotes' | 'ground
  */
 export const TERRAIN_WARE_ID = 'terrain-deed';
 
-/** The one row on the Ground shelf, at `BALANCE.terrainRepickPrice`. */
+/**
+ * The Friend Areas row (doc 65): the camps your Pokémon live in. Like the
+ * ground row it is not an item — it opens the camp list, where each camp has
+ * its own price. The cell shows the cheapest camp's price, and its info line
+ * says "from".
+ */
+export const CAMP_WARE_ID = 'friend-areas';
+
+/** The Ground shelf: Change of Ground at `BALANCE.terrainRepickPrice`, and Friend Areas. */
 export function groundShelf(): ShopStockEntry[] {
     return [
         {
@@ -84,6 +92,14 @@ export function groundShelf(): ShopStockEntry[] {
             buyPrice: BALANCE.terrainRepickPrice,
             // Nothing sells a camp back: the first pick was free and the
             // ground you are standing on is not stock.
+            sellPrice: 0,
+            unique: true,
+        },
+        {
+            itemKey: CAMP_WARE_ID,
+            name: 'Friend Areas',
+            qty: 1,
+            buyPrice: BALANCE.camps.price.meadow,
             sellPrice: 0,
             unique: true,
         },
@@ -145,7 +161,7 @@ export const WARES_ART_CATEGORIES: readonly { key: WaresCategory; label: string 
 export function waresCategory(itemKey: string): WaresCategory | undefined {
     // The ground row is not furniture, not a swatch and not an item — it is
     // the camp under all three (doc 33 §3, W5a).
-    if (itemKey === TERRAIN_WARE_ID) return 'ground';
+    if (itemKey === TERRAIN_WARE_ID || itemKey === CAMP_WARE_ID) return 'ground';
     if (wardrobeWareAccessory(itemKey)) return 'wardrobe';
     const swatch = getSwatchDef(itemKey);
     if (swatch) return swatch.section === 'wall' ? 'wallpaper' : 'floor';

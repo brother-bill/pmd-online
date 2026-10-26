@@ -29,6 +29,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../../services/
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { CapRunKind } from '../../../shared/lib/dungeon/progression';
 import { enNode } from '../../../../testing/en-pack';
+import { campOwnedFlag, habitatOf } from '../../../shared/lib/camps/camp-housing';
 
 /**
  * The recruit slot's call site (doc 28 §3.1.9, ticket 7): `offerWildRecruit`
@@ -223,7 +224,9 @@ function services(account: number = ME) {
                 heroRosterId: HERO,
                 money: 0,
                 rankPoints: 0,
-                storyFlags: {},
+                // The recruit's Friend Area is owned (doc 65), so it may take
+                // the open party slot: housing is not this spec's subject.
+                storyFlags: { [campOwnedFlag(habitatOf(SPECIES))]: true },
                 updatedAt: '2026-10-01T00:00:00.000Z',
             } as PmdProfile & Record<string, unknown>,
         ]),

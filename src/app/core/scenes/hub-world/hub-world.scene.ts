@@ -130,6 +130,9 @@ import {
 import type { SceneChatBody } from '../../../shared/lib/chat/scene-chat-layer';
 import { ChatService } from '../../services/chat/chat.service';
 import { TeamNameService } from '../../services/team/team-name.service';
+import { CampsService } from '../../services/home/camps.service';
+import { campNameKey, campPrice } from '../../../shared/config/camps.config';
+import { habitatOf } from '../../../shared/lib/camps/camp-housing';
 import { WorldMapArtService } from '../../services/world-map/world-map-art.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
@@ -259,6 +262,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly chat = inject(ChatService);
     private readonly teamNames = inject(TeamNameService);
+    private readonly camps = inject(CampsService);
     private readonly worldMapArt = inject(WorldMapArtService);
 
     /** The F3 gallery's preview stage while this visit is live (doc 30 §4). */
@@ -2453,6 +2457,15 @@ export class HubWorldScene extends DistrictScene {
             this.crashReports.reportRejection('hub/plot-grant-backfill')(error);
         }
         if (!alive()) return;
+        // The same kind of lazy, once-per-save backfill for camps (doc 65
+        // §4): an existing save's party keeps every camp it needs to stay a
+        // party, and the starters' camps are owned. Silent and idempotent.
+        try {
+            await this.save.ensureCampLedger();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/camp-ledger')(error);
+        }
+        if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
         // left the vault but whose tier never reached the home — a tab closed
         // mid-purchase — is refunded here (doc 22 §1.1). Silent unless it
@@ -2525,7 +2538,55 @@ export class HubWorldScene extends DistrictScene {
         // quiet visit. Any other beat already had this entry's attention, and the
         // prompt keeps until the next one.
         if (!alive()) return;
-        if (beat === null) await this.maybeAskTeamName();
+        if (beat === null) {
+            await this.maybeAskTeamName();
+            if (alive()) await this.maybeAskForHome();
+        }
+    }
+
+    /**
+     * "I need a place to live" (doc 65 §3): the newest recruit with no camp
+     * asks for one, in its own voice, once — then never again; the Register
+     * and the Friend Areas list keep saying who is waiting. Only on a quiet
+     * entry (no story beat, no team-name prompt up), one recruit per entry,
+     * so a run that brought home three does not open on three speeches.
+     */
+    private async maybeAskForHome(): Promise<void> {
+        try {
+            if (!this.scene.isActive() || this.cutsceneActive || this.dialogService.hasOpenDialogs()) return;
+            const recruit = await this.camps.nextPlea();
+            if (!recruit || !this.scene.isActive() || this.dialogService.hasOpenDialogs()) return;
+            // Marked first: once means once, even if the tab closes mid-line.
+            await this.camps.markAsked(recruit.id);
+            const habitat = habitatOf(recruit.species);
+            const camp = String(this.trans.instant(campNameKey(habitat)));
+            const leader = await this.save.getLeader();
+            const speaker = {
+                dexNo: recruit.dexNo,
+                name: this.storyState.speciesName(recruit.species),
+                emotion: 'Worried',
+                ...(recruit.shiny ? { variant: { shiny: true } } : {}),
+            };
+            const params = {
+                name: recruit.species,
+                leader: leader ? this.storyState.speciesName(leader.species) : '',
+                camp,
+                price: String(campPrice(habitat)),
+            };
+            this.dialogBusy = true;
+            try {
+                await this.sayStory([
+                    { text: this.storyText('story.camp.plea.1', params), speaker },
+                    { text: this.storyText('story.camp.plea.2', params), speaker: { ...speaker, emotion: 'Sad' } },
+                    { text: this.storyText('story.camp.plea.3', params), speaker: { ...speaker, emotion: 'Normal' } },
+                    this.storyText('story.camp.plea.hint', params),
+                ]);
+            } finally {
+                this.dialogBusy = false;
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('hub/camp-plea')(error);
+        }
     }
 
     /**

@@ -1,0 +1,159 @@
+# 65 — Friend Areas as base camps
+
+**Status 2026-10-26: built** (owner request, polish lane `basecamp`).
+
+> "Base camps should be visitable, and pokemon you have should populate them.
+> But you need to buy the friend base camps. Your pokemon will ask you to get
+> them a habitat so you can use them (you can still recruit pokemon even if
+> you dont have their base camp, but they cant come along with you on
+> adventures until they have a place to live)."
+
+This is Rescue Team's Friend Areas rule, on the 57 friend-area paintings the
+game already ships as zones (doc 61, the zone registry).
+
+## 1. Habitats
+
+Every species lives in exactly one Friend Area: `habitatOf(species)` in
+`shared/lib/camps/camp-housing.ts`, which is `friendAreaFor()` (doc 33 §3):
+
+1. the Rescue Team row for the species (`RT_FRIEND_AREA_BY_SPECIES`, all 386
+   originals plus the Unown forms, from the game's own table);
+2. else its evolution ancestors' row (a later evolution of an RT family lives
+   with its family: Leafeon in Transform Forest with Eevee);
+3. else the base ancestor's primary type (`TYPE_FALLBACK_ZONE`).
+
+`camps.config.spec.ts` fails if any species in `SPECIES_CATALOG` (dex 1–1025,
+every forme) lands outside the 57 priced camps, and if the camp list and the
+two tables ever disagree.
+
+## 2. Prices
+
+`BALANCE.camps.price`, by tier (`CAMP_PRICE_TIER` in
+`shared/config/camps.config.ts`):
+
+| Tier | Price | Camps |
+|---|---|---|
+| meadow | 600 | 17 — the plains, ponds, woods, river, swamp and beach most early recruits come from |
+| wild | 1,500 | 21 — mountains, caves, the volcano foot, beaches, the open sea |
+| remote | 3,200 | 7 — Ancient Ruins, the two Aged Chambers, Mystic Lake, Mt. Moonview, Dragon Cave, Deep Sea Floor |
+| legendary | 8,000 | 12 — one-to-three-legendary camps (the trophy shelf) |
+
+For scale: the cabin deed is 3,500, the next deeds 9,000/20,000/45,000, and a
+Change of Ground 5,000. The first camp is a run or two away; a legendary camp
+is a goal.
+
+**Free camps.** The starters always have a home: the hero, the Partner and
+every quiz-retake starter are *housed by definition*, and their own habitats
+are granted for free (on every ledger pass, so an evolution into another
+habitat still has a camp to visit).
+
+## 3. The rule
+
+- **Recruiting never changes.** A recruit with no camp is kept, in storage.
+- **Joining the party needs a home.** `SaveService.moveToParty` and
+  `setLeader` refuse a homeless storage member; `addToRoster` sends a homeless
+  recruit to storage even with the ally slot open (callers that name no
+  origin — legacy and test paths — keep the old placement).
+- **Nobody is benched.** A Pokémon already in the party is never removed: the
+  gate is on joining only. The dungeon's leader/ally swap is untouched.
+- **The Register says why.** A homeless member's cell is greyed, its name
+  ends "needs a home in Boulder Cave", Join and Make leader are soft-disabled
+  with the hint "Needs a home: buy Boulder Cave (1500 Poké)", and the detail
+  pane says the same.
+- **It asks once.** On a quiet hub entry (no story beat, no team-name
+  prompt), the newest homeless recruit that has not asked yet speaks, with its
+  portrait: where it used to live, and that it could come along if it had a
+  place there; a narrator line names the camp, the shop and the price. It is
+  marked as asked before it speaks, so it never asks twice.
+- **Who is waiting** is listed at the top of the Friend Areas list, and each
+  camp's row says who wants it.
+
+## 4. Where ownership lives, and the save migration
+
+An owned camp is a story flag, `camp.owned.<slug>`, on the profile. The
+purchase is one profile write (money and flag together), so it cannot charge
+without granting or grant without charging. `storyFlags` is already a
+`record<string, boolean>` in the cloud blob (pmd-contracts), so this needs no
+contracts change, no api-time deploy and no RxDB version bump.
+
+**Grandfathering.** Existing saves get a one-time **ledger pass**
+(`planCampLedger`, run by `SaveService.ensureCampLedger`):
+
+- every current party member's habitat is granted, so nobody who could
+  adventure yesterday is benched today;
+- the starters' habitats are granted;
+- every Pokémon it leaves homeless (an old save's storage box) is marked as
+  having asked already, so a save with 200 resting Pokémon does not open on
+  200 pleas — they are still listed as waiting;
+- `camp.ledger` is stamped, and the pass never grandfathers again.
+
+It runs on hub entry (next to `healGrantedPlot`, the same lazy-backfill
+pattern) and before every housing check, so no path sees a save that has not
+had it. An RxDB migration strategy was not used: every one in this codebase is
+an identity step, they run per collection, and this pass reads the roster to
+write the profile.
+
+## 5. Visiting a camp
+
+The plot's road sign now asks *Friend Areas / Visit a friend's home / Stay
+here*. Friend Areas opens the list of owned camps; choosing one walks into
+the zone painting in **camp mode** (`ZoneScene` with `camp: true`):
+
+- **Residents** are the resting Pokémon whose habitat it is (not in the
+  party, not living in the house), newest first, at most
+  `BALANCE.camps.residentsShown` (10).
+- **Where they stand** (`shared/lib/camps/camp-layout.ts`): the map's own
+  collision is flooded from the arrival with the walker's own 16×16 feet box,
+  so a resident stands only where the player could stand and walk up to it.
+  It also keeps clear of the painting's top edge (no clipped heads), the
+  arrival spot, the road's mouth and every authored point, and residents keep
+  apart from each other. `camp-layout.spec.ts` checks this on every shipped
+  camp map.
+- **What they do**: idle; stroll within `wanderRadiusPx` of their spot along
+  straight walks that never leave walkable ground; about one in four sleeps
+  (its PMDCollab sleep pose, with the square sleeper's drifting "zzZ"); now and
+  then one says a line in a speech bubble, turning to a neighbour if one is
+  near.
+- **Talking**: `[E]` on a resident wakes it and turns it to you. It greets
+  you with its portrait, then asks "Are we going somewhere?" — *Join the team*
+  (ally slot open) or *Swap in for <ally>*, or *Stay here*. Joining leaves the
+  camp with you; a swapped ally goes to rest in its own camp.
+- **The road out** returns to the plot, at the sign.
+
+Five habitats have paintings on the CDN but no walkable map yet
+(`CAMPS_WITHOUT_MAP`): Tadpole Pond, Volcanic Pit, Mystic Lake, Rainbow Peak
+and Stratos Lookout. They can be bought, and owning one houses its Pokémon,
+but the list shows "No path there yet". Authoring their maps is the open
+follow-up (§7).
+
+## 6. Buying
+
+Sudowoodo's Wares, Ground shelf: a **Friend Areas** row beside Change of
+Ground. Its *Browse* action opens the Friend Areas list in shop mode: every
+camp, wanted ones first, then by price, each with who is waiting or who lives
+there. Buying asks first, with the focus on *Not now* (the money rule), and
+says who can now come along.
+
+## 7. Open
+
+- Maps for the five camps in §5 (`pnpm run author:zone-collision`, from the
+  paintings already on the CDN). Map JSON lives in this repo, so this needs no
+  CDN upload.
+- A camp-size cap (how many live there) is not modelled; every resident lives
+  in its camp and the scene shows ten.
+- Moving a camp member into the house (doc 22 §7) is unchanged: house
+  residents are shown in the house, not the camp.
+
+## Code
+
+| Piece | Where |
+|---|---|
+| Prices, tiers, camps without a map | `shared/config/camps.config.ts`, `BALANCE.camps` |
+| Housing, the ledger pass, the plea order | `shared/lib/camps/camp-housing.ts` |
+| Resident layout and strolls | `shared/lib/camps/camp-layout.ts` |
+| Gate, purchase, ledger | `SaveService` (`campHousing`, `buyCamp`, `ensureCampLedger`) |
+| Camps by resident | `core/services/home/camps.service.ts` |
+| Friend Areas list | `shared/components/dialog/friend-areas-dialog/` |
+| Camp scene | `core/scenes/zone/zone.scene.ts` (camp mode), `camp-residents.ts` |
+| The plea | `HubWorldScene.maybeAskForHome` |
+| e2e journey | `e2e/tests/base-camps.spec.ts` |

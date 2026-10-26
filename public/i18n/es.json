@@ -2131,7 +2131,8 @@
                 "selected": "marcado para liberar",
                 "unselected": "sin marcar",
                 "open_slot": "Hueco libre del equipo ({{slot}})",
-                "join": ", "
+                "join": ", ",
+                "homeless": "necesita un hogar en {{camp}}"
             },
             "detail": {
                 "label": "Pokémon seleccionado",
@@ -7261,6 +7262,87 @@
             "coop_danger": "Una ronda espera solo a quienes estén a {{range}} casillas o menos de un enemigo en el estado compartido del piso, o hayan gastado una acción. Los demás caminan libremente. Atacar te involucra incluso desde más lejos.",
             "coop_clock": "Cada jugador al que se espera tiene su propio reloj de {{seconds}} segundos, desde que la ronda empieza a esperarlo. Al agotarse, el anfitrión hace pasar sus acciones restantes; no lo expulsa del grupo. El reloj funciona solo si hay al menos dos jugadores presentes en el piso.",
             "coop_readers": "Quienes leen una escena están exentos del reloj. Dejar abierta una escena no hace que pierdas tu lugar en el grupo."
+        },
+        "camp": {
+            "needs_home": "Necesita un hogar: compra {{camp}} ({{price}} Pokés)",
+            "list": {
+                "title": {
+                    "shop": "Zonas Amigas",
+                    "visit": "Zonas Amigas"
+                },
+                "intro": {
+                    "shop": "Sudowoodo: «Una Zona Amiga es un hogar para tus Pokémon. Cuando tengan uno, podrán acompañarte en tus aventuras».",
+                    "visit": "¿Qué Zona Amiga quieres visitar?"
+                },
+                "waiting": "Esperan un hogar: {{names}}",
+                "waiting_one": "{{name}} ({{camp}})",
+                "waiting_more": " y {{count}} más",
+                "none": "Aún no tienes ninguna Zona Amiga. Las venden en la tienda de Sudowoodo.",
+                "money": "{{money}} Pokés",
+                "close": "Cerrar",
+                "owned": "Tuya",
+                "price": "{{price}} Pokés",
+                "wanted": "La quiere: {{names}}",
+                "residents": "Viven aquí: {{count}}",
+                "nobody": "Nadie la espera todavía",
+                "empty_camp": "Aún no vive nadie aquí",
+                "no_path": "Aún no hay camino, pero sigue siendo un hogar"
+            },
+            "buy": {
+                "already": "{{camp}} ya es tuya.",
+                "confirm": "¿Comprar {{camp}} por {{price}} Pokés?",
+                "yes": "Comprar",
+                "no": "Ahora no",
+                "short": "Sudowoodo: «Esa cuesta {{price}} Pokés. Vuelve cuando tengas los bolsillos más llenos».",
+                "done": "¡{{camp}} es tuya!",
+                "done_waiting": "¡{{camp}} es tuya! {{names}} ya puede salir de aventuras."
+            },
+            "ware": {
+                "name": "Zonas Amigas",
+                "info": "Hogares para tus Pokémon, desde {{price}} Pokés. Un Pokémon necesita uno para unirse al equipo.",
+                "browse": "Ver",
+                "browse_aria": "Ver Zonas Amigas, desde {{price}} Pokés"
+            },
+            "sign": {
+                "prompt": "El cartel señala dos caminos. ¿Adónde vas?",
+                "camps": "Zonas Amigas",
+                "friends": "Visitar la casa de un amigo",
+                "stay": "Quedarse aquí"
+            },
+            "resident": {
+                "label": "Hablar con {{name}}",
+                "join": "Unirse al equipo",
+                "swap": "Cambiar por {{ally}}",
+                "stay": "Quedarse aquí",
+                "offer": "{{name}}: «¿Vamos a algún sitio?»",
+                "stayed": "{{name}}: «¡Vale! Te espero aquí».",
+                "full": "El equipo ya está completo.",
+                "joined": "¡{{name}} se ha unido al equipo!"
+            },
+            "talk": {
+                "1": "{{name}}: «¡Ah, eres tú! Me encanta este sitio. ¡Gracias por encontrarme un hogar!»",
+                "2": "{{name}}: «He explorado cada rincón. Ya lo siento como mi casa».",
+                "3": "{{name}}: «¡Hola! ¿Vienes de visita? Justo iba a echarme una siesta...»",
+                "4": "{{name}}: «Aquí todos son muy amables. ¡Pero echo de menos ir de aventuras contigo!»",
+                "5": "{{name}}: «He encontrado un sitio genial para mirar las nubes. ¿Quieres verlo?»",
+                "6": "{{name}}: «¡Hoy se te ve fuerte! ¿Estás entrenando mucho?»"
+            },
+            "chatter": {
+                "1": "¡Qué buen día!",
+                "2": "¿Qué habrá de cenar...?",
+                "3": "¿Has oído ese ruido?",
+                "4": "¡Este sitio es mío!",
+                "5": "¡Luego jugamos!",
+                "6": "*bostezo*...",
+                "7": "¡Quiero ir a explorar!",
+                "8": "Aquí se está muy tranquilo."
+            },
+            "plea": {
+                "1": "{{name}}: «Esto... ¿{{leader}}? ¿Tienes un momento?»",
+                "2": "{{name}}: «Me alegra mucho estar en tu equipo. Pero... no tengo dónde vivir. Antes vivía en {{camp}}».",
+                "3": "{{name}}: «¡Si tuviéramos un sitio allí, podría acompañarte en tus aventuras!»",
+                "hint": "{{name}} no puede unirse al equipo hasta que tenga un hogar. La tienda de Sudowoodo vende {{camp}} por {{price}} Pokés."
+            }
         }
     },
     "species": {

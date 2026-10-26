@@ -65,6 +65,16 @@ import { rankForRp, tiersCrossed } from '../../../shared/lib/dungeon/progression
 import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import {
+    applyCampLedger,
+    campAskedFlag,
+    campOwnedFlag,
+    housingContext,
+    housingFor,
+    planCampLedger,
+    type HousingContext,
+} from '../../../shared/lib/camps/camp-housing';
+import type { CampSlug } from '../../../shared/config/camps.config';
+import {
     canTransitionMission,
     normaliseMissionDocs,
 } from '../../../shared/lib/missions/mission-status';
@@ -942,7 +952,16 @@ export class SaveService {
             const existing = roster.find(r => r.id === opts.id);
             if (existing) return existing;
         }
-        const slot = opts.toStorage ? -1 : nextPartySlot(roster.map(r => r.partySlot));
+        let slot = opts.toStorage ? -1 : nextPartySlot(roster.map(r => r.partySlot));
+        // Doc 64: a recruit can always be KEPT, but one whose habitat is not
+        // owned rests in storage until it has a camp. The leader slot is
+        // never refused (a save is never left without a leader), and the
+        // story anchors arrive housed. A caller that names no origin is a
+        // legacy or test path and keeps its old placement.
+        if (slot > 0 && opts.origin) {
+            const context = await this.campHousing(roster);
+            if (!housingFor({ id: opts.id ?? '', species, origin: opts.origin }, context).housed) slot = -1;
+        }
         const gender = opts.gender === undefined ? rollGender(species) : opts.gender;
         const entry: PmdRosterEntry = {
             id:
@@ -1480,6 +1499,8 @@ export class SaveService {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);
         if (!target || target.partySlot === 0) return;
+        // From storage it would join the party: it needs a home (doc 65).
+        if (target.partySlot < 0 && !housingFor(target, await this.campHousing(roster)).housed) return;
         const oldLeader = roster.find(r => r.partySlot === 0);
         const vacated = target.partySlot;
         await this.updateRosterEntry(id, { partySlot: 0 });
@@ -1494,6 +1515,8 @@ export class SaveService {
         const target = roster.find(r => r.id === id);
         if (!target) return false;
         if (target.partySlot >= 0) return true;
+        // Homeless recruits rest in storage until their camp is bought (doc 65).
+        if (!housingFor(target, await this.campHousing(roster)).housed) return false;
         const occupied = roster.map(r => r.partySlot);
         for (let slot = 1; slot <= MAX_PARTY_SLOT; slot++) {
             if (!occupied.includes(slot)) {
@@ -1502,6 +1525,51 @@ export class SaveService {
             }
         }
         return false;
+    }
+
+    // ─── camps (doc 65: friend areas as base camps) ───
+
+    /**
+     * Run the camp ledger pass (`planCampLedger`): grandfather the party on a
+     * save's first pass and keep the hero's and the Partner's habitats owned.
+     * Idempotent and cheap when there is nothing to write; called on hub entry
+     * and before every housing check, so no path can see a save that has not
+     * had its first pass.
+     */
+    async ensureCampLedger(roster?: readonly PmdRosterEntry[]): Promise<void> {
+        const members = roster ?? (await this.getRoster());
+        await this.mutateProfile(current => {
+            const flags = applyCampLedger(current.storyFlags, planCampLedger(members, current));
+            return { patch: flags ? { storyFlags: flags } : {}, result: null };
+        });
+    }
+
+    /** Owned camps and the story anchors, after a ledger pass. */
+    async campHousing(roster?: readonly PmdRosterEntry[]): Promise<HousingContext> {
+        await this.ensureCampLedger(roster);
+        return housingContext(await this.getProfile());
+    }
+
+    /**
+     * Buy a camp: the debit and the deed are one profile write (see
+     * camp-housing.ts), so a closed tab can never take the money without
+     * the camp or hand the camp over for free.
+     */
+    async buyCamp(slug: CampSlug, price: number): Promise<'bought' | 'owned' | 'short'> {
+        const flag = campOwnedFlag(slug);
+        return this.mutateProfile(current => {
+            if (current.storyFlags[flag]) return { patch: {}, result: 'owned' as const };
+            if (current.money < price) return { patch: {}, result: 'short' as const };
+            return {
+                patch: { money: current.money - price, storyFlags: { ...current.storyFlags, [flag]: true } },
+                result: 'bought' as const,
+            };
+        });
+    }
+
+    /** Record that a homeless recruit has asked for its home (it asks once). */
+    async markCampAsked(rosterId: string): Promise<void> {
+        await this.setStoryFlag(campAskedFlag(rosterId), true);
     }
 
     /** Send a non-leader party member to storage. */

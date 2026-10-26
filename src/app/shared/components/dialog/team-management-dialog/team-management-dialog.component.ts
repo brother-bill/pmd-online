@@ -52,6 +52,8 @@ import { getItemDef, describeItem } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { MAX_LEVEL } from '../../../types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../core/services/save/party-slots';
+import { housingFor, type HousingContext } from '../../../lib/camps/camp-housing';
+import { campNameKey, campPrice, type CampSlug } from '../../../config/camps.config';
 import { RosterQueryStore } from '../../../lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -513,6 +515,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                             <span
                                 class="cell"
                                 [class.party]="box.partySlot >= 0"
+                                [class.homeless]="!!box.member && homeNeeded(box.member) !== null"
                                 ngGridCell
                                 [colIndex]="slot.column">
                                 @if (box.member; as member) {
@@ -624,6 +627,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         <app-species-art-note [status]="art.status(m.species, m.shiny === true)" />
                     </p>
                     <p class="detail-row stats" appAutoScrollLine>{{ statLine(m) }}</p>
+                    @if (homeNeeded(m); as camp) {
+                    <p class="detail-row needs-home" appAutoScrollLine data-testid="needs-home">
+                        🏕 {{ needsHomeLine(camp) }}
+                    </p>
+                    }
                     } @else if (cursorCell(); as open) {
                     <h3 class="detail-title">{{ openSlotAria(open.partySlot) }}</h3>
                     <p class="detail-row">{{ t('story.register.party.open_hint') }}</p>
@@ -1001,6 +1009,18 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .icon[aria-disabled='true'] {
                 opacity: 0.6;
                 cursor: not-allowed;
+            }
+
+            /* Needs a home (doc 65): the portrait greys out. Not the only
+               signal — the cell's name says it, the detail pane names the
+               camp, and the menu's Join and Lead carry the reason. */
+            .cell.homeless app-pokemon-icon {
+                filter: grayscale(1);
+                opacity: 0.7;
+            }
+
+            .needs-home {
+                color: var(--pmd-text-warn, #ffd27a);
             }
 
             /* The detail pane. Wide: a column beside the box, wrapping, with
@@ -1384,6 +1404,8 @@ export class TeamManagementDialogComponent {
     private readonly capUsed = signal(0);
     /** The two roster ids the story is anchored to — never freeable. */
     private readonly anchors = signal<ReadonlySet<string>>(new Set());
+    /** Owned camps (doc 65): who may join the party. Null until the first read. */
+    private readonly housing = signal<HousingContext | null>(null);
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
@@ -1506,6 +1528,10 @@ export class TeamManagementDialogComponent {
         const resting = member.partySlot === -1;
         const held = member.heldItem;
         const stuck = this.isHeldStuck(member);
+        // Homeless (doc 65): it may rest, but neither join nor lead. The
+        // refusal is the menu's own soft-disable, the camp named in the hint.
+        const homeless = this.homeNeeded(member);
+        const homeHint = homeless ? this.needsHomeLine(homeless) : null;
         return [
             {
                 id: 'info' satisfies RowAction,
@@ -1515,26 +1541,26 @@ export class TeamManagementDialogComponent {
             {
                 id: 'lead' satisfies RowAction,
                 label: this.t('story.register.menu.lead'),
-                hint: this.t(
+                hint: homeHint ?? this.t(
                     leader
                         ? 'story.register.menu.lead_refused'
                         : 'story.register.menu.lead_hint',
                 ),
-                disabled: leader,
+                disabled: leader || homeless !== null,
             },
             {
                 id: 'party' satisfies RowAction,
                 label: this.t(
                     resting ? 'story.register.menu.join' : 'story.register.menu.rest',
                 ),
-                hint: this.t(
+                hint: homeHint ?? this.t(
                     leader
                         ? 'story.register.menu.party_refused'
                         : resting
                           ? 'story.register.menu.join_hint'
                           : 'story.register.menu.rest_hint',
                 ),
-                disabled: leader,
+                disabled: leader || homeless !== null,
             },
             {
                 id: 'item' satisfies RowAction,
@@ -2120,10 +2146,27 @@ export class TeamManagementDialogComponent {
      * Its position is the grid's to state — `aria-rowindex` against the
      * whole box and `aria-colindex` — so it is not repeated here.
      */
+    /**
+     * The camp a resting member is waiting for (doc 65), or null when it has
+     * a home or is already in the party (a party member is never benched).
+     */
+    protected homeNeeded(member: PmdRosterEntry): CampSlug | null {
+        const housing = this.housing();
+        if (!housing || member.partySlot >= 0) return null;
+        const home = housingFor(member, housing);
+        return home.housed ? null : home.habitat;
+    }
+
+    protected needsHomeLine(camp: CampSlug): string {
+        return this.t('story.camp.needs_home', { camp: this.t(campNameKey(camp)), price: campPrice(camp) });
+    }
+
     protected cellAria(member: PmdRosterEntry): string {
         const parts = [
             this.t('story.register.cell.name', { species: member.species, level: member.level }),
         ];
+        const homeless = this.homeNeeded(member);
+        if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(campNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
         else if (member.partySlot > 0) parts.push(this.t('story.register.cell.party'));
@@ -2248,6 +2291,11 @@ export class TeamManagementDialogComponent {
     }
 
     protected async makeLeader(member: PmdRosterEntry): Promise<void> {
+        const homeless = this.homeNeeded(member);
+        if (homeless) {
+            this.notice.set(this.needsHomeLine(homeless));
+            return;
+        }
         await this.save.setLeader(member.id);
         this.notice.set(`${member.species} is now the leader.`);
         // Everything presence says about us describes the LEADER — the species
@@ -2259,6 +2307,11 @@ export class TeamManagementDialogComponent {
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
+        const homeless = this.homeNeeded(member);
+        if (homeless) {
+            this.notice.set(this.needsHomeLine(homeless));
+            return;
+        }
         const ok = await this.save.moveToParty(member.id);
         this.notice.set(ok ? `${member.species} joined the party.` : 'The party is full (leader + 1).');
         await this.refresh();
@@ -2399,6 +2452,7 @@ export class TeamManagementDialogComponent {
             ),
         );
         this.capUsed.set(await this.save.getRosterCount());
+        this.housing.set(await this.save.campHousing());
         const [party] = await Promise.all([
             this.save.queryRoster({
                 page: 0,

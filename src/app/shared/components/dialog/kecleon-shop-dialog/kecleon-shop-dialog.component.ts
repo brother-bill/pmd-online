@@ -30,6 +30,7 @@ import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.ser
 import {
     SHOP_PRICING,
     TERRAIN_WARE_ID,
+    CAMP_WARE_ID,
     WARES_CATEGORIES,
     dailyShopStock,
     emoteShelf,
@@ -49,6 +50,7 @@ import { wardrobeKey } from '../../../config/accessories.config';
 import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { BALANCE } from '../../../config/balance.config';
+import { FriendAreasDialogComponent, type FriendAreasData } from '../friend-areas-dialog/friend-areas-dialog.component';
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import type { TerrainPickerData } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -1131,8 +1133,11 @@ export class KecleonShopDialogComponent {
             stickyQty: 0,
             noArt: isPlaceholderFurniture(entry.itemKey),
             disabled: entry.qty === 0,
-            action: 'Buy',
-            actionAria: `Buy ${name} for ${entry.buyPrice}`,
+            // The Friend Areas row is a list of camps, each priced on its
+            // own: its button opens the list rather than buying anything.
+            ...(entry.itemKey === CAMP_WARE_ID
+                ? { action: this.t('story.camp.ware.browse'), actionAria: this.t('story.camp.ware.browse_aria', { price: entry.buyPrice }) }
+                : { action: 'Buy', actionAria: `Buy ${name} for ${entry.buyPrice}` }),
         };
     }
 
@@ -1319,6 +1324,7 @@ export class KecleonShopDialogComponent {
 
     protected glyphFor(key: string): string {
         if (key === TERRAIN_WARE_ID) return '⛰';
+        if (key === CAMP_WARE_ID) return '🏕';
         if (scrollWareRecipe(key)) return '📜';
         return getEmoteDef(key)?.glyph ?? '?';
     }
@@ -1398,6 +1404,9 @@ export class KecleonShopDialogComponent {
         const piece = wardrobeWareAccessory(key);
         if (piece) {
             return this.t('story.shop.wardrobe.info', { slot: this.t(wardrobeKey(piece.slot)) });
+        }
+        if (key === CAMP_WARE_ID) {
+            return this.t('story.camp.ware.info', { price: BALANCE.camps.price.meadow });
         }
         if (key === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.info', {
@@ -1542,6 +1551,12 @@ export class KecleonShopDialogComponent {
         // never touches the bag.
         if (entry.itemKey === TERRAIN_WARE_ID) {
             await this.buyGround();
+            return;
+        }
+        // Nor are the Friend Areas (doc 65): the row opens the camp list,
+        // where each camp is priced and bought on its own.
+        if (entry.itemKey === CAMP_WARE_ID) {
+            await this.openFriendAreas();
             return;
         }
         // Nor is a recipe scroll (doc 53 §3.3): what it grants is a recipe
@@ -1714,6 +1729,38 @@ export class KecleonShopDialogComponent {
     }
 
     /**
+     * The Friend Areas list (doc 65), nested over the counter the way the
+     * ground picker is, and holding the same flag while it is open so the
+     * hover card stays down and the cursor comes home after.
+     */
+    private async openFriendAreas(): Promise<void> {
+        if (this.terrainPickerOpen()) return;
+        const returnIndex = this.cursor();
+        this.terrainPickerOpen.set(true);
+        this.hoverCard()?.dismiss();
+        try {
+            const data: FriendAreasData = { mode: 'shop' };
+            const ref = this.dialogs.open<FriendAreasDialogComponent, FriendAreasData>(FriendAreasDialogComponent, {
+                data,
+                backdropClass: 'cdk-overlay-transparent-backdrop',
+            });
+            const removeCleanup = this.destroyRef.onDestroy(() => ref.close());
+            try {
+                await firstValueFrom(ref.closed);
+            } finally {
+                removeCleanup();
+            }
+            if (this.destroyRef.destroyed) return;
+            await this.refresh();
+        } finally {
+            if (!this.destroyRef.destroyed) {
+                this.terrainPickerOpen.set(false);
+                afterNextRender(() => this.grid()?.restoreCursor(returnIndex), { injector: this.injector });
+            }
+        }
+    }
+
+    /**
      * Refresh the shop's daily rotation, getting a new random roll for today.
      * Costs Poké and is limited to a daily cap
      * (`BALANCE.shopRefresh.maxRefreshesPerDay`). Cost escalates exponentially.
@@ -1769,6 +1816,7 @@ export class KecleonShopDialogComponent {
         if (itemKey === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.name');
         }
+        if (itemKey === CAMP_WARE_ID) return this.t('story.camp.ware.name');
         const piece = wardrobeWareAccessory(itemKey);
         if (piece) return this.t(wardrobeKey(piece.id));
         const recipe = scrollWareRecipe(itemKey);

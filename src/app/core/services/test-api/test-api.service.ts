@@ -67,6 +67,10 @@ import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dial
 import { TableDialogComponent } from '../../../shared/components/dialog/table-dialog/table-dialog.component';
 import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import { HomeVisitDialogComponent } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
+import { FriendAreasDialogComponent, type FriendAreasMode } from '../../../shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import { CampsService } from '../home/camps.service';
+import { isCampSlug } from '../../../shared/config/camps.config';
+import type { RosterOrigin } from '../database/database.service';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
@@ -318,6 +322,7 @@ export class TestApiService {
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly camps = inject(CampsService);
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
     private readonly homeEditor = inject(HomeEditorStore);
@@ -2410,6 +2415,56 @@ export class TestApiService {
              */
             addToRoster: (species: string, level = 10, toStorage = true) =>
                 this.save.addToRoster(species, level, { toStorage }),
+            /**
+             * Recruit the way a dungeon does (doc 65): with an origin, so it
+             * joins the party only if its camp is owned and rests in storage
+             * otherwise — and asks for its home on the next hub entry.
+             */
+            recruit: (species: string, level = 10, origin: RosterOrigin = 'wild') =>
+                this.save.addToRoster(species, level, { origin }),
+            /** Every Friend Area as the camps service sees it, plus carried Poké (doc 65). */
+            campState: async () => {
+                const [views, profile] = await Promise.all([this.camps.views(), this.save.getProfile()]);
+                return {
+                    money: profile.money,
+                    camps: views.map(view => ({
+                        slug: view.slug,
+                        owned: view.owned,
+                        price: view.price,
+                        visitable: view.visitable,
+                        residents: view.residents.map(entry => entry.id),
+                        waiting: view.waiting.map(entry => entry.id),
+                    })),
+                };
+            },
+            /** Buy a camp without the counter (arrangement only; the journey e2e buys at the counter). */
+            buyCamp: (slug: string) => (isCampSlug(slug) ? this.camps.buy(slug) : Promise.resolve(null)),
+            /** The Friend Areas list, as the Wares row ('shop') or the plot's sign ('visit') opens it. */
+            openFriendAreas: (mode: FriendAreasMode = 'shop') => {
+                this.dialogs.open(FriendAreasDialogComponent, {
+                    data: { mode },
+                    backdropClass: 'cdk-overlay-transparent-backdrop',
+                });
+                return true;
+            },
+            /**
+             * Walk from the plot to an owned Friend Area the way the sign's
+             * list does. False off the plot, or for a camp with no map.
+             */
+            visitCamp: async (slug: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    visitCamp?: (slug: string) => Promise<boolean>;
+                };
+                if (!scene?.visitCamp || !isCampSlug(slug)) return false;
+                return scene.visitCamp(slug);
+            },
+            /** The live Friend Area's residents and where they stand; null off a camp. */
+            campResidents: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    campReport?: () => unknown;
+                };
+                return scene?.campReport?.() ?? null;
+            },
             /**
              * The directory as the dialog sees it — `source` included, so a
              * Playwright probe can assert the offline face (model homes +
