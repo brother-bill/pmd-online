@@ -1673,6 +1673,31 @@ export class TestApiService {
                     speakerName: line.speakerName,
                     text: line.text,
                 })),
+            /**
+             * Hush the town (or let it talk again). Hushed, nothing new is
+             * picked, and the exchange in flight is cut now: its pending
+             * next line and its bubble go, so no line already on its way can
+             * land later. A probe that reads the screen around the walker
+             * owns the square this way; it must not rely on being out of
+             * earshot, because `resetGame` hands every test the walker at
+             * the square's spawn, 43 px from Ampharos (earshot is 96), and
+             * an exchange he starts there plays its next line on the scene
+             * clock wherever the walker is moved to (deploy run
+             * 40291024608). `resetGame` lifts it.
+             *
+             * Dev and e2e builds only: production admin hooks (`?debug`) do
+             * not open this gate, so no player's town can be silenced.
+             */
+            hushChatter: (on: boolean) => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                this.chatter.hush(on);
+                if (on) {
+                    (this.scenes.getCurrentScene() as unknown as {
+                        chatterLayer?: { destroy(): void };
+                    } | undefined)?.chatterLayer?.destroy();
+                }
+                return this.chatter.hushed();
+            },
 
             // ─── read: persistence ───
             getProfile: () => this.save.getProfile(),
@@ -2269,6 +2294,7 @@ export class TestApiService {
                     this.bindings.reset();
                     this.serverClock.unpin();
                     this.chat.resetSession();
+                    this.chatter.hush(false);
                     // A scene reads the save once, in `onCreate`. If the LEADER
                     // changed, the square is still drawing the old one — which
                     // matters the moment two tests want different species (see

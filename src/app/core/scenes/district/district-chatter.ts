@@ -154,9 +154,10 @@ export class DistrictChatter {
         this.speaking = true;
         const showLine = (index: number): void => {
             const line = play.lines[index];
-            // A cutscene or a dialog opening mid-exchange takes the map: drop
-            // the rest, and the log keeps only what was actually shown.
-            if (!line || !this.host.alive() || this.host.busy()) {
+            // A cutscene or a dialog opening mid-exchange takes the map (and
+            // so does a hush): drop the rest, and the log keeps only what was
+            // actually shown.
+            if (!line || !this.host.alive() || this.host.busy() || this.chatter.hushed()) {
                 this.speaking = false;
                 return;
             }

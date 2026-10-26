@@ -127,6 +127,23 @@ describe('HubChatterService', () => {
         }
     });
 
+    it('says nothing while hushed, and picks again once the hush lifts', async () => {
+        const service = configure();
+        await service.refresh(DAY);
+        service.hush(true);
+        expect(service.hushed()).toBe(true);
+        expect(service.pick(EVERYONE, NOW)).toBeNull();
+        service.hush(false);
+        const afterHush = service.pick(EVERYONE, NOW);
+        // The hushed tick drew nothing: the day opens with the same line as
+        // on a client that was never hushed.
+        TestBed.resetTestingModule();
+        const unhushed = configure();
+        await unhushed.refresh(DAY);
+        expect(afterHush).not.toBeNull();
+        expect(afterHush).toEqual(unhushed.pick(EVERYONE, NOW));
+    });
+
     it('only offers lines whose speakers are standing in the square', async () => {
         const service = configure();
         await service.refresh(DAY);
