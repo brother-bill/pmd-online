@@ -26,6 +26,7 @@ import { ServerClock } from '../clock/server-clock.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
+import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import {
     dequeueAll,
     enqueue,
@@ -224,6 +225,7 @@ export class RegistryService {
     private readonly reads = inject(PmdReadService);
     private readonly save = inject(SaveService);
     private readonly unlockLedger = inject(UnlockLedgerStore);
+    private readonly storyDev = inject(StoryDevStateService);
     /**
      * Resolved on first use, not at construction: the clock arms its
      * day-rollover timer when it is built, and only a queued redemption ever
@@ -1055,6 +1057,8 @@ export class RegistryService {
      * acquisition/row identity; unsupported legacy writes never hit HTTP.
      */
     async syncPending(): Promise<void> {
+        // Never from the story browser's dev slot: its roster is a throwaway.
+        if (this.storyDev.active()) return;
         this.syncInFlight ??= this.drain().finally(() => {
             this.syncInFlight = null;
         });

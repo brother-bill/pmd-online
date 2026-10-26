@@ -21,6 +21,7 @@ import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
+import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import {
     isSuperseded,
     parkRevisionNotice,
@@ -96,6 +97,7 @@ export class SyncService {
     private readonly crashReports = inject(CrashReportService);
     private readonly reloadPage = inject(PAGE_RELOAD);
     private readonly mapPreview = inject(MapPreviewStateService);
+    private readonly storyDev = inject(StoryDevStateService);
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -278,6 +280,12 @@ export class SyncService {
             this.mapPreview.whenInactive(() => this.markDirty());
             return false;
         }
+        // Never from the story browser's dev slot: the save on disk is a
+        // throwaway, and the real one is parked until the slot is left.
+        if (this.storyDev.active()) {
+            this.storyDev.whenInactive(() => this.markDirty());
+            return false;
+        }
         if (this.reconciling) await this.reconciling;
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.
@@ -311,6 +319,9 @@ export class SyncService {
         // an empty database until the restore lands, and reloads straight
         // after it. Nothing it could send is a save anybody played.
         if (this.db.recreated()) return 'failed';
+        // The story browser's dev slot (`StoryDevStateService`) is never a
+        // save anybody played, so no path pushes it, reconciliation included.
+        if (this.storyDev.active()) return 'failed';
         const token = await this.auth.getValidAccessToken();
         if (!token) return 'failed';
         try {

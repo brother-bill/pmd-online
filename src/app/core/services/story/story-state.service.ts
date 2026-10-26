@@ -192,6 +192,24 @@ export class StoryStateService {
         }
     }
 
+    /**
+     * Take one beat back out of the record, with its flat mirror flag. The
+     * story browser's flag editor (Settings → Developer → Story browser) is
+     * the only caller: a played beat is never un-played in the game, and the
+     * editor only ever runs on its throwaway dev slot.
+     */
+    async unmarkBeat(beat: string): Promise<void> {
+        await this.save.mutateProfile(current => {
+            const record = storyRecordOf(current);
+            const beats = { ...record.beats };
+            delete beats[`spine.${beat}`];
+            const storyFlags = { ...current.storyFlags };
+            delete storyFlags[beat.replace(/\./g, '-')];
+            return { patch: { story: toStored({ ...record, beats }), storyFlags }, result: null };
+        });
+        this._revision.update(n => n + 1);
+    }
+
     // ─── choices (doc 13 §8: tone / ripples / vows — lines change, routes never) ───
 
     async getChoice(choiceId: string): Promise<string | null> {

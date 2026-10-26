@@ -1,0 +1,324 @@
+<app-pmd-dialog-frame label="Story browser" scroll="body">
+    <h2 class="title" pmdDialogHeader>Story browser</h2>
+    <div class="head" pmdDialogHeader>
+        <div class="slot" [class.slot-on]="dev.active()" data-testid="story-dev-slot" role="note">
+            @if (dev.active()) {
+                <p>
+                    <strong>Dev save slot.</strong> Your real save is parked in this browser and is not synced while
+                    you test. Everything here writes to a throwaway copy.
+                    @if (current(); as at) {
+                        Last put at: {{ at.atEnd ? 'the end of the line' : (at.index + 1) + '. ' + (at.row?.chapter ?? '') + ' ' + (at.row?.title ?? '') }}.
+                    }
+                </p>
+                <button type="button" class="pmd-button" data-testid="story-dev-restore" [disabled]="dev.busy()" (click)="restore()">
+                    Restore real save
+                </button>
+            } @else {
+                <p>
+                    Your first jump or edit parks your real save in this browser and moves you to a throwaway
+                    <strong>dev save slot</strong>. Restore puts the real one back.
+                </p>
+            }
+        </div>
+        <div class="tabs" role="tablist" aria-label="Story browser sections">
+            @for (t of tabs; track t.id) {
+                <button
+                    type="button"
+                    role="tab"
+                    class="pmd-button tab"
+                    [id]="'story-dev-tab-' + t.id"
+                    [attr.aria-selected]="tab() === t.id"
+                    [attr.aria-controls]="'story-dev-panel-' + t.id"
+                    [attr.data-testid]="'story-dev-tab-' + t.id"
+                    (click)="selectTab(t.id)">
+                    {{ t.label }}
+                </button>
+            }
+        </div>
+        @if (status(); as s) {
+            <p class="status" role="status" data-testid="story-dev-status">{{ s }}</p>
+        }
+    </div>
+
+    @switch (tab()) {
+        @case ('overview') {
+            <div role="tabpanel" id="story-dev-panel-overview" aria-labelledby="story-dev-tab-overview" data-testid="story-dev-overview">
+                <ul class="counts">
+                    @for (section of overview; track section.id) {
+                        <li class="count" [attr.data-count-id]="section.id">
+                            <span class="count-n">{{ section.count }}</span>
+                            <span class="count-label">{{ section.title }}</span>
+                        </li>
+                    }
+                </ul>
+                @for (section of overview; track section.id) {
+                    <details class="ov-section" [attr.data-section-id]="section.id">
+                        <summary>
+                            <span class="section-title">{{ section.title }} ({{ section.count }})</span>
+                            <span class="note">{{ section.summary }}</span>
+                        </summary>
+                        <ul class="rows">
+                            @for (row of section.rows; track row.id) {
+                                <li class="row">
+                                    @if (row.action; as action) {
+                                        <button
+                                            type="button"
+                                            class="pmd-button pick"
+                                            [attr.data-overview-row]="row.id"
+                                            [disabled]="working()"
+                                            (click)="run(action)">
+                                            {{ actionLabel(row) }}
+                                        </button>
+                                    }
+                                    <span class="row-name">{{ row.name }}</span>
+                                    <span class="note">{{ row.detail }}</span>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </div>
+        }
+
+        @case ('story') {
+            <div role="tabpanel" id="story-dev-panel-story" aria-labelledby="story-dev-tab-story" data-testid="story-dev-story">
+                <div class="toolbar">
+                    <button type="button" class="pmd-button" data-testid="story-dev-back" [disabled]="dev.busy() || (dev.point() ?? 0) <= 0" (click)="step(-1)">
+                        Back one point
+                    </button>
+                    <button type="button" class="pmd-button" data-testid="story-dev-next" [disabled]="dev.busy()" (click)="step(1)">
+                        {{ dev.point() === null ? 'Play from the start' : 'Next point' }}
+                    </button>
+                    <button type="button" class="pmd-button" data-testid="story-dev-end" [disabled]="dev.busy()" (click)="toEnd()">
+                        Whole line played
+                    </button>
+                </div>
+                <p class="hint">
+                    Play sets the save to just before a point and goes where it plays, so its scene starts there.
+                    Set only writes the save and stays here.
+                </p>
+                @for (section of pointSections; track section.id) {
+                    <section class="section" [attr.aria-label]="section.title">
+                        <h3 class="section-title">{{ section.title }} ({{ section.rows.length }})</h3>
+                        <ol class="rows">
+                            @for (row of section.rows; track row.id) {
+                                <li class="row point" [class.here]="dev.point() === row.index" [attr.data-point-id]="row.id">
+                                    <span class="idx">{{ row.index + 1 }}.</span>
+                                    <span class="row-name">{{ row.chapter }} {{ row.title }}</span>
+                                    @if (row.cutscene) {
+                                        <span class="tag">cutscene</span>
+                                    }
+                                    <span class="note">{{ row.note }}</span>
+                                    <span class="row-actions">
+                                        <button type="button" class="pmd-button pick" [attr.data-play-point]="row.id" [disabled]="dev.busy()" (click)="play(row.index)">Play</button>
+                                        <button type="button" class="pmd-button pick" [attr.data-set-point]="row.id" [disabled]="dev.busy() || working()" (click)="setOnly(row.index)">Set only</button>
+                                        <button
+                                            type="button"
+                                            class="pmd-button pick"
+                                            [attr.aria-expanded]="openChain() === row.id"
+                                            (click)="openChain.set(openChain() === row.id ? null : row.id)">
+                                            Needs
+                                        </button>
+                                        <label class="tick">
+                                            <input type="checkbox" [checked]="reviewed(row.id)" (change)="coverage.setReviewed(row.id, checked($event))" />
+                                            Reviewed
+                                        </label>
+                                    </span>
+                                    @if (openChain() === row.id) {
+                                        @let chain = chainOf(row);
+                                        <p class="chain note">
+                                            Beats first: {{ chain.beats.length ? chain.beats.join(', ') : 'none' }}.
+                                            Clears: {{ chain.clears.length ? chain.clears.join(', ') : 'none' }}.
+                                            @if (chain.unknown.length) {
+                                                <span class="warn">Needs beats nobody writes: {{ chain.unknown.join(', ') }}.</span>
+                                            }
+                                        </p>
+                                    }
+                                </li>
+                            }
+                        </ol>
+                    </section>
+                }
+                <section class="section" aria-label="Story quests">
+                    <h3 class="section-title">Story quests ({{ quests.length }})</h3>
+                    <ul class="rows">
+                        @for (quest of quests; track quest.id) {
+                            <li class="row" [attr.data-quest-id]="quest.id">
+                                <span class="row-name">{{ quest.title }}</span>
+                                <span class="note">{{ quest.mission.type }} in {{ quest.mission.dungeonId }}{{ quest.requires.quest ? ', after ' + quest.requires.quest : '' }}</span>
+                                <span class="row-actions">
+                                    <button type="button" class="pmd-button pick" [disabled]="dev.busy()" (click)="questAvailable(quest.id)">Make available</button>
+                                    <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playDialog(quest.intro)">Intro</button>
+                                    <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playDialog(quest.outro)">Outro</button>
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            </div>
+        }
+
+        @case ('dialogs') {
+            <div role="tabpanel" id="story-dev-panel-dialogs" aria-labelledby="story-dev-tab-dialogs" data-testid="story-dev-dialogs">
+                <div class="toolbar">
+                    <label class="search">
+                        <span>Search</span>
+                        <input type="search" class="search-input" data-testid="story-dev-dialog-search" [value]="dialogText()" (input)="dialogText.set(value($event))" />
+                    </label>
+                    <label class="search">
+                        <span>Kind</span>
+                        <select [value]="dialogNamespace()" (change)="dialogNamespace.set(value($event))">
+                            <option value="all">All</option>
+                            @for (group of dialogGroups; track group.namespace.id) {
+                                <option [value]="group.namespace.id">{{ group.namespace.label }} ({{ group.dialogs.length }})</option>
+                            }
+                        </select>
+                    </label>
+                </div>
+                <p class="hint">Play shows the lines in the real story box, then comes back here.</p>
+                @for (group of filteredDialogs(); track group.namespace.id) {
+                    <section class="section" [attr.aria-label]="group.namespace.label">
+                        <h3 class="section-title">{{ group.namespace.label }} ({{ group.dialogs.length }})</h3>
+                        <ul class="rows">
+                            @for (entry of group.dialogs; track entry.key) {
+                                <li class="row" [attr.data-dialog-key]="entry.key">
+                                    <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playEntry(entry)">Play</button>
+                                    <button type="button" class="pmd-button pick" [attr.aria-expanded]="openText() === entry.key" (click)="openText.set(openText() === entry.key ? null : entry.key)">Text</button>
+                                    <span class="row-name">{{ entry.title }}</span>
+                                    <span class="note">{{ entry.lines.length }} line(s)</span>
+                                    <label class="tick">
+                                        <input type="checkbox" [checked]="reviewed('dialog:' + entry.key)" (change)="coverage.setReviewed('dialog:' + entry.key, checked($event))" />
+                                        Reviewed
+                                    </label>
+                                    @if (openText() === entry.key) {
+                                        <ol class="lines">
+                                            @for (line of entry.text; track $index) {
+                                                <li>{{ line }}</li>
+                                            }
+                                        </ol>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                } @empty {
+                    <p class="hint" role="status">No dialog matches.</p>
+                }
+            </div>
+        }
+
+        @case ('flags') {
+            <div role="tabpanel" id="story-dev-panel-flags" aria-labelledby="story-dev-tab-flags" data-testid="story-dev-flags">
+                @if (record(); as r) {
+                    <p class="hint">
+                        {{ dev.active() ? 'Editing the dev slot.' : 'Showing your real save. An edit moves you to the dev slot first.' }}
+                        Rank points {{ r.rankPoints }} · {{ r.clears.length }} dungeon(s) cleared.
+                    </p>
+                    <section class="section" aria-label="Story beats">
+                        <h3 class="section-title">Beats ({{ r.beats.length }})</h3>
+                        <ul class="grid">
+                            @for (beat of r.beats; track beat.id) {
+                                <li>
+                                    <label class="tick" [attr.data-beat]="beat.id">
+                                        <input type="checkbox" [checked]="beat.on" [disabled]="working()" (change)="toggleBeat(beat.id, checked($event))" />
+                                        {{ beat.id }}
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                    <section class="section" aria-label="Story flags">
+                        <h3 class="section-title">Flags ({{ r.flags.length }})</h3>
+                        <div class="toolbar">
+                            <label class="search">
+                                <span>New flag</span>
+                                <input type="text" class="search-input" data-testid="story-dev-new-flag" [value]="newFlag()" (input)="newFlag.set(value($event))" (keydown.enter)="addFlag()" />
+                            </label>
+                            <button type="button" class="pmd-button" [disabled]="working()" (click)="addFlag()">Set</button>
+                        </div>
+                        <ul class="grid">
+                            @for (flag of r.flags; track flag.id) {
+                                <li>
+                                    <label class="tick" [attr.data-flag]="flag.id">
+                                        <input type="checkbox" [checked]="flag.on" [disabled]="working()" (change)="toggleFlag(flag.id, checked($event))" />
+                                        {{ flag.id }}
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                    <section class="section" aria-label="Clears">
+                        <h3 class="section-title">Clears ({{ r.clears.length }})</h3>
+                        <p class="note">{{ r.clears.length ? r.clears.join(', ') : 'none' }}</p>
+                        <div class="toolbar">
+                            <label class="search">
+                                <span>Record a clear</span>
+                                <select [value]="clearPick()" (change)="clearPick.set(value($event))">
+                                    @for (d of dungeons; track d.id) {
+                                        <option [value]="d.id">{{ d.index }}. {{ d.displayName }}</option>
+                                    }
+                                </select>
+                            </label>
+                            <button type="button" class="pmd-button" [disabled]="working()" (click)="addClear()">Record</button>
+                        </div>
+                    </section>
+                    @if (r.choices.length) {
+                        <section class="section" aria-label="Choices">
+                            <h3 class="section-title">Choices ({{ r.choices.length }})</h3>
+                            <ul class="rows">
+                                @for (choice of r.choices; track choice.id) {
+                                    <li class="note">{{ choice.id }} = {{ choice.value }}</li>
+                                }
+                            </ul>
+                        </section>
+                    }
+                } @else {
+                    <p class="hint" role="status">Reading the save…</p>
+                }
+            </div>
+        }
+
+        @case ('coverage') {
+            <div role="tabpanel" id="story-dev-panel-coverage" aria-labelledby="story-dev-tab-coverage" data-testid="story-dev-coverage">
+                <p class="hint">
+                    {{ reviewedCount() }} of {{ coverageItems.length }} reviewed. Marks stay in this browser (not in the
+                    save) and survive Restore.
+                </p>
+                <div class="toolbar">
+                    <button type="button" class="pmd-button" data-testid="story-dev-export-json" (click)="exportAs('json')">Export JSON</button>
+                    <button type="button" class="pmd-button" data-testid="story-dev-export-md" (click)="exportAs('md')">Export markdown</button>
+                    @if (exportText()) {
+                        <button type="button" class="pmd-button" (click)="copyExport()">Copy</button>
+                    }
+                </div>
+                @if (exportText(); as text) {
+                    <label class="export">
+                        <span>Export</span>
+                        <textarea readonly rows="6" data-testid="story-dev-export-text">{{ text }}</textarea>
+                    </label>
+                }
+                @for (section of coverageSections(); track section.section) {
+                    <details class="ov-section">
+                        <summary>
+                            <span class="section-title">{{ section.section }} ({{ section.reviewed }}/{{ section.rows.length }})</span>
+                        </summary>
+                        <ul class="rows">
+                            @for (item of section.rows; track item.id) {
+                                <li class="row cov" [attr.data-coverage-id]="item.id">
+                                    <label class="tick">
+                                        <input type="checkbox" [checked]="reviewed(item.id)" (change)="coverage.setReviewed(item.id, checked($event))" />
+                                        {{ item.title }}
+                                    </label>
+                                    <label class="notes">
+                                        <span class="sr-only">Notes for {{ item.title }}</span>
+                                        <textarea rows="1" placeholder="Notes" [value]="notes(item.id)" (change)="coverage.setNotes(item.id, value($event))"></textarea>
+                                    </label>
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            </div>
+        }
+    }
+</app-pmd-dialog-frame>
