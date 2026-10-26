@@ -43,6 +43,8 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: 'story.controls.action.dialogDetailActions',
     [INPUT_ACTIONS.FISHING_STRIKE]: 'story.controls.action.fishingStrike',
     [INPUT_ACTIONS.FISHING_LEAVE]: 'story.controls.action.fishingLeave',
+    [INPUT_ACTIONS.COLOSSEUM_KIT]: 'story.controls.action.colosseumKit',
+    [INPUT_ACTIONS.COLOSSEUM_LOG]: 'story.controls.action.colosseumLog',
     [INPUT_ACTIONS.ISSUE_REPORT]: 'story.controls.action.issueReport',
     [INPUT_ACTIONS.SPRINT]: 'story.controls.action.sprint',
 };
@@ -54,6 +56,7 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
     plot: 'story.controls.group.plot',
     dialogs: 'story.controls.group.dialogs',
     fishing: 'story.controls.group.fishing',
+    colosseum: 'story.controls.group.colosseum',
     global: 'story.controls.group.global',
 };
 

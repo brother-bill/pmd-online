@@ -668,6 +668,49 @@ plays at 1× while it is choosing, and everything else stays at bout speed.
    §9.2 measures that ("human-random" and "human-greedy" controller bots)
    and sizes `e_close` to cover it.
 
+**As built, solo (2026-10-26, `colosseum-hop-in.ts`).** This replaces the
+6 s prompt and the 8 s timer: solo has nobody to wait for, so the bout
+simply pauses.
+
+- **The bell.** `hopInBell(seed, bout)` draws from `mixSeed(seed, 0x4b0b)`,
+  a stream of its own. The battle's stream never sees it, so a bout nobody
+  hops into plays exactly the draws the bank measured. It is offered while
+  the run has a hop-in left (`hopInPerRun`), and before the bell's turn.
+- **The claim.** A grid of the backed side's standing fighters, or "No
+  thanks". The answer is written into the open bet (`ColosseumBet.hop`:
+  `{ at, id, orders }`) in one save before the next turn plays. A decline
+  spends no hop-in.
+- **The orders.** On each of the claimed fighter's turns
+  (`ColosseumSim.actsNextTurn`), the bout stops and the HUD's order panel
+  offers the four moves, each with PP and whether the nearest foe is in
+  range. Picking a move lists every standing foe, nearest reachable first:
+  strike it, step toward it, or wait when boxed in
+  (`hopMoveChoices`, which reads the board through the sim's own context
+  and draws nothing). The same panel also offers **Wait this turn** and
+  **Let the AI decide**. The pick is previewed on the field as a reticle per
+  target. Every order is saved (`recordHopOrder`, turns only go forward)
+  BEFORE the turn it governs is simulated or shown. Keyboard (arrows,
+  Enter, Esc), pad (D-pad, A, B) and pointer all work, and the panel's
+  prompt names whichever is in use.
+- **The sim hook** is the only change on the sim side:
+  `ColosseumSim.order(id, action)` sets the fighter's action for the next
+  `step()` only, and an order the board no longer allows when the
+  fighter's turn comes (a tile a faster fighter took first, a move out of
+  PP) falls back to `EnemyAI.decide`, the same way every time.
+- **Determinism.** The bout seed is unchanged and still crypto-drawn at
+  lock. The bell is derived from it, and the claim and the orders are
+  player INPUTS saved beside it. So a replay, a reload and the settle all
+  run the sim from the same seed and the same orders (`planBout` caches by
+  the hop's JSON) and agree. A reload mid-bout replays every saved order
+  and asks only for the next unsaved one. Because a turn is never shown
+  before its order is saved, a reload cannot take back an order once its
+  outcome is known. The payout is the run service's own re-run, settled
+  once by the bet's seed. Specs: `colosseum-hop-in.spec.ts`.
+- **Tests** ring the bell on any bout with `__pmdTestApi.colosseumHopBell(turn)`.
+  That is a dev/e2e hook (`ColosseumRunService.useTestHopBell`), and the
+  run's hop-in count still applies.
+- **Not built yet:** the Hero plaque and Renown, and everything multiplayer.
+
 ---
 
 

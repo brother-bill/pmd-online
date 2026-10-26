@@ -36,6 +36,15 @@ import {
     type ColosseumStepResult,
 } from '../../../shared/lib/colosseum/colosseum-receipt';
 import { ColosseumSim } from '../../../shared/lib/colosseum/colosseum-sim';
+import {
+    decideHopIn,
+    hopInOffer,
+    hopInsLeft,
+    orderAction,
+    recordHopOrder,
+    type ColosseumHop,
+    type HopOrder,
+} from '../../../shared/lib/colosseum/colosseum-hop-in';
 import type {
     ColosseumEvent,
     ColosseumKits,
@@ -88,14 +97,67 @@ function sealedSeed(): number {
     return globalThis.crypto.getRandomValues(new Int32Array(1))[0]!;
 }
 
-/** Simulate a bout and keep its log: synchronous, ~0.1 s at 30v30. */
-export function planBout(matchup: ColosseumMatchup, seed: number, kits: ColosseumKits, backed?: ColosseumSide): ColosseumBoutPlan {
+/**
+ * Simulate a bout and keep its log: synchronous, ~0.1 s at 30v30. With a
+ * hop-in, the claimed fighter's saved orders go in on their turns (a turn
+ * with no saved order is the AI's), so the presenter's replay, a reload and
+ * the settle all play the same bout.
+ */
+export function planBout(
+    matchup: ColosseumMatchup,
+    seed: number,
+    kits: ColosseumKits,
+    backed?: ColosseumSide,
+    hop?: ColosseumHop,
+): ColosseumBoutPlan {
+    const live = openBout(matchup, seed, kits, () => hop);
+    const turns: ColosseumEvent[][] = [];
+    while (!live.sim.result) turns.push(live.step());
+    return { matchup, seed, kits, opening: live.opening, sides: live.sides, turns, result: live.sim.result!, backed };
+}
+
+/**
+ * A bout stepped one turn at a time (hop-in): the presenter asks for each
+ * turn as it plays, and a pilot turn with no saved order waits for one.
+ */
+export interface LiveBout {
+    sim: ColosseumSim;
+    opening: readonly DungeonEntity[];
+    sides: ReadonlyMap<string, ColosseumSide>;
+    /** The turn the next `step()` plays. */
+    nextTurn(): number;
+    /** Step one turn, giving the pilot its saved order for it (if any). */
+    step(): ColosseumEvent[];
+}
+
+/**
+ * `hop` is read at every step, so an order saved while the bout plays
+ * reaches the turn it was saved for.
+ */
+export function openBout(
+    matchup: ColosseumMatchup,
+    seed: number,
+    kits: ColosseumKits,
+    hop: () => ColosseumHop | undefined,
+): LiveBout {
     const sim = new ColosseumSim(matchup, { seed, kits, record: true });
     const opening = sim.entities.map(e => ({ ...e, position: { ...e.position }, stats: { ...e.stats } }));
     const sides = new Map(opening.map(e => [e.id, sim.sideOf(e.id)!] as const));
-    const turns: ColosseumEvent[][] = [];
-    while (!sim.result) turns.push(sim.step());
-    return { matchup, seed, kits, opening, sides, turns, result: sim.result!, backed };
+    return {
+        sim,
+        opening,
+        sides,
+        nextTurn: () => sim.turns + 1,
+        step: () => {
+            const turn = sim.turns + 1;
+            const h = hop();
+            if (h?.id && turn >= h.at) {
+                const action = orderAction(h.orders.find(o => o.turn === turn));
+                if (action) sim.order(h.id, action);
+            }
+            return sim.step();
+        },
+    };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -112,8 +174,8 @@ export class ColosseumRunService {
     private bank: ColosseumBank | null = null;
     private bankLoad: Promise<void> | null = null;
     private simVersion = '';
-    /** The plan of the open bet, by its seed (a reload recomputes it). */
-    private planCache: { seed: number; plan: ColosseumBoutPlan } | null = null;
+    /** The plan of the open bet, by its seed and saved orders (a reload recomputes it). */
+    private planCache: { key: string; plan: ColosseumBoutPlan } | null = null;
 
     readonly receipt = this._receipt.asReadonly();
     readonly money = this._money.asReadonly();
@@ -191,12 +253,65 @@ export class ColosseumRunService {
         const r = this._receipt();
         const bet = r?.bet;
         if (!r || !bet) return null;
-        if (this.planCache?.seed === bet.seed) return this.planCache.plan;
+        const key = `${bet.seed}:${JSON.stringify(bet.hop ?? null)}`;
+        if (this.planCache?.key === key) return this.planCache.plan;
         const row = this.rowById(bet.matchupId);
         if (!row) return null;
-        const plan = planBout(row.matchup, bet.seed, { [bet.side]: r.run.kit }, bet.side);
-        this.planCache = { seed: bet.seed, plan };
+        const plan = planBout(row.matchup, bet.seed, { [bet.side]: r.run.kit }, bet.side, bet.hop);
+        this.planCache = { key, plan };
         return plan;
+    }
+
+    /**
+     * The open bet's bout, to be stepped turn by turn (hop-in): replays the
+     * saved claim and orders, and leaves the next unsaved order to the
+     * player. Null when the row has left the bank.
+     */
+    openLiveBout(): LiveBout | null {
+        const r = this._receipt();
+        const bet = r?.bet;
+        if (!r || !bet) return null;
+        const row = this.rowById(bet.matchupId);
+        if (!row) return null;
+        // The orders are read from the receipt at each step, so an order
+        // saved mid-bout reaches the turn it was saved for.
+        return openBout(row.matchup, bet.seed, { [bet.side]: r.run.kit }, () => this._receipt()?.bet?.hop);
+    }
+
+    /**
+     * The turn the hop-in bell rings before on the open bet, or null. Once
+     * answered, the saved turn (a reload replays the bout live from it).
+     */
+    hopInBellTurn(): number | null {
+        const r = this._receipt();
+        if (!r?.bet) return null;
+        if (r.bet.hop) return r.bet.hop.at;
+        if (this.testBell !== null && hopInsLeft(r) > 0) return this.testBell;
+        return hopInOffer(r);
+    }
+
+    /**
+     * Tests only (`__pmdTestApi.colosseumHopBell`): ring the hop-in bell on
+     * this turn of every bout from now on, whatever the seed says, so a
+     * journey can reach the hop-in without hunting for a seed. Null puts the
+     * seed back in charge. The claim and the orders are saved exactly as in
+     * play, so a reload and the settle still replay them.
+     */
+    useTestHopBell(turn: number | null): void {
+        this.testBell = turn;
+    }
+
+    private testBell: number | null = null;
+
+    /** Answer the bell: claim fighter `id`, or decline with null. */
+    async answerHopIn(seed: number, id: string | null): Promise<boolean> {
+        const bell = this.testBell ?? undefined;
+        return this.step((profile, day) => decideHopIn(this.mustRead(profile), seed, id, day, bell));
+    }
+
+    /** Save the claimed fighter's order for one turn, before that turn plays. */
+    async saveHopOrder(seed: number, order: HopOrder): Promise<boolean> {
+        return this.step((profile, day) => recordHopOrder(this.mustRead(profile), seed, order, day));
     }
 
     private rowById(id: string): ColosseumBankRow | null {

@@ -152,6 +152,7 @@ describe('ControlsDialogComponent', () => {
             'Menus and dialogs',
             'Home in 3D',
             'Fishing',
+            'Colosseum',
             'Everywhere',
         ]);
         const sprint = h.row('Sprint (hold)').textContent ?? '';

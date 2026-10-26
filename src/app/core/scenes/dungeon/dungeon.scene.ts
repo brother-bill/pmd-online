@@ -300,7 +300,8 @@ import { ExpeditionResultsDialogComponent } from '../../../shared/components/dia
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
-import { addReadableWorldText, readableGrowth } from '../../../shared/lib/canvas-text/screen-text-size';
+import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
+import { createDamageNumber, floatDamageNumber } from '../../../shared/lib/dungeon/damage-number';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
 import { TurnClockLayer, visibleTurnClocks } from '../../../shared/lib/multiplayer/turn-clock';
@@ -4393,36 +4394,15 @@ export class DungeonScene extends BaseScene {
         // Held to the readable floor like every word a player reads on the
         // canvas (screen-text-size.ts): 7 world px at the base zoom is ~6 CSS
         // px on a phone held upright. Rastered for the zoom it is born under;
-        // it lives a second, so a pinch meanwhile only resamples it.
-        const label = addReadableWorldText(this, this.cameras.main.zoom, x, 0, `-${damage}`, 7, {
-            color: friendly ? '#ff6b6b' : '#ffffff',
-            stroke: '#000000',
-            // 2px at the old 7px font, in the 16px raster grid.
-            strokeThickness: 4,
-        })
-            .setOrigin(0.5, 1)
-            .setDepth(10_001);
-        // The stack and the float grow with the number, so raised numbers
-        // still stack without overlapping.
-        const growth = readableGrowth(label);
-        const y = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2 - stacked * 8 * growth;
-        label.y = Math.round(y);
-        const float = { progress: 0 };
-        this.tweens.add({
-            targets: float,
-            progress: 1,
-            duration: 1000,
-            ease: 'Cubic.Out',
-            onUpdate: () => {
-                label.y = Math.round(y - 14 * growth * float.progress);
-                label.setAlpha(1 - float.progress);
-            },
-            onComplete: () => {
-                label.destroy();
-                const left = (this.activeDamageLabels.get(entityId) ?? 1) - 1;
-                if (left <= 0) this.activeDamageLabels.delete(entityId);
-                else this.activeDamageLabels.set(entityId, left);
-            },
+        // it lives a second, so a pinch meanwhile only resamples it. The look
+        // and the float are shared with the Colosseum (`damage-number.ts`).
+        const label = createDamageNumber(this, this.cameras.main.zoom, x, damage, friendly).setDepth(10_001);
+        const baseY = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2;
+        floatDamageNumber(this, label, baseY, stacked, () => {
+            label.destroy();
+            const left = (this.activeDamageLabels.get(entityId) ?? 1) - 1;
+            if (left <= 0) this.activeDamageLabels.delete(entityId);
+            else this.activeDamageLabels.set(entityId, left);
         });
     }
 

@@ -104,6 +104,7 @@ import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { SquarePaintingService } from '../square-painting/square-painting.service';
 import { ColosseumGateService } from '../colosseum/colosseum-gate.service';
+import { ColosseumRunService } from '../colosseum/colosseum-run.service';
 import type { SquareTestChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
@@ -358,6 +359,7 @@ export class TestApiService {
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
     private readonly colosseumGate = inject(ColosseumGateService);
+    private readonly colosseumRun = inject(ColosseumRunService);
     private readonly registry = inject(RegistryService);
     private readonly dojo = inject(DojoSessionService);
     /**
@@ -2802,6 +2804,16 @@ export class TestApiService {
              */
             colosseumGate: (open: boolean) => {
                 this.colosseumGate.useTestGate(open);
+                return true;
+            },
+
+            /**
+             * Ring the Colosseum's hop-in bell before turn `turn` of every
+             * bout from now on (null: the bout's seed decides again), so a
+             * test reaches the hop-in on any bout (doc 64 §3.6).
+             */
+            colosseumHopBell: (turn: number | null) => {
+                this.colosseumRun.useTestHopBell(turn);
                 return true;
             },
 

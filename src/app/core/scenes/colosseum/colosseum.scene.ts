@@ -20,10 +20,29 @@ import {
     ColosseumRunService,
     planBout,
     type ColosseumBoutPlan,
+    type LiveBout,
 } from '../../services/colosseum/colosseum-run.service';
-import { ColosseumHudStore } from '../../services/colosseum/colosseum-hud.store';
+import {
+    ColosseumHudStore,
+    type ColosseumWatch,
+    type HopFighterView,
+    type HopOrderChoice,
+} from '../../services/colosseum/colosseum-hud.store';
+import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
+import { LogWriter, logRoster, type LogFighter } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
+import { hopInsLeft, hopMoveChoices, orderFor, type HopMoveChoice } from '../../../shared/lib/colosseum/colosseum-hop-in';
+import type { ColosseumEvent } from '../../../shared/lib/colosseum/colosseum-types';
+import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { BaseScene } from '../base/base.scene';
-import { ColosseumPresenter, SIDE_COLOURS, type ColosseumSpeed, type PresenterFrameStats } from './colosseum-presenter';
+import {
+    ColosseumPresenter,
+    SIDE_COLOURS,
+    planSource,
+    type BoutStaging,
+    type ColosseumSpeed,
+    type PresenterFrameStats,
+    type TurnSource,
+} from './colosseum-presenter';
 import { PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
 import {
     APRON,
@@ -74,12 +93,20 @@ const CROWD_ANIMATIONS = ['Idle'] as const;
 /** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
 const HOSTS = ['Marowak', 'Hitmonchan'] as const;
 
-/** Design-space heights the overlay takes (`colosseum-hud.component`). */
+/**
+ * Design-space room the overlay takes (`colosseum-hud.component`): the top
+ * bar, and between bouts the phase panel down the right (it was a 380 px
+ * band along the bottom, which held the pit to 1.5x; down the side the pit
+ * gets the full height).
+ */
 export const HUD_TOP_PX = 72;
-export const HUD_PANEL_PX = 380;
 /** The ring texture and the darkness outside the bowl. */
 const DARK_HEX = `#${ARENA_DARK.map(c => c.toString(16).padStart(2, '0')).join('')}`;
 export const HUD_SCOREBOARD_PX = 96;
+/** The kit and log panels' width, on the right, which the camera keeps clear of. */
+export const HUD_SIDE_PANEL_PX = 560;
+/** The hop-in's order panel, over the scoreboard, while the bout waits on it. */
+export const HUD_HOP_PANEL_PX = 400;
 
 const DEPTH = {
     paint: 2,
@@ -117,6 +144,7 @@ export class ColosseumScene extends BaseScene {
     private readonly assets = inject(AssetService);
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
+    private readonly battleSfx = inject(BattleSfxService);
 
     private returnTo: string = Scenes.DistrictNorth;
     private visitId = 0;
@@ -139,6 +167,8 @@ export class ColosseumScene extends BaseScene {
     private unbindHud: (() => void) | null = null;
     private lastFrameStats: PresenterFrameStats | null = null;
     private syncing: Promise<void> = Promise.resolve();
+    /** The hop-in prompt the bout is paused on: its resolver and its choices. */
+    private hopWait: { resolve: (choice: HopOrderChoice | string | null) => void; choices: HopMoveChoice[] } | null = null;
 
     constructor() {
         super(Scenes.Colosseum);
@@ -182,8 +212,18 @@ export class ColosseumScene extends BaseScene {
             },
             setSpeed: speed => this.setSpeed(speed),
             leave: () => this.leave(),
+            hopClaim: id => this.answerHop(id),
+            hopOrder: choice => this.answerHop(choice),
+            hopPreview: (marks, selected) => this.presenter?.setMarks(marks, selected),
         });
         this.hud.setStage('loading');
+        // The strikes' sounds, the dungeon's own (`emitStrikeSfx`).
+        this.onBus(AppEvents.PLAY_BATTLE_SFX, data => {
+            if (data.kind === 'use' && data.moveName) this.battleSfx.playMove(data.moveName);
+            else if (data.kind === 'hit') this.battleSfx.playHit(data.effectiveness);
+            else if (data.kind === 'miss') this.battleSfx.playMiss();
+            else if (data.kind === 'critical') this.battleSfx.playCritical();
+        });
         this.onBus(AppEvents.PLAY_PARTICLE, data => {
             const cam = this.cameras.main;
             void playParticleEvent(this, this.particleLoader, data, { x: cam.midPoint.x, y: cam.midPoint.y });
@@ -220,6 +260,7 @@ export class ColosseumScene extends BaseScene {
 
     protected override onUpdate(time: number, delta: number): void {
         this.presenter?.update(time, delta);
+        this.refitOnViewChange();
         if (this.boutRunning && this.hud.stage() === 'watching') this.trackAction(time, delta);
     }
 
@@ -236,6 +277,7 @@ export class ColosseumScene extends BaseScene {
         this.layout = null;
         this.stagedMatchupId = null;
         this.boutRunning = false;
+        this.hopWait = null;
         this.unbindHud?.();
         this.unbindHud = null;
     }
@@ -304,7 +346,7 @@ export class ColosseumScene extends BaseScene {
         east?.setTint(redWest ? SIDE_COLOURS.blue.ring : SIDE_COLOURS.red.ring);
     }
 
-    private startLinesFor(plan: ColosseumBoutPlan): void {
+    private startLinesFor(plan: BoutStaging): void {
         const red = plan.opening.find(e => plan.sides.get(e.id) === 'red');
         if (red) this.setStartLines(red.direction === 'right');
     }
@@ -551,24 +593,49 @@ export class ColosseumScene extends BaseScene {
         cam.pan(fit.centerX, fit.centerY, 500, 'Sine.easeInOut', true);
     }
 
+    /**
+     * The screen the camera may use, in design px: under the top bar, above
+     * the scoreboard while a bout plays (and above the hop-in's order panel
+     * while the bout waits on it), and left of the right-hand panel whenever
+     * one is up (the phase panel between bouts, the kit or the log).
+     */
+    private view(stage: 'ready' | 'watching'): { x: number; y: number; w: number; h: number } {
+        const watching = stage === 'watching';
+        const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
+        const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
+        return { x: 0, y: HUD_TOP_PX, w: 1920 - side, h: 1080 - HUD_TOP_PX - bottom };
+    }
+
     private watchView(): { x: number; y: number; w: number; h: number } {
-        return { x: 0, y: HUD_TOP_PX, w: 1920, h: 1080 - HUD_TOP_PX - HUD_SCOREBOARD_PX };
+        return this.view('watching');
+    }
+
+    /** The camera's room changed (a panel opened or closed): re-fit. */
+    private viewKey = '';
+    private refitOnViewChange(): void {
+        const key = `${this.hud.stage()}:${this.hud.panel()}:${this.hud.hop() ? 1 : 0}`;
+        if (key === this.viewKey) return;
+        const first = this.viewKey === '';
+        this.viewKey = key;
+        if (!first && this.layout && !this.boutRunning) this.frameCamera(true);
+        // While a bout runs the action camera re-fits on its own next frame.
+        if (this.boutRunning) this.actionZoomAt = 0;
     }
 
     private cameraFit(stage: 'ready' | 'watching'): { zoom: number; centerX: number; centerY: number } {
         const layout = this.layout!;
         const watching = stage === 'watching';
-        // Watching: the pit and its apron (the hosts' row included, so the top
-        // bar never sits over Marowak). Between bouts one tier more, so the
-        // packed stands show around the line-up.
-        const margin = watching ? APRON + 1 : APRON + 2;
+        // The pit and its apron, the hosts' row included (owner 2026-10-26:
+        // "zoom in more"; the stands show at the edges, the fighters are the
+        // subject). Between bouts a tile more, for the line-up at the gates.
+        const margin = watching ? APRON : APRON + 1;
         const world = {
             x: (layout.pit.x - margin) * TILE,
             y: (layout.pit.y - margin) * TILE,
             w: (layout.pit.w + margin * 2) * TILE,
             h: (layout.pit.h + margin * 2) * TILE,
         };
-        const view = watching ? this.watchView() : { x: 0, y: HUD_TOP_PX, w: 1920, h: 1080 - HUD_TOP_PX - HUD_PANEL_PX };
+        const view = this.view(stage);
         return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps);
     }
 
@@ -705,7 +772,14 @@ export class ColosseumScene extends BaseScene {
         return ok;
     }
 
-    /** Play the open bet's sealed bout, then settle it (once). */
+    /**
+     * Play the open bet's sealed bout, then settle it (once). A bout whose
+     * hop-in bell rings plays LIVE (`openLiveBout`): each turn is simulated
+     * as it comes, so it can wait on the player's order first; any other
+     * bout plays its sealed plan. Both are the same `ColosseumSim` run from
+     * the same seed with the same saved orders, so the settle (which re-runs
+     * the plan) agrees with what was shown.
+     */
     private async playSealedBout(): Promise<void> {
         const plan = this.runService.openBoutPlan();
         const bet = this.runService.receipt()?.bet;
@@ -714,7 +788,12 @@ export class ColosseumScene extends BaseScene {
             if (bet) await this.runService.settle(bet.seed);
             return;
         }
-        await this.playPlan(plan, false);
+        const bell = this.runService.hopInBellTurn();
+        const live = bell !== null ? this.runService.openLiveBout() : null;
+        if (live && bell !== null) {
+            await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, bet.seed, bell), false);
+        }
+        else await this.playBout(plan, planSource(plan), false);
         const settled = await this.runService.settle(bet.seed);
         if (settled) {
             const last = this.runService.receipt()?.last ?? null;
@@ -723,50 +802,180 @@ export class ColosseumScene extends BaseScene {
         } else {
             this.hud.setStage('ready');
         }
+        this.presenter?.setPilot(null);
         this.frameCamera(true);
     }
 
-    private async playPlan(plan: ColosseumBoutPlan, exhibition: boolean): Promise<PresenterFrameStats | null> {
+    /**
+     * A live bout's turns. Before the bell's turn it asks which fighter to
+     * take (once: the answer is saved); from then on, before each turn the
+     * pilot acts, it asks for the order and saves it, and only then steps.
+     * A reload finds both saved and replays them without asking again.
+     */
+    private liveSource(live: LiveBout, seed: number, bell: number): TurnSource {
+        return async () => {
+            if (live.sim.result) return null;
+            const turn = live.nextTurn();
+            if (turn >= bell && !this.runService.receipt()?.bet?.hop) {
+                const id = await this.askClaim(live, turn);
+                if (!this.boutRunning) return null;
+                await this.runService.answerHopIn(seed, id);
+                const pilot = this.runService.receipt()?.bet?.hop?.id ?? null;
+                this.presenter?.setPilot(pilot);
+                this.hud.appendLog([
+                    pilot
+                        ? this.logWriter!.line(turn, 'hopClaim', { who: this.logRoster.get(pilot)?.label ?? pilot }, live.sides.get(pilot))
+                        : this.logWriter!.line(turn, 'hopDecline'),
+                ]);
+            }
+            const hop = this.runService.receipt()?.bet?.hop;
+            if (hop?.id) {
+                this.presenter?.setPilot(live.sim.entities.find(e => e.id === hop.id && e.stats.hp > 0) ? hop.id : null);
+                const saved = hop.orders.some(o => o.turn === turn);
+                if (turn >= hop.at && !saved && live.sim.actsNextTurn(hop.id)) {
+                    const action = await this.askOrder(live, hop.id, turn);
+                    if (!this.boutRunning) return null;
+                    const order = orderFor(turn, action);
+                    await this.runService.saveHopOrder(seed, order);
+                    if (order.auto) this.hud.appendLog([this.logWriter!.line(turn, 'hopAuto')]);
+                }
+            }
+            return live.step();
+        };
+    }
+
+    private fighterView(live: LiveBout, id: string): HopFighterView {
+        const e = live.sim.entities.find(f => f.id === id)!;
+        return { id, species: e.speciesName, label: this.logRoster.get(id)?.label ?? e.speciesName, hp: e.stats.hp, maxHp: e.stats.maxHp };
+    }
+
+    /** The bell: pause, list the backed side's standing fighters, wait for the pick. */
+    private askClaim(live: LiveBout, turn: number): Promise<string | null> {
+        const backed = this.runService.receipt()?.bet?.side;
+        const r = this.runService.receipt();
+        const fighters = live.sim.entities
+            .filter(e => e.stats.hp > 0 && live.sides.get(e.id) === backed)
+            .map(e => this.fighterView(live, e.id));
+        if (!r || fighters.length === 0) return Promise.resolve(null);
+        return new Promise(resolve => {
+            this.hopWait = { resolve: v => resolve(typeof v === 'string' && fighters.some(f => f.id === v) ? v : null), choices: [] };
+            this.hud.setHop({ phase: 'claim', turn, left: hopInsLeft(r), fighters });
+        });
+    }
+
+    /** The pilot's turn: pause, offer its four moves and their targets, wait. */
+    private askOrder(live: LiveBout, id: string, turn: number): Promise<EntityAction | null> {
+        const entity = live.sim.entities.find(e => e.id === id)!;
+        const side = live.sides.get(id);
+        const foes = live.sim.entities.filter(e => e.stats.hp > 0 && live.sides.get(e.id) !== side);
+        const choices = hopMoveChoices(entity, foes, live.sim.context);
+        const moves = choices.map(c => ({
+            move: c.move,
+            usable: c.usable,
+            ...(c.pp !== undefined ? { pp: c.pp } : {}),
+            self: c.self,
+            targets: c.targets.map(t => ({ ...this.fighterView(live, t.id), reach: t.reach, distance: t.distance })),
+        }));
+        return new Promise(resolve => {
+            this.hopWait = {
+                choices,
+                resolve: v => {
+                    if (v === 'wait') resolve({ type: 'wait' });
+                    else if (v && typeof v === 'object') {
+                        const c = choices[v.move];
+                        if (!c || !c.usable) return resolve(null);
+                        if (c.self || v.target === null) {
+                            resolve({ type: 'attack', moveName: c.move, direction: entity.direction });
+                            return;
+                        }
+                        resolve(c.targets[v.target]?.action ?? null);
+                    } else resolve(null);
+                },
+            };
+            this.hud.setHop({ phase: 'order', turn, pilot: this.fighterView(live, id), moves });
+        });
+    }
+
+    /** The HUD answered the hop-in prompt the bout is waiting on. */
+    private answerHop(choice: HopOrderChoice | string | null): void {
+        const wait = this.hopWait;
+        if (!wait) return;
+        this.hopWait = null;
+        this.hud.setHop(null);
+        this.presenter?.setMarks([], null);
+        wait.resolve(choice);
+    }
+
+    private logWriter: LogWriter | null = null;
+    private logRoster: ReadonlyMap<string, LogFighter> = new Map();
+
+    private async playBout(staging: BoutStaging & Pick<ColosseumBoutPlan, 'matchup'>, source: TurnSource, exhibition: boolean): Promise<PresenterFrameStats | null> {
         const presenter = this.presenter;
         if (!presenter) return null;
         this.boutRunning = true;
         try {
-            const bodies = plan.opening.length;
-            this.ensurePit(plan.matchup.pit);
+            const bodies = staging.opening.length;
+            this.ensurePit(staging.matchup.pit);
             this.hud.setStage('watching');
+            this.hud.startBout();
+            this.logRoster = logRoster(staging.opening, staging.sides);
+            this.logWriter = new LogWriter(this.logRoster);
             this.frameCamera(true);
-            this.startLinesFor(plan);
-            await this.presenter!.stage(plan);
+            this.startLinesFor(staging);
+            await this.presenter!.stage(staging);
             this.presenter!.resetFrameStats();
+            this.presenter!.setPilot(this.runService.receipt()?.bet?.hop?.id ?? null);
             const turnLimit = colosseumTurnLimit(bodies);
-            const title = this.boutTitle(plan.matchup);
-            const publish = (turn: number) =>
-                this.hud.setWatch({
+            const title = this.boutTitle(staging.matchup);
+            const kitSides = exhibition ? [] : (['red', 'blue'] as const).filter(side => side === staging.backed && (this.runService.receipt()?.run.kit.length ?? 0) > 0);
+            this.hud.appendLog(kitSides.map(side => this.logWriter!.line(0, 'kit', { n: this.runService.receipt()?.run.kit.length ?? 0, side }, side)));
+            const publish = (turn: number) => {
+                const summary = this.presenter!.sideSummary();
+                const watch: ColosseumWatch = {
                     title,
                     turn,
                     turnLimit,
-                    backed: plan.backed ?? null,
-                    ...this.presenter!.sideSummary(),
+                    backed: staging.backed ?? null,
+                    ...summary,
                     speed: this.speed,
                     exhibition,
-                });
-            publish(0);
+                };
+                this.hud.setWatch(watch);
+                return summary;
+            };
+            const first = publish(0);
+            this.hud.pushSample({ turn: 0, red: first.red, blue: first.blue });
             this.cheer(0.6);
-            let lastStanding = { red: bodies, blue: bodies };
-            const result = await this.presenter!.play(plan, turn => {
-                publish(turn);
-                const s = this.presenter!.sideSummary();
-                // A KO: that side's fans gasp, the other stand cheers.
-                if (s.red.standing < lastStanding.red) this.cheer(0.35, 'south');
-                if (s.blue.standing < lastStanding.blue) this.cheer(0.35, 'north');
-                lastStanding = { red: s.red.standing, blue: s.blue.standing };
+            let lastStanding = { red: first.red.standing, blue: first.blue.standing };
+            let lastTurn = 0;
+            const result = await this.presenter!.play(source, {
+                onTurn: turn => {
+                    // The sim's last step ends the bout before it writes the
+                    // turn's marker, so that batch carries no number: it is
+                    // the turn after the one before.
+                    lastTurn = turn > 0 ? turn : lastTurn + 1;
+                    publish(lastTurn);
+                },
+                onTurnPlayed: (events: readonly ColosseumEvent[]) => {
+                    const s = publish(lastTurn);
+                    this.hud.pushSample({ turn: lastTurn, red: s.red, blue: s.blue });
+                    this.hud.appendLog(this.logWriter!.turn(events, lastTurn));
+                    // A KO: that side's fans gasp, the other stand cheers.
+                    if (s.red.standing < lastStanding.red) this.cheer(0.35, 'south');
+                    if (s.blue.standing < lastStanding.blue) this.cheer(0.35, 'north');
+                    lastStanding = { red: s.red.standing, blue: s.blue.standing };
+                },
             });
-            publish(result.turns);
+            if (result) {
+                publish(lastTurn);
+                this.presenter!.celebrate(result.winner);
+            }
             this.cheer(0.9);
             this.lastFrameStats = this.presenter!.frameStats();
             return this.lastFrameStats;
         } finally {
             this.boutRunning = false;
+            if (this.hopWait) this.answerHop(null);
         }
     }
 
@@ -799,7 +1008,7 @@ export class ColosseumScene extends BaseScene {
         const row = this.runService.previewRow(bout, seed);
         if (!row) return null;
         const plan = planBout(row.matchup, seed, {});
-        const stats = await this.playPlan(plan, true);
+        const stats = await this.playBout(plan, planSource(plan), true);
         this.stagedMatchupId = null;
         this.hud.setWatch(null);
         this.hud.setStage('ready');

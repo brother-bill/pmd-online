@@ -169,6 +169,8 @@ export class ColosseumSim {
     private strikeCount = 0;
     private log: ColosseumEvent[] = [];
     private outcome: ColosseumResult | null = null;
+    /** Hop-in orders for the next `step()` only (doc 64 §3.6), by fighter id. */
+    private readonly orders = new Map<string, EntityAction>();
     /** The gate Red walks out of, in spawnTiles' terms ('red' = west). */
     readonly redGate: ColosseumSide;
 
@@ -227,8 +229,31 @@ export class ColosseumSim {
     step(): ColosseumEvent[] {
         if (this.outcome) return [];
         this.log = [];
-        withGameplayRng(this.stream, () => this.playTurn());
+        try {
+            withGameplayRng(this.stream, () => this.playTurn());
+        } finally {
+            this.orders.clear();
+        }
         return this.log;
+    }
+
+    /**
+     * Hop-in (doc 64 §3.6): what fighter `id` does on the NEXT turn, in place
+     * of the AI's choice. Consumed by that `step()`. The order is a player's
+     * input saved with the bet, so a replay that gives the same orders on
+     * the same turns plays the same bout. An order the board does not allow
+     * when the fighter's turn comes (a tile a faster fighter claimed first,
+     * a move out of PP) leaves that turn to the AI, the same way every time.
+     */
+    order(id: string, action: EntityAction): void {
+        if (this.byId.has(id)) this.orders.set(id, action);
+    }
+
+    /** Will fighter `id` decide anything next turn (standing, and not on a half-speed rest)? */
+    actsNextTurn(id: string): boolean {
+        const fighter = this.byId.get(id);
+        if (!fighter || !this.alive(fighter) || this.outcome) return false;
+        return (fighter.entity.stats.travelSpeed ?? 1) >= 1 || (this.turnNumber + 1) % 2 === 0;
     }
 
     /** Play to the end and return the result. */
@@ -295,10 +320,21 @@ export class ColosseumSim {
             const own = `${entity.position.x},${entity.position.y}`;
             claimed.delete(own);
             let action: EntityAction;
+            const ordered = this.orders.get(entity.id);
             if (!this.status.canAct(entity, NO_MESSAGE)) {
                 action = { type: 'wait' };
             } else {
-                action = this.redirectIfConfused(entity, EnemyAI.decide(entity, this.context, movementOnly));
+                // A hop-in order is the fighter's one action of the turn: it
+                // takes no extra speed steps, and an order the board no
+                // longer allows goes to the AI.
+                const chosen = ordered
+                    ? movementOnly
+                        ? { type: 'wait' as const }
+                        : this.orderAllowed(entity, ordered)
+                          ? { ...ordered }
+                          : EnemyAI.decide(entity, this.context, movementOnly)
+                    : EnemyAI.decide(entity, this.context, movementOnly);
+                action = this.redirectIfConfused(entity, chosen);
                 const release = this.chargedRelease(entity);
                 if (release) action = release;
                 action = this.applyEncore(entity, action);
@@ -313,6 +349,23 @@ export class ColosseumSim {
         }
         this.claimed = null;
         return out;
+    }
+
+    private orderAllowed(entity: DungeonEntity, order: EntityAction): boolean {
+        switch (order.type) {
+            case 'wait':
+                return true;
+            case 'move': {
+                const to = order.targetPosition;
+                if (!to || !order.direction) return false;
+                const near = Math.max(Math.abs(to.x - entity.position.x), Math.abs(to.y - entity.position.y)) === 1;
+                return near && this.canMoveTo(to);
+            }
+            case 'attack':
+                return !!order.moveName && !!order.direction && entity.moves.includes(order.moveName) && this.canUseMove(entity.id, order.moveName);
+            default:
+                return false;
+        }
     }
 
     private applyMoves(moves: { fighter: Fighter; action: EntityAction }[]): void {

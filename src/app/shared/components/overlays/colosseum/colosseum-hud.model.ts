@@ -6,11 +6,14 @@ import type {
     KitAffixKind,
     KitPiece,
 } from '../../../lib/colosseum/colosseum-types';
+import { BALANCE } from '../../../config/balance.config';
 import { kitTotals, type KitTotals } from '../../../lib/colosseum/colosseum-kit';
+import { getPMDSpecies } from '../../../lib/pokemon-data/pmd-species-adapter';
 
 /**
  * What the Colosseum overlay shows, derived (doc 64 §1.2): the scouting
- * groups, the kit's lines. Pure, so the copy the player bets on is tested.
+ * groups, the kit's lines, the stake control's positions and the strength
+ * readout. Pure, so the copy the player bets on is tested.
  */
 
 export interface ScoutGroup {
@@ -54,29 +57,93 @@ export const AFFIX_ORDER: readonly KitAffixKind[] = [
     'typePct',
 ];
 
-/** One kit line: an i18n key under `story.colosseum.affix.*` and its params. */
+/**
+ * One kit line: the i18n keys `story.colosseum.affix.<key>` (what it adds)
+ * and `story.colosseum.affixDetail.<key>` (when, and on whom), with their
+ * params. Every number is read from the piece and from `BALANCE.colosseum`
+ * (`swarmFrom`, `titanShare`), never written into the copy, so a retune the
+ * same day changes the words with it (owner 2026-10-26: ".15% per ally past
+ * three? .15% of what?").
+ */
 export interface KitLine {
     key: KitAffixKind;
     value: string;
     type?: string;
+    /** `swarmPct`: the head count past which each fighter counts. */
+    from?: number;
 }
 
-/** "+0.36" — two decimals at most, never a float tail. */
+/**
+ * The params every affix string takes, all read from the line and from
+ * `BALANCE.colosseum`: `from` (swarm's head count) and `ratio` (titan's "at
+ * least N× as many", the inverse of `titanShare`).
+ */
+export function kitLineParams(line: KitLine): Record<string, string | number> {
+    return {
+        value: line.value,
+        type: line.type ?? '',
+        from: line.from ?? BALANCE.colosseum.swarmFrom,
+        ratio: pct(1 / BALANCE.colosseum.titanShare),
+    };
+}
+
+/** A string-only `instant` for the overlay's templates. */
+export function colosseumT(trans: { instant(key: string, params?: object): unknown }) {
+    return (key: string, params?: Record<string, string | number>): string => {
+        const value = trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    };
+}
+
+/** "0.36" — two decimals at most, never a float tail. */
 export function pct(value: number): string {
     const rounded = Math.round(value * 100) / 100;
     return `${rounded}`;
 }
 
+function lineFor(kind: KitAffixKind, value: number, type?: string): KitLine {
+    const line: KitLine = { key: kind, value: pct(value) };
+    if (type) line.type = type;
+    if (kind === 'swarmPct') line.from = BALANCE.colosseum.swarmFrom;
+    return line;
+}
+
 export function affixLines(affixes: readonly KitAffix[]): KitLine[] {
     return [...affixes]
         .sort((a, b) => AFFIX_ORDER.indexOf(a.kind) - AFFIX_ORDER.indexOf(b.kind))
-        .map(a => ({ key: a.kind, value: pct(a.value), ...(a.type ? { type: a.type } : {}) }));
+        .map(a => lineFor(a.kind, a.value, a.type));
+}
+
+/**
+ * The kit as it is held, before any bout: every affix kind summed over the
+ * pieces (one line per kind, and per type for a type affix). Swarm and titan
+ * stay conditional here because they depend on the side the kit goes on;
+ * `kitTotalLines` resolves them once that is known.
+ */
+export function kitSumLines(pieces: readonly KitPiece[]): KitLine[] {
+    const sums = new Map<string, { kind: KitAffixKind; value: number; type?: string }>();
+    for (const piece of pieces) {
+        for (const affix of piece.affixes) {
+            const key = affix.kind === 'typePct' ? `typePct:${affix.type ?? ''}` : affix.kind;
+            const sum = sums.get(key) ?? { kind: affix.kind, value: 0, type: affix.type };
+            sum.value += affix.value;
+            sums.set(key, sum);
+        }
+    }
+    return [...sums.values()]
+        .sort(
+            (a, b) =>
+                AFFIX_ORDER.indexOf(a.kind) - AFFIX_ORDER.indexOf(b.kind) ||
+                (a.type ?? '').localeCompare(b.type ?? ''),
+        )
+        .map(s => lineFor(s.kind, s.value, s.type));
 }
 
 /**
  * What a kit adds up to on the side it backs (§1.2 step 3: type and
  * head-count affixes depend on the side, so the totals are the real ones,
- * after the caps).
+ * after the caps). Swarm and titan resolve into plain Attack / Sp. Atk and
+ * max HP here, exactly as `kitTotals` hands them to the fighters.
  */
 export function kitTotalLines(kit: readonly KitPiece[], matchup: ColosseumMatchup, side: ColosseumSide): KitLine[] {
     if (kit.length === 0) return [];
@@ -85,13 +152,80 @@ export function kitTotalLines(kit: readonly KitPiece[], matchup: ColosseumMatchu
     const totals: KitTotals = kitTotals(kit, own, other);
     const lines: KitLine[] = [];
     for (const key of ['atkPct', 'spAtkPct', 'defPct', 'spDefPct', 'hpPct', 'regenPct'] as const) {
-        if (totals[key] > 0) lines.push({ key, value: pct(totals[key]) });
+        if (totals[key] > 0) lines.push(lineFor(key, totals[key]));
     }
     for (const [type, value] of Object.entries(totals.typePct)) {
         // A type no fighter on this side carries adds nothing, so it is not listed.
-        if (value > 0) lines.push({ key: 'typePct', value: pct(value), type });
+        if (value > 0 && sideHasType(matchup[side], type)) lines.push(lineFor('typePct', value, type));
     }
     return lines;
+}
+
+/**
+ * Does a kit reach a per-side cap (`kitStatCapPct`, `kitRegenCapPct`)? Read
+ * off either the held sums (`kitSumLines`: past the cap) or a side's
+ * resolved totals (`kitTotalLines`: at it), so the panel can say the extra
+ * is wasted.
+ */
+export function kitHitsCap(lines: readonly KitLine[]): boolean {
+    const C = BALANCE.colosseum;
+    return lines.some(line => {
+        const value = Number(line.value);
+        if (line.key === 'regenPct') return value >= C.kitRegenCapPct;
+        return line.key !== 'swarmPct' && line.key !== 'titanPct' && value >= C.kitStatCapPct;
+    });
+}
+
+// ─── Who a piece reaches ───────────────────────────────────────────────────
+
+/** The types a species carries (the kit's type affix reads the same). */
+export function speciesTypes(species: string): readonly string[] {
+    return getPMDSpecies(species)?.types ?? ['Normal'];
+}
+
+function sideHasType(fighters: readonly ColosseumFighterSpec[], type: string): boolean {
+    return fighters.some(f => speciesTypes(f.species).includes(type));
+}
+
+/**
+ * Which fighters on `side` one affix lands on in this matchup, and whether
+ * it applies at all (titan's head-count condition, a type nobody carries).
+ * The kit panel's "applies to" column (owner 2026-10-26: "how do I even
+ * view my list of spoils/upgrades that are being applied?").
+ */
+export interface AffixReach {
+    applies: boolean;
+    /** Species groups it reaches (empty when it does not apply). */
+    groups: { species: string; count: number }[];
+    /** Fighters reached in total. */
+    count: number;
+    /** `swarmPct`: what it resolves to on this side, per fighter. */
+    resolved?: string;
+}
+
+export function affixReach(affix: KitAffix, matchup: ColosseumMatchup, side: ColosseumSide): AffixReach {
+    const C = BALANCE.colosseum;
+    const fighters = matchup[side];
+    const other = matchup[side === 'red' ? 'blue' : 'red'];
+    const groups = scoutSide(fighters).map(g => ({ species: g.species, count: g.count }));
+    const everyone = (): AffixReach => ({ applies: true, groups, count: fighters.length });
+    const nobody = (): AffixReach => ({ applies: false, groups: [], count: 0 });
+    switch (affix.kind) {
+        case 'typePct': {
+            const typed = groups.filter(g => affix.type && speciesTypes(g.species).includes(affix.type));
+            const count = typed.reduce((n, g) => n + g.count, 0);
+            return count > 0 ? { applies: true, groups: typed, count } : nobody();
+        }
+        case 'titanPct':
+            return fighters.length <= other.length * C.titanShare ? everyone() : nobody();
+        case 'swarmPct': {
+            const past = Math.max(0, fighters.length - C.swarmFrom);
+            if (past === 0) return nobody();
+            return { ...everyone(), resolved: pct(Math.min(C.kitStatCapPct, past * affix.value)) };
+        }
+        default:
+            return everyone();
+    }
 }
 
 /** The species in a matchup, both sides (the title card's names). */
@@ -105,4 +239,111 @@ export function quickBuyIns(carried: number, min: number, max: number, step: num
     if (top < min) return [];
     const picks = [min, 1000, 2500, 5000, top].filter(v => v >= min && v <= top);
     return [...new Set(picks)].sort((a, b) => a - b);
+}
+
+// ─── The stake control ─────────────────────────────────────────────────────
+
+/**
+ * The stakes the control offers, lowest first: the ante, then every stake
+ * on the casino's grain (`BALANCE.casino.betStep`) above it, up to the
+ * highest one at or under the table limit.
+ *
+ * Doc 64 §1.2 bets "with the casino's stake control", and the casino's top
+ * is the cap snapped DOWN to the grain (`betCap`, doc 34 §Limits), so this
+ * does the same: with a table limit of 501 P the top is 500 P, and the
+ * slider, the readout and Max all stop there. The ante is the one stake off
+ * the grain (it is a share of the buy-in, 66 P on a 1,100 buy-in), because
+ * it is the floor the rules require. A slider position is an index into
+ * this list, so no stake it can reach is one the buttons cannot, and the
+ * other way round (owner 2026-10-26: the slider stopped at 500 while Max set
+ * 501). The Finale's single stake (the purse, up to 10,000) is a list of one.
+ */
+export function stakeLadder(min: number, max: number, step: number): number[] {
+    if (!(max > min) || !(step > 0)) return [Math.max(0, Math.floor(min))];
+    const top = Math.max(min, max - (max % step));
+    const out = [min];
+    for (let v = (Math.floor(min / step) + 1) * step; v <= top; v += step) out.push(v);
+    return out;
+}
+
+/** The ladder position nearest `stake` (ties go to the lower stake). */
+export function stakeIndex(ladder: readonly number[], stake: number): number {
+    if (ladder.length === 0) return 0;
+    let best = 0;
+    for (let i = 1; i < ladder.length; i++) {
+        if (Math.abs(ladder[i]! - stake) < Math.abs(ladder[best]! - stake)) best = i;
+    }
+    return best;
+}
+
+/** Any requested stake, made one the control offers. */
+export function snapStake(ladder: readonly number[], stake: number): number {
+    return ladder[stakeIndex(ladder, stake)] ?? 0;
+}
+
+// ─── The strength readout (owner 2026-10-26: "hard to tell who's winning") ─
+
+export interface SideStrength {
+    standing: number;
+    total: number;
+    hp: number;
+    maxHp: number;
+}
+
+/**
+ * One turn's snapshot of both sides, which the momentum reads. Kept per
+ * turn by the scene, newest last.
+ */
+export interface StrengthSample {
+    turn: number;
+    red: SideStrength;
+    blue: SideStrength;
+}
+
+export interface Momentum {
+    /** HP each side LOST over the window (0 when nothing landed). */
+    redLost: number;
+    blueLost: number;
+    /** Knock-outs each side TOOK over the window. */
+    redKos: number;
+    blueKos: number;
+    /** The side the window favours, or null when it is even. */
+    leader: ColosseumSide | null;
+    /** Turns the window spans. */
+    turns: number;
+}
+
+/**
+ * Who is winning the last few turns: the side that lost the smaller share
+ * of its own max HP. Shares, not raw HP, so a horde of 30 small bodies and
+ * three giants compare fairly. Even within 1% of max HP is a draw.
+ */
+export function momentum(samples: readonly StrengthSample[], window = 3): Momentum | null {
+    if (samples.length < 2) return null;
+    const last = samples[samples.length - 1]!;
+    const first = samples[Math.max(0, samples.length - 1 - window)]!;
+    const redLost = Math.max(0, first.red.hp - last.red.hp);
+    const blueLost = Math.max(0, first.blue.hp - last.blue.hp);
+    const redShare = redLost / Math.max(1, last.red.maxHp);
+    const blueShare = blueLost / Math.max(1, last.blue.maxHp);
+    const gap = redShare - blueShare;
+    return {
+        redLost,
+        blueLost,
+        redKos: Math.max(0, first.red.standing - last.red.standing),
+        blueKos: Math.max(0, first.blue.standing - last.blue.standing),
+        leader: Math.abs(gap) < 0.01 ? null : gap < 0 ? 'red' : 'blue',
+        turns: last.turn - first.turn,
+    };
+}
+
+/**
+ * The tug-of-war: Red's share of the two sides' HP percentages, 0..1. Each
+ * side's HP is taken as a share of its own max first, so the bar is even
+ * at the bell whatever the head counts.
+ */
+export function tugShare(red: SideStrength, blue: SideStrength): number {
+    const r = red.maxHp > 0 ? red.hp / red.maxHp : 0;
+    const b = blue.maxHp > 0 ? blue.hp / blue.maxHp : 0;
+    return r + b > 0 ? r / (r + b) : 0.5;
 }

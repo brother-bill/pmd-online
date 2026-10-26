@@ -104,6 +104,10 @@ export const INPUT_ACTIONS = {
     FISHING_STRIKE: 'fishing.strike',
     /** Fishing: leave the lake view, from any phase. */
     FISHING_LEAVE: 'fishing.leave',
+    /** Colosseum: open or close the kit panel (doc 64 §4). */
+    COLOSSEUM_KIT: 'colosseum.kit',
+    /** Colosseum: open or close the battle log. */
+    COLOSSEUM_LOG: 'colosseum.log',
     /**
      * Anywhere: open "Send a report" (`IssueReportShortcutComponent`, mounted
      * once in the game shell). Live beside every surface, so it is checked
@@ -218,6 +222,11 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.DIALOG_DETAIL_ACTIONS]: { keys: ['r'], buttons: [LibGamepadButton.X] },
     [INPUT_ACTIONS.FISHING_STRIKE]: { keys: [' ', 'e'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.FISHING_LEAVE]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
+    // The Colosseum's two panels: the face buttons A and B leave free (A
+    // presses, B backs out), the same pairing the dialogs' detail actions
+    // use. K and L are bound by nothing else live there.
+    [INPUT_ACTIONS.COLOSSEUM_KIT]: { keys: ['k'], buttons: [LibGamepadButton.Y] },
+    [INPUT_ACTIONS.COLOSSEUM_LOG]: { keys: ['l'], buttons: [LibGamepadButton.X] },
     // F8 is bound by nothing else in the game or by the browser, and it is
     // not a key anyone types. SELECT is shared on purpose: chat's toggle,
     // home-editor undo and the rhythm game's exit keep it while they are
@@ -303,6 +312,9 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.FISHING_LEAVE,
 ];
 
+/** The Colosseum overlay's panels. */
+export const COLOSSEUM_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_KIT, INPUT_ACTIONS.COLOSSEUM_LOG];
+
 /**
  * Actions live on EVERY surface at once. Each is listed in its own Controls
  * section, and a remap is checked against every group, both ways: neither
@@ -321,7 +333,7 @@ export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
  */
 export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
 
-export type InputActionGroupId = 'walking' | 'homeEditor' | 'home3d' | 'plot' | 'dialogs' | 'fishing' | 'global';
+export type InputActionGroupId = 'walking' | 'homeEditor' | 'home3d' | 'plot' | 'dialogs' | 'fishing' | 'colosseum' | 'global';
 
 /** One surface's actions — the ones that are live at the same time. */
 export interface InputActionGroup {
@@ -360,6 +372,7 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
         actions: [...HOME_3D_CAMERA_ACTIONS, ...HOME_EDITOR_ACTIONS, ...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS],
     },
     { id: 'fishing', actions: FISHING_ACTIONS },
+    { id: 'colosseum', actions: COLOSSEUM_ACTIONS },
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 

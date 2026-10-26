@@ -344,8 +344,8 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden, [data-pmd-focus-target], [
         [role='textbox'],
         [role='treeitem']
     ):focus:not(canvas, cdk-dialog-container, .cdk-visually-hidden, [data-pmd-focus-target], [aria-activedescendant]) {
-    outline: 2px solid var(--pmd-gold) !important;
-    outline-offset: -3px !important;
+    outline: var(--pmd-ring-width) solid var(--pmd-gold) !important;
+    outline-offset: var(--pmd-ring-offset) !important;
 
     // Windows High Contrast: the system's own focus colour.
     @media (forced-colors: active) {
@@ -395,6 +395,35 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden, [data-pmd-focus-target], [
 // to 6px on all four sides.
 :root {
     --pmd-ring-clearance: 6px;
+    // The ring's thickness and inset. The values here are the app's; an
+    // overlay that needs a stronger cursor opts in with `.pmd-focus-strong`
+    // below rather than re-drawing the ring (`pmd/no-component-interaction-styles`).
+    // The offset stays deeper than the width (dialog-focus-indicator.spec.ts).
+    --pmd-ring-width: 2px;
+    --pmd-ring-offset: -3px;
+}
+
+// The strong cursor, for a HUD laid over a busy, moving game view (the
+// Colosseum, owner 2026-10-26: "focus has to be unmistakable"). Put the
+// class on the overlay's root once. It thickens the same gold ring and
+// frames it in a dark line on both flanks, so it reads on any fill AND reads
+// apart from the selected state (a gold border and wash, no dark frame) on a
+// card that is both. The clearance grows with it, so text stays off the band.
+.pmd-focus-strong {
+    // Lengths in a design-space overlay are scaled by --ui-scale, which a
+    // phone takes well under 1; dividing by it keeps the ring at least 2.5
+    // and its frame 1.5 SCREEN px there (the home editor's targets do the
+    // same), and 3px / 2px design px on a desktop.
+    --pmd-ring-width: max(3px, calc(2.5px / var(--ui-scale, 1)));
+    --pmd-ring-frame: max(2px, calc(1.5px / var(--ui-scale, 1)));
+    --pmd-ring-offset: calc(-1 * (var(--pmd-ring-width) + var(--pmd-ring-frame)));
+    --pmd-ring-clearance: calc(var(--pmd-ring-width) + 2 * var(--pmd-ring-frame) + 1px);
+}
+
+.pmd-focus-strong .pmd-button:focus:not(:disabled) {
+    // Painted under the outline: dark from the border to one frame inside
+    // the ring's inner edge, the ring on top, so a dark line shows either side.
+    box-shadow: inset 0 0 0 calc(var(--pmd-ring-frame) - var(--pmd-ring-offset)) rgba(6, 10, 22, 0.92);
 }
 
 // The scroll region stays content, never a tab stop. Its separate retro

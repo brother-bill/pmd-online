@@ -72,8 +72,24 @@ describe('lib primitives: focused and selected are visibly distinct', () => {
 
     it('the global ring draws a solid, inset, gold outline that components cannot override', () => {
         const body = ringBody();
-        expect(body).toMatch(/outline:\s*2px\s+solid\s+var\(--pmd-gold\)\s*!important/);
-        expect(body).toMatch(/outline-offset:\s*-3px\s*!important/);
+        expect(body).toMatch(/outline:\s*var\(--pmd-ring-width\)\s+solid\s+var\(--pmd-gold\)\s*!important/);
+        expect(body).toMatch(/outline-offset:\s*var\(--pmd-ring-offset\)\s*!important/);
+        const root = /\n:root \{([^}]*--pmd-ring-width[^}]*)\}/.exec(STYLES.replace(/\/\/[^\n]*/g, ''))?.[1] ?? '';
+        expect(decl(root, '--pmd-ring-width')).toBe('2px');
+        expect(decl(root, '--pmd-ring-offset')).toBe('-3px');
+    });
+
+    it('.pmd-focus-strong: a thicker ring, still inset deeper than it is thick, framed dark so it reads apart from selected', () => {
+        const strong = ruleBody('.pmd-focus-strong');
+        // Thicker than the app's 2px, and never thinner on screen than 2.5px
+        // however far a phone scales the design space down.
+        expect(decl(strong, '--pmd-ring-width')).toBe('max(3px, calc(2.5px / var(--ui-scale, 1)))');
+        // Inset by the ring plus its dark frame, so it stays inside the box…
+        expect(decl(strong, '--pmd-ring-offset')).toBe('calc(-1 * (var(--pmd-ring-width) + var(--pmd-ring-frame)))');
+        // …and the text clears the ring and both frames.
+        expect(decl(strong, '--pmd-ring-clearance')).toBe('calc(var(--pmd-ring-width) + 2 * var(--pmd-ring-frame) + 1px)');
+        const framed = ruleBody('.pmd-focus-strong .pmd-button:focus:not(:disabled)');
+        expect(decl(framed, 'box-shadow')).toMatch(/^inset /);
     });
 
     it('appPmdButton: the button, every variant, carries the lib look and a safe type', () => {
