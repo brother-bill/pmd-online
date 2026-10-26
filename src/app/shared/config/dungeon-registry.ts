@@ -230,6 +230,22 @@ export function rescaleFloorBand(
 }
 
 /**
+ * The floor of a dungeon's OWN spawn bands that floor `floor` of a run
+ * `runFloors` deep corresponds to. A raid re-depths its source dungeon to
+ * RAID_FLOORS, but the source's spawn bands stay in its own floor count, so
+ * raid floor 1 reads the source's floor 1 and raid floor 20 its last floor,
+ * rather than running past the last band onto the floorless entries alone
+ * (a 10-floor source's banded species on raid floors 11–20).
+ */
+export function bandFloorFor(floor: number, runFloors: number, sourceFloors: number): number {
+    if (runFloors === sourceFloors) return floor;
+    if (runFloors <= 1) return 1;
+    // First floor to first floor, last to last, evenly between.
+    const at = Math.round(((floor - 1) * (sourceFloors - 1)) / (runFloors - 1)) + 1;
+    return Math.max(1, Math.min(sourceFloors, at));
+}
+
+/**
  * The floor a job's objective sits on in this dungeon. Board and rescue jobs
  * name B1F–B5F (`MissionSchema.targetFloor`), and a dungeon can now be
  * shorter than that (Tiny Woods has three regular floors), so a target past

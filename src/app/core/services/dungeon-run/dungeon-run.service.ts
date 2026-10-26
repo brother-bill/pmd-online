@@ -9,10 +9,12 @@ import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
+    bandFloorFor,
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
     DEFAULT_RAMP_FLOORS,
+    getDungeonById,
 } from '../../../shared/config/dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -855,12 +857,16 @@ export class DungeonRunService {
         const def = this._dungeon();
         if (!def) return [];
         const table = DUNGEON_SPAWN_TABLES[def.id] ?? [];
+        // A raid keeps its source's id (and so its bands) at RAID_FLOORS deep.
+        const source = this.isRaid() ? getDungeonById(def.id) : undefined;
+        const band =
+            floor === undefined || !source ? floor : bandFloorFor(floor, def.floors, source.floors);
         return table
             .filter(
                 entry =>
                     !entry.floors ||
-                    floor === undefined ||
-                    (floor >= entry.floors[0] && floor <= entry.floors[1]),
+                    band === undefined ||
+                    (band >= entry.floors[0] && band <= entry.floors[1]),
             )
             .map(entry => {
                 const sprite = getPMDSpriteInfo(entry.species);

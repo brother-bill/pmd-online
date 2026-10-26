@@ -3,6 +3,7 @@ import {
     DUNGEON_REGISTRY,
     MAX_DUNGEON_FLOORS,
     MIN_DUNGEON_FLOORS,
+    bandFloorFor,
     bossLevel,
     dungeonLevel,
     enemyLevelForFloor,
@@ -168,6 +169,15 @@ describe('dungeon registry', () => {
         it('never leaves a band past the end of the dungeon it was written for', () => {
             expect(rescaleFloorBand([20, 40], 29, 10)).toEqual([7, 10]);
         });
+    });
+
+    it("maps a re-depthed run's floor onto its source's own floors", () => {
+        expect(bandFloorFor(7, 12, 12)).toBe(7); // the dungeon's own run: untouched
+        expect(bandFloorFor(20, 20, 10)).toBe(10); // a 20-floor raid of a 10-floor source
+        expect(bandFloorFor(1, 20, 10)).toBe(1);
+        expect(bandFloorFor(11, 20, 10)).toBe(6);
+        expect(bandFloorFor(1, 20, 26)).toBe(1);
+        expect(bandFloorFor(20, 20, 26)).toBe(26); // a longer source still reaches its end
     });
 
     it('stages a job past the last regular floor ON the last regular floor', () => {

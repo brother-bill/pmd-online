@@ -11,10 +11,33 @@ import {
     raidWeekKey,
 } from './raid-config';
 import { raidForWeekKey, parseRaidWeekKey } from '@singularity/pmd-contracts';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY, bandFloorFor } from './dungeon-registry';
 import { DUNGEON_SPAWN_TABLES } from './dungeon-spawn-tables.generated';
 
 describe('raid schedule', () => {
+    it("walks the source dungeon's whole banded pool across the raid's floors", () => {
+        // A raid is RAID_FLOORS deep whatever its source's own length, and
+        // the source's spawn bands are in the source's floors: every raid
+        // floor reads a real source floor, and the last raid floor reads the
+        // source's last one, so no banded species is out of reach.
+        for (const week of RAID_SCHEDULE) {
+            const source = DUNGEON_REGISTRY.find(d => d.id === week.sourceDungeonId)!;
+            const read = Array.from({ length: RAID_FLOORS }, (_, i) =>
+                bandFloorFor(i + 1, RAID_FLOORS, source.floors),
+            );
+            expect(Math.min(...read), source.id).toBe(1);
+            expect(Math.max(...read), source.id).toBe(source.floors);
+            for (let i = 1; i < read.length; i++) expect(read[i]).toBeGreaterThanOrEqual(read[i - 1]);
+            const banded = (DUNGEON_SPAWN_TABLES[source.id] ?? []).filter(e => e.floors);
+            for (const entry of banded) {
+                expect(
+                    read.some(f => f >= entry.floors![0] && f <= entry.floors![1]),
+                    `${source.id} ${entry.species}`,
+                ).toBe(true);
+            }
+        }
+    });
+
     it('borrows only real dungeons that have spawn tables', () => {
         for (const week of RAID_SCHEDULE) {
             const source = DUNGEON_REGISTRY.find(d => d.id === week.sourceDungeonId);
