@@ -100,15 +100,19 @@
                 @for (section of pointSections; track section.id) {
                     <section class="section" [attr.aria-label]="section.title">
                         <h3 class="section-title">{{ section.title }} ({{ section.rows.length }})</h3>
-                        <ol class="rows">
+                        <ol class="rows points">
                             @for (row of section.rows; track row.id) {
                                 <li class="row point" [class.here]="dev.point() === row.index" [attr.data-point-id]="row.id">
                                     <span class="idx">{{ row.index + 1 }}.</span>
-                                    <span class="row-name">{{ row.chapter }} {{ row.title }}</span>
-                                    @if (row.cutscene) {
-                                        <span class="tag">cutscene</span>
-                                    }
-                                    <span class="note">{{ row.note }}</span>
+                                    <span class="main">
+                                        <span class="headline">
+                                            <span class="row-name">{{ row.chapter }} {{ row.title }}</span>
+                                            @if (row.cutscene) {
+                                                <span class="tag">cutscene</span>
+                                            }
+                                        </span>
+                                        <span class="note desc">{{ row.note }}</span>
+                                    </span>
                                     <span class="row-actions">
                                         <button type="button" class="pmd-button pick" [attr.data-play-point]="row.id" [disabled]="dev.busy()" (click)="play(row.index)">Play</button>
                                         <button type="button" class="pmd-button pick" [attr.data-set-point]="row.id" [disabled]="dev.busy() || working()" (click)="setOnly(row.index)">Set only</button>
@@ -141,11 +145,14 @@
                 }
                 <section class="section" aria-label="Story quests">
                     <h3 class="section-title">Story quests ({{ quests.length }})</h3>
-                    <ul class="rows">
+                    <ul class="rows points">
                         @for (quest of quests; track quest.id) {
-                            <li class="row" [attr.data-quest-id]="quest.id">
-                                <span class="row-name">{{ quest.title }}</span>
-                                <span class="note">{{ quest.mission.type }} in {{ quest.mission.dungeonId }}{{ quest.requires.quest ? ', after ' + quest.requires.quest : '' }}</span>
+                            <li class="row point" [attr.data-quest-id]="quest.id">
+                                <span class="idx" aria-hidden="true"></span>
+                                <span class="main">
+                                    <span class="headline"><span class="row-name">{{ quest.title }}</span></span>
+                                    <span class="note desc">{{ quest.mission.type }} in {{ quest.mission.dungeonId }}{{ quest.requires.quest ? ', after ' + quest.requires.quest : '' }}</span>
+                                </span>
                                 <span class="row-actions">
                                     <button type="button" class="pmd-button pick" [disabled]="dev.busy()" (click)="questAvailable(quest.id)">Make available</button>
                                     <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playDialog(quest.intro)">Intro</button>

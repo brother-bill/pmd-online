@@ -632,6 +632,13 @@ export class GuildGroundsScene extends DistrictScene {
                 record.marowakResident ? 'story.square.dojo.open' : 'story.square.dojo.first.1',
             ),
         ]);
+        // The first opening IS the dojo's unlock scene (doc 25 §7, as
+        // shipped): it writes the feature's beat, which keeps the door open
+        // if a Silver-rank player later falls below it, and posts the
+        // board's reopening notice. The café's tutorial shift is the same
+        // pattern (`RestaurantRecordsService.completeTutorial`).
+        const dojoBeat = getTownFeature('dojo').beat;
+        if (!(await this.storyState.hasBeat(dojoBeat))) await this.storyState.markBeat(dojoBeat);
 
         // Loop, because backing out of the level-sync brief means "not this
         // bout", not "not the dojo".
