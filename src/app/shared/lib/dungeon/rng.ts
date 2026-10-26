@@ -52,6 +52,27 @@ export function withSeededRng<T>(seed: number, fn: () => T): T {
 }
 
 /**
+ * Run `body` on a CALLER-OWNED stream, then put the previous stream back —
+ * even if `body` throws.
+ *
+ * `withSeededRng` mints a fresh stream for one call; this one borrows a
+ * stream that outlives the call, so a simulation can own its own sequence
+ * across many synchronous steps (the Colosseum's `ColosseumSim.step`, doc 64
+ * §3.2) while a live floor keeps its own between them. Synchronous only:
+ * an `await` inside `body` would let another caller's draws land on this
+ * stream.
+ */
+export function withGameplayRng<T>(stream: () => number, body: () => T): T {
+    const previous = current;
+    current = stream;
+    try {
+        return body();
+    } finally {
+        current = previous;
+    }
+}
+
+/**
  * Mix a 32-bit seed with a small integer into a stable sub-seed (FNV-style
  * steps). THE sub-seed idiom: a floor of a run, a round of a match.
  */

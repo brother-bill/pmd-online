@@ -416,19 +416,27 @@ export class EnemyAI {
         // Fog halves what the MOBS can see (doc 17) — an ally keeps its full
         // range, so a foggy floor is one the player can sneak through rather
         // than one where their own party goes blind too.
-        const sightRange = weatherSightRange(
-            inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
-            context.getWeather?.(),
-            isEnemy(entity),
-        );
+        // The Colosseum's pit is one open room and both sides see all of it
+        // (doc 64 §3.2), so nobody wanders while a foe stands in plain view.
+        const sightRange = context.neutralSides
+            ? BALANCE.colosseum.sight
+            : weatherSightRange(
+                  inRoom ? BALANCE.roomSight : BALANCE.corridorSight,
+                  context.getWeather?.(),
+                  isEnemy(entity),
+              );
 
         // Standing orders (doc 30 §1.5). Enemies carry none, so `orders` is
         // null for them and every gate below reads exactly as it did before
         // tactics existed — this is an overlay on the table, not a fork.
-        const orders: AllyTacticRules | null = entity.isAlly
-            ? allyTacticRules(context.getAllyTactic?.(entity.id))
-            : null;
-        const leader = entity.isAlly ? context.getEntitiesById?.('player') : undefined;
+        // Colosseum fighters carry no orders and follow no leader on EITHER
+        // side, or the side built as allies would fight to a different ladder.
+        const orders: AllyTacticRules | null =
+            entity.isAlly && !context.neutralSides
+                ? allyTacticRules(context.getAllyTactic?.(entity.id))
+                : null;
+        const leader =
+            entity.isAlly && !context.neutralSides ? context.getEntitiesById?.('player') : undefined;
 
         // "Group safety": rejoining the leader outranks everything, foes
         // included — decided before we even look for a target.
@@ -837,52 +845,67 @@ export class EnemyAI {
          */
         let decoy: DungeonEntity | undefined;
         let decoyDist = Infinity;
-        for (let dx = -sightRange; dx <= sightRange; dx++) {
-            for (let dy = -sightRange; dy <= sightRange; dy++) {
-                const dist = Math.max(Math.abs(dx), Math.abs(dy));
-                if (dist > sightRange) continue;
-                // The prune can't skip a tile that might hold a decoy, so it
-                // only applies once one has been found (or never will be).
-                if (!priority && dist >= bestDist && dist >= decoyDist) continue;
-                const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
-                const target = context.getEntityAt(pos);
-                if (
-                    !target ||
-                    target.stats.hp <= 0 ||
-                    !areHostile(entity, target) ||
-                    // A target phased INTO a wall is unattackable (EoS:
-                    // nothing hits into walls). Reject it here, rather than
-                    // after selection, so another valid body can be chosen.
-                    !context.isWalkable(target.position) ||
-                    // Invisible (doc 30 §1.1, G4d): the search walks past it.
-                    // Here and nowhere else — a move that already covers the
-                    // tile it is standing on still hits it, because being
-                    // unseen is not being untouchable, and an invisible
-                    // Pokémon standing in a Surf is standing in a Surf.
-                    isInvisibleToEnemies(target) ||
-                    !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
-                ) {
-                    continue;
+        const consider = (dx: number, dy: number): void => {
+            const dist = Math.max(Math.abs(dx), Math.abs(dy));
+            if (dist > sightRange) return;
+            // The prune can't skip a tile that might hold a decoy, so it
+            // only applies once one has been found (or never will be).
+            if (!priority && dist >= bestDist && dist >= decoyDist) return;
+            const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
+            const target = context.getEntityAt(pos);
+            if (
+                !target ||
+                target.stats.hp <= 0 ||
+                !areHostile(entity, target) ||
+                // A target phased INTO a wall is unattackable (EoS:
+                // nothing hits into walls). Reject it here, rather than
+                // after selection, so another valid body can be chosen.
+                !context.isWalkable(target.position) ||
+                // Invisible (doc 30 §1.1, G4d): the search walks past it.
+                // Here and nowhere else — a move that already covers the
+                // tile it is standing on still hits it, because being
+                // unseen is not being untouchable, and an invisible
+                // Pokémon standing in a Surf is standing in a Surf.
+                isInvisibleToEnemies(target) ||
+                !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
+            ) {
+                return;
+            }
+            if (target.isDecoy) {
+                if (dist < decoyDist) {
+                    decoy = target;
+                    decoyDist = dist;
                 }
-                if (target.isDecoy) {
-                    if (dist < decoyDist) {
-                        decoy = target;
-                        decoyDist = dist;
-                    }
-                    continue;
-                }
-                if (priority) {
-                    // Lower HP / higher level scores higher; ties break on nearer.
-                    const score = preferLowHp ? -target.stats.hp : target.stats.level;
-                    if (score > bestScore || (score === bestScore && dist < bestDist)) {
-                        best = target;
-                        bestScore = score;
-                        bestDist = dist;
-                    }
-                } else if (dist < bestDist) {
+                return;
+            }
+            if (priority) {
+                // Lower HP / higher level scores higher; ties break on nearer.
+                const score = preferLowHp ? -target.stats.hp : target.stats.level;
+                if (score > bestScore || (score === bestScore && dist < bestDist)) {
                     best = target;
+                    bestScore = score;
                     bestDist = dist;
                 }
+            } else if (dist < bestDist) {
+                best = target;
+                bestDist = dist;
+            }
+        };
+        // A dungeon scans the square around the entity. The Colosseum pit
+        // sees the whole arena (sight 40), where that square is 6,561
+        // lookups per fighter per decision, so with `neutralSides` the
+        // candidates are the living bodies themselves, visited in the SAME
+        // (dx, dy) order the scan would meet them: the pick, ties included,
+        // is identical.
+        const roster = context.neutralSides ? context.getAllCombatants?.() : undefined;
+        if (roster) {
+            const offsets = roster
+                .map(body => ({ dx: body.position.x - entity.position.x, dy: body.position.y - entity.position.y }))
+                .sort((a, b) => a.dx - b.dx || a.dy - b.dy);
+            for (const { dx, dy } of offsets) consider(dx, dy);
+        } else {
+            for (let dx = -sightRange; dx <= sightRange; dx++) {
+                for (let dy = -sightRange; dy <= sightRange; dy++) consider(dx, dy);
             }
         }
         return decoy ?? best;

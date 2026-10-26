@@ -1,0 +1,104 @@
+import { ColosseumSim } from './colosseum-sim';
+import type { ColosseumFighterSpec, ColosseumKits, ColosseumMatchup } from './colosseum-types';
+
+/**
+ * `simVersion` (doc 64 §9.3): a hash of a fixed probe's full event logs.
+ * Anything that changes how a bout plays out — a damage formula, an AI
+ * rule, a status tick, the sim's own turn order — moves it, and a bank
+ * measured on other code is then refused. The golden spec pins the value;
+ * moving it means regenerating the bank (`pnpm sim:colosseum bank`) in the
+ * same PR, the way the combat goldens are regenerated.
+ *
+ * The probe is literal data (no learnset lookups) so the fingerprint is
+ * synchronous and only measures the combat.
+ */
+
+const f = (species: string, level: number, moves: string[]): ColosseumFighterSpec => ({ species, level, moves });
+
+const times = (n: number, spec: ColosseumFighterSpec): ColosseumFighterSpec[] =>
+    Array.from({ length: n }, () => ({ ...spec, moves: [...spec.moves] }));
+
+const PROBE: readonly { matchup: ColosseumMatchup; kits?: ColosseumKits }[] = [
+    {
+        matchup: {
+            id: 'probe-1',
+            bout: 0,
+            archetype: 'swarm',
+            red: times(2, f('Rattata', 10, ['Tackle', 'Quick Attack', 'Tail Whip'])),
+            blue: [f('Onix', 16, ['Tackle', 'Rock Throw', 'Bind', 'Screech'])],
+            pit: { w: 16, h: 10 },
+        },
+    },
+    {
+        matchup: {
+            id: 'probe-2',
+            bout: 1,
+            archetype: 'typeClash',
+            red: [f('Charmander', 18, ['Ember', 'Scratch', 'Growl', 'Smokescreen'])],
+            blue: times(2, f('Squirtle', 14, ['Water Gun', 'Tackle', 'Withdraw', 'Bubble'])),
+            pit: { w: 16, h: 10 },
+        },
+    },
+    {
+        matchup: {
+            id: 'probe-3',
+            bout: 2,
+            archetype: 'warband',
+            red: [
+                f('Oddish', 16, ['Absorb', 'Poison Powder', 'Sleep Powder', 'Acid']),
+                f('Pikachu', 16, ['Thunder Shock', 'Thunder Wave', 'Quick Attack', 'Double Team']),
+                f('Machop', 16, ['Karate Chop', 'Low Kick', 'Leer', 'Focus Energy']),
+            ],
+            blue: [
+                f('Geodude', 17, ['Rock Throw', 'Tackle', 'Defense Curl', 'Magnitude']),
+                f('Zubat', 17, ['Leech Life', 'Supersonic', 'Bite', 'Wing Attack']),
+                f('Gastly', 17, ['Lick', 'Hypnosis', 'Night Shade', 'Spite']),
+            ],
+            pit: { w: 18, h: 12 },
+        },
+    },
+    {
+        matchup: {
+            id: 'probe-4',
+            bout: 3,
+            archetype: 'mirror',
+            red: times(5, f('Eevee', 22, ['Tackle', 'Bite', 'Sand Attack', 'Quick Attack'])),
+            blue: times(5, f('Eevee', 22, ['Tackle', 'Bite', 'Sand Attack', 'Quick Attack'])),
+            pit: { w: 22, h: 14 },
+        },
+        kits: { red: [{ id: 'k', rarity: 'rare', affixes: [{ kind: 'atkPct', value: 4 }, { kind: 'regenPct', value: 0.5 }] }] },
+    },
+    {
+        matchup: {
+            id: 'probe-5',
+            bout: 5,
+            archetype: 'legend',
+            red: [f('Zapdos', 34, ['Thunder Shock', 'Drill Peck', 'Thunder Wave', 'Agility'])],
+            blue: times(9, f('Geodude', 24, ['Rock Throw', 'Magnitude', 'Tackle', 'Defense Curl'])),
+            pit: { w: 28, h: 16 },
+        },
+    },
+];
+
+/** FNV-1a over a string. */
+function fnv(h: number, s: string): number {
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+    return h >>> 0;
+}
+
+/** The probe, for the spec that checks it plays out. */
+export function fingerprintProbe(): readonly { matchup: ColosseumMatchup; kits?: ColosseumKits }[] {
+    return PROBE;
+}
+
+/** The sim's fingerprint, as eight hex digits. Synchronous, about 50 ms. */
+export function colosseumSimVersion(): string {
+    let h = 2166136261;
+    for (const { matchup, kits } of PROBE) {
+        for (let seed = 1; seed <= 4; seed++) {
+            const sim = new ColosseumSim(matchup, { seed, kits, record: true });
+            while (!sim.result) for (const e of sim.step()) h = fnv(h, JSON.stringify(e));
+        }
+    }
+    return h.toString(16).padStart(8, '0');
+}

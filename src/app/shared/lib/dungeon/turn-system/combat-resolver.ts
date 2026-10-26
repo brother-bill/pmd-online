@@ -1538,7 +1538,7 @@ export class CombatResolver {
                 attackerHasStatus: hasAfflictingStatus(attacker),
                 defenderHasStatus: hasAfflictingStatus(target),
                 isCritical,
-                isTeamMember: attacker.isPlayer || attacker.isAlly,
+                isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
                 weather: context.getWeather?.() ?? undefined,
                 attackerCombatBonuses: attacker.stats.combatBonuses,
                 defenderCombatBonuses: target.stats.combatBonuses,
@@ -1615,7 +1615,9 @@ export class CombatResolver {
         //    is tuned exactly as it is in co-op.
         // In a run with no teams every mirror is already an ally, so neither
         // clause changes a single co-op number.
-        const attackerIsEnemy = isEnemy(attacker) && attacker.isRemotePeer !== true;
+        // The Colosseum's two sides are equals (doc 64 §3.2): no tuning at all.
+        const attackerIsEnemy =
+            context.neutralSides !== true && isEnemy(attacker) && attacker.isRemotePeer !== true;
         const targetIsPlayerSide =
             target.isPlayer || target.isAlly || target.isRemotePeer === true;
         const damage =
