@@ -49,6 +49,11 @@ export class SimpleDungeonRenderer {
         this.tileSelector = new DungeonTileSelector();
     }
 
+    /** Move the whole rendered map (a map whose tile (0, 0) is not the world's). */
+    moveTo(x: number, y: number): void {
+        this.container.setPosition(x, y);
+    }
+
     renderTiles(tileMap: Tile[][]) {
         this.clear();
 

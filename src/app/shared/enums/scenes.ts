@@ -42,6 +42,12 @@ export enum Scenes {
      */
     Restaurant = 'RestaurantScene',
     /**
+     * Marowak's Colosseum (doc 64): the betting arena, reached from its gate
+     * on the Guild Grounds or the dojo dialog's Colosseum tab. Solo in
+     * phase 1, so not a world scene yet (no presence tag).
+     */
+    Colosseum = 'ColosseumScene',
+    /**
      * A developer map preview of a painting with no walkable map of its own
      * (a boss arena's backdrop, a story stage): Settings → Developer → Map
      * browser, behind the developer-settings gate. Never reached in play.

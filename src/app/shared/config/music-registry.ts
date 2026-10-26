@@ -199,6 +199,8 @@ export const BOSS_BATTLE_BGM = 'explorers_of_sky/1-19-boss-battle';
  * the trigger and back out to the floor's track when the house is cleared.
  * Verified on the CDN (`sound/explorers_of_sky/1-38-monster-house.mp3`).
  */
+/** Marowak's Colosseum (doc 64 §8.4): the boss theme until the arena has its own. */
+export const COLOSSEUM_BGM = 'explorers_of_sky/1-19-boss-battle';
 export const MONSTER_HOUSE_BGM = 'explorers_of_sky/1-38-monster-house';
 
 /** Every theme tag maps to a looping dungeon track from the EoS gamerip. */

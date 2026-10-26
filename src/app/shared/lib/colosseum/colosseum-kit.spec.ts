@@ -60,15 +60,16 @@ describe('kitTotals', () => {
     });
 
     it('resolves swarm against the opening head count', () => {
-        const swarm = [piece([{ kind: 'swarmPct', value: 1 }])];
+        // Four allies past `swarmFrom` at 0.25% each: 1%, under the cap.
+        const swarm = [piece([{ kind: 'swarmPct', value: 0.25 }])];
         expect(kitTotals(swarm, C.swarmFrom, 1).atkPct).toBe(0);
-        expect(kitTotals(swarm, C.swarmFrom + 4, 1).atkPct).toBe(4);
-        expect(kitTotals(swarm, C.swarmFrom + 4, 1).spAtkPct).toBe(4);
+        expect(kitTotals(swarm, C.swarmFrom + 4, 1).atkPct).toBe(1);
+        expect(kitTotals(swarm, C.swarmFrom + 4, 1).spAtkPct).toBe(1);
     });
 
     it('applies titan only to a side well outnumbered', () => {
-        const titan = [piece([{ kind: 'titanPct', value: 3 }])];
-        expect(kitTotals(titan, 2, 10).hpPct).toBe(3);
+        const titan = [piece([{ kind: 'titanPct', value: 1.5 }])];
+        expect(kitTotals(titan, 2, 10).hpPct).toBe(1.5);
         expect(kitTotals(titan, 6, 10).hpPct).toBe(0);
     });
 
@@ -85,20 +86,20 @@ describe('applyKitToFighter', () => {
     it('turns percentages into combat bonuses and grows max HP in place', () => {
         const fighter = body('Machop');
         const { atk, maxHp } = fighter.stats;
-        applyKitToFighter(fighter, { atkPct: 3, spAtkPct: 0, defPct: 0, spDefPct: 0, hpPct: 3, regenPct: 0, typePct: {} });
-        expect(fighter.stats.combatBonuses?.atk).toBe(Math.round(atk * 0.03));
-        expect(fighter.stats.maxHp).toBe(maxHp + Math.round(maxHp * 0.03));
+        applyKitToFighter(fighter, { atkPct: 1.5, spAtkPct: 0, defPct: 0, spDefPct: 0, hpPct: 1.5, regenPct: 0, typePct: {} });
+        expect(fighter.stats.combatBonuses?.atk).toBe(Math.round(atk * 0.015));
+        expect(fighter.stats.maxHp).toBe(maxHp + Math.round(maxHp * 0.015));
         expect(fighter.stats.hp).toBe(fighter.stats.maxHp);
     });
 
     it('gives a type affix only to fighters of that type, under the same cap', () => {
         const machop = body('Machop');
         const pidgey = body('Pidgey');
-        const totals = { atkPct: 2, spAtkPct: 0, defPct: 0, spDefPct: 0, hpPct: 0, regenPct: 0, typePct: { Fighting: 3 } };
+        const totals = { atkPct: 1, spAtkPct: 0, defPct: 0, spDefPct: 0, hpPct: 0, regenPct: 0, typePct: { Fighting: 3 } };
         applyKitToFighter(machop, totals);
         applyKitToFighter(pidgey, totals);
         expect(machop.stats.combatBonuses?.atk).toBe(Math.round(machop.stats.atk * (C.kitStatCapPct / 100)));
-        expect(pidgey.stats.combatBonuses?.atk).toBe(Math.round(pidgey.stats.atk * 0.02));
+        expect(pidgey.stats.combatBonuses?.atk ?? 0).toBe(Math.round(pidgey.stats.atk * 0.01));
     });
 });
 

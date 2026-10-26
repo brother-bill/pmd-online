@@ -103,6 +103,7 @@ import { MpEventLogService } from '../party/mp-event-log.service';
 import { PartyRejoinService } from '../party/party-rejoin.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { SquarePaintingService } from '../square-painting/square-painting.service';
+import { ColosseumGateService } from '../colosseum/colosseum-gate.service';
 import type { SquareTestChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
@@ -356,6 +357,7 @@ export class TestApiService {
     private readonly audioGraph = inject(AudioGraphService);
     private readonly worldConfig = inject(WorldConfigService);
     private readonly squarePainting = inject(SquarePaintingService);
+    private readonly colosseumGate = inject(ColosseumGateService);
     private readonly registry = inject(RegistryService);
     private readonly dojo = inject(DojoSessionService);
     /**
@@ -2201,6 +2203,9 @@ export class TestApiService {
                     // otherwise its close can expose the walk view again.
                     // Production's fresh-device preference remains unchanged.
                     this.homeRenderer.setRenderer('2d');
+                    // A test that opened the Colosseum's gate does not open it
+                    // for the next one.
+                    this.colosseumGate.useTestGate(false);
                     // A map-browser preview left up by a test would keep the
                     // NEXT test's story quiet (`MapPreviewStateService`).
                     this.mapPreview.end();
@@ -2751,6 +2756,66 @@ export class TestApiService {
                     debugRestaurantState?: () => unknown;
                 };
                 return scene?.debugRestaurantState?.() ?? null;
+            },
+
+            /**
+             * Marowak's Colosseum (doc 64 phase 1), when it is the live scene:
+             * the HUD stage, whether a bout is playing, the speed, the
+             * presenter's degrade tier, the pit, the crowd, the camera zoom,
+             * each side's standing/HP and the last bout's frame report
+             * (`PresenterFrameStats`). Null elsewhere.
+             */
+            colosseumState: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumState?: () => unknown;
+                };
+                return scene?.debugColosseumState?.() ?? null;
+            },
+
+            /**
+             * Play bout `bout` (0-based; 8 is the 30v30 Finale) of the card
+             * `seed` draws as an EXHIBITION: no Poké, no receipt. Resolves
+             * with the presenter's frame report once the bout ends, or null
+             * when a real bout is up or this is not the arena.
+             */
+            colosseumExhibition: async (bout: number, seed: number) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumExhibition?: (bout: number, seed: number) => Promise<unknown>;
+                };
+                return (await scene?.debugColosseumExhibition?.(bout, seed)) ?? null;
+            },
+
+            /** Playback speed, 1–3 (the scoreboard's control without the click). */
+            colosseumSpeed: (speed: 1 | 2 | 3) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumSpeed?: (speed: 1 | 2 | 3) => void;
+                };
+                if (!scene?.debugColosseumSpeed || ![1, 2, 3].includes(speed)) return false;
+                scene.debugColosseumSpeed(speed);
+                return true;
+            },
+
+            /**
+             * Open (or close) Marowak's Colosseum for this session — its dojo
+             * tab and arena gate — while `BALANCE.colosseum.playerOpen` is off
+             * (`ColosseumGateService`). Set before entering the Guild Grounds.
+             */
+            colosseumGate: (open: boolean) => {
+                this.colosseumGate.useTestGate(open);
+                return true;
+            },
+
+            /**
+             * Pin the Colosseum presenter's degrade tier for the next bout
+             * ('high' | 'medium' | 'low'), or null to let frame times decide.
+             */
+            colosseumForceTier: (tier: 'high' | 'medium' | 'low' | null) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugColosseumTier?: (tier: 'high' | 'medium' | 'low' | null) => void;
+                };
+                if (!scene?.debugColosseumTier) return false;
+                scene.debugColosseumTier(tier);
+                return true;
             },
 
             /**

@@ -81,8 +81,10 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // `stadium-door` one on the road below the club (an arrival point,
         // not a station — see `NORTH_DESCRIPTOR.spawns`). Spinda's Café
         // (doc 45 §5.1) adds two more the same way: `restaurant`, and
-        // `restaurant-door` on the picnic lawn below it.
-        expect(STATIONS).toHaveLength(26);
+        // `restaurant-door` on the picnic lawn below it. Marowak's Colosseum
+        // (doc 64 §1.2) adds `colosseum`, its arch on the east road, and
+        // `colosseum-gate`, the arrival point leaving the arena lands on.
+        expect(STATIONS).toHaveLength(28);
         expect(new Set(STATIONS.map(s => s.name))).toContain('mission_board');
         // Every row the scene mounts names a point that is actually there —
         // a typo'd anchor would otherwise fall back to its hardcoded

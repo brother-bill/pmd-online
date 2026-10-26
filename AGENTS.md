@@ -683,12 +683,44 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own
     Node process through `context.routeWebSocket` (no port, no second
     config), so two contexts of one Chromium pair over real WebRTC without
-    touching the public relays. The register is `e2e/helpers/
-    registry-signer.ts`: an Ed25519 pair generated per run, the public half
+    touching the public relays. The pages pair through a TURN relay on
+    127.0.0.1 (`e2e/helpers/turn-relay.ts`, a small RFC 5766 server the
+    worker starts on an ephemeral port), relay candidates only, through
+    the helper's `useTurnRelay`, which is `__pmdTestApi.useIceServers`
+    (`PartySessionService.useTestIceServers`, dev or `debugHooks` only:
+    Trystero's `rtcConfig` with that one ICE server and
+    `iceTransportPolicy: 'relay'`), and the spec asserts with
+    `selectedPairs` that ICE chose `relay` on both ends. Any other pairing
+    depends on the host's network: the brobot-mc1 runner's egress table
+    rejects every private address, and mDNS, LAN and loopback host pairs
+    all failed there (deploy runs 39845957888, 39867864014, 39875566606).
+    A new two-browser spec imports `test` from `turn-relay.ts`, calls
+    `useTurnRelay(page, turnRelay)` before the party forms and asserts the
+    pair the same way; no browser flags, no permission grants. The
+    register is `e2e/helpers/registry-signer.ts`: an Ed25519 pair generated
+    per run, the public half
     handed over through `__pmdTestApi.useRegistryKey`
     (`RegistryService.useTestAttestationKey`, dev or `debugHooks` only),
     and a `page.route` stub of the attestation POST signing with the
     private half. Never a committed key, never `?debug`.
+  - **The WebRTC network matrix is `e2e/network/` (tag `@network`), not
+    the suite.** `pnpm run test:e2e:network` (config
+    `e2e/network.config.ts`). Each row builds a real topology from
+    unprivileged network namespaces (`network/topology.ts`: `unshare -rUn`,
+    veths, bridges, nftables NAT, `tc netem`), runs each browser inside its
+    own namespace, and puts a real STUN/TURN server (UDP and TCP,
+    `helpers/turn-server.ts`) on the topology's "internet". The app gets
+    those servers through `__pmdTestApi.useIceServers` with policy `all`,
+    so ICE picks the route itself. Each row asserts the selected pair
+    type and that the party works (seats sync). Rows: same LAN, cone NAT,
+    symmetric NAT, UDP blocked (TURN over TCP), 150 ms RTT, 2% and 10%
+    loss, and a link drop. A row the app cannot pass today carries
+    `knownGap` (`test.fail`); today that is `link-drop-cleanup`, because
+    Trystero never closes a connection it gave up on. It needs unprivileged
+    user namespaces and, for the degraded rows, `sch_netem`. Where either
+    is missing a row fails with the reason and never skips. The
+    nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
+    keeps the loopback relay.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
@@ -759,8 +791,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     tagged `{ tag: '@smoke' }` that walk the journeys a broken build would
     break for every player: the quiz on a fresh save (`quiz`), the beach
     cold open into the plea (`story-act1`), Tiny Woods floor 1 by the menus
-    (`dungeon-run`), a reload (`persistence`), the square to a plot and to
-    the Guild Grounds and back (`plot-round-trip`, `guild-grounds-round-trip`),
+    (`dungeon-run`), a reload (`persistence`), the square to a plot and back
+    (`plot-round-trip`), the Guild Grounds' dojo into Marowak's Colosseum for
+    one paid bout and out again (`colosseum-solo`, which took
+    `guild-grounds-round-trip`'s slot on 2026-10-26),
     Play into a purchased home (`home-arrival`), the Kecleon shops (`hub`'s
     first test), two players joining Zosma and chatting in the square
     (`zosma-party`'s chat room, its first test), an own Quick Chat line
@@ -1050,6 +1084,21 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   migration); a failed open is `DatabaseService.openFailure`, which the
   recovery dialog shows — never a bare `logger.error` behind a `ready` that
   never resolves.
+- Canvas text a player READS (a walk-up prompt, a nameplate, a signpost,
+  the title screen's lines, a damage number): `addReadableWorldText` /
+  `makeWorldTextReadable` (`shared/lib/canvas-text/screen-text-size.ts`),
+  never a bare `addWorldText`. It holds the label to the chat bubble's rule
+  — at least `BALANCE.canvasTextMinCssPx` CSS px on screen, times the
+  player's text size — and re-rasters it on every change of its scene's
+  LIVE camera zoom (read before each frame, down to the dungeon wheel's
+  `BALANCE.dungeonZoom.min`), canvas size, render scale and preference
+  (owner 2026-10-22: the Guild Grounds' prompt was 6 CSS px on a phone held
+  upright, and text must read "at ANY zoom level"). Whatever is laid out around
+  a raised label listens for `WORLD_TEXT_RESIZED` (`stackedLineYs` for a
+  stack of lines, `title-layout.ts` for a screen). Lettering painted onto a
+  piece of art at the art's own size (the café's name plate, the stadium's
+  marquee) stays a plain world label. `__pmdTestApi.worldTextSizes()` and
+  `e2e/helpers/readable-text.ts` measure it in a browser.
 - Tile→pixel: `tileToWorld()/worldToTile()` next to DungeonConfig.
 - Keyboard defaults: Phaser's `KeyboardManager` listens on **window** and
   `preventDefault()`s every captured key — and `createCursorKeys()` /

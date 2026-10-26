@@ -86,6 +86,7 @@ function setup() {
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
+        colosseumGate: { useTestGate: vi.fn() },
         mapPreview: { end: vi.fn() },
         storyDev: { clearBackup: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },

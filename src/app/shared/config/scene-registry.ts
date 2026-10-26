@@ -223,6 +223,13 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         // Escape is the solo pause here (restaurant.scene.ts).
         escOpensMenu: false,
     },
+    /**
+     * Marowak's Colosseum (doc 64 §7). Phase 1 is a solo run, so it is not a
+     * world scene yet: no presence tag, no peers in the stands (phase 4 adds
+     * the `colosseum` presence with the party book). No Tab menu either — the
+     * betting panels own the keyboard, and Escape leaves between bouts.
+     */
+    { key: Scenes.Colosseum, world: false },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */

@@ -1346,6 +1346,16 @@
             "name": "restaurant-door",
             "x": 800,
             "y": 180
+        },
+        {
+            "name": "colosseum",
+            "x": 688,
+            "y": 440
+        },
+        {
+            "name": "colosseum-gate",
+            "x": 688,
+            "y": 504
         }
     ],
     "exits": [

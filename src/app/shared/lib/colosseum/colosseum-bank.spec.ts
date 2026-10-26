@@ -12,7 +12,7 @@ const C = BALANCE.colosseum;
  * shipped bank was measured on other code: regenerate it in the same PR
  * with `pnpm sim:colosseum bank` and pin the new value here.
  */
-const SIM_VERSION = '97e74a7d';
+const SIM_VERSION = '82e2d26c';
 
 const row = (bout: number, id: string) => ({
     matchup: {

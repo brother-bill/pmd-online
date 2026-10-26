@@ -1,4 +1,5 @@
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { ColosseumGateService } from '../../services/colosseum/colosseum-gate.service';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
 import { districtArtVisit } from './district-lighting';
@@ -48,7 +49,11 @@ import { RpsDialogComponent } from '../../../shared/components/dialog/rps-dialog
 import type { RpsDialogData } from '../../../shared/components/dialog/rps-dialog/rps-dialog.component';
 import type { RpsMatchResult } from '../../../shared/lib/minigames/rock-paper-scissors';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
-import type { DojoBoutChoice } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
+import {
+    isColosseumChoice,
+    type DojoBoutChoice,
+    type DojoChoice,
+} from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
 import { LevelSyncDialogComponent } from '../../../shared/components/dialog/level-sync-dialog/level-sync-dialog.component';
 import type {
     LevelSyncBriefRow,
@@ -88,6 +93,7 @@ import { ServerClock } from '../../services/clock/server-clock.service';
  */
 export class GuildGroundsScene extends DistrictScene {
     private readonly groundsClock = inject(TownLightingService);
+    private readonly colosseumGate = inject(ColosseumGateService);
     /** Through the player's profile, so always-daytime and reduced motion reach the facades too. */
     private readonly facadeProfile = this.groundsClock.profile(GUILD_GROUNDS_LIGHTING);
     private readonly facadeFrame = () => lightingAtTime(this.groundsClock.now(), this.facadeProfile);
@@ -162,6 +168,8 @@ export class GuildGroundsScene extends DistrictScene {
         // reach tomorrow.
         return NORTH_STATIONS.filter(station => {
             if (station.key === 'relearner') return BALANCE.moveRelearnerEnabled || BALANCE.eggMovesEnabled;
+            // The arena gate stays dark until the Colosseum launches (`ColosseumGateService`).
+            if (station.key === 'colosseum') return this.colosseumGate.open();
             return true;
         });
     }
@@ -259,7 +267,8 @@ export class GuildGroundsScene extends DistrictScene {
 
     protected override stationForgotten(station: DistrictStationDef): boolean {
         if (station.key === 'restaurant') return !this.cafeOpen;
-        return station.key === 'dojo' && !this.dojoUnlocked;
+        // The Colosseum's gate is the dojo's (Marowak hosts it, doc 64 §7).
+        return (station.key === 'dojo' || station.key === 'colosseum') && !this.dojoUnlocked;
     }
 
     /**
@@ -352,6 +361,26 @@ export class GuildGroundsScene extends DistrictScene {
         }
         const { RestaurantScene } = await import('../restaurant/restaurant.scene');
         await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
+    }
+
+    // ─── Marowak's Colosseum (doc 64 §7) ───
+
+    /**
+     * Walk into the arena: from the arena gate (Hitmonchan) or the dojo
+     * dialog's Colosseum tab. Behind the dojo's own Gate, because Marowak
+     * hosts it; lazily imported like the Stadium, so the arena's bundle is
+     * paid for only by a player who goes in. `from` brings them back to the
+     * gate, facing the plaza.
+     */
+    private async openColosseum(): Promise<void> {
+        if (!this.colosseumGate.open()) return;
+        if (!(await this.isDojoUnlocked())) {
+            await this.sayStory([this.storyText('story.colosseum.gate.closed')]);
+            return;
+        }
+        if (!this.scene.isActive()) return;
+        const { ColosseumScene } = await import('../colosseum/colosseum.scene');
+        await this.transitionTo(Scenes.Colosseum, ColosseumScene, { from: this.scene.key });
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -547,6 +576,9 @@ export class GuildGroundsScene extends DistrictScene {
             case 'restaurant':
                 await this.openCafe();
                 return;
+            case 'colosseum':
+                await this.openColosseum();
+                return;
             case 'yard-chess':
                 this.openSimpleDialog(TableDialogComponent, { gameId: 'chess' });
                 return;
@@ -644,12 +676,16 @@ export class GuildGroundsScene extends DistrictScene {
         // bout", not "not the dojo".
         for (;;) {
             this.selectOpen = true;
-            const ref = this.dialogService.open<DojoDialogComponent, undefined, DojoBoutChoice>(
+            const ref = this.dialogService.open<DojoDialogComponent, undefined, DojoChoice>(
                 DojoDialogComponent,
             );
             const choice = await firstValueFrom(ref.closed);
             this.selectOpen = false;
             if (!choice) return;
+            if (isColosseumChoice(choice)) {
+                await this.openColosseum();
+                return;
+            }
             if ((await this.launchDojoBout(choice)) !== 'declined') return;
         }
     }
