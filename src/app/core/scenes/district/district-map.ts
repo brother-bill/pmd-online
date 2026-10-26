@@ -162,6 +162,12 @@ export interface DistrictMapData {
     npcs: DistrictObject[];
     decorations: DistrictObject[];
     animLayers: DistrictAnimLayer[];
+    /**
+     * The "Camp water" layer: open water a Friend Area's swimmers may stand
+     * in on a camp visit (doc 65 §5). Nothing else reads it — the zone's own
+     * collision, and so its walkability, is the `obstacles` layer's.
+     */
+    campWater: MapRect[];
     /** `music` map property — the PMDO track name, for reference. */
     music?: string;
     /** `source` map property — which .rsground this was converted from. */
@@ -306,6 +312,17 @@ export function edgeFacing(point: MapPoint, mapW: number, mapH: number): Facing 
 }
 
 /** Exit trigger rects by name from an "Exits" object layer. */
+/** Every sized rect object on a layer, in map order. */
+export function rectsFrom(layer?: TiledObjectLayerLike | null): MapRect[] {
+    const out: MapRect[] = [];
+    for (const object of layer?.objects ?? []) {
+        if (typeof object.x !== 'number' || typeof object.y !== 'number') continue;
+        if (!object.width || !object.height) continue;
+        out.push({ x: object.x, y: object.y, w: object.width, h: object.height });
+    }
+    return out;
+}
+
 export function exitRectsFrom(layer?: TiledObjectLayerLike | null): Map<string, MapRect> {
     const out = new Map<string, MapRect>();
     for (const object of layer?.objects ?? []) {
@@ -483,6 +500,7 @@ export function readDistrictMap(json: TiledMapJson): DistrictMapData {
         npcs: objectsFrom(objectLayer(json, 'NPCs')),
         decorations: objectsFrom(objectLayer(json, 'Decorations')),
         animLayers: parseAnimLayers(json),
+        campWater: rectsFrom(objectLayer(json, 'Camp water')),
         music: mapProperty(json, 'music'),
         source: mapProperty(json, 'source'),
     };

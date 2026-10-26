@@ -1,18 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readDistrictMap, type TiledMapJson } from '../../../core/scenes/district/district-map';
+import { letterboxFitZoom } from '../../../core/scenes/district/district-letterbox';
+import { PROMPT_LIFT_PX, readDistrictMap, type TiledMapJson } from '../../../core/scenes/district/district-map';
 import { safeGroundSurfaces, supportedGroundColliders } from '../../../core/scenes/district/district-ground-surfaces';
+import BODIES from '../../../../testing/fixtures/sprite-bodies.json';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../config/balance.config';
 import { CAMP_SLUGS, type CampSlug } from '../../config/camps.config';
 import { allPokemonList } from '../../config/pokemon.config';
 import { getPMDSpriteInfo } from '../pokemon-data/pmd-species-adapter';
-import { habitatOf } from './camp-housing';
+import { campSwims, habitatOf } from './camp-housing';
 import {
     CAMP_BUBBLE,
     CAMP_CLEARANCE,
     CAMP_NO_EXTENT,
+    CAMP_ARRIVAL_BOX,
+    CAMP_SHORE_SPACING,
     bodyFits,
     campBubbleBox,
     campBubbleFits,
@@ -26,6 +30,10 @@ import {
     campSpotAllowed,
     campShowsWhole,
     campSpots,
+    campLookOffset,
+    campLooksDown,
+    campOpenWater,
+    campShoreView,
     campWalkClear,
     campWanderTarget,
     type CampExtent,
@@ -68,14 +76,6 @@ function largestResidents(): Map<CampSlug, { species: string; extent: CampExtent
 const LARGEST = largestResidents();
 /** A camp no species lives in shows only gifts of any kind: an ordinary 32px frame. */
 const ORDINARY = campExtentOf([[32, 32]]);
-
-/**
- * Camps whose ground has no room for their biggest resident whole: Waterfall
- * Lake's one standing spot is on the shore under the painting's top edge,
- * too high for Gyarados's 128px frames, so a Gyarados living there is not
- * shown rather than shown cut off.
- */
-const NO_ROOM_FOR_THE_LARGEST: readonly CampSlug[] = ['waterfall-lake'];
 
 function insideRect(box: CampRect, g: CampGround): boolean {
     return box.x >= 0 && box.y >= 0 && box.x + box.w <= g.width && box.y + box.h <= g.height;
@@ -171,17 +171,17 @@ describe('every camp with its biggest resident (doc 65 §5: nothing past the pai
         const g = ground(slug);
         const reach = campReach(g);
         const { species, extent } = LARGEST.get(slug) ?? { species: 'an ordinary resident', extent: ORDINARY };
-        const placed = campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7)
+        const swims = campSwims(species, slug);
+        const placed = campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7,
+            Array.from({ length: BALANCE.camps.residentsShown }, () => swims))
             .filter((p): p is NonNullable<typeof p> => p !== null);
-        if (NO_ROOM_FOR_THE_LARGEST.includes(slug)) {
-            expect(placed, `${slug}: no room for ${species}`).toHaveLength(0);
-            return;
-        }
+        // Every camp shows its biggest resident: none is left out for want of room.
         expect(placed.length, `${slug} has room for ${species}`).toBeGreaterThanOrEqual(1);
         const rand = campRandom(5);
         for (const p of placed) {
             const at = `${slug} ${species} at ${p.x},${p.y}`;
-            expect(campSpotAllowed(p, g, reach), at).toBe(true);
+            const allowed = p.talk ? campOpenWater(g, reach, extent) : reach;
+            expect(campSpotAllowed(p, g, allowed), at).toBe(true);
             // Every frame it can show, inside the painting's rect.
             expect(insideRect(campDrawnBox(p, extent), g), at).toBe(true);
             // Its bubble, wherever it is allowed to speak.
@@ -189,7 +189,7 @@ describe('every camp with its biggest resident (doc 65 §5: nothing past the pai
             // Its strolls.
             let from = p;
             for (let beat = 0; beat < 12; beat++) {
-                const next = campWanderTarget(from, p, BALANCE.camps.wanderRadiusPx, g, reach, [], rand, extent);
+                const next = campWanderTarget(from, p, BALANCE.camps.wanderRadiusPx, g, allowed, [], rand, extent);
                 if (!next) continue;
                 expect(insideRect(campDrawnBox(next, extent), g), `${at} → ${next.x},${next.y}`).toBe(true);
                 from = next;
@@ -200,11 +200,161 @@ describe('every camp with its biggest resident (doc 65 §5: nothing past the pai
     it('lets at least one of the largest residents speak in nearly every camp', () => {
         const speaking = CAMP_SLUGS.filter(slug => {
             const g = ground(slug);
-            const { extent } = LARGEST.get(slug) ?? { extent: ORDINARY };
-            return campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7)
+            const { species, extent } = LARGEST.get(slug) ?? { species: '', extent: ORDINARY };
+            const swims = Array.from({ length: BALANCE.camps.residentsShown }, () => campSwims(species, slug));
+            return campCast(g, Array.from({ length: BALANCE.camps.residentsShown }, () => extent), 7, swims)
                 .some(p => p !== null && campBubbleFits(p, extent, g));
         });
         expect(speaking.length / CAMP_SLUGS.length).toBeGreaterThanOrEqual(0.9);
+    });
+});
+
+describe('Waterfall Lake: its swimmers are out on the lake, on a camp visit only', () => {
+    const slug = 'waterfall-lake';
+    const json = () => JSON.parse(readFileSync(`public/maps/zone-${slug}.json`, 'utf8')) as TiledMapJson;
+    const sprites = (FRAMES as SpriteFrameSizes).sprites;
+    const extentOf = (species: string) => {
+        const frames = sprites[getPMDSpriteInfo(species).spriteId];
+        return campExtentOf([frames.idle, frames.walk, frames.sleep]);
+    };
+    /** What it really draws (`residentBody`, measured off the sheets). */
+    const bodyOf = (species: string): CampExtent =>
+        (BODIES.sprites as Record<string, CampExtent>)[getPMDSpriteInfo(species).spriteId];
+    /**
+     * The camera's window at the game sizes players get (`phaser-game`: 1080
+     * tall, as wide as the screen's aspect): a desktop 16:9, a tablet 4:3
+     * and a 19.5:9 phone, at the zoom `letterboxFitZoom` gives each.
+     */
+    const VIEWS = [1920, 1440, 2340].map(width => {
+        const zoom = letterboxFitZoom(BALANCE.zoneZoom, { width, height: 1080 }, { width: 456, height: 312 }, BALANCE.outdoorFitMaxZoomBoost);
+        return { width: width / zoom, height: 1080 / zoom };
+    });
+    const overlap = (a: CampRect, b: CampRect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    /** Every 4px cell of `box` is camp water. */
+    const wholeInWater = (box: CampRect, water: readonly CampRect[]) => {
+        for (let y = box.y; y < box.y + box.h; y += 4) {
+            for (let x = box.x; x < box.x + box.w; x += 4) {
+                if (!water.some(r => x + 2 >= r.x && x + 2 < r.x + r.w && y + 2 >= r.y && y + 2 < r.y + r.h)) return false;
+            }
+        }
+        return true;
+    };
+    const CASTS: Record<string, string[]> = {
+        'two Gyarados': ['Gyarados', 'Gyarados'],
+        'a full camp': Array.from({ length: BALANCE.camps.residentsShown }, (_, i) => ['Gyarados', 'Magikarp', 'Feebas', 'Milotic'][i % 4]),
+    };
+
+    it('leaves the zone itself as walkable as it was: the water is not collision, and not the player\'s', () => {
+        const map = readDistrictMap(json());
+        expect(map.campWater.length).toBeGreaterThan(0);
+        const g = ground(slug);
+        const reach = campReach(g);
+        const open = campOpenWater(g, reach, bodyOf('Gyarados'));
+        expect(open.size).toBeGreaterThan(0);
+        for (const id of open) expect(reach.has(id), id).toBe(false);
+        // Without the camp-only layer the ground the player walks is the same.
+        const dry = campReach({ ...g, water: [] });
+        expect([...dry].sort()).toEqual([...reach].sort());
+    });
+
+    it.each(Object.keys(CASTS).flatMap(name => VIEWS.map(view => [name, view] as const)))('%s, seen %o: out in open water, spread apart, seen from the shore and each talkable', (name, camera) => {
+        const g = { ...ground(slug), view: camera };
+        const reach = campReach(g);
+        const view = campShoreView(g, reach);
+        const species = CASTS[name];
+        const extents = species.map(extentOf);
+        const bodies = species.map(bodyOf);
+        for (const seed of [1, 7, 42, 2026]) {
+            const spots = campCast(g, extents, seed, species.map(s => campSwims(s, slug)), bodies);
+            const placed = spots.flatMap((p, i) => (p ? [{ p, species: species[i], box: campDrawnBox(p, bodies[i]) }] : []));
+            // A Gyarados is shown, and the lake is used: a full camp shows
+            // at least four.
+            expect(placed.filter(r => r.species === 'Gyarados').length, `${name} seed ${seed}`).toBeGreaterThanOrEqual(1);
+            expect(placed.length, `${name} seed ${seed}`).toBeGreaterThanOrEqual(species.length > 2 ? 4 : 1);
+            const arrival = campDrawnBox(g.spawn, CAMP_ARRIVAL_BOX);
+            for (const r of placed) {
+                const at = `${name} seed ${seed}: ${r.species} at ${r.p.x},${r.p.y}`;
+                // Out in the water, its whole drawing over it: not on the
+                // grass, a cliff or the waterfall.
+                expect(r.p.talk, at).toBeDefined();
+                expect(reach.has(`${r.p.x},${r.p.y}`), at).toBe(false);
+                expect(wholeInWater(r.box, g.water!), at).toBe(true);
+                // Seen from the shore, clear of the player at the arrival.
+                expect(r.box.x >= view.x && r.box.x + r.box.w <= view.x + view.w, at).toBe(true);
+                expect(r.box.y >= view.y && r.box.y + r.box.h <= view.y + view.h, at).toBe(true);
+                expect(insideRect(campDrawnBox(r.p, extents[species.indexOf(r.species)]), g), at).toBe(true);
+                expect(overlap(r.box, arrival), at).toBe(false);
+                // Talked to from a shore point the player can stand on.
+                expect(reach.has(`${r.p.talk!.x},${r.p.talk!.y}`), at).toBe(true);
+                for (const o of placed) {
+                    if (o === r) continue;
+                    expect(overlap(r.box, o.box), `${at} overlaps ${o.species} at ${o.p.x},${o.p.y}`).toBe(false);
+                    expect(Math.hypot(r.p.talk!.x - o.p.talk!.x, r.p.talk!.y - o.p.talk!.y), `${at} shares a shore point`)
+                        .toBeGreaterThanOrEqual(CAMP_SHORE_SPACING);
+                }
+            }
+            // The cast is spread across the lake, not bunched at the shore.
+            if (placed.length > 1) {
+                const xs = placed.map(r => r.p.x);
+                expect(Math.max(...xs) - Math.min(...xs), `${name} seed ${seed}`).toBeGreaterThanOrEqual(view.w / 3);
+            }
+        }
+    });
+
+    it('keeps its strolls in the water and off its neighbours', () => {
+        const g = { ...ground(slug), view: VIEWS[0] };
+        const reach = campReach(g);
+        const extent = extentOf('Gyarados');
+        const body = bodyOf('Gyarados');
+        const open = campOpenWater(g, reach, body);
+        const small = bodyOf('Feebas');
+        const [a, b] = campCast(g, [extent, extentOf('Feebas')], 7, [true, true], [body, small]);
+        const rand = campRandom(3);
+        let from = a!;
+        for (let beat = 0; beat < 40; beat++) {
+            const next = campWanderTarget(from, a!, BALANCE.camps.wanderRadiusPx, g, open, [b!], rand, extent, [campDrawnBox(b!, small)], body);
+            if (!next) continue;
+            expect(open.has(`${next.x},${next.y}`)).toBe(true);
+            expect(overlap(campDrawnBox(next, body), campDrawnBox(b!, small))).toBe(false);
+            from = next;
+        }
+    });
+
+    it('keeps a resident that does not swim on the shore', () => {
+        expect(campSwims('Charmander', slug)).toBe(false);
+        const g = ground(slug);
+        const reach = campReach(g);
+        const spots = campCast(g, [ORDINARY, ORDINARY, ORDINARY], 7, [false, false, false]);
+        for (const p of spots) {
+            if (!p) continue;
+            expect(p.talk).toBeUndefined();
+            expect(reach.has(`${p.x},${p.y}`), `${p.x},${p.y}`).toBe(true);
+        }
+    });
+
+    it('looks the camera down at the lake: the player stays on screen, the water fills the rest', () => {
+        const g = ground(slug);
+        const reach = campReach(g);
+        expect(campLooksDown(g, reach)).toBe(true);
+        for (const camera of VIEWS) {
+            const offset = campLookOffset(camera.height);
+            for (const id of reach) {
+                const y = Number(id.split(',')[1]);
+                const top = Math.min(Math.max(0, y + offset - camera.height / 2), g.height - camera.height);
+                // The player, and the walk-up label over its head (a line
+                // of text, about 12px), stay in view as far as the painting
+                // goes: looking down never pushes them off its top.
+                const label = Math.max(0, y - PROMPT_LIFT_PX.player - 12);
+                expect(label - top, `${id} in a ${camera.width}px view`).toBeGreaterThanOrEqual(0);
+            }
+        }
+        expect(campLooksDown(ground('energetic-forest'), campReach(ground('energetic-forest')))).toBe(false);
+    });
+
+    it('gives no other camp water to swim in: their maps carry no camp-only layer', () => {
+        for (const other of CAMP_SLUGS.filter(s => s !== slug)) {
+            expect(readDistrictMap(JSON.parse(readFileSync(`public/maps/zone-${other}.json`, 'utf8')) as TiledMapJson).campWater, other).toEqual([]);
+        }
     });
 });
 

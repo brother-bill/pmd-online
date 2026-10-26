@@ -1,6 +1,7 @@
 import { isCampSlug } from '../../config/camps.config';
 import type { CampSlug } from '../../config/camps.config';
 import { friendAreaFor } from '../zone/friend-area';
+import { pmdGenerations } from '../pokemon-data/pmd-generations';
 
 /**
  * Who has a home (doc 65). Pure: no storage, no Angular, no Phaser — the save
@@ -73,6 +74,17 @@ export function habitatOf(species: string): CampSlug {
     // camps.config prices every one of them; `camps.config.spec.ts` holds the
     // two tables together. The fallback is for a corrupted species string.
     return isCampSlug(slug) ? slug : 'energetic-forest';
+}
+
+/**
+ * Does this resident swim in `camp`'s water (doc 65 §5)? A Water type does,
+ * and so does anything native to the camp (Waterfall Lake's own Gyarados,
+ * Feebas and Milotic), wherever its typing puts it. Only a camp whose map
+ * marks "Camp water" offers it any.
+ */
+export function campSwims(species: string, camp: CampSlug): boolean {
+    const types: readonly string[] = pmdGenerations.get(9).species.get(species)?.types ?? [];
+    return types.includes('Water') || habitatOf(species) === camp;
 }
 
 /** The parts of a roster entry this module reads. */

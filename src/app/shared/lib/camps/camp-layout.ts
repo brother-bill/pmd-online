@@ -42,6 +42,19 @@ export interface CampGround {
     readonly stations: readonly CampPoint[];
     /** Where the player arrives; the flood starts here. */
     readonly spawn: CampPoint;
+    /**
+     * Open water only a swimmer may stand in (the map's camp-only "Camp
+     * water" layer). The player still cannot walk it: a swimmer out there is
+     * talked to from the shore (`campOpenWater`, `CampSpot.talk`).
+     */
+    readonly water?: readonly CampRect[];
+    /**
+     * How much of the painting the camera shows at once, world px (the
+     * camera's size over its zoom). A swimmer stands where the camera, which
+     * follows the player along the shore, shows it whole. Without one, a
+     * 16:9 screen fitted to the painting's width.
+     */
+    readonly view?: { readonly width: number; readonly height: number };
 }
 
 /** The flood's grid, px. Finer than a body, so narrow paths still connect. */
@@ -158,56 +171,266 @@ export function campSpots(ground: CampGround, count: number, seed: number): Camp
 }
 
 /**
+ * A resident's home spot. One standing out in the camp's water also has
+ * `talk`: the point on the player's ground its walk-up prompt fires from,
+ * the nearest bit of shore no other resident's prompt is on.
+ */
+export interface CampSpot extends CampPoint {
+    readonly talk?: CampPoint;
+}
+
+/**
  * A home spot for each resident, by its extent: the biggest placed first,
  * the first one random (by `seed`), every next one the allowed point
  * farthest from the arrival and from everyone already placed, and only
- * where every frame it can show stays on the painting (`campShowsWhole`). Null for a resident the ground has no room left for —
- * a crowded camp shows fewer residents, never two in one spot and never one
- * cut off by the edge.
+ * where every frame it can show stays on the painting (`campShowsWhole`).
+ * Null for a resident the ground has no room left for — a crowded camp
+ * shows fewer residents, never two in one spot and never one cut off by the
+ * edge.
+ *
+ * A resident that `swims` goes out into the camp's open water when the
+ * camp has any for its size (`campOpenWater`), and only there. Out there its
+ * body (`bodies`: the pixels it really draws, a PMD frame's padding left
+ * out) is kept off everybody else's, and it gets a shore point of
+ * its own to be talked to from (`campShorePoint`); one with no free shore
+ * point left is not shown, so every resident shown can be talked to.
  */
-export function campCast(ground: CampGround, extents: readonly CampExtent[], seed: number): (CampPoint | null)[] {
+export function campCast(
+    ground: CampGround,
+    extents: readonly CampExtent[],
+    seed: number,
+    swims: readonly boolean[] = [],
+    bodies: readonly CampExtent[] = extents,
+): (CampSpot | null)[] {
     const reach = campReach(ground);
-    const candidates: CampPoint[] = [];
-    for (const id of reach) {
+    const shore = [...reach].map(id => {
         const [x, y] = id.split(',').map(Number);
-        const p = { x, y };
-        // Every other grid point is plenty of choice and halves the search.
-        if ((x / CAMP_CELL) % 2 !== 0 || (y / CAMP_CELL) % 2 !== 0) continue;
-        if (campSpotAllowed(p, ground, reach)) candidates.push(p);
-    }
-    // Reach is a Set in flood order; sort so the layout does not depend on it.
-    candidates.sort((a, b) => a.y - b.y || a.x - b.x);
-    const spots: (CampPoint | null)[] = extents.map(() => null);
-    if (candidates.length === 0) return spots;
+        return { x, y };
+    });
+    const pick = (ids: Iterable<string>, allowed: ReadonlySet<string>, every = 2): CampPoint[] => {
+        const out: CampPoint[] = [];
+        for (const id of ids) {
+            const [x, y] = id.split(',').map(Number);
+            const p = { x, y };
+            // Every other grid point is plenty of choice on land and halves the search.
+            if ((x / CAMP_CELL) % every !== 0 || (y / CAMP_CELL) % every !== 0) continue;
+            if (campSpotAllowed(p, ground, allowed)) out.push(p);
+        }
+        // Reach is a Set in flood order; sort so the layout does not depend on it.
+        return out.sort((a, b) => a.y - b.y || a.x - b.x);
+    };
+    const land = pick(reach, reach);
+    const waterSpots = new Map<string, CampPoint[]>();
+    const waterFor = (extent: CampExtent): CampPoint[] => {
+        const id = `${extent.halfWidth},${extent.up},${extent.down}`;
+        let found = waterSpots.get(id);
+        if (!found) {
+            const open = campOpenWater(ground, reach, extent);
+            // Open water is scarcer for a big swimmer: every grid point counts.
+            found = pick(open, open, 1);
+            waterSpots.set(id, found);
+        }
+        return found;
+    };
+    const spots: (CampSpot | null)[] = extents.map(() => null);
     const size = (e: CampExtent) => e.halfWidth * (e.up + e.down);
     const order = extents.map((_, i) => i).sort((a, b) => size(extents[b]) - size(extents[a]) || a - b);
     const rand = campRandom(seed);
-    const placed: CampPoint[] = [];
-    for (const i of order) {
-        const fits = candidates.filter(p => campShowsWhole(p, extents[i], ground));
-        let best: CampPoint | null = null;
-        if (placed.length === 0) {
-            best = fits.length > 0 ? fits[Math.floor(rand() * fits.length)] : null;
-        } else {
-            let bestScore = -1;
-            for (const p of fits) {
-                let nearest = Math.hypot(p.x - ground.spawn.x, p.y - ground.spawn.y);
-                for (const s of placed) nearest = Math.min(nearest, Math.hypot(p.x - s.x, p.y - s.y));
-                if (nearest < CAMP_CLEARANCE.neighbour) continue;
-                // A little noise breaks ties between equally far points, so the
-                // cast does not line up on the painting's edge every time.
-                const score = nearest + rand() * 6;
-                if (score > bestScore) {
-                    bestScore = score;
-                    best = p;
-                }
+    const placed: { p: CampPoint; box: CampRect; wet: boolean; talk: CampPoint }[] = [];
+    const choose = (candidates: readonly CampPoint[], extent: CampExtent, body: CampExtent, wet: boolean): CampSpot | null => {
+        let best: CampSpot | null = null;
+        let bestScore = -1;
+        const first: CampSpot[] = [];
+        for (const p of candidates) {
+            if (!campShowsWhole(p, extent, ground)) continue;
+            const box = campDrawnBox(p, body);
+            // Nothing a swimmer draws lies on anybody else's drawing.
+            if (placed.some(q => (wet || q.wet) && rectsOverlap(box, q.box))) continue;
+            let nearest = Math.hypot(p.x - ground.spawn.x, p.y - ground.spawn.y);
+            for (const q of placed) nearest = Math.min(nearest, Math.hypot(p.x - q.p.x, p.y - q.p.y));
+            if (placed.length > 0 && nearest < CAMP_CLEARANCE.neighbour) continue;
+            // A little noise breaks ties between equally far points, so the
+            // cast does not line up on the painting's edge every time.
+            if (placed.length === 0) {
+                // The first one anywhere it fits, by the seed.
+                const talk = wet ? campShorePoint(p, shore, []) : null;
+                if (!wet || talk) first.push(talk ? { x: p.x, y: p.y, talk } : p);
+                continue;
             }
+            const score = nearest + rand() * 6;
+            if (score <= bestScore) continue;
+            let talk: CampPoint | null = null;
+            if (wet) {
+                talk = campShorePoint(p, shore, placed.map(q => q.talk));
+                if (!talk) continue;
+            }
+            bestScore = score;
+            best = talk ? { x: p.x, y: p.y, talk } : p;
         }
-        if (!best) continue;
-        spots[i] = best;
-        placed.push(best);
+        return placed.length === 0 ? (first.length > 0 ? first[Math.floor(rand() * first.length)] : null) : best;
+    };
+    for (const i of order) {
+        const extent = extents[i];
+        const body = bodies[i] ?? extent;
+        const water = swims[i] ? waterFor(body) : [];
+        // A swimmer with open water to go to stays out of the player's way:
+        // when the lake is full it is not shown, rather than crowding the shore.
+        const spot = water.length > 0 ? choose(water, extent, body, true) : choose(land, extent, body, false);
+        if (!spot) continue;
+        spots[i] = spot;
+        placed.push({ p: spot, box: campDrawnBox(spot, body), wet: !!spot.talk, talk: spot.talk ?? spot });
     }
     return spots;
+}
+
+function rectsOverlap(a: CampRect, b: CampRect): boolean {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/**
+ * How far apart two residents' walk-up points are kept, px: the player
+ * standing on one is always nearer it than the next, so each is its own.
+ */
+export const CAMP_SHORE_SPACING = 24;
+
+/**
+ * Where on the player's ground (`shore`, the reach) a swimmer at `p` is
+ * talked to from: the nearest point at least `CAMP_SHORE_SPACING` from
+ * every walk-up point already `taken`. Null when there is none.
+ */
+export function campShorePoint(p: CampPoint, shore: readonly CampPoint[], taken: readonly CampPoint[]): CampPoint | null {
+    let best: CampPoint | null = null;
+    let bestDistance = Infinity;
+    for (const s of shore) {
+        const distance = Math.hypot(s.x - p.x, s.y - p.y);
+        if (distance >= bestDistance) continue;
+        if (taken.some(t => Math.hypot(t.x - s.x, t.y - s.y) < CAMP_SHORE_SPACING)) continue;
+        best = s;
+        bestDistance = distance;
+    }
+    return best;
+}
+
+/** Without a measured camera: a 16:9 screen fitted to the painting's width. */
+export const CAMP_VIEW_ASPECT = 9 / 16;
+
+/** The player's drawing at the arrival, from the spawn point, px: no swimmer's drawing lies on it. */
+export const CAMP_ARRIVAL_BOX: CampExtent = { halfWidth: 20, up: 32, down: 16 };
+
+function inWater(x: number, y: number, water: readonly CampRect[]): boolean {
+    return water.some(r => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+}
+
+/**
+ * On a camp whose water lies below the shore (Waterfall Lake), the camera
+ * looks out over it: it keeps the player this far under the view's top
+ * edge, px, rather than in the middle, so the lake fills the rest. Room
+ * for the player and its walk-up label over its head.
+ */
+export const CAMP_LOOK_MARGIN = 56;
+
+/** Does the camp's open water lie below the player's ground (the camera looks down at it)? */
+export function campLooksDown(ground: CampGround, reach: ReadonlySet<string>): boolean {
+    const water = ground.water ?? [];
+    if (water.length === 0 || reach.size === 0) return false;
+    let area = 0;
+    let wetY = 0;
+    for (const r of water) {
+        area += r.w * r.h;
+        wetY += r.w * r.h * (r.y + r.h / 2);
+    }
+    let dryY = 0;
+    for (const id of reach) dryY += Number(id.split(',')[1]);
+    return wetY / area > dryY / reach.size;
+}
+
+/** How far below the player the camera centres when it looks down at the water, px. */
+export function campLookOffset(viewHeight: number): number {
+    return Math.max(0, viewHeight / 2 - CAMP_LOOK_MARGIN);
+}
+
+/**
+ * What the camera can show while the player stands somewhere in `reach`: it
+ * follows the player (looking down at the water, `campLooksDown`) and stops
+ * at the painting's edges, so this is every window it can frame, kept
+ * `CAMP_VIEW_MARGIN` in from its edges. A painting smaller than the view on
+ * an axis is shown whole on it.
+ */
+export function campShoreView(ground: CampGround, reach: ReadonlySet<string>): CampRect {
+    const view = ground.view ?? { width: ground.width, height: ground.width * CAMP_VIEW_ASPECT };
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const id of reach) {
+        const [x, y] = id.split(',').map(Number);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+    }
+    if (x0 > x1) return { x: 0, y: 0, w: 0, h: 0 };
+    const axis = (lo: number, hi: number, span: number, size: number, ahead: number): [number, number] => {
+        if (span >= size) return [0, size];
+        const start = (p: number) => Math.min(Math.max(0, p + ahead - span / 2), size - span);
+        return [start(lo) + CAMP_VIEW_MARGIN, start(hi) + span - CAMP_VIEW_MARGIN];
+    };
+    const [left, right] = axis(x0, x1, view.width, ground.width, 0);
+    const down = campLooksDown(ground, reach) ? campLookOffset(view.height) : 0;
+    const [top, bottom] = axis(y0, y1, view.height, ground.height, down);
+    return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/** How far inside the camera's edge a swimmer's drawing is kept, px. */
+export const CAMP_VIEW_MARGIN = 8;
+
+/**
+ * Where a swimmer whose body reaches `extent` may stand out in the camp's
+ * water: off the player's ground, its whole body and feet over the water
+ * (so never on a cliff, a bank or the waterfall), on the painting, inside
+ * what the camera shows from the shore (`campShoreView`), and off the
+ * player's drawing at the arrival. Empty for a camp with no water.
+ */
+export function campOpenWater(ground: CampGround, reach: ReadonlySet<string>, extent: CampExtent): Set<string> {
+    const water = ground.water ?? [];
+    const out = new Set<string>();
+    if (water.length === 0 || reach.size === 0) return out;
+    // A summed table of wet 4px cells answers "is this whole box wet" at once.
+    const cols = Math.ceil(ground.width / CAMP_CELL);
+    const rows = Math.ceil(ground.height / CAMP_CELL);
+    const sum = new Int32Array((cols + 1) * (rows + 1));
+    const at = (i: number, j: number) => sum[j * (cols + 1) + i];
+    for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+            const wet = inWater(i * CAMP_CELL + CAMP_CELL / 2, j * CAMP_CELL + CAMP_CELL / 2, water) ? 1 : 0;
+            sum[(j + 1) * (cols + 1) + i + 1] = wet + at(i + 1, j) + at(i, j + 1) - at(i, j);
+        }
+    }
+    const allWet = (box: CampRect): boolean => {
+        const i0 = Math.floor(box.x / CAMP_CELL);
+        const j0 = Math.floor(box.y / CAMP_CELL);
+        const i1 = Math.ceil((box.x + box.w) / CAMP_CELL);
+        const j1 = Math.ceil((box.y + box.h) / CAMP_CELL);
+        if (i0 < 0 || j0 < 0 || i1 > cols || j1 > rows) return false;
+        return at(i1, j1) - at(i0, j1) - at(i1, j0) + at(i0, j0) === (i1 - i0) * (j1 - j0);
+    };
+    const view = campShoreView(ground, reach);
+    const arrival = campDrawnBox(ground.spawn, CAMP_ARRIVAL_BOX);
+    for (let y = 0; y <= ground.height; y += CAMP_CELL) {
+        for (let x = 0; x <= ground.width; x += CAMP_CELL) {
+            if (reach.has(`${x},${y}`)) continue;
+            const drawn = campDrawnBox({ x, y }, extent);
+            const left = Math.min(drawn.x, x + BODY.left);
+            const top = Math.min(drawn.y, y + BODY.top);
+            const right = Math.max(drawn.x + drawn.w, x + BODY.right);
+            const bottom = Math.max(drawn.y + drawn.h, y + BODY.bottom);
+            const box = { x: left, y: top, w: right - left, h: bottom - top };
+            if (!inside(box, ground) || box.x < view.x || box.x + box.w > view.x + view.w || box.y < view.y || box.y + box.h > view.y + view.h) continue;
+            if (rectsOverlap(box, arrival) || !allWet(box)) continue;
+            out.add(`${x},${y}`);
+        }
+    }
+    return out;
 }
 
 /** Is the straight walk from `a` to `b` on reachable ground the whole way? */
@@ -224,7 +447,8 @@ export function campWalkClear(a: CampPoint, b: CampPoint, reach: ReadonlySet<str
  * Where a resident at `from` strolls next: an allowed point within `radius`
  * of its home spot, reached in a straight line over walkable ground, and not
  * within a neighbour's distance of anybody else (`others`, their CURRENT
- * spots and targets). Null when nothing qualifies — it stays put this beat.
+ * spots and targets), nor with its `body` on any box in `apart` (what a
+ * swimmer keeps off). Null when nothing qualifies — it stays put this beat.
  */
 export function campWanderTarget(
     from: CampPoint,
@@ -235,6 +459,8 @@ export function campWanderTarget(
     others: readonly CampPoint[],
     rand: () => number,
     extent: CampExtent = CAMP_NO_EXTENT,
+    apart: readonly CampRect[] = [],
+    body: CampExtent = extent,
 ): CampPoint | null {
     for (let attempt = 0; attempt < 12; attempt++) {
         const angle = rand() * Math.PI * 2;
@@ -244,6 +470,7 @@ export function campWanderTarget(
         if (!campSpotAllowed(p, ground, reach)) continue;
         if (!campShowsWhole(p, extent, ground)) continue;
         if (others.some(o => Math.hypot(o.x - p.x, o.y - p.y) < CAMP_CLEARANCE.neighbour)) continue;
+        if (apart.some(box => rectsOverlap(campDrawnBox(p, body), box))) continue;
         if (!campWalkClear(from, p, reach)) continue;
         return p;
     }
@@ -341,13 +568,14 @@ export function campLettersFit(p: CampPoint, extent: CampExtent, ground: CampGro
 export interface CampMapLike {
     readonly widthPx: number;
     readonly heightPx: number;
+    readonly campWater?: readonly CampRect[];
     readonly colliders: readonly CampCollider[];
     readonly exits: ReadonlyMap<string, CampRect>;
     readonly stations: readonly (CampPoint & { readonly name: string })[];
 }
 
 /** A camp's ground from its map: every authored point but the arrival is kept clear. */
-export function campGroundOf(map: CampMapLike, spawn: CampPoint): CampGround {
+export function campGroundOf(map: CampMapLike, spawn: CampPoint, view?: { width: number; height: number }): CampGround {
     return {
         width: map.widthPx,
         height: map.heightPx,
@@ -355,5 +583,7 @@ export function campGroundOf(map: CampMapLike, spawn: CampPoint): CampGround {
         exits: [...map.exits.values()],
         stations: map.stations.filter(station => station.name !== 'spawn'),
         spawn,
+        water: map.campWater ?? [],
+        ...(view ? { view } : {}),
     };
 }

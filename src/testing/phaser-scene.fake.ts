@@ -375,6 +375,7 @@ export function fakePhaserScene(
 
     // Phaser uses EventEmitter3, which has no Node listener warning threshold.
     const loaderEvents = new EventEmitter().setMaxListeners(0);
+    const textureEvents = new EventEmitter().setMaxListeners(0);
     let pending: LoadCall[] = [];
     let deferred = false;
     let starts = 0;
@@ -446,7 +447,15 @@ export function fakePhaserScene(
             exists: (key: string) => textures.has(key),
             getFrame: (atlas: string, frame: string) =>
                 textures.has(atlas) ? { name: frame } : undefined,
-            remove: (key: string) => textures.delete(key),
+            // Phaser's TextureManager emits REMOVE ('removetexture') with the
+            // key once the texture is gone, synchronously, as this does.
+            remove: (key: string) => {
+                const had = textures.delete(key);
+                if (had) textureEvents.emit('removetexture', key);
+                return had;
+            },
+            on: textureEvents.on.bind(textureEvents),
+            off: textureEvents.off.bind(textureEvents),
         },
         anims: {
             exists: (key: string) => anims.has(key),
@@ -531,12 +540,12 @@ export function fakePhaserScene(
             addEvent: (config: { delay: number; callback: () => void }) => {
                 const entry = { delay: config.delay, callback: config.callback };
                 timers.push(entry);
-                return {
-                    remove: () => {
-                        const at = timers.indexOf(entry);
-                        if (at >= 0) timers.splice(at, 1);
-                    },
+                const remove = () => {
+                    const at = timers.indexOf(entry);
+                    if (at >= 0) timers.splice(at, 1);
                 };
+                // A TimerEvent's own `destroy()` takes it off the clock too.
+                return { remove, destroy: remove };
             },
         },
     } as unknown as Scene;

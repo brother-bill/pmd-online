@@ -1,0 +1,9 @@
+{
+    "source": "https://assets.tahatime.com/sprites/<id>/0000/{Idle,Walk,Sleep}-Anim.png, the alpha of every frame, measured 2026-10-26 (what `residentBody` reads at run time)",
+    "sprites": {
+        "0129": { "halfWidth": 15, "up": 20, "down": 13 },
+        "0130": { "halfWidth": 44, "up": 62, "down": 11 },
+        "0349": { "halfWidth": 16, "up": 23, "down": 11 },
+        "0350": { "halfWidth": 35, "up": 38, "down": 17 }
+    }
+}

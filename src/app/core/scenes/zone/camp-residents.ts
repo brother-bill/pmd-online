@@ -11,17 +11,22 @@ import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { createSpeechBubble, type SpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import {
     CAMP_BUBBLE,
+    campBubbleBox,
     campBubbleFits,
     campCast,
     campDrawnBox,
     campExtentOf,
     campLettersFit,
+    campLookOffset,
+    campLooksDown,
     campRandom,
     campReach,
+    campOpenWater,
     campWanderTarget,
     type CampExtent,
     type CampGround,
     type CampPoint,
+    type CampSpot,
     type CampRect,
 } from '../../../shared/lib/camps/camp-layout';
 import { DISTRICT_DEPTHS, sortMonByFeet } from '../district/district-plumbing';
@@ -58,6 +63,68 @@ export function residentExtent(manager: Pick<PokemonSpriteManager, 'getFrameSize
     return campExtentOf(frames.length > 0 ? frames : [[32, 32]]);
 }
 
+/**
+ * How far a resident's drawn pixels reach from its point, over every frame
+ * of the animations it plays: a PMD frame is a padded cell (Gyarados' is
+ * 88×128, its body about 88×73 of it), so this is what a swimmer keeps off
+ * the bank and its neighbours. Read off the loaded sheets' alpha; null when
+ * a sheet cannot be read (the frame extent stands in).
+ */
+export function residentBody(scene: Phaser.Scene, manager: PokemonSpriteManager): CampExtent | null {
+    const id = CAMP_RESIDENT_ANIMATIONS.map(name => manager.getAnimTextureKey(name)).join('|');
+    if (BODIES.has(id)) return BODIES.get(id)!;
+    const body = measureBody(scene, manager);
+    if (body) BODIES.set(id, body);
+    return body;
+}
+
+/** Bodies already measured, by sheet: a sheet's pixels never change. */
+const BODIES = new Map<string, CampExtent>();
+
+function measureBody(scene: Phaser.Scene, manager: PokemonSpriteManager): CampExtent | null {
+    try {
+        let halfWidth = 0;
+        let up = 0;
+        let down = 0;
+        let seen = false;
+        for (const name of CAMP_RESIDENT_ANIMATIONS) {
+            const size = manager.getFrameSize(name);
+            const texture = scene.textures?.get?.(manager.getAnimTextureKey(name));
+            const image = texture?.getSourceImage?.() as CanvasImageSource & { width: number; height: number } | undefined;
+            if (!size || !image || !(image.width > 0) || !(image.height > 0)) continue;
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width;
+            canvas.height = image.height;
+            const context = canvas.getContext('2d', { willReadFrequently: true });
+            if (!context) return null;
+            context.drawImage(image, 0, 0);
+            const alpha = context.getImageData(0, 0, image.width, image.height).data;
+            const [fw, fh] = size;
+            for (let fy = 0; fy + fh <= image.height; fy += fh) {
+                for (let fx = 0; fx + fw <= image.width; fx += fw) {
+                    for (let y = 0; y < fh; y++) {
+                        for (let x = 0; x < fw; x++) {
+                            if (alpha[((fy + y) * image.width + fx + x) * 4 + 3] === 0) continue;
+                            seen = true;
+                            halfWidth = Math.max(halfWidth, fw / 2 - x, x + 1 - fw / 2);
+                            up = Math.max(up, fh / 2 - y);
+                            down = Math.max(down, y + 1 - fh / 2);
+                        }
+                    }
+                }
+            }
+        }
+        return seen ? { halfWidth, up, down } : null;
+    } catch {
+        // A sheet the canvas may not read: the whole frame stands in.
+        return null;
+    }
+}
+
+function boxesMeet(a: CampRect, b: CampRect): boolean {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
 function bubbleRect(bubble: SpeechBubble): CampRect {
     const m = bubble.metrics();
     return { x: m.boxLeft, y: m.boxTop, w: m.boxW, h: m.boxH };
@@ -77,6 +144,8 @@ export interface CampResidentsDeps {
     translate(key: string): string;
     /** Called when a resident is busy talking: nobody wanders off mid-line. */
     talking(): boolean;
+    /** Whether this resident may stand in the camp's water (`campSwims`). */
+    swims(entry: PmdRosterEntry): boolean;
 }
 
 /** What `__pmdTestApi.campResidents()` reads back. */
@@ -92,6 +161,10 @@ export interface CampResidentReport {
     readonly drawn: CampRect;
     /** Its bubble's frame box as drawn (slide included), or null when silent. */
     readonly bubbleBox: CampRect | null;
+    /** Out in the water: the shore point the player talks to it from. */
+    readonly talk: CampPoint | null;
+    /** Where its drawn pixels are, standing where it is now (`residentBody`). */
+    readonly body: CampRect;
 }
 
 interface Resident {
@@ -102,6 +175,14 @@ interface Resident {
     readonly home: CampPoint;
     /** How far its frames reach: its whole drawing and bubble stay on the painting. */
     readonly extent: CampExtent;
+    /** How far its drawn pixels reach (`residentBody`): what a swimmer keeps clear. */
+    readonly body: CampExtent;
+    /** Where it may stroll: the player's ground, or the open water for one out swimming. */
+    readonly reach: ReadonlySet<string>;
+    /** Out in the water: the shore point the player talks to it from. */
+    readonly talk?: CampPoint;
+    /** The sheet it draws from; its eviction takes the resident down. */
+    readonly manager: PokemonSpriteManager;
     at: CampPoint;
     facing: Direction8;
     asleep: boolean;
@@ -119,6 +200,9 @@ export class CampResidents {
     private readonly residents = new Map<string, Resident>();
     private readonly reach: ReadonlySet<string>;
     private readonly rand: () => number;
+    /** The camp's water lies below the shore: with a swimmer out, the camera looks down at it. */
+    private readonly looksDown: boolean;
+    private lookingDown = false;
     private wanderTimer?: Phaser.Time.TimerEvent;
     private chatterTimer?: Phaser.Time.TimerEvent;
     private dead = false;
@@ -129,11 +213,13 @@ export class CampResidents {
      * and a dungeon's) while this scene, on its way out, still updates for a
      * frame, and a sprite stepping its animation onto a destroyed frame threw
      * in the game loop (seen leaving a camp of ten Groudon for the square).
-     * The camp is leaving anyway: those residents go now.
+     * The camp is leaving anyway: those residents go now. An eviction
+     * destroys the sheet's manager before it removes the atlas, so a
+     * resident whose manager is no longer ready is one whose frames are gone.
      */
-    private readonly textureRemoved = (key: string): void => {
+    private readonly textureRemoved = (): void => {
         for (const [id, r] of [...this.residents.entries()]) {
-            if (r.sprite.texture?.key === key || r.shadow.texture?.key === key) this.remove(id);
+            if (!r.manager.isReady()) this.remove(id);
         }
     };
 
@@ -144,6 +230,7 @@ export class CampResidents {
         seed: number,
     ) {
         this.reach = campReach(ground);
+        this.looksDown = campLooksDown(ground, this.reach);
         this.rand = campRandom(seed ^ 0x5bd1e995);
     }
 
@@ -168,7 +255,11 @@ export class CampResidents {
                     shiny: entry.shiny === true,
                     animations: CAMP_RESIDENT_ANIMATIONS,
                 });
-                return manager ? { entry, manager, extent: residentExtent(manager), index } : null;
+                if (!manager) return null;
+                const extent = residentExtent(manager);
+                const swims = deps.swims(entry);
+                const body = (swims ? residentBody(scene, manager) : null) ?? extent;
+                return { entry, manager, extent, body, swims, index };
             } catch {
                 return null;
             }
@@ -177,14 +268,21 @@ export class CampResidents {
         // Placed by size, once every frame size is known: the biggest first,
         // each only where its widest frame and its bubble stay on the painting.
         const rows = loaded.filter((row): row is NonNullable<typeof row> => row !== null);
-        const spots = campCast(ground, rows.map(row => row.extent), seed);
+        const spots = campCast(ground, rows.map(row => row.extent), seed, rows.map(row => row.swims), rows.map(row => row.body));
         const placed = rows.flatMap((row, i) => (spots[i] ? [{ ...row, spot: spots[i]! }] : []));
-        for (const row of placed) camp.stand(row.entry, row.manager, row.spot, row.extent, row.index);
+        for (const row of placed) camp.stand(row.entry, row.manager, row.spot, row.extent, row.body, row.index);
         camp.start();
         return camp;
     }
 
-    private stand(entry: PmdRosterEntry, manager: PokemonSpriteManager, spot: CampPoint, extent: CampExtent, index: number): void {
+    private stand(
+        entry: PmdRosterEntry,
+        manager: PokemonSpriteManager,
+        spot: CampSpot,
+        extent: CampExtent,
+        body: CampExtent,
+        index: number,
+    ): void {
         const driver = new PMDAnimationDriver(this.scene, manager);
         const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
         driver.ensureAnimations();
@@ -204,7 +302,11 @@ export class CampResidents {
                 .setDepth(DISTRICT_DEPTHS.above + 1))
             : [];
         this.residents.set(entry.id, {
-            entry, driver, sprite, shadow, home: spot, extent, at: spot, facing, asleep: sleepy, letters, bubbleText: null,
+            entry, driver, sprite, shadow, extent, body, manager,
+            // One out in the water strolls there; everyone else on the player's ground.
+            reach: spot.talk ? campOpenWater(this.ground, this.reach, body) : this.reach,
+            talk: spot.talk,
+            home: { x: spot.x, y: spot.y }, at: spot, facing, asleep: sleepy, letters, bubbleText: null,
         });
     }
 
@@ -240,6 +342,8 @@ export class CampResidents {
             bubble: r.bubbleText,
             drawn: campDrawnBox({ x: r.sprite.x, y: r.sprite.y }, r.extent),
             bubbleBox: r.bubble ? bubbleRect(r.bubble) : null,
+            talk: r.talk ?? null,
+            body: campDrawnBox({ x: r.sprite.x, y: r.sprite.y }, r.body),
         }));
     }
 
@@ -247,9 +351,16 @@ export class CampResidents {
         return this.residents.get(id)?.entry;
     }
 
-    /** Where each resident stands right now — the walk-up prompt's targets. */
-    targets(): { id: string; x: number; y: number }[] {
-        return [...this.residents.values()].map(r => ({ id: r.entry.id, x: r.sprite.x, y: r.sprite.y }));
+    /**
+     * The walk-up prompt's targets: where each resident stands right now, or
+     * for one out in the water the shore point it is talked to from, its
+     * label over the player there (nothing ashore to crowd it; over the
+     * lake it would sit on its neighbours).
+     */
+    targets(): { id: string; x: number; y: number; onPlayer?: boolean }[] {
+        return [...this.residents.values()].map(r => r.talk
+            ? { id: r.entry.id, x: r.talk.x, y: r.talk.y, onPlayer: true }
+            : { id: r.entry.id, x: r.sprite.x, y: r.sprite.y });
     }
 
     /**
@@ -305,7 +416,11 @@ export class CampResidents {
         for (const r of residents) {
             if (r.asleep || r.walking || r.bubble || this.rand() < 0.5) continue;
             const others = residents.filter(o => o !== r).map(o => o.target ?? o.at);
-            const next = campWanderTarget(r.at, r.home, BALANCE.camps.wanderRadiusPx, this.ground, this.reach, others, this.rand, r.extent);
+            // A swimmer's drawing, and anybody's near one, stays off the other's.
+            const apart = residents
+                .filter(o => o !== r && (r.talk || o.talk))
+                .flatMap(o => [o.at, ...(o.target ? [o.target] : [])].map(p => campDrawnBox(p, o.body)));
+            const next = campWanderTarget(r.at, r.home, BALANCE.camps.wanderRadiusPx, this.ground, r.reach, others, this.rand, r.extent, apart, r.body);
             if (!next) continue;
             const distance = Math.hypot(next.x - r.at.x, next.y - r.at.y);
             r.facing = deltaToDir(next.x - r.at.x, next.y - r.at.y);
@@ -336,7 +451,14 @@ export class CampResidents {
         if (this.dead || this.deps.talking()) return;
         const awake = [...this.residents.values()].filter(r => !r.asleep && !r.walking && !r.bubble);
         // Only one whose bubble stays on the painting speaks (doc 65 §5).
-        const speakers = awake.filter(r => campBubbleFits(r.at, r.extent, this.ground));
+        // Only where the bubble stays on the painting and off everybody
+        // else's drawing (a swimmer's neighbours are close by).
+        const residents = [...this.residents.values()];
+        const speakers = awake.filter(r => {
+            if (!campBubbleFits(r.at, r.extent, this.ground)) return false;
+            const bubble = campBubbleBox(r.at, r.extent, this.ground);
+            return !residents.some(o => o !== r && boxesMeet(bubble, campDrawnBox({ x: o.sprite.x, y: o.sprite.y }, o.body)));
+        });
         if (speakers.length === 0) return;
         const speaker = speakers[Math.floor(this.rand() * speakers.length)];
         const friend = awake.find(o => o !== speaker &&
@@ -395,6 +517,7 @@ export class CampResidents {
     private update(time: number): void {
         if (this.dead) return;
         const reduced = this.deps.reducedMotion();
+        this.lookDown();
         for (const r of this.residents.values()) {
             if (!r.sprite.active) continue;
             if (r.walking) sortMonByFeet(r.sprite, r.shadow);
@@ -409,9 +532,24 @@ export class CampResidents {
         }
     }
 
+    /**
+     * Keep the camera looking out over the water while a swimmer is out
+     * there (`campLookOffset`, the view `campCast` placed it in). Set every
+     * frame: following a rebuilt leader resets the camera's offset.
+     */
+    private lookDown(): void {
+        const camera = this.scene.cameras?.main;
+        if (!camera?.followOffset || !(camera.zoom > 0)) return;
+        const out = this.looksDown && [...this.residents.values()].some(r => r.talk);
+        if (!out && !this.lookingDown) return;
+        camera.followOffset.y = out ? -campLookOffset(camera.height / camera.zoom) : 0;
+        this.lookingDown = out;
+    }
+
     readonly destroy = (): void => {
         if (this.dead) return;
         this.dead = true;
+        if (this.lookingDown) this.scene.cameras?.main?.followOffset?.set(0, 0);
         this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.tick);
         this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
         this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
