@@ -344,6 +344,7 @@ export type StoryTextResult = Record<string, string>;
                 </div>
             </div>
             @if (skipOffer()) {
+                <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus, @angular-eslint/template/click-events-have-key-events -- not a control: stops a click on its buttons from also advancing the story box -->
                 <div class="tutorial-skip-actions" (click)="$event.stopPropagation()">
                     @if (tutorialSkip?.menuOpen()) {
                         <span>{{ t('story.tutorial.skip.menu') }}</span>

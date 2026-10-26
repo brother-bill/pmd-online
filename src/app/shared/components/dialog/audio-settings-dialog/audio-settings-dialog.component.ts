@@ -297,7 +297,7 @@ import {
                 <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
             }
 
-            <h2 id="signin-methods-title" tabindex="-1" class="title controls-title">{{ t('accountMethods.title') }}</h2>
+            <h2 id="signin-methods-title" tabindex="-1" data-pmd-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
             @if (auth.isSignedIn()) {
                 @if (auth.identities(); as identities) {
                     <ul class="identity-list" aria-labelledby="signin-methods-title">

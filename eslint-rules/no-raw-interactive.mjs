@@ -1,0 +1,107 @@
+/**
+ * `pmd/no-raw-interactive` — outside the shared UI lib, a template composes
+ * the lib's controls; it never hand-rolls one.
+ *
+ * Why (2026-10-26): the Colosseum HUD shipped as ~450 lines of raw
+ * `<button class="pmd-button">`, `.card` and `.piece` buttons with its own
+ * component-scoped `:focus-visible` ring, and a keyboard or pad player could
+ * not see the cursor. The lib (cursor lists, menus, dialog frame, tab strip,
+ * `appPmdButton`) had been fixed for exactly that a month earlier; a screen
+ * that does not use it does not get the fix.
+ *
+ * Reported, in templates outside `LIB_DIRS` (lib-scope.mjs):
+ * - `<button>` that is not `appPmdButton` and does not sit in (or on) a lib
+ *   row (`appPmdCursorRow`, `appPmdIconGrid`, `appPmdCursorList`);
+ * - `<a>` with no `href` (a button pretending to be a link);
+ * - any non-native element with `role="button"`, a `tabindex`, or a
+ *   `(click)` handler — a home-made control. Components (`app-*`, `lib-*`)
+ *   are not reported: they are lib or feature components with their own
+ *   templates, linted on their own.
+ *
+ * Native form fields (`input`, `select`, `textarea`) are not reported; a range
+ * input takes `appPmdRange`.
+ *
+ * Existing violations are on the counted, shrinking allowlist in
+ * lib-allowlist.mjs (see lib-scope.mjs `reportWithAllowance`).
+ */
+import { ALLOWANCE_SCHEMA, STALE_MESSAGE, appPath, inLib, reportWithAllowance } from './lib-scope.mjs';
+
+/** Attributes that make an element (or its subtree) lib-managed. */
+const LIB_HOSTS = ['apppmdcursorrow', 'apppmdicongrid', 'apppmdcursorlist'];
+
+const NATIVE = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'details', 'label', 'option', 'form']);
+
+function names(node) {
+    return [
+        ...node.attributes.map(a => String(a.name).toLowerCase()),
+        ...node.inputs.map(i => String(i.name).toLowerCase().replace(/^attr\./, '')),
+    ];
+}
+
+function has(node, name) {
+    return names(node).includes(name);
+}
+
+function staticValue(node, name) {
+    return node.attributes.find(a => String(a.name).toLowerCase() === name)?.value;
+}
+
+/** @type {import('eslint').Rule.RuleModule} */
+export default {
+    meta: {
+        type: 'problem',
+        docs: { description: 'Interactive UI outside the shared lib composes lib controls.' },
+        schema: ALLOWANCE_SCHEMA,
+        messages: {
+            rawButton:
+                'A raw <button> outside the shared lib. Use <button appPmdButton> (appPmdButton="primary" / "card"; ' +
+                'bind aria-pressed for a choice), or a lib list/menu row, so focus, hover and selected come from ' +
+                'src/styles.scss.',
+            anchorWithoutHref: 'An <a> without href is a button pretending to be a link: use <button appPmdButton>.',
+            homeMadeControl:
+                '<{{name}}> is made interactive by hand ({{how}}). Use a lib control (appPmdButton, a cursor-list ' +
+                'row, the row menu, the icon grid) instead, so its cursor is the shared one.',
+            staleAllowance: STALE_MESSAGE,
+        },
+    },
+    create(context) {
+        const services = context.sourceCode.parserServices;
+        if (!services?.convertNodeSourceSpanToLoc) return {};
+        if (inLib(appPath(context))) return {};
+        const problems = [];
+        /** Depth of enclosing lib-managed elements. */
+        let libDepth = 0;
+        const stack = [];
+        const add = (node, messageId, data) =>
+            problems.push({ loc: services.convertNodeSourceSpanToLoc(node.startSourceSpan), messageId, data });
+        return {
+            Element(node) {
+                const name = String(node.name).toLowerCase();
+                const libHost = LIB_HOSTS.some(h => has(node, h));
+                stack.push(libHost);
+                if (libHost) libDepth++;
+                if (name.startsWith('ng-') || name.includes('-')) return;
+                if (name === 'button') {
+                    if (!has(node, 'apppmdbutton') && libDepth === 0) add(node, 'rawButton');
+                    return;
+                }
+                if (name === 'a') {
+                    if (!has(node, 'href') && !has(node, 'routerlink')) add(node, 'anchorWithoutHref');
+                    return;
+                }
+                if (NATIVE.has(name) || libDepth > 0) return;
+                const how = [];
+                if (staticValue(node, 'role') === 'button') how.push('role="button"');
+                if (has(node, 'tabindex')) how.push('tabindex');
+                if (node.outputs.some(o => o.name === 'click')) how.push('(click)');
+                if (how.length) add(node, 'homeMadeControl', { name, how: how.join(', ') });
+            },
+            'Element:exit'() {
+                if (stack.pop()) libDepth--;
+            },
+            'Program:exit'() {
+                reportWithAllowance(context, problems, p => context.report(p));
+            },
+        };
+    },
+};

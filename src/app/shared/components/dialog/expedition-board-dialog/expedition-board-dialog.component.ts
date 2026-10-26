@@ -10,6 +10,7 @@ import { RescueService } from '../../../../core/services/rescue/rescue.service';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../core/services/rescue/rescue-claim-time';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** One parked expedition, decorated with its rescue-job status. */
 export interface ExpeditionRow {
@@ -38,7 +39,7 @@ export type ExpeditionBoardResult =
     selector: 'app-expedition-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Expedition board">
             <h2 class="title" pmdDialogHeader>Expeditions in progress</h2>
@@ -62,7 +63,7 @@ export type ExpeditionBoardResult =
                     <span class="actions">
                         <button
                             type="button"
-                            class="pmd-button action resume"
+                            appPmdButton class="action resume"
                             [disabled]="row.rescueStatus === 'waiting'"
                             [attr.aria-label]="'Resume ' + displayName(row.state)"
                             (click)="pick('resume', row.state)">
@@ -70,7 +71,7 @@ export type ExpeditionBoardResult =
                         </button>
                         <button
                             type="button"
-                            class="pmd-button action"
+                            appPmdButton class="action"
                             [attr.aria-label]="
                                 (row.rescueStatus === 'waiting' ? 'Give up on ' : 'Abandon ') +
                                 displayName(row.state)
@@ -87,7 +88,7 @@ export type ExpeditionBoardResult =
             <button
                 pmdDialogFooter
                 type="button"
-                class="pmd-button action later"
+                appPmdButton class="action later"
                 (click)="dialogRef.close(undefined)">
                 Later
             </button>

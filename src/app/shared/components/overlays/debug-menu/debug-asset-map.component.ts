@@ -59,24 +59,24 @@ const MOODS_STORAGE_KEY = 'pmd-debug-music-moods';
         <div class="map-panel" role="dialog" aria-label="Asset map">
             <div class="map-head">
                 <span class="map-title">ASSET MAP</span>
-                <button class="tab" [class.active]="tab() === 'items'" (click)="tab.set('items')">
+                <button type="button" class="tab" [class.active]="tab() === 'items'" (click)="tab.set('items')">
                     Items ({{ items.length }})
                 </button>
-                <button
+                <button type="button"
                     class="tab"
                     [class.active]="tab() === 'statuses'"
                     (click)="tab.set('statuses')">
                     Statuses ({{ statuses.length }})
                 </button>
-                <button class="tab" [class.active]="tab() === 'traps'" (click)="tab.set('traps')">
+                <button type="button" class="tab" [class.active]="tab() === 'traps'" (click)="tab.set('traps')">
                     Traps/Objects ({{ objects.length }})
                 </button>
-                <button class="tab" [class.active]="tab() === 'music'" (click)="tab.set('music')">
+                <button type="button" class="tab" [class.active]="tab() === 'music'" (click)="tab.set('music')">
                     Music ({{ tracks().length }})
                 </button>
                 <span class="spacer"></span>
-                <button class="tab export" (click)="exportJson()">Export JSON</button>
-                <button class="tab" (click)="closed.emit()">✕</button>
+                <button type="button" class="tab export" (click)="exportJson()">Export JSON</button>
+                <button type="button" class="tab" (click)="closed.emit()">✕</button>
             </div>
             @if (status(); as s) {
                 <div class="map-status">{{ s }}</div>

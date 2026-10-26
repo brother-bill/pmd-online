@@ -18,6 +18,7 @@ import { InputDeviceService } from '../../../../../core/services/input/input-dev
 import { BALANCE } from '../../../../config/balance.config';
 import { CAFE_NAME_DEFAULT_KEY, CAFE_NAME_REFUSAL_KEYS, checkCafeName } from '../../../../lib/kitchen/cafe-sign';
 import { ChatKeyboardComponent } from '../../chat/chat-keyboard.component';
+import { PmdButtonDirective } from '../../../button/pmd-button.directive';
 
 let nextId = 0;
 
@@ -46,7 +47,7 @@ let nextId = 0;
     selector: 'app-restaurant-sign-field',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ChatKeyboardComponent],
+    imports: [PmdButtonDirective, ChatKeyboardComponent],
     template: `
         <div class="sign">
             @if (editable()) {
@@ -69,7 +70,7 @@ let nextId = 0;
                         (keydown.enter)="onEnter($event)" />
                     <button
                         type="button"
-                        class="pmd-button small"
+                        appPmdButton class="small"
                         [attr.aria-disabled]="!canHang() || null"
                         (click)="hang()">
                         {{ t('story.restaurant.sign.hang') }}
@@ -90,7 +91,7 @@ let nextId = 0;
                 <div class="row-actions">
                     <button
                         type="button"
-                        class="pmd-button small"
+                        appPmdButton class="small"
                         [attr.aria-expanded]="keyboardOpen()"
                         (click)="toggleKeyboard()">
                         {{ t(keyboardOpen() ? 'story.restaurant.sign.hideKeyboard' : 'story.restaurant.sign.keyboard') }}
@@ -156,10 +157,6 @@ let nextId = 0;
                 font: inherit;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.3;
-            }
-            .field:focus-visible {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: 1px;
             }
             .field[aria-invalid='true'] {
                 border-color: #ff9b8f;

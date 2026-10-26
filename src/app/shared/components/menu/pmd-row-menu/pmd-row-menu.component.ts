@@ -103,6 +103,7 @@ let nextId = 0;
              is not a detail: a closed menu whose buttons were still in the
              tree would put five tab stops back on every row, which is the
              defect this component exists to remove. -->
+        <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a menu composite: keydown is delegated from its focused items -->
         <div
             #panel
             class="pmd-row-menu"
@@ -206,14 +207,6 @@ let nextId = 0;
             .menu-item:hover,
             .menu-item:focus {
                 background: rgba(255, 255, 255, 0.15);
-            }
-
-            /* The dialog cursor IS focus (styles.scss), and this panel is
-               outside the pane those rules scope to — so it draws its own,
-               with the same token and the same inset offset. */
-            .menu-item:focus {
-                outline: 2px solid var(--pmd-gold, #ffd54f);
-                outline-offset: -3px;
             }
 
             /* A refused action stays focusable and readable (aria-disabled,

@@ -598,12 +598,6 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 border-color: var(--pmd-gold);
             }
 
-            .cursor-pane:focus-visible,
-            .pick:focus-visible {
-                outline: 2px solid var(--pmd-gold);
-                outline-offset: 1px;
-            }
-
             .row-actions,
             .actions {
                 display: flex;

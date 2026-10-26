@@ -34,12 +34,10 @@ p, li { max-width: 75ch; }
 .intro { font-size: 1.2rem; }
 a { color: var(--pmd-gold); text-decoration: underline; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 0.15em; }
-:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
-    outline: 3px solid var(--pmd-gold); outline-offset: 3px;
-}
-// Fragment destinations stay focusable for reading order, without drawing
-// a control ring around static headings or the whole header.
-:where(h1, h2, header, main)[tabindex="-1"]:focus { outline: none; }
+// The focus ring is the app's one ring (src/styles.scss), which draws on
+// every control here too, keyboard and pad alike. Fragment destinations stay
+// focusable for reading order, marked data-pmd-focus-target so that ring
+// (and the browser's own outline) skips them.
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; }
 nav { align-self: start; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; }
 nav h2 { font-size: 1.1rem; }
@@ -71,7 +69,6 @@ footer { border-top: 1px solid #69778b; padding-top: 1rem; }
 }
 @media (forced-colors: active) {
     .note, section, footer { border-color: CanvasText; }
-    :focus { outline-color: Highlight; }
 }
 
 // The Journal's declared child region owns embedded-reader scrolling.

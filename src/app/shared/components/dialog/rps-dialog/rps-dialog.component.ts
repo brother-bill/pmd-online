@@ -23,6 +23,7 @@ import {
     type RpsThrow,
 } from '../../../lib/minigames/rock-paper-scissors';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 export interface RpsDialogData {
     /** `RPS_OPPONENTS` id. Defaults to the first row. */
@@ -95,7 +96,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
     selector: 'app-rps-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.rps.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.rps.title') }}</h2>
@@ -151,7 +152,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                             <li>
                                 <button
                                     type="button"
-                                    class="pmd-button throw"
+                                    appPmdButton class="throw"
                                     [attr.aria-label]="throwName(option)"
                                     (click)="throwHand(option)"
                                 >
@@ -164,11 +165,11 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                         }
                     </ul>
                 } @else {
-                    <button type="button" class="pmd-button pmd-button--primary action" (click)="playAgain()">
+                    <button type="button" appPmdButton="primary" class="action" (click)="playAgain()">
                         {{ t('story.rps.ui.again') }}
                     </button>
                 }
-                <button type="button" class="pmd-button action" (click)="leave()">
+                <button type="button" appPmdButton class="action" (click)="leave()">
                     {{ decided() ? t('story.rps.ui.done') : t('story.rps.ui.leave') }}
                 </button>
             </div>

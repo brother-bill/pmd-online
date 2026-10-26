@@ -171,6 +171,7 @@ const FOCUSABLE_SELECTOR = [
             @if (cue(); as shortcut) {
             <span class="cue" aria-hidden="true">{{ shortcut.prev }}</span>
             }
+            <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a tablist composite: keydown is delegated from its focused tabs -->
             <div
                 class="strip"
                 role="tablist"

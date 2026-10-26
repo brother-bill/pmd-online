@@ -233,7 +233,7 @@ describe('the menu panel’s colours on its translucent fill', () => {
     // The floor under the panel is anything, so both extremes.
     const grounds = [WHITE, BLACK].map(under => over(rgb, alpha, under));
     // ...and the cursor row's wash over each (`.menu-item.selected`).
-    const wash = number(PANEL, /\.menu-item\.selected,[^{]*\{[^}]*rgba\(255, 255, 255, ([\d.]+)\)/, 'wash');
+    const wash = number(PANEL, /\.menu-item\.selected\s*\{[^}]*rgba\(255, 255, 255, ([\d.]+)\)/, 'wash');
     const surfaces = [...grounds, ...grounds.map(ground => over(WHITE, wash, ground))];
 
     it('reads the panel fill from the shared stylesheet', () => {
@@ -263,7 +263,7 @@ describe('the menu panel’s colours on its translucent fill', () => {
 
     it('rings the cursor row in a colour at least 3:1 against the panel (SC 1.4.11)', () => {
         expect(PANEL).toMatch(
-            /\.menu-item\.selected,\s*\.menu-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--pmd-gold\)/,
+            /\.menu-item\.selected\s*\{[^}]*outline:\s*2px solid var\(--pmd-gold\)/,
         );
         for (const surface of surfaces) {
             expect(contrast(hex(token('pmd-gold')), surface)).toBeGreaterThanOrEqual(3);

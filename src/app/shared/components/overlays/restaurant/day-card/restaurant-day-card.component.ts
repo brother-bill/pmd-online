@@ -6,6 +6,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { NESTED_PARAMS } from './restaurant-day-card.model';
 import type { DayCardText, DayCardView } from './restaurant-day-card.model';
+import { PmdButtonDirective } from '../../../button/pmd-button.directive';
 
 /**
  * How long after opening a key or a tap may dismiss the card: the press that
@@ -41,7 +42,7 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
         '(document:keydown)': 'onKey($event)',
         '(document:pointerdown)': 'onPointer()',
     },
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame class="card" [label]="heading">
             <div class="head" pmdDialogHeader>
@@ -62,7 +63,7 @@ export type DayCardDialogData = DayCardView & { readonly party: boolean };
                 <p class="hint">{{ t({ key: card.party ? 'story.restaurant.daycard.partyHint' : 'story.restaurant.daycard.hint' }) }}</p>
             </div>
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" cdkFocusInitial (click)="dismiss()">
+                <button type="button" appPmdButton cdkFocusInitial (click)="dismiss()">
                     {{ t({ key: card.party ? 'story.restaurant.daycard.partyGo' : 'story.restaurant.daycard.go' }) }}
                 </button>
             </div>

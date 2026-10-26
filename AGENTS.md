@@ -1234,9 +1234,40 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   cached from the previous deploy showed new keys raw (playtest
   2026-09-27). That is the first suspect when a key that IS in en.json
   shows up raw in prod.
-- UI must be WCAG 2.2 AA: keyboard + gamepad + touch all first-class
-  (two input worlds: LibGamepadService for Angular UI, gamepad-poll for
-  Phaser gameplay).
+
+## Accessibility and controls (non-negotiable)
+
+WCAG 2.2 AA. A Colosseum HUD shipped on 2026-10-26 with a cursor a keyboard
+or pad player could not see, a month after dialogs were fixed for the same
+bug, because it hand-rolled its buttons and focus CSS. So:
+
+- **Interactive UI uses the shared lib; never hand-roll buttons, lists or
+  focus styles.** The lib is `src/app/shared/components/` `button/`
+  (`<button appPmdButton>`, `="primary"`, `="card"`; `appPmdRange` for a
+  slider), `cursor-list/` (`appPmdCursorList` + `appPmdCursorRow`,
+  `appPmdIconGrid`), `menu/` (`app-pmd-row-menu`), `scrollbar/`, and the
+  dialog frame and tab strip. Missing a primitive? Add it to the lib, with
+  a spec, not to your component.
+- **Focus, hover and selected are drawn by `src/styles.scss`, never a
+  component.** One gold inset ring on `:focus` (not `:focus-visible`: the
+  pad's `element.focus()` must paint it) for every focusable element
+  app-wide, `!important`. Selected = `aria-pressed` on an `appPmdButton`
+  (or the list row's own state). A focusable element without a role takes
+  `data-pmd-cursor` (draw the ring) or `data-pmd-focus-target` (a panel or
+  heading focus is parked on: no ring).
+- **Keyboard, controller and mouse/touch parity.** Every action works by
+  all three; a prompt names the real key AND pad button. Two input worlds:
+  LibGamepadService for Angular UI, gamepad-poll for Phaser gameplay.
+- **Enforced in `pnpm run lint`** (`eslint-rules/`): `pmd/no-raw-interactive`
+  (no raw `<button>`, href-less `<a>`, or `(click)`/`tabindex`/`role=button`
+  on a non-control outside the lib), `pmd/no-component-interaction-styles`
+  (no `:focus`, `:focus-visible`, `:hover`, `.selected`,
+  `[aria-pressed|selected|current]` or `outline: none` outside the lib),
+  `pmd/focusable-has-ring`, and the angular-eslint template a11y rules, which
+  now read inline templates too. Old code is on the COUNTED allowlist
+  `eslint-rules/lib-allowlist.mjs`; it only shrinks (a fixed file must lower
+  its count) and new code never goes on it. Unit specs:
+  `button/pmd-button.directive.spec.ts`, `dialog-focus-indicator.spec.ts`.
 
 ## Workflow
 

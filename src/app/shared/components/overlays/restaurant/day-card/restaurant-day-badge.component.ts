@@ -73,10 +73,6 @@ import type { DayCardText } from './restaurant-day-card.model';
                 text-shadow: inherit;
                 cursor: pointer;
             }
-            .badge:focus-visible {
-                outline: 3px solid var(--pmd-gold, #f8d030);
-                outline-offset: 2px;
-            }
             .glyph {
                 display: inline-grid;
                 place-items: center;

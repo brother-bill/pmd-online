@@ -11,6 +11,7 @@ import type {
     StatusSubject,
     StatusWeather,
 } from '../../../lib/status/describe-status';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** What the opener hands the panel: who, and what the floor's sky is doing. */
 export interface StatusPanelData {
@@ -57,7 +58,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
     selector: 'app-status-panel-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.status.aria')"
@@ -131,7 +132,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
                 </section>
             </div>
 
-            <button type="button" class="pmd-button close" pmdDialogFooter (click)="close()">
+            <button type="button" appPmdButton class="close" pmdDialogFooter (click)="close()">
                 {{ t('story.status.close') }}
             </button>
         </app-pmd-dialog-frame>

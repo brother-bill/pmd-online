@@ -58,6 +58,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
             class="full-view"
             role="dialog"
             aria-modal="true"
+            data-pmd-focus-target
             [attr.aria-labelledby]="labelledBy()"
             [attr.aria-describedby]="describedBy()"
             tabindex="-1"
@@ -89,7 +90,6 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
                 flex-direction: column;
                 background: var(--full-view-bg, #0b1422);
                 color: #fff;
-                outline: none;
             }
         `,
     ],

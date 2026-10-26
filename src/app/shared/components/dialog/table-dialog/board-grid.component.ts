@@ -63,6 +63,7 @@ export function artKey(art: MinigameArt): string {
         '[style.--rows]': 'view().rows',
     },
     template: `
+        <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a grid composite: keydown is delegated from its focused cells -->
         <div
             #grid
             class="grid"

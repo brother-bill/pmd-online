@@ -22,6 +22,7 @@ import {
 import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
 import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * Each connection state's full sentence and its glyph. Static keys so
@@ -88,7 +89,7 @@ let nextDialogId = 0;
     selector: 'app-party-status-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, RankBadgeComponent, RegisteredSealComponent, PartyDiagnosticsPanelComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, RankBadgeComponent, RegisteredSealComponent, PartyDiagnosticsPanelComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.party.status.aria')"
@@ -183,7 +184,7 @@ let nextDialogId = 0;
                         readonly
                         spellcheck="false"
                         [value]="reportText()"></textarea>
-                    <button type="button" class="pmd-button select-report" (click)="reportField.select()">
+                    <button type="button" appPmdButton class="select-report" (click)="reportField.select()">
                         {{ t('story.party.status.report.select') }}
                     </button>
                 </div>
@@ -195,13 +196,13 @@ let nextDialogId = 0;
                 <!-- Offered in or out of a party: a join that failed or
                      ended is exactly when the diagnostics are wanted. The
                      button stays put while its words change, so focus does. -->
-                <button type="button" class="pmd-button diagnostics-toggle" (click)="toggleView()">
+                <button type="button" appPmdButton class="diagnostics-toggle" (click)="toggleView()">
                     {{ t(view() === 'diagnostics' ? 'story.party.status.diag.back' : 'story.party.status.diag.open') }}
                 </button>
                 @if (session.isActive() && view() === 'members') {
                 <button
                     type="button"
-                    class="pmd-button copy-report"
+                    appPmdButton class="copy-report"
                     [disabled]="reportStatus() === 'preparing'"
                     (click)="copyConnectionReport()">
                     {{ t(reportStatus() === 'preparing' ? 'story.party.status.report.preparing' : 'story.party.status.report.copy') }}
@@ -209,10 +210,10 @@ let nextDialogId = 0;
                 }
                 <!-- The anonymised report that goes to us (doc 51 §6); the
                      copy beside it names the team, for the player's own use. -->
-                <button type="button" class="pmd-button issue-report" (click)="openIssueReport()">
+                <button type="button" appPmdButton class="issue-report" (click)="openIssueReport()">
                     {{ t('story.issueReport.open') }}
                 </button>
-                <button type="button" class="pmd-button close" (click)="close()">
+                <button type="button" appPmdButton class="close" (click)="close()">
                     {{ t('story.status.close') }}
                 </button>
             </div>

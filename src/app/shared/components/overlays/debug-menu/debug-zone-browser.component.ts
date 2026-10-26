@@ -115,7 +115,7 @@ type Detail =
             <div class="zb-head">
                 <span class="zb-title">ZONES</span>
                 @for (option of kindOptions; track option.kind) {
-                    <button
+                    <button type="button"
                         class="tab"
                         [class.active]="kind() === option.kind"
                         [attr.aria-pressed]="kind() === option.kind"
@@ -131,8 +131,8 @@ type Detail =
                     [value]="text()"
                     (input)="setText($any($event.target).value)" />
                 <span class="spacer"></span>
-                <button class="tab" (click)="back()">Back to square</button>
-                <button class="tab" aria-label="Close zone browser" (click)="closed.emit()">✕</button>
+                <button type="button" class="tab" (click)="back()">Back to square</button>
+                <button type="button" class="tab" aria-label="Close zone browser" (click)="closed.emit()">✕</button>
             </div>
             @if (status(); as s) {
                 <div class="zb-status" role="status">{{ s }}</div>
@@ -150,6 +150,7 @@ type Detail =
                     <div class="zb-spacer" [style.height.px]="rows().length * rowPx">
                         <div class="zb-window" [style.transform]="'translateY(' + windowStart() * rowPx + 'px)'">
                             @for (row of visibleRows(); track row.slug) {
+                                <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus, @angular-eslint/template/click-events-have-key-events -- an aria-activedescendant option: the listbox owns the keys -->
                                 <div
                                     class="zb-row"
                                     role="option"
@@ -189,7 +190,7 @@ type Detail =
                                     (change)="overlayOn.set($any($event.target).checked)" />
                                 overlay
                             </label>
-                            <button class="tab" [disabled]="maps().get(row.slug) !== 'yes'" (click)="enter(row.slug)">
+                            <button type="button" class="tab" [disabled]="maps().get(row.slug) !== 'yes'" (click)="enter(row.slug)">
                                 Enter
                             </button>
                         </div>
@@ -246,7 +247,6 @@ type Detail =
             .tab { cursor: pointer; }
             .tab.active { background: #2c3c62; border-color: #ffd76a; }
             .tab:disabled { opacity: 0.45; cursor: default; }
-            .tab:focus, .zb-filter:focus, .zb-list:focus { outline: 2px solid var(--pmd-gold); outline-offset: -3px; }
             .zb-status { color: #9fe8a8; }
             .zb-body { flex: 1; min-height: 0; display: flex; gap: 10px; border-top: 1px solid #3a4a6a; padding-top: 6px; }
             .zb-list { width: 340px; flex: none; overflow-y: auto; position: relative; }

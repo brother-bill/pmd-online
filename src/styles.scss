@@ -271,7 +271,7 @@ app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
 //   whose cursor is its active option.
 //
 // `!important`, so a component's styles cannot remove or restyle it, by
-// accident or otherwise; `pmd/focus-css` (eslint-rules/) reports a component
+// accident or otherwise; `pmd/no-component-interaction-styles` (eslint-rules/) reports a component
 // that tries, and `focus-ring.contract.spec.ts` locks this rule's shape. A
 // `tabindex="-1"` element with no role is the one shape it cannot see:
 // `pmd/focusable-has-ring` makes templates give it its role. And

@@ -42,6 +42,7 @@ import { CasinoCardComponent } from './casino-card.component';
 import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { AssetService } from '../../../../core/services/asset.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The paid table — heads-or-tails or blackjack, by `game`.
@@ -80,7 +81,7 @@ import { AssetService } from '../../../../core/services/asset.service';
 @Component({
     selector: 'app-casino-table',
     standalone: true,
-    imports: [CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
+    imports: [PmdButtonDirective, CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[style.--casino-card-h]': 'cardHeight',
@@ -219,7 +220,7 @@ import { AssetService } from '../../../../core/services/asset.service';
             @for (preset of rules.quickBets; track preset) {
             <button
                 type="button"
-                class="pmd-button"
+                appPmdButton
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-disabled]="preset > cap() ? 'true' : null"
                 [attr.aria-label]="t('quick-set', { bet: amount(preset) })"
@@ -229,7 +230,7 @@ import { AssetService } from '../../../../core/services/asset.service';
             }
             <button
                 type="button"
-                class="pmd-button"
+                appPmdButton
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-label]="t('quick-max-label', { bet: amount(cap()) })"
                 (click)="quick(cap())">
@@ -237,7 +238,7 @@ import { AssetService } from '../../../../core/services/asset.service';
             </button>
             <button
                 type="button"
-                class="pmd-button"
+                appPmdButton
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-label]="t('quick-half')"
                 (click)="halveStake()">
@@ -245,7 +246,7 @@ import { AssetService } from '../../../../core/services/asset.service';
             </button>
             <button
                 type="button"
-                class="pmd-button"
+                appPmdButton
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-disabled]="bet() >= cap() ? 'true' : null"
                 [attr.aria-label]="t('quick-double')"
@@ -269,22 +270,22 @@ import { AssetService } from '../../../../core/services/asset.service';
             @if (!activeOther()) {
             <div class="actions" #actionRow>
                 @if (active()) {
-                <button type="button" class="pmd-button" [disabled]="busy()" (click)="act('hit')">
+                <button type="button" appPmdButton [disabled]="busy()" (click)="act('hit')">
                     {{ t('hit') }}
                 </button>
-                <button type="button" class="pmd-button" [disabled]="busy()" (click)="act('stand')">
+                <button type="button" appPmdButton [disabled]="busy()" (click)="act('stand')">
                     {{ t('stand') }}
                 </button>
                 <button
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     [disabled]="!canAct('double')"
                     (click)="act('double')">
                     {{ t('double', { bet: actionCost('double') }) }}
                 </button>
                 <button
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     [disabled]="!canAct('split')"
                     (click)="act('split')">
                     {{ t('split', { bet: actionCost('split') }) }}
@@ -292,20 +293,20 @@ import { AssetService } from '../../../../core/services/asset.service';
                 } @else if (game() === 'coin') {
                 <button
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     [disabled]="!canBet()"
                     (click)="start('heads')">
                     {{ t('bet-heads') }}
                 </button>
                 <button
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     [disabled]="!canBet()"
                     (click)="start('tails')">
                     {{ t('bet-tails') }}
                 </button>
                 } @else {
-                <button type="button" class="pmd-button" [disabled]="!canBet()" (click)="start()">
+                <button type="button" appPmdButton [disabled]="!canBet()" (click)="start()">
                     {{ t('deal') }}
                 </button>
                 }

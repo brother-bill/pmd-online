@@ -113,9 +113,8 @@
    row also wears the ring a focused control does (SC 1.4.11 / 2.4.7):
    this menu draws its own cursor rather than moving DOM focus, and the
    cursor IS the focus a player is following. Inset, so the panel's own
-   edge never clips it. */
-.menu-item.selected,
-.menu-item:focus-visible {
+   edge never clips it. A focused row gets the global ring (styles.scss). */
+.menu-item.selected {
     background: rgba(255, 255, 255, 0.15);
     outline: 2px solid var(--pmd-gold);
     outline-offset: -2px;

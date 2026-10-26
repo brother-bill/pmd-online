@@ -194,7 +194,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     ],
     template: `
         @if (menuState() !== 'closed') {
-        <div class="ground-menu-backdrop" (click)="closeMenu()"></div>
+        <!-- A pointer convenience: Escape / B close the menu. -->
+        <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
         <div class="ground-menu">
             @switch (menuState()) { @case ('main') {
             <div class="menu-title">
@@ -205,7 +206,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                     {{ rankName() }}
                 </small>
             </div>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('bag')"
                 (mouseenter)="selectIndex(row('bag'))"
@@ -213,7 +214,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [disabled]="bag().length === 0">
                 {{ t('story.hub_menu.bag') }}
             </button>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('moves')"
                 (mouseenter)="selectIndex(row('moves'))"
@@ -223,7 +224,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             </button>
             <!-- The party and the rename: a page of its own (see the class
                  docblock). The Register is Chansey's, not a row here. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('team')"
                 (mouseenter)="selectIndex(row('team'))"
@@ -233,7 +234,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <!-- Co-op party status: teammates' HP, conditions and measured
                  ping. Always offered — outside a party it says how to form
                  one, rather than being a row that silently does nothing. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('coop')"
                 (mouseenter)="selectIndex(row('coop'))"
@@ -243,7 +244,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <!-- The world roster (doc 50 §7a.2), headed by the Zosma row, so
                  joining and leaving are here too. Absent with no world. -->
             @if (zosmaShown()) {
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('zosma')"
                 (mouseenter)="selectIndex(row('zosma'))"
@@ -251,19 +252,19 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.zosma.menu') }}
             </button>
             }
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('logs')"
                 (mouseenter)="selectIndex(row('logs'))"
                 (click)="openLogsPage()">
                 {{ t('story.hub_menu.logs') }}
             </button>
-            <button class="menu-item"
+            <button type="button" class="menu-item"
                 [class.selected]="selectedIndex() === row('journal')"
                 (mouseenter)="selectIndex(row('journal'))"
                 (click)="openJournal()">{{ t('story.hub_menu.journal') }}</button>
             <!-- Audio, UI size and chat; the dialog links to Controls. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('settings')"
                 (mouseenter)="selectIndex(row('settings'))"
@@ -271,7 +272,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.hub_menu.settings') }}
             </button>
             @if (tutorialSkip.eligible()) {
-                <button class="menu-item" [class.selected]="selectedIndex() === row('skip')"
+                <button type="button" class="menu-item" [class.selected]="selectedIndex() === row('skip')"
                     [disabled]="tutorialSkip.busy()" (mouseenter)="selectIndex(row('skip'))"
                     (click)="skipTutorial()">{{ t('story.tutorial.skip.label') }}</button>
             }
@@ -282,7 +283,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                  wrong about (there are no stages, no speed and no weather in
                  town, so describeStatus simply has none to report). -->
             @for (member of party(); track member.id; let i = $index) {
-            <button
+            <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
@@ -292,7 +293,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             </button>
             }
             <!-- Under the party, on the page titled by what it renames. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === party().length"
                 (mouseenter)="selectIndex(party().length)"
@@ -302,7 +303,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
             } @case ('logs') {
             <div class="menu-title">{{ t('story.hub_menu.logs') }}</div>
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 0"
                 (mouseenter)="selectIndex(0)"
@@ -312,7 +313,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <!-- The previous run's combat log, read back in town. Always
                  offered: with no run behind it the page says so, rather than
                  being a row that silently does nothing. -->
-            <button
+            <button type="button"
                 class="menu-item"
                 [class.selected]="selectedIndex() === 1"
                 (mouseenter)="selectIndex(1)"
@@ -347,7 +348,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                     [ariaLabel]="menuState() === 'items' ? t('story.hub_menu.bag') : t('story.hub_menu.moves')">
                     @for (slot of list.window(); track slot.item.key) { @let entry = slot.item;
                     <li [appPmdCursorRow]="slot">
-                        <button
+                        <button type="button"
                             class="menu-item item-entry"
                             [class.selected]="slot.active"
                             [attr.aria-current]="slot.active ? 'true' : null"

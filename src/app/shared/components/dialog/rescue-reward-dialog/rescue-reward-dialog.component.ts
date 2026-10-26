@@ -20,6 +20,7 @@ import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive'
 import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { describeItem } from '../../../config/item-registry';
 import { hasItemIcon } from '../../../lib/items/item-icon';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** One bag stack the rescued player can give from (unstuck copies only). */
 export interface RescueRewardOption {
@@ -104,7 +105,7 @@ const OUTCOME_KEYS = {
     selector: 'app-rescue-reward-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
         PmdIconGridDirective,
@@ -190,7 +191,7 @@ const OUTCOME_KEYS = {
 
                 <div class="actions">
                     @if (phase() === 'done') {
-                    <button #doneButton type="button" class="pmd-button pmd-button--primary" (click)="close()">
+                    <button #doneButton type="button" appPmdButton="primary" (click)="close()">
                         {{ t('story.rescue.thanks.done') }}
                     </button>
                     } @else {
@@ -201,7 +202,7 @@ const OUTCOME_KEYS = {
                     <button
                         #sendButton
                         type="button"
-                        class="pmd-button pmd-button--primary send"
+                        appPmdButton="primary" class="send"
                         [class.blocked]="!canSend()"
                         [attr.aria-disabled]="canSend() ? null : 'true'"
                         (click)="send()">
@@ -209,7 +210,7 @@ const OUTCOME_KEYS = {
                     </button>
                     <button
                         type="button"
-                        class="pmd-button skip"
+                        appPmdButton class="skip"
                         [attr.aria-disabled]="phase() === 'sending' ? 'true' : null"
                         (click)="skip()">
                         {{ t('story.rescue.thanks.skip') }}

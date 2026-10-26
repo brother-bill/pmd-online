@@ -90,12 +90,14 @@ import {
                  from wherever the thumb lands is the direction, not a tap
                  on an exact spot. Pointer handling lives on window (see
                  onPointerDown) because in landscape the zone also claims
-                 the bare canvas around the resting base. -->
+                 the bare canvas around the resting base. A picture of the
+                 stick, not a slider: it is a pointer surface, and walking
+                 has its own keyboard and pad routes. -->
             <div #stickZone class="stick-zone">
                 <div
                     #stickBase
                     class="stick-base"
-                    role="slider"
+                    role="img"
                     [attr.aria-label]="aria.move"
                     [class.planted]="planted() !== null"
                     [style.left.px]="planted()?.left ?? null"
@@ -179,7 +181,6 @@ import {
             }
 
             .report { min-width: 44px; }
-            .report:focus-visible { outline: 3px solid var(--pmd-gold); outline-offset: 2px; }
 
             .face {
                 border-radius: 50%;

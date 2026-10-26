@@ -69,6 +69,7 @@ import { missionBoardView } from '../../../lib/missions/mission-status';
 import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
 import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -129,7 +130,7 @@ interface BoardRow {
     selector: 'app-bulletin-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -179,7 +180,7 @@ interface BoardRow {
                     <div class="note-body wrongness-body">
                         <span>{{ note }}</span>
                         @if (wrongnessCancellationReady()) {
-                            <button type="button" class="pmd-button wrongness-talk" [disabled]="wrongnessReadRequested()"
+                            <button type="button" appPmdButton class="wrongness-talk" [disabled]="wrongnessReadRequested()"
                                 (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
                         }
                     </div>
@@ -247,7 +248,7 @@ interface BoardRow {
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" class="pmd-button action close" pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" appPmdButton class="action close" pmdDialogFooter (click)="dialogRef.close()">
                 Close
             </button>
         </app-pmd-dialog-frame>

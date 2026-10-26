@@ -269,20 +269,11 @@ button:disabled {
     opacity: 0.6;
 }
 
-:focus {
-    outline: 3px solid var(--pmd-gold);
-    outline-offset: 3px;
-}
-
 @media (forced-colors: active) {
     .comment,
     .replies,
     .version-chip,
     select {
         border-color: CanvasText;
-    }
-
-    :focus {
-        outline-color: Highlight;
     }
 }

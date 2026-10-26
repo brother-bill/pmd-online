@@ -50,7 +50,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [MinecraftLinkStore],
     template: `
-        <h2 id="minecraft-link-title" tabindex="-1" class="title controls-title">{{ t('minecraftLink.title') }}</h2>
+        <h2 id="minecraft-link-title" tabindex="-1" data-pmd-focus-target class="title controls-title">{{ t('minecraftLink.title') }}</h2>
         <div class="account-row">
             <span id="minecraft-link-status" class="account-status">{{ statusText() }}</span>
             @switch (store.phase()) {

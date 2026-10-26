@@ -5,6 +5,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import type { LevelSyncRow } from '../../../lib/dungeon/dojo/level-sync';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** One party member, plus the display name the caller resolved for it. */
 export interface LevelSyncBriefRow extends LevelSyncRow {
@@ -49,7 +50,7 @@ export interface LevelSyncData {
     selector: 'app-level-sync-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [PmdButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -100,10 +101,10 @@ export interface LevelSyncData {
             </app-pmd-scroll-shell>
 
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" (click)="dialogRef.close(true)">
+                <button type="button" appPmdButton (click)="dialogRef.close(true)">
                     {{ t('story.dojo.sync.confirm') }}
                 </button>
-                <button type="button" class="pmd-button" (click)="dialogRef.close(false)">
+                <button type="button" appPmdButton (click)="dialogRef.close(false)">
                     {{ t('story.dojo.sync.cancel') }}
                 </button>
             </div>

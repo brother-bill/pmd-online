@@ -8,6 +8,7 @@ import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../config/balance.config';
 import { freshSeed } from '../../../lib/dungeon/rng';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * Sparring lobby (design doc 25 §6, doc 26 §3): seats, ready flags,
@@ -30,7 +31,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
 @Component({
     selector: 'app-spar-lobby',
     standalone: true,
-    imports: [SparBettingComponent],
+    imports: [PmdButtonDirective, SparBettingComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="lobby">
@@ -66,14 +67,14 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                 <button
                     [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     (click)="leaveSeat()">
                     {{ t('story.dojo.lobby.leave-seat') }}
                 </button>
                 <button
                     [disabled]="dojo.betting.active()"
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     [attr.aria-pressed]="selfReady()"
                     (click)="toggleReady()">
                     {{ selfReady() ? '✓ ' : '' }}{{ t('story.dojo.lobby.ready-toggle') }}
@@ -82,7 +83,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                 <button
                     [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
-                    class="pmd-button"
+                    appPmdButton
                     (click)="takeSeat()">
                     {{ t('story.dojo.lobby.take-seat') }}
                 </button>
@@ -116,7 +117,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         (click)="cycleMode()">
                         {{ modeLabel() }}
                     </button>
@@ -126,7 +127,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         [attr.aria-pressed]="dojo.ruleset().levelSync"
                         (click)="toggleLevelSync()">
                         {{ syncLabel() }}
@@ -138,7 +139,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         (click)="cycleLevelCap()">
                         Lv. {{ dojo.ruleset().levelCap }}
                     </button>
@@ -149,7 +150,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         (click)="cycleItems()">
                         {{ itemsLabel() }}
                     </button>
@@ -159,7 +160,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         (click)="cycleHazards()">
                         {{ hazardsLabel() }}
                     </button>
@@ -171,7 +172,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         (click)="cycleBestOf()">
                         {{ dojo.ruleset().bestOf }}
                     </button>
@@ -202,7 +203,7 @@ import { freshSeed } from '../../../lib/dungeon/rng';
             </p>
             <button
                 type="button"
-                class="pmd-button start"
+                appPmdButton class="start"
                 [disabled]="blocked() !== null"
                 (click)="start()">
                 {{ t('story.dojo.lobby.start') }}

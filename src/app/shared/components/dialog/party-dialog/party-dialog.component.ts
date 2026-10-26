@@ -25,6 +25,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { getItemDef } from '../../../config/item-registry';
 import { mayReclaim } from '../../../lib/trade/trade-machine';
 import type { RequesterLedgerRow } from '../../../lib/multiplayer/trade-protocol';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** Why every Trade button is off (doc 54 §6.1): the reason shown under the list. */
 const TRADE_BLOCK_KEYS: Record<TradeBlock, string> = {
@@ -79,7 +80,7 @@ let nextPartyDialogId = 0;
     selector: 'app-party-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         SparLobbyComponent,
@@ -131,7 +132,7 @@ let nextPartyDialogId = 0;
                     <span class="peer-name">{{ peer.name }} ({{ peer.species }})</span>
                     <button
                         type="button"
-                        class="pmd-button trade"
+                        appPmdButton class="trade"
                         [attr.aria-disabled]="tradeBlockText() ? 'true' : null"
                         [attr.aria-describedby]="tradeBlockText() ? blockedId : null"
                         [attr.aria-label]="trans.instant('story.trade.buttonAria', { name: peer.name })"
@@ -150,16 +151,16 @@ let nextPartyDialogId = 0;
             <p class="trade-note" role="status">{{ tradeNotice() }}</p>
             }
             <!-- HP, conditions and measured ping for everyone listed above -->
-            <button type="button" class="pmd-button" (click)="openStatus()">
+            <button type="button" appPmdButton (click)="openStatus()">
                 {{ trans.instant('story.party.status.open') }}
             </button>
-            <button type="button" class="pmd-button" (click)="leave()">Leave party</button>
+            <button type="button" appPmdButton (click)="leave()">Leave party</button>
             } @else {
-            <button type="button" class="pmd-button" (click)="create()">Create a party</button>
+            <button type="button" appPmdButton (click)="create()">Create a party</button>
             @if (session.connectionAttemptsRecorded() > 0) {
             <!-- After a join that failed or ended, the attempt is still on
                  record; Party Status opens straight onto it. -->
-            <button type="button" class="pmd-button diagnostics" (click)="openDiagnostics()">
+            <button type="button" appPmdButton class="diagnostics" (click)="openDiagnostics()">
                 {{ trans.instant('story.party.status.diag.open') }}
             </button>
             }
@@ -177,7 +178,7 @@ let nextPartyDialogId = 0;
                         autocapitalize="characters"
                         aria-label="Party code" />
                 </label>
-                <button type="button" class="pmd-button" (click)="join()">Join</button>
+                <button type="button" appPmdButton (click)="join()">Join</button>
             </div>
             } @if (session.refusedFull(); as code) {
             <!-- The session has already left: this replaces the join notice
@@ -205,7 +206,7 @@ let nextPartyDialogId = 0;
                         @if (row.reclaimable) {
                         <button
                             type="button"
-                            class="pmd-button reclaim"
+                            appPmdButton class="reclaim"
                             [attr.aria-label]="trans.instant('story.trade.pending.reclaimAria', { items: row.items, name: row.name })"
                             (click)="takeBack(row)">
                             {{ trans.instant('story.trade.pending.reclaim') }}
@@ -219,7 +220,7 @@ let nextPartyDialogId = 0;
             </div>
             }
             </div>
-            <button type="button" class="pmd-button close" pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" appPmdButton class="close" pmdDialogFooter (click)="dialogRef.close()">
                 Close
             </button>
         </app-pmd-dialog-frame>

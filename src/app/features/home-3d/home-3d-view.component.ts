@@ -273,9 +273,11 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
         /* The focus ring is two-tone, white over black, so it holds at least
            3:1 against whatever the room behind it is papered with (WCAG
            2.4.7, 1.4.11). The black half is the stage's, drawn over the
-           canvas edge, because a canvas paints over its own inset shadow. */
-        canvas:focus-visible { outline: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #fff; outline-offset: calc(-3px * var(--ui-dialog-zoom-inv, 0.3333)); }
-        .stage:has(> canvas:focus-visible)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
+           canvas edge, because a canvas paints over its own inset shadow.
+           On :focus, not :focus-visible: the pad focuses this canvas too, and
+           the global ring (styles.scss) never draws on a canvas. */
+        canvas:focus { outline: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #fff; outline-offset: calc(-3px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .stage:has(> canvas:focus)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
         /* Top LEFT: the docked editor takes the right-hand side. */
         .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; display: flex; flex-wrap: wrap; max-width: calc(100% - var(--home3d-dock-inset, 0px)); gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); box-sizing: border-box; }
         :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; max-width: 45%; }

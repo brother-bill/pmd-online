@@ -21,6 +21,7 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { ColosseumGateService } from '../../../../core/services/colosseum/colosseum-gate.service';
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 type DojoTab = 'mazes' | 'spar' | 'colosseum' | 'belts';
 
@@ -79,7 +80,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
     selector: 'app-dojo-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -121,7 +122,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 <p class="open-mat">
                     <button
                         type="button"
-                        class="pmd-button tiny"
+                        appPmdButton class="tiny"
                         [attr.aria-pressed]="openMat()"
                         (click)="toggleOpenMat()">
                         {{ openMat() ? '✓ ' : '' }}{{ t('story.dojo.mazes.open-mat') }}
@@ -194,7 +195,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 </ul>
                 <button
                     type="button"
-                    class="pmd-button walk"
+                    appPmdButton class="walk"
                     data-testid="dojo-colosseum-walk"
                     (click)="walkToArena()">
                     {{ t('story.dojo.colosseum.walk') }}
@@ -237,7 +238,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 }
             </div>
 
-            <button type="button" class="pmd-button" pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" appPmdButton pmdDialogFooter (click)="dialogRef.close()">
                 {{ t('story.dojo.leave') }}
             </button>
         </app-pmd-dialog-frame>

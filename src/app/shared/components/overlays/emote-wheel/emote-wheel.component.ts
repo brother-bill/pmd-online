@@ -211,7 +211,6 @@ interface Spoke {
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 image-rendering: pixelated;
                 pointer-events: auto;
-                outline: none;
             }
             .spoke {
                 position: absolute;
@@ -288,7 +287,6 @@ interface Spoke {
                 grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
                 gap: 6px;
                 pointer-events: auto;
-                outline: none;
             }
             .picker-title {
                 grid-column: 1 / -1;

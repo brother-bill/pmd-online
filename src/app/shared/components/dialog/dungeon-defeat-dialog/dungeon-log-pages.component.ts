@@ -13,6 +13,7 @@ import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../lib/dungeon/turn-system/entity-types';
 import { PmdPageCueComponent, injectPageCue } from '../../cursor-list/pmd-page-cue.component';
 import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** Unique ids for the page-key hint each log's buttons point at. */
 let logPagesSeq = 0;
@@ -49,7 +50,7 @@ export function injectLanguageChanges() {
 @Component({
     selector: 'app-dungeon-log-pages',
     standalone: true,
-    imports: [PmdPageCueComponent, PmdPagerDirective],
+    imports: [PmdButtonDirective, PmdPageCueComponent, PmdPagerDirective],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <ol class="log-lines" [attr.aria-label]="label()"
@@ -64,11 +65,11 @@ export function injectLanguageChanges() {
             @if (pageCount() > 1) {
             <app-pmd-page-cue side="prev" />
             }
-            <button type="button" class="pmd-button" [disabled]="page() === 0"
+            <button type="button" appPmdButton [disabled]="page() === 0"
                 [attr.aria-describedby]="hintId()"
                 (click)="changePage(-1)">{{ labels().older }}</button>
             <span role="status">{{ labels().page }}</span>
-            <button type="button" class="pmd-button" [disabled]="page() === pageCount() - 1"
+            <button type="button" appPmdButton [disabled]="page() === pageCount() - 1"
                 [attr.aria-describedby]="hintId()"
                 (click)="changePage(1)">{{ labels().newer }}</button>
             @if (pageCount() > 1) {

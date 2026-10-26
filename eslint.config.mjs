@@ -1,6 +1,21 @@
 import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
+import angular from 'angular-eslint';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
+import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
+import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
+import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
+import { allowance } from './eslint-rules/lib-allowlist.mjs';
+
+/** One plugin object: ESLint refuses a second definition of `pmd`. */
+const pmd = {
+    rules: {
+        'no-global-phaser': noGlobalPhaser,
+        'no-component-interaction-styles': interactionStyles,
+        'focusable-has-ring': focusableHasRing,
+        'no-raw-interactive': noRawInteractive,
+    },
+};
 
 const config = createAngularConfig({
     prefix: 'app',
@@ -37,8 +52,61 @@ config.push({
 // Phaser is imported, never read off the UMD global (doc 47, P4-0).
 config.push({
     files: ['**/*.ts'],
-    plugins: { pmd: { rules: { 'no-global-phaser': noGlobalPhaser } } },
+    plugins: { pmd },
     rules: { 'pmd/no-global-phaser': 'error' },
+});
+
+/*
+ * Accessibility, enforced where the templates and styles actually are.
+ *
+ * Nearly every template in this app is INLINE (`template:` in a .ts; 144
+ * components against 11 .html files, 2026-10-26), and the shared config
+ * applies the angular-eslint template rules (interactive-supports-focus,
+ * click-events-have-key-events, role-has-required-aria, no-positive-tabindex,
+ * button-has-type …) to .html files only — so until this block they had
+ * never read a single inline template. The processor below hands each one to
+ * them as a virtual .html file. Specs are left out: their templates are
+ * fixtures for a behaviour, not UI a player meets.
+ */
+config.push({
+    files: ['src/app/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    processor: angular.processInlineTemplates,
+});
+
+// The shared UI lib owns every control's focus, hover and selected state, so
+// one fix reaches every screen (the Colosseum HUD, 2026-10-26, is what a
+// screen that hand-rolls its controls ships). Two static rules hold it,
+// each with the counted, shrinking allowlist in eslint-rules/lib-allowlist.mjs:
+// - templates outside the lib compose lib controls (no-raw-interactive);
+// - styles outside the lib carry no focus/hover/selected rules
+//   (no-component-interaction-styles; inside the lib it guards the one
+//   focus ring in src/styles.scss instead).
+// focusable-has-ring makes every focusable element one the global ring can see.
+config.push({
+    files: ['src/**/*.html'],
+    plugins: { pmd },
+    rules: {
+        'pmd/focusable-has-ring': 'error',
+        'pmd/no-raw-interactive': ['error', { allow: allowance('pmd/no-raw-interactive') }],
+    },
+});
+const interactionStylesRule = [
+    'error',
+    { allow: allowance('pmd/no-component-interaction-styles') },
+];
+config.push({
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    plugins: { pmd },
+    rules: { 'pmd/no-component-interaction-styles': interactionStylesRule },
+});
+config.push({
+    files: ['src/**/*.scss'],
+    ignores: ['src/styles.scss'],
+    languageOptions: { parser: plainTextParser },
+    plugins: { pmd },
+    rules: { 'pmd/no-component-interaction-styles': interactionStylesRule },
 });
 
 // Override specific rules for pmd-online

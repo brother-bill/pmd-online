@@ -7,6 +7,7 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { CasinoTableComponent } from './casino-table.component';
 import { DailyDigComponent } from './daily-dig.component';
+import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** The three things Meowth's counter actually offers. */
 const GAMES = ['blackjack', 'coin', 'dig'] as const;
@@ -86,7 +87,7 @@ type CasinoGame = (typeof GAMES)[number];
     selector: 'app-casino-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [PmdButtonDirective, 
         NgTemplateOutlet,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
@@ -130,7 +131,7 @@ type CasinoGame = (typeof GAMES)[number];
                 @if (table(); as paid) {
                 <ng-container [ngTemplateOutlet]="paid.actions()" />
                 }
-                <button type="button" class="pmd-button leave" (click)="dialogRef.close()">
+                <button type="button" appPmdButton class="leave" (click)="dialogRef.close()">
                     {{ t('leave') }}
                 </button>
             </div>
