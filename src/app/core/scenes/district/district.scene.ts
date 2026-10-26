@@ -148,6 +148,11 @@ import { DebugToolsService } from '../../services/debug-tools/debug-tools.servic
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
     key: string;
+    /**
+     * The label goes over the player rather than the target: a camp's
+     * swimmer is walked up to on the shore, out of reach.
+     */
+    onPlayer?: boolean;
 }
 
 /** A station's live sprites, for cutscene reactions and chatter anchors. */
@@ -1896,7 +1901,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         );
         this.nearestTarget = nearest?.key ?? null;
         if (nearest) {
-            this.promptAnchor = { x: nearest.x, y: nearest.y };
+            this.promptAnchor = nearest.onPlayer ? null : { x: nearest.x, y: nearest.y };
             this.interactPrompt.setText(this.interactionPrompt(this.promptLabel(nearest.key))).setVisible(true);
         } else {
             this.interactPrompt.setVisible(false);

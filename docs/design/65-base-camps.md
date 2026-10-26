@@ -154,19 +154,37 @@ Nothing a resident draws goes past the painting (owner art bar, 2026-10-26):
   (`campBubbleFits`).
 - **Its "zzZ".** A resident sleeps only where its letters stay on.
 
-**Waterfall Lake's water** (2026-10-26). The zone's walkable ground is a
-grass strip under the painting's top edge, too shallow for a Gyarados, and
-the obstacles layer closes the whole lake. The map carries a second,
-camp-only layer, `Camp water`: rects over the open water (not the
-waterfall), read as `DistrictMapData.campWater`. It is not collision and the
-native home zone never reads it, so the zone walks exactly as before. On a
-camp visit a swimmer (a Water type, or anything native to the camp:
-`campSwims`, so Gyarados, Magikarp, Feebas and Milotic) may also stand where
-its feet are wholly in that water and within `CAMP_TALK_REACH` (48px, inside
-the walk-up prompt's radius) of ground the player reaches, so it can still
-be talked to from the shore (`campSwim`). Anyone else stays on the grass.
-The ground is small: two or three residents show there at once, the
-biggest first.
+**Waterfall Lake's water** (2026-10-26, owner art bar). The zone's walkable
+ground is a grass strip under the painting's top edge, and the obstacles
+layer closes the whole lake. The map carries a second, camp-only layer,
+`Camp water`: rects over the open water (not the waterfall, the cliffs or
+the banks), read as `DistrictMapData.campWater`. It is not collision and the
+native home zone never reads it, so the zone walks exactly as before.
+
+On a camp visit a swimmer (a Water type, or anything native to the camp:
+`campSwims`, so Gyarados, Magikarp, Feebas and Milotic) stands out in that
+water and only there (`campOpenWater`):
+
+- **Its body over the water.** What it really draws (`residentBody`: the
+  sheets' opaque pixels, not the padded frame; Gyarados' 88×128 frame holds
+  an 88×73 body), and its feet, lie wholly over `Camp water`: never on a
+  cliff, a bank or the grass.
+- **Apart.** No swimmer's body overlaps another resident's, the player's at
+  the arrival, or (as it strolls) a neighbour's; a chat bubble is said only
+  where it lands on nobody.
+- **Seen.** The camera looks out over the lake (`campLooksDown`: it keeps
+  the player `CAMP_LOOK_MARGIN`, 56px, under the view's top rather than
+  centred), and a swimmer stands only inside what it then shows from the
+  shore (`campShoreView`, from the real camera's window at mount).
+- **Talkable from the shore.** Each swimmer gets its own shore point
+  (`campShorePoint`: the nearest ground the player reaches, 24px from any
+  other resident's), and its walk-up prompt fires there, its label over the
+  player (`DistrictPromptTarget.onPlayer`; labels are kept on the painting
+  on a camp visit). One with no free shore point left is not shown.
+
+On a desktop screen that fits two Gyarados; a full camp shows at least
+four residents spread across the lake (the spec checks desktop, tablet and
+phone shapes).
 
 `camp-layout.spec.ts` stands every camp's largest possible resident (of
 the species that live there, by the real frame sizes in

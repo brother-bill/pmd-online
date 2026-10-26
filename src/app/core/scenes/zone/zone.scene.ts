@@ -62,6 +62,9 @@ export class ZoneScene extends DistrictScene {
         const row = ZONE_REGISTRY.find(entry => entry.slug === slug);
         if (!row) throw new Error(`Unknown zone: ${slug ?? '(missing)'}`);
         this.camp = input?.camp === true && isCampSlug(row.slug) ? row.slug : null;
+        // A camp swimmer's walk-up label goes over the player, who may stand at
+        // the painting's very top (Waterfall Lake's shore): keep it on.
+        this.clampLabelsToMap = this.camp !== null;
         this.residents?.destroy();
         this.residents = undefined;
         this.residentTalk = false;
@@ -121,7 +124,10 @@ export class ZoneScene extends DistrictScene {
         const entries = await this.campsService.residentsOf(slug);
         if (!this.scene.isActive() || this.visitId !== visit) return;
         const current = () => this.scene.isActive() && this.visitId === visit;
-        const residents = await CampResidents.mount(this, campGroundOf(this.map, this.spawnPoint), entries, {
+        // The camera's window on the painting: swimmers stand where it shows them.
+        const cam = this.cameras.main;
+        const view = cam?.zoom > 0 ? { width: cam.width / cam.zoom, height: cam.height / cam.zoom } : undefined;
+        const residents = await CampResidents.mount(this, campGroundOf(this.map, this.spawnPoint, view), entries, {
             load: (spriteId, species, opts) => this.pokemonLoader.loadPokemon(this, spriteId, species, opts),
             current,
             reducedMotion: () => prefersReducedMotion(),
@@ -153,7 +159,7 @@ export class ZoneScene extends DistrictScene {
         const residents = this.residents?.targets() ?? [];
         return [
             ...super.promptTargets(),
-            ...residents.map(r => ({ key: `${RESIDENT_KEY}${r.id}`, x: r.x, y: r.y })),
+            ...residents.map(r => ({ key: `${RESIDENT_KEY}${r.id}`, x: r.x, y: r.y, ...(r.onPlayer ? { onPlayer: true } : {}) })),
         ];
     }
 

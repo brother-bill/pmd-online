@@ -837,6 +837,11 @@ export class PokemonSpriteManager {
         return `${this.pokemonId}_${variant}_${animName}_shadow_${direction}`;
     }
 
+    /** The texture key of `animName`'s loaded sheet (one untrimmed grid of frames). */
+    getAnimTextureKey(animName: string, variantId?: string): string {
+        return this.getAnimKey(animName, variantId || this.currentVariant);
+    }
+
     getOffsetData(animName: string): any {
         const offsetKey = this.getOffsetKey(animName, this.currentVariant);
         return this.scene.cache.json.get(offsetKey);
