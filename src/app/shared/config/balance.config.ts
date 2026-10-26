@@ -2723,6 +2723,40 @@ export const BALANCE = {
     /** Residents a house holds per tier (doc 22 §7); the tent holds none. */
     homeResidentsByTier: [0, 1, 3, 6, 8],
     /**
+     * Friend Areas as base camps (doc 64). Bought at Sudowoodo's Wares from
+     * carried Poké, like every Wares row; which camp a habitat sits in is
+     * `CAMP_PRICE_TIER` (`camps.config.ts`).
+     *
+     * Priced against the deeds: a meadow camp is under the cabin deed (3500)
+     * so an early recruit's home is a run or two of savings, a wild camp is
+     * a mid-game buy, a remote one sits near Change of Ground (5000), and a
+     * legendary camp is a trophy just under the house deed (9000).
+     */
+    camps: {
+        price: { meadow: 600, wild: 1500, remote: 3200, legendary: 8000 },
+        /**
+         * Residents drawn on a camp's map at once. A camp can house hundreds
+         * (a full box of Bidoof), and every drawn resident is an atlas fetch,
+         * so the visit draws the newest arrivals and the camp's list names
+         * the rest.
+         */
+        residentsShown: 10,
+        /** One in this many residents is asleep when the camp is entered. */
+        sleeperOneIn: 4,
+        /** How often an awake resident considers a short stroll, ms (jittered ±50%). */
+        wanderMs: 3600,
+        /** How far from its own spot a resident strolls, px. */
+        wanderRadiusPx: 40,
+        /** Stroll pace, world px per second (the walker's is ~80). */
+        walkPxPerSec: 26,
+        /** Quiet between two residents' ambient lines, ms. */
+        chatterGapMs: 9000,
+        /** How long one ambient line stays up, ms. */
+        chatterBubbleMs: 2800,
+        /** A resident within this many px of the player may speak up. */
+        chatterRadiusPx: 96,
+    },
+    /**
      * Purchased interior progression: cabin, larger main floor, back room.
      * [w, h] includes the back-wall row. growHomeRooms migrates smaller saved
      * layouts forward at purchase/load; never lower a size to rebalance it.
