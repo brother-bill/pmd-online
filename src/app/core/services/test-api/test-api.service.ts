@@ -1293,6 +1293,45 @@ export class TestApiService {
                 };
             },
 
+            /**
+             * Land the main camera on its follow target NOW, instead of
+             * waiting out the follow lerp. The lerp closes 10% of the gap a
+             * FRAME, so the time it takes is the frame rate's: ~2s at 50fps,
+             * 15s+ at the 5-7fps a software-GL runner draws. A probe that
+             * needs the camera still (a screenshot mapped through the
+             * camera) snaps it rather than polls it. This re-arms the same
+             * follow (target, rounding, lerp, offset), which is what
+             * Phaser's `startFollow` does on arrival: it puts the scroll on
+             * the target at once, bounds included. Returns the scroll it
+             * landed on, or null with no camera or no follow.
+             */
+            snapCamera: () => {
+                const cam = this.scenes.getCurrentScene()?.cameras?.main;
+                const follow = (cam as unknown as { _follow?: Parameters<NonNullable<typeof cam>['startFollow']>[0] | null } | undefined)
+                    ?._follow;
+                if (!cam || !follow) return null;
+                cam.startFollow(follow, cam.roundPixels, cam.lerp.x, cam.lerp.y, cam.followOffset.x, cam.followOffset.y);
+                return { scrollX: cam.scrollX, scrollY: cam.scrollY };
+            },
+
+            /**
+             * Freeze (or release) the active scene's timer events — its
+             * `scene.time` clock, which is what every timed bubble expires on
+             * (`ChatBubbleManager`'s `delayedCall`). Rendering, tweens, input
+             * and the camera keep running; only `delayedCall`s and timer
+             * events stand still. For a probe that has to screenshot a
+             * bubble whose life is shorter than a slow runner's round trips
+             * (an emote's `BALANCE.emoteBubbleMs` is 2.2s; send to
+             * screenshot measured up to 6.6s under software GL). False with
+             * no scene clock.
+             */
+            pauseSceneTimers: (paused: boolean) => {
+                const clock = this.scenes.getCurrentScene()?.time;
+                if (!clock) return false;
+                clock.paused = paused;
+                return true;
+            },
+
             /** Main-camera zoom of the active scene — pinch/wheel zoom asserts. */
             cameraZoom: () =>
                 this.scenes.getCurrentScene()?.cameras.main.zoom ?? null,

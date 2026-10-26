@@ -45,6 +45,7 @@ const LINES: readonly { label: string; chat?: string; emote?: string }[] = [
 ];
 
 interface BubbleBox {
+    textScale: number;
     boxLeft: number;
     boxTop: number;
     boxW: number;
@@ -60,57 +61,73 @@ interface CameraFrame {
 }
 
 /**
- * Two equal camera reads (to a hundredth of a world px): the follow lerp has
- * stopped moving anything on screen. Waited for ONCE,
- * before the first bubble: the lerp closes on the walker asymptotically, so
- * waiting for it inside a bubble's short life would outlive the bubble.
+ * The camera on the walker, and still. Snapped (`__pmdTestApi.snapCamera`),
+ * never waited for: the follow lerp closes a tenth of the gap a FRAME, so
+ * coming to rest takes ~90 frames, and on a software-GL runner drawing 5-7
+ * fps that is longer than any poll (deploy run 40281502973). Snapped, the
+ * camera is on its target this frame, and two reads a frame apart are
+ * exactly equal.
  */
 async function cameraSettled(page: Page): Promise<CameraFrame> {
-    let last = '';
-    let frame: CameraFrame | null = null;
-    await expect
-        .poll(
-            async () => {
-                frame = await page.evaluate(() => (window as any).__pmdTestApi.cameraFrame());
-                // A hundredth of a world px is a fiftieth of a CSS px here:
-                // the lerp's tail after that is invisible, and long.
-                const now = JSON.stringify([frame?.worldView.x.toFixed(2), frame?.worldView.y.toFixed(2)]);
-                const same = now === last;
-                last = now;
-                return same;
-            },
-            { message: 'the camera never came to rest' },
-        )
-        .toBe(true);
-    return frame!;
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.snapCamera()), 'the camera follows nobody').not.toBeNull();
+    await nextFrame(page);
+    const first: CameraFrame = await page.evaluate(() => (window as any).__pmdTestApi.cameraFrame());
+    await nextFrame(page);
+    const second: CameraFrame = await page.evaluate(() => (window as any).__pmdTestApi.cameraFrame());
+    expect(second.worldView, 'the camera moved after it was snapped onto the walker').toEqual(first.worldView);
+    return second;
 }
 
-/** Bubble `line` over the walker and return how far its ink sits below the box's middle, in device px. */
-async function inkOffset(page: Page, line: (typeof LINES)[number], settled: CameraFrame): Promise<number> {
-    // Tight intervals: the send throttle opens a second after the last line,
-    // and the default backoff would wait most of another second past it.
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.chatReady()), { intervals: [50] }).toBe(true);
-    const sent = await page.evaluate(
-        l => (l.chat ? (window as any).__pmdTestApi.sendChat(l.chat) : (window as any).__pmdTestApi.playEmote(l.emote)),
-        line,
-    );
+/**
+ * Bubble `line` over the walker with the scene's timers frozen.
+ *
+ * Frozen from before the send until the caller releases them, after the
+ * last cut: an emote bubble lives 2.2s on that clock, and on a software-GL
+ * runner the round trips from send to screenshot took up to 6.6s, so the
+ * bubble could expire before it was photographed. Frozen, it is up for
+ * exactly as long as the measurement takes.
+ */
+async function sendLine(page: Page, line: (typeof LINES)[number]): Promise<void> {
+    // In the page, on frames: the send throttle opens a second after the
+    // last line, and the line goes the frame it does.
+    const handle = await page.waitForFunction((l: (typeof LINES)[number]) => {
+        const api = (window as any).__pmdTestApi;
+        if (!api.chatReady()) return null;
+        if (!api.pauseSceneTimers(true)) return { sent: false };
+        return { sent: l.chat ? api.sendChat(l.chat) : api.playEmote(l.emote) };
+    }, line);
+    const { sent } = (await handle.jsonValue()) as { sent: boolean };
+    await handle.dispose();
     expect(sent, `${line.label}: the line was refused`).toBe(true);
-    let box: BubbleBox | null = null;
-    await expect
-        .poll(
-            async () => {
-                const bubbles = await page.evaluate(() => (window as any).__pmdTestApi.chatBubbles());
-                box = bubbles.find((b: { speakerId: string }) => b.speakerId === 'self')?.metrics ?? null;
-                return box?.scale;
-            },
-            { message: `${line.label}: the bubble never came to rest`, intervals: [50] },
-        )
-        .toBe(1);
-    await nextFrame(page);
-    const cam: CameraFrame = await page.evaluate(() => (window as any).__pmdTestApi.cameraFrame());
-    expect(Math.abs(cam.worldView.x - settled.worldView.x) + Math.abs(cam.worldView.y - settled.worldView.y), `${line.label}: the camera moved while the bubble was up`).toBeLessThan(0.02);
-    const canvas = (await page.locator('canvas').first().boundingBox())!;
-    const b = box!;
+}
+
+/**
+ * How far the walker's bubble's ink sits below its box's middle, in device
+ * px, once it is at rest at text size `textScale` (a live bubble re-rasters
+ * for a new preference on its next frame, so one line is measured at both).
+ */
+async function inkOffset(page: Page, label: string, textScale: number, settled: CameraFrame): Promise<number> {
+    // ONE in-page wait, on rendered frames: the bubble at rest at this text
+    // size, then the camera and the canvas box read on the same frame.
+    // Separate round trips cost ~0.2s each on a busy software-GL runner.
+    const ready = await page.waitForFunction(
+        (want: number) => {
+            const api = (window as any).__pmdTestApi;
+            const box = api.chatBubbles().find((b: { speakerId: string }) => b.speakerId === 'self')?.metrics;
+            if (!box || box.scale !== 1 || box.textScale !== want) return null;
+            const r = document.querySelector('canvas')!.getBoundingClientRect();
+            return { box, cam: api.cameraFrame(), canvas: { x: r.x, y: r.y, width: r.width } };
+        },
+        textScale,
+    );
+    const { box, cam, canvas } = (await ready.jsonValue()) as {
+        box: BubbleBox;
+        cam: CameraFrame;
+        canvas: { x: number; y: number; width: number };
+    };
+    await ready.dispose();
+    expect(cam.worldView, `${label}: the camera moved while the bubble was up`).toEqual(settled.worldView);
+    const b = box;
     // World px → page CSS px (DPR 1, so device px too).
     const k = (cam.zoom * canvas.width) / cam.width;
     const toX = (wx: number) => canvas.x + (wx - cam.worldView.x) * k;
@@ -149,8 +166,8 @@ async function inkOffset(page: Page, line: (typeof LINES)[number], settled: Came
         }
         return { top, bottom, height: c.height };
     }, png.toString('base64'));
-    expect(rows.top, `${line.label}: no ink inside the bubble`).toBeGreaterThan(0);
-    expect(rows.bottom, `${line.label}: the ink reaches the box's bottom edge`).toBeLessThan(rows.height);
+    expect(rows.top, `${label}: no ink inside the bubble`).toBeGreaterThan(0);
+    expect(rows.bottom, `${label}: the ink reaches the box's bottom edge`).toBeLessThan(rows.height);
     return (rows.top + rows.bottom) / 2 - rows.height / 2;
 }
 
@@ -165,14 +182,19 @@ test.describe('bubble glyphs sit in the middle of the box', () => {
         const preference = await page.evaluate(() => (window as any).__pmdTestApi.uiScale());
         const measured: string[] = [];
         try {
-            for (const textScale of [1, 2]) {
-                await page.evaluate(v => (window as any).__pmdTestApi.uiScale(v), textScale);
-                for (const line of LINES) {
-                    const offset = await inkOffset(page, line, settled);
-                    measured.push(`x${textScale} ${line.label}: ${offset.toFixed(2)}`);
-                    expect
-                        .soft(Math.abs(offset), `text size ×${textScale}, ${line.label}: ink ${offset} px off the middle`)
-                        .toBeLessThanOrEqual(MAX_OFFSET_DEVICE_PX);
+            for (const line of LINES) {
+                await sendLine(page, line);
+                try {
+                    for (const textScale of [1, 2]) {
+                        await page.evaluate(v => (window as any).__pmdTestApi.uiScale(v), textScale);
+                        const offset = await inkOffset(page, line.label, textScale, settled);
+                        measured.push(`x${textScale} ${line.label}: ${offset.toFixed(2)}`);
+                        expect
+                            .soft(Math.abs(offset), `text size ×${textScale}, ${line.label}: ink ${offset} px off the middle`)
+                            .toBeLessThanOrEqual(MAX_OFFSET_DEVICE_PX);
+                    }
+                } finally {
+                    await page.evaluate(() => (window as any).__pmdTestApi.pauseSceneTimers(false));
                 }
             }
         } finally {
