@@ -95,7 +95,7 @@ export const RADIO_TRACK_TITLE_KEYS: Readonly<Record<string, string>> = {
     'blue_rescue_team/1-14-pokemon-square': 'story.restaurant.radio.track.pokemonSquareRt',
     'rescue_team_dx/1-16-kecleon-shop': 'story.restaurant.radio.track.kecleonShopDx',
     'explorers_of_sky/1-80-shaymin-village': 'story.restaurant.radio.track.shayminVillage',
-    'rescue_team_dx/1-13-pokemon-square': 'story.restaurant.radio.track.pokemonSquareDx',
+    'explorers_of_sky/1-14-treasure-town': 'story.restaurant.radio.track.treasureTown',
     'blue_rescue_team/1-15-friend-area-field': 'story.restaurant.radio.track.friendAreaFieldRt',
     'blue_rescue_team/1-35-kecleon-shop': 'story.restaurant.radio.track.kecleonShopRt',
     'rescue_team_dx/1-20-friend-area-field': 'story.restaurant.radio.track.friendAreaFieldDx',
