@@ -39,9 +39,18 @@ export interface ColosseumMatchup {
     pit: { w: number; h: number };
 }
 
-// ─── The kit (doc 64 §4): small, randomized pieces ─────────────────────────
+// ─── The kit (doc 64 §4): pieces that change the fight ─────────────────────
 
-export type KitRarity = 'common' | 'uncommon' | 'rare';
+/**
+ * Rarity means something (owner, 2026-10-27: "err more on the side of
+ * fun"): a common is a noticeable number, an uncommon a real held item, a
+ * rare a game changer (a revive, a reinforcement, an evolution), and a
+ * legendary is the build a run is remembered for. Legendaries come only from
+ * the Spoils, never the stall.
+ */
+export type KitRarity = 'common' | 'uncommon' | 'rare' | 'legendary';
+
+export const KIT_RARITIES: readonly KitRarity[] = ['common', 'uncommon', 'rare', 'legendary'];
 
 export type KitAffixKind =
     | 'atkPct'
@@ -62,10 +71,55 @@ export interface KitAffix {
     type?: string;
 }
 
+/**
+ * What a piece does beyond numbers, resolved by the sim at the bell
+ * (`colosseum-kit-effects.ts`). Pure data, so a receipt can carry it.
+ */
+export type KitEffect =
+    /** Atk (or SpAtk) up, but each fighter repeats the first move it uses. */
+    | { kind: 'choice'; stat: 'atk' | 'spAtk'; pct: number }
+    /** Each fighter survives its first knock-out blow at 1 HP. */
+    | { kind: 'sash' }
+    /** No sleep, poison, burn, paralysis, freeze or confusion takes hold. */
+    | { kind: 'immune' }
+    /** The side strikes first among equals, every turn. */
+    | { kind: 'firstStrike' }
+    /** Each fighter's weakest move is replaced by `move`. */
+    | { kind: 'tutor'; move: string }
+    /** The first `share` of the side (at least one) to faint get back up at `hpPct`. */
+    | { kind: 'revive'; share: number; hpPct: number }
+    /** `count` more fighters join: copies of the side's strongest. */
+    | { kind: 'reinforce'; count: number }
+    /** Every fighter that can evolve fights as its evolution. */
+    | { kind: 'evolve' }
+    /** Every fighter turns the one type that best resists the other side's moves. */
+    | { kind: 'tera' }
+    /** The bout is fought in this weather. */
+    | { kind: 'weather'; weather: 'sunny' | 'rain' };
+
+export type KitEffectKind = KitEffect['kind'];
+
 export interface KitPiece {
     id: string;
     rarity: KitRarity;
+    /**
+     * The template it was rolled from (`KIT_TEMPLATES`): what the receipt
+     * stores and re-derives the piece from. Absent on a piece saved before
+     * 2026-10-27 (a plain stat piece).
+     */
+    template?: string;
+    /** The numbers it adds (empty for a pure effect). */
     affixes: KitAffix[];
+    /** What it does beyond numbers. */
+    effects?: KitEffect[];
+    /**
+     * Self-describing, so the UI can show any piece generically: i18n keys
+     * for its name and plain-language text, their params, and an icon key.
+     */
+    name?: string;
+    text?: string;
+    params?: Record<string, string | number>;
+    icon?: string;
 }
 
 /** The kit each side fights with this bout (0–3 pieces each). */
@@ -93,6 +147,13 @@ export type ColosseumEvent =
     | { k: 'strike'; id: string; move: string; dir: Direction8; hits: ColosseumHit[] }
     | { k: 'tick'; id: string; dmg: number; healed?: number }
     | { k: 'faint'; id: string; by?: string }
+    /**
+     * A kit effect fired on fighter `id` (a sash held, a revive, a
+     * reinforcement at the bell): for the HUD's label. Any HP it moves is
+     * also in the hit or `tick` beside it, so a presenter that ignores this
+     * event still shows the right bars.
+     */
+    | { k: 'kit'; id: string; effect: KitEffectKind }
     | { k: 'end'; winner: ColosseumSide | null; reason: 'ko' | 'turnLimit' | 'double' };
 
 export interface ColosseumResult {

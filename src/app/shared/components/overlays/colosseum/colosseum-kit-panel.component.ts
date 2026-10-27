@@ -48,6 +48,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             </li>
                         }
                     </ol>
+                    @if (totals().length > 0) {
                     <section class="total" data-testid="colosseum-kit-total">
                         <h3 class="total-title">
                             {{ side() ? t('story.colosseum.kit.totalOn', { side: sideLabel() }) : t('story.colosseum.kit.total') }}
@@ -61,6 +62,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             <p class="cap" data-testid="colosseum-kit-cap">{{ capNote }}</p>
                         }
                     </section>
+                    }
                 }
             </div>
         </app-pmd-scroll-shell>

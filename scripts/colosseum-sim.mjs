@@ -8,9 +8,12 @@
  *   bench      sim cost per bout and per turn at 2v1, 10v10, 30v30 (one process)
  *   bank       generate the matchup bank → public/colosseum/bank.v<simVersion>.json
  *   calibrate  re-measure the bank on fresh seeds + mirror fairness
- *   items      fit the kit lift model and the allowance (needs the bank)
- *   runs       strategy bots over whole runs (needs items; one process)
- *   all        bank, calibrate, items, runs, bench in order
+ *   items      measure every kit piece's lift → src/app/shared/config/colosseum-kit-power.generated.ts
+ *              (needs the bank), and the named builds' EV at the priced line
+ *   runs       strategy bots over whole runs, every bout really simulated (needs items)
+ *   formations the formation oracle: placements priced, then scored on held-out sims
+ *   roster     species per side and repeats per run over real cards (one process)
+ *   all        bank, calibrate, items, runs, formations, bench in order
  *
  * --resume keeps a killed run's bank shards (same --shards) and finishes them.
  *
@@ -41,7 +44,7 @@ const killAll = () => {
 process.on('exit', killAll);
 const command = args.find((a, i) => !a.startsWith('--') && (shardFlag < 0 || i !== shardFlag + 1)) ?? 'bench';
 
-const SHARDED = new Set(['bank', 'calibrate', 'items']);
+const SHARDED = new Set(['bank', 'calibrate', 'items', 'runs', 'formations']);
 const resume = args.includes('--resume');
 
 function vitest(cmd, shard, of) {
@@ -92,7 +95,7 @@ async function run(cmd) {
     process.stdout.write(readFileSync(join(out, `${cmd}.txt`), 'utf8'));
 }
 
-const order = command === 'all' ? ['bank', 'calibrate', 'items', 'runs', 'bench'] : [command];
+const order = command === 'all' ? ['bank', 'calibrate', 'items', 'runs', 'formations', 'bench'] : [command];
 try {
     for (const cmd of order) await run(cmd);
 } catch (err) {

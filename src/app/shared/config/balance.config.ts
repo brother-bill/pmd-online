@@ -2268,7 +2268,15 @@ export const BALANCE = {
         maxPerSide: 30,
         maxBodies: 60,
         /** Distinct species per side (sheet requests, doc 64 §8.2). */
-        maxSpeciesPerSide: 6,
+        maxSpeciesPerSide: 10,
+        /**
+         * Copies of one species on a side (owner, 2026-10-27: "too many of
+         * the same Pokémon on a team"): at most `min`, or one per
+         * `perBodies` fighters on the side, whichever is more. So a 2v1
+         * horde is two of a kind at most, a 16-fighter side fields eight
+         * species or more, and a 30-fighter side eight or more.
+         */
+        speciesCopies: { min: 2, perBodies: 8 },
         /**
          * The fewest species a side fields, per bout, where its head count
          * allows (owner, 2026-10-26: "more than 2 species a team as the
@@ -2313,10 +2321,21 @@ export const BALANCE = {
          * the backer's kit on `formationPriceSims[bout]` seeds, and the
          * book's probability is that share plus `formationNoiseK` standard
          * errors: the margin that keeps a player who re-places and
-         * re-prices from finding a price the noise flattered.
+         * re-prices from finding a price the noise flattered. 3 since
+         * 2026-10-27: at 2, the formation oracle (pick on one set of sims,
+         * score on another) returned 1.01 per Poké at bout 8; at 3 every
+         * bout is under 0.97 (doc 64 §9.2).
          */
         formationPriceSims: [400, 400, 400, 320, 320, 240, 240, 200, 200],
-        formationNoiseK: 2,
+        formationNoiseK: 3,
+        /**
+         * The one formation the book refuses (owner, 2026-10-27: price,
+         * don't refuse, unless it can be abused): a LOCK, one whose upper
+         * estimate of the win share times the lowest multiple (×1.01),
+         * plus the draws it pushes, would return more than this per Poké
+         * staked. In practice a side that wins ≥ ~96% of 400 trials.
+         */
+        formationMaxEv: 1,
         /**
          * Work per frame while a formation is priced (ms). The arena stands
          * still meanwhile (only the cursor pulses), so the sims take most
@@ -2342,9 +2361,19 @@ export const BALANCE = {
         // The book (doc 64 §1.3). Payout multiple = (1 − edge) / p.
         edgeOpen: 0.06,
         edgeClose: 0.08,
-        multipleMin: 1.05,
+        /**
+         * The lowest multiple the book pays (was 1.05). A placed formation
+         * or a strong kit can make a side a near-certainty; the owner
+         * (2026-10-27) wants such a bet PRICED rather than refused, so the
+         * book goes down to ×1.01 and steps by `multipleFineStep` below
+         * `multipleFineBelow`, where a 0.05 step would be a tenth of the
+         * whole payout.
+         */
+        multipleMin: 1.01,
         multipleMax: 10,
         multipleStep: 0.05,
+        multipleFineStep: 0.01,
+        multipleFineBelow: 1.2,
         /** The Finale is "double or nothing", less the house (§1.4). */
         finaleMultipleMin: 1.7,
         finaleMultipleMax: 2,
@@ -2375,68 +2404,107 @@ export const BALANCE = {
          */
         dailyNetWinCap: 30_000,
 
-        // The kit (doc 64 §4): 3 slots of small, randomized pieces.
+        // The kit (doc 64 §4). Owner, 2026-10-27: "this game is trying too
+        // hard to be fair … we should at least err more on the side of fun".
+        // So a piece is a real held item, a move tutor, a revive, a
+        // reinforcement or an evolution, and the numbers on the plain ones
+        // are several percent to tens of percent. The economy stays sane
+        // through the stake cap, the daily cap and the book pricing the kit
+        // into the line (`kitPriceShare`, `colosseum-kit-price.ts`).
         kitSlots: 3,
-        /** A piece's affix budget in points, by rarity, and how often each rolls. */
-        pieceBudget: { common: 3, uncommon: 5, rare: 7 },
-        pieceRarityWeights: { common: 60, uncommon: 30, rare: 10 },
-        /** Affixes per piece, by rarity (inclusive range). */
-        pieceAffixes: { common: [1, 1], uncommon: [1, 2], rare: [2, 3] },
+        /** How often each rarity rolls in the Spoils. A legendary is a run's story. */
+        pieceRarityWeights: { common: 50, uncommon: 32, rare: 15, legendary: 3 },
+        /** Kecleon's stall: no legendaries for sale. */
+        stallRarityWeights: { common: 50, uncommon: 35, rare: 15, legendary: 0 },
         /**
-         * What one budget point buys, per affix kind. Deliberately tiny: the
-         * phase-0 harness measured +1% Atk on a whole side at +0.4pp of win
-         * chance in a small bout and +1.7pp in a 30v30 (big armies turn small
-         * edges into results), so at 1 point = 1% the strongest kit was worth
-         * +32pp and the average one +18pp at the Finale. At 0.12 the oracle
-         * strategy bot (`pnpm sim:colosseum runs`, `synergy`) returns 0.99
-         * per Poké staked; at 0.2 it returned 1.01 (doc 64 §9.2). Regen is
-         * per point of max HP a turn and compounds, so it is a hundredth.
+         * A template's draw weight within its rarity: the plain stat pieces
+         * weigh 1, the named items and game changers this much, so an
+         * uncommon is a held item about half the time.
          */
-        affixPerPoint: {
-            atkPct: 0.12,
-            spAtkPct: 0.12,
-            defPct: 0.12,
-            spDefPct: 0.12,
-            hpPct: 0.15,
-            regenPct: 0.01,
-            swarmPct: 0.03,
-            titanPct: 0.3,
-            typePct: 0.12,
+        effectTemplateWeight: 1.5,
+        /**
+         * The plain pieces' rolls, percent, by rarity (inclusive ranges, to
+         * a whole percent; regen and swarm to a tenth). Noticeable, not a
+         * rounding error: a common Muscle Band is +6–10% Attack.
+         */
+        pieceRolls: {
+            stat: { common: [6, 10], uncommon: [12, 18], rare: [22, 30] },
+            hp: { common: [8, 12], uncommon: [15, 22], rare: [28, 36] },
+            regen: { common: [1, 1.5], uncommon: [2, 3], rare: [4, 5] },
+            type: { common: [12, 18], uncommon: [25, 35], rare: [45, 60] },
+            swarm: { common: [0.6, 1], uncommon: [1.2, 1.8], rare: [2.4, 3] },
+            titan: { common: [20, 30], uncommon: [35, 50], rare: [60, 80] },
         },
+        /** Choice Band / Specs: this much Atk (SpAtk), locked into the first move used. */
+        choicePct: 50,
+        /** Reviver Seed: this share of the side (at least one) gets back up once, at this % HP. */
+        reviveShare: 0.25,
+        reviveHpPct: 50,
+        /** Sacred Ash (legendary): every fighter gets back up once, at this % HP. */
+        sacredAshHpPct: 50,
+        /** Call for Backup (rare) and the Rescue Team (legendary): fighters added at the bell. */
+        reinforceRare: 1,
+        reinforceLegendary: 3,
+        /** Soul Dew (legendary): Atk, SpAtk, Def and SpDef, each. */
+        soulDewPct: 40,
         /**
-         * Sum of one stat's kit percentages on a side never passes this.
-         * Was 4 in phase 0. The east-gate tie-break fix (phase 1) re-measured
-         * the bank and the lift model, and at 4 the oracle bot (`runs`,
-         * `synergy`) returned 1.016 per Poké staked: big armies turn a full
-         * kit into ~10pp at the Finale, past what its 1.7 floor can price.
-         * At 3 it was 1.008, at 2.5 1.001, at 2 0.992 (every bot below 1.0).
+         * Sum of one stat's kit percentages on a side never passes this
+         * (stacked Muscle Bands, a Choice Band and the Soul Dew together).
          */
-        kitStatCapPct: 2,
+        kitStatCapPct: 75,
         /** Regen (max-HP % per turn) never passes this, kit total. */
-        kitRegenCapPct: 0.5,
+        kitRegenCapPct: 8,
         /** Swarm: per standing ally beyond this many, a side gets swarmPct. */
         swarmFrom: 3,
         /** Titan: applies while a side has at most this share of the other's bodies. */
         titanShare: 0.5,
+        /**
+         * TM moves a tutor piece may teach: strong, damaging, every one
+         * implemented and one the pit's AI picks (`colosseum-kit.spec.ts`).
+         */
+        tutorMoves: [
+            'Flamethrower', 'Thunderbolt', 'Ice Beam', 'Psychic', 'Shadow Ball', 'Energy Ball',
+            'Dark Pulse', 'Dragon Pulse', 'Flash Cannon', 'Sludge Bomb', 'Air Slash', 'Brick Break',
+            'X-Scissor', 'Rock Slide', 'Iron Head', 'Crunch', 'Body Slam', 'Aerial Ace',
+        ],
         /** Stall price of a piece, as a share of the buy-in, by rarity. */
-        piecePriceShare: { common: 0.02, uncommon: 0.035, rare: 0.05 },
+        piecePriceShare: { common: 0.02, uncommon: 0.035, rare: 0.06, legendary: 0.1 },
         stallAfter: [3, 6],
         stallSize: 4,
         /** Spoils after every bout but the last: take one of this many, free (§1.1). */
         spoilsChoices: 3,
-        /** The book assumes the backed side carries this many average pieces. */
-        allowancePieces: [0, 1, 2, 3, 3, 3, 3, 3, 3],
-        /** An average piece's budget (the rarity-weighted mean, rounded). */
-        allowancePieceBudget: 4,
         /**
-         * What that allowance kit is worth, in win probability, per bout:
-         * the larger of the `items` lift model applied to `allowanceKit(r)`
-         * and its direct measurement (both are noisy at this size; the larger
-         * errs toward the house), added to the backed
-         * side's book probability (doc 64 §4.4), so the average kit is
-         * already paid for in the price.
+         * Pricing the kit into the line (doc 64 §4.4). The book adds the
+         * backed side's kit lift (`kitLift`: the harness's measured lift of
+         * each piece, `colosseum-kit-power.generated.ts`, combined as each
+         * piece cutting the side's chance of losing) to its probability: in
+         * full up to the TYPICAL kit's lift for that bout, and this share of
+         * whatever a build adds past it.
+         *
+         * 1 = the whole kit is priced, so no kit is a better bet than no kit
+         * (every strategy bot under 1.00 per Poké, doc 64 §9.2). The first
+         * draft had 0.5 ("a lucky build keeps half its edge"); measured, that
+         * returned 1.1–1.4 per Poké on strong builds in bouts 1–4 and is a
+         * Poké faucet. Owner sign-off pending (2026-10-27).
          */
-        allowancePp: [0, 0.002, 0.005, 0.015, 0.015, 0.019, 0.02, 0.02, 0.032],
+        kitPriceShare: 1,
+        /**
+         * Charged on top of the kit's priced lift: the per-piece lifts are a
+         * bout's averages, and a player who knew a row's true odds with the
+         * kit (the harness's `oracle` bot, 40 private sims a side a bout)
+         * returned 1.00–1.02 per Poké without it (doc 64 §9.2).
+         */
+        kitPriceMargin: 0.1,
+        /**
+         * The lowest multiple on a kitted line, at any bout, the Finale
+         * included (it replaces the ×1.7 double-or-nothing floor there). The
+         * kit can make the backed side a near-certainty, and at ×1.01 a bet
+         * that cannot lose returns 1.01 per Poké: a riskless grind. At ×1.00
+         * a sure thing returns the stake, so no kitted bet is ever worth more
+         * than it risks. (Was ×1.25 at the Finale: a kitted Finale lock
+         * returned 1.25 per Poké.)
+         */
+        kitMultipleMin: 1,
 
         // Gallery bets (multiplayer, doc 64 §6): real carried Poké.
         galleryMaxBet: 1000,

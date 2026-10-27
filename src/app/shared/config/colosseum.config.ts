@@ -39,40 +39,143 @@ export const COLOSSEUM_ARCHETYPES: readonly ColosseumArchetype[] = [
     { id: 'spectacle', weights: [0, 0, 0, 0, 0, 0, 0, 0, 1], eliteShare: [0.47, 0.5], levelGap: [1, 4] },
 ];
 
+/**
+ * The pools were widened on 2026-10-27 (owner: "you cant use the same
+ * pokemon in another bout"): a run's card fields each species in one bout
+ * at most (`drawCard`), and a 30-fighter side fields many species, so the
+ * card needs on the order of a hundred species. Each pool is every gen 1–4
+ * species with a sprite and a damaging pit move at levels 15 and 35, by
+ * base stat total (small < 340 ≤ mid < 470 ≤ giant), less the oddities
+ * (Ditto, Smeargle, Unown, Shedinja, the babies, the cocoons).
+ */
+
 /** Small bodies: the horde. */
 export const COLOSSEUM_SMALL = [
-    'Rattata', 'Pidgey', 'Spearow', 'Ekans', 'Sandshrew', 'Zubat', 'Diglett', 'Meowth', 'Mankey',
-    'Geodude', 'Machop', 'Poliwag', 'Oddish', 'Bellsprout', 'Paras', 'Venonat', 'Gastly', 'Voltorb',
-    'Koffing', 'Sentret', 'Zigzagoon', 'Wurmple', 'Shinx', 'Starly', 'Bidoof',
+    'Bulbasaur', 'Charmander', 'Squirtle', 'Pidgey', 'Rattata', 'Spearow', 'Ekans', 'Pikachu',
+    'Sandshrew', 'Nidoran-F', 'Nidoran-M', 'Clefairy', 'Vulpix', 'Jigglypuff', 'Zubat', 'Oddish',
+    'Paras', 'Venonat', 'Diglett', 'Meowth', 'Psyduck', 'Mankey', 'Poliwag', 'Machop',
+    'Bellsprout', 'Tentacool', 'Geodude', 'Slowpoke', 'Magnemite', 'Doduo', 'Seel', 'Grimer',
+    'Shellder', 'Gastly', 'Drowzee', 'Krabby', 'Voltorb', 'Exeggcute', 'Cubone', 'Horsea',
+    'Goldeen', 'Eevee', 'Dratini', 'Chikorita', 'Cyndaquil', 'Totodile', 'Sentret', 'Hoothoot',
+    'Ledyba', 'Spinarak', 'Chinchou', 'Natu', 'Mareep', 'Marill', 'Hoppip', 'Sunkern',
+    'Wooper', 'Pineco', 'Snubbull', 'Teddiursa', 'Slugma', 'Swinub', 'Remoraid', 'Delibird',
+    'Houndour', 'Phanpy', 'Larvitar', 'Treecko', 'Torchic', 'Mudkip', 'Poochyena', 'Zigzagoon',
+    'Lotad', 'Seedot', 'Taillow', 'Wingull', 'Ralts', 'Kirlia', 'Surskit', 'Shroomish',
+    'Slakoth', 'Nincada', 'Whismur', 'Makuhita', 'Skitty', 'Aron', 'Meditite', 'Electrike',
+    'Gulpin', 'Carvanha', 'Numel', 'Spoink', 'Trapinch', 'Cacnea', 'Swablu', 'Barboach',
+    'Corphish', 'Baltoy', 'Shuppet', 'Duskull', 'Snorunt', 'Spheal', 'Luvdisc', 'Bagon',
+    'Turtwig', 'Chimchar', 'Piplup', 'Starly', 'Bidoof', 'Shinx', 'Buizel', 'Cherubi',
+    'Shellos', 'Glameow', 'Stunky', 'Bronzor', 'Gible', 'Hippopotas', 'Skorupi', 'Croagunk',
+    'Finneon', 'Snover',
 ] as const;
 
 /** Mid bodies: warbands and the mirror. */
 export const COLOSSEUM_MID = [
-    'Raticate', 'Pidgeotto', 'Arbok', 'Sandslash', 'Golbat', 'Primeape', 'Graveler', 'Machoke',
-    'Poliwhirl', 'Gloom', 'Weepinbell', 'Haunter', 'Electrode', 'Growlithe', 'Ponyta', 'Eevee',
-    'Pikachu', 'Psyduck', 'Nidorino', 'Nidorina', 'Kadabra', 'Furret', 'Linoone', 'Luxio', 'Staravia',
+    'Ivysaur', 'Charmeleon', 'Wartortle', 'Butterfree', 'Beedrill', 'Pidgeotto', 'Raticate', 'Fearow',
+    'Arbok', 'Sandslash', 'Nidorina', 'Nidorino', 'Wigglytuff', 'Golbat', 'Gloom', 'Parasect',
+    'Venomoth', 'Dugtrio', 'Persian', 'Primeape', 'Growlithe', 'Poliwhirl', 'Kadabra', 'Machoke',
+    'Weepinbell', 'Graveler', 'Ponyta', 'Magneton', 'Farfetch’d', 'Haunter', 'Onix', 'Marowak',
+    'Hitmonlee', 'Hitmonchan', 'Lickitung', 'Koffing', 'Rhyhorn', 'Chansey', 'Tangela', 'Seadra',
+    'Seaking', 'Staryu', 'Mr. Mime', 'Jynx', 'Porygon', 'Omanyte', 'Kabuto', 'Dragonair',
+    'Bayleef', 'Quilava', 'Croconaw', 'Furret', 'Noctowl', 'Ledian', 'Ariados', 'Lanturn',
+    'Togetic', 'Flaaffy', 'Azumarill', 'Sudowoodo', 'Skiploom', 'Jumpluff', 'Aipom', 'Sunflora',
+    'Yanma', 'Quagsire', 'Murkrow', 'Misdreavus', 'Girafarig', 'Forretress', 'Dunsparce', 'Gligar',
+    'Granbull', 'Qwilfish', 'Sneasel', 'Magcargo', 'Piloswine', 'Corsola', 'Skarmory', 'Stantler',
+    'Hitmontop', 'Pupitar', 'Grovyle', 'Combusken', 'Marshtomp', 'Mightyena', 'Linoone', 'Beautifly',
+    'Dustox', 'Lombre', 'Nuzleaf', 'Swellow', 'Pelipper', 'Masquerain', 'Breloom', 'Vigoroth',
+    'Ninjask', 'Loudred', 'Nosepass', 'Delcatty', 'Sableye', 'Mawile', 'Lairon', 'Medicham',
+    'Plusle', 'Minun', 'Volbeat', 'Illumise', 'Roselia', 'Swalot', 'Sharpedo', 'Wailmer',
+    'Camerupt', 'Vibrava', 'Zangoose', 'Seviper', 'Lunatone', 'Solrock', 'Whiscash', 'Crawdaunt',
+    'Lileep', 'Anorith', 'Banette', 'Dusclops', 'Tropius', 'Chimecho', 'Absol', 'Sealeo',
+    'Clamperl', 'Shelgon', 'Metang', 'Grotle', 'Monferno', 'Prinplup', 'Staravia', 'Bibarel',
+    'Kricketune', 'Luxio', 'Cranidos', 'Shieldon', 'Wormadam', 'Mothim', 'Pachirisu', 'Cherrim',
+    'Drifloon', 'Buneary', 'Purugly', 'Chatot', 'Gabite', 'Carnivine', 'Lumineon',
 ] as const;
 
 /** Big bodies: the swarm's giants. */
 export const COLOSSEUM_GIANTS = [
-    'Charizard', 'Blastoise', 'Venusaur', 'Onix', 'Snorlax', 'Gyarados', 'Machamp', 'Golem',
-    'Arcanine', 'Nidoking', 'Nidoqueen', 'Rhydon', 'Lapras', 'Gengar', 'Scizor', 'Heracross',
-    'Ursaring', 'Steelix', 'Tyranitar', 'Aggron', 'Garchomp', 'Dragonite',
+    'Venusaur', 'Charizard', 'Blastoise', 'Pidgeot', 'Raichu', 'Nidoqueen', 'Nidoking', 'Clefable',
+    'Ninetales', 'Vileplume', 'Golduck', 'Arcanine', 'Poliwrath', 'Alakazam', 'Machamp', 'Victreebel',
+    'Tentacruel', 'Golem', 'Rapidash', 'Slowbro', 'Dodrio', 'Dewgong', 'Muk', 'Cloyster',
+    'Gengar', 'Hypno', 'Kingler', 'Electrode', 'Exeggutor', 'Weezing', 'Rhydon', 'Kangaskhan',
+    'Starmie', 'Scyther', 'Electabuzz', 'Magmar', 'Pinsir', 'Tauros', 'Gyarados', 'Lapras',
+    'Vaporeon', 'Jolteon', 'Flareon', 'Omastar', 'Kabutops', 'Aerodactyl', 'Snorlax', 'Dragonite',
+    'Meganium', 'Typhlosion', 'Feraligatr', 'Crobat', 'Xatu', 'Ampharos', 'Bellossom', 'Politoed',
+    'Espeon', 'Umbreon', 'Slowking', 'Steelix', 'Scizor', 'Shuckle', 'Heracross', 'Ursaring',
+    'Octillery', 'Mantine', 'Houndoom', 'Kingdra', 'Donphan', 'Porygon2', 'Miltank', 'Blissey',
+    'Tyranitar', 'Sceptile', 'Blaziken', 'Swampert', 'Ludicolo', 'Shiftry', 'Gardevoir', 'Slaking',
+    'Exploud', 'Hariyama', 'Aggron', 'Manectric', 'Wailord', 'Torkoal', 'Grumpig', 'Flygon',
+    'Cacturne', 'Altaria', 'Claydol', 'Cradily', 'Armaldo', 'Milotic', 'Glalie', 'Walrein',
+    'Huntail', 'Gorebyss', 'Relicanth', 'Salamence', 'Metagross', 'Torterra', 'Infernape', 'Empoleon',
+    'Staraptor', 'Luxray', 'Roserade', 'Rampardos', 'Bastiodon', 'Vespiquen', 'Floatzel', 'Gastrodon',
+    'Ambipom', 'Drifblim', 'Lopunny', 'Mismagius', 'Honchkrow', 'Skuntank', 'Bronzong', 'Spiritomb',
+    'Garchomp', 'Lucario', 'Hippowdon', 'Drapion', 'Toxicroak', 'Abomasnow', 'Weavile', 'Magnezone',
+    'Lickilicky', 'Rhyperior', 'Tangrowth', 'Electivire', 'Magmortar', 'Togekiss', 'Yanmega', 'Leafeon',
+    'Glaceon', 'Gliscor', 'Mamoswine', 'Porygon-Z', 'Gallade', 'Probopass', 'Dusknoir', 'Froslass',
 ] as const;
 
 /** Evolution lines, base first. */
 export const COLOSSEUM_LINES: readonly (readonly [string, string])[] = [
-    ['Charmander', 'Charizard'], ['Squirtle', 'Blastoise'], ['Bulbasaur', 'Venusaur'],
-    ['Machop', 'Machamp'], ['Geodude', 'Golem'], ['Gastly', 'Gengar'], ['Larvitar', 'Tyranitar'],
-    ['Dratini', 'Dragonite'], ['Aron', 'Aggron'], ['Gible', 'Garchomp'], ['Rhyhorn', 'Rhydon'],
-    ['Shinx', 'Luxray'], ['Cyndaquil', 'Typhlosion'], ['Totodile', 'Feraligatr'],
-    ['Chikorita', 'Meganium'], ['Treecko', 'Sceptile'], ['Torchic', 'Blaziken'], ['Mudkip', 'Swampert'],
+    ['Bulbasaur', 'Ivysaur'], ['Ivysaur', 'Venusaur'], ['Charmander', 'Charmeleon'], ['Charmeleon', 'Charizard'],
+    ['Squirtle', 'Wartortle'], ['Wartortle', 'Blastoise'], ['Pidgey', 'Pidgeotto'], ['Pidgeotto', 'Pidgeot'],
+    ['Rattata', 'Raticate'], ['Spearow', 'Fearow'], ['Ekans', 'Arbok'], ['Pikachu', 'Raichu'],
+    ['Sandshrew', 'Sandslash'], ['Nidoran-F', 'Nidorina'], ['Nidorina', 'Nidoqueen'], ['Nidoran-M', 'Nidorino'],
+    ['Nidorino', 'Nidoking'], ['Clefairy', 'Clefable'], ['Vulpix', 'Ninetales'], ['Jigglypuff', 'Wigglytuff'],
+    ['Zubat', 'Golbat'], ['Golbat', 'Crobat'], ['Oddish', 'Gloom'], ['Gloom', 'Vileplume'],
+    ['Gloom', 'Bellossom'], ['Paras', 'Parasect'], ['Venonat', 'Venomoth'], ['Diglett', 'Dugtrio'],
+    ['Meowth', 'Persian'], ['Psyduck', 'Golduck'], ['Mankey', 'Primeape'], ['Growlithe', 'Arcanine'],
+    ['Poliwag', 'Poliwhirl'], ['Poliwhirl', 'Poliwrath'], ['Poliwhirl', 'Politoed'], ['Kadabra', 'Alakazam'],
+    ['Machop', 'Machoke'], ['Machoke', 'Machamp'], ['Bellsprout', 'Weepinbell'], ['Weepinbell', 'Victreebel'],
+    ['Tentacool', 'Tentacruel'], ['Geodude', 'Graveler'], ['Graveler', 'Golem'], ['Ponyta', 'Rapidash'],
+    ['Slowpoke', 'Slowbro'], ['Slowpoke', 'Slowking'], ['Magnemite', 'Magneton'], ['Magneton', 'Magnezone'],
+    ['Doduo', 'Dodrio'], ['Seel', 'Dewgong'], ['Grimer', 'Muk'], ['Shellder', 'Cloyster'],
+    ['Gastly', 'Haunter'], ['Haunter', 'Gengar'], ['Onix', 'Steelix'], ['Drowzee', 'Hypno'],
+    ['Krabby', 'Kingler'], ['Voltorb', 'Electrode'], ['Exeggcute', 'Exeggutor'], ['Cubone', 'Marowak'],
+    ['Lickitung', 'Lickilicky'], ['Koffing', 'Weezing'], ['Rhyhorn', 'Rhydon'], ['Rhydon', 'Rhyperior'],
+    ['Chansey', 'Blissey'], ['Tangela', 'Tangrowth'], ['Horsea', 'Seadra'], ['Seadra', 'Kingdra'],
+    ['Goldeen', 'Seaking'], ['Staryu', 'Starmie'], ['Scyther', 'Scizor'], ['Electabuzz', 'Electivire'],
+    ['Magmar', 'Magmortar'], ['Eevee', 'Vaporeon'], ['Eevee', 'Jolteon'], ['Eevee', 'Flareon'],
+    ['Eevee', 'Leafeon'], ['Eevee', 'Glaceon'], ['Eevee', 'Espeon'], ['Eevee', 'Umbreon'],
+    ['Porygon', 'Porygon2'], ['Omanyte', 'Omastar'], ['Kabuto', 'Kabutops'], ['Dratini', 'Dragonair'],
+    ['Dragonair', 'Dragonite'], ['Chikorita', 'Bayleef'], ['Bayleef', 'Meganium'], ['Cyndaquil', 'Quilava'],
+    ['Quilava', 'Typhlosion'], ['Totodile', 'Croconaw'], ['Croconaw', 'Feraligatr'], ['Sentret', 'Furret'],
+    ['Hoothoot', 'Noctowl'], ['Ledyba', 'Ledian'], ['Spinarak', 'Ariados'], ['Chinchou', 'Lanturn'],
+    ['Togetic', 'Togekiss'], ['Natu', 'Xatu'], ['Mareep', 'Flaaffy'], ['Flaaffy', 'Ampharos'],
+    ['Marill', 'Azumarill'], ['Hoppip', 'Skiploom'], ['Skiploom', 'Jumpluff'], ['Aipom', 'Ambipom'],
+    ['Sunkern', 'Sunflora'], ['Yanma', 'Yanmega'], ['Wooper', 'Quagsire'], ['Murkrow', 'Honchkrow'],
+    ['Misdreavus', 'Mismagius'], ['Pineco', 'Forretress'], ['Gligar', 'Gliscor'], ['Snubbull', 'Granbull'],
+    ['Sneasel', 'Weavile'], ['Teddiursa', 'Ursaring'], ['Slugma', 'Magcargo'], ['Swinub', 'Piloswine'],
+    ['Piloswine', 'Mamoswine'], ['Remoraid', 'Octillery'], ['Houndour', 'Houndoom'], ['Phanpy', 'Donphan'],
+    ['Porygon2', 'Porygon-Z'], ['Larvitar', 'Pupitar'], ['Pupitar', 'Tyranitar'], ['Treecko', 'Grovyle'],
+    ['Grovyle', 'Sceptile'], ['Torchic', 'Combusken'], ['Combusken', 'Blaziken'], ['Mudkip', 'Marshtomp'],
+    ['Marshtomp', 'Swampert'], ['Poochyena', 'Mightyena'], ['Zigzagoon', 'Linoone'], ['Lotad', 'Lombre'],
+    ['Lombre', 'Ludicolo'], ['Seedot', 'Nuzleaf'], ['Nuzleaf', 'Shiftry'], ['Taillow', 'Swellow'],
+    ['Wingull', 'Pelipper'], ['Ralts', 'Kirlia'], ['Kirlia', 'Gardevoir'], ['Kirlia', 'Gallade'],
+    ['Surskit', 'Masquerain'], ['Shroomish', 'Breloom'], ['Slakoth', 'Vigoroth'], ['Vigoroth', 'Slaking'],
+    ['Nincada', 'Ninjask'], ['Whismur', 'Loudred'], ['Loudred', 'Exploud'], ['Makuhita', 'Hariyama'],
+    ['Nosepass', 'Probopass'], ['Skitty', 'Delcatty'], ['Aron', 'Lairon'], ['Lairon', 'Aggron'],
+    ['Meditite', 'Medicham'], ['Electrike', 'Manectric'], ['Roselia', 'Roserade'], ['Gulpin', 'Swalot'],
+    ['Carvanha', 'Sharpedo'], ['Wailmer', 'Wailord'], ['Numel', 'Camerupt'], ['Spoink', 'Grumpig'],
+    ['Trapinch', 'Vibrava'], ['Vibrava', 'Flygon'], ['Cacnea', 'Cacturne'], ['Swablu', 'Altaria'],
+    ['Barboach', 'Whiscash'], ['Corphish', 'Crawdaunt'], ['Baltoy', 'Claydol'], ['Lileep', 'Cradily'],
+    ['Anorith', 'Armaldo'], ['Shuppet', 'Banette'], ['Duskull', 'Dusclops'], ['Dusclops', 'Dusknoir'],
+    ['Snorunt', 'Glalie'], ['Snorunt', 'Froslass'], ['Spheal', 'Sealeo'], ['Sealeo', 'Walrein'],
+    ['Clamperl', 'Huntail'], ['Clamperl', 'Gorebyss'], ['Bagon', 'Shelgon'], ['Shelgon', 'Salamence'],
+    ['Metang', 'Metagross'], ['Turtwig', 'Grotle'], ['Grotle', 'Torterra'], ['Chimchar', 'Monferno'],
+    ['Monferno', 'Infernape'], ['Piplup', 'Prinplup'], ['Prinplup', 'Empoleon'], ['Starly', 'Staravia'],
+    ['Staravia', 'Staraptor'], ['Bidoof', 'Bibarel'], ['Shinx', 'Luxio'], ['Luxio', 'Luxray'],
+    ['Cranidos', 'Rampardos'], ['Shieldon', 'Bastiodon'], ['Buizel', 'Floatzel'], ['Cherubi', 'Cherrim'],
+    ['Shellos', 'Gastrodon'], ['Drifloon', 'Drifblim'], ['Buneary', 'Lopunny'], ['Glameow', 'Purugly'],
+    ['Stunky', 'Skuntank'], ['Bronzor', 'Bronzong'], ['Gible', 'Gabite'], ['Gabite', 'Garchomp'],
+    ['Hippopotas', 'Hippowdon'], ['Skorupi', 'Drapion'], ['Croagunk', 'Toxicroak'], ['Finneon', 'Lumineon'],
+    ['Snover', 'Abomasnow'],
 ];
 
 /** Legends: one to three of them against a horde, and the Finale's leaders. */
 export const COLOSSEUM_LEGENDS = [
     'Zapdos', 'Moltres', 'Articuno', 'Entei', 'Raikou', 'Suicune', 'Regirock', 'Registeel', 'Regice',
-    'Latias', 'Latios', 'Heatran', 'Cresselia',
+    'Latias', 'Latios', 'Heatran', 'Cresselia', 'Uxie', 'Mesprit', 'Azelf', 'Celebi', 'Jirachi', 'Mew',
+    'Shaymin', 'Phione', 'Manaphy',
 ] as const;
 
 /**
@@ -101,15 +204,13 @@ export const COLOSSEUM_IDLE_MOVES: ReadonlySet<string> = new Set(['Foresight', '
 
 /**
  * Type clash (doc 64 §2.1): the side with the type ADVANTAGE is the horde,
- * so levels and counts fight types. `[elite pool, horde pool]` per clash.
+ * so levels and counts fight types. `[elite type, horde type]` per clash;
+ * the generator draws the elite from the mid and giant pools of that type
+ * and the horde from the small and mid pools of the other.
  */
-export const COLOSSEUM_TYPE_CLASHES: readonly (readonly [readonly string[], readonly string[]])[] = [
-    [['Arcanine', 'Rapidash', 'Ninetales', 'Magmar'], ['Squirtle', 'Poliwag', 'Psyduck', 'Totodile']],
-    [['Venusaur', 'Victreebel', 'Vileplume', 'Exeggutor'], ['Charmander', 'Vulpix', 'Growlithe', 'Ponyta']],
-    [['Blastoise', 'Golduck', 'Poliwrath', 'Seaking'], ['Oddish', 'Bellsprout', 'Chikorita', 'Treecko']],
-    [['Gyarados', 'Starmie', 'Kingler', 'Feraligatr'], ['Pikachu', 'Voltorb', 'Magnemite', 'Shinx']],
-    [['Raichu', 'Electabuzz', 'Jolteon', 'Luxray'], ['Diglett', 'Sandshrew', 'Geodude', 'Phanpy']],
-    [['Snorlax', 'Ursaring', 'Kangaskhan', 'Tauros'], ['Machop', 'Mankey', 'Makuhita', 'Meditite']],
-    [['Machamp', 'Hitmonlee', 'Hitmonchan', 'Primeape'], ['Abra', 'Drowzee', 'Natu', 'Ralts']],
-    [['Pidgeot', 'Fearow', 'Dodrio', 'Staraptor'], ['Geodude', 'Onix', 'Larvitar', 'Aron']],
+export const COLOSSEUM_TYPE_CLASHES: readonly (readonly [elite: string, horde: string])[] = [
+    ['Fire', 'Water'], ['Grass', 'Fire'], ['Water', 'Grass'], ['Water', 'Electric'], ['Electric', 'Ground'],
+    ['Normal', 'Fighting'], ['Fighting', 'Psychic'], ['Flying', 'Rock'], ['Ice', 'Fire'], ['Ground', 'Water'],
+    ['Rock', 'Water'], ['Psychic', 'Dark'], ['Psychic', 'Bug'], ['Dragon', 'Ice'], ['Ghost', 'Dark'],
+    ['Poison', 'Ground'], ['Bug', 'Fire'], ['Steel', 'Fire'], ['Ice', 'Fighting'], ['Grass', 'Flying'],
 ];

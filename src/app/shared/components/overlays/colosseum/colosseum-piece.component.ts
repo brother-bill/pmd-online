@@ -19,14 +19,24 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <span class="rarity" [class]="'rarity ' + piece().rarity">{{ rarityLabel() }}</span>
-        @for (row of rows(); track $index) {
-            <span class="affix">
-                <span class="what">{{ row.what }}</span>
-                <span class="when">{{ row.when }}</span>
-                @if (row.reach) {
-                    <span class="reach" [class.none]="!row.applies">{{ row.reach }}</span>
+        @if (named(); as n) {
+            <span class="affix" data-testid="colosseum-piece-named">
+                <span class="what">{{ n.name }}</span>
+                <span class="when">{{ n.text }}</span>
+                @if (rows()[0]?.reach; as reach) {
+                    <span class="reach" [class.none]="!rows()[0]!.applies">{{ reach }}</span>
                 }
             </span>
+        } @else {
+            @for (row of rows(); track $index) {
+                <span class="affix">
+                    <span class="what">{{ row.what }}</span>
+                    <span class="when">{{ row.when }}</span>
+                    @if (row.reach) {
+                        <span class="reach" [class.none]="!row.applies">{{ row.reach }}</span>
+                    }
+                </span>
+            }
         }
         <ng-content />
     `,
@@ -50,6 +60,9 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
             }
             .rarity.rare {
                 color: var(--pmd-gold, #f8d030);
+            }
+            .rarity.legendary {
+                color: #ff9de2;
             }
             .affix {
                 display: flex;
@@ -89,6 +102,18 @@ export class ColosseumPieceComponent {
     protected rarityLabel(): string {
         return this.t(`story.colosseum.rarity.${this.piece().rarity}`);
     }
+
+    /**
+     * A templated piece (2026-10-27 kit) names itself: its item name and
+     * one plain sentence, both i18n keys with their params on the piece.
+     * A piece saved before then has neither and reads as its affix lines.
+     */
+    protected readonly named = computed(() => {
+        const piece = this.piece();
+        if (!piece.name || !piece.text) return null;
+        const params = piece.params ?? {};
+        return { name: this.t(piece.name, params), text: this.t(piece.text, params) };
+    });
 
     protected readonly rows = computed(() => {
         const piece = this.piece();

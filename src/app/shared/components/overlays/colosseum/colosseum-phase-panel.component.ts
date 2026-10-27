@@ -558,6 +558,8 @@ export class ColosseumPhasePanelComponent {
     }
 
     protected pieceSummary(piece: KitPiece): string {
+        // A templated piece is called by its item name (Focus Sash, TM Surf).
+        if (piece.name) return this.t(piece.name, piece.params ?? {});
         return affixLines(piece.affixes)
             .map(line => this.t(`story.colosseum.affix.${line.key}`, kitLineParams(line)))
             .join(', ');

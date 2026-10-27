@@ -1,0 +1,135 @@
+import { BALANCE } from '../../config/balance.config';
+import { evolutionTargets } from '../dungeon/progression/evolution';
+import { calcPMDTypeEffectiveness, getPMDMove, getPMDSpriteInfo, pmdGenerations } from '../pokemon-data';
+import type { TypeName } from '@pkmn/data';
+import { kitEffects } from './colosseum-kit';
+import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide, KitPiece } from './colosseum-types';
+import { otherSide } from './colosseum-types';
+
+/**
+ * The kit effects that change WHO fights (doc 64 §4.3), resolved before the
+ * sim builds a single fighter: an evolution, a move tutor and a
+ * reinforcement each rewrite the backed side's specs. The sim fights, and
+ * the presenter draws, the KITTED matchup (`kittedMatchup`), so an evolved
+ * Charmander is a Charmeleon on screen as well as in the damage calc.
+ *
+ * The order is fixed: evolve, then teach, then call the reinforcements (a
+ * reinforcement is a copy of the side as it then stands).
+ */
+
+const C = BALANCE.colosseum;
+
+/** The species a fighter evolves into for the Link Cable, or null (none, a mega, no sprite). */
+export function evolvedSpecies(spec: ColosseumFighterSpec): string | null {
+    if (spec.mega) return null;
+    for (const { toSpecies } of evolutionTargets(spec.species)) {
+        const info = getPMDSpriteInfo(toSpecies);
+        if (info.hasSprite && !info.isSubstitute) return toSpecies;
+    }
+    return null;
+}
+
+function basePower(move: string): number {
+    try {
+        const m = getPMDMove(move);
+        return m.category === 'Status' ? -1 : (m.basePower ?? 0);
+    } catch {
+        return -1;
+    }
+}
+
+/** A fighter's moves with its weakest (a status move first, else the lowest power) swapped for `move`. */
+export function tutoredMoves(moves: readonly string[], move: string): string[] {
+    if (moves.includes(move)) return [...moves];
+    if (moves.length < 4) return [...moves, move];
+    let weakest = 0;
+    for (let i = 1; i < moves.length; i++) if (basePower(moves[i]!) < basePower(moves[weakest]!)) weakest = i;
+    const out = [...moves];
+    out[weakest] = move;
+    return out;
+}
+
+/** The side's strongest fighter (highest level, the first among equals): who the reinforcements copy. */
+function strongest(specs: readonly ColosseumFighterSpec[]): ColosseumFighterSpec {
+    return specs.reduce((best, s) => (s.level > best.level ? s : best), specs[0]!);
+}
+
+/**
+ * The backed side's specs after its kit. Reinforcements are capped so the
+ * side never passes `maxPerSide` or its formation area (they are appended, so fighter i of the
+ * matchup is still fighter i, and a placed formation still fits).
+ */
+export function kittedSide(
+    specs: readonly ColosseumFighterSpec[],
+    kit: readonly KitPiece[] | undefined,
+    pit: { w: number; h: number },
+): ColosseumFighterSpec[] {
+    const effects = kitEffects(kit);
+    let out = specs.map(s => ({ ...s, moves: [...s.moves] }));
+    if (effects.some(e => e.kind === 'evolve')) {
+        out = out.map(s => {
+            const to = evolvedSpecies(s);
+            return to ? { ...s, species: to } : s;
+        });
+    }
+    for (const e of effects) {
+        if (e.kind === 'tutor') out = out.map(s => ({ ...s, moves: tutoredMoves(s.moves, e.move) }));
+    }
+    const extra = effects.reduce((n, e) => (e.kind === 'reinforce' ? n + e.count : n), 0);
+    if (extra > 0 && out.length > 0) {
+        const model = strongest(out);
+        // Never past the side's cap, nor the tiles its formation area holds.
+        const room = Math.max(0, Math.min(C.maxPerSide, pit.h * C.formationDepth) - out.length);
+        for (let i = 0; i < Math.min(extra, room); i++) {
+            out.push({ species: model.species, level: model.level, moves: [...model.moves] });
+        }
+    }
+    return out;
+}
+
+/** The matchup as it is fought with these kits on. A side with no kit is untouched. */
+export function kittedMatchup(matchup: ColosseumMatchup, kits: Partial<Record<ColosseumSide, readonly KitPiece[]>> | undefined): ColosseumMatchup {
+    if (!kits?.red?.length && !kits?.blue?.length) return matchup;
+    return {
+        ...matchup,
+        red: kits.red?.length ? kittedSide(matchup.red, kits.red, matchup.pit) : matchup.red,
+        blue: kits.blue?.length ? kittedSide(matchup.blue, kits.blue, matchup.pit) : matchup.blue,
+    };
+}
+
+const TERA_TYPES: readonly TypeName[] = [
+    'Normal', 'Fire', 'Water', 'Grass', 'Electric', 'Ice', 'Fighting', 'Poison', 'Ground',
+    'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy',
+];
+
+/**
+ * The Tera Shard's type for `side`: the one type that takes the least from
+ * the other side's damaging moves, each move counted once per fighter that
+ * knows it. Ties go to the first in the list (Normal first), so it is fixed
+ * for a matchup.
+ */
+export function teraTypeFor(matchup: ColosseumMatchup, side: ColosseumSide): TypeName {
+    const counts = new Map<string, number>();
+    for (const f of matchup[otherSide(side)]) {
+        for (const move of f.moves) {
+            try {
+                const m = getPMDMove(move);
+                if (m.category !== 'Status') counts.set(m.type, (counts.get(m.type) ?? 0) + 1);
+            } catch {
+                // not a move the dex knows: it deals nothing
+            }
+        }
+    }
+    const gen = pmdGenerations.get(9);
+    let best: TypeName = 'Normal';
+    let bestScore = Infinity;
+    for (const t of TERA_TYPES) {
+        let score = 0;
+        for (const [moveType, n] of counts) score += n * calcPMDTypeEffectiveness(moveType as TypeName, [t], gen);
+        if (score < bestScore - 1e-9) {
+            best = t;
+            bestScore = score;
+        }
+    }
+    return best;
+}

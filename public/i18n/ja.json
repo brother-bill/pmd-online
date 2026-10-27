@@ -7442,7 +7442,8 @@
             "rarity": {
                 "common": "コモン",
                 "uncommon": "アンコモン",
-                "rare": "レア"
+                "rare": "レア",
+                "legendary": "レジェンド"
             },
             "spoils": {
                 "title": "戦利品",
@@ -7612,11 +7613,137 @@
                 "fighter": "{{species}} Lv{{level}}",
                 "pricing": "ガラガラが配置のオッズを計算中…{{percent}}%",
                 "priced": "この配置の倍率は×{{multiple}}。初期配置では×{{line}}だった。",
-                "refused": "ガラガラはこの配置を受けない:勝負が見えすぎている。配置を続けるか、初期配置に戻して×{{line}}で賭けよう。",
+                "refused": "ガラガラはこの配置を受けない:試合のほぼ全部に勝つので、×1.01でも賭けた以上が返ってしまう。だれかを動かすか、初期配置で×{{line}}に賭けよう。",
                 "pricingNote": "ファイターを動かすとオッズが変わるので、動かした配置は賭ける前にガラガラが値付けするよ。",
                 "accept": "×{{multiple}}で賭ける",
                 "keep": "配置を続ける",
                 "stop": "計算をやめる"
+            },
+            "piece": {
+                "muscleBand": {
+                    "name": "ちからのハチマキ",
+                    "text": "味方全員のこうげき +{{value}}%。"
+                },
+                "wiseGlasses": {
+                    "name": "ものしりメガネ",
+                    "text": "味方全員のとくこう +{{value}}%。"
+                },
+                "defenseScarf": {
+                    "name": "ぼうぎょスカーフ",
+                    "text": "味方全員のぼうぎょ +{{value}}%。"
+                },
+                "zincBand": {
+                    "name": "とくぼうバンド",
+                    "text": "味方全員のとくぼう +{{value}}%。"
+                },
+                "oranCharm": {
+                    "name": "オレンのおまもり",
+                    "text": "開始から味方全員の最大HP +{{value}}%。"
+                },
+                "leftovers": {
+                    "name": "たべのこし",
+                    "text": "味方全員が毎ターンの終わりに最大HPの{{value}}%を回復。"
+                },
+                "typeBoost": {
+                    "text": "味方の{{type}}タイプ:こうげきととくこう +{{value}}%。",
+                    "items": {
+                        "silkScarf": "シルクのスカーフ",
+                        "charcoal": "もくたん",
+                        "mysticWater": "しんぴのしずく",
+                        "miracleSeed": "きせきのタネ",
+                        "magnet": "じしゃく",
+                        "neverMeltIce": "とけないこおり",
+                        "blackBelt": "くろおび",
+                        "poisonBarb": "どくバリ",
+                        "softSand": "やわらかいすな",
+                        "sharpBeak": "するどいくちばし",
+                        "twistedSpoon": "まがったスプーン",
+                        "silverPowder": "ぎんのこな",
+                        "hardStone": "かたいいし",
+                        "spellTag": "のろいのおふだ",
+                        "dragonFang": "りゅうのキバ",
+                        "blackGlasses": "くろいメガネ",
+                        "metalCoat": "メタルコート",
+                        "pixiePlate": "せいれいプレート"
+                    }
+                },
+                "rallyFlag": {
+                    "name": "おうえんフラッグ",
+                    "text": "味方が{{from}}体を超える1体ごとに、こうげきととくこう +{{value}}%。"
+                },
+                "giantsBelt": {
+                    "name": "きょじんのベルト",
+                    "text": "相手の数が{{ratio}}倍以上のとき、味方の最大HP +{{value}}%。"
+                },
+                "choiceBand": {
+                    "name": "こだわりハチマキ",
+                    "text": "こうげき +{{pct}}%。ただし各自、最初に選んだ技しか使わない。"
+                },
+                "choiceSpecs": {
+                    "name": "こだわりメガネ",
+                    "text": "とくこう +{{pct}}%。ただし各自、最初に選んだ技しか使わない。"
+                },
+                "focusSash": {
+                    "name": "きあいのタスキ",
+                    "text": "味方それぞれ、倒れるはずの最初の一撃をHP1でこらえる。"
+                },
+                "lumBerry": {
+                    "name": "ラムのみ",
+                    "text": "味方はねむり・どく・やけど・まひ・こおり・こんらんにならない。"
+                },
+                "quickClaw": {
+                    "name": "せんせいのツメ",
+                    "text": "味方が先手:毎ターン、同じ速さの相手より先に動く。"
+                },
+                "tm": {
+                    "name": "わざマシン {{move}}",
+                    "text": "味方それぞれ、いちばん弱い技を忘れて{{move}}を覚える。"
+                },
+                "reviverSeed": {
+                    "name": "ふっかつのタネ",
+                    "text": "最初に倒れた味方の{{sharePct}}%(最低1体)が一度だけHP{{hpPct}}%で復活。"
+                },
+                "callForBackup": {
+                    "name": "おうえんをよぶ",
+                    "text": "開始時に{{count}}体が味方に加わる:いちばん強い仲間のコピー。"
+                },
+                "linkCable": {
+                    "name": "つうしんケーブル",
+                    "text": "進化できる味方は進化した姿で戦う。"
+                },
+                "teraShard": {
+                    "name": "テラピース",
+                    "text": "開始時、味方は相手の技にいちばん強いタイプになる。"
+                },
+                "heatRock": {
+                    "name": "あついいわ",
+                    "text": "ひざしがつよい中で戦う(両方の陣営):ほのおは強く、みずは弱く。"
+                },
+                "dampRock": {
+                    "name": "しめったいわ",
+                    "text": "あめの中で戦う(両方の陣営):みずは強く、ほのおは弱く。"
+                },
+                "sacredAsh": {
+                    "name": "せいなるはい",
+                    "text": "味方全員、倒れても一度だけHP{{hpPct}}%で復活。"
+                },
+                "rescueTeam": {
+                    "name": "きゅうじょたい",
+                    "text": "開始時に{{count}}体が味方に加わる:いちばん強い仲間のコピー。"
+                },
+                "soulDew": {
+                    "name": "こころのしずく",
+                    "text": "味方全員のこうげき・とくこう・ぼうぎょ・とくぼう +{{pct}}%。"
+                },
+                "wishingStar": {
+                    "name": "ねがいぼし",
+                    "text": "味方は先手を取り、おもな状態異常にならず、それぞれ最初の一撃をこらえる。"
+                }
+            },
+            "kitEvent": {
+                "sash": "{{who}}はきあいのタスキでこらえた!",
+                "revive": "{{who}}は立ち上がった!",
+                "reinforce": "{{who}}が戦いに加わった!"
             },
             "view": {
                 "to3d": "3Dビュー（{{key}}）",

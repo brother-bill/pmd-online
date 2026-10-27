@@ -29,7 +29,12 @@ export const LOG_KINDS = [
     'endDraw',
     'endLimit',
 ] as const;
-export type LogKind = (typeof LOG_KINDS)[number];
+/**
+ * A kit effect firing in the bout (a Focus Sash holding, a revive, a
+ * reinforcement arriving): its text is `story.colosseum.kitEvent.<effect>`
+ * (`kitEventKey`), with the effect in the line's params.
+ */
+export type LogKind = (typeof LOG_KINDS)[number] | 'kitEvent';
 
 /** Chips after a line: `story.colosseum.log.tag.<tag>`. */
 export const LOG_TAGS = ['crit', 'super', 'weak'] as const;
@@ -150,6 +155,9 @@ export class LogWriter {
                             ? this.line(n, 'ko', { who: this.name(e.id), by: this.name(e.by) }, this.sideOf(e.id))
                             : this.line(n, 'faint', { who: this.name(e.id) }, this.sideOf(e.id)),
                     );
+                    break;
+                case 'kit':
+                    out.push(this.line(n, 'kitEvent', { who: this.name(e.id), effect: e.effect }, this.sideOf(e.id)));
                     break;
                 case 'end':
                     if (e.winner) out.push(this.line(n, 'endWin', { side: e.winner }, e.winner));

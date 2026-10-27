@@ -1,7 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { mixSeed } from '../dungeon/rng';
-import { rollKitPiece } from './colosseum-kit';
+import { makePiece, pieceSignature, rollOffer, uniqueSignatures } from './colosseum-kit';
 import {
     FINALE_BOUT,
     buyPiece,
@@ -19,7 +19,7 @@ import {
     type ColosseumRun,
 } from './colosseum-run';
 import type { GridPosition } from '../dungeon/turn-system/entity-types';
-import type { ColosseumSide, KitAffixKind, KitPiece, KitRarity } from './colosseum-types';
+import { KIT_RARITIES, type ColosseumSide, type KitAffixKind, type KitPiece, type KitRarity } from './colosseum-types';
 import { isHop, type ColosseumHop } from './colosseum-hop-in';
 
 /**
@@ -132,14 +132,32 @@ export function receiptLive(r: ColosseumReceipt | null): boolean {
 
 // ─── Offers (seeded by the run, so a reload shows the same pieces) ─────────
 
-export function spoilsOffer(runSeed: number, afterBout: number): KitPiece[] {
+/**
+ * The Spoils after bout `afterBout`: `spoilsChoices` pieces, all different
+ * from each other (owner, 2026-10-27: two "Max HP +0.9% when outnumbered"
+ * in one offer) and from any effect already in `kit` that does nothing
+ * twice (a second Focus Sash).
+ */
+export function spoilsOffer(runSeed: number, afterBout: number, kit: readonly KitPiece[] = []): KitPiece[] {
     const rng = mulberry32(mixSeed(mixSeed(runSeed, SPOILS_SALT), afterBout));
-    return Array.from({ length: C.spoilsChoices }, (_, i) => rollKitPiece(rng, `s${afterBout}-${i}`));
+    return rollOffer(rng, C.spoilsChoices, i => `s${afterBout}-${i}`, { exclude: uniqueSignatures(kit) });
 }
 
-export function stallOffer(runSeed: number, beforeBout: number): KitPiece[] {
+/**
+ * Kecleon's stall before bout `beforeBout`, on show beside the Spoils it
+ * follows: distinct from each other, from those Spoils (`beside`) and from
+ * the kit's unique effects. No legendaries for sale.
+ */
+export function stallOffer(
+    runSeed: number,
+    beforeBout: number,
+    kit: readonly KitPiece[] = [],
+    beside: readonly KitPiece[] = [],
+): KitPiece[] {
     const rng = mulberry32(mixSeed(mixSeed(runSeed, STALL_SALT), beforeBout));
-    return Array.from({ length: C.stallSize }, (_, i) => rollKitPiece(rng, `k${beforeBout}-${i}`));
+    const exclude = uniqueSignatures(kit);
+    for (const p of beside) exclude.add(pieceSignature(p));
+    return rollOffer(rng, C.stallSize, i => `k${beforeBout}-${i}`, { exclude, weights: C.stallRarityWeights });
 }
 
 // ─── Parse (fail closed) ───────────────────────────────────────────────────
@@ -153,10 +171,32 @@ const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0
 const AFFIX_KINDS: readonly KitAffixKind[] = [
     'atkPct', 'spAtkPct', 'defPct', 'spDefPct', 'hpPct', 'regenPct', 'swarmPct', 'titanPct', 'typePct',
 ];
-const RARITIES: readonly KitRarity[] = ['common', 'uncommon', 'rare'];
+/**
+ * A saved piece. A piece with a `template` is REBUILT from its template,
+ * rarity, value and param (`makePiece`), so an edited save cannot give a
+ * piece an effect or a number its template does not roll; one saved before
+ * 2026-10-27 (no template) is a plain stat piece, read as it was.
+ */
+function readPiece(v: unknown): KitPiece | null {
+    if (!isObj(v) || !isStr(v['id']) || !KIT_RARITIES.includes(v['rarity'] as KitRarity)) return null;
+    if (v['template'] !== undefined) {
+        if (!isStr(v['template']) || !Array.isArray(v['affixes'])) return null;
+        const first = v['affixes'][0] as unknown;
+        const value = isObj(first) && typeof first['value'] === 'number' ? first['value'] : undefined;
+        const type = isObj(first) && isStr(first['type']) ? first['type'] : undefined;
+        const effects = Array.isArray(v['effects']) ? (v['effects'] as unknown[]) : [];
+        const tutor = effects.find(e => isObj(e) && e['kind'] === 'tutor') as Record<string, unknown> | undefined;
+        const move = tutor && isStr(tutor['move']) ? tutor['move'] : undefined;
+        const piece = makePiece(v['id'], v['template'], v['rarity'] as KitRarity, { value, param: type ?? move });
+        if (!piece) return null;
+        // A rebuilt piece must say what the saved one said.
+        return value === undefined || piece.affixes[0]?.value === value ? piece : null;
+    }
+    return isLegacyPiece(v) ? { id: v.id, rarity: v.rarity, affixes: v.affixes.map(a => ({ ...a })) } : null;
+}
 
-function isPiece(v: unknown): v is KitPiece {
-    if (!isObj(v) || !isStr(v['id']) || !RARITIES.includes(v['rarity'] as KitRarity)) return false;
+function isLegacyPiece(v: Record<string, unknown>): v is Record<string, unknown> & KitPiece {
+    if (v['rarity'] === 'legendary') return false;
     const affixes = v['affixes'];
     return (
         Array.isArray(affixes) &&
@@ -175,7 +215,11 @@ function isPiece(v: unknown): v is KitPiece {
     );
 }
 
-const isPieces = (v: unknown, max: number): v is KitPiece[] => Array.isArray(v) && v.length <= max && v.every(isPiece);
+const isPieces = (v: unknown, max: number): v is KitPiece[] =>
+    Array.isArray(v) && v.length <= max && v.every(p => readPiece(p) !== null);
+
+/** The pieces as rebuilt by `readPiece` (call only on what `isPieces` passed). */
+const readPieces = (v: readonly KitPiece[]): KitPiece[] => v.map(p => readPiece(p)!);
 
 function isRun(v: unknown): v is ColosseumRun {
     if (!isObj(v)) return false;
@@ -271,7 +315,12 @@ export function readColosseumReceipt(settings: Record<string, unknown> | undefin
         throw new Error('Invalid Colosseum receipt');
     }
     if (!isReceipt(parsed)) throw new Error('Invalid Colosseum receipt');
-    return parsed;
+    return {
+        ...parsed,
+        run: { ...parsed.run, kit: readPieces(parsed.run.kit) },
+        spoils: parsed.spoils ? readPieces(parsed.spoils) : null,
+        stall: parsed.stall ? readPieces(parsed.stall) : null,
+    };
 }
 
 /** The daily counter for `dayKey`: another day's (or a corrupt one) reads as zero. */
@@ -404,13 +453,14 @@ export function settleBet(
         delta: run.purse - r.run.purse,
         matchupId: bet.matchupId,
     };
+    const spoils = run.over ? null : spoilsOffer(r.runSeed, bet.bout, run.kit);
     const next = bump(r, {
         run,
         bet: null,
         last,
         // Spoils follow every bout, win or lose (§1.1) — not the last one.
-        spoils: run.over ? null : spoilsOffer(r.runSeed, bet.bout),
-        stall: !run.over && stallOpen(run) ? stallOffer(r.runSeed, run.bout) : null,
+        spoils,
+        stall: !run.over && stallOpen(run) ? stallOffer(r.runSeed, run.bout, run.kit, spoils ?? []) : null,
         finaleOffer: !run.over && run.bout === FINALE_BOUT,
     });
     return { ok: true, step: finish(next, day) };

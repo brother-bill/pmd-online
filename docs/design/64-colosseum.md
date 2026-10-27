@@ -404,19 +404,34 @@ A heuristic worth 12pp on the median row is a tap against a 6% edge, so
    the small bouts down to 200 for the Finale), each seed derived from a
    hash of the matchup, the side and the tiles (`formationSeed`), so the
    same placement always gets the same price.
-2. Its probability is the measured share plus `formationNoiseK` = 2
-   standard errors: `p_book = p̂ + 2·sqrt(p̂(1 − p̂)/N)`. The kit is in the
+2. Its probability is the measured share plus `formationNoiseK` = 3
+   standard errors: `p_book = p̂ + 3·sqrt(p̂(1 − p̂)/N)` (2 until
+   2026-10-27; at 2 the oracle formation bot found a Finale-eve placement
+   the noise flattered, §9.2). The kit is in the
    sims, so no `allowancePp` is added; the noise margin stands in for it.
    The margin is what keeps a player who tries many placements from
    finding one that the noise flattered.
 3. The multiple is the same formula, steps and clamps as §1.3
-   (`formationMultiple`). If the clamp would pay more than
-   `1 − e/2` at the book's own p (a placement that makes the side a
-   near-certainty), **the book refuses the placement**, as it refuses
-   such bank rows.
+   (`formationMultiple`), at that upper share, with the floor lowered to
+   **×1.01** and **0.01 steps below ×1.2** (`multipleMin`,
+   `multipleFineStep`, `multipleFineBelow`), and that ×1.01 floor at the
+   Finale too, instead of its ×1.7 (a 75% Finale formation was refused
+   under the first draft's ×1.25 Finale floor).
+   **Owner (2026-10-27): price formations, don't refuse them.** The first
+   rule refused any placement whose clamped multiple paid more than
+   `1 − e/2` at the book's p: a 75% Finale formation, a 93% opener. They are
+   priced now, however good.
+   **The one refusal is a lock.** A placement is refused only when
+   `upper × ×1.01 + draw > formationMaxEv` (1): even the lowest multiple
+   the book pays would return more than the stake on average, at the
+   *pessimistic* estimate. With 400 trials that is a side that won about
+   96% of them or more (about 94.5% of the Finale's 200). It is the one exploitable bet: one that cannot
+   lose, stakeable every bout. Marowak says so (*"it won nearly every one of
+   his trial bouts, so even ×1.01 would pay out more than it risks"*) and
+   offers the line-up's line instead.
 4. The overlay shows the price against the line-up's: *"Your formation
    pays ×N. The line-up's line was ×M."* with **Bet at ×N**, **Keep
-   placing** and **Back**, or only the last two on a refusal. The menu is
+   placing** and **Back**, or only the last two on a refusal (a lock). The menu is
    **Stop pricing** while the sims run, with a percentage.
 5. `ColosseumRunService.placeBet` takes a placed formation only at the
    price `priceFormation` quoted for exactly that placement, on that
@@ -530,11 +545,11 @@ so phase 1 ships with the phase-0 bank topped up, not regenerated.
 ### §2.3 Roster-size, level and stat scaling
 
 - **Bodies:** from 3–5 in bout 1 to 56–60 in the Finale; at most 30 per
-  side and 6 species per side. A 30-body side is at most 6 sprite sheets (a
+  side and 10 species per side (§2.4). A 30-body side is at most 10 sprite sheets (a
   shiny or a mega is one more coat), not 30:
   a full variant is about 177 requests and 318 KB, so the arena loads only
   `COLOSSEUM_FIGHTER_ANIMATIONS` (Idle, Walk, Attack/Shoot/Charge, Hurt,
-  Faint), at most 12 species a bout.
+  Faint), at most 20 species a bout.
 - **Levels:** 8–14 in bout 1, rising to 30–42 in the Finale
   (`BALANCE.colosseum.ladder[r].levels`). The horde's level is drawn first
   and the elite sits 1–15 above it by archetype.
@@ -549,6 +564,34 @@ so phase 1 ships with the phase-0 bank topped up, not regenerated.
   existing `held` items such as Power Band or Defense Scarf. They are part
   of the matchup, priced into the bank, and visible on the scouting panel.
   They are not kit. (Not in the phase-0 generator; phase 1.)
+
+### §2.4 Roster reuse (owner, 2026-10-27)
+
+**Owner:** *"you cant use the same pokemon in another bout"*, and a side
+of thirty should not be eight Arbok.
+
+- **No mirror** (unchanged): no bout puts a species on both sides.
+- **Copies per side scale with the side** (`copiesCap(n) =
+  max(2, ceil(n / 8))`, `speciesCopies`): 2 up to 16 bodies, 3 up to 24,
+  4 for a 30-body side. The generator draws enough species for the cap
+  (`speciesSlots`' floor is `ceil(n / cap)`, at most `maxSpeciesPerSide`
+  = 10), three spare species a side for the ones with no pit move at that
+  level, and rejects a candidate over the cap. `colosseum-bank.spec.ts`
+  checks every shipped row.
+- **The pools are the dex**, not a hand list: every gen 1–4 species with a
+  sprite and a damaging pit move at levels 15 and 35, minus oddities
+  (`colosseum.config.ts`: 122 small, 151 mid, 144 giants, 209 evolution
+  pairs, 20 type clashes, the legends plus the Lake trio, Celebi, Jirachi,
+  Mew, Shaymin, Phione and Manaphy).
+- **One bout a species, per run.** The run's whole card is drawn from the
+  run seed at once (`drawCard`): the most constrained bouts first (fewest
+  rows, then the biggest), each taking the first row of a seeded shuffle
+  that shares no species with the bouts already drawn. A bank is finite and
+  a late bout fields up to 20 species, so where no row fits the bout takes
+  the row that repeats the fewest; the card is drawn 8 times and the one
+  with the fewest repeats kept. **The documented exception** is that
+  residue, measured in §9.2 (`roster`): the share of runs with any repeat
+  and the most species any card repeats. A repeat is never a whole side.
 
 ---
 
@@ -1059,121 +1102,175 @@ the owner wants smaller late bouts everywhere, that is one `BALANCE` knob
 
 ## §4 Upgrades: the Backer's Kit
 
-**Owner (2026-10-26):** a Kit on your backed side; the 3 slots are made of
-**many small, randomized upgrades**, so a strong build is never huge, and
-everything is tunable fast from `BALANCE`. **Built in phase 0**
-(`colosseum-kit.ts`).
+**Owner (2026-10-26):** a Kit on your backed side, 3 slots, randomized, all
+tunable from `BALANCE`. **Owner (2026-10-27), redesign:** *"spoils are
+lame"*. The first kit was a budget of tiny affixes (+0.36% Atk) so no build
+could print Poké; it worked, and nobody could feel it. The kit is now
+**held items and game changers**, numbers you notice, rarities that mean
+something, and the book **prices the kit you carry** instead of assuming
+an average one (§4.4). `colosseum-kit.ts` (templates, rolls),
+`colosseum-kit-effects.ts` (what changes who fights),
+`colosseum-sim.ts` (what changes the bout), `colosseum-kit-price.ts`
+(the price).
 
-### §4.1 Three slots of small pieces
+### §4.1 Three slots, four rarities
 
-You carry **3 kit slots** through a run. Each holds one **piece**, and the
-whole kit equips onto the side you back, every fighter on it, for that
-bout. Pieces are not consumed. A fourth piece means swapping one out.
+You carry **3 kit slots** through a run. Each holds one **piece**; the whole
+kit equips onto the side you back, every fighter on it, for that bout.
+Pieces are not consumed. A fourth piece means swapping one out.
 
-A piece is a **budget of points by rarity**, rolled into one to three
-distinct **affixes**:
-
-| Rarity | Weight | Points | Affixes | Example |
-|---|---|---|---|---|
-| common | 60% | 3 | 1 | *+0.36% Atk* |
-| uncommon | 30% | 5 | 1–2 | *+0.24% SpDef · +0.45% max HP* |
-| rare | 10% | 7 | 2–3 | *+0.48% Fire · +0.24% Def · +0.01% regen* |
-
-Every affix gets at least one point and the rest land at random, so a rare
-piece is a little of several things, never a lot of one. Values read to two
-decimals.
-
-### §4.2 The affixes (9 kinds)
-
-| Affix | Per point | What it does | Side cap |
+| Rarity | Spoils weight | Stall weight | What it means |
 |---|---|---|---|
-| `atkPct` | +0.12% | Attack | 4% |
-| `spAtkPct` | +0.12% | Special Attack | 4% |
-| `defPct` | +0.12% | Defense | 4% |
-| `spDefPct` | +0.12% | Special Defense | 4% |
-| `hpPct` | +0.15% | max HP (and current HP at the bell) | 4% |
-| `regenPct` | +0.01% | max HP healed each turn, in the world phase | 0.5% |
-| `swarmPct` | +0.03% | Atk and SpAtk per body on the side beyond 3, at the bell | the Atk/SpAtk caps |
-| `titanPct` | +0.3% | max HP, if the side has at most half the other's bodies | the HP cap |
-| `typePct` | +0.12% | Atk **and** SpAtk for fighters of one named type | the Atk/SpAtk caps |
+| common | 50% | 50% | a plain number at its low roll |
+| uncommon | 32% | 35% | a plain number at its middle roll, or a **held item** |
+| rare | 15% | 15% | a plain number at its high roll, or a **game changer** |
+| legendary | 3% | never | one of four run-defining pieces, **Spoils only** |
 
-**Why so small.** The first values were 1 point = +1%, with 15% caps.
-The phase-0 harness measured what that buys (§9.2): +1% Atk on a whole
-side moves its win chance 0.4pp in a small bout and 1.7pp in a 30v30,
-because a big army turns a small edge into a result the way a casino
-turns a small edge into a profit. The average kit was worth +18pp at the
-Finale and the strongest +32pp, which with real Poké is a tap. At a fifth
-(+0.2% a point) the oracle bot that hunts the side its kit fits still
-returned 1.01 per Poké staked; at **+0.12% a point** it returns 0.97–0.98 and
-every other bot less (§9.2). A whole kit reads as "+0.36% Atk, +0.24%
-SpDef" and moves a Finale by a point or two.
+An effect piece is drawn over a plain one `effectTemplateWeight` = 1.5 to 1
+at the rarities that have both, so roughly half of what you see at uncommon
+and rare does something other than add a number.
 
-**Regen is the exception, and is a hundredth.** It compounds every turn of
-a long bout, and the first build had a bug that made it worse: each heal
-was floored at 1 HP, so *any* regen healed a small fighter about 3% of its
-max HP a turn. A regen-stacked kit measured +10–12pp on average and up to
-+49pp on one small row. Phase 0 carries the fraction from turn to turn
-instead (`regenCarry`), and a point is +0.01% of max HP a turn, so the most
-a kit can reach is +0.21% a turn, under the 0.5% side cap. The strongest
-regen build now measures under the typed-offense one (§9.2). It stays a
-rollable kind because a little of it reads well on a piece.
+**Every piece describes itself** (for the UI and screen readers):
+`piece.name` and `piece.text` are i18n keys
+(`story.colosseum.piece.<template>.{name,text}`; a type piece is named
+after its item, `…piece.typeBoost.items.charcoal`), `piece.params` fills
+them (`value`, `type`, `move`, `pct`, `hpPct`, `sharePct`, `count`,
+`from`, `ratio`), and `piece.icon` is an asset key (`kit-<template>`,
+`kit-type-<type>`). Older receipts' pieces (no template) still read, as
+plain affix pieces.
 
-All of it is `BALANCE.colosseum` (`pieceBudget`, `pieceRarityWeights`,
-`pieceAffixes`, `affixPerPoint`, `kitStatCapPct`, `kitRegenCapPct`,
-`swarmFrom`, `titanShare`). Swarm and titan are the HMD-flavoured ones:
-they reward reading the head count. A type affix rewards reading the
-matchup. Neither is worth anything on the wrong side.
+### §4.2 The pieces
 
-The first draft's named items (bands, scarves, Scope Lens, banners, Medic
-Bell, Last Stand Horn) and every charm are gone: a named item is a big
-discrete effect, which is exactly what the owner asked the kit not to be,
-and a payout charm is free EV on real Poké. Named effects can come back
-later as *rare affix kinds* if the harness says they stay subtle.
+**Plain pieces** (common / uncommon / rare, a roll inside the range):
+
+| Piece | What it does | common | uncommon | rare |
+|---|---|---|---|---|
+| Muscle Band, Wise Glasses, Defense Scarf, Zinc Band | Atk / SpAtk / Def / SpDef | +6–10% | +12–18% | +22–30% |
+| Oran Charm | max HP (and HP at the bell) | +8–12% | +15–22% | +28–36% |
+| Leftovers | max HP healed each turn | 1–1.5% | 2–3% | 4–5% |
+| Charcoal, Mystic Water, … (18 type items) | Atk and SpAtk for fighters of that type | +12–18% | +25–35% | +45–60% |
+| Rally Flag | Atk and SpAtk per body past the first 3 | +0.6–1% | +1.2–1.8% | +2.4–3% |
+| Giant's Belt | max HP, when the other side fields ≥ 2× the bodies | +20–30% | +35–50% | +60–80% |
+
+Side caps: `kitStatCapPct` 75% per stat, `kitRegenCapPct` 8% a turn.
+
+**Held items** (uncommon):
+
+| Piece | What it does |
+|---|---|
+| Choice Band / Choice Specs | Atk / SpAtk +50%, each fighter locked into the first move it uses |
+| Focus Sash | each fighter survives its first knock-out blow at 1 HP |
+| Lum Berry | the side is immune to sleep, poison, burn, paralysis, freeze, confusion |
+| Quick Claw | the side acts first among fighters of equal speed (first strike) |
+| TM *move* | each fighter forgets its weakest move (a status move first) and learns one of 18 pit-usable damaging moves (Flamethrower, Surf, Crunch, …) |
+
+**Game changers** (rare):
+
+| Piece | What it does |
+|---|---|
+| Reviver Seed | the first 25% of the side to faint (at least one) get up once, at 50% HP |
+| Call for Backup | +1 fighter at the bell: a copy of the side's strongest, on a free tile of its area (stacks) |
+| Link Cable | every fighter that can evolve fights as its evolution (mid-run evolution) |
+| Tera Shard | the side turns the one type that best resists the other side's damaging moves |
+| Heat Rock / Damp Rock | the bout is fought in sun / rain, for both sides (weather at the bell) |
+
+**Legendary** (Spoils only, about one run in ten sees one):
+
+| Piece | What it does |
+|---|---|
+| Sacred Ash | every fighter gets up once after fainting, at 50% HP |
+| Rescue Team | +3 fighters at the bell, copies of the strongest (stacks) |
+| Soul Dew | Atk, SpAtk, Def and SpDef +40% |
+| Wishing Star | Focus Sash + Lum Berry + Quick Claw in one slot |
+
+An effect that does nothing twice (a second Lum Berry) is **unique**: an
+offer never shows one you already carry, and the price counts it once.
+Reinforcements and Soul Dew stack.
+
+**Offers are distinct** (owner, 2026-10-27, after a Spoils offered the same
+piece three times): the 3 Spoils pieces never share a signature (template,
+plus type or move), never repeat a unique piece in the kit, and the stall's
+4 never repeat the kit's uniques or the Spoils just offered
+(`rollOffer`, `rollKitPiece`'s `exclude`). `colosseum-kit.spec.ts` checks
+3,000 offers.
 
 ### §4.3 How a kit enters the fight
 
-- At the bell the side's pieces fold into **capped totals**
-  (`kitTotals`): swarm and titan resolve against the opening head counts,
-  and every stat is capped per side.
-- Each fighter gets its totals as **`combatBonuses`** (`addCombatBonus`),
-  the only stat channel `calculatePMDDamage` honours because it rebuilds
-  stats from species and level. A type affix adds to the plain Atk/SpAtk
-  for fighters of that type, under the same cap.
-- **Stats are whole numbers**, and +0.36% of an Attack of 60 is 0.2 of a
-  point. Rounded to the nearest, every small kit was worth exactly zero
-  (the harness measured the average kit's lift at 0.00pp in every bout).
-  So each bonus rounds **up with the odds of its fraction**, from a kit
-  stream of the sim's own (`mixSeed(seed, KIT_STREAM)`): across a side the
-  kit is worth what it says, and a bout with a kit plays the same battle
-  draws as the bout without it, which is also what makes the harness's
-  with/without comparisons cheap.
-- **Max HP** grows in place (and current HP with it).
-- **Regen** heals in the world phase after status ticks, at least 1 HP,
-  as a `tick` event so viewers see it.
+- **Before the bell, who fights changes** (`kittedMatchup`): Link Cable
+  evolves (`evolutionTargets`, a sprite must exist, no megas), a TM
+  rewrites movesets, reinforcements are appended. `ColosseumSim.matchup`
+  is the kitted one, so the presenter, the log and the receipt all see the
+  same fighters; reinforcements stand on free tiles of the side's area after
+  its own (a placed formation keeps its tiles) and are announced at the
+  bell as `{ k: 'kit', effect: 'reinforce' }` events.
+- **Stats** fold into capped totals (`kitTotals`) and reach each fighter
+  as `combatBonuses`, rounded up with the odds of their fraction from the
+  sim's kit stream (§4.3 of the first build, unchanged). Choice adds its
+  stat here.
+- **In the bout**: Tera sets the side's types; weather is the bout's;
+  first strike sorts after speed and before the roll; the choice lock is
+  set on first use; the Sash holds at 1 HP and trims the hit's logged
+  damage; a revive happens in the faint sweep with a heal tick; Lum refuses
+  the statuses in `applyStatusToEntity`. Each logs a `kit` event
+  (`sash`, `revive`, `reinforce`) the presenter can show generically
+  (`story.colosseum.kitEvent.*`).
+- **A kitless side plays the same draws** as before: every kit effect reads
+  its own stream or none.
 
-### §4.4 Reconciling kit with betting
+### §4.4 Pricing the kit you carry
 
-**The kit goes on the side you bet on, and only after you bet.** You can't
-buff a side and then bet against it, and you can't bet both sides. So
-buffing a side *is* betting on it.
+**The kit goes on the side you bet on, and only after you bet.** Buffing a
+side *is* betting on it.
 
-The book's allowance `A(r)` (`allowancePp`) is the **measured** lift of
-`allowanceKit(r)`: an average player's kit by bout r (0, 1, 2, then 3
-average pieces, spread evenly over the five plain stats). An average kit
-therefore meets a fair-minus-6% line. **A player's edge is how much better
-than average their kit fits *this* bout**: a Water affix on the Squirtle
-horde, swarm on 24 Zubat, titan on two Onix. That is the skill the mode is
-built around, and §9.2 measures how big it can get:
+The first book added an *allowance*: the lift of an average kit. With
+pieces worth tens of percent and effects worth a whole bout, an average no
+longer describes anyone's kit. So the book **prices the kit you carry**:
 
-- **Per-stat lifts** (Δp per 1% of each stat, by bout size) and the
-  allowance per bout are fitted by `pnpm sim:colosseum items`.
-- **The strongest reachable builds** (three rare pieces, 21 points, under
-  the caps) are simulated directly on the reference set.
-- If a build's lift over the allowance ever exceeds the edge on a bout
-  the bank actually serves, the knobs are `affixPerPoint` (smaller
-  affixes), `kitStatCapPct` (a lower ceiling) and `allowancePp` (a bigger
-  allowance), in that order, and the bank does not need rebuilding for any
-  of them.
+1. **Measured lifts.** `pnpm sim:colosseum items` measures every template
+   (a plain one at its rarity's middle roll, a TM averaged over 4 moves) on
+   each bout's 6 closest-to-even bank rows, both sides, on common random
+   numbers, and writes `colosseum-kit-power.generated.ts`: lift per piece
+   per bout, the **typical kit's** lift per bout (the median kit a player who
+   always takes the rarest piece carries into that bout, over 4,000 runs),
+   and the swarm reference. The table carries the `simVersion` it was
+   measured on, and `colosseum-kit-price.spec.ts` fails if it is stale.
+2. **A kit's lift** (`kitLift`): each piece **cuts the backed side's
+   chance of losing** by the fraction it cut it on the reference rows (its
+   lift over `REFERENCE_LOSS` = 0.5, the mean losing share of a side
+   measured from both ends of near-even rows), and the cuts compound: two
+   pieces that each halve the losses leave a quarter. So a kit never lifts
+   a side past certainty, and a 90% favourite gains a fifth of what a
+   50/50 side gains from the same piece. A piece's own lift: a plain
+   piece scaled by its roll, a type piece by the share of the side of that
+   type, a titan piece only when the side is outnumbered, a swarm piece by
+   its bodies; a repeated unique counts once; nothing below zero (the book
+   never pays more for a kit than for none). The first draft **added** the
+   lifts, which counted a strong kit two and three times over (the typical
+   Finale kit read +72pp; compounded it is +45pp, and its measured Δp is in
+   the same range, §9.2).
+3. **The charge** (`pricedKitLift`): the whole lift up to the bout's
+   typical lift, then `kitPriceShare` of what a build adds past it.
+   **Shipped at 1: the whole kit is priced.** The first draft had 0.5 (a
+   strong build keeps half its excess); measured (§9.2), strong builds then
+   returned 1.1–1.4 per Poké in bouts 1–4, which is a Poké faucet, not a
+   sink. The knob stays for the owner's sign-off. The priced lift is added
+   to the backed side's probability before the usual formula (§1.3).
+4. **The kitted floor is ×1.00** (`kitMultipleMin`), at every bout and the
+   Finale too, where it replaces the ×1.7 double-or-nothing floor. The kit
+   can make a side a near-certainty, and the book's lowest regular multiple
+   (×1.01) on a bet that cannot lose is a riskless +1% a bout; the first
+   draft's ×1.25 kitted Finale floor was +25%. At ×1.00 a sure thing gives
+   the stake back and nothing more, so **no kitted bet is ever worth more
+   than it risks, whatever the model gets wrong**.
+
+What a strong kit buys, then, is not a better price but **a likelier
+win**: the run survives to the Finale, the bout is a show of the kit
+working, and the purse grows at a modest multiple instead of riding a
+coin flip. The knobs, cheapest first: `kitPriceShare` (charge less of a
+strong build: more fun, but +EV at 0.5, §9.2), `pieceRolls` and the
+effect values (a weaker kit leaves more of the price on the bout),
+`pieceRarityWeights`, and `kitMultipleMin`. None of them needs the bank
+rebuilt; changing an effect's *behaviour* changes the fingerprint and does.
 
 ### §4.5 Kit in multiplayer: the corner
 
@@ -1630,7 +1727,7 @@ with `?assets=` → `upload.sh`.
 | 16 | Poké coin stack (3 sizes), kit slot frame (3 rarity states), bet slip, odds plate, "HOP IN!" badge | `create_ui_asset` | 16×16 coins, 24×24 slots, 9-slice frames | the DOM overlays |
 | 17 | double-or-nothing coin spin | `create_ui_asset` → `animate_image` | 48×48, 8 f | the Finale prompt |
 | 18 | confetti, KO dust | `vfx_workbench` | 64×64, 8 f / 6 f | exports to the particle manifest |
-| 19 | kit piece icons: one glyph per affix kind (9) on a rarity-tinted gem frame (3) | `create_ui_asset` | 16×16 glyphs, 24×24 frames | a piece shows its top affix's glyph; the 17 type glyphs reuse the shipped type icons |
+| 19 | kit piece icons: one glyph per affix kind (9) on a rarity-tinted gem frame (3) | `create_ui_asset` | 16×16 glyphs, 24×24 frames | a piece shows its top affix's glyph; the 18 type glyphs reuse the shipped type icons |
 
 Composition is by script (`scripts/colosseum-map.py`), as with square v5,
 and packed into one atlas (`square_v5_atlas.py`'s approach) so the arena
@@ -1889,6 +1986,64 @@ more per Poké (max 0.997, mean 0.819); the bot's best placement averaged
 
 *Bench:* 2v1 3.0 ms a bout, 10v10 15.4 ms, 30v30 42.5 ms.
 
+**Fun kit, priced formations, one bout a species** (2026-10-27,
+`simVersion 432e5dc1`, owner sign-off on the economy pending). The bank
+was regenerated (111 rows; calibration mean per-row |diff| 2.45pp, every
+band within 2pp but 0–10% with one row and 60–70% at 2.68pp over 7 rows;
+mirror fairness unchanged), then `items`, `runs` and `formations`.
+
+*Piece lifts* (Δp to the side carrying it, `items`, middle roll): plain
+stat pieces +1–4pp at bout 1 rising to +8–24pp at the Finale; type items
++6–70pp (by how much of the side they reach); Focus Sash +15–45pp,
+Reviver Seed +20–30pp, Link Cable +9–37pp, a TM +16–34pp, Call for Backup
++38pp at bout 1 falling to +11pp at the Finale (one body matters less in
+60); the legendaries +27–52pp each. Weather is ±3pp (it helps both sides),
+Tera Shard 0–8pp. The **typical kit** (the median a rarest-piece taker
+carries, compounded): 0, 5.9, 16.1, 22.8, 28.0, 36.2, 40.0, 40.7, 45.3pp
+by bout. The pieces are big on purpose (§4.1); that is why the book prices
+them in full.
+
+*Named builds* (three pieces, Δp measured vs. the book's priced lift, EV
+per Poké at the priced line, mean over 12 row-sides a bout): every build
+at every bout 0.85–1.00 mean. Some single row-sides read more (a held-item
+kit on one bout-2 row 1.30; at bouts 1–3 three pieces are not reachable
+anyway); the late-bout maxima of 1.000–1.005 are a sure thing at ×1.00
+(the stake back). Under the first draft (lifts added, `kitPriceShare`
+0.5, a ×1.25 kitted Finale floor) the same builds returned **1.1–1.4** in
+bouts 1–3 and **1.25 at the Finale**.
+
+*Strategy bots* (EV per Poké staked; run EV is the final purse over the
+buy-in, stall purchases included). `oracle` spends 40 private sims a side
+a bout on its true odds with its kit, which no player can; `kelly` and
+`synergy` know only the model.
+
+| Bot | Buy-in | EV / stake | Run EV | P(net ≥ daily cap) |
+|---|---|---|---|---|
+| favourite | 2,000 / 10,000 | 0.932 / 0.936 | 0.89 / 0.90 | 0% |
+| underdog | 2,000 / 10,000 | 0.890 / 0.912 | 0.83 / 0.87 | 0% |
+| kelly, synergy | 2,000 / 10,000 | 0.963 / 0.961 | 0.86 / 0.86 | 0% |
+| quitter | 2,000 / 10,000 | 0.953 / 0.961 | 0.97 / 0.98 | 0% |
+| oracle | 2,000 / 10,000 | 1.023 / 0.978 | 0.98 ±0.07 / 0.87 ±0.05 | 0.1% / 1.7% |
+
+(favourite, kelly and oracle at `kitPriceMargin` 0.1, 1,000 runs each;
+underdog and quitter from the 1,500-run pass just before the margin,
+which only lowers them.) The oracle is the one row at or over 1 per
+stake, inside its noise, and it still **loses Poké per run** (run EV
+under 1) once the stall is paid; its tail hits the daily cap 1.7% of
+10,000-buy-in runs. Without the margin it read 1.025 / 1.003.
+
+*Formation oracle* (797 placements on 54 row-sides; pick the best on one
+set of sims, score it on a held-out set): at `formationNoiseK` 2 it
+returned 0.77–0.97 a bout but **1.010 at bout 8**, from one ×9.4 underdog
+placement the pricing sims had flattered (priced on 6.5%, true 14–16%).
+At **3** every bout is 0.77–0.97 and the mean priced placement 0.75; 41
+of 797 are refused as locks (all ≥ 96% true), 85 sit at the ×1.01 floor.
+
+*Roster* (`roster`, 5,000 real cards): species per side 1–2 at bout 1 up
+to 9–10 at the Finale; most copies of one species on a side 2 / 3 / 4 at
+sides of ≤16 / ≤24 / 30, none over the cap; across a run's bouts 99.8%
+of cards repeat no species and the rest repeat one.
+
 **Targets** (asserted by `runs --check` nightly from phase 1):
 
 | Metric | Target |
@@ -1898,7 +2053,7 @@ more per Poké (max 0.997, mean 0.819); the bot's best placement averaged
 | EV per Poké staked, every bot, every buy-in | **< 1.00** |
 | EV per Poké staked, `favourite` / `underdog` | 0.93–0.96 (the edge and rounding, less the free Spoils pieces) |
 | EV per Poké staked, `synergy` / `kelly` (oracle bots) | 0.95–0.99, the skill premium, still under 1 |
-| strongest build's mean lift over the allowance | < the 6% edge on every bout size |
+| a named kit build's mean EV at the priced line | ≤ 1.00 at every bout |
 | P(one run nets ≥ the daily cap) | < 1% at the 10,000 buy-in |
 | Gallery EV at the closing line | ≤ 0.93 |
 | draw rate | < 3% |

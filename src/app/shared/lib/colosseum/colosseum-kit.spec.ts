@@ -2,46 +2,107 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { createEntityStats } from '../dungeon/turn-system/entity-stats-factory';
 import type { DungeonEntity } from '../dungeon/turn-system/entity-types';
-import { allowanceKit, applyKitToFighter, kitTotals, pieceBudget, rollKitPiece } from './colosseum-kit';
-import type { KitPiece } from './colosseum-types';
+import { getPMDMove } from '../pokemon-data';
+import { pitMoveUsable } from './colosseum-generator';
+import {
+    KIT_TEMPLATES,
+    applyKitToFighter,
+    kitTotals,
+    makePiece,
+    pieceSignature,
+    rollKitPiece,
+    rollOffer,
+    uniqueSignatures,
+} from './colosseum-kit';
+import { spoilsOffer, stallOffer } from './colosseum-receipt';
+import type { KitPiece, KitRarity } from './colosseum-types';
 
 const C = BALANCE.colosseum;
 
-describe('rollKitPiece: many small, randomized pieces', () => {
+describe('rollKitPiece: pieces that change the fight', () => {
     const rng = mulberry32(77);
-    const pieces = Array.from({ length: 2000 }, (_, i) => rollKitPiece(rng, `p${i}`));
+    const pieces = Array.from({ length: 4000 }, (_, i) => rollKitPiece(rng, `p${i}`));
 
-    it('spends exactly its rarity budget over 1–3 distinct affixes', () => {
+    it('rolls every template, and every piece is self-describing (name, text, icon)', () => {
+        expect(new Set(pieces.map(p => p.template))).toEqual(new Set(KIT_TEMPLATES.map(t => t.id)));
         for (const p of pieces) {
-            const [lo, hi] = C.pieceAffixes[p.rarity];
-            expect(p.affixes.length).toBeGreaterThanOrEqual(lo);
-            expect(p.affixes.length).toBeLessThanOrEqual(hi);
-            expect(new Set(p.affixes.map(a => a.kind)).size).toBe(p.affixes.length);
-            const points = p.affixes.reduce((s, a) => s + a.value / C.affixPerPoint[a.kind], 0);
-            expect(points).toBeCloseTo(pieceBudget(p), 0);
-            for (const a of p.affixes) {
-                expect(a.value).toBeGreaterThan(0);
-                expect(Math.round(a.value * 100)).toBeCloseTo(a.value * 100, 6);
-                if (a.kind === 'typePct') expect(a.type).toBeTruthy();
-            }
+            expect(p.name).toMatch(/^story\.colosseum\.piece\./);
+            expect(p.text).toMatch(/^story\.colosseum\.piece\./);
+            expect(p.icon).toMatch(/^kit-/);
+            expect(p.affixes.length + (p.effects?.length ?? 0)).toBeGreaterThan(0);
         }
     });
 
-    it('rolls rarities near their weights, and every affix kind', () => {
+    it('rolls rarities near their weights, and a rarity means something', () => {
+        const w = C.pieceRarityWeights;
+        const total = w.common + w.uncommon + w.rare + w.legendary;
         const share = (r: string) => pieces.filter(p => p.rarity === r).length / pieces.length;
-        const total = C.pieceRarityWeights.common + C.pieceRarityWeights.uncommon + C.pieceRarityWeights.rare;
-        expect(share('common')).toBeCloseTo(C.pieceRarityWeights.common / total, 1);
-        expect(share('rare')).toBeCloseTo(C.pieceRarityWeights.rare / total, 1);
-        const kinds = new Set(pieces.flatMap(p => p.affixes.map(a => a.kind)));
-        expect(kinds.size).toBe(9);
+        expect(share('common')).toBeCloseTo(w.common / total, 1);
+        expect(share('legendary')).toBeGreaterThan(0.01);
+        // Commons are plain numbers; game changers are rare or legendary.
+        for (const p of pieces.filter(x => x.rarity === 'common')) expect(p.effects ?? []).toEqual([]);
+        for (const kind of ['revive', 'reinforce', 'evolve', 'tera', 'weather'] as const) {
+            for (const p of pieces.filter(x => x.effects?.some(e => e.kind === kind))) expect(['rare', 'legendary']).toContain(p.rarity);
+        }
+    });
+
+    it('makes the plain numbers noticeable: several percent and up, more with rarity', () => {
+        const plainStat = (r: KitRarity) => pieces.filter(p => p.rarity === r && p.template === 'muscleBand').map(p => p.affixes[0]!.value);
+        expect(Math.min(...plainStat('common'))).toBeGreaterThanOrEqual(5);
+        expect(Math.min(...plainStat('rare'))).toBeGreaterThan(Math.max(...plainStat('uncommon')));
+        expect(Math.min(...plainStat('uncommon'))).toBeGreaterThan(Math.max(...plainStat('common')));
     });
 
     it('is deterministic in its stream', () => {
         expect(rollKitPiece(mulberry32(5), 'a')).toEqual(rollKitPiece(mulberry32(5), 'a'));
     });
 
-    it('keeps the strongest piece small: no single affix past 7 points', () => {
-        for (const p of pieces) for (const a of p.affixes) expect(a.value).toBeLessThanOrEqual(7 * C.affixPerPoint[a.kind] + 1e-9);
+    it('teaches only moves the pit can use', () => {
+        for (const move of C.tutorMoves) {
+            expect(pitMoveUsable(move)).toBe(true);
+            expect(getPMDMove(move).category).not.toBe('Status');
+        }
+    });
+
+    it('rebuilds a piece from its template, and refuses one its template cannot roll', () => {
+        expect(makePiece('a', 'muscleBand', 'rare', { value: 25 })!.affixes).toEqual([{ kind: 'atkPct', value: 25 }]);
+        // Clamped into the rarity's roll.
+        expect(makePiece('a', 'muscleBand', 'common', { value: 90 })!.affixes[0]!.value).toBe(C.pieceRolls.stat.common[1]);
+        expect(makePiece('a', 'sacredAsh', 'common')).toBeNull();
+        expect(makePiece('a', 'nope', 'rare')).toBeNull();
+        expect(makePiece('a', 'tm', 'uncommon', { param: 'Splash' })).toBeNull();
+        expect(makePiece('a', 'typeBoost', 'rare', { value: 50, param: 'Fire' })!.name).toBe('story.colosseum.piece.typeBoost.items.charcoal');
+    });
+});
+
+describe('an offer never repeats a piece (owner, 2026-10-27)', () => {
+    it('three Spoils are always three different pieces, over thousands of offers', () => {
+        for (let seed = 0; seed < 3000; seed++) {
+            const offer = rollOffer(mulberry32(seed), C.spoilsChoices, i => `s${i}`);
+            expect(new Set(offer.map(pieceSignature)).size).toBe(offer.length);
+        }
+    });
+
+    it('keeps out what it is told to: the other offer, and the kit\'s unique effects', () => {
+        const kit = [makePiece('k', 'focusSash', 'uncommon')!, makePiece('m', 'muscleBand', 'common', { value: 8 })!];
+        const exclude = uniqueSignatures(kit);
+        expect([...exclude]).toEqual([pieceSignature(kit[0]!)]);
+        for (let seed = 0; seed < 2000; seed++) {
+            const offer = rollOffer(mulberry32(seed), 4, i => `k${i}`, { exclude });
+            expect(offer.some(p => p.template === 'focusSash')).toBe(false);
+        }
+    });
+
+    it('the receipt\'s Spoils and stall are distinct from each other and from the kit\'s unique pieces', () => {
+        const kit = [makePiece('k', 'quickClaw', 'uncommon')!];
+        for (let seed = 0; seed < 500; seed++) {
+            const spoils = spoilsOffer(seed, 2, kit);
+            const stall = stallOffer(seed, 3, kit, spoils);
+            const sigs = [...spoils, ...stall].map(pieceSignature);
+            expect(new Set(sigs).size).toBe(sigs.length);
+            expect([...spoils, ...stall].some(p => p.template === 'quickClaw')).toBe(false);
+            expect(stall.some(p => p.rarity === 'legendary')).toBe(false);
+        }
     });
 });
 
@@ -50,7 +111,7 @@ describe('kitTotals', () => {
 
     it('sums a side and caps every stat', () => {
         const t = kitTotals(
-            [piece([{ kind: 'atkPct', value: 9 }]), piece([{ kind: 'atkPct', value: 9 }]), piece([{ kind: 'regenPct', value: 3 }])],
+            [piece([{ kind: 'atkPct', value: 50 }]), piece([{ kind: 'atkPct', value: 50 }]), piece([{ kind: 'regenPct', value: 30 }])],
             5,
             5,
         );
@@ -71,6 +132,12 @@ describe('kitTotals', () => {
         const titan = [piece([{ kind: 'titanPct', value: 1.5 }])];
         expect(kitTotals(titan, 2, 10).hpPct).toBe(1.5);
         expect(kitTotals(titan, 6, 10).hpPct).toBe(0);
+    });
+
+    it('adds a Choice item to its stat, under the cap', () => {
+        const band = makePiece('c', 'choiceBand', 'uncommon')!;
+        expect(kitTotals([band], 3, 3).atkPct).toBe(C.choicePct);
+        expect(kitTotals([band], 3, 3).spAtkPct).toBe(0);
     });
 
     it('is empty for no kit', () => {
@@ -98,7 +165,7 @@ describe('applyKitToFighter', () => {
         const totals = { atkPct: 1, spAtkPct: 0, defPct: 0, spDefPct: 0, hpPct: 0, regenPct: 0, typePct: { Fighting: 3 } };
         applyKitToFighter(machop, totals);
         applyKitToFighter(pidgey, totals);
-        expect(machop.stats.combatBonuses?.atk).toBe(Math.round(machop.stats.atk * (C.kitStatCapPct / 100)));
+        expect(machop.stats.combatBonuses?.atk).toBe(Math.round(machop.stats.atk * 0.04));
         expect(pidgey.stats.combatBonuses?.atk ?? 0).toBe(Math.round(pidgey.stats.atk * 0.01));
     });
 });
@@ -136,15 +203,5 @@ describe('applyKitToFighter with the kit stream: small kits are worth what they 
         expect(atk / exactAtk).toBeLessThan(1.1);
         expect(hp / exactHp).toBeGreaterThan(0.9);
         expect(hp / exactHp).toBeLessThan(1.1);
-    });
-});
-
-describe('allowanceKit', () => {
-    it('is what the book assumes a backer brings: nothing on bout 1, three average pieces later', () => {
-        expect(allowanceKit(0)).toEqual([]);
-        expect(allowanceKit(C.ladder.length - 1)).toHaveLength(C.kitSlots);
-        const t = kitTotals(allowanceKit(5), 5, 5);
-        expect(t.atkPct).toBeGreaterThan(0);
-        expect(t.atkPct).toBeLessThan(C.kitStatCapPct);
     });
 });

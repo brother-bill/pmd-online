@@ -81,6 +81,37 @@ const PROBE: readonly { matchup: ColosseumMatchup; kits?: ColosseumKits }[] = [
             pit: { w: 28, h: 16 },
         },
     },
+    {
+        // The kit's effects (2026-10-27), as literal data so a BALANCE
+        // retune of a template does not move the fingerprint: a Choice
+        // lock, a sash, a Lum Berry, first strike, a revive, a reinforcement
+        // and an evolution on red; a tutor, a Tera Shard and the sun on blue.
+        matchup: {
+            id: 'probe-6',
+            bout: 4,
+            archetype: 'warband',
+            red: [
+                ...times(3, f('Charmander', 24, ['Ember', 'Scratch', 'Smokescreen', 'Metal Claw'])),
+                ...times(3, f('Pikachu', 24, ['Thunder Shock', 'Thunder Wave', 'Quick Attack', 'Double Team'])),
+            ],
+            blue: [
+                ...times(3, f('Oddish', 26, ['Absorb', 'Poison Powder', 'Sleep Powder', 'Acid'])),
+                ...times(3, f('Machop', 26, ['Karate Chop', 'Low Kick', 'Leer', 'Focus Energy'])),
+            ],
+            pit: { w: 24, h: 16 },
+        },
+        kits: {
+            red: [
+                { id: 'a', rarity: 'legendary', affixes: [], effects: [{ kind: 'sash' }, { kind: 'immune' }, { kind: 'firstStrike' }] },
+                { id: 'b', rarity: 'rare', affixes: [], effects: [{ kind: 'revive', share: 0.5, hpPct: 50 }, { kind: 'reinforce', count: 1 }] },
+                { id: 'c', rarity: 'uncommon', affixes: [], effects: [{ kind: 'choice', stat: 'atk', pct: 50 }, { kind: 'evolve' }] },
+            ],
+            blue: [
+                { id: 'd', rarity: 'uncommon', affixes: [], effects: [{ kind: 'tutor', move: 'Flamethrower' }] },
+                { id: 'e', rarity: 'rare', affixes: [], effects: [{ kind: 'tera' }, { kind: 'weather', weather: 'sunny' }] },
+            ],
+        },
+    },
 ];
 
 /** FNV-1a over a string. */

@@ -220,6 +220,7 @@ export class ColosseumLogPanelComponent {
     protected text(line: ColosseumLogLine): string {
         const params = { ...line.params };
         if (typeof params['side'] === 'string') params['side'] = this.t(`story.colosseum.side.${params['side']}`);
+        if (line.kind === 'kitEvent') return this.t(`story.colosseum.kitEvent.${String(params['effect'])}`, params);
         return this.t(`story.colosseum.log.${line.kind}`, params);
     }
 }
