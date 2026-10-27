@@ -845,7 +845,9 @@ export class ColosseumPresenter {
             if (hideFull && f.hp >= f.maxHp && f.id !== this.pilotId) continue;
             requests.push({ id: f.id, cx: f.sprite.x, aboveTop: this.barTop(f), body });
         }
-        this.barSpots = layoutBars(requests, bodies, BAR_W + 4, BAR_H);
+        // Re-solve only when a fighter moved, appeared, fell or showed its bar;
+        // a standing line-up (or a frame where only HP changed) keeps its spots.
+        if (this.barInputsChanged(requests, bodies)) this.barSpots = layoutBars(requests, bodies, BAR_W + 4, BAR_H);
         for (const f of this.fighters.values()) {
             const spot = this.barSpots.get(f.id);
             if (!spot || !f.sprite) continue;
@@ -869,6 +871,30 @@ export class ColosseumPresenter {
 
     /** Where each drawn bar went this frame (the pilot's chevron sits over it). */
     private barSpots = new Map<string, BarSpot>();
+    /** The layout's last inputs, flattened (ids, then numbers), to skip an unchanged re-solve. */
+    private barIds: string[] = [];
+    private barNums: number[] = [];
+
+    private barInputsChanged(requests: readonly BarRequest[], bodies: ReadonlyMap<string, BarBox>): boolean {
+        const ids: string[] = [];
+        const nums: number[] = [];
+        for (const r of requests) {
+            ids.push(r.id);
+            nums.push(r.cx, r.aboveTop);
+        }
+        for (const [id, b] of bodies) {
+            ids.push(id);
+            nums.push(b.x0, b.y0, b.x1, b.y1);
+        }
+        const same =
+            ids.length === this.barIds.length &&
+            nums.length === this.barNums.length &&
+            ids.every((id, i) => id === this.barIds[i]) &&
+            nums.every((n, i) => n === this.barNums[i]);
+        this.barIds = ids;
+        this.barNums = nums;
+        return !same;
+    }
 
     /**
      * The world box a fighter's sprite draws in: its sheet's drawn box
