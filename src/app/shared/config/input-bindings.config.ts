@@ -109,6 +109,11 @@ export const INPUT_ACTIONS = {
     /** Colosseum: open or close the battle log. */
     COLOSSEUM_LOG: 'colosseum.log',
     /**
+     * Colosseum: take control of a fighter at the next turn, or hand it back
+     * to the AI (hop-in, doc 64 §3.6).
+     */
+    COLOSSEUM_CONTROL: 'colosseum.control',
+    /**
      * Anywhere: open "Send a report" (`IssueReportShortcutComponent`, mounted
      * once in the game shell). Live beside every surface, so it is checked
      * against every group — see `GLOBAL_ACTIONS`.
@@ -227,6 +232,9 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // use. K and L are bound by nothing else live there.
     [INPUT_ACTIONS.COLOSSEUM_KIT]: { keys: ['k'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.COLOSSEUM_LOG]: { keys: ['l'], buttons: [LibGamepadButton.X] },
+    // H for "hop in"; the right shoulder, which nothing in the arena holds
+    // (the dialogs' tab paging owns it only inside a tabbed dialog).
+    [INPUT_ACTIONS.COLOSSEUM_CONTROL]: { keys: ['h'], buttons: [LibGamepadButton.RB] },
     // F8 is bound by nothing else in the game or by the browser, and it is
     // not a key anyone types. SELECT is shared on purpose: chat's toggle,
     // home-editor undo and the rhythm game's exit keep it while they are
@@ -313,7 +321,7 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
 ];
 
 /** The Colosseum overlay's panels. */
-export const COLOSSEUM_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_KIT, INPUT_ACTIONS.COLOSSEUM_LOG];
+export const COLOSSEUM_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_KIT, INPUT_ACTIONS.COLOSSEUM_LOG, INPUT_ACTIONS.COLOSSEUM_CONTROL];
 
 /**
  * Actions live on EVERY surface at once. Each is listed in its own Controls

@@ -13,8 +13,10 @@ import { waitForPlayerControl } from '../helpers/walk';
  * `colosseum-presenter-pure.spec` the presenter's waves and budget. What only
  * a browser has is the seam, so this asserts that:
  *
- * - the dojo dialog's Colosseum tab is a real scene transition into the
- *   arena (the dojo's Gate open, Marowak's line read);
+ * - Marowak's dojo dialog has no Colosseum tab (they are separate things,
+ *   owner 2026-10-27), and Hitmonchan's gate on the Guild Grounds is a real
+ *   scene transition into the arena (the dojo's Gate open, Marowak's line
+ *   read);
  * - the overlay's buy-in takes real carried Poké into the purse, and a real
  *   bet locks a sealed bout the arena plays out at 3×;
  * - the settle pays exactly what the receipt says, once, and Continue moves
@@ -25,7 +27,7 @@ import { waitForPlayerControl } from '../helpers/walk';
  *
  * It took the smoke tier's Guild Grounds slot from `guild-grounds-round-trip`
  * (owner, 2026-10-22: a new smoke test replaces one): this walks the same
- * north road and opens the same dojo before going further, so it breaks
+ * north road and opens the same dojo before going on to the arena gate, so it breaks
  * wherever that one broke, and more.
  *
  * Nothing waits on the clock: the bout is waited for by the HUD's stage, and
@@ -61,7 +63,7 @@ async function waitForScene(page: Page, key: string): Promise<void> {
 }
 
 test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
-    test('the dojo tab to the arena, buy in, back a side, watch it at 3×, get paid once, leave', { tag: '@smoke' }, async ({ game }) => {
+    test('Hitmonchan\'s gate to the arena, buy in, back a side, watch it at 3×, get paid once, leave', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
 
@@ -82,7 +84,7 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
             async () => (await (window as any).__pmdTestApi.getProfile()).money,
         );
 
-        // ── the dojo's Colosseum tab ──
+        // ── the dojo stays the dojo; Hitmonchan's gate is the way in ──
         await enterNorth(page);
         await waitForPlayerControl(page, 30_000);
         await page.evaluate(() => {
@@ -94,8 +96,15 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
             if (await story.isVisible()) await page.keyboard.press('Enter');
             await expect(dojo).toBeVisible({ timeout: 1500 });
         }).toPass({ timeout: 30_000 });
-        await dojo.getByRole('tab', { name: 'Colosseum' }).click();
-        await dojo.getByTestId('dojo-colosseum-walk').click();
+        await expect(dojo.getByRole('tab', { name: 'Mazes' })).toBeVisible();
+        await expect(dojo.getByRole('tab', { name: 'Colosseum' })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(dojo).toHaveCount(0);
+        await waitForPlayerControl(page, 30_000);
+        // Not awaited: the handler resolves after the transition it starts.
+        await page.evaluate(() => {
+            void (window as any).__pmdTestApi.openDistrictStation('colosseum');
+        });
         await waitForScene(page, 'ColosseumScene');
 
         // ── buy in ──
