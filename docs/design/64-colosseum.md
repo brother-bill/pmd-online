@@ -1052,7 +1052,7 @@ plain affix pieces.
 | Muscle Band, Wise Glasses, Defense Scarf, Zinc Band | Atk / SpAtk / Def / SpDef | +6–10% | +12–18% | +22–30% |
 | Oran Charm | max HP (and HP at the bell) | +8–12% | +15–22% | +28–36% |
 | Leftovers | max HP healed each turn | 1–1.5% | 2–3% | 4–5% |
-| Charcoal, Mystic Water, … (17 type items) | Atk and SpAtk for fighters of that type | +12–18% | +25–35% | +45–60% |
+| Charcoal, Mystic Water, … (18 type items) | Atk and SpAtk for fighters of that type | +12–18% | +25–35% | +45–60% |
 | Rally Flag | Atk and SpAtk per body past the first 3 | +0.6–1% | +1.2–1.8% | +2.4–3% |
 | Giant's Belt | max HP, when the other side fields ≥ 2× the bodies | +20–30% | +35–50% | +60–80% |
 
@@ -1549,7 +1549,7 @@ with `?assets=` → `upload.sh`.
 | 16 | Poké coin stack (3 sizes), kit slot frame (3 rarity states), bet slip, odds plate, "HOP IN!" badge | `create_ui_asset` | 16×16 coins, 24×24 slots, 9-slice frames | the DOM overlays |
 | 17 | double-or-nothing coin spin | `create_ui_asset` → `animate_image` | 48×48, 8 f | the Finale prompt |
 | 18 | confetti, KO dust | `vfx_workbench` | 64×64, 8 f / 6 f | exports to the particle manifest |
-| 19 | kit piece icons: one glyph per affix kind (9) on a rarity-tinted gem frame (3) | `create_ui_asset` | 16×16 glyphs, 24×24 frames | a piece shows its top affix's glyph; the 17 type glyphs reuse the shipped type icons |
+| 19 | kit piece icons: one glyph per affix kind (9) on a rarity-tinted gem frame (3) | `create_ui_asset` | 16×16 glyphs, 24×24 frames | a piece shows its top affix's glyph; the 18 type glyphs reuse the shipped type icons |
 
 Composition is by script (`scripts/colosseum-map.py`), as with square v5,
 and packed into one atlas (`square_v5_atlas.py`'s approach) so the arena

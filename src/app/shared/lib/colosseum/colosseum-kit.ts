@@ -54,7 +54,7 @@ const R = C.pieceRolls;
 /** The types a type piece may name: the 17 that species carry often. */
 export const KIT_TYPES: readonly string[] = [
     'Normal', 'Fire', 'Water', 'Grass', 'Electric', 'Ice', 'Fighting', 'Poison',
-    'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel',
+    'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel', 'Fairy',
 ];
 
 const plain = (id: string, kind: KitAffixKind, rolls: RollTable, step = 1): KitTemplate => ({
@@ -124,7 +124,7 @@ export const KIT_TYPE_ITEMS: Readonly<Record<string, string>> = {
     Normal: 'silkScarf', Fire: 'charcoal', Water: 'mysticWater', Grass: 'miracleSeed', Electric: 'magnet',
     Ice: 'neverMeltIce', Fighting: 'blackBelt', Poison: 'poisonBarb', Ground: 'softSand', Flying: 'sharpBeak',
     Psychic: 'twistedSpoon', Bug: 'silverPowder', Rock: 'hardStone', Ghost: 'spellTag', Dragon: 'dragonFang',
-    Dark: 'blackGlasses', Steel: 'metalCoat',
+    Dark: 'blackGlasses', Steel: 'metalCoat', Fairy: 'pixiePlate',
 };
 
 const RARITIES: readonly KitRarity[] = ['common', 'uncommon', 'rare', 'legendary'];
