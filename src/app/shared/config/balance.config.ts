@@ -2316,16 +2316,19 @@ export const BALANCE = {
          * the backer's kit on `formationPriceSims[bout]` seeds, and the
          * book's probability is that share plus `formationNoiseK` standard
          * errors: the margin that keeps a player who re-places and
-         * re-prices from finding a price the noise flattered.
+         * re-prices from finding a price the noise flattered. 3 since
+         * 2026-10-27: at 2, the formation oracle (pick on one set of sims,
+         * score on another) returned 1.01 per Poké at bout 8; at 3 every
+         * bout is under 0.97 (doc 64 §9.2).
          */
         formationPriceSims: [400, 400, 400, 320, 320, 240, 240, 200, 200],
-        formationNoiseK: 2,
+        formationNoiseK: 3,
         /**
          * The one formation the book refuses (owner, 2026-10-27: price,
          * don't refuse, unless it can be abused): a LOCK, one whose upper
          * estimate of the win share times the lowest multiple (×1.01),
          * plus the draws it pushes, would return more than this per Poké
-         * staked. In practice a side that wins ≥ ~97.5% of its trials.
+         * staked. In practice a side that wins ≥ ~96% of 400 trials.
          */
         formationMaxEv: 1,
         /**
@@ -2468,19 +2471,35 @@ export const BALANCE = {
         /**
          * Pricing the kit into the line (doc 64 §4.4). The book adds the
          * backed side's kit lift (`kitLift`: the harness's measured lift of
-         * each piece, `colosseum-kit-power.generated.ts`) to its probability:
-         * in full up to the TYPICAL kit's lift for that bout, and this share
-         * of whatever a build adds past it. So an ordinary kit is paid for,
-         * and a lucky, strong build keeps part of its edge: "fun with
-         * bounded upside" (owner sign-off pending, §9.2).
+         * each piece, `colosseum-kit-power.generated.ts`, combined as each
+         * piece cutting the side's chance of losing) to its probability: in
+         * full up to the TYPICAL kit's lift for that bout, and this share of
+         * whatever a build adds past it.
+         *
+         * 1 = the whole kit is priced, so no kit is a better bet than no kit
+         * (every strategy bot under 1.00 per Poké, doc 64 §9.2). The first
+         * draft had 0.5 ("a lucky build keeps half its edge"); measured, that
+         * returned 1.1–1.4 per Poké on strong builds in bouts 1–4 and is a
+         * Poké faucet. Owner sign-off pending (2026-10-27).
          */
-        kitPriceShare: 0.5,
+        kitPriceShare: 1,
         /**
-         * The Finale's floor when the backed side carries a kit: the book
-         * may price a kitted favourite below the double-or-nothing band
-         * (×1.7), down to this, rather than pay ×1.7 on a near-certainty.
+         * Charged on top of the kit's priced lift: the per-piece lifts are a
+         * bout's averages, and a player who knew a row's true odds with the
+         * kit (the harness's `oracle` bot, 40 private sims a side a bout)
+         * returned 1.00–1.02 per Poké without it (doc 64 §9.2).
          */
-        finaleKitMultipleMin: 1.25,
+        kitPriceMargin: 0.1,
+        /**
+         * The lowest multiple on a kitted line, at any bout, the Finale
+         * included (it replaces the ×1.7 double-or-nothing floor there). The
+         * kit can make the backed side a near-certainty, and at ×1.01 a bet
+         * that cannot lose returns 1.01 per Poké: a riskless grind. At ×1.00
+         * a sure thing returns the stake, so no kitted bet is ever worth more
+         * than it risks. (Was ×1.25 at the Finale: a kitted Finale lock
+         * returned 1.25 per Poké.)
+         */
+        kitMultipleMin: 1,
 
         // Gallery bets (multiplayer, doc 64 §6): real carried Poké.
         galleryMaxBet: 1000,

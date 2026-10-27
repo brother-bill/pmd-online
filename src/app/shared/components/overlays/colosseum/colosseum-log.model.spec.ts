@@ -46,6 +46,21 @@ describe('the battle log', () => {
         ]);
     });
 
+    it('writes a kit effect (a reinforcement, a Focus Sash, a revive) as its own line', () => {
+        const writer = new LogWriter(logRoster(OPENING, SIDES));
+        const lines = writer.turn([
+            { k: 'turn', n: 1, hash: 0 },
+            { k: 'kit', id: 'r1', effect: 'reinforce' },
+            { k: 'kit', id: 'b0', effect: 'sash' },
+            { k: 'kit', id: 'r0', effect: 'revive' },
+        ]);
+        expect(lines.slice(1).map(l => [l.kind, l.params['effect'], l.params['who'], l.side])).toEqual([
+            ['kitEvent', 'reinforce', 'Machop #2', 'red'],
+            ['kitEvent', 'sash', 'Onix', 'blue'],
+            ['kitEvent', 'revive', 'Machop #1', 'red'],
+        ]);
+    });
+
     it('drops a turn where nothing landed', () => {
         const writer = new LogWriter(logRoster(OPENING, SIDES));
         expect(writer.turn([{ k: 'turn', n: 1, hash: 0 }, { k: 'step', id: 'r0', to: { x: 1, y: 1 }, dir: 'right' }])).toEqual([]);

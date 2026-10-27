@@ -403,16 +403,19 @@ A heuristic worth 12pp on the median row is a tap against a 6% edge, so
    the small bouts down to 200 for the Finale), each seed derived from a
    hash of the matchup, the side and the tiles (`formationSeed`), so the
    same placement always gets the same price.
-2. Its probability is the measured share plus `formationNoiseK` = 2
-   standard errors: `p_book = p̂ + 2·sqrt(p̂(1 − p̂)/N)`. The kit is in the
+2. Its probability is the measured share plus `formationNoiseK` = 3
+   standard errors: `p_book = p̂ + 3·sqrt(p̂(1 − p̂)/N)` (2 until
+   2026-10-27; at 2 the oracle formation bot found a Finale-eve placement
+   the noise flattered, §9.2). The kit is in the
    sims, so no `allowancePp` is added; the noise margin stands in for it.
    The margin is what keeps a player who tries many placements from
    finding one that the noise flattered.
 3. The multiple is the same formula, steps and clamps as §1.3
    (`formationMultiple`), at that upper share, with the floor lowered to
    **×1.01** and **0.01 steps below ×1.2** (`multipleMin`,
-   `multipleFineStep`, `multipleFineBelow`), and a Finale floor of ×1.25
-   (`finaleKitMultipleMin`) instead of ×1.7.
+   `multipleFineStep`, `multipleFineBelow`), and that ×1.01 floor at the
+   Finale too, instead of its ×1.7 (a 75% Finale formation was refused
+   under the first draft's ×1.25 Finale floor).
    **Owner (2026-10-27): price formations, don't refuse them.** The first
    rule refused any placement whose clamped multiple paid more than
    `1 − e/2` at the book's p: a 75% Finale formation, a 93% opener. They are
@@ -421,7 +424,7 @@ A heuristic worth 12pp on the median row is a tap against a 6% edge, so
    `upper × ×1.01 + draw > formationMaxEv` (1): even the lowest multiple
    the book pays would return more than the stake on average, at the
    *pessimistic* estimate. With 400 trials that is a side that won about
-   97.5% of them or more. It is the one exploitable bet: one that cannot
+   96% of them or more (about 94.5% of the Finale's 200). It is the one exploitable bet: one that cannot
    lose, stakeable every bout. Marowak says so (*"it won nearly every one of
    his trial bouts, so even ×1.01 would pay out more than it risks"*) and
    offers the line-up's line instead.
@@ -1138,25 +1141,43 @@ longer describes anyone's kit. So the book **prices the kit you carry**:
    always takes the rarest piece carries into that bout, over 4,000 runs),
    and the swarm reference. The table carries the `simVersion` it was
    measured on, and `colosseum-kit-price.spec.ts` fails if it is stale.
-2. **A kit's lift** (`kitLift`) is the sum of its pieces' lifts: a plain
+2. **A kit's lift** (`kitLift`): each piece **cuts the backed side's
+   chance of losing** by the fraction it cut it on the reference rows (its
+   lift over `REFERENCE_LOSS` = 0.5, the mean losing share of a side
+   measured from both ends of near-even rows), and the cuts compound: two
+   pieces that each halve the losses leave a quarter. So a kit never lifts
+   a side past certainty, and a 90% favourite gains a fifth of what a
+   50/50 side gains from the same piece. A piece's own lift: a plain
    piece scaled by its roll, a type piece by the share of the side of that
    type, a titan piece only when the side is outnumbered, a swarm piece by
    its bodies; a repeated unique counts once; nothing below zero (the book
-   never pays more for a kit than for none); at most 0.95.
+   never pays more for a kit than for none). The first draft **added** the
+   lifts, which counted a strong kit two and three times over (the typical
+   Finale kit read +72pp; compounded it is +45pp, and its measured Δp is in
+   the same range, §9.2).
 3. **The charge** (`pricedKitLift`): the whole lift up to the bout's
-   typical lift, then **`kitPriceShare` = 50%** of what a build adds past
-   it. The priced lift is added to the backed side's probability before
-   the usual formula (§1.3). An ordinary kit is paid for in full; a lucky,
-   strong one keeps half of its excess. That half is the fun the owner
-   asked for, and §9.2 measures what it is worth.
-4. **The Finale** keeps its ×1.7–2.0 band for a kitless or ordinary bet;
-   a priced kit may take it down to `finaleKitMultipleMin` = ×1.25, so a
-   Wishing Star Finale is not double-or-nothing on a near-lock.
+   typical lift, then `kitPriceShare` of what a build adds past it.
+   **Shipped at 1: the whole kit is priced.** The first draft had 0.5 (a
+   strong build keeps half its excess); measured (§9.2), strong builds then
+   returned 1.1–1.4 per Poké in bouts 1–4, which is a Poké faucet, not a
+   sink. The knob stays for the owner's sign-off. The priced lift is added
+   to the backed side's probability before the usual formula (§1.3).
+4. **The kitted floor is ×1.00** (`kitMultipleMin`), at every bout and the
+   Finale too, where it replaces the ×1.7 double-or-nothing floor. The kit
+   can make a side a near-certainty, and the book's lowest regular multiple
+   (×1.01) on a bet that cannot lose is a riskless +1% a bout; the first
+   draft's ×1.25 kitted Finale floor was +25%. At ×1.00 a sure thing gives
+   the stake back and nothing more, so **no kitted bet is ever worth more
+   than it risks, whatever the model gets wrong**.
 
-The knobs, cheapest first: `kitPriceShare` (charge more of a strong
-build), `pieceRolls` and the effect values, `pieceRarityWeights`, and
-`finaleKitMultipleMin`. None of them needs the bank rebuilt; changing an
-effect's *behaviour* changes the fingerprint and does.
+What a strong kit buys, then, is not a better price but **a likelier
+win**: the run survives to the Finale, the bout is a show of the kit
+working, and the purse grows at a modest multiple instead of riding a
+coin flip. The knobs, cheapest first: `kitPriceShare` (charge less of a
+strong build: more fun, but +EV at 0.5, §9.2), `pieceRolls` and the
+effect values (a weaker kit leaves more of the price on the bout),
+`pieceRarityWeights`, and `kitMultipleMin`. None of them needs the bank
+rebuilt; changing an effect's *behaviour* changes the fingerprint and does.
 
 ### §4.5 Kit in multiplayer: the corner
 
@@ -1808,6 +1829,64 @@ more per Poké (max 0.997, mean 0.819); the bot's best placement averaged
 
 *Bench:* 2v1 3.0 ms a bout, 10v10 15.4 ms, 30v30 42.5 ms.
 
+**Fun kit, priced formations, one bout a species** (2026-10-27,
+`simVersion 432e5dc1`, owner sign-off on the economy pending). The bank
+was regenerated (111 rows; calibration mean per-row |diff| 2.45pp, every
+band within 2pp but 0–10% with one row and 60–70% at 2.68pp over 7 rows;
+mirror fairness unchanged), then `items`, `runs` and `formations`.
+
+*Piece lifts* (Δp to the side carrying it, `items`, middle roll): plain
+stat pieces +1–4pp at bout 1 rising to +8–24pp at the Finale; type items
++6–70pp (by how much of the side they reach); Focus Sash +15–45pp,
+Reviver Seed +20–30pp, Link Cable +9–37pp, a TM +16–34pp, Call for Backup
++38pp at bout 1 falling to +11pp at the Finale (one body matters less in
+60); the legendaries +27–52pp each. Weather is ±3pp (it helps both sides),
+Tera Shard 0–8pp. The **typical kit** (the median a rarest-piece taker
+carries, compounded): 0, 5.9, 16.1, 22.8, 28.0, 36.2, 40.0, 40.7, 45.3pp
+by bout. The pieces are big on purpose (§4.1); that is why the book prices
+them in full.
+
+*Named builds* (three pieces, Δp measured vs. the book's priced lift, EV
+per Poké at the priced line, mean over 12 row-sides a bout): every build
+at every bout 0.85–1.00 mean. Some single row-sides read more (a held-item
+kit on one bout-2 row 1.30; at bouts 1–3 three pieces are not reachable
+anyway); the late-bout maxima of 1.000–1.005 are a sure thing at ×1.00
+(the stake back). Under the first draft (lifts added, `kitPriceShare`
+0.5, a ×1.25 kitted Finale floor) the same builds returned **1.1–1.4** in
+bouts 1–3 and **1.25 at the Finale**.
+
+*Strategy bots* (EV per Poké staked; run EV is the final purse over the
+buy-in, stall purchases included). `oracle` spends 40 private sims a side
+a bout on its true odds with its kit, which no player can; `kelly` and
+`synergy` know only the model.
+
+| Bot | Buy-in | EV / stake | Run EV | P(net ≥ daily cap) |
+|---|---|---|---|---|
+| favourite | 2,000 / 10,000 | 0.932 / 0.936 | 0.89 / 0.90 | 0% |
+| underdog | 2,000 / 10,000 | 0.890 / 0.912 | 0.83 / 0.87 | 0% |
+| kelly, synergy | 2,000 / 10,000 | 0.963 / 0.961 | 0.86 / 0.86 | 0% |
+| quitter | 2,000 / 10,000 | 0.953 / 0.961 | 0.97 / 0.98 | 0% |
+| oracle | 2,000 / 10,000 | 1.023 / 0.978 | 0.98 ±0.07 / 0.87 ±0.05 | 0.1% / 1.7% |
+
+(favourite, kelly and oracle at `kitPriceMargin` 0.1, 1,000 runs each;
+underdog and quitter from the 1,500-run pass just before the margin,
+which only lowers them.) The oracle is the one row at or over 1 per
+stake, inside its noise, and it still **loses Poké per run** (run EV
+under 1) once the stall is paid; its tail hits the daily cap 1.7% of
+10,000-buy-in runs. Without the margin it read 1.025 / 1.003.
+
+*Formation oracle* (797 placements on 54 row-sides; pick the best on one
+set of sims, score it on a held-out set): at `formationNoiseK` 2 it
+returned 0.77–0.97 a bout but **1.010 at bout 8**, from one ×9.4 underdog
+placement the pricing sims had flattered (priced on 6.5%, true 14–16%).
+At **3** every bout is 0.77–0.97 and the mean priced placement 0.75; 41
+of 797 are refused as locks (all ≥ 96% true), 85 sit at the ×1.01 floor.
+
+*Roster* (`roster`, 5,000 real cards): species per side 1–2 at bout 1 up
+to 9–10 at the Finale; most copies of one species on a side 2 / 3 / 4 at
+sides of ≤16 / ≤24 / 30, none over the cap; across a run's bouts 99.8%
+of cards repeat no species and the rest repeat one.
+
 **Targets** (asserted by `runs --check` nightly from phase 1):
 
 | Metric | Target |
@@ -1817,7 +1896,7 @@ more per Poké (max 0.997, mean 0.819); the bot's best placement averaged
 | EV per Poké staked, every bot, every buy-in | **< 1.00** |
 | EV per Poké staked, `favourite` / `underdog` | 0.93–0.96 (the edge and rounding, less the free Spoils pieces) |
 | EV per Poké staked, `synergy` / `kelly` (oracle bots) | 0.95–0.99, the skill premium, still under 1 |
-| strongest build's mean lift over the allowance | < the 6% edge on every bout size |
+| a named kit build's mean EV at the priced line | ≤ 1.00 at every bout |
 | P(one run nets ≥ the daily cap) | < 1% at the 10,000 buy-in |
 | Gallery EV at the closing line | ≤ 0.93 |
 | draw rate | < 3% |

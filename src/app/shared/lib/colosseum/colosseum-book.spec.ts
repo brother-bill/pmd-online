@@ -64,13 +64,17 @@ describe('the book', () => {
         expect(payoutMultiple(odds(0.5), 'red', 3, C.edgeOpen, 0.1)).toBeLessThan(payoutMultiple(odds(0.5), 'red', 3));
     });
 
-    it('prices a kitted Finale favourite below the double-or-nothing band, down to its own floor', () => {
+    it('prices a kitted line down to ×1.00 at any bout, the Finale too: a sure thing is never a profit', () => {
         expect(payoutMultiple(odds(0.52), 'red', FINALE)).toBeGreaterThanOrEqual(C.finaleMultipleMin);
         const kitted = payoutMultiple(odds(0.52), 'red', FINALE, C.edgeOpen, 0.3);
         expect(kitted).toBeLessThan(C.finaleMultipleMin);
-        expect(kitted).toBeGreaterThanOrEqual(C.finaleKitMultipleMin);
-        // The floor is the one place a strong kit keeps an edge at the Finale (doc 64 §4.4, §9.2).
-        expect(kitted).toBe(C.finaleKitMultipleMin);
+        expect(kitted).toBeGreaterThanOrEqual(C.kitMultipleMin);
+        for (const bout of [0, 4, FINALE]) {
+            const lock = payoutMultiple(odds(0.6), 'red', bout, C.edgeOpen, 0.39);
+            expect(lock).toBe(C.kitMultipleMin);
+            // Even if the side cannot lose, the stake comes back and no more.
+            expect(stakeEv(1, 0, lock)).toBeLessThanOrEqual(1);
+        }
     });
 
     it('uses the closing edge when asked (the Gallery line)', () => {
@@ -106,7 +110,7 @@ describe('the book on a placed formation (doc 64 §1.6)', () => {
         expect(formationMultiple(odds(0.97), 'red', 0)).toBe(C.multipleMin);
         // A 75% Finale side is priced too, under the band, not refused.
         const finale = formationMultiple(odds(0.75), 'red', FINALE)!;
-        expect(finale).toBeGreaterThanOrEqual(C.finaleKitMultipleMin);
+        expect(finale).toBeGreaterThanOrEqual(C.multipleMin);
         expect(stakeEv(formationUpperShare(odds(0.75), 'red'), 0, finale)).toBeLessThanOrEqual(1);
     });
 

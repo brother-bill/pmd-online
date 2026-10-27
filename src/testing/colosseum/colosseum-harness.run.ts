@@ -510,7 +510,10 @@ function typicalLift(bankData: ColosseumBank, table: KitPowerTable): number[] {
         let kit: KitPiece[] = [];
         for (let bout = 0; bout < C.ladder.length; bout++) {
             const row = card[bout];
-            if (row) per[bout]!.push(kitLift(kit, row.matchup, i % 2 === 0 ? 'red' : 'blue', table));
+            if (row) {
+                const side = i % 2 === 0 ? 'red' : 'blue';
+                per[bout]!.push(kitLift(kit, row.matchup, side, table, row.odds[side]));
+            }
             const offer = spoilsOffer(seed, bout, kit);
             const best = [...offer].sort((a, b) => rank[b.rarity] - rank[a.rarity])[0]!;
             if (kit.length < C.kitSlots) kit = [...kit, best];
@@ -582,7 +585,7 @@ function mergeItems(): void {
             const evs = xs.map(r => {
                 const row = bankData.rows.find(x => x.matchup.id === r.rowId)!;
                 const kit = BUILDS[build]!();
-                const priced = pricedKitLift(kitLift(kit, row.matchup, r.side, table), bout, table);
+                const priced = pricedKitLift(kitLift(kit, row.matchup, r.side, table, row.odds[r.side]), bout, table);
                 const mult = payoutMultiple(row.odds, r.side, bout, C.edgeOpen, priced);
                 const pTrue = Math.min(1, Math.max(0, row.odds[r.side] + r.delta));
                 return { ev: pTrue * mult + row.odds.draw, priced, delta: r.delta };
@@ -599,8 +602,16 @@ function mergeItems(): void {
 // ─── runs ─────────────────────────────────────────────────────────────────
 
 type BotId = 'favourite' | 'underdog' | 'kelly' | 'synergy' | 'oracle' | 'quitter';
-const BOTS: BotId[] = ['favourite', 'underdog', 'kelly', 'synergy', 'oracle', 'quitter'];
-const RUN_BUY_INS = [2000, 10_000];
+/** `COLOSSEUM_BOTS=oracle,kelly` / `COLOSSEUM_BUY_INS=2000` narrow a re-check to the bots and buy-ins in question. */
+const BOTS: BotId[] = (process.env['COLOSSEUM_BOTS']?.split(',') as BotId[] | undefined) ?? [
+    'favourite',
+    'underdog',
+    'kelly',
+    'synergy',
+    'oracle',
+    'quitter',
+];
+const RUN_BUY_INS = process.env['COLOSSEUM_BUY_INS']?.split(',').map(Number) ?? [2000, 10_000];
 /** Sims per side the oracle spends on each bout's true odds with its kit. */
 const ORACLE_SIMS = 40;
 
@@ -653,13 +664,13 @@ function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number, buyIn: nu
         lastRow = row;
         const m = row.matchup;
         const sideOdds = (side: ColosseumSide) => {
-            const model = Math.min(0.995, row.odds[side] + kitLift(run.kit, m, side));
+            const model = Math.min(0.995, row.odds[side] + kitLift(run.kit, m, side, undefined, row.odds[side]));
             let pTrue = model;
             if (bot === 'oracle') {
                 const o = estimateOdds(m, ORACLE_SIMS, mixSeed(runSeed, bout * 2 + (side === 'red' ? 0 : 1)), run.kit.length ? { [side]: run.kit } : {});
                 pTrue = o[side];
             }
-            const mult = payoutMultiple(row.odds, side, bout, C.edgeOpen, kitPriceLift(run.kit, m, side));
+            const mult = payoutMultiple(row.odds, side, bout, C.edgeOpen, kitPriceLift(run.kit, m, side, row.odds[side]));
             return { side, pTrue, mult, ev: pTrue * mult + row.odds.draw };
         };
         const red = sideOdds('red');

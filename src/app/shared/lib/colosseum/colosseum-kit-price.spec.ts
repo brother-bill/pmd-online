@@ -2,7 +2,16 @@ import { BALANCE } from '../../config/balance.config';
 import { COLOSSEUM_KIT_POWER } from '../../config/colosseum-kit-power.generated';
 import { colosseumSimVersion } from './colosseum-fingerprint';
 import { makePiece } from './colosseum-kit';
-import { kitLift, pieceLift, plainKey, pricedKitLift, referenceValue, typeReach, type KitPowerTable } from './colosseum-kit-price';
+import {
+    kitLift,
+    pieceLift,
+    plainKey,
+    pricedKitLift,
+    REFERENCE_LOSS,
+    referenceValue,
+    typeReach,
+    type KitPowerTable,
+} from './colosseum-kit-price';
 import type { ColosseumFighterSpec, ColosseumMatchup, KitPiece, KitRarity } from './colosseum-types';
 
 const C = BALANCE.colosseum;
@@ -68,16 +77,31 @@ describe('pricing the kit into the line', () => {
         expect(pieceLift(piece('heatRock', 'rare'), m, 'red', TABLE)).toBe(0);
         const sash = piece('focusSash', 'uncommon');
         expect(kitLift([sash, { ...sash, id: 'k2' }], m, 'red', TABLE)).toBeCloseTo(0.06, 9);
-        // Reinforcements stack: two calls bring two bodies.
-        const call = piece('callForBackup', 'rare');
-        expect(kitLift([call, { ...call, id: 'k2' }], m, 'red', TABLE)).toBeCloseTo(0.3, 9);
         expect(kitLift([], m, 'red', TABLE)).toBe(0);
     });
 
-    it('charges a typical kit in full and a lucky one in part', () => {
-        expect(pricedKitLift(0.05, 1, TABLE)).toBe(0.05);
-        expect(pricedKitLift(0.1, 1, TABLE)).toBe(0.1);
-        expect(pricedKitLift(0.3, 1, TABLE)).toBeCloseTo(0.1 + C.kitPriceShare * 0.2, 9);
+    it('compounds the pieces as cuts to the chance of losing, never past certainty', () => {
+        const m = matchup(many(3, 'Charmander'), many(3, 'Squirtle'));
+        const call = piece('callForBackup', 'rare');
+        // 0.15 of a 0.5 loss is a 30% cut; two calls (they stack) leave 0.7 × 0.7 of it.
+        expect(kitLift([call], m, 'red', TABLE)).toBeCloseTo(0.15, 9);
+        expect(kitLift([call, { ...call, id: 'k2' }], m, 'red', TABLE)).toBeCloseTo(0.5 * (1 - 0.7 * 0.7), 9);
+        // A 90% favourite has a fifth of the losses to cut, so the same piece lifts it a fifth as much.
+        expect(kitLift([call], m, 'red', TABLE, 0.9)).toBeCloseTo(0.03, 9);
+        // Ten of them cannot lift a side past certainty.
+        const ten = Array.from({ length: 10 }, (_, i) => ({ ...call, id: `c${i}` }));
+        expect(0.6 + kitLift(ten, m, 'red', TABLE, 0.6)).toBeLessThanOrEqual(1);
+        expect(REFERENCE_LOSS).toBe(0.5);
+    });
+
+    it('charges a typical kit in full, past it `kitPriceShare` of the rest, plus the margin', () => {
+        const m = 1 + C.kitPriceMargin;
+        expect(pricedKitLift(0.05, 1, TABLE)).toBeCloseTo(0.05 * m, 9);
+        expect(pricedKitLift(0.1, 1, TABLE)).toBeCloseTo(0.1 * m, 9);
+        expect(pricedKitLift(0.3, 1, TABLE)).toBeCloseTo((0.1 + C.kitPriceShare * 0.2) * m, 9);
+        expect(pricedKitLift(0, 1, TABLE)).toBe(0);
+        // Shipped: the whole kit is priced (doc 64 §4.4, owner sign-off pending).
+        expect(C.kitPriceShare).toBe(1);
     });
 
     it('ships a power table measured on this sim', () => {

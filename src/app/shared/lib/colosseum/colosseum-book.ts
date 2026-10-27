@@ -72,9 +72,9 @@ export function bookProbability(odds: Pick<ColosseumOdds, 'red' | 'blue'>, side:
  * EV = p·m + draw = 1 − edge·(1 − draw) when m = (1 − edge)(1 − draw)/p.
  * Rounded down to the step, then clamped; the Finale's clamp is the
  * "double or nothing, less the house" band, and the bank only ships Finale
- * rows whose price sits inside it unclamped (§1.3). With a kit the Finale
- * may go below that band (`finaleKitMultipleMin`), rather than pay ×1.7 on
- * a kitted near-certainty.
+ * rows whose price sits inside it unclamped (§1.3). With a kit, any bout
+ * (the Finale too) prices down to `kitMultipleMin` (×1.00), so a kitted
+ * near-certainty is never a riskless profit.
  */
 export function payoutMultiple(
     odds: ColosseumOdds,
@@ -83,22 +83,23 @@ export function payoutMultiple(
     edge: number = C.edgeOpen,
     kitLift = 0,
 ): number {
-    return multipleAt(bookProbability(odds, side, kitLift), odds.draw, bout, edge, kitLift > 0);
+    return multipleAt(bookProbability(odds, side, kitLift), odds.draw, bout, edge, kitLift > 0 ? C.kitMultipleMin : undefined);
 }
 
 /**
  * The stepped, clamped multiple at book probability `p`. Below
  * `multipleFineBelow` it steps by `multipleFineStep` (a 0.05 step on ×1.05
- * would be a tenth of the whole payout). `priced`: the price is the book's
- * own estimate of a kit or a formation, so the Finale's floor drops to
- * `finaleKitMultipleMin`.
+ * would be a tenth of the whole payout). `pricedFloor`: the price is the
+ * book's own estimate of a kit (`kitMultipleMin`) or a formation
+ * (`multipleMin`), and that floor replaces the bout's, the Finale's
+ * double-or-nothing band included.
  */
-export function multipleAt(p: number, draw: number, bout: number, edge: number, priced = false): number {
+export function multipleAt(p: number, draw: number, bout: number, edge: number, pricedFloor?: number): number {
     const fair = ((1 - edge) * (1 - draw)) / Math.max(p, 1e-6);
     const step = fair < C.multipleFineBelow ? C.multipleFineStep : C.multipleStep;
     const stepped = Math.floor(fair / step + 1e-9) * step;
     const isFinale = bout >= C.ladder.length - 1;
-    const lo = isFinale ? (priced ? C.finaleKitMultipleMin : C.finaleMultipleMin) : C.multipleMin;
+    const lo = pricedFloor ?? (isFinale ? C.finaleMultipleMin : C.multipleMin);
     const hi = isFinale ? C.finaleMultipleMax : C.multipleMax;
     return Math.round(Math.min(hi, Math.max(lo, stepped)) * 100) / 100;
 }
@@ -152,12 +153,12 @@ export function formationUpperShare(odds: ColosseumOdds, side: ColosseumSide): n
  *
  * `null` only for a LOCK: a formation whose upper share is so high that
  * even the lowest multiple would return more than `formationMaxEv` per Poké
- * staked (with 400 trials, one that wins about 97.5% of them or more). That
+ * staked (with 400 trials, one that wins about 96% of them or more). That
  * is the one thing a player could farm: a bet that cannot lose.
  */
 export function formationMultiple(odds: ColosseumOdds, side: ColosseumSide, bout: number, edge: number = C.edgeOpen): number | null {
     const upper = formationUpperShare(odds, side);
-    const multiple = multipleAt(Math.min(0.99, upper), odds.draw, bout, edge, true);
+    const multiple = multipleAt(Math.min(0.99, upper), odds.draw, bout, edge, C.multipleMin);
     return stakeEv(upper, odds.draw, multiple) <= C.formationMaxEv ? multiple : null;
 }
 

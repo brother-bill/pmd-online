@@ -21,6 +21,8 @@ import { otherSide } from './colosseum-types';
  *   does nothing twice adds nothing.
  * - Every piece is priced at zero or more: the book never pays more for a
  *   kit than for none (the weather can hurt the side that brings it).
+ * - The pieces combine by compounding the cuts they make to the side's
+ *   chance of losing (`kitLift`), from the side's own bank share.
  *
  * The book then charges the kit in full up to the TYPICAL kit's lift for
  * that bout, and `kitPriceShare` of whatever a build adds past it
@@ -97,38 +99,70 @@ export function pieceLift(
     return Math.max(0, lift);
 }
 
-/** A kit's lift on `side`: the sum of its pieces' (a repeated unique effect counts once). */
+/**
+ * The losing share a piece's lift was measured against. The reference rows
+ * are measured from both sides, so the backed side's mean share there is
+ * one half, less the draws, and its mean chance of losing is the same half.
+ */
+export const REFERENCE_LOSS = 0.5;
+
+/**
+ * A kit's lift on `side`, whose share without the kit is `base`.
+ *
+ * Each piece CUTS THE SIDE'S CHANCE OF LOSING by the fraction it was
+ * measured to cut it on the reference rows (its lift over
+ * `REFERENCE_LOSS`), and the cuts compound: two pieces that each halve the
+ * losses leave a quarter, not none. So a kit never lifts a side past
+ * certainty, a 90% favourite gains less from a piece than a 50/50 side
+ * does (it has less to gain), and adding the pieces' lifts, which counted
+ * a strong kit's lift two and three times over, is gone. A repeated unique
+ * effect counts once.
+ */
 export function kitLift(
     kit: readonly KitPiece[] | undefined,
     matchup: ColosseumMatchup,
     side: ColosseumSide,
     table: KitPowerTable = COLOSSEUM_KIT_POWER,
+    base = 1 - REFERENCE_LOSS,
 ): number {
     const seen = new Set<string>();
-    let total = 0;
+    let kept = 1;
     for (const piece of kit ?? []) {
         const sig = pieceSignature(piece);
         if (kitTemplate(piece.template)?.unique) {
             if (seen.has(sig)) continue;
             seen.add(sig);
         }
-        total += pieceLift(piece, matchup, side, table);
+        kept *= 1 - Math.min(1, pieceLift(piece, matchup, side, table) / REFERENCE_LOSS);
     }
-    return Math.min(0.95, total);
+    const loss = Math.max(0, 1 - base);
+    return loss * (1 - kept);
 }
 
 /**
  * What the book charges for a kit of lift `lift` at `bout`: all of it up to
- * the typical kit's lift, `kitPriceShare` of the rest.
+ * the typical kit's lift, `kitPriceShare` of the rest, and `kitPriceMargin`
+ * on top. The lift is a bout's average over its reference rows; on one row
+ * a kit can fit better (a type piece on an all-Fire side, a Giant's Belt on
+ * two Onix), and the margin is what keeps a player who could see that
+ * exactly from finding the rows the average flattered (doc 64 §9.2).
  */
 export function pricedKitLift(lift: number, bout: number, table: KitPowerTable = COLOSSEUM_KIT_POWER): number {
     const typical = table.typical[Math.min(bout, table.typical.length - 1)] ?? 0;
-    if (lift <= typical) return lift;
-    return typical + C.kitPriceShare * (lift - typical);
+    const charged = lift <= typical ? lift : typical + C.kitPriceShare * (lift - typical);
+    return charged * (1 + C.kitPriceMargin);
 }
 
-/** The kit's priced lift for backing `side` of `matchup`: what the line adds to the side's share. */
-export function kitPriceLift(kit: readonly KitPiece[] | undefined, matchup: ColosseumMatchup, side: ColosseumSide): number {
+/**
+ * The kit's priced lift for backing `side` of `matchup`, whose bank share is
+ * `base`: what the line adds to the side's share.
+ */
+export function kitPriceLift(
+    kit: readonly KitPiece[] | undefined,
+    matchup: ColosseumMatchup,
+    side: ColosseumSide,
+    base?: number,
+): number {
     if (!kit?.length) return 0;
-    return pricedKitLift(kitLift(kit, matchup, side), matchup.bout);
+    return pricedKitLift(kitLift(kit, matchup, side, COLOSSEUM_KIT_POWER, base), matchup.bout);
 }

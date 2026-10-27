@@ -259,7 +259,7 @@ export class ColosseumRunService {
         // run's kit on THAT side (doc 64 §4.4).
         const kit = r?.run.kit;
         const line = (side: ColosseumSide) =>
-            payoutMultiple(row.odds, side, bout, BALANCE.colosseum.edgeOpen, kitPriceLift(kit, row.matchup, side));
+            payoutMultiple(row.odds, side, bout, BALANCE.colosseum.edgeOpen, kitPriceLift(kit, row.matchup, side, row.odds[side]));
         return { row, red: line('red'), blue: line('blue') };
     }
 
