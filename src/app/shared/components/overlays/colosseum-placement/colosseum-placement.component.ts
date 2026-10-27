@@ -123,14 +123,14 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             }
             .title {
                 margin: 0 0 6px;
-                font-size: calc(22px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xl);
                 color: var(--pmd-gold, #f8d030);
             }
             .intro,
             .keys,
             .status {
                 margin: 6px 0 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-md);
                 line-height: 1;
             }
             .keys {
@@ -141,7 +141,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             }
             .quote {
                 margin: 10px 0 0;
-                font-size: calc(16px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-md);
                 line-height: 1;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -150,12 +150,6 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                 flex-direction: column;
                 gap: 8px;
                 margin-top: 10px;
-            }
-            /* The panel's own type size, as the HUD sets its buttons' (the
-               lib's default is 1rem of the unscaled page); the ring, fill and
-               padding stay the lib's. */
-            .placement-menu .lib-game-btn {
-                font-size: calc(16px * var(--ui-font-scale, 1));
             }
         `,
     ],

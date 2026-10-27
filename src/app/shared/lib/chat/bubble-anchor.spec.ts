@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
-import { chatBubbleAnchor, drawnBoxAboutCentre, drawnTopAboveCentre } from './bubble-anchor';
+import { chatBubbleAnchor, drawnBoxAboutCentre, drawnFrameBoxes, drawnTopAboveCentre } from './bubble-anchor';
 import type { AlphaBlock, BubbleAnchorSprite, MeasurableTexture } from './bubble-anchor';
 
 /**
@@ -164,19 +164,27 @@ describe('chatBubbleAnchor — the tail just over the drawn head', () => {
     });
 });
 
-describe('drawnBoxAboutCentre — the box a sheet draws in, every frame', () => {
-    it('is the union of every frame, about the frame centre', () => {
+describe('drawnBoxAboutCentre — the box a sheet draws in, over the frames asked for', () => {
+    it('is the union of every frame by default, about the frame centre', () => {
         // Each frame draws one column at x = w/2 from its top row down.
         const { texture, readAlpha } = atlas('Idle_Anim_0007_0000', 32, 40, [12, 6, 10]);
-        expect(drawnBoxAboutCentre(texture, readAlpha)).toEqual({ left: 0, right: 1, top: 6 - 20, bottom: 20 });
+        expect(drawnBoxAboutCentre(texture, undefined, readAlpha)).toEqual({ left: 0, right: 1, top: 6 - 20, bottom: 20 });
         // Cached per texture: the atlas is read once.
-        drawnBoxAboutCentre(texture, readAlpha);
+        drawnBoxAboutCentre(texture, undefined, readAlpha);
         expect(readAlpha).toHaveBeenCalledTimes(1);
+    });
+
+    it('covers only the frames named (the pose on screen, not a flier\'s highest hop)', () => {
+        const { texture, readAlpha } = atlas('Walk_Anim_0016_0000', 32, 40, [12, 2, 10]);
+        expect(drawnBoxAboutCentre(texture, ['Anim-0', 'Anim-2'], readAlpha)).toEqual({ left: 0, right: 1, top: 10 - 20, bottom: 20 });
+        expect(drawnFrameBoxes(texture, readAlpha)?.get('Anim-1')).toEqual({ left: 0, right: 1, top: 2 - 20, bottom: 20 });
+        // Frames that draw nothing (or are not in the sheet) are skipped.
+        expect(drawnBoxAboutCentre(texture, ['nope'], readAlpha)).toBeNull();
     });
 
     it('is null for an unreadable or placeholder texture', () => {
         const { texture } = atlas('Idle_Anim_0008_0000', 32, 40, [12]);
-        expect(drawnBoxAboutCentre(texture, () => null)).toBeNull();
+        expect(drawnBoxAboutCentre(texture, undefined, () => null)).toBeNull();
         expect(drawnBoxAboutCentre({ ...texture, key: '__MISSING' })).toBeNull();
         expect(drawnBoxAboutCentre(null)).toBeNull();
     });

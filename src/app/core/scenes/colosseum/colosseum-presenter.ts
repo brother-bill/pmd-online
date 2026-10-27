@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
-import { chatBubbleAnchor, drawnBoxAboutCentre } from '../../../shared/lib/chat/bubble-anchor';
+import { chatBubbleAnchor, drawnBoxAboutCentre, drawnFrameBoxes } from '../../../shared/lib/chat/bubble-anchor';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './colosseum-bar-layout';
 import type { ColosseumBoutPlan } from '../../services/colosseum/colosseum-run.service';
 import type { ColosseumEvent, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
@@ -66,6 +66,8 @@ const BAR_W = 16;
 const BAR_H = 7;
 /** Clear space between a fighter's drawn top and the bottom of its bar. */
 const BAR_GAP = 1;
+/** How far past the pose drawn now a bar may sit (world px; ~5 screen px at the pit's zoom). */
+const HUG_SLACK = 2;
 
 /** What the presenter needs to stand a bout up (a sealed plan or a live bout). */
 export type BoutStaging = Pick<ColosseumBoutPlan, 'opening' | 'sides' | 'backed'>;
@@ -773,7 +775,7 @@ export class ColosseumPresenter {
             this.pilotRing.setPosition(x, Math.round(pilot.sprite!.y + 8)).setAlpha(pulse);
             // The chevron points at the pilot's bar wherever the layout put it
             // (beside the head in a packed column), never into a neighbour.
-            const spot = this.barSpots.get(pilot.id);
+            const spot = this.barDrawn.get(pilot.id);
             const cx = spot ? spot.x + (BAR_W + 4) / 2 : x;
             const top = spot ? spot.y : this.barTop(pilot);
             this.pilotChevron.setPosition(Math.round(cx), Math.round(top - 2 - (this.opts.reducedMotion ? 0 : Math.round(pulse * 2))));
@@ -816,6 +818,15 @@ export class ColosseumPresenter {
             // sprite and never floats into the fighter standing above.
             for (const f of this.fighters.values()) {
                 if (f.alive && f.sprite && this.measureHead(f)) this.barsDirty = true;
+                // A bar hugs the pose (`hugPose`): a new frame, or a nudge
+                // the turn's walk did not make (a hit's recoil), redraws it.
+                if (f.sprite && this.barSpots.has(f.id)) {
+                    const frame = `${f.sprite.frame.name}@${Math.round(f.sprite.x)},${Math.round(f.sprite.y)}`;
+                    if (this.barPoseFrame.get(f.id) !== frame) {
+                        this.barPoseFrame.set(f.id, frame);
+                        this.barsDirty = true;
+                    }
+                }
             }
         }
         if (this.barsDirty || this.moving) this.drawBars();
@@ -862,14 +873,19 @@ export class ColosseumPresenter {
             const body = this.bodyBox(f);
             bodies.set(f.id, body);
             if (hideFull && f.hp >= f.maxHp && f.id !== this.pilotId) continue;
-            requests.push({ id: f.id, cx: f.sprite.x, aboveTop: this.barTop(f), body });
+            // Above the pose on screen, a pixel clear of it: the bar sits on its
+            // own fighter's head, whatever that fighter is doing.
+            requests.push({ id: f.id, cx: f.sprite.x, aboveTop: Math.round(body.y0) - BAR_GAP - BAR_H, body });
         }
         // Re-solve only when a fighter moved, appeared, fell or showed its bar;
         // a standing line-up (or a frame where only HP changed) keeps its spots.
         if (this.barInputsChanged(requests, bodies)) this.barSpots = layoutBars(requests, bodies, BAR_W + 4, BAR_H);
+        this.barDrawn.clear();
         for (const f of this.fighters.values()) {
-            const spot = this.barSpots.get(f.id);
-            if (!spot || !f.sprite) continue;
+            const solved = this.barSpots.get(f.id);
+            if (!solved || !f.sprite) continue;
+            const spot = this.hugPose(f, solved);
+            this.barDrawn.set(f.id, spot);
             const pilot = f.id === this.pilotId;
             // The layout speaks in the bar's outer box; the fills sit 2 px in.
             const x = spot.x + 2;
@@ -888,8 +904,47 @@ export class ColosseumPresenter {
         }
     }
 
-    /** Where each drawn bar went this frame (the pilot's chevron sits over it). */
+    /** The layout's answer: which side of its fighter each bar takes. */
     private barSpots = new Map<string, BarSpot>();
+    /** Where each bar was drawn this frame (the pilot's chevron sits over it). */
+    private readonly barDrawn = new Map<string, BarSpot>();
+    /** The frame (and sprite spot) each bar last hugged. */
+    private readonly barPoseFrame = new Map<string, string>();
+
+    /**
+     * The bar follows the pose on screen, not only the animation's extreme
+     * frames: a lunge's reach or a hop's height left a bar a body off a
+     * fighter that had come back down (owner 2026-10-26: a bar stays within
+     * a few px of its own sprite). The side it takes is the layout's, from
+     * the steady animation box, so it never flips per frame; only the
+     * distance is pulled in, to at most HUG_SLACK px past the frame drawn
+     * now, which also keeps an idle bob of a pixel or two from shaking it.
+     */
+    private hugPose(f: Fighter, spot: BarSpot): BarSpot {
+        const pose = this.poseBox(f);
+        if (!pose) return spot;
+        const w = BAR_W + 4;
+        switch (spot.at) {
+            case 'above':
+                return { ...spot, y: Math.max(spot.y, Math.round(pose.y0) - BAR_GAP - BAR_H - HUG_SLACK) };
+            case 'below':
+                return { ...spot, y: Math.min(spot.y, Math.round(pose.y1) + 1 + HUG_SLACK) };
+            case 'left':
+                return { ...spot, x: Math.max(spot.x, Math.floor(pose.x0) - w - 1 - HUG_SLACK) };
+            case 'right':
+                return { ...spot, x: Math.min(spot.x, Math.ceil(pose.x1) + 1 + HUG_SLACK) };
+        }
+    }
+
+    /** The world box of the frame a fighter shows right now, or null. */
+    private poseBox(f: Fighter): BarBox | null {
+        const s = f.sprite!;
+        const box = drawnFrameBoxes(s.texture)?.get(String(s.frame.name));
+        if (!box) return null;
+        const cx = s.x - (s.displayOriginX - s.width / 2) * s.scaleX;
+        const cy = s.y - (s.displayOriginY - s.height / 2) * s.scaleY;
+        return { x0: cx + box.left * s.scaleX, x1: cx + box.right * s.scaleX, y0: cy + box.top * s.scaleY, y1: cy + box.bottom * s.scaleY };
+    }
     /** The layout's last inputs, flattened (ids, then numbers), to skip an unchanged re-solve. */
     private barIds: string[] = [];
     private barNums: number[] = [];
@@ -916,13 +971,16 @@ export class ColosseumPresenter {
     }
 
     /**
-     * The world box a fighter's sprite draws in: its sheet's drawn box
-     * (every frame, `drawnBoxAboutCentre`) placed at the frame centre, or,
-     * when the sheet cannot be read, a tile-wide box from its head to its feet.
+     * The world box a fighter's sprite draws in now: the drawn box of the
+     * animation it is playing (every frame of it, `drawnBoxAboutCentre`), placed
+     * at the frame centre. Not the whole sheet's: that spans every direction
+     * and a flier's highest hop, and a bar laid out against it floated a
+     * fighter-height off its Pidgey (owner 2026-10-26). When the sheet cannot
+     * be read, a tile-wide box from its head to its feet.
      */
     private bodyBox(f: Fighter): BarBox {
         const s = f.sprite!;
-        const box = drawnBoxAboutCentre(s.texture);
+        const box = drawnBoxAboutCentre(s.texture, this.animFrames(s));
         if (box) {
             const cx = s.x - (s.displayOriginX - s.width / 2) * s.scaleX;
             const cy = s.y - (s.displayOriginY - s.height / 2) * s.scaleY;
@@ -935,6 +993,20 @@ export class ColosseumPresenter {
         }
         return { x0: s.x - TILE * 0.4, x1: s.x + TILE * 0.4, y0: s.y - f.headRise + BAR_GAP, y1: s.y + 4 };
     }
+
+    /** The frame names of the animation a sprite plays (its current frame when none). */
+    private animFrames(s: Phaser.GameObjects.Sprite): readonly string[] {
+        const anim = s.anims?.currentAnim;
+        if (!anim) return [String(s.frame.name)];
+        let names = this.animFrameNames.get(anim);
+        if (!names) {
+            names = anim.frames.map(fr => String(fr.textureFrame));
+            this.animFrameNames.set(anim, names);
+        }
+        return names;
+    }
+
+    private readonly animFrameNames = new WeakMap<object, readonly string[]>();
 
     /** World-px box around every standing fighter (null: none), for the action camera. */
     aliveBounds(): { x0: number; y0: number; x1: number; y1: number } | null {

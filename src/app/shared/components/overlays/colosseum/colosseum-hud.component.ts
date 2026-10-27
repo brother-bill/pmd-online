@@ -263,11 +263,10 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 align-items: center;
                 gap: 18px;
                 padding: 0 12px 0 16px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-lg);
                 line-height: 1;
             }
             .topbar .lib-game-btn {
-                font-size: calc(8px * var(--ui-font-scale, 1));
                 line-height: 1;
                 padding: 8px 14px;
             }
@@ -285,17 +284,21 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             .money.carried {
                 color: var(--pmd-gold, #f8d030);
             }
+            /* As tall as what it holds, up to the full column: the stake
+               controls sit right under the side cards instead of a screen
+               of empty navy below them (owner 2026-10-26), and a long body
+               (a 30v30 scout, the log) still scrolls inside the cap. */
             .column {
                 position: absolute;
                 top: 80px;
                 right: var(--edge);
-                bottom: 12px;
+                max-height: calc(100% - 92px);
                 width: var(--col-w);
                 padding: 16px 14px 14px 18px;
                 display: flex;
                 flex-direction: column;
                 min-height: 0;
-                font-size: calc(8px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-md);
                 line-height: 1.25;
             }
             .column .away {
@@ -306,7 +309,6 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 min-height: 0;
             }
             .column .lib-game-btn {
-                font-size: calc(7.5px * var(--ui-font-scale, 1));
                 line-height: 1.15;
                 padding: 8px 14px;
             }
@@ -322,7 +324,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             .result-title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xl);
                 line-height: 0.8;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -337,7 +339,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 align-items: center;
                 gap: 22px;
                 padding: 0 18px;
-                font-size: calc(7.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
                 line-height: 1.1;
             }
             .side-open .scoreboard,
@@ -473,7 +475,6 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 gap: 6px;
             }
             .speeds .lib-game-btn {
-                font-size: calc(7px * var(--ui-font-scale, 1));
                 line-height: 1;
                 padding: var(--lib-game-ring-clearance) 10px;
             }
@@ -493,7 +494,6 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 min-height: 0;
             }
             .hop-wrap .lib-game-btn {
-                font-size: calc(7px * var(--ui-font-scale, 1));
                 line-height: 1.15;
                 padding: var(--lib-game-ring-clearance) 12px;
             }

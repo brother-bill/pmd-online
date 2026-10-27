@@ -63,4 +63,17 @@ describe('HP bar layout (owner 2026-10-26: bars over a neighbour in a packed col
         const again = check([...reqs].reverse());
         for (const [id, spot] of first.spots) expect(again.spots.get(id)).toEqual(spot);
     });
+
+    it('keeps every bar attached to its own fighter (a pixel or two off its drawn box), in a column and a 30v30', () => {
+        const gap = (a: BarBox, b: BarBox) =>
+            Math.max(0, a.x0 - b.x1, b.x0 - a.x1) + Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+        const column = [fighter('s1', 10, 2), fighter('s2', 10, 3), fighter('s3', 10, 4), fighter('s4', 11, 4)];
+        const army: BarRequest[] = [];
+        for (let i = 0; i < 30; i++) army.push(fighter(`r${i}`, 3 + (i % 3) * 2 + (Math.floor(i / 3) % 2), 1 + Math.floor(i / 3)));
+        for (let i = 0; i < 30; i++) army.push(fighter(`b${i}`, 22 - (i % 3) * 2 - (Math.floor(i / 3) % 2), 1 + Math.floor(i / 3)));
+        for (const reqs of [column, army]) {
+            const { boxes } = check(reqs);
+            for (const b of boxes) expect(gap(b.box, reqs.find(r => r.id === b.id)!.body), b.id).toBeLessThanOrEqual(3);
+        }
+    });
 });

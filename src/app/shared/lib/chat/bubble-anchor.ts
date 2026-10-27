@@ -154,36 +154,62 @@ export interface DrawnBox {
     bottom: number;
 }
 
-const drawnBoxes = new WeakMap<object, DrawnBox | null>();
+const frameBoxCache = new WeakMap<object, ReadonlyMap<string, DrawnBox> | null>();
 
 /**
- * The box `texture` draws anything inside, over every frame it holds, about
- * the frame centre; null when that cannot be known. The same read and cache
- * policy as `drawnTopAboveCentre` (per texture object, a WeakMap), for a
- * caller that must keep something OFF a sprite, not only above it (the
- * Colosseum's HP bars in a packed formation).
+ * The box each frame of `texture` draws in, about that frame's centre (a
+ * frame that draws nothing is absent); null when that cannot be known.
+ * Cached per texture object, the same read policy as `drawnTopAboveCentre`.
+ */
+export function drawnFrameBoxes(
+    texture: MeasurableTexture | null | undefined,
+    readAlpha: ReadAlpha = readCanvasAlpha,
+): ReadonlyMap<string, DrawnBox> | null {
+    if (!texture || typeof texture !== 'object') return null;
+    if (frameBoxCache.has(texture)) return frameBoxCache.get(texture)!;
+    let boxes: ReadonlyMap<string, DrawnBox> | null;
+    try {
+        boxes = measureFrameBoxes(texture, readAlpha);
+    } catch {
+        boxes = null;
+    }
+    frameBoxCache.set(texture, boxes);
+    return boxes;
+}
+
+/**
+ * The box `texture` draws in over the frames named (every frame when
+ * `frames` is omitted), about the frame centre; null when unknown or when
+ * none of those frames draws anything. A caller that must keep something
+ * next to a sprite, not merely off it (the Colosseum's HP bars), passes the
+ * frames of the animation it is playing: a whole sheet's box (every
+ * direction, a flier's highest hop) is far wider and taller than the pose
+ * on screen.
  */
 export function drawnBoxAboutCentre(
     texture: MeasurableTexture | null | undefined,
+    frames?: readonly string[],
     readAlpha: ReadAlpha = readCanvasAlpha,
 ): DrawnBox | null {
-    if (!texture || typeof texture !== 'object') return null;
-    if (drawnBoxes.has(texture)) return drawnBoxes.get(texture)!;
-    let box: DrawnBox | null;
-    try {
-        box = measureBox(texture, readAlpha);
-    } catch {
-        box = null;
+    const boxes = drawnFrameBoxes(texture, readAlpha);
+    if (!boxes) return null;
+    let box: DrawnBox | null = null;
+    const pick = frames ?? [...boxes.keys()];
+    for (const name of pick) {
+        const f = boxes.get(name);
+        if (!f) continue;
+        box = box
+            ? { left: Math.min(box.left, f.left), right: Math.max(box.right, f.right), top: Math.min(box.top, f.top), bottom: Math.max(box.bottom, f.bottom) }
+            : f;
     }
-    drawnBoxes.set(texture, box);
     return box;
 }
 
-function measureBox(texture: MeasurableTexture, readAlpha: ReadAlpha): DrawnBox | null {
+function measureFrameBoxes(texture: MeasurableTexture, readAlpha: ReadAlpha): ReadonlyMap<string, DrawnBox> | null {
     if (!texture?.frames || typeof texture.getSourceImage !== 'function') return null;
     if (String(texture.key).startsWith('__')) return null;
     const blocks = new Map<unknown, AlphaBlock | null>();
-    let box: DrawnBox | null = null;
+    const out = new Map<string, DrawnBox>();
     for (const [name, frame] of Object.entries(texture.frames as Record<string, FrameRect>)) {
         if (name === BASE_FRAME) continue;
         const image = texture.getSourceImage(name);
@@ -208,12 +234,9 @@ function measureBox(texture: MeasurableTexture, readAlpha: ReadAlpha): DrawnBox 
         if (x1 < 0) continue;
         const cx = frame.cutWidth / 2;
         const cy = frame.cutHeight / 2;
-        const f = { left: x0 - cx, right: x1 + 1 - cx, top: y0 - cy, bottom: y1 + 1 - cy };
-        box = box
-            ? { left: Math.min(box.left, f.left), right: Math.max(box.right, f.right), top: Math.min(box.top, f.top), bottom: Math.max(box.bottom, f.bottom) }
-            : f;
+        out.set(name, { left: x0 - cx, right: x1 + 1 - cx, top: y0 - cy, bottom: y1 + 1 - cy });
     }
-    return box;
+    return out;
 }
 
 /** First row of `frame` (0 = its top) with any non-transparent pixel. */
