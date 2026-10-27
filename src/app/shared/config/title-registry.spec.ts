@@ -46,14 +46,18 @@ describe('capturePaintingPath', () => {
 describe('titleIntroVideoPath', () => {
     it('carries the version as a query so a replaced film is a new cache key', () => {
         expect(titleIntroVideoPath()).toBe(`${TITLE_INTRO_VIDEO}?v=${TITLE_INTRO_VIDEO_VERSION}`);
-        expect(titleIntroVideoPath()).toMatch(/^video\/title-intro\.mp4\?v=\d{4}-\d{2}-\d{2}(\.\d+)?$/);
+        expect(titleIntroVideoPath()).toMatch(/^video\/title-intro-\d{4}-\d{2}-\d{2}(\.\d+)?\.mp4\?v=\d{4}-\d{2}-\d{2}(\.\d+)?$/);
+    });
+
+    it('names the key after the version, so a new cut uploads beside the live one', () => {
+        expect(TITLE_INTRO_VIDEO).toBe(`video/title-intro-${TITLE_INTRO_VIDEO_VERSION}.mp4`);
     });
 });
 
 describe('the title screen loop and the slow-network rule', () => {
     it('versions the loop and its poster together', () => {
-        expect(titleScreenVideoPath()).toBe(`video/title-screen.mp4?v=${TITLE_SCREEN_VIDEO_VERSION}`);
-        expect(titleScreenPosterPath()).toBe(`video/title-screen.jpg?v=${TITLE_SCREEN_VIDEO_VERSION}`);
+        expect(titleScreenVideoPath()).toBe(`video/title-screen-${TITLE_SCREEN_VIDEO_VERSION}.mp4?v=${TITLE_SCREEN_VIDEO_VERSION}`);
+        expect(titleScreenPosterPath()).toBe(`video/title-screen-${TITLE_SCREEN_VIDEO_VERSION}.jpg?v=${TITLE_SCREEN_VIDEO_VERSION}`);
     });
 
     it('skips the film for data saver and 2G-class links only', () => {

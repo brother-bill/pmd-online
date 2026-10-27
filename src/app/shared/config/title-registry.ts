@@ -23,8 +23,14 @@ import { INTRO_BGM, musicTrackPath } from './music-registry';
  * chain is built so that this is an ordinary outcome: no video means the
  * title screen comes straight after the loading screen. See
  * `TitleVideoService.prepare()`.
+ *
+ * Since 2026-10-27 the key itself carries the version
+ * (`TITLE_INTRO_VIDEO_VERSION`; `title-registry.spec.ts` holds the two
+ * together): a new cut is uploaded BESIDE the old one, so the upload changes
+ * nothing for the build that is live, and the deploy is the switch. The `?v=`
+ * query stays; it is harmless and keeps one path shape.
  */
-export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
+export const TITLE_INTRO_VIDEO = 'video/title-intro-2026-10-27.1.mp4';
 
 /**
  * The film's length and its song — a contract, not a tuning knob, which is
@@ -38,6 +44,12 @@ export const TITLE_INTRO_VIDEO = 'video/title-intro.mp4';
  * `title-intro-edit.spec.ts` reads that cut and fails when its `duration`
  * or `song.url` drifts from these, so changing either is a deliberate edit
  * in BOTH places.
+ *
+ * Still 19 with the Rescue Team DX intro (2026-10-27): DX plays the Blue
+ * Rescue Team intro beat for beat (every beat, the 8.11 downbeat, the 15.84
+ * chord and the 17.25 release within 9 ms), and its file's extra 2.1 s is
+ * the last chord's reverb, −52 dB under the music by 19.0 — so the edit
+ * keeps its timings and the film keeps its length.
  */
 export const TITLE_INTRO_SECONDS = 19;
 
@@ -48,7 +60,9 @@ export const TITLE_INTRO_SECONDS = 19;
  * night, handing over to the title loop (2026-10-23, re-rendered 2026-10-24
  * with a smooth lamp glow and a soft flicker) on the loop's own clock; both
  * re-encoded sharper on 2026-10-25 inside 5.0 MB each (film.json: two-pass,
- * one keyframe per title loop).
+ * one keyframe per title loop). 2026-10-27: the Rescue Team DX songs — the
+ * intro re-mixed with the DX intro, the title loop re-rendered to the DX
+ * title song's length (`TITLE_SCREEN_LOOP_FRAMES`).
  */
 export const TITLE_FILM_CUT = 'v-town-v5';
 export const TITLE_SCREEN_FILM_CUT = 'v-town-v5-title';
@@ -70,7 +84,7 @@ export function titleIntroSongPath(): string {
  * A second cut on the same day takes `.2`, `.3`, … — never tomorrow's date,
  * which the next day's cut would then reuse.
  */
-export const TITLE_INTRO_VIDEO_VERSION = '2026-10-25.1';
+export const TITLE_INTRO_VIDEO_VERSION = '2026-10-27.1';
 
 /** The film's path with its version, the string the element is pointed at. */
 export function titleIntroVideoPath(): string {
@@ -80,7 +94,7 @@ export function titleIntroVideoPath(): string {
 /**
  * The title screen's picture (doc 40 §4, 2026-10-03): the Square at night,
  * the wordmark over it, a crowd going about its evening — a SEAMLESS LOOP of
- * exactly 1859 frames at 60 fps (30.983 s, the title song's own length),
+ * exactly `TITLE_SCREEN_LOOP_FRAMES` at 60 fps (the title song's own length),
  * H.264 with NO audio track: the song is `TITLE_BGM`, played and looped by
  * MusicService the way it always was, so the screen keeps the game's own
  * music level and loop point.
@@ -93,12 +107,22 @@ export function titleIntroVideoPath(): string {
  *
  * Text the player reads is NOT in the picture: the prompt depends on the
  * player's input device, and the byline and footer are drawn in code too.
- * Same cache-busting rule as the intro: bump the version with every upload.
+ * Same cache-busting rule as the intro: bump the version with every upload,
+ * and (since 2026-10-27) name the new keys after it, beside the old ones.
  */
-export const TITLE_SCREEN_VIDEO = 'video/title-screen.mp4';
-export const TITLE_SCREEN_POSTER = 'video/title-screen.jpg';
-export const TITLE_SCREEN_VIDEO_VERSION = '2026-10-25.1';
+export const TITLE_SCREEN_VIDEO = 'video/title-screen-2026-10-27.1.mp4';
+export const TITLE_SCREEN_POSTER = 'video/title-screen-2026-10-27.1.jpg';
+export const TITLE_SCREEN_VIDEO_VERSION = '2026-10-27.1';
 export const TITLE_SCREEN_POSTER_KEY = 'titleScreenPoster';
+
+/**
+ * The title loop's length in 60 fps frames: `TITLE_BGM`'s, so the picture
+ * and the song (which MusicService loops whole) come round together. The DX
+ * title song decodes to 34.4816 s, so 2069 frames (34.4833 s; Blue Rescue
+ * Team's 30.981 s was 1859). `title-intro-edit.spec.ts` holds film.json's
+ * `TITLE_SCREEN_FILM_CUT` duration to it.
+ */
+export const TITLE_SCREEN_LOOP_FRAMES = 2069;
 
 export function titleScreenVideoPath(): string {
     return `${TITLE_SCREEN_VIDEO}?v=${TITLE_SCREEN_VIDEO_VERSION}`;

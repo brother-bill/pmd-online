@@ -245,9 +245,9 @@ capture pipeline.
 
 | | |
 |---|---|
-| Path | `video/title-intro.mp4?v=<TITLE_INTRO_VIDEO_VERSION>`, under the CDN root — `titleIntroVideoPath()` in `shared/config/title-registry.ts`. The file is uploaded cacheable for a year (`immutable`) and the query is part of both the edge's and the browser's cache key, so **bump the version with every new cut**; that is the purge |
+| Path | `video/title-intro-<TITLE_INTRO_VIDEO_VERSION>.mp4?v=<TITLE_INTRO_VIDEO_VERSION>` (until 2026-10-27 `video/title-intro.mp4?v=…`; a new cut now uploads beside the live one and the deploy is the switch), under the CDN root — `titleIntroVideoPath()` in `shared/config/title-registry.ts`. The file is uploaded cacheable for a year (`immutable`) and the query is part of both the edge's and the browser's cache key, so **bump the version with every new cut**; that is the purge |
 | Aspect | 16:9 |
-| Length | 19.0 seconds, the length of its song (the Blue Rescue Team intro, `sound/blue_rescue_team/1-1-intro.mp3` — the track `INTRO_BGM` names); ends in white (the last 1.75 s fade to `#fff`, from where the song's last chord lets go) |
+| Length | 19.0 seconds, the length of its song (since 2026-10-27 the Rescue Team DX intro, `sound/rescue_team_dx/1-1-intro.mp3` — the track `INTRO_BGM` names; it is the Blue Rescue Team intro beat for beat, and its 2.1 s past 19.0 is reverb tail, −52 dB under the music by 19.0); ends in white (the last 1.75 s fade to `#fff`, from where the song's last chord lets go) |
 | Audio | **Muxed in** — the song is part of the file, normalised to −16 LUFS. The game plays no separate BGM during it |
 | Text | One word, "MULTIPLAYER", burned into the last three shots. No sidecar track, no `<track>` element, nothing for a caption menu to toggle |
 | Accessibility | `aria-label` from `title.intro.aria`; `playsinline`, `preload="auto"`, no controls, no picture-in-picture |
@@ -263,6 +263,13 @@ it: a 404 resolves the prepare step `false`, the gate falls through to the
 title screen's music, and the player sees loading → title (from black).
 
 ## §4 The title screen
+
+> **2026-10-27 — Rescue Team DX songs.** `INTRO_BGM` and `TITLE_BGM` are the
+> DX intro and title themes. The intro film keeps its 19.0 s edit (the DX
+> intro's beats land within 9 ms of Blue Rescue Team's); its sound is the DX
+> intro. The title loop is re-rendered at **2069 frames** (34.483 s, the DX
+> title song's length; `TITLE_SCREEN_LOOP_FRAMES`). Both video versions
+> `2026-10-27.1`.
 
 > **2026-10-03 — the title film's final cuts ship.** The intro is
 > `scripts/title-film` cut `v-town-final` (19.0 s, Blue Rescue Team intro,
@@ -298,9 +305,9 @@ screen (`fadeFrom` in the scene's init data). Under
 `prefers-reduced-motion` nothing moves: no drift, no bob, no shine, no
 blink.
 
-`TITLE_BGM = 'blue_rescue_team/1-2-title-screen'` (31s, already on the CDN)
+`TITLE_BGM = 'rescue_team_dx/1-2-title-screen'` (34.5 s, already on the CDN; Blue Rescue Team's 31 s theme until 2026-10-27)
 loops through `MusicService.play(..., { loop: true, fadeInMs: 400 })`.
-`INTRO_BGM = 'blue_rescue_team/1-1-intro'` is in the registry too and is
+`INTRO_BGM = 'rescue_team_dx/1-1-intro'` is in the registry too and is
 preloaded — and normally **never played**, because the film carries its own
 audio. It is there so the boot sequence holds the whole front door in cache.
 

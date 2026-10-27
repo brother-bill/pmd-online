@@ -33,7 +33,7 @@
  * behind the wordmark on purpose, flies only once the camera rests.
  *
  * The handover: the town runs on the title loop's own clock, `t − 19`, so
- * the film's last frame is the loop's frame 1858 and the title's first
+ * the film's last frame is the loop's last (frame 2068) and the title's first
  * frame (loop frame 0) follows it — the same camera, square, light map,
  * keepers, sleeper, crowd, water, plants and lamp flames exactly where the
  * loop has them. What the film has that the loop does not (Pelipper's

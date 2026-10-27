@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { INTRO_BGM } from './music-registry';
-import { TITLE_FILM_CUT, TITLE_INTRO_SECONDS, TITLE_SCREEN_FILM_CUT, titleIntroSongPath } from './title-registry';
+import { TITLE_FILM_CUT, TITLE_INTRO_SECONDS, TITLE_SCREEN_FILM_CUT, TITLE_SCREEN_LOOP_FRAMES, titleIntroSongPath } from './title-registry';
 import { TITLE_BGM, musicTrackPath } from './music-registry';
 
 /**
@@ -71,5 +71,11 @@ describe('scripts/title-film/film.json keeps the title-intro contract', () => {
         const loop = titleLoop();
         expect(loop, `film.json has no cut "${TITLE_SCREEN_FILM_CUT}"`).toBeTruthy();
         expect(loop.song.url.endsWith(`/${musicTrackPath(TITLE_BGM)}`), `cuts.${TITLE_SCREEN_FILM_CUT}.song.url must be TITLE_BGM's track`).toBe(true);
+    });
+
+    it('runs the title loop exactly TITLE_SCREEN_LOOP_FRAMES', () => {
+        // film.json writes the length in seconds (5 decimals); the loop is a
+        // whole number of 60 fps frames, the song's length.
+        expect(Math.round(titleLoop().duration * 60), `cuts.${TITLE_SCREEN_FILM_CUT}.duration × 60 must be TITLE_SCREEN_LOOP_FRAMES`).toBe(TITLE_SCREEN_LOOP_FRAMES);
     });
 });

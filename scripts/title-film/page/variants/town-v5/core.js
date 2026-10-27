@@ -22,7 +22,8 @@
  * by their feet, every animation remapped to whole cycles per loop) and
  * `Wordmark`; town-r3/crowd.js draws the crowd from town-v5/crowd-data.js.
  *
- * Loop safety (the title is a seamless loop of exactly 1859 frames): every
+ * Loop safety (the title is a seamless loop of exactly 2069 frames, the DX
+ * title song's length; 1859, Blue Rescue Team's, until 2026-10-27): every
  * periodic thing here — lamp flames, window breath, plant sway and the gust,
  * the water frames, the sleeper's Z's — is snapped to a whole number of
  * cycles per loop (`q`, `LAMP_FLICKER`).
@@ -31,6 +32,7 @@
 import { DIR, clamp, el, image, lerp } from '../../engine.js';
 import { W, H } from '../../kit.js';
 import { Actor, Wordmark } from '../town-r3/core.js';
+import { PERIOD } from './crowd-data.js';
 
 // ---------------------------------------------------------------- framing
 
@@ -47,8 +49,8 @@ export const REST_CAM = { tx: Math.round(W / 2 - CAM.cx * K), ty: Math.round(H /
 const VIEW = { x0: -REST_CAM.tx / K, y0: -REST_CAM.ty / K, x1: (W - REST_CAM.tx) / K, y1: (H - REST_CAM.ty) / K };
 
 const PAPER_INK = '#2A1A33';
-/** The title loop's length (s, 1859 frames at 60 fps): the flicker's period when no loop is given. */
-const FLICKER_LOOP = 1859 / 60;
+/** The title loop's length (s, 2069 frames at 60 fps): the flicker's period when no loop is given. */
+const FLICKER_LOOP = PERIOD;
 /** A lamp fully lit. */
 const LIT = { level: 1, radius: 1 };
 
@@ -74,8 +76,8 @@ const LAMP = { colour: 0xffd27f, head: { radius: 10, alpha: 0.7 } };
  * one. The intro (town-v5/intro.js) uses the same numbers: one flicker.
  *
  * Per harmonic, `cycles` is the [low, high] range of whole cycles per loop
- * (30.983 s), so 5–9 cycles ≈ 0.16–0.29 Hz, 11–17 ≈ 0.36–0.55 Hz and
- * 23–31 ≈ 0.74–1.0 Hz; `weight` is its share (the weights sum to 1, so the
+ * (34.483 s), so 5–9 cycles ≈ 0.15–0.26 Hz, 11–17 ≈ 0.32–0.49 Hz and
+ * 23–31 ≈ 0.67–0.90 Hz; `weight` is its share (the weights sum to 1, so the
  * noise stays within ±1).
  */
 export const LAMP_FLICKER = {
