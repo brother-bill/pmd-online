@@ -47,6 +47,7 @@ import {
 import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
 import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../../services/colosseum/colosseum-placement.store';
+import { Colosseum3dViewService } from '../../services/colosseum/colosseum-3d-view.service';
 import { BaseScene } from '../base/base.scene';
 import {
     ColosseumPresenter,
@@ -100,8 +101,8 @@ export interface ColosseumSceneData {
     from?: string;
 }
 
-/** The crowd's species: small and common (one Idle frame each, stamped). */
-const CROWD_SPECIES = [
+/** The crowd's species: small and common (one Idle frame each, stamped). Exported for the 3D view's stands. */
+export const CROWD_SPECIES = [
     'Pikachu', 'Eevee', 'Meowth', 'Psyduck', 'Machop', 'Marill',
     'Jigglypuff', 'Teddiursa', 'Phanpy', 'Wooper', 'Zigzagoon', 'Shinx',
     'Bidoof', 'Pidgey', 'Rattata', 'Oddish', 'Poliwag', 'Sentret',
@@ -109,7 +110,7 @@ const CROWD_SPECIES = [
 const CROWD_ANIMATIONS = ['Idle'] as const;
 
 /** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
-const HOSTS = ['Marowak', 'Hitmonchan'] as const;
+export const HOSTS = ['Marowak', 'Hitmonchan'] as const;
 
 /**
  * Design-space room the overlay takes (`colosseum-hud.component`): the top
@@ -165,6 +166,9 @@ export class ColosseumScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** colo3d lane: the 3D view mirrors this scene while it is up. */
+    private readonly view3d = inject(Colosseum3dViewService);
+    private detach3d: (() => void) | null = null;
 
     private returnTo: string = Scenes.DistrictNorth;
     private visitId = 0;
@@ -304,6 +308,14 @@ export class ColosseumScene extends BaseScene {
         const pit = this.pitFor(r && !r.paid ? this.runService.currentRow()?.matchup ?? null : null);
         this.buildArena(pit.w, pit.h);
         this.presenter = this.makePresenter();
+        // colo3d lane: offer this scene to the 2D/3D toggle.
+        this.detach3d = this.view3d.attachScene({
+            scene: this,
+            layout: () => this.layout,
+            fighter: id => this.presenter?.fighterView(id) ?? null,
+            aim: () => this.presenter?.aimTileAt() ?? null,
+            cheer: stand => this.crowd?.cheerLift(stand) ?? 0,
+        });
         void this.spawnCrowd(visit);
         this.hud.setStage('ready');
         await this.sync();
@@ -326,6 +338,8 @@ export class ColosseumScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        this.detach3d?.();
+        this.detach3d = null;
         this.placement.close(null);
         this.placeGrid = null;
         this.placeCursor = null;

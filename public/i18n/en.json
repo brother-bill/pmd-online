@@ -7592,7 +7592,8 @@
                 "homeControls": "Open these controls from the editor",
                 "colosseumKit": "Colosseum: kit panel",
                 "colosseumLog": "Colosseum: battle log",
-                "colosseumControl": "Colosseum: take or hand back control"
+                "colosseumControl": "Colosseum: take or hand back control",
+                "colosseumView3d": "Colosseum: 2D or 3D view"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -8501,6 +8502,14 @@
                 "accept": "Bet at ×{{multiple}}",
                 "keep": "Keep placing",
                 "stop": "Stop pricing"
+            },
+            "view": {
+                "to3d": "3D view ({{key}})",
+                "loading": "Building the arena in 3D.",
+                "loadFailed": "The 3D view could not load. The 2D view still works.",
+                "interrupted": "The 3D view stopped because the graphics device was reset. The bout carries on in 2D.",
+                "dismiss": "OK",
+                "canvas": "The arena in 3D. The bout, the HUD and every control are the same as in 2D."
             }
         }
     },

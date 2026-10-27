@@ -6707,7 +6707,8 @@
                 "homeControls": "エディターからこの設定をひらく",
                 "colosseumKit": "コロシアム：キット",
                 "colosseumLog": "コロシアム：バトルログ",
-                "colosseumControl": "コロシアム：操作する／AIに　もどす"
+                "colosseumControl": "コロシアム：操作する／AIに　もどす",
+                "colosseumView3d": "コロシアム：2D/3Dビュー切り替え"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -7616,6 +7617,14 @@
                 "accept": "×{{multiple}}で賭ける",
                 "keep": "配置を続ける",
                 "stop": "計算をやめる"
+            },
+            "view": {
+                "to3d": "3Dビュー（{{key}}）",
+                "loading": "3Dのアリーナを準備中。",
+                "loadFailed": "3Dビューを読み込めませんでした。2Dビューはそのまま使えます。",
+                "interrupted": "グラフィックデバイスがリセットされたため3Dビューを停止しました。試合は2Dで続きます。",
+                "dismiss": "OK",
+                "canvas": "3Dのアリーナ。試合、HUD、操作はすべて2Dと同じです。"
             }
         }
     },

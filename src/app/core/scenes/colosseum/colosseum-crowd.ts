@@ -218,6 +218,8 @@ export class ColosseumCrowd {
     private emoteSeq = 0;
     private readonly rnd = mulberry32(0x5eed);
     private now = 0;
+    /** Each stand's cheer as a whole (its window and its tallest hop), for the 3D view's stands. */
+    private readonly cheers = new Map<Stand, { from: number; until: number; amp: number }>();
     /** Each loop's first frame (a gasp freezes on it). */
     private loopFirst = new Map<string, string>();
 
@@ -521,7 +523,24 @@ export class ColosseumCrowd {
             const amp = Math.max(1, Math.round((2 + 5 * share) * temper * (0.75 + 0.5 * b.traits.phase)));
             // Two hops: up and down twice over the cue.
             this.cue(b, t0 + delay, { ...b.rest, y: { base: b.baseY, amplitude: -amp, duration: hopMs / 2, ease: 'Quad.easeOut', yoyo: true } }, hopMs * 2);
+            const c = this.cheers.get(b.stand);
+            const fresh = !c || c.until < t0;
+            this.cheers.set(b.stand, {
+                from: fresh ? t0 + delay : Math.min(c.from, t0 + delay),
+                until: fresh ? t0 + delay + hopMs * 2 : Math.max(c.until, t0 + delay + hopMs * 2),
+                amp: fresh ? amp : Math.max(c.amp, amp),
+            });
         }
+    }
+
+    /**
+     * How high a stand is hopping now (world px, 0 at rest): the 3D view's
+     * stands cheer with the 2D ones, which it cannot read off the GPU layer.
+     */
+    cheerLift(stand: Stand): number {
+        const c = this.cheers.get(stand);
+        if (!c || this.now < c.from || this.now > c.until) return 0;
+        return c.amp * Math.abs(Math.sin(((this.now - c.from) / 380) * Math.PI));
     }
 
     /** One stand (or every body within `radius` px of `atX`) gasps: a flinch, then still. */

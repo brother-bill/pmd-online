@@ -29,6 +29,7 @@ import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
+import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
 /**
@@ -65,6 +66,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
         ColosseumHopPanelComponent,
+        // The 2D/3D view toggle (its own component, in the top bar).
+        ColosseumViewToggleComponent,
     ],
     host: {
         '(document:keydown)': 'onKeydown($event)',
@@ -91,6 +94,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                             </button>
                         }
                     }
+                    <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
+                    <app-colosseum-view-toggle />
                     @if (receipt(); as r) {
                         @if (!r.paid) {
                             <span class="money" data-testid="colosseum-purse">
