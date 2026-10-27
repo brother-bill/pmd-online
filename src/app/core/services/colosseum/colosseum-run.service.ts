@@ -37,18 +37,20 @@ import {
     type ColosseumStepResult,
 } from '../../../shared/lib/colosseum/colosseum-receipt';
 import { ColosseumSim } from '../../../shared/lib/colosseum/colosseum-sim';
+import { annotateTurn, type ShownEvent } from './colosseum-shown';
 import {
-    decideHopIn,
     hopInOffer,
     hopInsLeft,
+    markHopSeen,
+    openHopIn,
     orderAction,
+    orderFighter,
     recordHopOrder,
     type ColosseumHop,
     type HopOrder,
 } from '../../../shared/lib/colosseum/colosseum-hop-in';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type {
-    ColosseumEvent,
     ColosseumKits,
     ColosseumMatchup,
     ColosseumResult,
@@ -85,7 +87,7 @@ export interface ColosseumBoutPlan {
     opening: readonly DungeonEntity[];
     sides: ReadonlyMap<string, ColosseumSide>;
     /** One entry per turn: that turn's events. */
-    turns: readonly ColosseumEvent[][];
+    turns: readonly ShownEvent[][];
     result: ColosseumResult;
     /** The side the player backed, when this is a bet (not a preview). */
     backed?: ColosseumSide;
@@ -106,7 +108,7 @@ function sealedSeed(): number {
 
 /**
  * Simulate a bout and keep its log: synchronous, ~0.1 s at 30v30. With a
- * hop-in, the claimed fighter's saved orders go in on their turns (a turn
+ * hop-in, each saved order moves its fighter on its turn (a turn
  * with no saved order is the AI's), so the presenter's replay, a reload and
  * the settle all play the same bout. `formation` stands the backed side
  * where the player placed it (doc 64 §1.6).
@@ -120,7 +122,7 @@ export function planBout(
     formation?: readonly GridPosition[],
 ): ColosseumBoutPlan {
     const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined);
-    const turns: ColosseumEvent[][] = [];
+    const turns: ShownEvent[][] = [];
     while (!live.sim.result) turns.push(live.step());
     return { matchup, seed, kits, opening: live.opening, sides: live.sides, turns, result: live.sim.result!, backed };
 }
@@ -136,7 +138,7 @@ export interface LiveBout {
     /** The turn the next `step()` plays. */
     nextTurn(): number;
     /** Step one turn, giving the pilot its saved order for it (if any). */
-    step(): ColosseumEvent[];
+    step(): ShownEvent[];
 }
 
 /**
@@ -161,11 +163,14 @@ export function openBout(
         step: () => {
             const turn = sim.turns + 1;
             const h = hop();
-            if (h?.id && turn >= h.at) {
-                const action = orderAction(h.orders.find(o => o.turn === turn));
-                if (action) sim.order(h.id, action);
+            if (h && turn >= h.at) {
+                const order = h.orders.find(o => o.turn === turn);
+                const id = orderFighter(h, order);
+                const action = orderAction(order);
+                if (id && action) sim.order(id, action);
             }
-            return sim.step();
+            const before = new Map(sim.entities.map(e => [e.id, Math.max(0, e.stats.hp)] as const));
+            return annotateTurn(sim.step(), before, sim.entities);
         },
     };
 }
@@ -321,13 +326,18 @@ export class ColosseumRunService {
 
     private testBell: number | null = null;
 
-    /** Answer the bell: claim fighter `id`, or decline with null. */
-    async answerHopIn(seed: number, id: string | null): Promise<boolean> {
+    /** The bell rang: open control on the open bet (spends nothing yet). */
+    async openHopIn(seed: number): Promise<boolean> {
         const bell = this.testBell ?? undefined;
-        return this.step((profile, day) => decideHopIn(this.mustRead(profile), seed, id, day, bell));
+        return this.step((profile, day) => openHopIn(this.mustRead(profile), seed, day, bell));
     }
 
-    /** Save the claimed fighter's order for one turn, before that turn plays. */
+    /** The AI plays `turn` after the bell: saved before it is shown. */
+    async markHopSeen(seed: number, turn: number): Promise<boolean> {
+        return this.step((profile, day) => markHopSeen(this.mustRead(profile), seed, turn, day));
+    }
+
+    /** Save an order (a fighter's action, or a release) for one turn, before that turn plays. */
     async saveHopOrder(seed: number, order: HopOrder): Promise<boolean> {
         return this.step((profile, day) => recordHopOrder(this.mustRead(profile), seed, order, day));
     }
