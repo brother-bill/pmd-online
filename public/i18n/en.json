@@ -8322,7 +8322,8 @@
             "rarity": {
                 "common": "Common",
                 "uncommon": "Uncommon",
-                "rare": "Rare"
+                "rare": "Rare",
+                "legendary": "Legendary"
             },
             "spoils": {
                 "title": "Spoils",
@@ -8475,11 +8476,136 @@
                 "fighter": "{{species}} Lv{{level}}",
                 "pricing": "Marowak is pricing your formation... {{percent}}%",
                 "priced": "Your formation pays ×{{multiple}}. The line-up's line was ×{{line}}.",
-                "refused": "Marowak won't take that formation: it makes the bout too sure a thing. Keep placing, or reset to the line-up to bet at ×{{line}}.",
+                "refused": "Marowak won't take that formation: it won nearly every one of his trial bouts, so even ×1.01 would pay out more than it risks. Move a fighter, or bet the line-up at ×{{line}}.",
                 "pricingNote": "Moved fighters change the odds, so Marowak prices a moved formation before you bet on it.",
                 "accept": "Bet at ×{{multiple}}",
                 "keep": "Keep placing",
                 "stop": "Stop pricing"
+            },
+            "piece": {
+                "muscleBand": {
+                    "name": "Muscle Band",
+                    "text": "Attack +{{value}}% for every fighter on your side."
+                },
+                "wiseGlasses": {
+                    "name": "Wise Glasses",
+                    "text": "Sp. Atk +{{value}}% for every fighter on your side."
+                },
+                "defenseScarf": {
+                    "name": "Defense Scarf",
+                    "text": "Defense +{{value}}% for every fighter on your side."
+                },
+                "zincBand": {
+                    "name": "Zinc Band",
+                    "text": "Sp. Def +{{value}}% for every fighter on your side."
+                },
+                "oranCharm": {
+                    "name": "Oran Charm",
+                    "text": "Max HP +{{value}}% for every fighter on your side, from the bell."
+                },
+                "leftovers": {
+                    "name": "Leftovers",
+                    "text": "Every fighter on your side heals {{value}}% of its max HP at the end of each turn."
+                },
+                "typeBoost": {
+                    "text": "{{type}}-type fighters on your side: Attack and Sp. Atk +{{value}}%.",
+                    "items": {
+                        "silkScarf": "Silk Scarf",
+                        "charcoal": "Charcoal",
+                        "mysticWater": "Mystic Water",
+                        "miracleSeed": "Miracle Seed",
+                        "magnet": "Magnet",
+                        "neverMeltIce": "Never-Melt Ice",
+                        "blackBelt": "Black Belt",
+                        "poisonBarb": "Poison Barb",
+                        "softSand": "Soft Sand",
+                        "sharpBeak": "Sharp Beak",
+                        "twistedSpoon": "Twisted Spoon",
+                        "silverPowder": "Silver Powder",
+                        "hardStone": "Hard Stone",
+                        "spellTag": "Spell Tag",
+                        "dragonFang": "Dragon Fang",
+                        "blackGlasses": "Black Glasses",
+                        "metalCoat": "Metal Coat"
+                    }
+                },
+                "rallyFlag": {
+                    "name": "Rally Flag",
+                    "text": "Attack and Sp. Atk +{{value}}% for each fighter your side fields past the first {{from}}."
+                },
+                "giantsBelt": {
+                    "name": "Giant's Belt",
+                    "text": "Max HP +{{value}}% for your side, when the other side fields at least {{ratio}}× as many fighters."
+                },
+                "choiceBand": {
+                    "name": "Choice Band",
+                    "text": "Attack +{{pct}}%, but each fighter keeps using the first move it picks."
+                },
+                "choiceSpecs": {
+                    "name": "Choice Specs",
+                    "text": "Sp. Atk +{{pct}}%, but each fighter keeps using the first move it picks."
+                },
+                "focusSash": {
+                    "name": "Focus Sash",
+                    "text": "Each fighter on your side survives the first hit that would knock it out, with 1 HP."
+                },
+                "lumBerry": {
+                    "name": "Lum Berry",
+                    "text": "Your side can't be put to sleep, poisoned, burned, paralyzed, frozen or confused."
+                },
+                "quickClaw": {
+                    "name": "Quick Claw",
+                    "text": "Your side strikes first: each turn it acts before every fighter as fast as it."
+                },
+                "tm": {
+                    "name": "TM {{move}}",
+                    "text": "Each fighter on your side forgets its weakest move and learns {{move}}."
+                },
+                "reviverSeed": {
+                    "name": "Reviver Seed",
+                    "text": "The first {{sharePct}}% of your side to faint (at least one) get back up once, with {{hpPct}}% HP."
+                },
+                "callForBackup": {
+                    "name": "Call for Backup",
+                    "text": "{{count}} more fighter joins your side at the bell: a copy of its strongest."
+                },
+                "linkCable": {
+                    "name": "Link Cable",
+                    "text": "Every fighter on your side that can evolve fights as its evolution."
+                },
+                "teraShard": {
+                    "name": "Tera Shard",
+                    "text": "At the bell, your side turns the one type that best resists the other side's moves."
+                },
+                "heatRock": {
+                    "name": "Heat Rock",
+                    "text": "The bout is fought in harsh sunlight, for both sides: Fire moves hit harder, Water moves weaker."
+                },
+                "dampRock": {
+                    "name": "Damp Rock",
+                    "text": "The bout is fought in the rain, for both sides: Water moves hit harder, Fire moves weaker."
+                },
+                "sacredAsh": {
+                    "name": "Sacred Ash",
+                    "text": "Every fighter on your side gets back up once after fainting, with {{hpPct}}% HP."
+                },
+                "rescueTeam": {
+                    "name": "Rescue Team",
+                    "text": "{{count}} more fighters join your side at the bell: copies of its strongest."
+                },
+                "soulDew": {
+                    "name": "Soul Dew",
+                    "text": "Attack, Sp. Atk, Defense and Sp. Def +{{pct}}% for every fighter on your side."
+                },
+                "wishingStar": {
+                    "name": "Wishing Star",
+                    "text": "Your side strikes first and shrugs off the major conditions, and each fighter survives its first knock-out blow."
+                }
+            },
+            "kitEvent": {
+                "sash": "{{who}} hung on with the Focus Sash!",
+                "revive": "{{who}} got back up!",
+                "reinforce": "{{who}} joined the fight!"
             }
         }
     },

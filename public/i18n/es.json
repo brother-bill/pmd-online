@@ -7437,7 +7437,8 @@
             "rarity": {
                 "common": "Común",
                 "uncommon": "Poco común",
-                "rare": "Rara"
+                "rare": "Rara",
+                "legendary": "Legendaria"
             },
             "spoils": {
                 "title": "Botín",
@@ -7590,11 +7591,136 @@
                 "fighter": "{{species}} Nv{{level}}",
                 "pricing": "Marowak está calculando tu formación... {{percent}}%",
                 "priced": "Tu formación paga ×{{multiple}}. La línea de la alineación era ×{{line}}.",
-                "refused": "Marowak no acepta esa formación: hace el combate demasiado seguro. Sigue colocando o vuelve a la alineación para apostar a ×{{line}}.",
+                "refused": "Marowak no acepta esa formación: ganó casi todos sus combates de prueba, así que incluso ×1,01 pagaría más de lo que arriesga. Mueve a un luchador o apuesta con la alineación a ×{{line}}.",
                 "pricingNote": "Mover luchadores cambia las cuotas, así que Marowak calcula el precio de una formación movida antes de que apuestes.",
                 "accept": "Apostar a ×{{multiple}}",
                 "keep": "Seguir colocando",
                 "stop": "Dejar de calcular"
+            },
+            "piece": {
+                "muscleBand": {
+                    "name": "Cinta Fuerte",
+                    "text": "Ataque +{{value}}% para cada luchador de tu lado."
+                },
+                "wiseGlasses": {
+                    "name": "Gafas Especiales",
+                    "text": "At. Esp. +{{value}}% para cada luchador de tu lado."
+                },
+                "defenseScarf": {
+                    "name": "Pañuelo Defensa",
+                    "text": "Defensa +{{value}}% para cada luchador de tu lado."
+                },
+                "zincBand": {
+                    "name": "Cinta Zinc",
+                    "text": "Def. Esp. +{{value}}% para cada luchador de tu lado."
+                },
+                "oranCharm": {
+                    "name": "Amuleto Aranja",
+                    "text": "PS máx. +{{value}}% para cada luchador de tu lado, desde la campana."
+                },
+                "leftovers": {
+                    "name": "Restos",
+                    "text": "Cada luchador de tu lado recupera un {{value}}% de sus PS máx. al final de cada turno."
+                },
+                "typeBoost": {
+                    "text": "Luchadores de tipo {{type}} de tu lado: Ataque y At. Esp. +{{value}}%.",
+                    "items": {
+                        "silkScarf": "Pañuelo Seda",
+                        "charcoal": "Carbón",
+                        "mysticWater": "Agua Mística",
+                        "miracleSeed": "Semilla Milagro",
+                        "magnet": "Imán",
+                        "neverMeltIce": "Antiderretir",
+                        "blackBelt": "Cinturón Negro",
+                        "poisonBarb": "Flecha Venenosa",
+                        "softSand": "Arena Fina",
+                        "sharpBeak": "Pico Afilado",
+                        "twistedSpoon": "Cuchara Torcida",
+                        "silverPowder": "Polvo Plata",
+                        "hardStone": "Piedra Dura",
+                        "spellTag": "Hechizo",
+                        "dragonFang": "Colmillo Dragón",
+                        "blackGlasses": "Gafas de Sol",
+                        "metalCoat": "Revestimiento Metálico"
+                    }
+                },
+                "rallyFlag": {
+                    "name": "Bandera de Ánimo",
+                    "text": "Ataque y At. Esp. +{{value}}% por cada luchador de tu lado más allá de los primeros {{from}}."
+                },
+                "giantsBelt": {
+                    "name": "Cinturón de Gigante",
+                    "text": "PS máx. +{{value}}% para tu lado, si el otro saca al menos {{ratio}}× más luchadores."
+                },
+                "choiceBand": {
+                    "name": "Cinta Elegida",
+                    "text": "Ataque +{{pct}}%, pero cada luchador repite el primer movimiento que elige."
+                },
+                "choiceSpecs": {
+                    "name": "Gafas Elegidas",
+                    "text": "At. Esp. +{{pct}}%, pero cada luchador repite el primer movimiento que elige."
+                },
+                "focusSash": {
+                    "name": "Banda Focus",
+                    "text": "Cada luchador de tu lado aguanta con 1 PS el primer golpe que lo debilitaría."
+                },
+                "lumBerry": {
+                    "name": "Baya Ziuela",
+                    "text": "Tu lado no puede dormirse, envenenarse, quemarse, paralizarse, congelarse ni confundirse."
+                },
+                "quickClaw": {
+                    "name": "Garra Rápida",
+                    "text": "Tu lado golpea primero: cada turno actúa antes que cualquier luchador igual de rápido."
+                },
+                "tm": {
+                    "name": "MT {{move}}",
+                    "text": "Cada luchador de tu lado olvida su movimiento más débil y aprende {{move}}."
+                },
+                "reviverSeed": {
+                    "name": "Semilla Revivir",
+                    "text": "El primer {{sharePct}}% de tu lado en debilitarse (al menos uno) se levanta una vez con {{hpPct}}% de PS."
+                },
+                "callForBackup": {
+                    "name": "Refuerzos",
+                    "text": "{{count}} luchador más se une a tu lado en la campana: una copia del más fuerte."
+                },
+                "linkCable": {
+                    "name": "Cable Conector",
+                    "text": "Cada luchador de tu lado que pueda evolucionar lucha como su evolución."
+                },
+                "teraShard": {
+                    "name": "Teralito",
+                    "text": "En la campana, tu lado pasa al tipo que mejor resiste los movimientos del otro lado."
+                },
+                "heatRock": {
+                    "name": "Roca Calor",
+                    "text": "El combate se libra bajo un sol abrasador, para ambos lados: el Fuego pega más, el Agua menos."
+                },
+                "dampRock": {
+                    "name": "Roca Lluvia",
+                    "text": "El combate se libra bajo la lluvia, para ambos lados: el Agua pega más, el Fuego menos."
+                },
+                "sacredAsh": {
+                    "name": "Ceniza Sagrada",
+                    "text": "Cada luchador de tu lado se levanta una vez tras debilitarse, con {{hpPct}}% de PS."
+                },
+                "rescueTeam": {
+                    "name": "Equipo de Rescate",
+                    "text": "{{count}} luchadores más se unen a tu lado en la campana: copias del más fuerte."
+                },
+                "soulDew": {
+                    "name": "Rocío Bondad",
+                    "text": "Ataque, At. Esp., Defensa y Def. Esp. +{{pct}}% para cada luchador de tu lado."
+                },
+                "wishingStar": {
+                    "name": "Estrella Deseo",
+                    "text": "Tu lado golpea primero, ignora los estados principales y cada luchador aguanta su primer golpe de K.O."
+                }
+            },
+            "kitEvent": {
+                "sash": "¡{{who}} aguantó con la Banda Focus!",
+                "revive": "¡{{who}} se levantó!",
+                "reinforce": "¡{{who}} se unió al combate!"
             }
         }
     },

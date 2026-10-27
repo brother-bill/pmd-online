@@ -25,7 +25,8 @@ import {
     terrifiedBlocksMove,
     tormentBlocksMove,
 } from '../dungeon/turn-system/status-engine';
-import { applyKitToFighter, kitTotals } from './colosseum-kit';
+import { applyKitToFighter, kitEffects, kitTotals } from './colosseum-kit';
+import { kittedMatchup, teraTypeFor } from './colosseum-kit-effects';
 import type {
     ColosseumEvent,
     ColosseumFighterSpec,
@@ -34,6 +35,7 @@ import type {
     ColosseumMatchup,
     ColosseumResult,
     ColosseumSide,
+    KitEffectKind,
 } from './colosseum-types';
 
 /**
@@ -89,7 +91,28 @@ interface Fighter {
      * kit with a hundredth of a percent of it (doc 64 §4.2).
      */
     regenCarry: number;
+    /** Focus Sash: the knock-out blow it still survives. */
+    sash: boolean;
+    /** Choice item: locked into the first move it uses. */
+    choice: boolean;
+    locked?: string;
+    /** Revived once already (a revive never fires twice on one body). */
+    revived?: true;
 }
+
+/** What a side's kit does beyond numbers, resolved once at the bell. */
+interface SideKit {
+    immune: boolean;
+    firstStrike: boolean;
+    /** Revives left, and at what share of max HP. */
+    revives: number;
+    reviveHpPct: number;
+}
+
+/** The statuses a Lum Berry keeps off (the majors, and what leads to them). */
+const LUM_STATUSES: ReadonlySet<StatusType> = new Set<StatusType>([
+    'sleep', 'yawn', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
+]);
 
 /** The turn limit for a bout of this head count (doc 25 §5.3's rule). */
 export function colosseumTurnLimit(bodies: number): number {
@@ -170,6 +193,32 @@ export function startTiles(
     return validFormation(placed, count, pit, side) ? placed.map(t => ({ x: t.x, y: t.y })) : spawnTiles(count, pit, side);
 }
 
+/**
+ * Free tiles for `count` reinforcements: the default line-up's next tiles
+ * first, then any free tile of the formation area, front line first.
+ */
+export function reinforcementTiles(
+    taken: readonly GridPosition[],
+    count: number,
+    pit: { w: number; h: number },
+    side: ColosseumSide,
+): GridPosition[] {
+    const used = new Set(taken.map(t => `${t.x},${t.y}`));
+    const out: GridPosition[] = [];
+    const take = (t: GridPosition) => {
+        const key = `${t.x},${t.y}`;
+        if (out.length >= count || used.has(key)) return;
+        used.add(key);
+        out.push({ x: t.x, y: t.y });
+    };
+    spawnTiles(Math.min(taken.length + count, pit.h * C.formationDepth), pit, side).forEach(take);
+    const area = formationArea(pit, side);
+    const front = frontColumn(pit, side);
+    const cols = Array.from({ length: area.x1 - area.x0 + 1 }, (_, i) => area.x0 + i).sort((a, b) => Math.abs(a - front) - Math.abs(b - front));
+    for (const x of cols) for (let y = area.y0; y <= area.y1; y++) take({ x, y });
+    return out;
+}
+
 function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: number, pos: GridPosition): DungeonEntity {
     // A mega fights on its mega forme's stats and types (the dex entry,
     // "Charizard-Mega-X"); the sprite is the base species' mega coat.
@@ -228,8 +277,16 @@ export class ColosseumSim {
     private outcome: ColosseumResult | null = null;
     /** Hop-in orders for the next `step()` only (doc 64 §3.6), by fighter id. */
     private readonly orders = new Map<string, EntityAction>();
+    private readonly sideKit: Record<ColosseumSide, SideKit>;
+    /** The weather a kit set at the bell (null: clear skies, the bank's bout). */
+    private readonly weather: string | null;
+    private readonly anySash: boolean;
 
-    constructor(matchup: ColosseumMatchup, options: ColosseumSimOptions) {
+    constructor(base: ColosseumMatchup, options: ColosseumSimOptions) {
+        // The kit can change who fights (an evolution, a tutor, a
+        // reinforcement): the sim fights, and `matchup` reports, the KITTED
+        // matchup, so the presenter draws the fighters that are there.
+        const matchup = kittedMatchup(base, options.kits);
         this.matchup = matchup;
         this.stream = mulberry32(options.seed | 0);
         this.status = new StatusEngine(() => this.stream());
@@ -241,23 +298,62 @@ export class ColosseumSim {
         // kit plays the same battle draws as the bout without it (and a bout
         // with no kit draws nothing from it at all).
         const kitStream = options.kits ? mulberry32(mixSeed(options.seed | 0, KIT_STREAM)) : undefined;
+        let weather: string | null = null;
+        const sideKit = {} as Record<ColosseumSide, SideKit>;
+        let anySash = false;
         for (const side of ['red', 'blue'] as const) {
             const specs = matchup[side];
             const other = matchup[side === 'red' ? 'blue' : 'red'];
-            const totals = kitTotals(options.kits?.[side], specs.length, other.length);
-            const tiles = startTiles(specs.length, matchup.pit, side, options.formation?.[side]);
+            const kit = options.kits?.[side];
+            const effects = kitEffects(kit);
+            const has = (k: KitEffectKind) => effects.some(e => e.kind === k);
+            const totals = kitTotals(kit, specs.length, other.length);
+            // Reinforcements join after the matchup's own fighters: the
+            // placed formation is the matchup's, the newcomers take the
+            // free tiles nearest the default line-up.
+            const own = base[side].length;
+            const tiles = startTiles(own, matchup.pit, side, options.formation?.[side]);
+            if (specs.length > own) tiles.push(...reinforcementTiles(tiles, specs.length - own, matchup.pit, side));
+            const revive = effects.reduce((best, e) => (e.kind === 'revive' && e.share > best.share ? e : best), { share: 0, hpPct: 0 });
+            sideKit[side] = {
+                immune: has('immune'),
+                firstStrike: has('firstStrike'),
+                revives: revive.share > 0 ? Math.max(1, Math.round(specs.length * revive.share)) : 0,
+                reviveHpPct: revive.hpPct,
+            };
+            const weatherEffect = effects.find(e => e.kind === 'weather');
+            if (weatherEffect && weatherEffect.kind === 'weather' && weather === null) weather = weatherEffect.weather;
+            const tera = has('tera') ? teraTypeFor(matchup, side) : null;
+            const sash = has('sash');
+            anySash ||= sash;
+            const choice = has('choice');
             specs.forEach((spec, i) => {
                 const entity = makeFighter(spec, side, i, tiles[i]!);
+                if (tera) entity.stats.types = [tera];
                 applyKitToFighter(entity, totals, kitStream);
-                const fighter: Fighter = { entity, side, regenPct: totals.regenPct, regenCarry: 0 };
+                const fighter: Fighter = { entity, side, regenPct: totals.regenPct, regenCarry: 0, sash, choice };
                 this.fighters.push(fighter);
                 this.byId.set(entity.id, fighter);
                 this.grid.add(entity);
                 this.pp.initEntity(entity.id, entity.moves);
             });
         }
+        this.sideKit = sideKit;
+        this.weather = weather;
+        this.anySash = anySash;
         this.context = this.buildContext();
+        if (this.record) {
+            // The reinforcements' arrival, for the HUD's label.
+            for (const side of ['red', 'blue'] as const) {
+                for (let i = base[side].length; i < matchup[side].length; i++) {
+                    this.bellEvents.push({ k: 'kit', id: `${side === 'red' ? 'r' : 'b'}${i}`, effect: 'reinforce' });
+                }
+            }
+        }
     }
+
+    /** Kit events at the bell, played with turn 1. */
+    private readonly bellEvents: ColosseumEvent[] = [];
 
     get turns(): number {
         return this.turnNumber;
@@ -279,7 +375,7 @@ export class ColosseumSim {
     /** Play one turn. Returns that turn's events (empty unless `record`). */
     step(): ColosseumEvent[] {
         if (this.outcome) return [];
-        this.log = [];
+        this.log = this.turnNumber === 0 ? [...this.bellEvents] : [];
         try {
             withGameplayRng(this.stream, () => this.playTurn());
         } finally {
@@ -356,8 +452,16 @@ export class ColosseumSim {
     /** Travel speed first, then a seeded shuffle drawn fresh every turn. */
     private initiativeOrder(): Fighter[] {
         const living = this.fighters.filter(f => this.alive(f) && this.actsThisTurn(f));
-        const keyed = living.map(f => ({ f, speed: f.entity.stats.travelSpeed ?? 1, roll: this.stream() }));
-        keyed.sort((a, b) => b.speed - a.speed || a.roll - b.roll);
+        const keyed = living.map(f => ({
+            f,
+            speed: f.entity.stats.travelSpeed ?? 1,
+            first: this.sideKit[f.side].firstStrike ? 1 : 0,
+            roll: this.stream(),
+        }));
+        // Quick Claw: a side that strikes first goes ahead of every fighter
+        // of the same speed (the roll is drawn either way, so a kit never
+        // moves the battle's draws).
+        keyed.sort((a, b) => b.speed - a.speed || b.first - a.first || a.roll - b.roll);
         return keyed.map(k => k.f);
     }
 
@@ -389,6 +493,7 @@ export class ColosseumSim {
                 const release = this.chargedRelease(entity);
                 if (release) action = release;
                 action = this.applyEncore(entity, action);
+                action = this.applyChoiceLock(fighter, action);
             }
             if (movementOnly && action.type !== 'move') action = { type: 'wait' };
             out.push({ fighter, action });
@@ -437,15 +542,18 @@ export class ColosseumSim {
         if (action.direction) entity.direction = action.direction;
         const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
         let results: CombatResult[];
+        const before = this.anySash ? this.hpBefore() : null;
         if (!action.chargedRelease && this.mustStruggle(entity)) {
             results = this.struggle(entity);
         } else if (action.chargedRelease || this.pp.canUseMove(entity.id, moveName)) {
             if (!action.chargedRelease) this.pp.deductPP(entity.id, moveName);
             results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
+            if (fighter.choice && !fighter.locked && !action.chargedRelease) fighter.locked = moveName;
         } else {
             return;
         }
         this.strikeCount++;
+        const held = before ? this.holdSashes(results, before) : null;
         if (this.record) {
             const hits: ColosseumHit[] = [];
             for (const r of results) {
@@ -458,7 +566,20 @@ export class ColosseumSim {
                 if (r.healed) hit.healed = r.healed;
                 hits.push(hit);
             }
+            // A sash held: the hits on that body add up to what it lost
+            // (down to 1 HP), so the bars read true.
+            if (held) {
+                for (const [id, lost] of held) {
+                    let left = lost;
+                    for (const hit of hits) {
+                        if (hit.id !== id) continue;
+                        hit.dmg = Math.max(0, Math.min(hit.dmg, left));
+                        left -= hit.dmg;
+                    }
+                }
+            }
             this.log.push({ k: 'strike', id: entity.id, move: moveName, dir: entity.direction, hits });
+            if (held) for (const id of held.keys()) this.log.push({ k: 'kit', id, effect: 'sash' });
         }
         this.sweepFaints(entity.id);
     }
@@ -490,11 +611,58 @@ export class ColosseumSim {
         for (const fighter of this.fighters) {
             const entity = fighter.entity;
             if (entity.stats.hp > 0 || !this.grid.isIndexed(entity)) continue;
+            if (this.revive(fighter)) continue;
             entity.stats.hp = 0;
             this.grid.remove(entity);
             this.pp.removeEntity(entity.id);
             if (this.record) this.log.push({ k: 'faint', id: entity.id, ...(by && by !== entity.id ? { by } : {}) });
         }
+    }
+
+    /** HP of every standing sash holder, before a strike. */
+    private hpBefore(): Map<string, number> {
+        const out = new Map<string, number>();
+        for (const f of this.fighters) if (f.sash && this.alive(f)) out.set(f.entity.id, f.entity.stats.hp);
+        return out;
+    }
+
+    /**
+     * Focus Sash: a holder the strike would have knocked out keeps 1 HP, once.
+     * Returns what each saved body lost, for the log.
+     */
+    private holdSashes(results: readonly CombatResult[], before: ReadonlyMap<string, number>): Map<string, number> | null {
+        let held: Map<string, number> | null = null;
+        const struck = new Set(results.map(r => r.targetId).filter((id): id is string => !!id));
+        for (const id of struck) {
+            const was = before.get(id);
+            const fighter = this.byId.get(id);
+            if (was === undefined || !fighter || !fighter.sash || fighter.entity.stats.hp > 0) continue;
+            fighter.sash = false;
+            fighter.entity.stats.hp = 1;
+            (held ??= new Map()).set(id, was - 1);
+        }
+        return held;
+    }
+
+    /** Reviver Seed / Sacred Ash: a fainting body of a side with revives left gets back up, once. */
+    private revive(fighter: Fighter): boolean {
+        const kit = this.sideKit[fighter.side];
+        if (kit.revives <= 0 || fighter.revived) return false;
+        kit.revives--;
+        fighter.revived = true;
+        const entity = fighter.entity;
+        const hp = Math.max(1, Math.round((entity.stats.maxHp * kit.reviveHpPct) / 100));
+        entity.stats.hp = hp;
+        entity.statuses = [];
+        entity.stats.charging = undefined;
+        fighter.locked = undefined;
+        if (this.record) {
+            this.log.push({ k: 'kit', id: entity.id, effect: 'revive' });
+            // The bars count HP from hits and ticks: the body went to 0, and
+            // this puts it back.
+            this.log.push({ k: 'tick', id: entity.id, dmg: 0, healed: hp });
+        }
+        return true;
     }
 
     private checkEnd(): boolean {
@@ -538,6 +706,14 @@ export class ColosseumSim {
         if (!charging) return null;
         entity.stats.charging = undefined;
         return { type: 'attack', moveName: charging.moveName, direction: charging.direction, chargedRelease: true };
+    }
+
+    /** A Choice item: the move a fighter used first is the move it uses, while it has PP. */
+    private applyChoiceLock(fighter: Fighter, action: EntityAction): EntityAction {
+        const locked = fighter.locked;
+        if (!locked || action.type !== 'attack' || action.chargedRelease || action.moveName === locked) return action;
+        if (!this.canUseMove(fighter.entity.id, locked)) return action;
+        return { ...action, moveName: locked };
     }
 
     private applyEncore(entity: DungeonEntity, action: EntityAction): EntityAction {
@@ -634,6 +810,7 @@ export class ColosseumSim {
             getEntitiesById: id => this.byId.get(id)?.entity,
             getRoomIndex: pos => (this.inPit(pos) ? 0 : 0xff),
             getDungeonLevel: () => C.dungeonLevel,
+            getWeather: () => this.weather,
             getAllEnemies: () => this.living('blue'),
             getAllAllies: () => this.living('red'),
             getAllCombatants: () => this.living(),
@@ -643,8 +820,13 @@ export class ColosseumSim {
             // fighter backing off across the pit for the rest of the bout:
             // a flight, not a reposition, and the pit has no stairs to run
             // to (owner, 2026-10-26). The ability stays a dungeon rule.
-            applyStatusToEntity: (target, status: StatusType, source, data) =>
-                status === 'terrified' ? false : this.status.apply(target, status, NO_MESSAGE, source, data),
+            applyStatusToEntity: (target, status: StatusType, source, data) => {
+                if (status === 'terrified') return false;
+                // Lum Berry: the majors never take hold on that side.
+                const side = this.byId.get(target.id)?.side;
+                if (side && this.sideKit[side].immune && LUM_STATUSES.has(status)) return false;
+                return this.status.apply(target, status, NO_MESSAGE, source, data);
+            },
             notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
             spendExtraPp: (entity, moveName, amount) => {
                 for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;

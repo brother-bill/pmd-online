@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../dungeon/rng';
 import type { ColosseumOdds } from './colosseum-book';
 import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
@@ -83,12 +84,92 @@ export function bankRowsFor(bank: ColosseumBank, bout: number): ColosseumBankRow
     return bank.rows.filter(r => r.matchup.bout === bout);
 }
 
-/** Draw bout `bout` of a run's card: deterministic in (runSeed, bout). */
-export function drawBankRow(bank: ColosseumBank, bout: number, runSeed: number): ColosseumBankRow | null {
-    const rows = bankRowsFor(bank, bout);
-    if (rows.length === 0) return null;
-    return rows[(mixSeed(runSeed, bout) >>> 0) % rows.length]!;
+/** Every species a row fields, both sides (a mega is its base species). */
+export function rowSpecies(row: ColosseumBankRow): Set<string> {
+    return new Set([...row.matchup.red, ...row.matchup.blue].map(f => f.species));
 }
+
+/** `mixSeed` salt for the card's shuffles. */
+const CARD_SALT = 0xca2d;
+/** Shuffles tried per card; the one with the fewest repeated species wins. */
+const CARD_TRIES = 8;
+
+/**
+ * A run's whole card, one row per bout: deterministic in the run seed.
+ *
+ * Owner, 2026-10-27: "you cant use the same pokemon in another bout". So
+ * the card is drawn as a whole, and a species fights in one bout of a run
+ * at most. The most constrained bouts are drawn first (fewest rows, then
+ * the biggest bout), each taking the first row of a seeded shuffle that
+ * shares no species with the bouts already drawn. Where no row of a bout
+ * fits (the bank is finite, and a late bout fields 20 species), it takes
+ * the row that repeats the fewest; the card is drawn `CARD_TRIES` times and
+ * the one with the fewest repeats kept, so a repeat is rare and never a
+ * whole side.
+ */
+export function drawCard(bank: ColosseumBank, runSeed: number): (ColosseumBankRow | null)[] {
+    const bouts = BALANCE.colosseum.ladder.length;
+    const byBout = Array.from({ length: bouts }, (_, b) => bankRowsFor(bank, b));
+    const order = byBout
+        .map((rows, bout) => ({ bout, n: rows.length }))
+        .sort((a, b) => a.n - b.n || b.bout - a.bout)
+        .map(o => o.bout);
+    let best: { card: (ColosseumBankRow | null)[]; repeats: number } | null = null;
+    for (let attempt = 0; attempt < CARD_TRIES; attempt++) {
+        const rng = mulberry32(mixSeed(mixSeed(runSeed, CARD_SALT), attempt));
+        const used = new Set<string>();
+        const card: (ColosseumBankRow | null)[] = Array.from({ length: bouts }, () => null);
+        let repeats = 0;
+        for (const bout of order) {
+            const rows = [...byBout[bout]!];
+            // Fisher–Yates on the run's stream.
+            for (let i = rows.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [rows[i], rows[j]] = [rows[j]!, rows[i]!];
+            }
+            let pick: ColosseumBankRow | null = null;
+            let pickOverlap = Infinity;
+            for (const row of rows) {
+                let overlap = 0;
+                for (const sp of rowSpecies(row)) if (used.has(sp)) overlap++;
+                if (overlap < pickOverlap) {
+                    pick = row;
+                    pickOverlap = overlap;
+                    if (overlap === 0) break;
+                }
+            }
+            if (!pick) continue;
+            card[bout] = pick;
+            repeats += pickOverlap;
+            for (const sp of rowSpecies(pick)) used.add(sp);
+        }
+        if (!best || repeats < best.repeats) best = { card, repeats };
+        if (repeats === 0) break;
+    }
+    return best!.card;
+}
+
+/** Species fielded in more than one bout of a card (the harness's and the spec's measure). */
+export function cardRepeats(card: readonly (ColosseumBankRow | null)[]): number {
+    const seen = new Map<string, number>();
+    for (const row of card) if (row) for (const sp of rowSpecies(row)) seen.set(sp, (seen.get(sp) ?? 0) + 1);
+    return [...seen.values()].reduce((n, c) => n + (c - 1), 0);
+}
+
+/** Draw bout `bout` of a run's card (`drawCard`): deterministic in (runSeed, bout). */
+export function drawBankRow(bank: ColosseumBank, bout: number, runSeed: number): ColosseumBankRow | null {
+    let cards = cardCache.get(bank);
+    if (!cards) cardCache.set(bank, (cards = new Map()));
+    let card = cards.get(runSeed);
+    if (!card) {
+        // A handful of seeds at once (the run's, a preview's): keep the last few.
+        if (cards.size >= 8) cards.delete(cards.keys().next().value!);
+        cards.set(runSeed, (card = drawCard(bank, runSeed)));
+    }
+    return card[bout] ?? null;
+}
+
+const cardCache = new WeakMap<ColosseumBank, Map<number, (ColosseumBankRow | null)[]>>();
 
 /** A bank is usable only if the combat code it was measured on is this one. */
 export function bankMatchesSim(bank: ColosseumBank, simVersion: string): boolean {

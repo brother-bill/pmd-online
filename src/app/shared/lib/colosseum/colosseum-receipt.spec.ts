@@ -180,7 +180,10 @@ describe('Colosseum receipts: the stall', () => {
 
     it('sells from the purse and keeps the rest of the stall open', () => {
         const { receipt, day } = atStall();
-        expect(receipt.stall).toEqual(stallOffer(receipt.runSeed, receipt.run.bout));
+        // The stall is drawn beside the kit (empty: every Spoils was declined) and the Spoils
+        // offered after the bout just won, never repeating one of them.
+        const offered = spoilsOffer(receipt.runSeed, receipt.run.bout - 1);
+        expect(receipt.stall).toEqual(stallOffer(receipt.runSeed, receipt.run.bout, [], offered));
         const bought = ok(buyStallPiece(receipt, expectOf(receipt), 0, undefined, day));
         expect(bought.receipt.run.kit).toEqual([receipt.stall![0]]);
         expect(bought.receipt.run.purse).toBeLessThan(receipt.run.purse);

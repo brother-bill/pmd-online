@@ -15,7 +15,7 @@ import { mixSeed } from '../dungeon/rng';
 import { EnemyAI } from '../dungeon/turn-system/enemy-ai';
 import { getDefaultMoveset } from '../dungeon/turn-system/entity-stats-factory';
 import { filterImplementedMoves } from '../dungeon/turn-system/move-support';
-import { getPMDMove, pmdDefaultMoveset } from '../pokemon-data';
+import { getPMDMove, pmdDefaultMoveset, pmdGenerations } from '../pokemon-data';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { estimateOdds, favouriteShare, priceIsHonest, type ColosseumOdds } from './colosseum-book';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './colosseum-types';
@@ -92,14 +92,45 @@ function pickArchetype(bout: number, rng: () => number): ColosseumArchetype {
     return COLOSSEUM_ARCHETYPES[0]!;
 }
 
-/** Distinct species a side of `count` bodies fields (sheet requests, §2.3). */
+/** The most copies of one species a side of `count` fighters may field. */
+export function copiesCap(count: number): number {
+    return Math.max(C.speciesCopies.min, Math.ceil(count / C.speciesCopies.perBodies));
+}
+
+/**
+ * Distinct species a side of `count` bodies fields (sheet requests, §2.3):
+ * at least the bout's floor and enough that no species passes
+ * `copiesCap`, up to `maxSpeciesPerSide`.
+ */
 function speciesSlots(rng: () => number, count: number, bout: number): number {
-    const floor = C.minSpeciesPerSide[bout] ?? 1;
-    const ceiling = Math.max(floor, Math.min(C.maxSpeciesPerSide, Math.ceil(count / 4)));
+    const floor = Math.max(C.minSpeciesPerSide[bout] ?? 1, Math.ceil(count / copiesCap(count)));
+    const ceiling = Math.max(floor, Math.min(C.maxSpeciesPerSide, Math.ceil(count / 3)));
     return Math.max(1, Math.min(count, intIn(rng, floor, ceiling)));
 }
 
+/**
+ * Spare species drawn past a side's slots: a species whose learnset has no
+ * damaging pit move at the bout's level is skipped for the next one, so the
+ * side still meets its slots and its copy cap.
+ */
+const SPARE_SPECIES = 3;
+
 const army = (species: readonly string[]): SideRecipe => ({ stars: [], army: [...species] });
+
+const typeCache = new Map<string, readonly string[]>();
+function speciesTypes(species: string): readonly string[] {
+    let types = typeCache.get(species);
+    if (!types) {
+        types = pmdGenerations.get(9).species.get(species)?.types ?? [];
+        typeCache.set(species, types);
+    }
+    return types;
+}
+
+/** The species of `pool` carrying `type`. */
+function ofType(pool: readonly string[], type: string): string[] {
+    return pool.filter(s => speciesTypes(s).includes(type));
+}
 
 /** Every species a recipe fields. */
 export function recipeSpecies(r: SideRecipe): string[] {
@@ -121,30 +152,47 @@ export function proposeCandidate(bout: number, rng: () => number): ColosseumCand
     const hordeLevel = intIn(rng, row.levels[0], row.levels[1]);
     const eliteLevel = Math.min(100, hordeLevel + intIn(rng, archetype.levelGap[0], archetype.levelGap[1]));
     const eliteSlots = speciesSlots(rng, eliteCount, bout);
-    const hordeSlots = speciesSlots(rng, Math.max(1, bodies - eliteCount), bout);
+    // The horde is sized after it is drawn (its count is the knob), so it
+    // draws species for the largest horde the bout allows.
+    const hordeMax = Math.max(1, Math.min(C.maxPerSide, row.bodies[1] - eliteCount));
+    const hordeSlots = speciesSlots(rng, Math.max(hordeMax, bodies - eliteCount), bout);
+    // Spares, so a species with no usable move does not leave the side short.
+    const eliteDraw = eliteSlots + SPARE_SPECIES;
+    const hordeDraw = hordeSlots + SPARE_SPECIES;
     let elite: SideRecipe;
     let horde: SideRecipe;
     switch (archetype.id) {
         case 'swarm': {
-            elite = army(pickN(rng, COLOSSEUM_GIANTS, eliteSlots));
-            horde = army(pickN(rng, COLOSSEUM_SMALL, hordeSlots, new Set(elite.army)));
+            elite = army(pickN(rng, COLOSSEUM_GIANTS, eliteDraw));
+            horde = army(pickN(rng, COLOSSEUM_SMALL, hordeDraw, new Set(elite.army)));
             break;
         }
         case 'evolution': {
-            const lines = pickN(rng, COLOSSEUM_LINES, Math.max(eliteSlots, hordeSlots));
-            elite = army(lines.slice(0, eliteSlots).map(l => l[1]));
-            horde = army(lines.slice(0, hordeSlots).map(l => l[0]));
+            // Lines whose two stages appear nowhere else in the draw, so a
+            // middle stage is never on both sides.
+            const lines: (readonly [string, string])[] = [];
+            const seen = new Set<string>();
+            for (const line of pickN(rng, COLOSSEUM_LINES, COLOSSEUM_LINES.length)) {
+                if (lines.length >= Math.max(eliteDraw, hordeDraw)) break;
+                if (seen.has(line[0]) || seen.has(line[1])) continue;
+                seen.add(line[0]);
+                seen.add(line[1]);
+                lines.push(line);
+            }
+            elite = army(lines.slice(0, eliteDraw).map(l => l[1]));
+            horde = army(lines.slice(0, hordeDraw).map(l => l[0]));
             break;
         }
         case 'typeClash': {
-            const [elitePool, hordePool] = COLOSSEUM_TYPE_CLASHES[Math.floor(rng() * COLOSSEUM_TYPE_CLASHES.length)]!;
-            elite = army(pickN(rng, elitePool, eliteSlots));
-            horde = army(pickN(rng, hordePool, hordeSlots, new Set(elite.army)));
+            const [eliteType, hordeType] = COLOSSEUM_TYPE_CLASHES[Math.floor(rng() * COLOSSEUM_TYPE_CLASHES.length)]!;
+            elite = army(pickN(rng, ofType([...COLOSSEUM_MID, ...COLOSSEUM_GIANTS], eliteType), eliteDraw));
+            const hordePool = ofType([...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeType).filter(sp => !speciesTypes(sp).includes(eliteType));
+            horde = army(pickN(rng, hordePool, hordeDraw, new Set(elite.army)));
             break;
         }
         case 'legend': {
             elite = { stars: pickN(rng, COLOSSEUM_LEGENDS, eliteCount).map(species => ({ species })), army: [] };
-            horde = army(pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeSlots));
+            horde = army(pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeDraw));
             break;
         }
         case 'spectacle': {
@@ -154,17 +202,17 @@ export function proposeCandidate(bout: number, rng: () => number): ColosseumCand
             const megas = pickN(rng, COLOSSEUM_MEGAS, 2);
             const taken = new Set<string>([...legends, ...megas.map(m => m[0])]);
             const pool = [...COLOSSEUM_GIANTS, ...COLOSSEUM_MID];
-            const eliteArmy = pickN(rng, pool, Math.max(1, eliteSlots - 3), taken);
+            const eliteArmy = pickN(rng, pool, Math.max(1, eliteSlots - 3) + SPARE_SPECIES, taken);
             eliteArmy.forEach(sp => taken.add(sp));
-            const hordeArmy = pickN(rng, pool, Math.max(1, hordeSlots - 2), taken);
+            const hordeArmy = pickN(rng, pool, Math.max(1, hordeSlots - 2) + SPARE_SPECIES, taken);
             elite = { stars: [{ species: legends[0]! }, { species: legends[1]! }, { species: megas[0]![0], mega: megas[0]![1] }], army: eliteArmy };
             horde = { stars: [{ species: legends[2]! }, { species: megas[1]![0], mega: megas[1]![1] }], army: hordeArmy };
             break;
         }
         case 'warband':
         default: {
-            elite = army(pickN(rng, COLOSSEUM_MID, eliteSlots));
-            horde = army(pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeSlots, new Set(elite.army)));
+            elite = army(pickN(rng, COLOSSEUM_MID, eliteDraw));
+            horde = army(pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeDraw, new Set(elite.army)));
         }
     }
     return {
@@ -269,8 +317,18 @@ async function buildSide(
         const spec = await fighter(star.species, level, star.mega);
         if (spec) out.push(spec);
     }
+    // The army fills the rest: as few species as the copy cap allows, and
+    // never fewer than its share of the bout's floor (the drawn spares
+    // stand in for a species with no usable move).
+    const armyCount = count - out.length;
+    const cap = copiesCap(count);
+    const want = Math.max(Math.ceil(armyCount / cap), Math.min(recipe.army.length - SPARE_SPECIES, armyCount));
     const usableArmy: string[] = [];
-    for (const species of recipe.army) if (await fighterMovePool(species, level)) usableArmy.push(species);
+    for (const species of recipe.army) {
+        if (usableArmy.length >= want) break;
+        if (await fighterMovePool(species, level)) usableArmy.push(species);
+    }
+    if (armyCount > 0 && usableArmy.length * cap < armyCount) return null;
     if (usableArmy.length === 0 && out.length < count) return out.length > 0 && recipe.army.length === 0 ? out : null;
     for (let i = 0; out.length < count; i++) {
         const species = usableArmy[i % usableArmy.length]!;
@@ -290,6 +348,7 @@ export async function buildMatchup(c: ColosseumCandidate, hordeCount: number, id
     // A short type pool, or a species with no usable moves, can leave a side
     // under the bout's species floor: that candidate is dropped, not shipped.
     if (!meetsSpeciesFloor(elite, c.bout) || !meetsSpeciesFloor(horde, c.bout)) return null;
+    if (!withinCopiesCap(elite) || !withinCopiesCap(horde)) return null;
     const pit = C.ladder[c.bout]!.pit;
     return {
         id,
@@ -304,6 +363,13 @@ export async function buildMatchup(c: ColosseumCandidate, hordeCount: number, id
 /** Does a side field the bout's species floor (or every body a different species, when smaller)? */
 function meetsSpeciesFloor(side: readonly ColosseumFighterSpec[], bout: number): boolean {
     return new Set(side.map(f => f.species)).size >= Math.min(C.minSpeciesPerSide[bout] ?? 1, side.length);
+}
+
+/** Does no species on the side pass `copiesCap`? */
+export function withinCopiesCap(side: readonly ColosseumFighterSpec[]): boolean {
+    const counts = new Map<string, number>();
+    for (const f of side) counts.set(f.species, (counts.get(f.species) ?? 0) + 1);
+    return [...counts.values()].every(n => n <= copiesCap(side.length));
 }
 
 /** Do the two sides share a species? (Never, by construction; the bank spec holds it.) */

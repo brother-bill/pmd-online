@@ -1,16 +1,25 @@
 import { BALANCE } from '../../config/balance.config';
 import type { DungeonEntity } from '../dungeon/turn-system/entity-types';
 import { addCombatBonus } from '../dungeon/turn-system/entity-stats-factory';
-import type { KitAffix, KitAffixKind, KitPiece, KitRarity } from './colosseum-types';
+import type { KitAffix, KitAffixKind, KitEffect, KitEffectKind, KitPiece, KitRarity } from './colosseum-types';
 
 /**
- * The Backer's Kit (doc 64 §4): three slots of SMALL, RANDOMIZED pieces.
+ * The Backer's Kit (doc 64 §4): three slots of pieces that change the fight.
  *
- * The owner's mitigation for a real-Poké buy-in (2026-10-26) is that a strong
- * build is never huge: every piece is a few budget points spread over one to
- * three affixes, a side's total per stat is capped, and the book already
- * prices an average kit in (`allowanceKit`). Every number is
- * `BALANCE.colosseum`.
+ * Owner, 2026-10-27: "All of it are just number adjustments, slight less
+ * than 1% … we should at least err more on the side of fun here." So the
+ * kit is a catalogue of TEMPLATES (`KIT_TEMPLATES`) in four rarities:
+ *
+ * - common: a plain stat piece worth noticing (Muscle Band, +6–10% Attack);
+ * - uncommon: bigger stat pieces, and real held items (Choice Band, Focus
+ *   Sash, Lum Berry, Quick Claw) and move tutors;
+ * - rare: the game changers (a Reviver Seed, a reinforcement, an evolution,
+ *   a type change, the weather at the bell) and the biggest stat pieces;
+ * - legendary (Spoils only): Sacred Ash, the Rescue Team, the Soul Dew, the
+ *   Wishing Star.
+ *
+ * The economy stays sane through the stake cap, the daily cap, and the book
+ * pricing each piece's measured lift into the line (`colosseum-kit-price.ts`).
  *
  * Rolls take an explicit `rng`, never the gameplay stream: a Spoils draw is
  * the RUN's (seeded from the run), not a bout's.
@@ -18,28 +27,109 @@ import type { KitAffix, KitAffixKind, KitPiece, KitRarity } from './colosseum-ty
 
 const C = BALANCE.colosseum;
 
-/** Affix kinds a piece may roll, and how often (equal weights except type). */
-const ROLLABLE: readonly KitAffixKind[] = [
-    'atkPct',
-    'spAtkPct',
-    'defPct',
-    'spDefPct',
-    'hpPct',
-    'regenPct',
-    'swarmPct',
-    'titanPct',
-    'typePct',
-];
+type Roll = readonly [number, number];
+type RollTable = Readonly<Partial<Record<KitRarity, Roll>>>;
 
-/** The types a `typePct` affix may name: the 17 that species actually carry often. */
+/**
+ * One kind of piece. `affix` templates roll a number from `rolls`; effect
+ * templates are fixed by their rarity. `param` names what else is rolled
+ * (a type, a move).
+ */
+export interface KitTemplate {
+    id: string;
+    rarities: readonly KitRarity[];
+    /** A plain stat piece (weight 1) or a named effect (`effectTemplateWeight`). */
+    plain: boolean;
+    /** The affix kind a plain piece rolls, and its value table. */
+    affix?: { kind: KitAffixKind; rolls: RollTable; step: number };
+    param?: 'type' | 'move';
+    /** The piece's effects and fixed affixes at `rarity`. */
+    build?: (rarity: KitRarity, param?: string) => { affixes?: KitAffix[]; effects?: KitEffect[] };
+    /** Effects that do nothing twice: a second copy in the kit is offered no more. */
+    unique?: boolean;
+}
+
+const R = C.pieceRolls;
+
+/** The types a type piece may name: the 17 that species carry often. */
 export const KIT_TYPES: readonly string[] = [
     'Normal', 'Fire', 'Water', 'Grass', 'Electric', 'Ice', 'Fighting', 'Poison',
     'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon', 'Dark', 'Steel',
 ];
 
-const RARITIES: readonly KitRarity[] = ['common', 'uncommon', 'rare'];
+const plain = (id: string, kind: KitAffixKind, rolls: RollTable, step = 1): KitTemplate => ({
+    id,
+    rarities: ['common', 'uncommon', 'rare'],
+    plain: true,
+    affix: { kind, rolls, step },
+    ...(kind === 'typePct' ? { param: 'type' as const } : {}),
+});
 
-function weighted<T extends string>(rng: () => number, weights: Record<T, number>, keys: readonly T[]): T {
+const effect = (
+    id: string,
+    rarities: readonly KitRarity[],
+    build: NonNullable<KitTemplate['build']>,
+    extra: Partial<KitTemplate> = {},
+): KitTemplate => ({ id, rarities, plain: false, build, unique: true, ...extra });
+
+export const KIT_TEMPLATES: readonly KitTemplate[] = [
+    // ─── Plain pieces: every rarity but legendary ───
+    plain('muscleBand', 'atkPct', R.stat),
+    plain('wiseGlasses', 'spAtkPct', R.stat),
+    plain('defenseScarf', 'defPct', R.stat),
+    plain('zincBand', 'spDefPct', R.stat),
+    plain('oranCharm', 'hpPct', R.hp),
+    plain('leftovers', 'regenPct', R.regen, 0.1),
+    plain('typeBoost', 'typePct', R.type),
+    plain('rallyFlag', 'swarmPct', R.swarm, 0.1),
+    plain('giantsBelt', 'titanPct', R.titan),
+    // ─── Held items (uncommon) ───
+    effect('choiceBand', ['uncommon'], () => ({ effects: [{ kind: 'choice', stat: 'atk', pct: C.choicePct }] })),
+    effect('choiceSpecs', ['uncommon'], () => ({ effects: [{ kind: 'choice', stat: 'spAtk', pct: C.choicePct }] })),
+    effect('focusSash', ['uncommon'], () => ({ effects: [{ kind: 'sash' }] })),
+    effect('lumBerry', ['uncommon'], () => ({ effects: [{ kind: 'immune' }] })),
+    effect('quickClaw', ['uncommon'], () => ({ effects: [{ kind: 'firstStrike' }] })),
+    effect('tm', ['uncommon'], (_r, move) => ({ effects: [{ kind: 'tutor', move: move ?? C.tutorMoves[0]! }] }), {
+        param: 'move',
+    }),
+    // ─── Game changers (rare) ───
+    effect('reviverSeed', ['rare'], () => ({ effects: [{ kind: 'revive', share: C.reviveShare, hpPct: C.reviveHpPct }] })),
+    effect('callForBackup', ['rare'], () => ({ effects: [{ kind: 'reinforce', count: C.reinforceRare }] }), { unique: false }),
+    effect('linkCable', ['rare'], () => ({ effects: [{ kind: 'evolve' }] })),
+    effect('teraShard', ['rare'], () => ({ effects: [{ kind: 'tera' }] })),
+    effect('heatRock', ['rare'], () => ({ effects: [{ kind: 'weather', weather: 'sunny' }] })),
+    effect('dampRock', ['rare'], () => ({ effects: [{ kind: 'weather', weather: 'rain' }] })),
+    // ─── Legendary (Spoils only) ───
+    effect('sacredAsh', ['legendary'], () => ({ effects: [{ kind: 'revive', share: 1, hpPct: C.sacredAshHpPct }] })),
+    effect('rescueTeam', ['legendary'], () => ({ effects: [{ kind: 'reinforce', count: C.reinforceLegendary }] }), { unique: false }),
+    effect(
+        'soulDew',
+        ['legendary'],
+        () => ({
+            affixes: (['atkPct', 'spAtkPct', 'defPct', 'spDefPct'] as const).map(kind => ({ kind, value: C.soulDewPct })),
+        }),
+        { unique: false },
+    ),
+    effect('wishingStar', ['legendary'], () => ({ effects: [{ kind: 'sash' }, { kind: 'immune' }, { kind: 'firstStrike' }] })),
+];
+
+const BY_ID = new Map(KIT_TEMPLATES.map(t => [t.id, t]));
+
+export function kitTemplate(id: string | undefined): KitTemplate | undefined {
+    return id ? BY_ID.get(id) : undefined;
+}
+
+/** The item a type piece is named after, per type (PMD's type-boosting held items). */
+export const KIT_TYPE_ITEMS: Readonly<Record<string, string>> = {
+    Normal: 'silkScarf', Fire: 'charcoal', Water: 'mysticWater', Grass: 'miracleSeed', Electric: 'magnet',
+    Ice: 'neverMeltIce', Fighting: 'blackBelt', Poison: 'poisonBarb', Ground: 'softSand', Flying: 'sharpBeak',
+    Psychic: 'twistedSpoon', Bug: 'silverPowder', Rock: 'hardStone', Ghost: 'spellTag', Dragon: 'dragonFang',
+    Dark: 'blackGlasses', Steel: 'metalCoat',
+};
+
+const RARITIES: readonly KitRarity[] = ['common', 'uncommon', 'rare', 'legendary'];
+
+function weighted<T extends string>(rng: () => number, weights: Readonly<Record<T, number>>, keys: readonly T[]): T {
     const total = keys.reduce((sum, key) => sum + weights[key], 0);
     let roll = rng() * total;
     for (const key of keys) {
@@ -49,60 +139,158 @@ function weighted<T extends string>(rng: () => number, weights: Record<T, number
     return keys[keys.length - 1]!;
 }
 
-function intIn(rng: () => number, [lo, hi]: readonly [number, number]): number {
-    return lo + Math.floor(rng() * (hi - lo + 1));
-}
-
-/** Round to two decimals: a piece reads "+0.75% Atk", never a float tail. */
-function hundredth(n: number): number {
-    return Math.round(n * 100) / 100;
+/** A value in `[lo, hi]` on a `step` grid, uniform. */
+function rollIn(rng: () => number, [lo, hi]: Roll, step: number): number {
+    const steps = Math.round((hi - lo) / step);
+    return Math.round((lo + Math.floor(rng() * (steps + 1)) * step) * 100) / 100;
 }
 
 /**
- * Roll one piece. Its budget is split into whole points over 1–3 distinct
- * affixes, so a rare piece is a little of several things, never a lot of one.
+ * Build a piece from its template and roll. The receipt stores only
+ * `template`, `rarity`, the plain value and the param, and re-derives the
+ * rest here on read, so a saved piece can never claim an effect its
+ * template does not have.
  */
-export function rollKitPiece(rng: () => number, id: string, rarity?: KitRarity): KitPiece {
-    const tier = rarity ?? weighted(rng, C.pieceRarityWeights, RARITIES);
-    const budget = C.pieceBudget[tier];
-    const count = Math.min(budget, intIn(rng, C.pieceAffixes[tier]));
-    const kinds: KitAffixKind[] = [];
-    while (kinds.length < count) {
-        const kind = ROLLABLE[Math.floor(rng() * ROLLABLE.length)]!;
-        if (!kinds.includes(kind)) kinds.push(kind);
+export function makePiece(
+    id: string,
+    templateId: string,
+    rarity: KitRarity,
+    roll: { value?: number; param?: string } = {},
+): KitPiece | null {
+    const t = BY_ID.get(templateId);
+    if (!t || !t.rarities.includes(rarity)) return null;
+    const affixes: KitAffix[] = [];
+    let effects: KitEffect[] | undefined;
+    const params: Record<string, string | number> = {};
+    let name = `story.colosseum.piece.${t.id}.name`;
+    let icon = `kit-${t.id}`;
+    if (t.affix) {
+        const range = t.affix.rolls[rarity];
+        if (!range || roll.value === undefined || !Number.isFinite(roll.value)) return null;
+        const value = Math.round(Math.min(range[1], Math.max(range[0], roll.value)) * 100) / 100;
+        const affix: KitAffix = { kind: t.affix.kind, value };
+        params['value'] = value;
+        if (t.affix.kind === 'typePct') {
+            if (!roll.param || !KIT_TYPES.includes(roll.param)) return null;
+            affix.type = roll.param;
+            params['type'] = roll.param;
+            name = `story.colosseum.piece.typeBoost.items.${KIT_TYPE_ITEMS[roll.param]}`;
+            icon = `kit-type-${roll.param.toLowerCase()}`;
+        }
+        if (t.affix.kind === 'swarmPct') params['from'] = C.swarmFrom;
+        if (t.affix.kind === 'titanPct') params['ratio'] = Math.round(1 / C.titanShare);
+        affixes.push(affix);
     }
-    // Every affix gets one point; the rest land at random.
-    const points = kinds.map(() => 1);
-    for (let left = budget - count; left > 0; left--) points[Math.floor(rng() * count)]! += 1;
-    const affixes = kinds.map((kind, i): KitAffix => {
-        const affix: KitAffix = { kind, value: hundredth(points[i]! * C.affixPerPoint[kind]) };
-        if (kind === 'typePct') affix.type = KIT_TYPES[Math.floor(rng() * KIT_TYPES.length)]!;
-        return affix;
-    });
-    return { id, rarity: tier, affixes };
+    if (t.build) {
+        if (t.param === 'move' && (!roll.param || !(C.tutorMoves as readonly string[]).includes(roll.param))) return null;
+        const built = t.build(rarity, roll.param);
+        affixes.push(...(built.affixes ?? []));
+        effects = built.effects;
+        for (const e of effects ?? []) {
+            if (e.kind === 'choice') params['pct'] = e.pct;
+            if (e.kind === 'tutor') params['move'] = e.move;
+            if (e.kind === 'revive') {
+                params['hpPct'] = e.hpPct;
+                params['sharePct'] = Math.round(e.share * 100);
+            }
+            if (e.kind === 'reinforce') params['count'] = e.count;
+        }
+        if (t.id === 'soulDew') params['pct'] = C.soulDewPct;
+    }
+    const piece: KitPiece = {
+        id,
+        rarity,
+        template: t.id,
+        affixes,
+        name,
+        text: `story.colosseum.piece.${t.id}.text`,
+        params,
+        icon,
+    };
+    if (effects?.length) piece.effects = effects;
+    return piece;
 }
 
 /**
- * The kit the book assumes a backer brings to bout `bout` (doc 64 §1.3): an
- * average piece's budget, spread evenly over the five plain stats, once per
- * piece an average player holds by then.
+ * What makes two pieces "the same piece" in one offer: the template and
+ * what it names (a type, a move). Two Muscle Bands of different sizes are
+ * the same piece for this purpose.
  */
-export function allowanceKit(bout: number): KitPiece[] {
-    const pieces = C.allowancePieces[Math.min(bout, C.allowancePieces.length - 1)] ?? 0;
-    const each = C.allowancePieceBudget / 5;
-    return Array.from({ length: pieces }, (_, i) => ({
-        id: `allowance-${i}`,
-        rarity: 'common' as const,
-        affixes: (['atkPct', 'spAtkPct', 'defPct', 'spDefPct', 'hpPct'] as const).map(kind => ({
-            kind,
-            value: hundredth(each * C.affixPerPoint[kind]),
-        })),
-    }));
+export function pieceSignature(p: Pick<KitPiece, 'template' | 'affixes' | 'effects'>): string {
+    const type = p.affixes.find(a => a.type)?.type ?? '';
+    const move = p.effects?.find(e => e.kind === 'tutor');
+    return `${p.template ?? p.affixes.map(a => a.kind).join('+')}|${type}|${move && move.kind === 'tutor' ? move.move : ''}`;
 }
 
-/** A piece's budget points, for pricing and for the harness's ratings. */
-export function pieceBudget(piece: KitPiece): number {
-    return C.pieceBudget[piece.rarity];
+/** Signatures a kit already holds that a second copy would add nothing to. */
+export function uniqueSignatures(kit: readonly KitPiece[]): Set<string> {
+    const out = new Set<string>();
+    for (const p of kit) if (kitTemplate(p.template)?.unique) out.add(pieceSignature(p));
+    return out;
+}
+
+export interface RollOptions {
+    rarity?: KitRarity;
+    /** Rarity weights (the Spoils' by default; the stall has its own). */
+    weights?: Readonly<Record<KitRarity, number>>;
+    /** Signatures the piece must not have (the rest of its offer, the kit's unique pieces). */
+    exclude?: ReadonlySet<string>;
+}
+
+/** Rejection draws before a piece may repeat an excluded one (never, in practice). */
+const DISTINCT_TRIES = 40;
+
+/**
+ * Roll one piece: a rarity, a template of that rarity (plain pieces weigh 1,
+ * effects `effectTemplateWeight`), then its number or its param. A piece
+ * whose signature is in `exclude` is redrawn, so an offer never shows the
+ * same piece twice (owner, 2026-10-27: "Max HP +0.9% when outnumbered"
+ * twice in one Spoils).
+ */
+export function rollKitPiece(rng: () => number, id: string, opts: RollOptions | KitRarity = {}): KitPiece {
+    const o: RollOptions = typeof opts === 'string' ? { rarity: opts } : opts;
+    let last: KitPiece | null = null;
+    for (let tries = 0; tries < DISTINCT_TRIES; tries++) {
+        const rarity = o.rarity ?? weighted(rng, o.weights ?? C.pieceRarityWeights, RARITIES);
+        const pool = KIT_TEMPLATES.filter(t => t.rarities.includes(rarity));
+        const weights = Object.fromEntries(pool.map(t => [t.id, t.plain ? 1 : C.effectTemplateWeight])) as Record<string, number>;
+        const t = BY_ID.get(weighted(rng, weights, pool.map(p => p.id)))!;
+        const roll: { value?: number; param?: string } = {};
+        if (t.affix) roll.value = rollIn(rng, t.affix.rolls[rarity]!, t.affix.step);
+        if (t.param === 'type') roll.param = KIT_TYPES[Math.floor(rng() * KIT_TYPES.length)]!;
+        if (t.param === 'move') roll.param = C.tutorMoves[Math.floor(rng() * C.tutorMoves.length)]!;
+        last = makePiece(id, t.id, rarity, roll)!;
+        if (!o.exclude?.has(pieceSignature(last))) return last;
+    }
+    return last!;
+}
+
+/**
+ * Roll `n` pieces, all distinct from each other and from `exclude`.
+ */
+export function rollOffer(
+    rng: () => number,
+    n: number,
+    idOf: (i: number) => string,
+    opts: Omit<RollOptions, 'rarity'> = {},
+): KitPiece[] {
+    const taken = new Set(opts.exclude ?? []);
+    const out: KitPiece[] = [];
+    for (let i = 0; i < n; i++) {
+        const piece = rollKitPiece(rng, idOf(i), { ...opts, exclude: taken });
+        taken.add(pieceSignature(piece));
+        out.push(piece);
+    }
+    return out;
+}
+
+/** Every effect a side's kit carries, in piece order. */
+export function kitEffects(pieces: readonly KitPiece[] | undefined): KitEffect[] {
+    return (pieces ?? []).flatMap(p => p.effects ?? []);
+}
+
+export function hasEffect(pieces: readonly KitPiece[] | undefined, kind: KitEffectKind): boolean {
+    return kitEffects(pieces).some(e => e.kind === kind);
 }
 
 /** What a side's kit adds up to, after the caps — the thing the fighters get. */
@@ -120,7 +308,8 @@ export interface KitTotals {
 /**
  * Fold a side's pieces into capped totals. Swarm and titan are conditional
  * and resolve here against the opening head counts, into plain atk/spAtk and
- * hp percentages, so the fighters only ever see stats.
+ * hp percentages, and a Choice item's boost joins its stat, so the fighters
+ * only ever see stats.
  */
 export function kitTotals(
     pieces: readonly KitPiece[] | undefined,
@@ -149,14 +338,17 @@ export function kitTotals(
                     totals[affix.kind] += affix.value;
             }
         }
+        for (const e of piece.effects ?? []) {
+            if (e.kind === 'choice') totals[e.stat === 'atk' ? 'atkPct' : 'spAtkPct'] += e.pct;
+        }
     }
-    const cap = (n: number) => Math.min(C.kitStatCapPct, n);
+    const cap = (n: number) => Math.min(C.kitStatCapPct, Math.round(n * 100) / 100);
     totals.atkPct = cap(totals.atkPct);
     totals.spAtkPct = cap(totals.spAtkPct);
     totals.defPct = cap(totals.defPct);
     totals.spDefPct = cap(totals.spDefPct);
     totals.hpPct = cap(totals.hpPct);
-    totals.regenPct = Math.min(C.kitRegenCapPct, totals.regenPct);
+    totals.regenPct = Math.min(C.kitRegenCapPct, Math.round(totals.regenPct * 100) / 100);
     for (const type of Object.keys(totals.typePct)) totals.typePct[type] = cap(totals.typePct[type]!);
     return totals;
 }
@@ -175,13 +367,11 @@ function wholeOf(x: number, rng?: () => number): number {
  * Put a side's totals onto one fighter: percentages become the flat
  * `combatBonuses` the damage calc reads (it rebuilds stats from species and
  * level, so a raw stat edit would be invisible), and max HP grows in place.
- * A type affix stacks with the plain one, under the same per-stat cap.
+ * A type piece stacks with the plain one, under the same per-stat cap.
  *
- * Stats are whole numbers, and a kit is a fraction of a percent: +0.36% of
- * an Attack of 60 is 0.2, which rounds to nothing, so a plain round made
- * every small kit worth exactly zero. With `rng` (the sim's kit stream) each
- * bonus rounds up with the odds of its fraction instead, so across a side
- * the kit is worth what it says.
+ * Stats are whole numbers, so with `rng` (the sim's kit stream) each bonus
+ * rounds up with the odds of its fraction: across a side the kit is worth
+ * what it says.
  */
 export function applyKitToFighter(fighter: DungeonEntity, totals: KitTotals, rng?: () => number): void {
     const stats = fighter.stats;
@@ -200,4 +390,12 @@ export function applyKitToFighter(fighter: DungeonEntity, totals: KitTotals, rng
         stats.maxHp += extraHp;
         stats.hp += extraHp;
     }
+}
+
+/** The kit effects the sim logs a `kit` event for (`ColosseumEvent`), for the HUD's label. */
+export const KIT_EVENT_EFFECTS = ['sash', 'revive', 'reinforce'] as const satisfies readonly KitEffectKind[];
+
+/** The HUD line for a `kit` event: `{{who}}` is the fighter's name. */
+export function kitEventKey(effect: (typeof KIT_EVENT_EFFECTS)[number]): string {
+    return `story.colosseum.kitEvent.${effect}`;
 }

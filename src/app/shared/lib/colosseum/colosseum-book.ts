@@ -57,32 +57,48 @@ export function favouriteShare(odds: Pick<ColosseumOdds, 'red' | 'blue'>): numbe
 
 /**
  * The win probability the book prices a BACKED side at: its sim share plus
- * the allowance kit's measured lift for that bout (doc 64 §4.4), because a
- * backer brings a kit and the book must not pay for the average one.
+ * the priced lift of the kit it carries (`kitPriceLift`, doc 64 §4.4),
+ * because the kit goes on the side you back and the book must not pay for
+ * the kit as if it were not there.
  */
-export function bookProbability(odds: ColosseumOdds, side: ColosseumSide, bout: number): number {
-    const lift = C.allowancePp[Math.min(bout, C.allowancePp.length - 1)] ?? 0;
-    return Math.min(0.99, odds[side] + lift);
+export function bookProbability(odds: Pick<ColosseumOdds, 'red' | 'blue'>, side: ColosseumSide, kitLift = 0): number {
+    return Math.min(0.99, odds[side] + kitLift);
 }
 
 /**
- * The payout multiple (stake included) for backing `side`. A draw is a push
- * (stake returned), so the price is set on the decided bouts:
+ * The payout multiple (stake included) for backing `side`, with a kit of
+ * priced lift `kitLift` on it. A draw is a push (stake returned), so the
+ * price is set on the decided bouts:
  * EV = p·m + draw = 1 − edge·(1 − draw) when m = (1 − edge)(1 − draw)/p.
- * Rounded down to `multipleStep`, then clamped; the Finale's clamp is the
- * "double or nothing, less the house" band and the bank only ships Finale
- * rows whose price sits inside it unclamped (§1.3).
+ * Rounded down to the step, then clamped; the Finale's clamp is the
+ * "double or nothing, less the house" band, and the bank only ships Finale
+ * rows whose price sits inside it unclamped (§1.3). With a kit the Finale
+ * may go below that band (`finaleKitMultipleMin`), rather than pay ×1.7 on
+ * a kitted near-certainty.
  */
-export function payoutMultiple(odds: ColosseumOdds, side: ColosseumSide, bout: number, edge: number = C.edgeOpen): number {
-    return multipleAt(bookProbability(odds, side, bout), odds.draw, bout, edge);
+export function payoutMultiple(
+    odds: ColosseumOdds,
+    side: ColosseumSide,
+    bout: number,
+    edge: number = C.edgeOpen,
+    kitLift = 0,
+): number {
+    return multipleAt(bookProbability(odds, side, kitLift), odds.draw, bout, edge, kitLift > 0);
 }
 
-/** The stepped, clamped multiple at book probability `p`. */
-function multipleAt(p: number, draw: number, bout: number, edge: number): number {
+/**
+ * The stepped, clamped multiple at book probability `p`. Below
+ * `multipleFineBelow` it steps by `multipleFineStep` (a 0.05 step on ×1.05
+ * would be a tenth of the whole payout). `priced`: the price is the book's
+ * own estimate of a kit or a formation, so the Finale's floor drops to
+ * `finaleKitMultipleMin`.
+ */
+export function multipleAt(p: number, draw: number, bout: number, edge: number, priced = false): number {
     const fair = ((1 - edge) * (1 - draw)) / Math.max(p, 1e-6);
-    const stepped = Math.floor(fair / C.multipleStep + 1e-9) * C.multipleStep;
+    const step = fair < C.multipleFineBelow ? C.multipleFineStep : C.multipleStep;
+    const stepped = Math.floor(fair / step + 1e-9) * step;
     const isFinale = bout >= C.ladder.length - 1;
-    const lo = isFinale ? C.finaleMultipleMin : C.multipleMin;
+    const lo = isFinale ? (priced ? C.finaleKitMultipleMin : C.finaleMultipleMin) : C.multipleMin;
     const hi = isFinale ? C.finaleMultipleMax : C.multipleMax;
     return Math.round(Math.min(hi, Math.max(lo, stepped)) * 100) / 100;
 }
@@ -102,7 +118,7 @@ export function stakeEv(pWin: number, pDraw: number, multiple: number): number {
  */
 export function priceIsHonest(odds: ColosseumOdds, bout: number, edge: number = C.edgeOpen): boolean {
     return (['red', 'blue'] as const).every(side => {
-        const p = bookProbability(odds, side, bout);
+        const p = bookProbability(odds, side);
         return stakeEv(p, odds.draw, payoutMultiple(odds, side, bout, edge)) <= 1 - edge / 2;
     });
 }
@@ -115,17 +131,34 @@ export function formationSeed(matchup: ColosseumMatchup, side: ColosseumSide, ti
 }
 
 /**
- * The price of backing `side` on its placed formation: `null` when the book
- * will not take it (the clamp would pay more than the edge allows, which is
- * what a formation that makes `side` a near-certainty does). The kit is in
- * the sims, so no kit allowance is added; the noise margin is.
+ * The upper estimate of a placed formation's win share: the measured share
+ * plus `formationNoiseK` standard errors (the variance floored at one
+ * trial's, so a side that won every trial still carries a margin). This
+ * is what keeps a player who re-places and re-prices from finding a price
+ * the noise flattered.
+ */
+export function formationUpperShare(odds: ColosseumOdds, side: ColosseumSide): number {
+    const share = odds[side];
+    const n = Math.max(1, odds.sims);
+    const se = Math.sqrt(Math.max(share * (1 - share), 1 / n) / n);
+    return Math.min(1, share + C.formationNoiseK * se);
+}
+
+/**
+ * The price of backing `side` on its placed formation (owner, 2026-10-27:
+ * price it, don't refuse it). Any legal formation gets a multiple, down to
+ * ×1.01 when it is nearly certain. The kit is in the sims, so no kit lift
+ * is added; the noise margin is.
+ *
+ * `null` only for a LOCK: a formation whose upper share is so high that
+ * even the lowest multiple would return more than `formationMaxEv` per Poké
+ * staked (with 400 trials, one that wins about 97.5% of them or more). That
+ * is the one thing a player could farm: a bet that cannot lose.
  */
 export function formationMultiple(odds: ColosseumOdds, side: ColosseumSide, bout: number, edge: number = C.edgeOpen): number | null {
-    const share = odds[side];
-    const se = Math.sqrt((Math.max(share, 1e-3) * (1 - share)) / Math.max(1, odds.sims));
-    const p = Math.min(0.99, share + C.formationNoiseK * se);
-    const multiple = multipleAt(p, odds.draw, bout, edge);
-    return stakeEv(p, odds.draw, multiple) <= 1 - edge / 2 ? multiple : null;
+    const upper = formationUpperShare(odds, side);
+    const multiple = multipleAt(Math.min(0.99, upper), odds.draw, bout, edge, true);
+    return stakeEv(upper, odds.draw, multiple) <= C.formationMaxEv ? multiple : null;
 }
 
 /**

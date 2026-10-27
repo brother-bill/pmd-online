@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../../config/balance.config';
-import { bankFileName, bankMatchesSim, bankRowsFor, drawBankRow, parseColosseumBank } from './colosseum-bank';
+import { bankFileName, bankMatchesSim, bankRowsFor, cardRepeats, drawBankRow, drawCard, parseColosseumBank } from './colosseum-bank';
 import { favouriteShare, priceIsHonest } from './colosseum-book';
 import { colosseumSimVersion } from './colosseum-fingerprint';
+import { copiesCap } from './colosseum-generator';
 
 const C = BALANCE.colosseum;
 
@@ -13,14 +14,17 @@ const C = BALANCE.colosseum;
  * with `pnpm sim:colosseum bank` and pin the new value here.
  */
 const SIM_VERSION = 'f6e97cb2';
+/** Share of runs whose card repeats no species, and the most any card repeats (the shipped bank, measured). */
+const CARD_CLEAN_SHARE = 0.9;
+const CARD_WORST_REPEATS = 4;
 
-const row = (bout: number, id: string) => ({
+const row = (bout: number, id: string, red = 'Rattata', blue = 'Onix') => ({
     matchup: {
         id,
         bout,
         archetype: 'swarm',
-        red: [{ species: 'Rattata', level: 10, moves: ['Tackle'] }],
-        blue: [{ species: 'Onix', level: 14, moves: ['Tackle', 'Rock Throw'] }],
+        red: [{ species: red, level: 10, moves: ['Tackle'] }],
+        blue: [{ species: blue, level: 14, moves: ['Tackle', 'Rock Throw'] }],
         pit: { w: 16, h: 10 },
     },
     odds: { red: 0.4, blue: 0.58, draw: 0.02, sims: 400, medianTurns: 14 },
@@ -60,6 +64,24 @@ describe('drawing the card', () => {
         expect(drawBankRow(bank, 5, 42)).toBeNull();
         const ids = new Set(Array.from({ length: 50 }, (_, s) => drawBankRow(bank, 0, s)!.matchup.id));
         expect(ids.size).toBe(3);
+    });
+
+    it('fields a species in one bout of a run at most, whenever the bank allows it', () => {
+        // Bout 0 offers two rows; one of them clashes with bout 1's only row, so every card takes the other.
+        const small = parseColosseumBank({
+            simVersion: 'v',
+            rows: [row(0, 'clash', 'Pidgey', 'Zubat'), row(0, 'free', 'Geodude', 'Abra'), row(1, 'only', 'Pidgey', 'Ekans')],
+        })!;
+        for (let seed = 0; seed < 40; seed++) {
+            const card = drawCard(small, seed);
+            expect(card[0]?.matchup.id).toBe('free');
+            expect(card[1]?.matchup.id).toBe('only');
+            expect(cardRepeats(card)).toBe(0);
+            expect(drawBankRow(small, 0, seed)).toBe(card[0]);
+        }
+        // With no way round it, the card still deals a row, and counts the repeat.
+        const tight = parseColosseumBank({ simVersion: 'v', rows: [row(0, 'a', 'Pidgey', 'Zubat'), row(1, 'b', 'Pidgey', 'Ekans')] })!;
+        expect(cardRepeats(drawCard(tight, 1))).toBe(1);
     });
 
     it('trusts a bank only on the code it was measured on', () => {
@@ -111,10 +133,31 @@ describe('the shipped bank and the sim fingerprint', () => {
             // A side of fewer bodies than the floor fields what it has (a 1v2).
             expect(reds.size).toBeGreaterThanOrEqual(Math.min(min, red.length));
             expect(blues.size).toBeGreaterThanOrEqual(Math.min(min, blue.length));
+            // Copies of one species scale with the side (owner, 2026-10-27): two up to 16 bodies, then one per 8.
+            for (const side of [red, blue]) {
+                const counts = new Map<string, number>();
+                for (const f of side) counts.set(f.species, (counts.get(f.species) ?? 0) + 1);
+                expect(Math.max(...counts.values()), `${r.matchup.id}`).toBeLessThanOrEqual(copiesCap(side.length));
+            }
             if (bout === C.ladder.length - 1) {
                 expect(archetype).toBe('spectacle');
                 expect([...red, ...blue].some(f => f.mega)).toBe(true);
             }
         }
+    });
+
+    it('deals runs with almost no species seen twice: a whole card, 2000 runs', () => {
+        const file = join(process.cwd(), 'public/colosseum', bankFileName(version));
+        const bank = parseColosseumBank(JSON.parse(readFileSync(file, 'utf8')))!;
+        let clean = 0;
+        let worst = 0;
+        for (let seed = 0; seed < 2000; seed++) {
+            const repeats = cardRepeats(drawCard(bank, seed));
+            if (repeats === 0) clean++;
+            worst = Math.max(worst, repeats);
+        }
+        // Measured on the shipped bank (doc 64 §2.6): the floor here is the measure less a margin.
+        expect(clean / 2000).toBeGreaterThanOrEqual(CARD_CLEAN_SHARE);
+        expect(worst).toBeLessThanOrEqual(CARD_WORST_REPEATS);
     });
 });

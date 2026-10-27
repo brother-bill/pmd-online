@@ -13,6 +13,7 @@ import {
 } from '../../../shared/lib/colosseum/colosseum-bank';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { estimateFormationOdds, formationMultiple, payoutMultiple } from '../../../shared/lib/colosseum/colosseum-book';
+import { kitPriceLift } from '../../../shared/lib/colosseum/colosseum-kit-price';
 import { colosseumSimVersion } from '../../../shared/lib/colosseum/colosseum-fingerprint';
 import { FINALE_BOUT } from '../../../shared/lib/colosseum/colosseum-run';
 import {
@@ -122,7 +123,9 @@ export function planBout(
     const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined);
     const turns: ColosseumEvent[][] = [];
     while (!live.sim.result) turns.push(live.step());
-    return { matchup, seed, kits, opening: live.opening, sides: live.sides, turns, result: live.sim.result!, backed };
+    // The kitted matchup: an evolution, a tutor or a reinforcement changes
+    // who fights, and the presenter draws who fights.
+    return { matchup: live.sim.matchup, seed, kits, opening: live.opening, sides: live.sides, turns, result: live.sim.result!, backed };
 }
 
 /**
@@ -252,7 +255,12 @@ export class ColosseumRunService {
         const row = this.currentRow(r);
         if (!row) return null;
         const bout = row.matchup.bout;
-        return { row, red: payoutMultiple(row.odds, 'red', bout), blue: payoutMultiple(row.odds, 'blue', bout) };
+        // The kit goes on the side you back, so each side's line prices the
+        // run's kit on THAT side (doc 64 §4.4).
+        const kit = r?.run.kit;
+        const line = (side: ColosseumSide) =>
+            payoutMultiple(row.odds, side, bout, BALANCE.colosseum.edgeOpen, kitPriceLift(kit, row.matchup, side));
+        return { row, red: line('red'), blue: line('blue') };
     }
 
     /** Any bout's row by seed (previews and the Finale showcase; no Poké). */

@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import {
     bookProbability,
     estimateFormationOdds,
+    formationUpperShare,
     formationMultiple,
     formationSeed,
     payoutMultiple,
@@ -25,15 +26,20 @@ describe('the book', () => {
                     const o = odds(p, 0.02);
                     const m = payoutMultiple(o, side, bout);
                     if (m <= C.multipleMin) continue; // clamped at the floor: see priceIsHonest
-                    expect(stakeEv(bookProbability(o, side, bout), o.draw, m)).toBeLessThanOrEqual(1 - C.edgeOpen * (1 - o.draw) + 1e-9);
+                    expect(stakeEv(bookProbability(o, side), o.draw, m)).toBeLessThanOrEqual(1 - C.edgeOpen * (1 - o.draw) + 1e-9);
                 }
             }
         }
     });
 
-    it('steps multiples and clamps them', () => {
+    it('steps multiples (finely near ×1) and clamps them', () => {
         const m = payoutMultiple(odds(0.5), 'red', 0);
         expect(Math.round(m / C.multipleStep) * C.multipleStep).toBeCloseTo(m, 9);
+        // Near even money a 0.05 step would be a tenth of the payout: it steps by 0.01.
+        const near = payoutMultiple(odds(0.85), 'red', 0);
+        expect(near).toBeLessThan(C.multipleFineBelow);
+        expect(Math.round(near / C.multipleFineStep) * C.multipleFineStep).toBeCloseTo(near, 9);
+        expect(near).toBe(1.1);
         expect(payoutMultiple(odds(0.995), 'red', 0)).toBe(C.multipleMin);
         expect(payoutMultiple(odds(0.01), 'red', 0)).toBe(C.multipleMax);
     });
@@ -53,9 +59,18 @@ describe('the book', () => {
         expect(priceIsHonest(odds(0.99), 0)).toBe(false);
     });
 
-    it('adds the allowance lift to the backed side', () => {
-        const bout = 4;
-        expect(bookProbability(odds(0.5), 'red', bout)).toBeCloseTo(0.5 + C.allowancePp[bout]!, 9);
+    it('adds the priced kit lift to the backed side, and pays less for it', () => {
+        expect(bookProbability(odds(0.5), 'red', 0.1)).toBeCloseTo(0.6, 9);
+        expect(payoutMultiple(odds(0.5), 'red', 3, C.edgeOpen, 0.1)).toBeLessThan(payoutMultiple(odds(0.5), 'red', 3));
+    });
+
+    it('prices a kitted Finale favourite below the double-or-nothing band, down to its own floor', () => {
+        expect(payoutMultiple(odds(0.52), 'red', FINALE)).toBeGreaterThanOrEqual(C.finaleMultipleMin);
+        const kitted = payoutMultiple(odds(0.52), 'red', FINALE, C.edgeOpen, 0.3);
+        expect(kitted).toBeLessThan(C.finaleMultipleMin);
+        expect(kitted).toBeGreaterThanOrEqual(C.finaleKitMultipleMin);
+        // The floor is the one place a strong kit keeps an edge at the Finale (doc 64 §4.4, §9.2).
+        expect(kitted).toBe(C.finaleKitMultipleMin);
     });
 
     it('uses the closing edge when asked (the Gallery line)', () => {
@@ -71,7 +86,7 @@ describe('the book on a placed formation (doc 64 §1.6)', () => {
         // At the book's own (margined) probability the stake returns at most 1 − edge.
         expect(stakeEv(0.5 + C.formationNoiseK * se, o.draw, m)).toBeLessThanOrEqual(1 - C.edgeOpen + 1e-9);
         // The margin pays less than the bank's line would at the same share without it.
-        expect(m).toBeLessThan(payoutMultiple({ ...o, red: 0.5 - C.allowancePp[3]! }, 'red', 3) + 1e-9);
+        expect(m).toBeLessThan(payoutMultiple(o, 'red', 3) + 1e-9);
         for (let bout = 0; bout < C.ladder.length; bout++) {
             for (let p = 0.05; p <= 0.95; p += 0.05) {
                 const q = formationMultiple(odds(p), 'red', bout);
@@ -80,9 +95,27 @@ describe('the book on a placed formation (doc 64 §1.6)', () => {
         }
     });
 
-    it('refuses a placement that makes the side a near-certainty', () => {
+    it('prices any formation short of a lock, down to ×1.01 (owner, 2026-10-27)', () => {
+        // The old rule refused these; now they are priced, and never above even money.
+        for (const p of [0.9, 0.93, 0.95, 0.97]) {
+            const m = formationMultiple(odds(p), 'red', 0);
+            expect(m).not.toBeNull();
+            expect(m!).toBeGreaterThanOrEqual(C.multipleMin);
+            expect(stakeEv(formationUpperShare(odds(p), 'red'), 0, m!)).toBeLessThanOrEqual(C.formationMaxEv + 1e-9);
+        }
+        expect(formationMultiple(odds(0.97), 'red', 0)).toBe(C.multipleMin);
+        // A 75% Finale side is priced too, under the band, not refused.
+        const finale = formationMultiple(odds(0.75), 'red', FINALE)!;
+        expect(finale).toBeGreaterThanOrEqual(C.finaleKitMultipleMin);
+        expect(stakeEv(formationUpperShare(odds(0.75), 'red'), 0, finale)).toBeLessThanOrEqual(1);
+    });
+
+    it('refuses only a lock: a side so sure that even ×1.01 would pay more than it risks', () => {
+        expect(formationMultiple(odds(1), 'red', 0)).toBeNull();
         expect(formationMultiple(odds(0.99), 'red', 0)).toBeNull();
-        expect(formationMultiple(odds(0.75), 'red', FINALE)).toBeNull();
+        expect(formationMultiple(odds(0.985), 'red', 4)).toBeNull();
+        // A side that never loses still carries a margin: it is a lock however many trials.
+        expect(formationUpperShare({ ...odds(1), sims: 10_000 }, 'red')).toBe(1);
     });
 
     it('simulates the placement on its own seed: the same placement, the same odds', async () => {

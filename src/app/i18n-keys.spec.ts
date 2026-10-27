@@ -32,6 +32,7 @@ import type { PlacementChoice } from './shared/components/overlays/colosseum-pla
 import type { ColosseumRefusal } from './shared/lib/colosseum/colosseum-receipt';
 import type { BoutOutcome } from './shared/lib/colosseum/colosseum-run';
 import type { ColosseumSide, KitRarity } from './shared/lib/colosseum/colosseum-types';
+import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './shared/lib/colosseum/colosseum-kit';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
@@ -337,7 +338,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.hop.reachShort.*': one(members<HopReach>()(['hit', 'step', 'blocked'])),
     'story.colosseum.side.*': one(members<ColosseumSide>()(['red', 'blue'])),
     'story.colosseum.place.*': one(members<PlacementChoice>()(['start', 'move', 'reset', 'back', 'accept', 'keep', 'stop'])),
-    'story.colosseum.rarity.*': one(members<KitRarity>()(['common', 'uncommon', 'rare'])),
+    'story.colosseum.rarity.*': one(members<KitRarity>()(['common', 'uncommon', 'rare', 'legendary'])),
+    'story.colosseum.piece.*.name': one(KIT_TEMPLATES.filter(t => t.id !== 'typeBoost').map(t => t.id)),
+    'story.colosseum.piece.*.text': one(KIT_TEMPLATES.map(t => t.id)),
+    'story.colosseum.piece.typeBoost.items.*': one(Object.values(KIT_TYPE_ITEMS)),
+    'story.colosseum.kitEvent.*': one(KIT_EVENT_EFFECTS),
     'story.colosseum.result.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
     'story.colosseum.refusal.*': one(
         members<ColosseumRefusal | 'corrupt'>()([
