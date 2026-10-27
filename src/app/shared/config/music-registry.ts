@@ -23,7 +23,7 @@ export function musicTrackPath(track: string): string {
     return file.startsWith('feature/') ? file : `sound/${file}`;
 }
 
-export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
+export const HUB_BGM = 'rescue_team_dx/1-13-pokemon-square';
 
 /**
  * The west-road plot / home scene (doc 22): the Rescue Team Base theme.
@@ -32,7 +32,7 @@ export const HUB_BGM = 'explorers_of_sky/1-14-treasure-town';
  * none; W5a gives each CAMP its own (below), because the ground the base
  * stands on changed and the music is part of the ground.
  */
-export const PLOT_BGM = 'blue_rescue_team/1-10-rescue-team-base';
+export const PLOT_BGM = 'rescue_team_dx/1-10-rescue-team-base';
 
 /**
  * The seven base terrains (doc 33 §2/§3, W5a).
@@ -124,9 +124,10 @@ export const RESTAURANT_RADIO_CROSSFADE_MS = 400;
  * `SOUTH_BGM`), every one in `public/asset-attribution/audio.json`.
  *
  * The doc's candidate order, kept: it moves from bright (the opener) through
- * the town's shop and square themes to the guild remix as the finale. Three
+ * the town's shop, square and Treasure Town themes to the guild remix as the finale. Three
  * tunes appear twice in different games' arrangements — the Kecleon shop,
- * the square and the field friend area — which is why the radio's titles
+ * the square (the DX one is the hub's bed since 2026-10-27, so only Rescue
+ * Team's is on the radio) and the field friend area — which is why the radio's titles
  * name the game (`story.restaurant.radio.track.*`).
  */
 export const RESTAURANT_DAY_TRACKS: readonly string[] = [
@@ -135,7 +136,7 @@ export const RESTAURANT_DAY_TRACKS: readonly string[] = [
     'blue_rescue_team/1-14-pokemon-square',
     'rescue_team_dx/1-16-kecleon-shop',
     'explorers_of_sky/1-80-shaymin-village',
-    'rescue_team_dx/1-13-pokemon-square',
+    'explorers_of_sky/1-14-treasure-town',
     'blue_rescue_team/1-15-friend-area-field',
     'blue_rescue_team/1-35-kecleon-shop',
     'rescue_team_dx/1-20-friend-area-field',
@@ -156,13 +157,13 @@ export const RESTAURANT_RECORD_TRACKS: readonly string[] = [
 ];
 
 /**
- * The title menu: Explorers of Sky's own "Top Menu Theme", from the same
- * soundtrack as every other track. It replaced
- * `feature/main-menu/002-TopMenuTheme.mp3` on 2026-10-13 (owner's call),
- * a YouTube download of the same piece whose uploader was the only credit
- * it carried (docs/handoffs/2026-10-13-generated-art-and-unknown-licences.md).
+ * The title menu: Rescue Team DX's "File Select" (owner's call, 2026-10-27).
+ * Before that it was Explorers of Sky's "Top Menu Theme", which on
+ * 2026-10-13 replaced `feature/main-menu/002-TopMenuTheme.mp3`, a YouTube
+ * download whose uploader was the only credit it carried
+ * (docs/handoffs/2026-10-13-generated-art-and-unknown-licences.md).
  */
-export const MENU_BGM = 'explorers_of_sky/1-2-top-menu-theme';
+export const MENU_BGM = 'rescue_team_dx/1-3-file-select';
 
 /**
  * Screen themes outside the `sound/` library: `feature/` paths resolve
@@ -192,7 +193,7 @@ export const TITLE_BGM = 'blue_rescue_team/1-2-title-screen';
 export const INTRO_BGM = 'blue_rescue_team/1-1-intro';
 
 /** Default fight music on a boss floor without a scripted cutscene. */
-export const BOSS_BATTLE_BGM = 'explorers_of_sky/1-19-boss-battle';
+export const BOSS_BATTLE_BGM = 'rescue_team_dx/1-27-boss-battle';
 
 /**
  * The ambush (doc 30 §1.7): EoS's own Monster House theme, crossfaded in on
@@ -228,7 +229,7 @@ export const THEME_BGM: Record<ThemeTag, string> = {
 
 /** Hand-picked canon tracks, keyed by dungeon id. Wins over themeTags. */
 export const DUNGEON_BGM_OVERRIDES: Record<string, string> = {
-    'tiny-woods': 'blue_rescue_team/1-7-tiny-woods',
+    'tiny-woods': 'rescue_team_dx/1-32-mt-thunder',
     'frosty-forest': 'blue_rescue_team/1-39-frosty-forest',
     'mt-blaze': 'blue_rescue_team/1-34-mt-blaze',
     /** Marowak Dojo bouts (dojo-config) — the canon dojo theme. */
