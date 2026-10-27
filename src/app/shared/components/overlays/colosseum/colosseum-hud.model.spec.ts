@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../config/balance.config';
-import { kitLineParams, momentum, pct, snapStake, stakeIndex, stakeLadder, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
+import { kitLineParams, momentum, pct, scoutSide, snapStake, stakeIndex, stakeLadder, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
 
 const side = (standing: number, total: number, hp: number, maxHp: number): SideStrength => ({ standing, total, hp, maxHp });
 
@@ -81,5 +81,19 @@ describe('the strength readout', () => {
             { turn: 2, red: side(1, 1, 100, 100), blue: side(1, 1, 100, 100) },
         ]);
         expect(even?.leader).toBeNull();
+    });
+});
+
+describe('the scouting report (owner 2026-10-27: the types, to read the matchups)', () => {
+    it('groups a side by species and names each species\' types, dual types in dex order', () => {
+        const groups = scoutSide([
+            { species: 'Zubat', level: 12, moves: ['Bite'] },
+            { species: 'Squirtle', level: 9, moves: ['Tackle'] },
+            { species: 'Squirtle', level: 7, moves: ['Bubble'] },
+        ]);
+        expect(groups.map(g => [g.species, g.count, g.levels, g.types])).toEqual([
+            ['Squirtle', 2, '7–9', ['Water']],
+            ['Zubat', 1, '12', ['Poison', 'Flying']],
+        ]);
     });
 });

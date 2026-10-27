@@ -354,6 +354,8 @@ export class HubWorldScene extends DistrictScene {
     private v5Objects: Phaser.GameObjects.Image[] = [];
     private plants?: PlantSwayLayer;
     private v5Night?: SquareV5Night;
+    /** This visit's `stageSquareNight`, which the reveal waits for. */
+    private squareStaging?: Promise<void>;
 
     // ─── The roads out (doc 22 §2 T2a, doc 32 §4) ───
     /** Live state per road, keyed by `SquareRoad.name`. */
@@ -569,6 +571,7 @@ export class HubWorldScene extends DistrictScene {
         this.townsfolkLooks.clear();
         this.townsfolkExpected = [];
         this.river = undefined;
+        this.squareStaging = undefined;
         this.lampLights?.destroy();
         this.lampLights = undefined;
         this.ambientAnims?.destroy();
@@ -763,10 +766,15 @@ export class HubWorldScene extends DistrictScene {
         // …and the river, on the same terms (W6): the painting already shows
         // it standing still, so nothing waits on it.
         void this.trackDebugLifecycle(this.createRiver(), false, 'river');
-        // …and v4's lamps, moving water and sleeper (owner 2026-10-22), on
-        // the same terms: the base painting is the whole square without them.
+        // …and v4's moving water and sleeper (owner 2026-10-22), on the same
+        // terms: the base painting is the whole square without them. The
+        // lamps, v5's night and its plants are NOT on these terms: they are
+        // staged here and the reveal waits for them (`outdoorLightingReady`),
+        // so the square never fades in dark and then lights its lamps at the
+        // player (owner 2026-10-27: "the lights flicker on load").
         this.createSquareV5Objects();
-        void this.trackDebugLifecycle(this.createSquareV4Extras(), false, 'square v4');
+        this.squareStaging = this.trackDebugLifecycle(this.stageSquareNight(), false, 'square night');
+        void this.trackDebugLifecycle(this.squareStaging.then(() => this.createSquareV4Extras()), false, 'square v4');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
         // map needs it, and every Pokémon now sorts in the same band.)
@@ -1407,13 +1415,16 @@ export class HubWorldScene extends DistrictScene {
     // ─── v4's lamps, ambient animation and sleeper (owner 2026-10-22) ───
 
     /**
-     * What v4's contract stands up over its painting: the lamps
-     * (`LampLightLayer`, lit by the town's dusk), the ambient animations
-     * (`AmbientAnimLayer`: water, flowers, bushes a walker rustles, trees)
-     * and the sleeper under its tree (`SquareSleeper`). Nothing on any other
-     * square. Each is silent on failure: a missing sheet is a still bush.
+     * What the reveal waits for on v4 and v5 (`outdoorLightingReady`): the
+     * lamps (`LampLightLayer`, lit by the town's dusk) and, on v5, the night
+     * (windows and the light map, `SquareV5Night`) and the plants, each
+     * settled at the hour it is (a lamp already burning when we arrive is
+     * burning on the first frame, `LampSchedule`). Their sheets are the
+     * atlas the painting came in with, so this is a few constructors, not a
+     * fetch; without the atlas a window or plant sheet is fetched here, and
+     * a sheet that fails is one fewer sprite, never a held reveal.
      */
-    private async createSquareV4Extras(): Promise<void> {
+    private async stageSquareNight(): Promise<void> {
         const v4 = this.layout.v4;
         if (!v4) return;
         const visitId = this.hubVisitId;
@@ -1433,6 +1444,26 @@ export class HubWorldScene extends DistrictScene {
             smooth: Boolean(v5),
         });
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
+    }
+
+    /** The reveal waits for the square's night as well as the town's light (`stageSquareNight`). */
+    protected override async outdoorLightingReady(): Promise<void> {
+        await Promise.all([super.outdoorLightingReady(), this.squareStaging?.catch(() => undefined)]);
+    }
+
+    /**
+     * What v4's contract stands up over its painting after the reveal: the
+     * ambient animations (`AmbientAnimLayer`: water, flowers, bushes a walker
+     * rustles, trees) and the sleeper under its tree (`SquareSleeper`).
+     * Nothing on any other square. Each is silent on failure: a missing sheet
+     * is a still bush.
+     */
+    private async createSquareV4Extras(): Promise<void> {
+        const v4 = this.layout.v4;
+        if (!v4) return;
+        const visitId = this.hubVisitId;
+        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
+        const reducedMotion = () => this.effectiveReducedMotion();
         if (!current()) return;
         const anims = await AmbientAnimLayer.mount(this, {
             anims: v4.contract.anims,
@@ -1459,7 +1490,7 @@ export class HubWorldScene extends DistrictScene {
             zoom: () => this.cameras.main?.zoom ?? HUB_DESCRIPTOR.zoom,
             translate: key => String(this.trans.instant(key)),
             // Over v5's light map, with the world's other text: unlit.
-            ...(v5 ? { letterDepth: DISTRICT_DEPTHS.stationLabel - 1 } : {}),
+            ...(this.layout.v5 ? { letterDepth: DISTRICT_DEPTHS.stationLabel - 1 } : {}),
         });
         if (!sleeper) return;
         if (!current()) {

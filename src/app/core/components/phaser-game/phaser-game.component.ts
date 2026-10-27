@@ -43,11 +43,14 @@ import { PondOverlayComponent } from '../../../shared/components/overlays/pond/p
 import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../../shared/components/overlays/home-3d/home-3d-walk-host.component';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
+import { Colosseum3dHostComponent } from '../../../shared/components/overlays/colosseum/colosseum-3d-host.component';
+import { Colosseum3dViewService } from '../../services/colosseum/colosseum-3d-view.service';
 import { Home3dOverlayComponent } from '../../../shared/components/overlays/home-3d/home-3d-overlay.component';
 import { Home3dOverlayService } from '../../services/home/home-3d-overlay.service';
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { keepTweensOffClockSteps } from '../../../shared/lib/time/tween-clock';
+import { guardBackgroundSfx } from '../../../shared/lib/audio/background-sfx';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { setCanvasTextScale } from '../../../shared/lib/canvas-text/screen-text-size';
 import { MENU_BORDER_PATH } from '../../../shared/config/menu-border.config';
@@ -82,6 +85,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         PondOverlayComponent,
         Home3dOverlayComponent,
         Home3dWalkHostComponent,
+        Colosseum3dHostComponent,
         IssueReportShortcutComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -90,6 +94,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly pond = inject(PondOverlayService);
     protected readonly home3dWalk = inject(Home3dWalkService);
+    /** colo3d lane: the Colosseum's in-place 3D view, under the HUD. */
+    protected readonly colosseum3d = inject(Colosseum3dViewService);
     protected readonly home3d = inject(Home3dOverlayService);
     private readonly injectableService = inject(InjectableService);
     private readonly sceneService = inject(SceneService);
@@ -270,6 +276,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private restoreGameClock?: () => void;
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
+    private releaseSfxGuard?: () => void;
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
@@ -277,6 +284,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.restoreGameClock?.();
         this.restoreTweenClock?.();
         this.releaseDevicePixels?.();
+        this.releaseSfxGuard?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -345,6 +353,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();
+        // …and a sound asked for while the tab is hidden is dropped rather
+        // than queued on a suspended context to burst out, all at once, when
+        // the player comes back; an unfocused window on another monitor
+        // plays live (owner report 2026-10-27; see background-sfx.ts)
+        this.releaseSfxGuard = guardBackgroundSfx(this.game.sound, {
+            gain: () => this.audioSettings.sfxGain(),
+        });
         setCanvasTextScale(this.game, this.uiSettings.scale());
         // setTimeout(() => {
         //     this.game?.destroy(true);

@@ -5,6 +5,10 @@
     } @else if (home3dWalk.interrupted()) {
         <app-home-3d-walk-host />
     }
+    <!-- colo3d lane: the Colosseum in 3D, in place under the HUD. -->
+    @if (colosseum3d.isOpen() || colosseum3d.interrupted()) {
+        <app-colosseum-3d-host />
+    }
     <app-ui-overlay *ngIf="uiOverlayReady()"></app-ui-overlay>
     <!-- The intro film (doc 40 §3). Declared here so this file stays the
          one place that says what sits above the canvas; the <video> inside

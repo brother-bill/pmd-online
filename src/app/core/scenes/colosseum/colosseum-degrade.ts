@@ -17,28 +17,25 @@ export interface TierBudget {
     moveSheets: boolean;
     /** Damage numbers: every hit, the backed side + crits, or KOs + crits. */
     numbers: 'all' | 'backedAndCrits' | 'koAndCrits';
-    /** HP bars at full HP are hidden (always from 20 bodies; Low hides them always). */
-    hideFullBars: boolean;
     particleScale: number;
 }
 
 const P = BALANCE.colosseumPresenter;
 
-export function tierBudget(tier: DegradeTier, bodies: number): TierBudget {
-    const big = bodies >= P.bigBoutBodies;
+export function tierBudget(tier: DegradeTier): TierBudget {
     switch (tier) {
         case 'high':
-            return { vfxCap: P.vfxMaxConcurrent, moveSheets: true, numbers: 'all', hideFullBars: big, particleScale: 1 };
+            return { vfxCap: P.vfxMaxConcurrent, moveSheets: true, numbers: 'all', particleScale: 1 };
         case 'medium':
             return {
                 vfxCap: P.vfxMediumConcurrent,
                 moveSheets: true,
                 numbers: 'backedAndCrits',
-                hideFullBars: big,
+               
                 particleScale: 0.5,
             };
         case 'low':
-            return { vfxCap: P.vfxMediumConcurrent, moveSheets: false, numbers: 'koAndCrits', hideFullBars: true, particleScale: 0.5 };
+            return { vfxCap: P.vfxMediumConcurrent, moveSheets: false, numbers: 'koAndCrits', particleScale: 0.5 };
     }
 }
 

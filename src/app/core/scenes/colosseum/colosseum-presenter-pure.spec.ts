@@ -1,8 +1,10 @@
-import type { ColosseumEvent } from '../../../shared/lib/colosseum/colosseum-types';
+import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
 import { ColosseumSim } from '../../../shared/lib/colosseum/colosseum-sim';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { groupTurn, turnDurationMs } from './colosseum-waves';
 import { DegradeMonitor, median, tierBudget } from './colosseum-degrade';
+import { CROWD_EMOTES, FANS_OF, crowdTraits, rippleDelayMs } from './colosseum-crowd';
+import { getEmoteDef } from '../../../shared/config/emote-registry';
 
 const strike = (id: string, ...targets: string[]): ColosseumEvent => ({
     k: 'strike',
@@ -51,6 +53,14 @@ describe('presenter wave grouping', () => {
         expect(turn.ticks).toHaveLength(1);
         expect(turn.tickFaints.map(f => f.id)).toEqual(['r2']);
         expect(turn.end?.winner).toBe('red');
+        // Each faint also rides with the strike that felled it, so it plays when that blow lands.
+        expect(turn.waves[0]!.strikeFaints.map(fs => fs.map(f => f.id))).toEqual([['b0'], []]);
+    });
+
+    it('carries the turn marker\'s status snapshot (the detail log) for the presenter to reconcile', () => {
+        const turn = groupTurn([strike('r0', 'b0'), { k: 'turn', n: 3, hash: 1, st: { b0: ['Poisoned'] } }]);
+        expect(turn.statuses).toEqual({ b0: ['Poisoned'] });
+        expect(groupTurn([strike('r0', 'b0'), { k: 'turn', n: 3, hash: 1 }]).statuses).toBeUndefined();
     });
 
     it('groups a 30v30 bout into about one wave per two strikes', () => {
@@ -142,9 +152,45 @@ describe('degrade tiers', () => {
     });
 
     it('budgets shrink tier by tier', () => {
-        expect(tierBudget('high', 6)).toMatchObject({ vfxCap: 8, moveSheets: true, numbers: 'all', hideFullBars: false });
-        expect(tierBudget('high', 60).hideFullBars).toBe(true);
-        expect(tierBudget('medium', 6)).toMatchObject({ vfxCap: 4, numbers: 'backedAndCrits', particleScale: 0.5 });
-        expect(tierBudget('low', 6)).toMatchObject({ moveSheets: false, numbers: 'koAndCrits', hideFullBars: true });
+        expect(tierBudget('high')).toMatchObject({ vfxCap: 8, moveSheets: true, numbers: 'all' });
+        expect(tierBudget('medium')).toMatchObject({ vfxCap: 4, numbers: 'backedAndCrits', particleScale: 0.5 });
+        expect(tierBudget('low')).toMatchObject({ moveSheets: false, numbers: 'koAndCrits' });
+    });
+});
+
+describe('the crowd (pure parts)', () => {
+    it('gives every seat its own temper, pace and phase, mostly bobbing', () => {
+        const traits = Array.from({ length: 2000 }, (_, i) => crowdTraits(i));
+        const share = (t: string) => traits.filter(x => x.temper === t).length / traits.length;
+        expect(share('bob')).toBeGreaterThan(0.62);
+        expect(share('bob')).toBeLessThan(0.78);
+        expect(share('breathe')).toBeGreaterThan(0.12);
+        expect(share('stand')).toBeGreaterThan(0.03);
+        expect(share('sit')).toBeGreaterThan(0.02);
+        // No two neighbours move as one.
+        expect(new Set(traits.slice(0, 50).map(t => Math.round(t.periodMs))).size).toBeGreaterThan(40);
+        expect(new Set(traits.slice(0, 50).map(t => t.phase.toFixed(3))).size).toBeGreaterThan(45);
+        for (const t of traits) {
+            expect(t.amp).toBeGreaterThanOrEqual(0);
+            expect(t.frameMs).toBeGreaterThanOrEqual(120);
+        }
+        // Seeded: the same seat is the same body every visit.
+        expect(crowdTraits(77)).toEqual(crowdTraits(77));
+    });
+
+    it('ripples a cheer outward from the action, either way', () => {
+        expect(rippleDelayMs(0)).toBe(0);
+        expect(rippleDelayMs(90)).toBe(rippleDelayMs(-90));
+        expect(rippleDelayMs(180)).toBeGreaterThan(rippleDelayMs(90));
+    });
+
+    it('seats Red\'s fans north and Blue\'s south', () => {
+        expect(FANS_OF).toEqual({ red: 'north', blue: 'south' });
+    });
+});
+
+describe('the crowd\'s emote bubbles', () => {
+    it('names only emotes the registry has (bare slugs never showed)', () => {
+        for (const ids of Object.values(CROWD_EMOTES)) for (const id of ids) expect(getEmoteDef(id), id).toBeDefined();
     });
 });

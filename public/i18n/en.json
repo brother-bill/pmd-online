@@ -1553,6 +1553,17 @@
                 "run": {
                     "2": "No new expeditions until they are safe — but the {{pit}} is always open."
                 }
+            },
+            "clock": {
+                "label": "Town time",
+                "phase": {
+                    "dawn": "Dawn",
+                    "morning": "Morning",
+                    "day": "Day",
+                    "evening": "Evening",
+                    "dusk": "Dusk",
+                    "night": "Night"
+                }
             }
         },
         "act1": {
@@ -2641,8 +2652,7 @@
             "tab": {
                 "mazes": "Mazes",
                 "spar": "Spar",
-                "belts": "Belts & Prizes",
-                "colosseum": "Colosseum"
+                "belts": "Belts & Prizes"
             },
             "lobby": {
                 "title": "Sparring Grounds",
@@ -2834,14 +2844,6 @@
                 "marowak-last": {
                     "name": "Marowak, the last lesson"
                 }
-            },
-            "colosseum": {
-                "lede": "Marowak runs a betting arena behind the Dojo: watch the crowds fight it out and back a side.",
-                "card": "Nine bouts, 2v1 up to a 30v30 Finale",
-                "money": "Real Poké: buy in with carried Poké, up to 10,000",
-                "kit": "Build a kit as you go",
-                "kit-detail": "Spoils after each bout and Kecleon's stall boost the side you back",
-                "walk": "Walk to the arena"
             }
         },
         "register": {
@@ -6980,7 +6982,7 @@
                     "pokemonSquareRt": "Pokémon Square (Rescue Team)",
                     "kecleonShopDx": "Kecleon Shop (Rescue Team DX)",
                     "shayminVillage": "Shaymin Village",
-                    "pokemonSquareDx": "Pokémon Square (Rescue Team DX)",
+                    "treasureTown": "Treasure Town (Explorers of Sky)",
                     "friendAreaFieldRt": "Friend Area: Field (Rescue Team)",
                     "kecleonShopRt": "Kecleon Shop (Rescue Team)",
                     "friendAreaFieldDx": "Friend Area: Field (Rescue Team DX)",
@@ -7589,7 +7591,9 @@
                 "homeCameraRecentre": "3D camera: recentre",
                 "homeControls": "Open these controls from the editor",
                 "colosseumKit": "Colosseum: kit panel",
-                "colosseumLog": "Colosseum: battle log"
+                "colosseumLog": "Colosseum: battle log",
+                "colosseumControl": "Colosseum: take or hand back control",
+                "colosseumView3d": "Colosseum: 2D or 3D view"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -8277,7 +8281,8 @@
                 "blue": "Blue"
             },
             "scout": {
-                "group": "{{species}} ×{{count}} · Lv {{level}}"
+                "group": "{{species}} ×{{count}} · Lv {{level}}",
+                "types": "Type: {{types}}"
             },
             "bet": {
                 "stake": "Stake ({{min}}–{{max}} P)",
@@ -8400,8 +8405,8 @@
                 "ko": "{{who}} was knocked out by {{by}}.",
                 "kit": "Your kit is on {{side}}: {{n}} pieces.",
                 "hopClaim": "You took control of {{who}}.",
-                "hopAuto": "You let the AI move your fighter this turn.",
-                "hopDecline": "You stayed in the stands.",
+                "hopRelease": "You handed {{who}} back to the AI.",
+                "hopBell": "The hop-in bell! You can take control of a fighter on your side.",
                 "endWin": "{{side}} wins the bout.",
                 "endDraw": "The bout ends in a draw.",
                 "endLimit": "The turn limit is reached: a draw.",
@@ -8422,10 +8427,8 @@
                 "backed": "You backed {{side}}"
             },
             "hop": {
-                "bell": "Hop-in! Take control of one fighter on {{side}}.",
-                "claimLede": "Pick a fighter. On each of its turns the bout pauses and waits for your move. Hop-ins left this run: {{left}}.",
-                "decline": "No thanks, keep watching",
-                "fighter": "{{name}} · {{hp}}/{{max}} HP",
+                "bell": "Hop-in! Take control of a fighter on {{side}}.",
+                "decline": "Back, keep watching",
                 "title": "Your move: {{name}}",
                 "turn": "Turn {{n}} · {{hp}}/{{max}} HP",
                 "move": "{{move}}",
@@ -8442,19 +8445,38 @@
                     "step": "Nearest foe out of range",
                     "blocked": "No foe reachable"
                 },
-                "target": "{{name}} · {{hp}}/{{max}} HP · {{reach}}",
                 "targets": "Target for {{move}}",
                 "pickMove": "Pick a move first.",
-                "use": "Use {{move}} on {{target}}",
                 "useSelf": "Use {{move}}",
                 "wait": "Wait this turn",
-                "auto": "Let the AI decide",
-                "keys": "{{move}} to choose · {{confirm}} to confirm · {{back}} to let the AI decide",
-                "keysClaim": "{{move}} to choose · {{confirm}} to take control · {{back}} to keep watching",
-                "tapClaim": "Tap a fighter to take control, or keep watching.",
-                "tapOrder": "Tap a move, then a target.",
+                "keys": "{{move}}: choose · {{confirm}}: confirm · hold {{face}} + {{move}}: turn · {{back}} or {{control}}: hand back to the AI",
+                "tapOrder": "Tap a move, then a target, or turn and use it facing that way.",
                 "arrows": "Arrow keys",
-                "dpad": "D-pad"
+                "dpad": "D-pad",
+                "switchTitle": "Switch to another fighter",
+                "pickLede": "Before turn {{n}}. The bout waits on each of its turns for your order. Hop-ins left this run: {{left}}.",
+                "keep": "Back, keep this fighter",
+                "release": "Hand back to the AI",
+                "switch": "Switch fighter",
+                "noTargets": "No foe standing.",
+                "facing": "Facing {{arrow}}",
+                "turnLeft": "Turn left",
+                "turnRight": "Turn right",
+                "useAim": "{{move}} facing {{arrow}}",
+                "aimNone": "Reaches nobody that way",
+                "aimHits": "Reaches {{n}}",
+                "keysPick": "{{move}}: choose · {{confirm}}: take control · {{back}}: back",
+                "tapPick": "Tap a fighter to take control of it."
+            },
+            "control": {
+                "take": "Take control ({{key}})",
+                "release": "Hand back ({{key}})",
+                "open": "Hop-in open",
+                "taking": "Taking control next turn",
+                "releasing": "Handing {{name}} back next turn",
+                "pilot": "Controlling {{name}}",
+                "bell": "Hop-in at turn {{n}}",
+                "spent": "No hop-ins left"
             },
             "panel": {
                 "scrollSides": "Both sides' fighters"
@@ -8607,6 +8629,14 @@
                 "sash": "{{who}} hung on with the Focus Sash!",
                 "revive": "{{who}} got back up!",
                 "reinforce": "{{who}} joined the fight!"
+            },
+            "view": {
+                "to3d": "3D view ({{key}})",
+                "loading": "Building the arena in 3D.",
+                "loadFailed": "The 3D view could not load. The 2D view still works.",
+                "interrupted": "The 3D view stopped because the graphics device was reset. The bout carries on in 2D.",
+                "dismiss": "OK",
+                "canvas": "The arena in 3D. The bout, the HUD and every control are the same as in 2D."
             }
         }
     },

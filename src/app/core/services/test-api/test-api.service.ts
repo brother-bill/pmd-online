@@ -1471,6 +1471,20 @@ export class TestApiService {
              * stand. Null outside the square and on the shipped square (the
              * fallback when v5 does not arrive).
              */
+            /**
+             * The Guild Grounds' street lamps (`guild-grounds-lamps.ts`):
+             * each lamp's dusk state and glow alphas, as `squareV4` reports
+             * the square's. Null off the Guild Grounds, or before its lamps
+             * are up.
+             */
+            guildLamps: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    streetLampReport?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.DistrictNorth) return null;
+                return scene.streetLampReport?.() ?? null;
+            },
             squareV5: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     scene?: { key?: string };

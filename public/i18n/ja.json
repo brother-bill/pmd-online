@@ -668,6 +668,17 @@
                 "run": {
                     "2": "みんなが 無事になるまで 新しい探検には 出られない——でも {{pit}}は いつでも 開いている。"
                 }
+            },
+            "clock": {
+                "label": "町の時刻",
+                "phase": {
+                    "dawn": "夜明け",
+                    "morning": "朝",
+                    "day": "昼",
+                    "evening": "夕方",
+                    "dusk": "宵",
+                    "night": "夜"
+                }
             }
         },
         "act1": {
@@ -1756,8 +1767,7 @@
             "tab": {
                 "mazes": "しゅぎょう",
                 "spar": "くみて",
-                "belts": "おびと しょうひん",
-                "colosseum": "コロシアム"
+                "belts": "おびと しょうひん"
             },
             "lobby": {
                 "title": "くみての ば",
@@ -1949,14 +1959,6 @@
                 "marowak-last": {
                     "name": "ガラガラ、さいごの おしえ"
                 }
-            },
-            "colosseum": {
-                "lede": "道場の　奥で　ガラガラが　賭けの　コロシアムを　開いている。大乱戦を　見て、片方に　賭けよう。",
-                "card": "全9試合、2対1から　30対30の　ファイナルまで",
-                "money": "本物の　ポケ：所持金で　参加、上限 10,000",
-                "kit": "進みながら　キットを　組もう",
-                "kit-detail": "試合ごとの　戦利品と　カクレオンの　露店が、賭けた　陣営を　強くする",
-                "walk": "コロシアムへ　向かう"
             }
         },
         "register": {
@@ -6095,7 +6097,7 @@
                     "pokemonSquareRt": "ポケモン広場（救助隊）",
                     "kecleonShopDx": "カクレオンのお店（救助隊DX）",
                     "shayminVillage": "シェイミの里",
-                    "pokemonSquareDx": "ポケモン広場（救助隊DX）",
+                    "treasureTown": "トレジャータウン（空の探検隊）",
                     "friendAreaFieldRt": "ともだちエリア・草原（救助隊）",
                     "kecleonShopRt": "カクレオンのお店（救助隊）",
                     "friendAreaFieldDx": "ともだちエリア・草原（救助隊DX）",
@@ -6704,7 +6706,9 @@
                 "homeCameraRecentre": "3Dカメラ: もとにもどす",
                 "homeControls": "エディターからこの設定をひらく",
                 "colosseumKit": "コロシアム：キット",
-                "colosseumLog": "コロシアム：バトルログ"
+                "colosseumLog": "コロシアム：バトルログ",
+                "colosseumControl": "コロシアム：操作する／AIに　もどす",
+                "colosseumView3d": "コロシアム：2D/3Dビュー切り替え"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -7392,7 +7396,8 @@
                 "blue": "青"
             },
             "scout": {
-                "group": "{{species}} ×{{count}}・Lv {{level}}"
+                "group": "{{species}} ×{{count}}・Lv {{level}}",
+                "types": "タイプ: {{types}}"
             },
             "bet": {
                 "stake": "賭け金（{{min}}〜{{max}} P）",
@@ -7515,8 +7520,8 @@
                 "ko": "{{who}}は　{{by}}に　たおされた。",
                 "kit": "キットは　{{side}}に：パーツ{{n}}個。",
                 "hopClaim": "{{who}}を　操作する。",
-                "hopAuto": "この　ターンは　AIに　まかせた。",
-                "hopDecline": "観客席に　残った。",
+                "hopRelease": "{{who}}を　AIに　もどした。",
+                "hopBell": "飛び入りの　かね！　味方の　選手を　操作できる。",
                 "endWin": "{{side}}の　勝ち。",
                 "endDraw": "試合は　引き分け。",
                 "endLimit": "ターン上限：引き分け。",
@@ -7537,10 +7542,8 @@
                 "backed": "{{side}}に　賭けた"
             },
             "hop": {
-                "bell": "飛び入り！ {{side}}の　選手を　1体　操作しよう。",
-                "claimLede": "選手を　選ぼう。その　選手の　ターンごとに　試合が　止まり、指示を　待つ。この　挑戦の　残り回数：{{left}}",
-                "decline": "見送って　観戦を　続ける",
-                "fighter": "{{name}}・HP {{hp}}/{{max}}",
+                "bell": "飛び入り！　{{side}}の　選手を　1体　操作しよう。",
+                "decline": "もどって　観戦を　続ける",
                 "title": "指示：{{name}}",
                 "turn": "ターン{{n}}・HP {{hp}}/{{max}}",
                 "move": "{{move}}",
@@ -7557,19 +7560,38 @@
                     "step": "いちばん　近い　相手は　射程外",
                     "blocked": "届く　相手が　いない"
                 },
-                "target": "{{name}}・HP {{hp}}/{{max}}・{{reach}}",
                 "targets": "{{move}}の　相手",
                 "pickMove": "先に　わざを　選ぼう。",
-                "use": "{{target}}に　{{move}}",
                 "useSelf": "{{move}}を　使う",
                 "wait": "この　ターンは　待つ",
-                "auto": "AIに　まかせる",
-                "keys": "{{move}}で　選ぶ・{{confirm}}で　決定・{{back}}で　AIに　まかせる",
-                "keysClaim": "{{move}}で　選ぶ・{{confirm}}で　操作する・{{back}}で　観戦を　続ける",
-                "tapClaim": "選手を　タップして　操作するか、観戦を　続けよう。",
-                "tapOrder": "わざを　タップしてから　相手を　タップしよう。",
+                "keys": "{{move}}で　選ぶ・{{confirm}}で　決定・{{face}}を　押しながら　{{move}}で　向きを　かえる・{{back}}か　{{control}}で　AIに　もどす",
+                "tapOrder": "わざを　タップしてから　相手を　タップ。向きを　かえて　その　向きに　使う　ことも　できる。",
                 "arrows": "矢印キー",
-                "dpad": "十字ボタン"
+                "dpad": "十字ボタン",
+                "switchTitle": "ほかの　選手に　かわる",
+                "pickLede": "ターン{{n}}の　前。選手の　ターンごとに　試合が　止まり、指示を　待つ。この　挑戦の　残り回数：{{left}}",
+                "keep": "もどって　この　選手の　まま",
+                "release": "AIに　もどす",
+                "switch": "選手を　かえる",
+                "noTargets": "立っている　相手が　いない。",
+                "facing": "向き {{arrow}}",
+                "turnLeft": "左に　向く",
+                "turnRight": "右に　向く",
+                "useAim": "{{arrow}}に　{{move}}",
+                "aimNone": "その　向きには　だれも　いない",
+                "aimHits": "{{n}}体に　とどく",
+                "keysPick": "{{move}}で　選ぶ・{{confirm}}で　操作する・{{back}}で　もどる",
+                "tapPick": "選手を　タップして　操作しよう。"
+            },
+            "control": {
+                "take": "操作する（{{key}}）",
+                "release": "AIに　もどす（{{key}}）",
+                "open": "飛び入り　受付中",
+                "taking": "つぎの　ターンから　操作",
+                "releasing": "つぎの　ターンで　{{name}}を　AIに　もどす",
+                "pilot": "{{name}}を　操作中",
+                "bell": "飛び入りは　ターン{{n}}から",
+                "spent": "飛び入りは　使いきった"
             },
             "panel": {
                 "scrollSides": "両方の　選手"
@@ -7722,6 +7744,14 @@
                 "sash": "{{who}}はきあいのタスキでこらえた!",
                 "revive": "{{who}}は立ち上がった!",
                 "reinforce": "{{who}}が戦いに加わった!"
+            },
+            "view": {
+                "to3d": "3Dビュー（{{key}}）",
+                "loading": "3Dのアリーナを準備中。",
+                "loadFailed": "3Dビューを読み込めませんでした。2Dビューはそのまま使えます。",
+                "interrupted": "グラフィックデバイスがリセットされたため3Dビューを停止しました。試合は2Dで続きます。",
+                "dismiss": "OK",
+                "canvas": "3Dのアリーナ。試合、HUD、操作はすべて2Dと同じです。"
             }
         }
     },

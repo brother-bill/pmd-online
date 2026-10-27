@@ -82,14 +82,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .title {
                 margin: 0;
                 font-weight: normal;
-                font-size: var(--colosseum-type-xl);
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.625;
                 color: var(--pmd-gold, #f8d030);
             }
             .lede,
             .empty {
                 margin: 0;
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 color: #c9d4e8;
             }
@@ -109,7 +109,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
-                font-size: var(--colosseum-type-sm);
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
             .line {
@@ -125,7 +125,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .turn {
                 color: var(--pmd-gold, #f8d030);
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
             }
             .line.faint .text,
             .line.ko .text {
@@ -136,9 +136,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .line.kit .text {
                 color: #9be7b0;
             }
+            .line.hopBell .text,
             .line.hopClaim .text,
-            .line.hopAuto .text,
-            .line.hopDecline .text {
+            .line.hopRelease .text {
                 color: var(--pmd-gold, #f8d030);
             }
             .line.endWin .text,
@@ -153,7 +153,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 border-radius: 3px;
                 text-align: center;
                 color: #fff;
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
             }
             .chip.red {
                 background: #b8322a;
@@ -162,7 +162,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 background: #2d5fc4;
             }
             .tag {
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 padding: 1px 4px;
                 border-radius: 3px;
                 border: 1px solid currentColor;

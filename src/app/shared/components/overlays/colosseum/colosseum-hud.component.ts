@@ -29,6 +29,7 @@ import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
+import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
 /**
@@ -65,6 +66,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
         ColosseumHopPanelComponent,
+        // The 2D/3D view toggle (its own component, in the top bar).
+        ColosseumViewToggleComponent,
     ],
     host: {
         '(document:keydown)': 'onKeydown($event)',
@@ -78,6 +81,21 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                         <span class="chip" data-testid="colosseum-bout">{{ label }}</span>
                     }
                     <span class="spacer"></span>
+                    @if (store.stage() === 'watching' && store.control(); as c) {
+                        <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
+                        @if (c.open || c.pilot) {
+                            <button type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="colosseum-control-toggle"
+                                [attr.aria-pressed]="!!c.pilot"
+                                [disabled]="store.hop()?.phase === 'pick' && !c.pilot"
+                                (click)="toggleControl()">
+                                {{ t(c.pilot ? 'story.colosseum.control.release' : 'story.colosseum.control.take', { key: hotkeyName(controlAction) }) }}
+                            </button>
+                        }
+                    }
+                    <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
+                    <app-colosseum-view-toggle />
                     @if (receipt(); as r) {
                         @if (!r.paid) {
                             <span class="money" data-testid="colosseum-purse">
@@ -228,7 +246,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             .hud {
                 position: absolute;
                 inset: 0;
-                --col-w: 560px;
+                --col-w: 640px;
                 --edge: 16px;
             }
             .panel {
@@ -263,7 +281,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 align-items: center;
                 gap: 18px;
                 padding: 0 12px 0 16px;
-                font-size: var(--colosseum-type-lg);
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
             .topbar .lib-game-btn {
@@ -284,6 +302,26 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             .money.carried {
                 color: var(--pmd-gold, #f8d030);
             }
+            .control {
+                flex: 0 1 auto;
+                color: #c9d4e8;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                min-width: 0;
+            }
+            .topbar > .lib-game-btn,
+            .topbar > .money,
+            .topbar > .venue {
+                flex: none;
+                white-space: nowrap;
+            }
+            .control[data-state='pilot'] {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .control[data-state='pending'] {
+                color: var(--pmd-info, #9fd3ff);
+            }
             /* As tall as what it holds, up to the full column: the stake
                controls sit right under the side cards instead of a screen
                of empty navy below them (owner 2026-10-26), and a long body
@@ -298,7 +336,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 display: flex;
                 flex-direction: column;
                 min-height: 0;
-                font-size: var(--colosseum-type-md);
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.25;
             }
             .column .away {
@@ -324,7 +362,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             .result-title {
                 margin: 0;
                 font-weight: normal;
-                font-size: var(--colosseum-type-xl);
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.8;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -333,13 +371,14 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 bottom: 12px;
                 left: var(--edge);
                 right: var(--edge);
-                height: 84px;
+                height: 120px;
+                box-sizing: border-box;
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
                 align-items: center;
                 gap: 22px;
                 padding: 0 18px;
-                font-size: var(--colosseum-type-sm);
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.1;
             }
             .side-open .scoreboard,
@@ -482,8 +521,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 position: absolute;
                 left: var(--edge);
                 right: var(--edge);
-                bottom: 108px;
-                max-height: 390px;
+                bottom: 144px;
+                max-height: 360px;
                 padding: 12px 18px;
                 display: flex;
                 flex-direction: column;
@@ -521,6 +560,7 @@ export class ColosseumHudComponent {
     protected readonly speeds = [1, 2, 3] as const;
     protected readonly kitAction = INPUT_ACTIONS.COLOSSEUM_KIT;
     protected readonly logAction = INPUT_ACTIONS.COLOSSEUM_LOG;
+    protected readonly controlAction = INPUT_ACTIONS.COLOSSEUM_CONTROL;
     protected readonly receipt = this.run.receipt;
     /** The side picked on the bet card, before it is locked (the kit panel reads it). */
     protected readonly betSide = signal<ColosseumSide | null>(null);
@@ -561,10 +601,37 @@ export class ColosseumHudComponent {
             return s.winner ? this.t('story.colosseum.result.winner', { side: this.sideName(s.winner) }) : this.t('story.colosseum.result.tie');
         }
         const hop = this.store.hop();
-        if (hop?.phase === 'claim') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
+        if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
-        return '';
+        return this.store.control() ? this.controlText() : '';
     });
+
+    /** The control strip's state: under control, a request waiting, open, or not yet. */
+    protected readonly controlState = computed(() => {
+        const c = this.store.control();
+        if (!c) return 'none';
+        if (c.pending) return 'pending';
+        if (c.pilot) return 'pilot';
+        return c.open ? 'open' : 'closed';
+    });
+
+    /** What the control strip says, naming the control key for the device in use. */
+    protected controlText(): string {
+        const c = this.store.control();
+        if (!c) return '';
+        const key = this.hotkeyName(this.controlAction);
+        if (c.pending === 'take') return this.t('story.colosseum.control.taking', { key });
+        if (c.pending === 'release') return this.t('story.colosseum.control.releasing', { name: c.pilot?.label ?? '', key });
+        if (c.pilot) return this.t('story.colosseum.control.pilot', { name: c.pilot.label });
+        if (c.open) return this.t('story.colosseum.control.open');
+        const w = this.store.watch();
+        if (c.bell !== null && w && w.turn < c.bell) return this.t('story.colosseum.control.bell', { n: c.bell });
+        return this.t('story.colosseum.control.spent');
+    }
+
+    protected toggleControl(): void {
+        this.store.act()?.hopToggle();
+    }
 
     /** Where focus was when a panel opened, to hand it back when it closes. */
     private returnFocus: HTMLElement | null = null;
@@ -606,8 +673,11 @@ export class ColosseumHudComponent {
             .pipe(takeUntilDestroyed(destroyRef))
             .subscribe(event => {
                 if (event.type !== 'down' || !this.store.active() || this.dialogs.hasOpenDialogs()) return;
-                if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT) this.toggle('kit');
+                // On the order panel the pad's Y is the dungeon's face-in-place
+                // (the panel turns the pilot with it); the kit is K or the button.
+                if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT && this.store.hop()?.phase !== 'order') this.toggle('kit');
                 else if (event.action === INPUT_ACTIONS.COLOSSEUM_LOG) this.toggle('log');
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
             });
 
         // The result's Continue takes focus when it appears.
@@ -670,12 +740,12 @@ export class ColosseumHudComponent {
             return true;
         }
         const hop = this.store.hop();
-        if (hop?.phase === 'claim') {
-            this.store.act()?.hopClaim(null);
+        if (hop?.phase === 'pick') {
+            this.store.act()?.hopPick(null);
             return true;
         }
         if (hop?.phase === 'order') {
-            this.store.act()?.hopOrder('auto');
+            this.store.act()?.hopOrder('release');
             return true;
         }
         return false;
@@ -696,7 +766,8 @@ export class ColosseumHudComponent {
         const action = this.bindings.actionFor(event, COLOSSEUM_ACTIONS);
         if (!action) return;
         event.preventDefault();
-        this.toggle(action === INPUT_ACTIONS.COLOSSEUM_KIT ? 'kit' : 'log');
+        if (action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+        else this.toggle(action === INPUT_ACTIONS.COLOSSEUM_KIT ? 'kit' : 'log');
     }
 
     protected fmt(n: number): string {

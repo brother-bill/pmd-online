@@ -2,6 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import type { ColosseumSettled } from '../../../shared/lib/colosseum/colosseum-receipt';
 import type { HopReach } from '../../../shared/lib/colosseum/colosseum-hop-in';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { ColosseumLogLine } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
 import type { StrengthSample } from '../../../shared/components/overlays/colosseum/colosseum-hud.model';
 
@@ -50,6 +51,8 @@ export interface ColosseumWatch {
 /** A fighter as the hop-in lists it. */
 export interface HopFighterView {
     id: string;
+    /** Its number on the field's marks while the player chooses (1-based). */
+    n?: number;
     species: string;
     /** The log's label ("Machop #2" when the side has several). */
     label: string;
@@ -60,6 +63,8 @@ export interface HopFighterView {
 export interface HopTargetView extends HopFighterView {
     reach: HopReach;
     distance: number;
+    /** The facing straight at it from the pilot (where a tap of the face control turns). */
+    face: Direction8;
 }
 
 export interface HopMoveView {
@@ -73,16 +78,59 @@ export interface HopMoveView {
 }
 
 /**
- * What the hop-in asks of the player right now (doc 64 §3.6): which
- * fighter to take at the bell, or the pilot's order for this turn. The
- * bout is paused on it until the HUD answers.
+ * What the hop-in asks of the player right now (doc 64 §3.6): which of the
+ * backed side's fighters to take (or switch to), or the pilot's order for
+ * this turn. The bout is paused on it until the HUD answers.
  */
 export type ColosseumHopPrompt =
-    | { phase: 'claim'; turn: number; left: number; fighters: HopFighterView[] }
-    | { phase: 'order'; turn: number; pilot: HopFighterView; moves: HopMoveView[] };
+    | {
+          phase: 'pick';
+          turn: number;
+          /** Hop-ins left this run (taking the first fighter of a bet spends one). */
+          left: number;
+          fighters: HopFighterView[];
+          /** The fighter under control now (a switch), or null. */
+          current: string | null;
+      }
+    | {
+          phase: 'order';
+          turn: number;
+          pilot: HopFighterView;
+          moves: HopMoveView[];
+          /** Where the pilot faces now (the order's aim starts here). */
+          facing: Direction8;
+          /** Other standing fighters on its side it could switch to. */
+          canSwitch: boolean;
+      };
 
-/** The pilot's order: a move on a target (indices into the prompt), wait, or the AI. */
-export type HopOrderChoice = { move: number; target: number | null } | 'wait' | 'auto';
+/** The pick: a fighter's id, hand control back to the AI, or back out (null). */
+export type HopPickChoice = string | 'release' | null;
+
+/**
+ * The pilot's order: a move on a target (indices into the prompt), a move
+ * aimed where it faces, wait, switch to another fighter, or hand back.
+ */
+export type HopOrderChoice =
+    | { move: number; target: number | null }
+    | { move: number; aim: Direction8 }
+    | 'wait'
+    | 'switch'
+    | 'release';
+
+/**
+ * Control while the bout plays (doc 64 §3.6): whether the player may take
+ * a fighter, who they have, and a request waiting for the next turn.
+ */
+export interface ColosseumControl {
+    /** The turn control opens (the bell), or null when it never does this bout. */
+    bell: number | null;
+    /** The bell has rung and the player can take (or has) a fighter. */
+    open: boolean;
+    /** The fighter under control, or null (the AI has the side). */
+    pilot: HopFighterView | null;
+    /** What happens at the next turn: take a fighter, or hand back. */
+    pending: 'take' | 'release' | null;
+}
 
 /** The side panels the HUD can open over the stands. */
 export type ColosseumPanel = 'kit' | 'log';
@@ -98,12 +146,20 @@ export interface ColosseumHudActions {
     continueAfterSettle(): void;
     setSpeed(speed: 1 | 2 | 3): void;
     leave(): void;
-    /** Hop-in: take fighter `id` (null: no thanks). */
-    hopClaim(id: string | null): void;
+    /** Hop-in: take (or switch to) fighter `id`, hand back, or back out. */
+    hopPick(choice: HopPickChoice): void;
     /** Hop-in: the pilot's order for this turn. */
     hopOrder(choice: HopOrderChoice): void;
-    /** Hop-in: the fighters the HUD is pointing at, for the marks on the sand. */
-    hopPreview(marks: readonly { id: string; kind: 'hit' | 'step' | 'blocked' | 'pick' }[], selected: string | null): void;
+    /** Hop-in: take control, or hand it back, at the next turn (the control key). */
+    hopToggle(): void;
+    /**
+     * Hop-in: the fighters the HUD is pointing at, for the marks on the sand
+     * (numbered as the panel lists them), the one under the cursor, and the
+     * pilot's aim (a facing, or null).
+     */
+    hopPreview(marks: readonly { id: string; kind: 'hit' | 'step' | 'blocked' | 'pick'; n?: number }[], selected: string | null, aim?: Direction8 | null): void;
+    /** Hop-in: the fighters a move aimed this way would reach (ids). */
+    hopAimHits(move: number, aim: Direction8): readonly string[];
 }
 
 /** Lines kept per bout: a 30v30 Finale writes about two thousand. */
@@ -119,6 +175,7 @@ export class ColosseumHudStore {
     private readonly _log = signal<readonly ColosseumLogLine[]>([]);
     private readonly _samples = signal<readonly StrengthSample[]>([]);
     private readonly _hop = signal<ColosseumHopPrompt | null>(null);
+    private readonly _control = signal<ColosseumControl | null>(null);
     private readonly _panel = signal<ColosseumPanel | null>(null);
     private readonly _west = signal<ColosseumSide>('red');
     private actions: ColosseumHudActions | null = null;
@@ -133,6 +190,8 @@ export class ColosseumHudStore {
     /** One strength snapshot per played turn, for the momentum readout. */
     readonly samples = this._samples.asReadonly();
     readonly hop = this._hop.asReadonly();
+    /** Control during the bout (null outside one, or when it never opens). */
+    readonly control = this._control.asReadonly();
     /** The open side panel (kit or log), which the camera keeps clear of. */
     readonly panel = this._panel.asReadonly();
     /**
@@ -161,6 +220,7 @@ export class ColosseumHudStore {
             this._log.set([]);
             this._samples.set([]);
             this._hop.set(null);
+            this._control.set(null);
             this._panel.set(null);
             this._west.set('red');
         };
@@ -184,6 +244,10 @@ export class ColosseumHudStore {
 
     setHop(prompt: ColosseumHopPrompt | null): void {
         this._hop.set(prompt);
+    }
+
+    setControl(control: ColosseumControl | null): void {
+        this._control.set(control);
     }
 
     /** Open a side panel, or close it (null, or the open one again). */

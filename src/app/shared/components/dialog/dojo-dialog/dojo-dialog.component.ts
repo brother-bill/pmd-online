@@ -18,12 +18,11 @@ import {
 } from '../../../config/dojo.config';
 import type { DojoBout } from '../../../config/dojo.config';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
-import { ColosseumGateService } from '../../../../core/services/colosseum/colosseum-gate.service';
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
-type DojoTab = 'mazes' | 'spar' | 'colosseum' | 'belts';
+type DojoTab = 'mazes' | 'spar' | 'belts';
 
 /** What the dialog closes with: which bout, and under which terms. */
 export interface DojoBoutChoice {
@@ -32,16 +31,12 @@ export interface DojoBoutChoice {
     unrestricted: boolean;
 }
 
-/** "Walk to the arena": the Colosseum tab's way out (doc 64 §7). */
-export interface DojoColosseumChoice {
-    kind: 'colosseum';
-}
-
-export type DojoChoice = DojoBoutChoice | DojoColosseumChoice;
-
-export function isColosseumChoice(choice: DojoChoice | undefined): choice is DojoColosseumChoice {
-    return !!choice && 'kind' in choice && choice.kind === 'colosseum';
-}
+/**
+ * What the dialog closes with. The Colosseum is not Marowak's dojo and has
+ * no tab here (owner 2026-10-27): the arena building on the Guild Grounds,
+ * through Hitmonchan at its gate, is the way in (doc 64 §7).
+ */
+export type DojoChoice = DojoBoutChoice;
 
 /**
  * The Marowak Dojo (doc 19 §1, T5a).
@@ -181,25 +176,6 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 </div>
                 } @else if (tab() === 'spar') {
                 <p class="lede empty">{{ t('story.dojo.spar.empty') }}</p>
-                } @else if (tab() === 'colosseum') {
-                <p class="lede">{{ t('story.dojo.colosseum.lede') }}</p>
-                <ul class="rows">
-                    <li class="row">
-                        <span class="row-title">{{ t('story.dojo.colosseum.card') }}</span>
-                        <span class="row-detail">{{ t('story.dojo.colosseum.money') }}</span>
-                    </li>
-                    <li class="row">
-                        <span class="row-title">{{ t('story.dojo.colosseum.kit') }}</span>
-                        <span class="row-detail">{{ t('story.dojo.colosseum.kit-detail') }}</span>
-                    </li>
-                </ul>
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="walk"
-                    data-testid="dojo-colosseum-walk"
-                    (click)="walkToArena()">
-                    {{ t('story.dojo.colosseum.walk') }}
-                </button>
                 } @else {
                 <p class="lede">{{ t('story.dojo.belts.lede') }}</p>
                 <ul class="rows">
@@ -432,12 +408,9 @@ export class DojoDialogComponent {
     protected readonly dialogRef = inject<DialogRef<DojoChoice | undefined>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(TownRecordsService);
-    private readonly colosseumGate = inject(ColosseumGateService);
 
-    /** Labels resolved once: the strip prints strings, not keys. The Colosseum's tab waits for its launch (`ColosseumGateService`). */
-    protected readonly tabs: readonly PmdTab<DojoTab>[] = (['mazes', 'spar', 'colosseum', 'belts'] as const)
-        .filter(key => key !== 'colosseum' || this.colosseumGate.open())
-        .map(key => ({ key, label: this.tabLabel(key) }));
+    /** Labels resolved once: the strip prints strings, not keys. */
+    protected readonly tabs: readonly PmdTab<DojoTab>[] = (['mazes', 'spar', 'belts'] as const).map(key => ({ key, label: this.tabLabel(key) }));
     protected readonly tab = signal<DojoTab>('mazes');
     protected readonly bouts = DOJO_BOUTS;
     protected readonly belts = DOJO_BELTS;
@@ -556,10 +529,6 @@ export class DojoDialogComponent {
 
     protected toggleOpenMat(): void {
         this.openMat.update(on => !on);
-    }
-
-    protected walkToArena(): void {
-        this.dialogRef.close({ kind: 'colosseum' });
     }
 
     /** Guarded, because a locked row stays focusable and pressable (§3.2). */

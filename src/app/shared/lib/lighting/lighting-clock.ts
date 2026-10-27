@@ -20,6 +20,39 @@ export function mixTint(a: number, b: number, mix: number): number {
 export function emissionForDusk(mix: number): number {
     return lightingEase((mix - tuning.emissionThreshold) / (1 - tuning.emissionThreshold));
 }
+/** A named stretch of the day, one per lighting keyframe (`BALANCE.lighting.keyframes[].phase`). */
+export type LightingPhase = (typeof BALANCE.lighting.keyframes)[number]['phase'];
+
+/** Every phase, in the day's order from dawn. */
+export const LIGHTING_PHASES: readonly LightingPhase[] = tuning.keyframes.map(frame => frame.phase);
+
+/** The keyframe whose stretch `minute` falls in (the one `lightingAtMinute` eases FROM). */
+function keyframeIndexAt(local: number): number {
+    const index = tuning.keyframes.findIndex(frame => frame.minute > local) - 1;
+    return index < 0 ? tuning.keyframes.length - 1 : index;
+}
+
+const cyclicMinute = (minute: number): number => {
+    const day = 24 * 60;
+    return ((minute % day) + day) % day;
+};
+
+/**
+ * Which phase the sky is in at `minute`: the keyframe stretch
+ * `lightingAtMinute` is easing through, so the hub clock's word and the
+ * lighting on screen come from one row. A profile that is always daytime
+ * (the player's setting, or a map's) is `day`, as its frame is.
+ */
+export function lightingPhaseAtMinute(minute: number, profile: LightingProfile = {}): LightingPhase {
+    if (profile.alwaysDaytime || !Number.isFinite(minute)) return 'day';
+    return tuning.keyframes[keyframeIndexAt(cyclicMinute(minute))].phase;
+}
+
+/** `lightingPhaseAtMinute` at an instant's New York civil time, as `lightingAtTime` reads it. */
+export function lightingPhaseAtTime(time: Date, profile: LightingProfile = {}): LightingPhase {
+    return lightingPhaseAtMinute(gameCivilMinutes(time), profile);
+}
+
 /** Pure: fractional civil minutes (New York, via `lightingAtTime`), cyclic even for negative/overflow input. */
 export function lightingAtMinute(minute: number, profile: LightingProfile = {}, timeMs = 0): LightingFrame {
     if (profile.alwaysDaytime || !Number.isFinite(minute)) {
@@ -27,10 +60,9 @@ export function lightingAtMinute(minute: number, profile: LightingProfile = {}, 
             shadow: { x: 0, y: 0 }, lightModulation: 1 };
     }
     const day = 24 * 60;
-    const local = ((minute % day) + day) % day;
+    const local = cyclicMinute(minute);
     const frames = tuning.keyframes;
-    let index = frames.findIndex(frame => frame.minute > local) - 1;
-    if (index < 0) index = frames.length - 1;
+    const index = keyframeIndexAt(local);
     const from = frames[index];
     const to = frames[(index + 1) % frames.length];
     const duration = (to.minute - from.minute + day) % day;

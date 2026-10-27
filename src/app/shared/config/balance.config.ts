@@ -169,13 +169,18 @@ export const BALANCE = {
         retainedBytesPerPixel: 8,
         easePower: 2,
         emissionThreshold: 0.35,
+        /**
+         * `phase` names the stretch from this keyframe to the next, as the
+         * hub clock shows it (`lightingPhaseAtMinute`): the clock reads these
+         * same rows, so its word can never disagree with the sky.
+         */
         keyframes: [
-            { minute: 300, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0 },
-            { minute: 420, tint: 0xd4e8ff, dusk: 0, night: 0, shadowX: 0, shadowY: 0 },
-            { minute: 600, tint: 0xffffff, dusk: 0, night: 0, shadowX: 0, shadowY: 0 },
-            { minute: 960, tint: 0xffdbab, dusk: 0, night: 0, shadowX: 32, shadowY: 12 },
-            { minute: 1140, tint: 0xc7a7d9, dusk: 1, night: 0, shadowX: 8, shadowY: 3 },
-            { minute: 1260, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0 },
+            { minute: 300, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0, phase: 'dawn' as const },
+            { minute: 420, tint: 0xd4e8ff, dusk: 0, night: 0, shadowX: 0, shadowY: 0, phase: 'morning' as const },
+            { minute: 600, tint: 0xffffff, dusk: 0, night: 0, shadowX: 0, shadowY: 0, phase: 'day' as const },
+            { minute: 960, tint: 0xffdbab, dusk: 0, night: 0, shadowX: 32, shadowY: 12, phase: 'evening' as const },
+            { minute: 1140, tint: 0xc7a7d9, dusk: 1, night: 0, shadowX: 8, shadowY: 3, phase: 'dusk' as const },
+            { minute: 1260, tint: 0x8588b8, dusk: 1, night: 1, shadowX: 0, shadowY: 0, phase: 'night' as const },
         ],
         grade: {
             luma: [0.2126, 0.7152, 0.0722],

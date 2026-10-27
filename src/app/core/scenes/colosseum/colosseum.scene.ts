@@ -8,6 +8,8 @@ import { AppEvents } from '../../../shared/events';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
+import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -28,13 +30,24 @@ import {
     type ColosseumWatch,
     type HopFighterView,
     type HopOrderChoice,
+    type HopPickChoice,
 } from '../../services/colosseum/colosseum-hud.store';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { LogWriter, logRoster, type LogFighter } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
-import { hopInsLeft, hopMoveChoices, orderFor, type HopMoveChoice } from '../../../shared/lib/colosseum/colosseum-hop-in';
-import type { ColosseumEvent } from '../../../shared/lib/colosseum/colosseum-types';
+import {
+    hopAimHits,
+    hopFrontier,
+    hopInsLeft,
+    hopMoveChoices,
+    hopPilot,
+    orderFor,
+    type HopMoveChoice,
+    type HopOrder,
+} from '../../../shared/lib/colosseum/colosseum-hop-in';
+import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
 import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../../services/colosseum/colosseum-placement.store';
+import { Colosseum3dViewService } from '../../services/colosseum/colosseum-3d-view.service';
 import { BaseScene } from '../base/base.scene';
 import {
     ColosseumPresenter,
@@ -46,7 +59,10 @@ import {
     type PresenterFrameStats,
     type TurnSource,
 } from './colosseum-presenter';
-import { PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
+import type { PresenterMoment } from './colosseum-presenter';
+import { ColosseumCrowd, CROWD_EMOTES, FANS_OF, type CrowdSheet } from './colosseum-crowd';
+import { PMD_DIRECTIONS, deltaToDir } from '../../../shared/lib/dungeon/grid-util';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import {
     APRON,
     STAND_FACING,
@@ -85,8 +101,8 @@ export interface ColosseumSceneData {
     from?: string;
 }
 
-/** The crowd's species: small and common (one Idle frame each, stamped). */
-const CROWD_SPECIES = [
+/** The crowd's species: small and common (one Idle frame each, stamped). Exported for the 3D view's stands. */
+export const CROWD_SPECIES = [
     'Pikachu', 'Eevee', 'Meowth', 'Psyduck', 'Machop', 'Marill',
     'Jigglypuff', 'Teddiursa', 'Phanpy', 'Wooper', 'Zigzagoon', 'Shinx',
     'Bidoof', 'Pidgey', 'Rattata', 'Oddish', 'Poliwag', 'Sentret',
@@ -94,7 +110,7 @@ const CROWD_SPECIES = [
 const CROWD_ANIMATIONS = ['Idle'] as const;
 
 /** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
-const HOSTS = ['Marowak', 'Hitmonchan'] as const;
+export const HOSTS = ['Marowak', 'Hitmonchan'] as const;
 
 /**
  * Design-space room the overlay takes (`colosseum-hud.component`): the top
@@ -107,11 +123,14 @@ export const HUD_TOP_PX = 72;
 export const PLACEMENT_PANEL_PX = 440;
 /** The ring texture and the darkness outside the bowl. */
 const DARK_HEX = `#${ARENA_DARK.map(c => c.toString(16).padStart(2, '0')).join('')}`;
-export const HUD_SCOREBOARD_PX = 96;
+export const HUD_SCOREBOARD_PX = 132;
 /** The kit and log panels' width, on the right, which the camera keeps clear of. */
-export const HUD_SIDE_PANEL_PX = 560;
+export const HUD_SIDE_PANEL_PX = 656;
 /** The hop-in's order panel, over the scoreboard, while the bout waits on it. */
-export const HUD_HOP_PANEL_PX = 400;
+export const HUD_HOP_PANEL_PX = 370;
+
+/** The scoreboard's fastest redraw while hits land (ms). */
+const SCORE_FLUSH_MS = 80;
 
 const DEPTH = {
     paint: 2,
@@ -136,29 +155,20 @@ interface HostBody {
     shadow: Phaser.GameObjects.Sprite;
 }
 
-/** One stand's crowd, stamped into one texture that sways and cheers as a stand. */
-interface CrowdStrip {
-    stand: Stand;
-    image: Phaser.GameObjects.RenderTexture;
-    baseY: number;
-    bodies: number;
-}
-
-/** One loaded crowd species: its Idle atlas, read for a frame per facing. */
-interface CrowdSheet {
-    atlas: string;
-}
-
 export class ColosseumScene extends BaseScene {
     private readonly runService = inject(ColosseumRunService);
     private readonly hud = inject(ColosseumHudStore);
     private readonly placement = inject(ColosseumPlacementStore);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly particleLoader = inject(ParticleLoaderService);
+    private readonly sheetLoader = inject(SheetLoaderService);
     private readonly assets = inject(AssetService);
     private readonly music = inject(MusicService);
     private readonly trans = inject(TranslationService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** colo3d lane: the 3D view mirrors this scene while it is up. */
+    private readonly view3d = inject(Colosseum3dViewService);
+    private detach3d: (() => void) | null = null;
 
     private returnTo: string = Scenes.DistrictNorth;
     private visitId = 0;
@@ -168,7 +178,8 @@ export class ColosseumScene extends BaseScene {
     private paint: Phaser.GameObjects.Image | null = null;
     private startLines: Phaser.GameObjects.Image[] = [];
     private crowdSheets: CrowdSheet[] | null = null;
-    private crowd: CrowdStrip[] = [];
+    /** The stands, one image per body (`ColosseumCrowd`). */
+    private crowd: ColosseumCrowd | null = null;
     private hosts: HostBody[] = [];
     /** The action camera's current zoom step and when it last changed. */
     private actionZoom = 0;
@@ -181,8 +192,12 @@ export class ColosseumScene extends BaseScene {
     private unbindHud: (() => void) | null = null;
     private lastFrameStats: PresenterFrameStats | null = null;
     private syncing: Promise<void> = Promise.resolve();
-    /** The hop-in prompt the bout is paused on: its resolver and its choices. */
-    private hopWait: { resolve: (choice: HopOrderChoice | string | null) => void; choices: HopMoveChoice[] } | null = null;
+    /** The hop-in prompt the bout is paused on: its resolver, its choices and (an order) its aim. */
+    private hopWait: {
+        resolve: (choice: HopOrderChoice | HopPickChoice) => void;
+        choices: HopMoveChoice[];
+        aim?: (move: number, dir: Direction8) => string[];
+    } | null = null;
     /** The placement phase's drawing: the area, then the cursor on top. */
     private placeGrid: Phaser.GameObjects.Graphics | null = null;
     private placeCursor: Phaser.GameObjects.Graphics | null = null;
@@ -201,6 +216,7 @@ export class ColosseumScene extends BaseScene {
 
     protected override onPreload(): void {
         this.particleLoader.preloadManifest(this);
+        this.sheetLoader.preloadManifests(this);
         const keys = new Set<string>(arenaLayout(16, 10).props.map(p => p.key));
         keys.add('Festival_Koi_Flag.None');
         for (const key of keys) {
@@ -216,6 +232,10 @@ export class ColosseumScene extends BaseScene {
         const visit = ++this.visitId;
         this.reducedMotion = prefersReducedMotion();
         this.particleLoader.initFromCache(this);
+        // The dungeon's status badges over fighters (`StatusBadgeRig`) read
+        // their icon sheets through this scene-scoped handoff.
+        this.sheetLoader.initFromCache(this);
+        provideBadgeSheets(this, this.sheetLoader);
         this.cameras.main.setBackgroundColor(DARK_HEX);
         this.unbindHud = this.hud.bind({
             buyIn: amount => this.act(() => this.runService.buyIn(amount)),
@@ -232,9 +252,14 @@ export class ColosseumScene extends BaseScene {
             },
             setSpeed: speed => this.setSpeed(speed),
             leave: () => this.leave(),
-            hopClaim: id => this.answerHop(id),
+            hopPick: choice => this.answerHop(choice),
             hopOrder: choice => this.answerHop(choice),
-            hopPreview: (marks, selected) => this.presenter?.setMarks(marks, selected),
+            hopToggle: () => this.toggleControl(),
+            hopPreview: (marks, selected, aim) => {
+                this.presenter?.setMarks(marks, selected);
+                this.presenter?.setAim(aim ?? null);
+            },
+            hopAimHits: (move, dir) => this.hopWait?.aim?.(move, dir) ?? [],
         });
         this.hud.setStage('loading');
         // The strikes' sounds, the dungeon's own (`emitStrikeSfx`).
@@ -283,6 +308,14 @@ export class ColosseumScene extends BaseScene {
         const pit = this.pitFor(r && !r.paid ? this.runService.currentRow()?.matchup ?? null : null);
         this.buildArena(pit.w, pit.h);
         this.presenter = this.makePresenter();
+        // colo3d lane: offer this scene to the 2D/3D toggle.
+        this.detach3d = this.view3d.attachScene({
+            scene: this,
+            layout: () => this.layout,
+            fighter: id => this.presenter?.fighterView(id) ?? null,
+            aim: () => this.presenter?.aimTileAt() ?? null,
+            cheer: stand => this.crowd?.cheerLift(stand) ?? 0,
+        });
         void this.spawnCrowd(visit);
         this.hud.setStage('ready');
         await this.sync();
@@ -290,12 +323,23 @@ export class ColosseumScene extends BaseScene {
 
     protected override onUpdate(time: number, delta: number): void {
         this.presenter?.update(time, delta);
+        this.crowd?.setCalm(this.presenter?.tier === 'low');
+        this.crowd?.update(time, delta);
+        // A 30v30 lands a hit most frames: the scoreboard (DOM) redraws at
+        // most every `SCORE_FLUSH_MS`, which is still the frame its hit
+        // lands to the eye, and never a turn late.
+        if (this.scoreDirty && time - this.scoreFlushedAt >= SCORE_FLUSH_MS) {
+            this.scoreFlushedAt = time;
+            this.flushScore();
+        }
         this.refitOnViewChange();
         this.drawPlacement(time);
         if (this.boutRunning && this.hud.stage() === 'watching') this.trackAction(time, delta);
     }
 
     protected override onShutdown(): void {
+        this.detach3d?.();
+        this.detach3d = null;
         this.placement.close(null);
         this.placeGrid = null;
         this.placeCursor = null;
@@ -307,7 +351,8 @@ export class ColosseumScene extends BaseScene {
         this.paint = null;
         this.startLines = [];
         this.crowdSheets = null;
-        this.crowd = [];
+        this.crowd?.destroy();
+        this.crowd = null;
         this.hosts = [];
         this.layout = null;
         this.stagedMatchupId = null;
@@ -488,74 +533,30 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * Fill every tier: each body is one Idle frame stamped into its tier's
-     * texture, front to back, the back tiers a touch smaller and dimmer. A
-     * tier is then one image, so a bowl of hundreds costs a few dozen draws
-     * and its sheets can be swept by the next scene without a frame to lose.
+     * Fill every tier, one image per body on its species' Idle atlas, the
+     * back tiers a touch smaller and dimmer (`ColosseumCrowd`): each body
+     * then idles, bobs, glances and cheers on its own.
      */
     private stampCrowd(): void {
-        for (const strip of this.crowd) strip.image.destroy();
-        this.crowd = [];
         const layout = this.layout;
         const sheets = this.crowdSheets;
         if (!layout || !sheets || sheets.length === 0) return;
         const P = BALANCE.colosseumPresenter;
-        let phase = 0;
-        // One texture per stand, not per tier: a tier's texture has to reach
-        // a body's height above its row, so per-tier textures overlapped
-        // and doubled the pixels drawn each frame (2–4 ms at a Finale).
-        for (const stand of ['north', 'south', 'west', 'east'] as const) {
-            const bodies = layout.strips
-                .filter(strip => strip.stand === stand)
-                .flatMap(strip => crowdSlots(strip, P.crowdSpacingPx).map(slot => ({ ...slot, row: strip.row })))
-                .sort((a, b) => a.y - b.y || a.x - b.x);
-            if (bodies.length === 0) continue;
-            // Tight: a body reaches ~16 px either side and ~36 px above its feet.
-            const x0 = Math.min(...bodies.map(b => b.x)) - 20;
-            const y0 = Math.min(...bodies.map(b => b.y)) - 40;
-            const x1 = Math.max(...bodies.map(b => b.x)) + 20;
-            const y1 = Math.max(...bodies.map(b => b.y)) + 6;
-            const rt = this.add.renderTexture(x0, y0, Math.ceil(x1 - x0), Math.ceil(y1 - y0)).setOrigin(0, 0);
-            rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-            const dir = PMD_DIRECTIONS.indexOf(STAND_FACING[stand]);
-            for (const body of bodies) {
-                const sheet = sheets[body.pick % sheets.length]!;
-                const frame = this.crowdFrame(sheet.atlas, dir);
-                if (!frame) continue;
-                // Each tier back a touch smaller and dimmer than the one in front.
-                const scale = 1 - body.row * P.crowdRowShrink;
-                const shade = 1 - body.row * P.crowdRowDim;
-                const tint = Phaser.Display.Color.GetColor(255 * shade, 248 * shade, 236 * shade);
-                rt.stamp(this.crowdShadowTexture(), undefined, body.x - x0, body.y - y0, { alpha: 0.4, scale });
-                rt.stamp(sheet.atlas, frame, body.x - x0, body.y - y0 - 9 * scale, { scale, tint });
-            }
-            rt.render();
-            // North sits behind everything in the pit; south in front of its apron.
-            rt.setDepth(DEPTH.crowd + y1 / 10_000);
-            this.crowd.push({ stand, image: rt, baseY: y0, bodies: bodies.length });
-            if (!this.reducedMotion) {
-                // Each stand sways on its own beat: the bowl never moves as one.
-                phase += 0.61;
-                this.tweens.add({
-                    targets: rt,
-                    y: y0 - 1.5,
-                    duration: 360 + ((phase * 977) % 200),
-                    yoyo: true,
-                    repeat: -1,
-                    ease: 'Sine.easeInOut',
-                    delay: (phase * 433) % 400,
-                });
-            }
-        }
-    }
-
-    /** The Idle frame for a facing, or the first direction the sheet has. */
-    private crowdFrame(atlas: string, dir: number): string | null {
-        for (const d of [dir, 0]) {
-            const name = `Idle-Anim_${String(Math.max(0, d)).padStart(3, '0')}_000.png`;
-            if (this.textures.getFrame(atlas, name)) return name;
-        }
-        return null;
+        this.crowd ??= new ColosseumCrowd(this, {
+            reducedMotion: this.reducedMotion,
+            depth: DEPTH.crowd,
+            onScreen: (x, y) => this.onFreeScreen(x, y),
+        });
+        const seats = layout.strips.flatMap(strip =>
+            crowdSlots(strip, P.crowdSpacingPx).map(slot => ({ x: slot.x, y: slot.y, pick: slot.pick, row: strip.row, stand: strip.stand })),
+        );
+        const facing = {
+            north: PMD_DIRECTIONS.indexOf(STAND_FACING.north),
+            south: PMD_DIRECTIONS.indexOf(STAND_FACING.south),
+            west: PMD_DIRECTIONS.indexOf(STAND_FACING.west),
+            east: PMD_DIRECTIONS.indexOf(STAND_FACING.east),
+        };
+        this.crowd.seat(seats, sheets, facing, P.crowdRowShrink, P.crowdRowDim, this.crowdShadowTexture());
     }
 
     /** A small soft shadow under each body, generated once. */
@@ -583,32 +584,78 @@ export class ColosseumScene extends BaseScene {
         });
     }
 
-    /** The stands cheer: a wave round the bowl (or one stand), higher for a bigger moment. */
-    private cheer(share: number, stand?: Stand): void {
-        if (this.reducedMotion) return;
-        let delay = 0;
-        for (const strip of this.crowd) {
-            if (stand && strip.stand !== stand) continue;
-            this.time.delayedCall(delay, () => {
-                if (!strip.image.active) return;
-                this.tweens.add({
-                    targets: strip.image,
-                    y: strip.baseY - 2 - Math.round(5 * share),
-                    duration: 140,
-                    yoyo: true,
-                    repeat: 1,
-                    ease: 'Quad.easeOut',
-                });
-            });
-            delay += 90;
-        }
-        if (stand || !this.layout) return;
+    /**
+     * The stands cheer, higher for a bigger moment: everyone (a ripple
+     * round the bowl), one stand, or out from a point on the sand.
+     */
+    private cheer(share: number, stand?: Stand, atX?: number): void {
+        this.crowd?.cheer(share, stand, atX);
+        if (stand || atX !== undefined || this.reducedMotion || !this.layout) return;
         this.hosts.forEach((host, i) => {
             const spot = this.layout!.hosts[i];
             if (!host.sprite.active || !spot) return;
             this.tweens.add({ targets: host.sprite, y: spot.y - 15, duration: 140, yoyo: true, ease: 'Quad.easeOut' });
         });
     }
+
+    /**
+     * A moment on the sand, as it lands (`PresenterMoment`): a cheer that
+     * ripples out from it, a gasp near a crit, a KO's fans gasping while
+     * the other side's cheer, and emote bubbles on the big ones.
+     */
+    private onMoment(m: PresenterMoment): void {
+        if (!this.crowd) return;
+        switch (m.kind) {
+            case 'hit':
+                break;
+            case 'super':
+                this.cheer(0.35, undefined, m.x);
+                this.crowd.emote(CROWD_EMOTES.super, m.x);
+                break;
+            case 'crit':
+                this.crowd.gasp(undefined, m.x, 160);
+                this.cheer(0.3, FANS_OF[m.side === 'red' ? 'blue' : 'red'], m.x);
+                break;
+            case 'ko': {
+                const fallen = FANS_OF[m.side];
+                const winners = FANS_OF[m.side === 'red' ? 'blue' : 'red'];
+                this.crowd.gasp(fallen);
+                this.cheer(0.55, winners, m.x);
+                this.crowd.emote(CROWD_EMOTES.fallen, m.x, fallen);
+                this.crowd.emote(CROWD_EMOTES.winners, m.x, winners);
+                this.comebackCheck();
+                break;
+            }
+        }
+    }
+
+    /**
+     * A comeback: a side that once trailed by a quarter of the field (two
+     * bodies at least) draws level or leads. Its fans go up once a bout.
+     */
+    private comebackCheck(): void {
+        const s = this.presenter?.sideSummary();
+        if (!s || !this.crowd || this.comebackShown) return;
+        for (const side of ['red', 'blue'] as const) {
+            const other = side === 'red' ? 'blue' : 'red';
+            this.worstDeficit[side] = Math.max(this.worstDeficit[side], s[other].standing - s[side].standing);
+            const big = Math.max(2, Math.ceil((s.red.total + s.blue.total) / 8));
+            if (this.worstDeficit[side] >= big && s[side].standing >= s[other].standing && s[side].standing > 0) {
+                this.comebackShown = true;
+                this.cheer(1, FANS_OF[side]);
+                this.crowd.emote(CROWD_EMOTES.comeback, this.cameras.main.midPoint.x, FANS_OF[side]);
+            }
+        }
+    }
+
+    private worstDeficit = { red: 0, blue: 0 };
+    /** The scoreboard has a change to show this frame (`PlayHooks.onChange`). */
+    private scoreDirty = false;
+    private scoreFlushedAt = 0;
+    private flushScore: () => void = () => {
+        this.scoreDirty = false;
+    };
+    private comebackShown = false;
 
     // ─── Camera ────────────────────────────────────────────────────────────
 
@@ -644,6 +691,16 @@ export class ColosseumScene extends BaseScene {
         const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
         const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
         return { x: 0, y: HUD_TOP_PX, w: 1920 - side, h: 1080 - HUD_TOP_PX - bottom };
+    }
+
+    /** A world point shows on screen, in the room the HUD leaves (design px as fractions of the box). */
+    private onFreeScreen(x: number, y: number): boolean {
+        const wv = this.cameras.main.worldView;
+        if (wv.width <= 0 || wv.height <= 0) return false;
+        const v = this.view(this.hud.stage() === 'watching' ? 'watching' : 'ready');
+        const fx = (x - wv.x) / wv.width;
+        const fy = (y - wv.y) / wv.height;
+        return fx >= v.x / 1920 && fx <= (v.x + v.w) / 1920 && fy >= v.y / 1080 && fy <= (v.y + v.h) / 1080;
     }
 
     private watchView(): { x: number; y: number; w: number; h: number } {
@@ -878,8 +935,8 @@ export class ColosseumScene extends BaseScene {
 
     /**
      * Draw the open placement: its area shaded in the side's colour with a
-     * tile grid, the held fighter's home tile, and the cursor, a thick gold
-     * frame on a dark keyline that pulses (still under reduced motion), and
+     * tile grid, the held fighter's home tile, and the cursor, a thin gold
+     * frame on a dark keyline with pulsing corner brackets, and
      * stand the fighters where the edit has them, the held one under the
      * cursor. Redrawn only when the edit changes, except the pulse.
      */
@@ -905,11 +962,20 @@ export class ColosseumScene extends BaseScene {
             const { area } = edit;
             g.fillStyle(tint, 0.22);
             g.fillRect(px(area.x0), py(area.y0), (area.x1 - area.x0 + 1) * TILE, (area.y1 - area.y0 + 1) * TILE);
-            g.lineStyle(1, 0xffffff, 0.35);
-            for (let x = area.x0; x <= area.x1 + 1; x++) g.lineBetween(px(x), py(area.y0), px(x), py(area.y1 + 1));
-            for (let y = area.y0; y <= area.y1 + 1; y++) g.lineBetween(px(area.x0), py(y), px(area.x1 + 1), py(y));
-            g.lineStyle(3, tint, 0.95);
-            g.strokeRect(px(area.x0), py(area.y0), (area.x1 - area.x0 + 1) * TILE, (area.y1 - area.y0 + 1) * TILE);
+            // Hairlines as 1 px filled rects on whole world pixels: a stroked
+            // line straddles the tile edge and smears across two pixels.
+            const ax = px(area.x0);
+            const ay = py(area.y0);
+            const aw = (area.x1 - area.x0 + 1) * TILE;
+            const ah = (area.y1 - area.y0 + 1) * TILE;
+            g.fillStyle(0xffffff, 0.22);
+            for (let x = area.x0 + 1; x <= area.x1; x++) g.fillRect(px(x), ay, 1, ah);
+            for (let y = area.y0 + 1; y <= area.y1; y++) g.fillRect(ax, py(y), aw, 1);
+            g.fillStyle(tint, 0.95);
+            g.fillRect(ax, ay, aw, 1);
+            g.fillRect(ax, ay + ah - 1, aw, 1);
+            g.fillRect(ax, ay, 1, ah);
+            g.fillRect(ax + aw - 1, ay, 1, ah);
             if (edit.held !== null) {
                 const home = edit.tiles[edit.held]!;
                 g.fillStyle(CURSOR_GOLD, 0.3);
@@ -926,24 +992,36 @@ export class ColosseumScene extends BaseScene {
             this.showFormation(edit.side, shown);
         }
         const c = this.placeCursor.clear();
-        const pulse = this.reducedMotion ? 1 : 0.75 + 0.25 * Math.sin(time / 160);
+        // Thin and crisp (owner 2026-10-27: the old 4 px frame buried the
+        // tile): a 1 px gold frame on the tile's own edge, a 1 px dark
+        // keyline just outside it so it reads on any sand, a faint gold
+        // wash, and short corner brackets outside the keyline that carry the
+        // pulse. All whole world pixels, so nothing blurs at the pit's zoom.
+        const pulse = this.reducedMotion ? 1 : 0.7 + 0.3 * Math.sin(time / 160);
         const x = px(edit.cursor.x);
         const y = py(edit.cursor.y);
-        c.lineStyle(6, CURSOR_KEYLINE, 0.9);
-        c.strokeRect(x - 1, y - 1, TILE + 2, TILE + 2);
-        c.lineStyle(4, CURSOR_GOLD, pulse);
-        c.strokeRect(x, y, TILE, TILE);
-        // Corner ticks outside the frame: the cursor reads even over a body.
+        const frame = (x0: number, y0: number, w: number, h: number) => {
+            c.fillRect(x0, y0, w, 1);
+            c.fillRect(x0, y0 + h - 1, w, 1);
+            c.fillRect(x0, y0 + 1, 1, h - 2);
+            c.fillRect(x0 + w - 1, y0 + 1, 1, h - 2);
+        };
+        c.fillStyle(CURSOR_GOLD, 0.16);
+        c.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
+        c.fillStyle(CURSOR_KEYLINE, 0.85);
+        frame(x - 1, y - 1, TILE + 2, TILE + 2);
+        c.fillStyle(CURSOR_GOLD, 1);
+        frame(x, y, TILE, TILE);
         c.fillStyle(CURSOR_GOLD, pulse);
-        const k = 6;
+        const k = 4;
         for (const [cx, cy, sx, sy] of [
-            [x - 4, y - 4, 1, 1],
-            [x + TILE + 4, y - 4, -1, 1],
-            [x - 4, y + TILE + 4, 1, -1],
-            [x + TILE + 4, y + TILE + 4, -1, -1],
+            [x - 2, y - 2, 1, 1],
+            [x + TILE + 1, y - 2, -1, 1],
+            [x - 2, y + TILE + 1, 1, -1],
+            [x + TILE + 1, y + TILE + 1, -1, -1],
         ] as const) {
-            c.fillRect(Math.min(cx, cx + sx * k), cy - (sy < 0 ? 2 : 0), k, 2);
-            c.fillRect(cx - (sx < 0 ? 2 : 0), Math.min(cy, cy + sy * k), 2, k);
+            c.fillRect(sx > 0 ? cx : cx - k + 1, cy, k, 1);
+            c.fillRect(cx, sy > 0 ? cy : cy - k + 1, 1, k);
         }
     }
 
@@ -966,7 +1044,15 @@ export class ColosseumScene extends BaseScene {
         const bell = this.runService.hopInBellTurn();
         const live = bell !== null ? this.runService.openLiveBout() : null;
         if (live && bell !== null) {
-            await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, bet.seed, bell), false);
+            this.liveBout = live;
+            try {
+                await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, bet.seed, bell), false);
+            } finally {
+                this.liveBout = null;
+                this.controlBell = null;
+                this.pendingControl = null;
+                this.hud.setControl(null);
+            }
         }
         else await this.playBout(plan, planSource(plan), false);
         const settled = await this.runService.settle(bet.seed);
@@ -982,64 +1068,181 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * A live bout's turns. Before the bell's turn it asks which fighter to
-     * take (once: the answer is saved); from then on, before each turn the
-     * pilot acts, it asks for the order and saves it, and only then steps.
-     * A reload finds both saved and replays them without asking again.
+     * A live bout's turns (doc 64 §3.6). From the bell on, before each turn
+     * it settles who acts for the player: a fighter under control waits for
+     * its order (saved first), a take or release the player asked for since
+     * the last turn is answered now, and a turn the AI plays is saved as
+     * played before it is shown. A reload finds all of it saved and replays
+     * it without asking again.
      */
     private liveSource(live: LiveBout, seed: number, bell: number): TurnSource {
+        this.controlBell = bell;
+        this.pendingControl = null;
+        this.publishControl(live);
         return async () => {
             if (live.sim.result) return null;
             const turn = live.nextTurn();
-            if (turn >= bell && !this.runService.receipt()?.bet?.hop) {
-                const id = await this.askClaim(live, turn);
-                if (!this.boutRunning) return null;
-                await this.runService.answerHopIn(seed, id);
-                const pilot = this.runService.receipt()?.bet?.hop?.id ?? null;
-                this.presenter?.setPilot(pilot);
-                this.hud.appendLog([
-                    pilot
-                        ? this.logWriter!.line(turn, 'hopClaim', { who: this.logRoster.get(pilot)?.label ?? pilot }, live.sides.get(pilot))
-                        : this.logWriter!.line(turn, 'hopDecline'),
-                ]);
-            }
-            const hop = this.runService.receipt()?.bet?.hop;
-            if (hop?.id) {
-                this.presenter?.setPilot(live.sim.entities.find(e => e.id === hop.id && e.stats.hp > 0) ? hop.id : null);
-                const saved = hop.orders.some(o => o.turn === turn);
-                if (turn >= hop.at && !saved && live.sim.actsNextTurn(hop.id)) {
-                    const action = await this.askOrder(live, hop.id, turn);
+            if (turn >= bell) {
+                let hop = this.runService.receipt()?.bet?.hop;
+                if (!hop) {
+                    await this.runService.openHopIn(seed);
+                    hop = this.runService.receipt()?.bet?.hop;
+                    if (hop) this.hud.appendLog([this.logWriter!.line(turn, 'hopBell')]);
+                }
+                if (hop && !hop.orders.some(o => o.turn === turn) && turn > hopFrontier(hop)) {
+                    const ordered = await this.controlTurn(live, seed, turn);
                     if (!this.boutRunning) return null;
-                    const order = orderFor(turn, action);
-                    await this.runService.saveHopOrder(seed, order);
-                    if (order.auto) this.hud.appendLog([this.logWriter!.line(turn, 'hopAuto')]);
+                    if (!ordered) await this.runService.markHopSeen(seed, turn);
                 }
             }
+            this.publishControl(live);
             return live.step();
         };
     }
 
-    private fighterView(live: LiveBout, id: string): HopFighterView {
-        const e = live.sim.entities.find(f => f.id === id)!;
-        return { id, species: e.speciesName, label: this.logRoster.get(id)?.label ?? e.speciesName, hp: e.stats.hp, maxHp: e.stats.maxHp };
+    /** The bell's turn of the bout playing live, or null. */
+    private controlBell: number | null = null;
+    /** A take or release asked for since the last turn (the control key). */
+    private pendingControl: 'take' | 'release' | null = null;
+    private liveBout: LiveBout | null = null;
+
+    /** The control key (or the HUD's button): take a fighter, or hand back, at the next turn. */
+    private toggleControl(): void {
+        const live = this.liveBout;
+        if (!live || !this.boutRunning) return;
+        const wait = this.hopWait;
+        // On the order panel the key hands back at once; on the pick it backs out.
+        if (wait) {
+            // Under control (the order, or a switch's pick) the key hands
+            // back; on a first pick it backs out and keeps watching.
+            const hop = this.hud.hop();
+            this.answerHop(hop?.phase === 'order' || (hop?.phase === 'pick' && hop.current) ? 'release' : null);
+            return;
+        }
+        const pilot = hopPilot(this.runService.receipt()?.bet?.hop);
+        const want = pilot ? 'release' : 'take';
+        this.pendingControl = this.pendingControl === want ? null : want;
+        if (want === 'take' && this.pendingControl && !this.canTakeControl()) this.pendingControl = null;
+        this.publishControl(live);
     }
 
-    /** The bell: pause, list the backed side's standing fighters, wait for the pick. */
-    private askClaim(live: LiveBout, turn: number): Promise<string | null> {
-        const backed = this.runService.receipt()?.bet?.side;
+    /** The bet has spent its hop-in already, or the run has one left. */
+    private canTakeControl(): boolean {
         const r = this.runService.receipt();
-        const fighters = live.sim.entities
-            .filter(e => e.stats.hp > 0 && live.sides.get(e.id) === backed)
-            .map(e => this.fighterView(live, e.id));
-        if (!r || fighters.length === 0) return Promise.resolve(null);
-        return new Promise(resolve => {
-            this.hopWait = { resolve: v => resolve(typeof v === 'string' && fighters.some(f => f.id === v) ? v : null), choices: [] };
-            this.hud.setHop({ phase: 'claim', turn, left: hopInsLeft(r), fighters });
+        return !!r?.bet && (r.bet.hop?.id != null || hopInsLeft(r) > 0);
+    }
+
+    private publishControl(live: LiveBout): void {
+        const bet = this.runService.receipt()?.bet;
+        const bell = this.controlBell;
+        if (!bet || bell === null) {
+            this.hud.setControl(null);
+            return;
+        }
+        const pilot = hopPilot(bet.hop);
+        const standing = pilot && live.sim.entities.some(e => e.id === pilot && e.stats.hp > 0);
+        this.presenter?.setPilot(standing ? pilot : null);
+        this.hud.setControl({
+            bell,
+            open: !!bet.hop && (pilot !== null || this.canTakeControl()),
+            pilot: pilot ? this.fighterView(live, pilot) : null,
+            pending: this.pendingControl,
         });
     }
 
-    /** The pilot's turn: pause, offer its four moves and their targets, wait. */
-    private askOrder(live: LiveBout, id: string, turn: number): Promise<EntityAction | null> {
+    /**
+     * One turn from the bell on, with nothing saved for it yet. Returns
+     * whether an order was saved (else the AI plays it, saved as seen).
+     */
+    private async controlTurn(live: LiveBout, seed: number, turn: number): Promise<boolean> {
+        const hop = this.runService.receipt()?.bet?.hop;
+        if (!hop) return false;
+        const saved = hopPilot(hop);
+        const pending = this.pendingControl;
+        this.pendingControl = null;
+        this.publishControl(live);
+        if (pending === 'release' && saved) return this.saveRelease(seed, turn, saved);
+        const alive = (id: string | null) => !!id && live.sim.entities.some(e => e.id === id && e.stats.hp > 0);
+        let pilot: string | null = alive(saved) ? saved : null;
+        // Nobody under control and nobody asked: the AI's turn.
+        if (!saved && pending !== 'take') return false;
+        if (!saved && !this.canTakeControl()) return false;
+        for (;;) {
+            if (!pilot) {
+                // A take, or the fighter under control fainted: backing out
+                // leaves the side to the AI (handed back, if it was ours).
+                const pick = await this.askPick(live, turn, null);
+                if (!this.boutRunning) return false;
+                if (pick === 'release' || pick === null) return saved ? this.saveRelease(seed, turn, saved) : false;
+                pilot = pick;
+            }
+            if (!live.sim.actsNextTurn(pilot)) {
+                // It sits this turn out: keep (or take) it, the AI's turn otherwise.
+                if (pilot === saved) return false;
+                return this.saveOrder(seed, live, turn, pilot, { turn, auto: true });
+            }
+            const answer = await this.askOrder(live, pilot, turn);
+            if (!this.boutRunning) return false;
+            if (answer === 'switch') {
+                const next = await this.askPick(live, turn, pilot);
+                if (!this.boutRunning) return false;
+                if (next === 'release') return saved ? this.saveRelease(seed, turn, saved) : false;
+                if (next !== null) pilot = next;
+                continue;
+            }
+            if (answer === 'release') return saved ? this.saveRelease(seed, turn, saved) : false;
+            return this.saveOrder(seed, live, turn, pilot, orderFor(turn, answer));
+        }
+    }
+
+    private async saveOrder(seed: number, live: LiveBout, turn: number, pilot: string, order: HopOrder): Promise<boolean> {
+        const before = hopPilot(this.runService.receipt()?.bet?.hop);
+        const ok = await this.runService.saveHopOrder(seed, { ...order, id: pilot });
+        if (ok && before !== pilot) {
+            this.hud.appendLog([this.logWriter!.line(turn, 'hopClaim', { who: this.logRoster.get(pilot)?.label ?? pilot }, live.sides.get(pilot))]);
+        }
+        this.publishControl(live);
+        return ok;
+    }
+
+    private async saveRelease(seed: number, turn: number, pilot: string): Promise<boolean> {
+        const ok = await this.runService.saveHopOrder(seed, { turn, release: true });
+        if (ok) this.hud.appendLog([this.logWriter!.line(turn, 'hopRelease', { who: this.logRoster.get(pilot)?.label ?? pilot })]);
+        if (this.liveBout) this.publishControl(this.liveBout);
+        return ok;
+    }
+
+    private fighterView(live: LiveBout, id: string, n?: number): HopFighterView {
+        const e = live.sim.entities.find(f => f.id === id)!;
+        return {
+            id,
+            ...(n !== undefined ? { n } : {}),
+            species: e.speciesName,
+            label: this.logRoster.get(id)?.label ?? e.speciesName,
+            hp: e.stats.hp,
+            maxHp: e.stats.maxHp,
+        };
+    }
+
+    /** Pause: the backed side's standing fighters, numbered on the field; wait for the pick. */
+    private askPick(live: LiveBout, turn: number, current: string | null): Promise<HopPickChoice> {
+        const r = this.runService.receipt();
+        const backed = r?.bet?.side;
+        const fighters = live.sim.entities
+            .filter(e => e.stats.hp > 0 && live.sides.get(e.id) === backed)
+            .map((e, i) => this.fighterView(live, e.id, i + 1));
+        if (!r || fighters.length === 0) return Promise.resolve(current ? 'release' : null);
+        return new Promise(resolve => {
+            this.hopWait = {
+                choices: [],
+                resolve: v => resolve(v === 'release' ? 'release' : typeof v === 'string' && fighters.some(f => f.id === v) ? v : null),
+            };
+            this.hud.setHop({ phase: 'pick', turn, left: hopInsLeft(r), fighters, current });
+        });
+    }
+
+    /** The pilot's turn: pause, offer its four moves, their targets and its facing, wait. */
+    private askOrder(live: LiveBout, id: string, turn: number): Promise<EntityAction | 'switch' | 'release'> {
         const entity = live.sim.entities.find(e => e.id === id)!;
         const side = live.sides.get(id);
         const foes = live.sim.entities.filter(e => e.stats.hp > 0 && live.sides.get(e.id) !== side);
@@ -1049,35 +1252,54 @@ export class ColosseumScene extends BaseScene {
             usable: c.usable,
             ...(c.pp !== undefined ? { pp: c.pp } : {}),
             self: c.self,
-            targets: c.targets.map(t => ({ ...this.fighterView(live, t.id), reach: t.reach, distance: t.distance })),
+            targets: c.targets.map((t, i) => {
+                const foe = foes.find(f => f.id === t.id)!;
+                const face = deltaToDir(foe.position.x - entity.position.x, foe.position.y - entity.position.y);
+                return { ...this.fighterView(live, t.id, i + 1), reach: t.reach, distance: t.distance, face };
+            }),
         }));
+        const canSwitch = live.sim.entities.some(e => e.id !== id && e.stats.hp > 0 && live.sides.get(e.id) === side);
+        // The fighter being ordered wears the gold now, saved or not yet.
+        this.presenter?.setPilot(id);
+        const control = this.hud.control();
+        if (control) this.hud.setControl({ ...control, pilot: this.fighterView(live, id), pending: null });
         return new Promise(resolve => {
             this.hopWait = {
                 choices,
+                aim: (move, dir) => {
+                    const c = choices[move];
+                    return c ? hopAimHits(entity, c.move, dir, live.sim.context) : [];
+                },
                 resolve: v => {
                     if (v === 'wait') resolve({ type: 'wait' });
+                    else if (v === 'switch' || v === 'release') resolve(v);
                     else if (v && typeof v === 'object') {
                         const c = choices[v.move];
-                        if (!c || !c.usable) return resolve(null);
+                        if (!c || !c.usable) return resolve({ type: 'wait' });
+                        if ('aim' in v) {
+                            resolve({ type: 'attack', moveName: c.move, direction: v.aim });
+                            return;
+                        }
                         if (c.self || v.target === null) {
                             resolve({ type: 'attack', moveName: c.move, direction: entity.direction });
                             return;
                         }
-                        resolve(c.targets[v.target]?.action ?? null);
-                    } else resolve(null);
+                        resolve(c.targets[v.target]?.action ?? { type: 'wait' });
+                    } else resolve('release');
                 },
             };
-            this.hud.setHop({ phase: 'order', turn, pilot: this.fighterView(live, id), moves });
+            this.hud.setHop({ phase: 'order', turn, pilot: this.fighterView(live, id), moves, facing: entity.direction, canSwitch });
         });
     }
 
     /** The HUD answered the hop-in prompt the bout is waiting on. */
-    private answerHop(choice: HopOrderChoice | string | null): void {
+    private answerHop(choice: HopOrderChoice | HopPickChoice): void {
         const wait = this.hopWait;
         if (!wait) return;
         this.hopWait = null;
         this.hud.setHop(null);
         this.presenter?.setMarks([], null);
+        this.presenter?.setAim(null);
         wait.resolve(choice);
     }
 
@@ -1099,7 +1321,7 @@ export class ColosseumScene extends BaseScene {
             this.startLinesFor(staging);
             await this.presenter!.stage(staging);
             this.presenter!.resetFrameStats();
-            this.presenter!.setPilot(this.runService.receipt()?.bet?.hop?.id ?? null);
+            this.presenter!.setPilot(exhibition ? null : hopPilot(this.runService.receipt()?.bet?.hop));
             const turnLimit = colosseumTurnLimit(bodies);
             const title = this.boutTitle(staging.matchup);
             const kitSides = exhibition ? [] : (['red', 'blue'] as const).filter(side => side === staging.backed && (this.runService.receipt()?.run.kit.length ?? 0) > 0);
@@ -1120,9 +1342,18 @@ export class ColosseumScene extends BaseScene {
             };
             const first = publish(0);
             this.hud.pushSample({ turn: 0, red: first.red, blue: first.blue });
-            this.cheer(0.6);
-            let lastStanding = { red: first.red.standing, blue: first.blue.standing };
+            this.cheer(staging.matchup.bout >= FINALE_BOUT ? 1 : 0.6);
+            // The Finale opens to the whole house on its feet.
+            if (staging.matchup.bout >= FINALE_BOUT) this.crowd?.emote(CROWD_EMOTES.comeback, this.cameras.main.midPoint.x);
+            this.worstDeficit = { red: 0, blue: 0 };
+            this.comebackShown = false;
             let lastTurn = 0;
+            // The scoreboard reads the same HP the bars do, at the moment a
+            // hit lands (`onChange`), coalesced to one publish a frame.
+            this.flushScore = () => {
+                this.scoreDirty = false;
+                publish(lastTurn);
+            };
             const result = await this.presenter!.play(source, {
                 onTurn: turn => {
                     // The sim's last step ends the bout before it writes the
@@ -1131,16 +1362,20 @@ export class ColosseumScene extends BaseScene {
                     lastTurn = turn > 0 ? turn : lastTurn + 1;
                     publish(lastTurn);
                 },
+                onChange: () => {
+                    this.scoreDirty = true;
+                },
+                onMoment: m => this.onMoment(m),
                 onTurnPlayed: (events: readonly ColosseumEvent[]) => {
                     const s = publish(lastTurn);
                     this.hud.pushSample({ turn: lastTurn, red: s.red, blue: s.blue });
                     this.hud.appendLog(this.logWriter!.turn(events, lastTurn));
-                    // A KO: that side's fans gasp, the other stand cheers.
-                    if (s.red.standing < lastStanding.red) this.cheer(0.35, 'south');
-                    if (s.blue.standing < lastStanding.blue) this.cheer(0.35, 'north');
-                    lastStanding = { red: s.red.standing, blue: s.blue.standing };
                 },
             });
+            this.scoreDirty = false;
+            this.flushScore = () => {
+                this.scoreDirty = false;
+            };
             if (result) {
                 publish(lastTurn);
                 this.presenter!.celebrate(result.winner);
@@ -1215,7 +1450,7 @@ export class ColosseumScene extends BaseScene {
             speed: this.speed,
             tier: this.presenter?.tier ?? null,
             pit: this.layout ? { w: this.layout.pit.w, h: this.layout.pit.h } : null,
-            crowd: this.crowd.reduce((n, strip) => n + strip.bodies, 0),
+            crowd: this.crowd?.size ?? 0,
             hosts: this.hosts.filter(h => h.sprite.visible).length,
             zoom: this.cameras.main.zoom,
             frameStats: this.lastFrameStats,
