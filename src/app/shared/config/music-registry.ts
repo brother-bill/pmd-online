@@ -174,12 +174,15 @@ export const MENU_BGM = 'rescue_team_dx/1-3-file-select';
 export const QUIZ_BGM = 'feature/personality-quiz/quiz-music.ogg';
 
 /**
- * The title screen's loop (doc 40 §4) — Rescue Team's own title theme, 31s.
+ * The title screen's loop (doc 40 §4) — Rescue Team DX's title theme
+ * (owner 2026-10-27), 34.48 s: Blue Rescue Team's arrangement beat for beat
+ * with a longer tail. The title film's loop (`TITLE_SCREEN_LOOP_FRAMES`) is
+ * cut to that length.
  *
  * Reached through `MusicService.play(TITLE_BGM, { loop: true })` like every
  * other screen theme, so it follows the master/music sliders.
  */
-export const TITLE_BGM = 'blue_rescue_team/1-2-title-screen';
+export const TITLE_BGM = 'rescue_team_dx/1-2-title-screen';
 
 /**
  * The intro song — **preloaded, and normally never played.**
@@ -188,9 +191,11 @@ export const TITLE_BGM = 'blue_rescue_team/1-2-title-screen';
  * (`TITLE_INTRO_VIDEO`), so nothing plays this during the intro; it is
  * warmed alongside the other two so the boot sequence is holding the whole
  * front door in cache, and it is the track to reach for if the intro ever
- * needs scoring from the app side rather than from the file.
+ * needs scoring from the app side rather than from the file. Rescue Team DX's
+ * (owner 2026-10-27): the Blue Rescue Team intro beat for beat, so the film's
+ * edit kept its timings (`TITLE_INTRO_SECONDS`).
  */
-export const INTRO_BGM = 'blue_rescue_team/1-1-intro';
+export const INTRO_BGM = 'rescue_team_dx/1-1-intro';
 
 /** Default fight music on a boss floor without a scripted cutscene. */
 export const BOSS_BATTLE_BGM = 'rescue_team_dx/1-27-boss-battle';

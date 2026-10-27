@@ -528,3 +528,21 @@ matrix, dusk sooner); the title loop is the same file.
 keyframe per title loop; see "Encoding the v5 cuts"), the intro camera
 snapped to the frame, and the head emotes' glyphs centred on their ink. Both
 versions = `2026-10-25.1`.
+
+**2026-10-27**: the Rescue Team DX songs (owner). The intro (`v-town-v5`)
+is re-mixed with `rescue_team_dx/1-1-intro.mp3` and keeps its 19.0 s edit:
+DX plays the Blue Rescue Team intro beat for beat (onset cross-correlation
+peaks at 0 ms lag) and its file's last 2.1 s is reverb, −52 dB under the music by 19.0. The
+title loop (`v-town-v5-title`) is re-rendered at 2069 frames (34.483 s, the
+DX title song's 34.4816 s; `TITLE_SCREEN_LOOP_FRAMES`), its crowd's lines,
+emotes and apparitions stretched with it. Both versions = `2026-10-27.1`,
+and from this cut **the keys carry the version** (`title-registry.ts`), so
+the upload lands beside the live files and the deploy is the switch:
+
+```bash
+cd local-assets/video/film/upload
+CC="public, max-age=31536000, immutable"
+aws s3 cp title-intro-2026-10-27.1.mp4  s3://pmd-online-images/video/title-intro-2026-10-27.1.mp4  --profile r2-prod --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-screen-2026-10-27.1.mp4 s3://pmd-online-images/video/title-screen-2026-10-27.1.mp4 --profile r2-prod --content-type video/mp4  --cache-control "$CC"
+aws s3 cp title-screen-2026-10-27.1.jpg s3://pmd-online-images/video/title-screen-2026-10-27.1.jpg --profile r2-prod --content-type image/jpeg --cache-control "$CC"
+```

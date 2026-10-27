@@ -14,13 +14,29 @@
  * (S 0 · SE 1 · E 2 · NE 3 · N 4 · NW 5 · W 6 · SW 7).
  */
 
-import { EMOTES as SQUARE_EMOTES } from '../town-r3/crowd-data.js';
-export { PERIOD, LINES, KEEPERS_EXTRA } from '../town-r3/crowd-data.js';
+import { EMOTES as SQUARE_EMOTES, LINES as SQUARE_LINES, PERIOD as SQUARE_PERIOD } from '../town-r3/crowd-data.js';
+export { KEEPERS_EXTRA } from '../town-r3/crowd-data.js';
 
+/**
+ * The loop's length (s): the Rescue Team DX title song's, 2069 frames at 60
+ * fps (2026-10-27; `TITLE_SCREEN_LOOP_FRAMES` in title-registry.ts). It was
+ * Blue Rescue Team's 1859. Walkers and fliers keep their speeds and their
+ * phases (fractions of the loop); the conversation, the emotes and the
+ * apparitions, timed in seconds on the old loop, are stretched by `STRETCH`
+ * with their durations kept, so the loop is the old one played out over the
+ * longer song, with no gap of 3.5 s at its end. Stretching only widens the
+ * gaps between bubbles, so none overlaps or straddles the seam that did not.
+ */
+export const PERIOD = 2069 / 60;
+const STRETCH = PERIOD / SQUARE_PERIOD;
+/** A second on the old loop, on this one. */
+const stretched = at => Math.round(at * STRETCH * 100) / 100;
+const later = ([who, at, ...rest]) => [who, stretched(at), ...rest];
+
+export const LINES = SQUARE_LINES.map(later);
 // Munchlax's '…' at 12.2 s ran into its 'Not me.' line at 12.8 s (the bubble
 // and the emote shared the same head). It now ends just as the line opens.
-export const EMOTES = SQUARE_EMOTES.map(e => (e[0] === 'Munchlax' && e[3] === '…' ? ['Munchlax', 11.9, 0.8, '…'] : e));
-import { PERIOD } from '../town-r3/crowd-data.js';
+export const EMOTES = SQUARE_EMOTES.map(e => (e[0] === 'Munchlax' && e[3] === '…' ? ['Munchlax', 11.9, 0.8, '…'] : e)).map(later);
 
 const S = 0, SE = 1, E = 2, N = 4, W = 6, SW = 7;
 
@@ -79,10 +95,10 @@ export const FLYERS = [
     { name: 'Togekiss', path: [[132, 402], [892, 378]], speed: 55, period: PERIOD, phase: 0.2254, lift: 50, wave: [4, 1.4] },
 ];
 
-/** Darkrai out of a mist on the grass above the storage; Mew over the eastern houses. */
+/** Darkrai out of a mist on the grass above the storage; Mew over the eastern houses (at the old loop's 9.0 and 12.6 s, stretched). */
 export const APPARITIONS = [
-    { name: 'Darkrai', at: 9.0, dur: 3.0, x: 292, y: 360, kind: 'mist', dir: E },
-    { name: 'Mew', at: 12.6, dur: 4.2, path: [[682, 238], [722, 224], [762, 236], [792, 226]], lift: 30, kind: 'sparkle', dir: E },
+    { name: 'Darkrai', at: stretched(9.0), dur: 3.0, x: 292, y: 360, kind: 'mist', dir: E },
+    { name: 'Mew', at: stretched(12.6), dur: 4.2, path: [[682, 238], [722, 224], [762, 236], [792, 226]], lift: 30, kind: 'sparkle', dir: E },
 ];
 
 void N;

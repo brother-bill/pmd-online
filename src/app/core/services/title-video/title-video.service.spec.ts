@@ -94,7 +94,7 @@ describe('TitleVideoService: the film has a soundtrack', () => {
     it('fetches the film CORS-clean so its audio can be tapped', async () => {
         const ready = service.prepare({ video: 'intro' });
         expect(video().crossOrigin).toBe('anonymous');
-        expect(video().src).toContain('title-intro.mp4?v=');
+        expect(video().src).toMatch(/title-intro-[\d.-]+\.mp4\?v=/);
 
         video().dispatchEvent(new Event('canplay'));
         expect(await ready).toBe(true);
