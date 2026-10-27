@@ -48,6 +48,7 @@ import { Home3dOverlayService } from '../../services/home/home-3d-overlay.servic
 import { scopeGameKeyboardCapture } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { keepGameClockRealTime } from '../../../shared/lib/time/game-clock';
 import { keepTweensOffClockSteps } from '../../../shared/lib/time/tween-clock';
+import { guardBackgroundSfx } from '../../../shared/lib/audio/background-sfx';
 import { installDevicePixelCanvas } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import { setCanvasTextScale } from '../../../shared/lib/canvas-text/screen-text-size';
 import { MENU_BORDER_PATH } from '../../../shared/config/menu-border.config';
@@ -270,6 +271,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private restoreGameClock?: () => void;
     private restoreTweenClock?: () => void;
     private releaseDevicePixels?: () => void;
+    private releaseSfxGuard?: () => void;
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
@@ -277,6 +279,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.restoreGameClock?.();
         this.restoreTweenClock?.();
         this.releaseDevicePixels?.();
+        this.releaseSfxGuard?.();
         clearTimeout(this.resizeDebounce);
     }
 
@@ -345,6 +348,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // The effect above only re-fires on slider changes — apply the
         // persisted gain to the freshly created game once here
         this.game.sound.volume = this.audioSettings.sfxGain();
+        // …and a sound asked for while the tab is hidden is dropped rather
+        // than queued on a suspended context to burst out, all at once, when
+        // the player comes back; an unfocused window on another monitor
+        // plays live (owner report 2026-10-27; see background-sfx.ts)
+        this.releaseSfxGuard = guardBackgroundSfx(this.game.sound, {
+            gain: () => this.audioSettings.sfxGain(),
+        });
         setCanvasTextScale(this.game, this.uiSettings.scale());
         // setTimeout(() => {
         //     this.game?.destroy(true);
