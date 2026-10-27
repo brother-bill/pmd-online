@@ -101,13 +101,15 @@ describe('the book on a placed formation (doc 64 §1.6)', () => {
 
     it('prices any formation short of a lock, down to ×1.01 (owner, 2026-10-27)', () => {
         // The old rule refused these; now they are priced, and never above even money.
-        for (const p of [0.9, 0.93, 0.95, 0.97]) {
+        for (const p of [0.9, 0.93, 0.95]) {
             const m = formationMultiple(odds(p), 'red', 0);
             expect(m).not.toBeNull();
             expect(m!).toBeGreaterThanOrEqual(C.multipleMin);
             expect(stakeEv(formationUpperShare(odds(p), 'red'), 0, m!)).toBeLessThanOrEqual(C.formationMaxEv + 1e-9);
         }
-        expect(formationMultiple(odds(0.97), 'red', 0)).toBe(C.multipleMin);
+        expect(formationMultiple(odds(0.95), 'red', 0)).toBe(C.multipleMin);
+        // At three standard errors a 97% side on 400 trials is a lock (below).
+        expect(formationMultiple(odds(0.97), 'red', 0)).toBeNull();
         // A 75% Finale side is priced too, under the band, not refused.
         const finale = formationMultiple(odds(0.75), 'red', FINALE)!;
         expect(finale).toBeGreaterThanOrEqual(C.multipleMin);
