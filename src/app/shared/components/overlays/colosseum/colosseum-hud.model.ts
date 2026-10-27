@@ -22,6 +22,8 @@ export interface ScoutGroup {
     /** "12" or "12–15". */
     levels: string;
     moves: string[];
+    /** The species' types, as the dex names them ("Water", "Flying"). */
+    types: string[];
 }
 
 /** A side grouped by species, biggest group first (§1.2: "Rattata ×9"). */
@@ -41,6 +43,7 @@ export function scoutSide(fighters: readonly ColosseumFighterSpec[]): ScoutGroup
             count: g.count,
             levels: g.lo === g.hi ? `${g.lo}` : `${g.lo}–${g.hi}`,
             moves: [...g.moves],
+            types: [...(getPMDSpecies(species)?.types ?? [])],
         }))
         .sort((a, b) => b.count - a.count || a.species.localeCompare(b.species));
 }

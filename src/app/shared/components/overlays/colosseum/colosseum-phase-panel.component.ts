@@ -19,6 +19,7 @@ import type { ColosseumSide, KitPiece } from '../../../lib/colosseum/colosseum-t
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
+import { TypeChipComponent } from '../../type-chip/type-chip.component';
 import {
     affixLines,
     colosseumT,
@@ -52,7 +53,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[attr.data-phase]': 'phaseKey()' },
-    imports: [NgTemplateOutlet, LibGameButtonDirective, LibGameRangeDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
+    imports: [NgTemplateOutlet, TypeChipComponent, LibGameButtonDirective, LibGameRangeDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
     template: `
         <app-pmd-scroll-shell class="body-shell">
             <div class="body" appPmdDialogScroll [attr.aria-label]="bodyLabel()" data-testid="colosseum-panel-body">
@@ -111,6 +112,16 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                                         @for (g of side === 'red' ? scout().red : scout().blue; track g.species) {
                                             <span class="group">
                                                 <span>{{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}</span>
+                                                @if (g.types.length > 0) {
+                                                    <span class="types"
+                                                        role="img"
+                                                        [attr.aria-label]="t('story.colosseum.scout.types', { types: g.types.join(' / ') })"
+                                                        [attr.data-testid]="'colosseum-types-' + side">
+                                                        @for (type of g.types; track type) {
+                                                            <app-type-chip [type]="type" />
+                                                        }
+                                                    </span>
+                                                }
                                                 <small>{{ g.moves.join(' · ') }}</small>
                                             </span>
                                         }
@@ -278,7 +289,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 flex-direction: column;
                 gap: 12px;
                 min-height: 0;
-                font-size: var(--colosseum-type-md);
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.25;
             }
             .body-shell {
@@ -298,7 +309,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
             .panel-title {
                 margin: 0;
                 font-weight: normal;
-                font-size: var(--colosseum-type-xl);
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 0.8;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -337,7 +348,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 display: flex;
                 align-items: center;
                 gap: 12px;
-                font-size: var(--colosseum-type-md);
+                font-size: calc(13px * var(--ui-font-scale, 1));
             }
             .badge {
                 padding: 3px 10px;
@@ -352,7 +363,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
             }
             .count {
                 flex: 1;
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #c9d4e8;
             }
             .multiple {
@@ -362,10 +373,16 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 display: flex;
                 flex-direction: column;
                 gap: 2px;
-                font-size: var(--colosseum-type-sm);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+            .types {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin: 2px 0;
             }
             .group small {
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #c9d4e8;
                 line-height: 1.25;
             }
@@ -389,7 +406,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 gap: 6px;
             }
             .stake-label {
-                font-size: var(--colosseum-type-sm);
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
             .stake-controls {
                 display: flex;
@@ -406,7 +423,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 color: var(--pmd-gold, #f8d030);
             }
             .kit-line {
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
             }
             .cap {
                 color: var(--pmd-warn, #ffb347);

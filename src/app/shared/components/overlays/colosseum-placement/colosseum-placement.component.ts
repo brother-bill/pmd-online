@@ -123,14 +123,14 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             }
             .title {
                 margin: 0 0 6px;
-                font-size: var(--colosseum-type-xl);
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold, #f8d030);
             }
             .intro,
             .keys,
             .status {
                 margin: 6px 0 0;
-                font-size: var(--colosseum-type-md);
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
             .keys {
@@ -141,7 +141,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             }
             .quote {
                 margin: 10px 0 0;
-                font-size: var(--colosseum-type-md);
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1;
                 color: var(--pmd-gold, #f8d030);
             }

@@ -224,22 +224,16 @@
     @include brand.declare-tokens();
 }
 
-// Marowak's Colosseum: one type scale for every panel (the HUD's bars, the
-// bet / result column, Kit, Log, the hop-in, the placement panel), so no
-// panel reads in a bigger or blockier face than its neighbours (owner
-// 2026-10-26). Design px times --ui-font-scale, like the rest of the design
-// space. The face is the brand's (`type.ui` in brand.config.json, through
-// --font-family-base, which every panel host sets and every game button
-// inherits). The game buttons take their size from the lib's own token,
-// set here once for the Colosseum; no panel sizes a button itself.
+// Marowak's Colosseum sizes its text the way every design-space HUD does
+// (CLAUDE.md "UI magnification"): design px times --ui-font-scale, no scale
+// of its own. Its steps are 11-14 px body and 16 px titles (owner
+// 2026-10-27: the 6.5-11 px it had, then the dungeon HUD's 9-12, still read
+// tiny at 1440p, the spoils, header and footer included). The one thing set
+// here is the lib's own button token, so every Colosseum game button matches
+// its panel's body.
 app-colosseum-hud,
 app-colosseum-placement {
-    --colosseum-type-xs: calc(6.5px * var(--ui-font-scale, 1));
-    --colosseum-type-sm: calc(7.5px * var(--ui-font-scale, 1));
-    --colosseum-type-md: calc(8px * var(--ui-font-scale, 1));
-    --colosseum-type-lg: calc(9px * var(--ui-font-scale, 1));
-    --colosseum-type-xl: calc(11px * var(--ui-font-scale, 1));
-    --lib-game-btn-font-size: var(--colosseum-type-sm);
+    --lib-game-btn-font-size: calc(13px * var(--ui-font-scale, 1));
 }
 
 app-pmd-scroll-shell > [data-pmd-scroll-region] {
