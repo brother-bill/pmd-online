@@ -418,12 +418,31 @@ app-pmd-dialog-frame :focus:not(.cdk-visually-hidden, [data-pmd-focus-target], [
     --pmd-ring-frame: max(2px, calc(1.5px / var(--ui-scale, 1)));
     --pmd-ring-offset: calc(-1 * (var(--pmd-ring-width) + var(--pmd-ring-frame)));
     --pmd-ring-clearance: calc(var(--pmd-ring-width) + 2 * var(--pmd-ring-frame) + 1px);
+    // The selected stripe (below), as wide as the whole focus band.
+    --pmd-selected-stripe: calc(var(--pmd-ring-width) + 2 * var(--pmd-ring-frame));
 }
 
 .pmd-focus-strong .pmd-button:focus:not(:disabled) {
     // Painted under the outline: dark from the border to one frame inside
     // the ring's inner edge, the ring on top, so a dark line shows either side.
     box-shadow: inset 0 0 0 calc(var(--pmd-ring-frame) - var(--pmd-ring-offset)) rgba(6, 10, 22, 0.92);
+}
+
+// Selected, in the strong scope, is a different SHAPE from focus, not only
+// a different colour (owner 2026-10-26: on the hop-in's order step the
+// picked move and the focused Use button both read as "the cursor"): a gold
+// wash and a solid gold stripe down the left edge, with the button's own
+// light border kept. Focus stays the framed ring all round. A selected
+// button that is also focused shows both, the stripe over the frame.
+.pmd-focus-strong .pmd-button[aria-pressed='true'] {
+    border-color: rgba(255, 255, 255, 0.35);
+    box-shadow: inset var(--pmd-selected-stripe) 0 0 var(--pmd-gold);
+}
+
+.pmd-focus-strong .pmd-button[aria-pressed='true']:focus:not(:disabled) {
+    box-shadow:
+        inset var(--pmd-selected-stripe) 0 0 var(--pmd-gold),
+        inset 0 0 0 calc(var(--pmd-ring-frame) - var(--pmd-ring-offset)) rgba(6, 10, 22, 0.92);
 }
 
 // The scroll region stays content, never a tab stop. Its separate retro

@@ -164,8 +164,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
                 @if (store.stage() === 'watching' && store.watch(); as w) {
                     <section class="scoreboard strip" data-testid="colosseum-scoreboard" [attr.aria-label]="w.title">
-                        @for (side of sides; track side) {
-                            <div class="team" [class]="'team ' + side" [attr.data-testid]="'colosseum-team-' + side">
+                        @for (side of store.screenSides(); track side; let first = $first) {
+                            <div class="team" [class]="'team ' + side + (first ? ' west' : ' east')" [attr.data-testid]="'colosseum-team-' + side">
                                 <div class="team-head">
                                     <span class="badge" [class]="'badge ' + side">{{ sideName(side) }}</span>
                                     @if (w.backed === side) {
@@ -181,14 +181,14 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                                     <span class="pct">{{ t('story.colosseum.strength.hp', { pct: round(share(w[side].hp, w[side].maxHp)) }) }}</span>
                                 </div>
                             </div>
-                            @if (side === 'red') {
+                            @if (first) {
                                 <div class="centre">
                                     <div class="centre-head">
                                         <span class="title">{{ w.title }}</span>
                                         <span class="turn" data-testid="colosseum-turn">{{ t('story.colosseum.turn', { n: w.turn, limit: w.turnLimit }) }}</span>
                                     </div>
-                                    <div class="tug" role="img" [attr.aria-label]="tugLabel()">
-                                        <span class="tug-red" [style.width.%]="tug() * 100"></span>
+                                    <div class="tug" [class]="'tug west-' + store.west()" role="img" [attr.aria-label]="tugLabel()">
+                                        <span class="tug-west" [class]="'tug-west ' + store.west()" [style.width.%]="tugWest() * 100"></span>
                                         <span class="tug-mid" aria-hidden="true"></span>
                                     </div>
                                     <div class="centre-foot">
@@ -357,8 +357,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 gap: 10px;
                 white-space: nowrap;
             }
-            .team.blue .team-head,
-            .team.blue .hp {
+            .team.east .team-head,
+            .team.east .hp {
                 flex-direction: row-reverse;
             }
             .badge {
@@ -377,7 +377,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             .standing {
                 flex: 1;
             }
-            .team.blue .standing {
+            .team.east .standing {
                 text-align: right;
             }
             .kos {
@@ -437,12 +437,18 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 border-radius: 3px;
                 overflow: hidden;
             }
-            .tug-red {
+            .tug-west {
                 position: absolute;
                 left: 0;
                 top: 0;
                 bottom: 0;
                 background: #ff6b5e;
+            }
+            .tug.west-blue {
+                background: #ff6b5e;
+            }
+            .tug-west.blue {
+                background: #6fa3ff;
             }
             .tug-mid {
                 position: absolute;
@@ -513,7 +519,6 @@ export class ColosseumHudComponent {
     private readonly device = inject(InputDeviceService);
     protected readonly t = colosseumT(this.trans);
 
-    protected readonly sides: readonly ColosseumSide[] = ['red', 'blue'];
     protected readonly speeds = [1, 2, 3] as const;
     protected readonly kitAction = INPUT_ACTIONS.COLOSSEUM_KIT;
     protected readonly logAction = INPUT_ACTIONS.COLOSSEUM_LOG;
@@ -535,6 +540,8 @@ export class ColosseumHudComponent {
     protected readonly kitSide = computed(() => this.receipt()?.bet?.side ?? this.store.watch()?.backed ?? this.betSide());
 
     protected readonly mo = computed(() => momentum(this.store.samples()));
+    /** The west (screen-left) side's share of the tug, so the bar fills from its end. */
+    protected readonly tugWest = computed(() => (this.store.west() === 'red' ? this.tug() : 1 - this.tug()));
     protected readonly tug = computed(() => {
         const w = this.store.watch();
         return w ? tugShare(w.red, w.blue) : 0.5;

@@ -7565,6 +7565,8 @@
                 "auto": "AIに　まかせる",
                 "keys": "{{move}}で　選ぶ・{{confirm}}で　決定・{{back}}で　AIに　まかせる",
                 "keysClaim": "{{move}}で　選ぶ・{{confirm}}で　操作する・{{back}}で　観戦を　続ける",
+                "tapClaim": "選手を　タップして　操作するか、観戦を　続けよう。",
+                "tapOrder": "わざを　タップしてから　相手を　タップしよう。",
                 "arrows": "矢印キー",
                 "dpad": "十字ボタン"
             },

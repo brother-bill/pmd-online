@@ -38,6 +38,7 @@ import {
     ColosseumPresenter,
     SIDE_COLOURS,
     planSource,
+    westSideOf,
     type BoutStaging,
     type ColosseumSpeed,
     type PresenterFrameStats,
@@ -346,9 +347,11 @@ export class ColosseumScene extends BaseScene {
         east?.setTint(redWest ? SIDE_COLOURS.blue.ring : SIDE_COLOURS.red.ring);
     }
 
+    /** The start lines and the HUD's left/right order, from the one read of the field. */
     private startLinesFor(plan: BoutStaging): void {
-        const red = plan.opening.find(e => plan.sides.get(e.id) === 'red');
-        if (red) this.setStartLines(red.direction === 'right');
+        const west = westSideOf(plan);
+        this.setStartLines(west === 'red');
+        this.hud.setWest(west);
     }
 
     private placeProps(props: readonly PropPlacement[]): void {

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
-import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
+import { chatBubbleAnchor, drawnBoxAboutCentre } from '../../../shared/lib/chat/bubble-anchor';
+import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './colosseum-bar-layout';
 import type { ColosseumBoutPlan } from '../../services/colosseum/colosseum-run.service';
 import type { ColosseumEvent, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import { PMDAnimationDriver, type Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -68,6 +69,27 @@ const BAR_GAP = 1;
 
 /** What the presenter needs to stand a bout up (a sealed plan or a live bout). */
 export type BoutStaging = Pick<ColosseumBoutPlan, 'opening' | 'sides' | 'backed'>;
+
+/**
+ * The side standing on the WEST half (screen left) of a staged bout: the one
+ * whose fighters' mean column is lower. Read from the very positions the
+ * presenter puts the sprites at, so the start-line tint, the rings and the
+ * HUD's left/right order all come from one place and cannot disagree
+ * (Red is always west since the sim lane pinned the gates, 2026-10-26; this
+ * keeps the HUD honest if that ever changes).
+ */
+export function westSideOf(plan: Pick<BoutStaging, 'opening' | 'sides'>): ColosseumSide {
+    const sum = { red: 0, blue: 0 };
+    const count = { red: 0, blue: 0 };
+    for (const e of plan.opening) {
+        const side = plan.sides.get(e.id);
+        if (!side) continue;
+        sum[side] += e.position.x;
+        count[side]++;
+    }
+    if (count.red === 0 || count.blue === 0) return 'red';
+    return sum.blue / count.blue < sum.red / count.red ? 'blue' : 'red';
+}
 
 /** The next turn's events, or null when the bout is over. */
 export type TurnSource = () => Promise<readonly ColosseumEvent[] | null>;
@@ -212,7 +234,9 @@ export class ColosseumPresenter {
         this.speed = opts.speed;
         this.monitor = new DegradeMonitor('high', opts.forcedTier ?? null, opts.reducedMotion);
         this.budget = tierBudget(this.monitor.tier, 0);
-        this.bars = scene.add.graphics().setDepth(FIGHTER_DEPTH + 50);
+        // Under every fighter (above the rings): a bar the layout could not
+        // keep clear of a neighbour is hidden behind its body, never over it.
+        this.bars = scene.add.graphics().setDepth(FIGHTER_DEPTH - 0.25);
         ColosseumPresenter.ensureTextures(scene);
         for (let i = 0; i < P.damageNumberPool; i++) {
             const text = createDamageNumber(scene, scene.cameras.main.zoom, 0, 0, false)
@@ -728,7 +752,12 @@ export class ColosseumPresenter {
         if (showPilot) {
             const x = Math.round(pilot.sprite!.x);
             this.pilotRing.setPosition(x, Math.round(pilot.sprite!.y + 8)).setAlpha(pulse);
-            this.pilotChevron.setPosition(x, Math.round(this.barTop(pilot) - 2 - (this.opts.reducedMotion ? 0 : Math.round(pulse * 2))));
+            // The chevron points at the pilot's bar wherever the layout put it
+            // (beside the head in a packed column), never into a neighbour.
+            const spot = this.barSpots.get(pilot.id);
+            const cx = spot ? spot.x + (BAR_W + 4) / 2 : x;
+            const top = spot ? spot.y : this.barTop(pilot);
+            this.pilotChevron.setPosition(Math.round(cx), Math.round(top - 2 - (this.opts.reducedMotion ? 0 : Math.round(pulse * 2))));
         }
         this.reticles.forEach((reticle, i) => {
             const mark = this.marks[i];
@@ -807,12 +836,25 @@ export class ColosseumPresenter {
         // Before the first turn every bar is full and says nothing; at the
         // gates they would only crowd the line-up.
         const hideFull = this.budget.hideFullBars || !this.live;
+        const bodies = new Map<string, BarBox>();
+        const requests: BarRequest[] = [];
         for (const f of this.fighters.values()) {
             if (!f.alive || !f.sprite?.visible) continue;
+            const body = this.bodyBox(f);
+            bodies.set(f.id, body);
+            if (hideFull && f.hp >= f.maxHp && f.id !== this.pilotId) continue;
+            requests.push({ id: f.id, cx: f.sprite.x, aboveTop: this.barTop(f), body });
+        }
+        // Re-solve only when a fighter moved, appeared, fell or showed its bar;
+        // a standing line-up (or a frame where only HP changed) keeps its spots.
+        if (this.barInputsChanged(requests, bodies)) this.barSpots = layoutBars(requests, bodies, BAR_W + 4, BAR_H);
+        for (const f of this.fighters.values()) {
+            const spot = this.barSpots.get(f.id);
+            if (!spot || !f.sprite) continue;
             const pilot = f.id === this.pilotId;
-            if (hideFull && f.hp >= f.maxHp && !pilot) continue;
-            const x = Math.round(f.sprite.x - BAR_W / 2);
-            const y = this.barTop(f) + 2;
+            // The layout speaks in the bar's outer box; the fills sit 2 px in.
+            const x = spot.x + 2;
+            const y = spot.y + 2;
             const share = Math.max(0, Math.min(1, f.hp / Math.max(1, f.maxHp)));
             // The frame is the side's colour (gold for the pilot), so even a
             // yellow (low) bar still says whose it is.
@@ -825,6 +867,54 @@ export class ColosseumPresenter {
             g.fillStyle(share > 0.25 ? SIDE_COLOURS[f.side].bar : 0xffd04a, 1);
             g.fillRect(x, y, Math.max(1, Math.round(BAR_W * share)), BAR_H - 4);
         }
+    }
+
+    /** Where each drawn bar went this frame (the pilot's chevron sits over it). */
+    private barSpots = new Map<string, BarSpot>();
+    /** The layout's last inputs, flattened (ids, then numbers), to skip an unchanged re-solve. */
+    private barIds: string[] = [];
+    private barNums: number[] = [];
+
+    private barInputsChanged(requests: readonly BarRequest[], bodies: ReadonlyMap<string, BarBox>): boolean {
+        const ids: string[] = [];
+        const nums: number[] = [];
+        for (const r of requests) {
+            ids.push(r.id);
+            nums.push(r.cx, r.aboveTop);
+        }
+        for (const [id, b] of bodies) {
+            ids.push(id);
+            nums.push(b.x0, b.y0, b.x1, b.y1);
+        }
+        const same =
+            ids.length === this.barIds.length &&
+            nums.length === this.barNums.length &&
+            ids.every((id, i) => id === this.barIds[i]) &&
+            nums.every((n, i) => n === this.barNums[i]);
+        this.barIds = ids;
+        this.barNums = nums;
+        return !same;
+    }
+
+    /**
+     * The world box a fighter's sprite draws in: its sheet's drawn box
+     * (every frame, `drawnBoxAboutCentre`) placed at the frame centre, or,
+     * when the sheet cannot be read, a tile-wide box from its head to its feet.
+     */
+    private bodyBox(f: Fighter): BarBox {
+        const s = f.sprite!;
+        const box = drawnBoxAboutCentre(s.texture);
+        if (box) {
+            const cx = s.x - (s.displayOriginX - s.width / 2) * s.scaleX;
+            const cy = s.y - (s.displayOriginY - s.height / 2) * s.scaleY;
+            return {
+                x0: cx + box.left * s.scaleX,
+                x1: cx + box.right * s.scaleX,
+                y0: cy + box.top * s.scaleY,
+                y1: cy + box.bottom * s.scaleY,
+            };
+        }
+        return { x0: s.x - TILE * 0.4, x1: s.x + TILE * 0.4, y0: s.y - f.headRise + BAR_GAP, y1: s.y + 4 };
     }
 
     /** World-px box around every standing fighter (null: none), for the action camera. */

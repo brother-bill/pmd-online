@@ -96,7 +96,7 @@ import {
                     @case ('bet') {
                         @if (line(); as l) {
                             <div class="sides" role="group" [attr.aria-label]="t('story.colosseum.bet.pick')">
-                                @for (side of sides; track side) {
+                                @for (side of store.screenSides(); track side) {
                                     <button type="button"
                                         #primary
                                         appPmdButton="card"
@@ -321,10 +321,17 @@ import {
                 flex-wrap: wrap;
                 gap: 10px;
             }
-            .sides,
             .pieces {
                 display: flex;
                 flex-direction: column;
+                gap: 12px;
+            }
+            /* Side by side, in the order they stand on the field (the store's
+               screenSides): the left card is the side at the left gate. */
+            .sides {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                align-items: stretch;
                 gap: 12px;
             }
             .card-head {
@@ -418,7 +425,6 @@ export class ColosseumPhasePanelComponent {
     protected readonly t = colosseumT(this.trans);
 
     protected readonly rules = BALANCE.colosseum;
-    protected readonly sides: readonly ColosseumSide[] = ['red', 'blue'];
     protected readonly receipt = this.run.receipt;
     protected readonly buyInAmount = signal<number | null>(null);
     private readonly stakeChoice = signal<number | null>(null);
