@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { formatAttemptExport } from '../../../lib/multiplayer/issue-report';
 import { buildDiagnosticsView, type DiagnosticsView } from './party-diagnostics-view';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed';
 
@@ -22,6 +23,7 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
  * never leaves through either.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-party-diagnostics-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,14 +34,14 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
             <div class="diag-controls">
                 <button
                     type="button"
-                    class="pmd-button refresh-diagnostics"
+                    libGameBtn variant="secondary" class="refresh-diagnostics"
                     [disabled]="busy()"
                     (click)="refresh()">
                     {{ t(busy() ? 'story.party.status.diag.refreshing' : 'story.party.status.diag.refresh') }}
                 </button>
                 <button
                     type="button"
-                    class="pmd-button copy-diagnostics"
+                    libGameBtn variant="secondary" class="copy-diagnostics"
                     [disabled]="!view()"
                     (click)="copy()">
                     {{ t('story.party.status.diag.copy') }}
@@ -62,7 +64,7 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
                     readonly
                     spellcheck="false"
                     [value]="copyText()"></textarea>
-                <button type="button" class="pmd-button select-diagnostics" (click)="diagnosticsField.select()">
+                <button type="button" libGameBtn variant="secondary" class="select-diagnostics" (click)="diagnosticsField.select()">
                     {{ t('story.party.status.diag.select') }}
                 </button>
             </div>

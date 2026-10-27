@@ -9,7 +9,7 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
  * and the amount) and WHEN and ON WHOM (the detail line), and, when the
  * bout is known, how many of the backed side's fighters it reaches.
  *
- * Presentation only: it is the content of a lib button (`appPmdButton="card"`)
+ * Presentation only: it is the content of a lib button (`libGameBtn variant="card"`)
  * in the Spoils and the stall, and of a plain row in the kit panel, so it
  * owns no focus, hover or selected state.
  */

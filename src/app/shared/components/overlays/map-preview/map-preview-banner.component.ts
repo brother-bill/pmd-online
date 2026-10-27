@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
 import { MapPreviewService } from '../../../../core/services/map-preview/map-preview.service';
@@ -19,6 +19,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
  * banner. Tab reaches both buttons; on a pad, L3 browses and R3 returns.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-map-preview-banner',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,10 +27,10 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
         @if (preview.active()) {
             <div class="banner" role="status" data-testid="map-preview-banner">
                 <span class="text">Map preview: {{ preview.entry()?.name ?? '…' }} · nothing here is saved</span>
-                <button type="button" class="pmd-button action" data-testid="map-preview-browse" (click)="browse()">
+                <button type="button" libGameBtn variant="secondary" class="action" data-testid="map-preview-browse" (click)="browse()">
                     @if (padHints()) {<span class="glyph" aria-hidden="true">{{ browseGlyph }}</span>}Maps
                 </button>
-                <button type="button" class="pmd-button action" data-testid="map-preview-return" (click)="back()">
+                <button type="button" libGameBtn variant="secondary" class="action" data-testid="map-preview-return" (click)="back()">
                     @if (padHints()) {<span class="glyph" aria-hidden="true">{{ backGlyph }}</span>}Return
                 </button>
             </div>

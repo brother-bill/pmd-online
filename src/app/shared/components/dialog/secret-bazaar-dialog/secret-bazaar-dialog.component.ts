@@ -7,7 +7,7 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
 import { COUNTER_STYLES } from '../kecleon-shop-dialog/kecleon-counter-dialog.component';
 import type { BazaarSheet } from '../../../lib/dungeon/secret-bazaar';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * A Secret Bazaar counter (doc 30 §1.3.2) — one component for all five
@@ -16,7 +16,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
  * already is.
  *
  * So there is NO new shop UI here: the chrome is `PmdDialogFrame` and
- * `.pmd-button` like every dialog, and the rules come from
+ * `.lib-game-btn` like every dialog, and the rules come from
  * `kecleon-counter-dialog.component.ts`'s `COUNTER_STYLES` verbatim —
  * including its note on why an i18n-keyed heading must state its own line
  * box. What this file adds is the row list and the copy keys.
@@ -69,7 +69,7 @@ const BAZAAR_STYLES = `
     selector: 'app-secret-bazaar-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
         <app-pmd-dialog-frame [label]="keeper('title')" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ keeper('title') }}</h2>
@@ -87,7 +87,7 @@ const BAZAAR_STYLES = `
                 @for (offer of data.offers; track offer.id) {
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [disabled]="offer.disabled === true"
                     (click)="dialogRef.close(offer.id)">
                     {{ t(offer.labelKey, offer.labelParams) }}
@@ -107,7 +107,7 @@ const BAZAAR_STYLES = `
             <button
                 pmdDialogFooter
                 type="button"
-                appPmdButton class="action"
+                libGameBtn variant="secondary" class="action"
                 (click)="dialogRef.close(null)">
                 {{ t('story.bazaar.leave') }}
             </button>

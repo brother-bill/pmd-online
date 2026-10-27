@@ -53,7 +53,7 @@ function scaledPx(value: string | undefined, what: string): number {
     return Number(match[1]);
 }
 
-const RING_CLEARANCE = Number(/--pmd-ring-clearance:\s*([\d.]+)px/.exec(GLOBAL_STYLES)![1]);
+const RING_CLEARANCE = Number(/--lib-game-ring-clearance:\s*([\d.]+)px/.exec(GLOBAL_STYLES)![1]);
 const chev = rule('.chev');
 const glyph = rule('.glyph');
 const box = scaledPx(chev['width'], '.chev width');
@@ -74,7 +74,7 @@ describe('the cursor rail’s page arrows', () => {
     });
 
     it('leave only the focus ring’s room between the edge and the icon', () => {
-        expect(chev['padding']).toBe('var(--pmd-ring-clearance)');
+        expect(chev['padding']).toBe('var(--lib-game-ring-clearance)');
         // The outline is an inset shadow, so it takes no layout room.
         expect(chev['border']).toBe('0');
         expect(chev['box-shadow']).toMatch(/^inset /);

@@ -36,7 +36,7 @@ a { color: var(--pmd-gold); text-decoration: underline; text-underline-offset: 0
 a:hover { text-decoration-thickness: 0.15em; }
 // The focus ring is the app's one ring (src/styles.scss), which draws on
 // every control here too, keyboard and pad alike. Fragment destinations stay
-// focusable for reading order, marked data-pmd-focus-target so that ring
+// focusable for reading order, marked data-lib-focus-target so that ring
 // (and the browser's own outline) skips them.
 .layout { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 2.5rem; }
 nav { align-self: start; position: sticky; top: 1rem; max-height: calc(100dvh - 2rem); overflow: auto; }

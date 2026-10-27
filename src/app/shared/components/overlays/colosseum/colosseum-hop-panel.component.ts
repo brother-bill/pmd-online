@@ -10,7 +10,7 @@ import {
     viewChildren,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import {
     ColosseumHudStore,
     type HopFighterView,
@@ -18,7 +18,6 @@ import {
     type HopTargetView,
 } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
 import { colosseumT } from './colosseum-hud.model';
 
@@ -43,7 +42,7 @@ import { colosseumT } from './colosseum-hud.model';
     selector: 'app-colosseum-hop-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective],
+    imports: [LibGameButtonDirective],
     template: `
         @if (store.hop(); as hop) {
             <section class="hop" data-testid="colosseum-hop" role="region" aria-labelledby="colosseum-hop-title" [attr.data-phase]="hop.phase">
@@ -55,7 +54,7 @@ import { colosseumT } from './colosseum-hud.model';
                         @for (f of hop.fighters; track f.id; let i = $index) {
                             <button type="button"
                                 #choice
-                                appPmdButton="card"
+                                libGameBtn variant="card"
                                 class="fighter"
                                 [attr.data-testid]="'colosseum-hop-fighter-' + i"
                                 (focus)="previewClaim(f.id)"
@@ -68,7 +67,7 @@ import { colosseumT } from './colosseum-hud.model';
                         }
                     </div>
                     <div class="foot">
-                        <button type="button" appPmdButton data-testid="colosseum-hop-decline" (click)="claim(null)">{{ t('story.colosseum.hop.decline') }}</button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-decline" (click)="claim(null)">{{ t('story.colosseum.hop.decline') }}</button>
                     </div>
                 } @else {
                     <div class="head">
@@ -81,7 +80,7 @@ import { colosseumT } from './colosseum-hud.model';
                             @for (m of hop.moves; track m.move; let i = $index) {
                                 <button type="button"
                                     #choice
-                                    appPmdButton="card"
+                                    libGameBtn variant="card"
                                     class="move"
                                     [attr.aria-pressed]="moveIndex() === i"
                                     [attr.aria-disabled]="!m.usable || null"
@@ -98,7 +97,7 @@ import { colosseumT } from './colosseum-hud.model';
                                 @if (!m.usable) {
                                     <p class="lede">{{ t('story.colosseum.hop.noPp') }}</p>
                                 } @else if (m.self) {
-                                    <button type="button" #target appPmdButton="card" data-testid="colosseum-hop-use" (click)="order(null)">
+                                    <button type="button" #target libGameBtn variant="card" data-testid="colosseum-hop-use" (click)="order(null)">
                                         {{ t('story.colosseum.hop.useSelf', { move: m.move }) }}
                                     </button>
                                 } @else {
@@ -106,7 +105,7 @@ import { colosseumT } from './colosseum-hud.model';
                                         @for (tg of m.targets; track tg.id; let j = $index) {
                                             <button type="button"
                                                 #target
-                                                appPmdButton="card"
+                                                libGameBtn variant="card"
                                                 class="target"
                                                 [class.out]="tg.reach !== 'hit'"
                                                 [attr.data-testid]="'colosseum-hop-target-' + j"
@@ -126,8 +125,8 @@ import { colosseumT } from './colosseum-hud.model';
                         </div>
                     </div>
                     <div class="foot">
-                        <button type="button" appPmdButton data-testid="colosseum-hop-wait" (click)="wait()">{{ t('story.colosseum.hop.wait') }}</button>
-                        <button type="button" appPmdButton data-testid="colosseum-hop-auto" (click)="auto()">{{ t('story.colosseum.hop.auto') }}</button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-wait" (click)="wait()">{{ t('story.colosseum.hop.wait') }}</button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-auto" (click)="auto()">{{ t('story.colosseum.hop.auto') }}</button>
                     </div>
                 }
             </section>
@@ -165,8 +164,8 @@ import { colosseumT } from './colosseum-hud.model';
             .keys {
                 margin: 0;
             }
-            .hop .pmd-button--card {
-                padding: var(--pmd-ring-clearance) 12px;
+            .hop .lib-game-btn[data-variant='card'] {
+                padding: var(--lib-game-ring-clearance) 12px;
                 gap: 4px;
             }
             .keys {

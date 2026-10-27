@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * One thing a player can DO to the item a card describes — Withdraw, Deposit,
@@ -106,7 +107,7 @@ export interface PmdHoverDetail {
 @Component({
     selector: 'app-pmd-hover-detail-panel',
     standalone: true,
-    imports: [ItemIconComponent],
+    imports: [LibGameButtonDirective, ItemIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         // No aria-hidden HERE any more: the description inside is hidden,
@@ -141,7 +142,7 @@ export interface PmdHoverDetail {
             @for (action of item.actions; track $index) {
             <button
                 type="button"
-                class="pmd-button action"
+                libGameBtn variant="secondary" class="action"
                 [class.primary]="action.primary"
                 [disabled]="action.disabled"
                 [attr.aria-label]="action.ariaLabel || null"

@@ -32,13 +32,13 @@
     @if (unreachable()) {
     <p class="empty">{{ t('story.wiki.patchNotes.unreachable') }}</p>
     } @if (hasMore()) {
-    <button type="button" class="pmd-button more" [disabled]="loading()" (click)="loadMore()">
+    <button type="button" libGameBtn variant="secondary" class="more" [disabled]="loading()" (click)="loadMore()">
         {{ t('story.wiki.patchNotes.loadMore') }}
     </button>
     } } @else if (unreachable() && !loading()) {
     <p class="empty">
         <span>{{ t('story.wiki.patchNotes.unreachable') }}</span>
-        <button type="button" class="pmd-button" (click)="reload()">
+        <button type="button" libGameBtn variant="secondary" (click)="reload()">
             {{ t('story.wiki.patchNotes.retry') }}
         </button>
     </p>

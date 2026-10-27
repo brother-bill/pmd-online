@@ -58,7 +58,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
             class="full-view"
             role="dialog"
             aria-modal="true"
-            data-pmd-focus-target
+            data-lib-focus-target
             [attr.aria-labelledby]="labelledBy()"
             [attr.aria-describedby]="describedBy()"
             tabindex="-1"

@@ -8,7 +8,7 @@ import { teamLetter, teamShape } from '../../../lib/multiplayer/dojo-ruleset';
 import { SparBettingComponent } from './spar-betting.component';
 import { BALANCE } from '../../../config/balance.config';
 import { freshSeed } from '../../../lib/dungeon/rng';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Sparring lobby (design doc 25 §6, doc 26 §3): seats, ready flags,
@@ -31,7 +31,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
 @Component({
     selector: 'app-spar-lobby',
     standalone: true,
-    imports: [PmdButtonDirective, SparBettingComponent],
+    imports: [LibGameButtonDirective, SparBettingComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="lobby">
@@ -67,14 +67,14 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 <button
                     [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     (click)="leaveSeat()">
                     {{ t('story.dojo.lobby.leave-seat') }}
                 </button>
                 <button
                     [disabled]="dojo.betting.active()"
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     [attr.aria-pressed]="selfReady()"
                     (click)="toggleReady()">
                     {{ selfReady() ? '✓ ' : '' }}{{ t('story.dojo.lobby.ready-toggle') }}
@@ -83,7 +83,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 <button
                     [disabled]="dojo.betting.active() || dojo.seatRequestPending()"
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     (click)="takeSeat()">
                     {{ t('story.dojo.lobby.take-seat') }}
                 </button>
@@ -117,7 +117,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         (click)="cycleMode()">
                         {{ modeLabel() }}
                     </button>
@@ -127,7 +127,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         [attr.aria-pressed]="dojo.ruleset().levelSync"
                         (click)="toggleLevelSync()">
                         {{ syncLabel() }}
@@ -139,7 +139,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         (click)="cycleLevelCap()">
                         Lv. {{ dojo.ruleset().levelCap }}
                     </button>
@@ -150,7 +150,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         (click)="cycleItems()">
                         {{ itemsLabel() }}
                     </button>
@@ -160,7 +160,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         (click)="cycleHazards()">
                         {{ hazardsLabel() }}
                     </button>
@@ -172,7 +172,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     <button
                         [disabled]="dojo.betting.active()"
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         (click)="cycleBestOf()">
                         {{ dojo.ruleset().bestOf }}
                     </button>
@@ -203,7 +203,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             </p>
             <button
                 type="button"
-                appPmdButton class="start"
+                libGameBtn variant="secondary" class="start"
                 [disabled]="blocked() !== null"
                 (click)="start()">
                 {{ t('story.dojo.lobby.start') }}
@@ -305,7 +305,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 margin: 0;
             }
 
-            .pmd-button.tiny {
+            .lib-game-btn.tiny {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 6px;
             }

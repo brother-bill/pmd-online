@@ -10,7 +10,7 @@ import {
     filterMapPreviewEntries,
 } from '../../../config/map-preview-registry';
 import type { MapPreviewEntry, MapPreviewGroup } from '../../../config/map-preview-registry';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 const REFUSALS: Readonly<Record<MapPreviewRefusal, string>> = {
     gate: 'The map browser needs ?dev and an admin account.',
@@ -41,7 +41,7 @@ interface MapBrowserSection {
     selector: 'app-map-browser-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Map browser" scroll="body">
             <h2 class="title" pmdDialogHeader>Map browser</h2>
@@ -64,7 +64,7 @@ interface MapBrowserSection {
                         @for (option of groupOptions; track option.group) {
                             <button
                                 type="button"
-                                appPmdButton class="group-tab"
+                                libGameBtn variant="secondary" class="group-tab"
                                 [attr.aria-pressed]="group() === option.group"
                                 (click)="group.set(option.group)">
                                 {{ option.label }} ({{ option.count }})
@@ -76,7 +76,7 @@ interface MapBrowserSection {
                     <p class="status" role="status">{{ s }}</p>
                 }
                 @if (preview.active()) {
-                    <button type="button" appPmdButton class="return" data-testid="map-browser-return" (click)="returnBack()">
+                    <button type="button" libGameBtn variant="secondary" class="return" data-testid="map-browser-return" (click)="returnBack()">
                         Return to where you were
                     </button>
                 }
@@ -90,7 +90,7 @@ interface MapBrowserSection {
                             <li class="row">
                                 <button
                                     type="button"
-                                    appPmdButton class="pick"
+                                    libGameBtn variant="secondary" class="pick"
                                     [attr.data-map-id]="row.id"
                                     [attr.aria-describedby]="'map-note-' + row.id"
                                     [disabled]="!row.target"

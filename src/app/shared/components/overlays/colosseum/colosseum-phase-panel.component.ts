@@ -16,8 +16,6 @@ import { ColosseumRunService } from '../../../../core/services/colosseum/colosse
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { gateOpenToday, piecePrice, stakeLimits } from '../../../lib/colosseum/colosseum-run';
 import type { ColosseumSide, KitPiece } from '../../../lib/colosseum/colosseum-types';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
-import { PmdRangeDirective } from '../../button/pmd-range.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
@@ -33,6 +31,7 @@ import {
     stakeIndex,
     stakeLadder,
 } from './colosseum-hud.model';
+import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
@@ -40,9 +39,9 @@ import {
  * the stake, what the kit adds on the side picked), the Spoils, Kecleon's
  * stall, the Finale's offer.
  *
- * Built from the lib only: every choice is `appPmdButton` (a side, a piece:
- * `appPmdButton="card"`), chosen ones bind `aria-pressed`, the stake is
- * `appPmdRange`, and the body is a lib scroll region (`app-pmd-scroll-shell`
+ * Built from the lib only: every choice is `libGameBtn` (a side, a piece:
+ * `libGameBtn variant="card"`), chosen ones bind `aria-pressed`, the stake is
+ * `libGameRange`, and the body is a lib scroll region (`app-pmd-scroll-shell`
  * + `appPmdDialogScroll`), so a 30-a-side scouting report scrolls by wheel,
  * touch, and the arrow keys or d-pad on its bar, and never runs off the
  * screen. The step's primary action sits in the footer, outside the scroll,
@@ -53,7 +52,7 @@ import {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[attr.data-phase]': 'phaseKey()' },
-    imports: [NgTemplateOutlet, PmdButtonDirective, PmdRangeDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
+    imports: [NgTemplateOutlet, LibGameButtonDirective, LibGameRangeDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
     template: `
         <app-pmd-scroll-shell class="body-shell">
             <div class="body" appPmdDialogScroll [attr.aria-label]="bodyLabel()" data-testid="colosseum-panel-body">
@@ -83,7 +82,7 @@ import {
                             <div class="amounts" role="group" [attr.aria-label]="t('story.colosseum.buyin.amount')">
                                 @for (amount of buyInChoices(); track amount) {
                                     <button type="button"
-                                        appPmdButton
+                                        libGameBtn variant="secondary"
                                         [attr.aria-pressed]="buyInAmount() === amount"
                                         [attr.data-testid]="'colosseum-buyin-' + amount"
                                         (click)="buyInAmount.set(amount)">
@@ -99,7 +98,7 @@ import {
                                 @for (side of store.screenSides(); track side) {
                                     <button type="button"
                                         #primary
-                                        appPmdButton="card"
+                                        libGameBtn variant="card"
                                         class="side-card"
                                         [attr.aria-pressed]="betSide() === side"
                                         [attr.data-testid]="'colosseum-side-' + side"
@@ -130,7 +129,7 @@ import {
                             @for (piece of receipt()?.spoils ?? []; track piece.id; let i = $index) {
                                 <button type="button"
                                     #primary
-                                    appPmdButton="card"
+                                    libGameBtn variant="card"
                                     [attr.aria-disabled]="blockedPick() || null"
                                     [attr.data-testid]="'colosseum-spoils-' + i"
                                     [disabled]="store.busy()"
@@ -147,7 +146,7 @@ import {
                         <div class="pieces">
                             @for (piece of receipt()?.stall ?? []; track piece.id; let i = $index) {
                                 <button type="button"
-                                    appPmdButton="card"
+                                    libGameBtn variant="card"
                                     [attr.aria-disabled]="blockedPick() || null"
                                     [attr.data-testid]="'colosseum-stall-' + i"
                                     [disabled]="store.busy()"
@@ -178,7 +177,7 @@ import {
                 <div class="slots" role="group" [attr.aria-label]="t('story.colosseum.kit.replace')">
                     @for (piece of receipt()?.run?.kit ?? []; track piece.id; let i = $index) {
                         <button type="button"
-                            appPmdButton
+                            libGameBtn variant="secondary"
                             [attr.aria-pressed]="replaceSlot() === i"
                             [attr.data-testid]="'colosseum-kit-slot-' + i"
                             (click)="replaceSlot.set(i)">
@@ -195,7 +194,7 @@ import {
                     @if (gateOpen() && buyInChoices().length > 0) {
                         <button type="button"
                             #primary
-                            appPmdButton="primary"
+                            libGameBtn
                             data-testid="colosseum-buyin"
                             [disabled]="store.busy() || !buyInAmount()"
                             (click)="buyIn()">
@@ -213,7 +212,7 @@ import {
                                 <input
                                     id="colosseum-stake"
                                     type="range"
-                                    appPmdRange
+                                    libGameRange
                                     data-testid="colosseum-stake"
                                     min="0"
                                     step="1"
@@ -223,8 +222,8 @@ import {
                                     [attr.aria-valuetext]="fmt(stake()) + ' P'"
                                     (input)="setStakeIndex($any($event.target).valueAsNumber)" />
                                 <span class="stake-value" data-testid="colosseum-stake-value">{{ fmt(stake()) }} P</span>
-                                <button type="button" appPmdButton data-testid="colosseum-stake-ante" (click)="setStakeIndex(0)">{{ t('story.colosseum.bet.ante') }}</button>
-                                <button type="button" appPmdButton data-testid="colosseum-stake-max" (click)="setStakeIndex(ladder().length - 1)">{{ t('story.colosseum.bet.max') }}</button>
+                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-stake-ante" (click)="setStakeIndex(0)">{{ t('story.colosseum.bet.ante') }}</button>
+                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-stake-max" (click)="setStakeIndex(ladder().length - 1)">{{ t('story.colosseum.bet.max') }}</button>
                             </div>
                         </div>
                         @if (kitTotals().length > 0) {
@@ -237,34 +236,34 @@ import {
                         }
                         <div class="actions">
                             <button type="button"
-                                appPmdButton="primary"
+                                libGameBtn
                                 data-testid="colosseum-lock"
                                 [disabled]="store.busy() || !betSide()"
                                 (click)="lockBet()">
                                 {{ betSide() ? t('story.colosseum.bet.lock', { side: sideName(betSide()!), stake: fmt(stake()) }) : t('story.colosseum.bet.pick') }}
                             </button>
-                            <button type="button" appPmdButton data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
+                            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
                                 {{ t('story.colosseum.cashout') }}
                             </button>
                         </div>
                     }
                 }
                 @case ('spoils') {
-                    <button type="button" appPmdButton data-testid="colosseum-spoils-pass" [disabled]="store.busy()" (click)="passSpoils()">
+                    <button type="button" libGameBtn variant="secondary" data-testid="colosseum-spoils-pass" [disabled]="store.busy()" (click)="passSpoils()">
                         {{ t('story.colosseum.spoils.pass') }}
                     </button>
                 }
                 @case ('stall') {
-                    <button type="button" #primary appPmdButton="primary" data-testid="colosseum-stall-done" [disabled]="store.busy()" (click)="leaveStall()">
+                    <button type="button" #primary libGameBtn data-testid="colosseum-stall-done" [disabled]="store.busy()" (click)="leaveStall()">
                         {{ t('story.colosseum.stall.done') }}
                     </button>
                 }
                 @case ('finaleOffer') {
                     <div class="actions">
-                        <button type="button" #primary appPmdButton="primary" data-testid="colosseum-finale-accept" [disabled]="store.busy()" (click)="acceptFinale()">
+                        <button type="button" #primary libGameBtn data-testid="colosseum-finale-accept" [disabled]="store.busy()" (click)="acceptFinale()">
                             {{ t('story.colosseum.finale.accept') }}
                         </button>
-                        <button type="button" appPmdButton data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
                             {{ t('story.colosseum.finale.walk', { amount: fmt(receipt()?.run?.purse ?? 0) }) }}
                         </button>
                     </div>

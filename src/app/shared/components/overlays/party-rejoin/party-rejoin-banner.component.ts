@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
@@ -44,6 +44,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
  * screen reader should hear it without losing its place.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-party-rejoin-banner',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,18 +53,18 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
         <div class="banner" role="status">
             <span class="text">{{ message() }}</span>
             @if (rejoin.status() === 'rejoining') {
-            <button type="button" class="pmd-button action" (click)="rejoin.cancel()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.cancel()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph }}</span>}
                 Cancel
             </button>
             } @else {
             @if (rejoin.canTryAgain()) {
-            <button type="button" class="pmd-button action" (click)="rejoin.tryAgain()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.tryAgain()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph }}</span>}
                 Try again
             </button>
             }
-            <button type="button" class="pmd-button action" (click)="rejoin.dismiss()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="rejoin.dismiss()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ closeGlyph }}</span>}
                 Dismiss
             </button>

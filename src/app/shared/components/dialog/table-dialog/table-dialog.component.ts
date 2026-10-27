@@ -19,7 +19,7 @@ import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { BoardGridComponent, artKey } from './board-grid.component';
 import { YardPrizeWallComponent } from './yard-prize-wall.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Munchlax's two tabs (doc 26 §5): the tables, and the prize wall. */
 type YardTab = 'tables' | 'prizes';
@@ -67,7 +67,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
     selector: 'app-table-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         BoardGridComponent,
@@ -99,7 +99,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                                 <li>
                                     <button
                                         type="button"
-                                        appPmdButton class="game"
+                                        libGameBtn variant="secondary" class="game"
                                         (click)="openGame(id)">
                                         <span class="game-name">{{ t(games[id].nameKey) }}</span>
                                         <span class="game-blurb">{{ t(games[id].blurbKey) }}</span>
@@ -124,7 +124,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                             @if (seat.kind === 'npc') {
                                 <button
                                     type="button"
-                                    appPmdButton class="small"
+                                    libGameBtn variant="secondary" class="small"
                                     (click)="table.removeNpc(seat.id)">
                                     {{ t('story.yard.lobby.remove') }}
                                 </button>
@@ -148,7 +148,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                         <li>
                             <button
                                 type="button"
-                                appPmdButton class="small"
+                                libGameBtn variant="secondary" class="small"
                                 (click)="table.addNpc(persona.id)">
                                 {{ t(persona.keyBase + '.name') }}
                             </button>
@@ -184,14 +184,14 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                                 @for (option of promoOptions; track option.code) {
                                     <button
                                         type="button"
-                                        appPmdButton class="small"
+                                        libGameBtn variant="secondary" class="small"
                                         (click)="confirmPromotion(option.code)">
                                         {{ t(option.key) }}
                                     </button>
                                 }
                                 <button
                                     type="button"
-                                    appPmdButton class="small"
+                                    libGameBtn variant="secondary" class="small"
                                     (click)="promotion.set(null)">
                                     {{ t('story.yard.chess.promote-cancel') }}
                                 </button>
@@ -244,37 +244,37 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             <div class="actions" pmdDialogFooter>
                 @if (gameId() && phase() !== 'lobby') {
                     @for (claim of claims(); track claim.claim) {
-                        <button type="button" appPmdButton (click)="table.play(claim)">
+                        <button type="button" libGameBtn variant="secondary" (click)="table.play(claim)">
                             {{ t(claimLabel(claim.claim)) }}
                         </button>
                     }
                     @if (phase() === 'playing' && seated()) {
                         @if (drawOffered()) {
-                            <button type="button" appPmdButton (click)="table.acceptDraw()">
+                            <button type="button" libGameBtn variant="secondary" (click)="table.acceptDraw()">
                                 {{ t('story.yard.game.accept-draw') }}
                             </button>
                         } @else {
-                            <button type="button" appPmdButton (click)="table.offerDraw()">
+                            <button type="button" libGameBtn variant="secondary" (click)="table.offerDraw()">
                                 {{ t('story.yard.game.offer-draw') }}
                             </button>
                         }
-                        <button type="button" appPmdButton (click)="table.resign()">
+                        <button type="button" libGameBtn variant="secondary" (click)="table.resign()">
                             {{ t('story.yard.game.resign') }}
                         </button>
                     }
                 } @else if (gameId()) {
-                    <button type="button" appPmdButton (click)="table.setReady(!amReady())">
+                    <button type="button" libGameBtn variant="secondary" (click)="table.setReady(!amReady())">
                         {{ amReady() ? t('story.yard.lobby.unready') : t('story.yard.lobby.ready-up') }}
                     </button>
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [attr.aria-disabled]="canStart() ? null : 'true'"
                         (click)="start()">
                         {{ t('story.yard.lobby.start') }}
                     </button>
                 }
-                <button type="button" appPmdButton (click)="close()">
+                <button type="button" libGameBtn variant="secondary" (click)="close()">
                     {{ t('story.yard.lobby.leave') }}
                 </button>
             </div>
@@ -449,7 +449,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 margin-top: 10px;
             }
 
-            .pmd-button.small {
+            .lib-game-btn.small {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 6px 10px;
             }

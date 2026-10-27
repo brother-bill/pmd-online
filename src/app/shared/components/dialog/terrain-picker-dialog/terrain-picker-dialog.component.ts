@@ -21,7 +21,7 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { SaveService } from '../../../../core/services/save/save.service';
 import { TERRAIN_HABITATS, terrainHabitat } from '../../../config/terrain-registry';
 import type { TerrainHabitat, TerrainId } from '../../../config/terrain-registry';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * "Which ground?" (design doc 33 §3, W5a).
@@ -104,7 +104,7 @@ interface HabitatRow {
     selector: 'app-terrain-picker-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
@@ -132,7 +132,7 @@ interface HabitatRow {
                                  right list must not change what it shows. -->
                             <button
                                 type="button"
-                                class="pmd-button habitat"
+                                libGameBtn variant="secondary" class="habitat"
                                 [attr.aria-label]="row.aria"
                                 [attr.tabindex]="slot.active ? 0 : -1"
                                 (focus)="habitatList.pointTo(slot.index)"
@@ -158,7 +158,7 @@ interface HabitatRow {
                         <li class="row" [appPmdCursorRow]="slot">
                             <button
                                 type="button"
-                                class="pmd-button card"
+                                libGameBtn variant="secondary" class="card"
                                 [class.current]="row.current"
                                 [disabled]="busy()"
                                 [attr.aria-disabled]="row.current ? 'true' : null"
@@ -189,7 +189,7 @@ interface HabitatRow {
 
             <div class="footer" pmdDialogFooter>
                 <p class="notice" role="status">{{ notice() }}</p>
-                <button type="button" appPmdButton class="action" (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="dialogRef.close()">
                     {{ t('story.home.terrain.close') }}
                 </button>
             </div>
@@ -253,7 +253,7 @@ interface HabitatRow {
                 margin: 0 0 4px;
             }
 
-            /* Overrides only — the chrome is the global .pmd-button's. */
+            /* Overrides only — the chrome is the global .lib-game-btn's. */
             .habitat {
                 display: flex;
                 align-items: baseline;

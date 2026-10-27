@@ -4,7 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../config/item-registry';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { ExpeditionResultsData } from '../expedition-results-dialog/expedition-results-dialog.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface DojoResultsData {
     boutId: string;
@@ -38,7 +38,7 @@ export interface DojoResultsData {
     selector: 'app-dojo-results-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.dojo.results.title')"
@@ -89,7 +89,7 @@ export interface DojoResultsData {
                 }
             </div>
             }
-            <button type="button" appPmdButton pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" libGameBtn variant="secondary" pmdDialogFooter (click)="dialogRef.close()">
                 {{ t('story.dojo.results.leave') }}
             </button>
         </app-pmd-dialog-frame>

@@ -22,7 +22,7 @@ import {
 import { describeItem, getItemDef } from '../../../config/item-registry';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One item waiting to be taken. `key` is how the caller identifies it back. */
 export interface MakeRoomIncoming {
@@ -128,7 +128,7 @@ const SOURCE_KEYS: Record<string, string> = {
     selector: 'app-make-room-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
@@ -155,7 +155,7 @@ const SOURCE_KEYS: Record<string, string> = {
                         }}</span>
                         <button
                             type="button"
-                            appPmdButton class="action"
+                            libGameBtn variant="secondary" class="action"
                             [attr.aria-label]="t('story.grant.aria.leave', { item: row.name })"
                             (click)="leave(row)">
                             {{ t('story.grant.leaveRow') }}
@@ -178,20 +178,20 @@ const SOURCE_KEYS: Record<string, string> = {
                         @if (confirming() === 'bag:' + row.itemId) {
                         <button
                             type="button"
-                            appPmdButton class="action danger"
+                            libGameBtn variant="secondary" class="action danger"
                             [attr.aria-label]="
                                 t('story.grant.aria.confirmDiscard', { item: row.name, n: row.discardQty })
                             "
                             (click)="discardFromBag(row)">
                             {{ t('story.grant.confirmYes') }}
                         </button>
-                        <button type="button" appPmdButton class="action" (click)="confirming.set(null)">
+                        <button type="button" libGameBtn variant="secondary" class="action" (click)="confirming.set(null)">
                             {{ t('story.grant.confirmNo') }}
                         </button>
                         } @else {
                         <button
                             type="button"
-                            appPmdButton class="action"
+                            libGameBtn variant="secondary" class="action"
                             [attr.aria-label]="
                                 t('story.grant.aria.throwAway', { item: row.name, n: row.discardQty })
                             "
@@ -225,20 +225,20 @@ const SOURCE_KEYS: Record<string, string> = {
                         @if (confirming() === 'vault:' + row.itemId) {
                         <button
                             type="button"
-                            appPmdButton class="action danger"
+                            libGameBtn variant="secondary" class="action danger"
                             [attr.aria-label]="
                                 t('story.grant.aria.confirmDiscard', { item: row.name, n: row.discardQty })
                             "
                             (click)="discardFromStorage(row)">
                             {{ t('story.grant.confirmYes') }}
                         </button>
-                        <button type="button" appPmdButton class="action" (click)="confirming.set(null)">
+                        <button type="button" libGameBtn variant="secondary" class="action" (click)="confirming.set(null)">
                             {{ t('story.grant.confirmNo') }}
                         </button>
                         } @else {
                         <button
                             type="button"
-                            appPmdButton class="action"
+                            libGameBtn variant="secondary" class="action"
                             [attr.aria-label]="
                                 t('story.grant.aria.throwAway', { item: row.name, n: row.discardQty })
                             "
@@ -263,7 +263,7 @@ const SOURCE_KEYS: Record<string, string> = {
             <div class="info" role="note" pmdDialogFooter>{{ infoText() }}</div>
             <!-- Never disabled: this is the exit that cannot depend on space,
                  so a cutscene can always carry on. -->
-            <button type="button" appPmdButton class="continue" pmdDialogFooter (click)="finish()">
+            <button type="button" libGameBtn variant="secondary" class="continue" pmdDialogFooter (click)="finish()">
                 {{ continueLabel() }}
             </button>
         </app-pmd-dialog-frame>

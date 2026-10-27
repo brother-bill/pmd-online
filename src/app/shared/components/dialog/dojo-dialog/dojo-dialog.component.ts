@@ -21,7 +21,7 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { ColosseumGateService } from '../../../../core/services/colosseum/colosseum-gate.service';
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type DojoTab = 'mazes' | 'spar' | 'colosseum' | 'belts';
 
@@ -80,7 +80,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
     selector: 'app-dojo-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -122,7 +122,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 <p class="open-mat">
                     <button
                         type="button"
-                        appPmdButton class="tiny"
+                        libGameBtn variant="secondary" class="tiny"
                         [attr.aria-pressed]="openMat()"
                         (click)="toggleOpenMat()">
                         {{ openMat() ? '✓ ' : '' }}{{ t('story.dojo.mazes.open-mat') }}
@@ -163,7 +163,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                                  came to read. fight() guards the press. -->
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [class.locked]="!unlocked(bout)"
                                 [attr.aria-disabled]="unlocked(bout) ? null : 'true'"
                                 [attr.aria-label]="boutAria(bout)"
@@ -195,7 +195,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 </ul>
                 <button
                     type="button"
-                    appPmdButton class="walk"
+                    libGameBtn variant="secondary" class="walk"
                     data-testid="dojo-colosseum-walk"
                     (click)="walkToArena()">
                     {{ t('story.dojo.colosseum.walk') }}
@@ -238,7 +238,7 @@ export function isColosseumChoice(choice: DojoChoice | undefined): choice is Doj
                 }
             </div>
 
-            <button type="button" appPmdButton pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" libGameBtn variant="secondary" pmdDialogFooter (click)="dialogRef.close()">
                 {{ t('story.dojo.leave') }}
             </button>
         </app-pmd-dialog-frame>

@@ -13,6 +13,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { RhythmLobby, RhythmLobbyMember, RhythmRoomRun } from '../../../../core/services/rhythm/rhythm-session.service';
 import type { RhythmPhase } from '../../../../core/services/rhythm/rhythm.service';
 import type { RhythmSyncNotice } from './rhythm-overlay.component';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * What the lobby panel is showing.
@@ -134,6 +135,7 @@ export function lobbyMemberChanges(
  * ready", the host is tagged "Host", and our own Ready is `aria-pressed`.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-rhythm-lobby-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -188,17 +190,17 @@ export function lobbyMemberChanges(
                     @case ('choose') {
                         @switch (view().offer) {
                             @case ('lobby') {
-                                <button type="button" class="pmd-button pmd-button--primary action" (click)="act.emit('join-lobby')">
+                                <button type="button" libGameBtn class="action" (click)="act.emit('join-lobby')">
                                     {{ t('story.rhythm.lobby.joinLobby', { name: view().hostName }) }}
                                 </button>
                             }
                             @case ('song') {
-                                <button type="button" class="pmd-button pmd-button--primary action" (click)="act.emit('join-song')">
+                                <button type="button" libGameBtn class="action" (click)="act.emit('join-song')">
                                     {{ t('story.rhythm.lobby.joinSong') }}
                                 </button>
                             }
                             @default {
-                                <button type="button" class="pmd-button pmd-button--primary action" (click)="act.emit('open')">
+                                <button type="button" libGameBtn class="action" (click)="act.emit('open')">
                                     {{ t('story.rhythm.lobby.open') }}
                                 </button>
                             }
@@ -207,39 +209,39 @@ export function lobbyMemberChanges(
                     @case ('open') {
                         <button
                             type="button"
-                            class="pmd-button action"
-                            [class.pmd-button--primary]="view().ready"
+                            libGameBtn variant="secondary" class="action"
+                            [class.lib-game-btn[data-variant='primary']]="view().ready"
                             [attr.aria-pressed]="view().ready"
                             (click)="act.emit('ready')"
                         >
                             {{ t('story.rhythm.lobby.ready') }}
                         </button>
                         @if (view().host) {
-                            <button type="button" class="pmd-button action" (click)="act.emit('start')">
+                            <button type="button" libGameBtn variant="secondary" class="action" (click)="act.emit('start')">
                                 {{ t('story.rhythm.lobby.start') }}
                             </button>
                         }
                     }
                     @case ('started') {
-                        <button type="button" class="pmd-button pmd-button--primary action" (click)="act.emit('join-song')">
+                        <button type="button" libGameBtn class="action" (click)="act.emit('join-song')">
                             {{ t('story.rhythm.lobby.joinSong') }}
                         </button>
                     }
                     @case ('closed') {
-                        <button type="button" class="pmd-button action" (click)="act.emit('open')">
+                        <button type="button" libGameBtn variant="secondary" class="action" (click)="act.emit('open')">
                             {{ t('story.rhythm.lobby.open') }}
                         </button>
                     }
                 }
                 <button
                     type="button"
-                    class="pmd-button action"
-                    [class.pmd-button--primary]="view().mode === 'full' || view().mode === 'incompatible'"
+                    libGameBtn variant="secondary" class="action"
+                    [class.lib-game-btn[data-variant='primary']]="view().mode === 'full' || view().mode === 'incompatible'"
                     (click)="act.emit('alone')"
                 >
                     {{ t('story.rhythm.lobby.alone') }}
                 </button>
-                <button type="button" class="pmd-button action" (click)="act.emit('leave')">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="act.emit('leave')">
                     {{ t('story.rhythm.ui.leave') }}
                 </button>
             </div>

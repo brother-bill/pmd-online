@@ -11,7 +11,7 @@ import {
     output,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -158,6 +158,7 @@ const FOCUSABLE_SELECTOR = [
  * surface.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-pmd-tab-strip',
     standalone: true,
     exportAs: 'pmdTabStrip',
@@ -184,7 +185,7 @@ const FOCUSABLE_SELECTOR = [
                 <button
                     type="button"
                     role="tab"
-                    class="pmd-button tab"
+                    libGameBtn variant="secondary" class="tab"
                     [id]="tabId(tab.key)"
                     [class.active]="selected() === tab.key"
                     [attr.aria-selected]="selected() === tab.key"

@@ -7,7 +7,7 @@ import {
     signal,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -102,7 +102,7 @@ interface Hole {
     selector: 'app-daily-dig',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [Grid, GridRow, GridCell, GridCellWidget],
+    imports: [LibGameButtonDirective, Grid, GridRow, GridCell, GridCellWidget],
     template: `
         @if (phase() === 'loading') {
         <p class="line">{{ t('story.daily.dig.loading') }}</p>
@@ -122,7 +122,7 @@ interface Hole {
             </p>
             <p class="score">{{ t('story.daily.dig.score', { score: score() }) }}</p>
             @if (phase() === 'ready') {
-            <button type="button" class="pmd-button pmd-button--primary" (click)="begin()">
+            <button type="button" libGameBtn (click)="begin()">
                 {{ t('story.daily.dig.start') }}
             </button>
             }
@@ -310,7 +310,7 @@ interface Hole {
 
             /* The Aria grid cell is a wrapper, not a control: it never takes
                focus itself (the button inside it is the cell widget), so the
-               pane-wide --pmd-ring-clearance padding that styles.scss gives
+               pane-wide --lib-game-ring-clearance padding that styles.scss gives
                every [tabindex] is dead space here — it was widening the
                board by 36px. */
             .cell {
@@ -326,7 +326,7 @@ interface Hole {
                correction.
 
                Padding is deliberately NOT stated: styles.scss gives every
-               pane control --pmd-ring-clearance, and the inset focus ring
+               pane control --lib-game-ring-clearance, and the inset focus ring
                is painted in exactly that band. A fixed box that centres its
                art was never at risk of the ring crossing its content — but
                it takes the clearance anyway, for the reason that rule

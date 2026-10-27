@@ -50,6 +50,7 @@ import { PmdPageCueComponent, injectPageCue } from '../../cursor-list/pmd-page-c
 import { PmdPagerDirective } from '../../cursor-list/pmd-pager.directive';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type PostTab = 'market' | 'stall' | 'vault' | 'imports' | 'parcels';
 
@@ -143,7 +144,7 @@ function resolveItemId(text: string): string {
     selector: 'app-trade-post-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -248,7 +249,7 @@ function resolveItemId(text: string): string {
                                 @if (listing.status === 'active' && signedIn() && !frozen()) {
                                 <button
                                     type="button"
-                                    class="pmd-button action"
+                                    libGameBtn variant="secondary" class="action"
                                     [attr.aria-label]="
                                         t('story.market.buy.action', {
                                             good: listingLabel(listing),
@@ -284,7 +285,7 @@ function resolveItemId(text: string): string {
                     <app-pmd-page-cue side="prev" />
                     <button
                         type="button"
-                        class="pmd-button action"
+                        libGameBtn variant="secondary" class="action"
                         [disabled]="trail().length === 0"
                         [attr.aria-describedby]="pageCue() ? 'trade-post-page-hint' : null"
                         (click)="previousPage()">
@@ -295,7 +296,7 @@ function resolveItemId(text: string): string {
                     }}</span>
                     <button
                         type="button"
-                        class="pmd-button action"
+                        libGameBtn variant="secondary" class="action"
                         [disabled]="!nextCursor()"
                         [attr.aria-describedby]="pageCue() ? 'trade-post-page-hint' : null"
                         (click)="nextPage()">
@@ -330,7 +331,7 @@ function resolveItemId(text: string): string {
                                  cancelListing() guards the press (§3.2). -->
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [class.inert]="listing.status !== 'active'"
                                 [attr.aria-disabled]="listing.status === 'active' ? null : 'true'"
                                 [attr.aria-label]="
@@ -367,7 +368,7 @@ function resolveItemId(text: string): string {
                             <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [class.inert]="frozen()"
                                 [attr.aria-disabled]="frozen() ? 'true' : null"
                                 [attr.aria-pressed]="listRowKey() === row.key"
@@ -430,7 +431,7 @@ function resolveItemId(text: string): string {
                     </p>
                     <button
                         type="button"
-                        class="pmd-button action"
+                        libGameBtn variant="secondary" class="action"
                         [disabled]="frozen()"
                         (click)="list(row)">
                         {{ t('story.market.action.list') }}
@@ -455,7 +456,7 @@ function resolveItemId(text: string): string {
                             <span class="detail" appAutoScrollLine>{{ t('story.market.vault.ready') }}</span>
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [class.inert]="!signedIn()"
                                 [attr.aria-disabled]="signedIn() ? null : 'true'"
                                 [attr.aria-label]="
@@ -499,7 +500,7 @@ function resolveItemId(text: string): string {
                             </span>
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [class.inert]="!signedIn() || frozen() || offer.qtyLeft === 0"
                                 [attr.aria-disabled]="
                                     !signedIn() || frozen() || offer.qtyLeft === 0 ? 'true' : null
@@ -538,7 +539,7 @@ function resolveItemId(text: string): string {
                             <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [class.inert]="frozen()"
                                 [attr.aria-disabled]="frozen() ? 'true' : null"
                                 [attr.aria-label]="
@@ -576,21 +577,21 @@ function resolveItemId(text: string): string {
                             @if (view.direction === 'incoming') {
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 [disabled]="frozen()"
                                 (click)="acceptParcel(view.parcel)">
                                 {{ t('story.market.parcels.accept') }}
                             </button>
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 (click)="declineParcel(view.parcel)">
                                 {{ t('story.market.parcels.decline') }}
                             </button>
                             } @else {
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 (click)="cancelParcel(view.parcel)">
                                 {{ t('story.market.parcels.cancel') }}
                             </button>
@@ -609,7 +610,7 @@ function resolveItemId(text: string): string {
                         <span class="good" appAutoScrollLine>{{ pickLabel(row) }}</span>
                         <button
                             type="button"
-                            class="pmd-button action"
+                            libGameBtn variant="secondary" class="action"
                             [disabled]="frozen()"
                             [attr.aria-pressed]="parcelRowKey() === row.key"
                             (click)="parcelRowKey.set(row.key)">
@@ -638,7 +639,7 @@ function resolveItemId(text: string): string {
                     </p>
                     <button
                         type="button"
-                        class="pmd-button action"
+                        libGameBtn variant="secondary" class="action"
                         [disabled]="recipientId() <= 0 || frozen()"
                         (click)="compose()">
                         {{ t('story.market.parcels.send') }}
@@ -659,7 +660,7 @@ function resolveItemId(text: string): string {
                     }}</p>
                     }
                 </div>
-                <button type="button" class="pmd-button action close" (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" class="action close" (click)="dialogRef.close()">
                     {{ t('story.market.action.close') }}
                 </button>
             </div>

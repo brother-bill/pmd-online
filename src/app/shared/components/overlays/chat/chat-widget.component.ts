@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import {
     LibGameMenuComponent,
     type LibGameMenuOption,
@@ -165,7 +165,7 @@ const LOG_STICK_EPSILON_PX = 24;
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameMenuComponent, ChatKeyboardComponent, RankBadgeComponent],
+    imports: [LibGameButtonDirective, LibGameMenuComponent, ChatKeyboardComponent, RankBadgeComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
         '(window:resize)': 'onViewportResize()',
@@ -211,7 +211,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [style.right]="position() ? 'auto' : null"
             [style.bottom]="position() ? 'auto' : null"
             tabindex="-1"
-            data-pmd-focus-target
+            data-lib-focus-target
             (keydown)="onPanelKeydown($event)"
             (focusin)="chat.setInputFocused(true)"
             (focusout)="onPanelFocusOut($event)"
@@ -226,7 +226,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 <button
                     #dragGrip
                     type="button"
-                    class="pmd-button drag-grip"
+                    libGameBtn variant="secondary" class="drag-grip"
                     [attr.aria-label]="t('story.chat.move.label')"
                     [attr.title]="t('story.chat.move.hint')"
                     [attr.aria-describedby]="moveHintId"
@@ -254,7 +254,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 [gamepadEnabled]="!dialogService.hasOpenDialogs()"
                 (selected)="onQuickSelected($event)"
                 (back)="onQuickBack()" />
-            <button type="button" class="pmd-button" (click)="closePanel()">
+            <button type="button" libGameBtn variant="secondary" (click)="closePanel()">
                 {{ t('story.chat.close') }}
             </button>
             } @else {
@@ -262,7 +262,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 #logBox
                 class="chat-log"
                 role="log"
-                data-pmd-cursor
+                data-lib-cursor
                 aria-live="off"
                 (scroll)="onLogScroll($event)"
                 [attr.tabindex]="chat.panelOpen() ? 0 : -1"
@@ -308,7 +308,7 @@ const LOG_STICK_EPSILON_PX = 24;
 
             @if (chat.panelOpen()) {
             <div class="input-row">
-                <button type="button" class="pmd-button" (click)="openQuick()">
+                <button type="button" libGameBtn variant="secondary" (click)="openQuick()">
                     {{ t('story.chat.quick') }}
                 </button>
                 @if (reach() === 'world' && !worldTalk) {
@@ -330,12 +330,12 @@ const LOG_STICK_EPSILON_PX = 24;
                     [attr.aria-label]="talkPlaceholder()"
                     [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
                     (keydown)="onInputKeydown($event)" />
-                <button type="button" class="pmd-button keyboard-toggle"
+                <button type="button" libGameBtn variant="secondary" class="keyboard-toggle"
                     [attr.aria-expanded]="keyboardOpen()"
                     (click)="toggleKeyboard()">{{ t('story.chat.keyboard.title') }}</button>
                 <button
                     type="button"
-                    class="pmd-button"
+                    libGameBtn variant="secondary"
                     (click)="sendTeamTalk()"
                     [attr.aria-label]="t('story.chat.teamtalk.send')">
                     ➤
@@ -351,7 +351,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
                 <button
                     type="button"
-                    class="pmd-button close-btn"
+                    libGameBtn variant="secondary" class="close-btn"
                     (click)="closePanel()"
                     [attr.aria-label]="t('story.chat.close')">
                     ✕
@@ -377,7 +377,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     }
                     <button
                         type="button"
-                        class="pmd-button start-party"
+                        libGameBtn variant="secondary" class="start-party"
                         (click)="openPartyDialog()">
                         {{ t('story.chat.startParty') }}
                     </button>
@@ -394,7 +394,7 @@ const LOG_STICK_EPSILON_PX = 24;
             <button
                 #pillButton
                 type="button"
-                class="pmd-button dungeon-chat-open"
+                libGameBtn variant="secondary" class="dungeon-chat-open"
                 [class.has-unread]="chat.unread() > 0"
                 [attr.aria-keyshortcuts]="shortcutLabel()"
                 (click)="openPanel()"
@@ -508,8 +508,8 @@ const LOG_STICK_EPSILON_PX = 24;
                    so leaving this out pins the pill — and the .pill-text and
                    badge that inherit from it — at the UA size while the panel
                    around it magnifies. Measured exactly that at 1440p.
-                   (The panel's buttons escape it through .pmd-button's
-                   'font: inherit'; this one is not a .pmd-button.) */
+                   (The panel's buttons escape it through .lib-game-btn's
+                   'font: inherit'; this one is not a .lib-game-btn.) */
                 font-size: 1em;
                 cursor: pointer;
             }
@@ -703,11 +703,11 @@ const LOG_STICK_EPSILON_PX = 24;
                 overflow-wrap: anywhere;
             }
 
-            /* The global .pmd-button is authored in real px (padding
+            /* The global .lib-game-btn is authored in real px (padding
                6px 16px) for a pane that magnifies it with 'zoom'. Nothing
                magnifies it here, so the widget's own buttons restate their
                box in em. */
-            .chat-panel .pmd-button {
+            .chat-panel .lib-game-btn {
                 padding: 0.3em 0.7em;
                 border-radius: 0.25em;
                 border-width: max(1px, 0.03em);

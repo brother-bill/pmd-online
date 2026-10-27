@@ -13,7 +13,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The world roster (doc 50 §7a.2, §10.3, §13 `roster`): everyone in this
@@ -39,7 +39,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
     selector: 'app-world-roster-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, ZosmaRowComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, ZosmaRowComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.zosma.roster.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.zosma.roster.title') }}</h2>
@@ -73,7 +73,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                             @if (row.canMute) {
                             <button
                                 type="button"
-                                appPmdButton class="mute"
+                                libGameBtn variant="secondary" class="mute"
                                 [attr.aria-pressed]="row.muted"
                                 [attr.aria-label]="t('story.zosma.roster.mute-aria', { name: row.alias })"
                                 (click)="toggleMute(row)">
@@ -86,7 +86,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                                  ignores the second press. -->
                             <button
                                 type="button"
-                                appPmdButton class="invite"
+                                libGameBtn variant="secondary" class="invite"
                                 [attr.aria-disabled]="outcomeOf(row) === 'pending'"
                                 [attr.aria-label]="t('story.zosma.invite.button-aria', { name: row.alias })"
                                 (click)="invite(row)">
@@ -104,7 +104,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 <p class="notice">{{ t('story.zosma.roster.not-in') }}</p>
                 }
             </div>
-            <button type="button" appPmdButton class="close" pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" libGameBtn variant="secondary" class="close" pmdDialogFooter (click)="dialogRef.close()">
                 {{ t('story.status.close') }}
             </button>
         </app-pmd-dialog-frame>

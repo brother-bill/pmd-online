@@ -1,0 +1,62 @@
+{
+    "$comment": "PMD Online. A game, themed through ngx-ui's game primitives (libGameBtn, libGameRange, the game focus ring) rather than its app looks, so what this file drives today is the `game` block (every --lib-game-* value, gated: text 4.5:1 and ring / selected stripe / range accent 3:1 on every fill over every backdrop) and the UI type family. Gold is PMD's cursor: the ring and the selected stripe. The seed is the primary button's navy; the --ui-* palette it generates is not consumed yet (the app's --pmd-* colours in styles.scss are a follow-up). Regenerate with `pnpm --filter @singularity/ngx-ui run gen:theme:pmd-online`.",
+    "name": "pmd-online",
+    "seed": "#2d4373",
+    "tertiary": null,
+    "secondary": null,
+    "neutral": null,
+    "contrast": 0,
+    "type": {
+        "ui": "'Pokemon-MD', 'Pixel Operator', 'Press Start 2P', monospace"
+    },
+    "game": {
+        "$comment": "Backdrops: a HUD over the dark stage, the Tab menus' navy, the full view. Fills are translucent washes, so each is checked composited over all three. No `font`: a game button inherits its panel's (the --ui-font-family above, through --font-family-base), which keeps the monospace debug panels monospace.",
+        "backdrops": ["#000000", "#101830", "#0b1422"],
+        "ring": {
+            "color": "#ffd76a",
+            "strongWidth": "max(3px, calc(2.5px / var(--ui-scale, 1)))",
+            "strongFrame": "max(2px, calc(1.5px / var(--ui-scale, 1)))",
+            "strongFrameColor": "rgba(6, 10, 22, 0.92)"
+        },
+        "selected": {
+            "bg": "rgba(248, 208, 48, 0.3)",
+            "bgHover": "rgba(248, 208, 48, 0.42)",
+            "border": "#ffd76a",
+            "text": "#ffffff",
+            "stripe": "#ffd76a"
+        },
+        "button": {
+            "secondary": {
+                "bg": "rgba(255, 255, 255, 0.12)",
+                "bgHover": "rgba(255, 255, 255, 0.25)",
+                "border": "rgba(255, 255, 255, 0.35)",
+                "text": "#ffffff",
+                "borderWidth": "1px",
+                "radius": "4px",
+                "padding": "6px 16px"
+            },
+            "primary": {
+                "bg": "#2d4373",
+                "bgHover": "#3a5590",
+                "border": "#f8f8f8",
+                "text": "#ffffff",
+                "borderWidth": "2px",
+                "radius": "6px"
+            },
+            "card": {
+                "padding": "10px 12px",
+                "gap": "6px",
+                "borderWidth": "2px",
+                "radius": "6px"
+            },
+            "minHeight": "0",
+            "display": "inline-block",
+            "gap": "0",
+            "activeX": "0",
+            "activeY": "0"
+        },
+        "range": {
+            "accent": "#ffd76a"
+        }
+    }
+}

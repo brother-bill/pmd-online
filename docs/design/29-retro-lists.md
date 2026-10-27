@@ -659,7 +659,7 @@ in portrait.
 The same report also named the ring: *"the highlight border clips over some
 of the letters."* The inset ring (PR #64) occupies the 3–5px band inside a
 control's border edge, and the row left 2px of it. That is a rule now, not
-a row fix — `--pmd-ring-clearance` in `styles.scss`, applied at zero
+a row fix — `--lib-game-ring-clearance` in `styles.scss`, applied at zero
 specificity to every pane control and audited per-declaration by
 `dialog-focus-indicator.spec.ts`. It flagged 50 rules across 26 components
 on the first run.
@@ -763,7 +763,7 @@ either unreachable or back to being six stops each. That is what §7a is for.
   have, so a budget derived from `normal` would be a budget derived from
   the wrong font. Every line states its box and the sum is
   font-metric-free: `1.3 × (13 + 10 + 10) = 42.9`, plus the `.who` cell's
-  own `--pmd-ring-clearance` (12) and the row's border (2) = **58**.
+  own `--lib-game-ring-clearance` (12) and the row's border (2) = **58**.
   A gridcell IS a control here — it owns the roving tabindex — so the
   clearance is the cell's, and the row therefore states **no vertical
   padding of its own**: paying 6px at the cell and 6px again at the row is

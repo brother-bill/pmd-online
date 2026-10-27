@@ -17,6 +17,7 @@ import { PlayerAliasService } from '../../../../core/services/alias/player-alias
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Google sign-in + save sync (doc 09 §2). After a successful INTERACTIVE
@@ -34,7 +35,7 @@ import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/spec
     selector: 'app-sign-in-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
             <div class="panel">
@@ -46,12 +47,12 @@ import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/spec
                 </p>
                 @if (auth.pendingLink(); as pending) {
                 @for (provider of pending.existingProviders; track provider) {
-                <button type="button" class="pmd-button action"
+                <button type="button" libGameBtn variant="secondary" class="action"
                     [disabled]="auth.flowBusy()" (click)="auth.continuePendingLink(provider)">
                     {{ 'authSignIn.continue' | translate: { provider: providerName(provider) } }}
                 </button>
                 }
-                <button type="button" class="pmd-button action"
+                <button type="button" libGameBtn variant="secondary" class="action"
                     [disabled]="auth.flowBusy()" (click)="cancelLink()">
                     {{ 'authSignIn.cancel' | translate }}
                 </button>
@@ -86,7 +87,7 @@ import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/spec
                     {{ 'authSignIn.fetchingAccount' | translate }}
                 </p>
                 }
-                <button type="button" class="pmd-button action" (click)="signOut()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="signOut()">
                     {{ 'authSignIn.signOut' | translate }}
                 </button>
                 } @else {
@@ -111,7 +112,7 @@ import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/spec
             <button
                 pmdDialogFooter
                 type="button"
-                class="pmd-button action close"
+                libGameBtn variant="secondary" class="action close"
                 (click)="dialogRef.close()">
                 {{ 'authSignIn.close' | translate }}
             </button>

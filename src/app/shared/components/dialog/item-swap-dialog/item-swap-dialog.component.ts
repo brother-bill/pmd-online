@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { translateLine, type LogLine } from '../../../lib/dungeon/turn-system/log-line';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface ItemSwapData {
     /** Name of the item on the floor tile. */
@@ -42,7 +42,7 @@ export interface ItemSwapData {
     selector: 'app-item-swap-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('dungeon.swap.label')">
             <h2 class="title" pmdDialogHeader>{{ t('dungeon.swap.title') }}</h2>
@@ -56,7 +56,7 @@ export interface ItemSwapData {
                 @for (row of data.bag; track row.index) {
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="
                         t('dungeon.swap.ariaLabel', { name: row.name, item: data.newItemName })
                     "
@@ -69,7 +69,7 @@ export interface ItemSwapData {
             <button
                 pmdDialogFooter
                 type="button"
-                appPmdButton class="action skip"
+                libGameBtn variant="secondary" class="action skip"
                 (click)="dialogRef.close(null)">
                 {{ t('dungeon.swap.leave', { item: data.newItemName }) }}
             </button>

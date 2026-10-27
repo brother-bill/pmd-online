@@ -9,6 +9,7 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Munchlax's prize wall (doc 26 §5) — the table dialog's second tab.
@@ -28,7 +29,7 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
     selector: 'app-yard-prize-wall',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibGameButtonDirective, 
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -52,7 +53,7 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
                     </span>
                     <button
                         type="button"
-                        class="pmd-button action"
+                        libGameBtn variant="secondary" class="action"
                         [attr.aria-disabled]="buyable(prize) ? null : 'true'"
                         [attr.aria-label]="actionAria(prize)"
                         [attr.aria-current]="slot.active ? 'true' : null"

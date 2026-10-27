@@ -60,7 +60,7 @@ let railSeq = 0;
  * grows with the box at every scale, and it has no line box to collapse.
  * The button is exactly the WCAG 2.5.8 target (24px x `--ui-font-scale`),
  * and the only thing between its edge and the icon is the inset focus
- * ring's clearance (`--pmd-ring-clearance`, styles.scss); the border is an
+ * ring's clearance (`--lib-game-ring-clearance`, styles.scss); the border is an
  * inset shadow so it takes none of that room.
  *
  * Line-height note (screen space — read shared/config/ui-scale.config.ts):
@@ -153,7 +153,7 @@ let railSeq = 0;
                 box-sizing: border-box;
                 /* Only the inset focus ring's room, nothing more: the icon
                    starts just past the band the ring paints in. */
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 background: rgba(255, 255, 255, 0.08);
                 /* The outline as an inset shadow, not a border, so it takes
                    none of the icon's room (it sits under the ring's band). */

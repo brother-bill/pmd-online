@@ -12,7 +12,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
@@ -199,7 +199,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
     selector: 'app-world-map',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdCursorListDirective, PmdCursorRowDirective, AutoScrollOverflowDirective],
+    imports: [LibGameButtonDirective, PmdCursorListDirective, PmdCursorRowDirective, AutoScrollOverflowDirective],
     host: {
         '[class.open]': 'map.isOpen()',
         '(document:keydown)': 'onKeydown($event)',
@@ -394,7 +394,7 @@ const FRAME_ROW: Readonly<Record<WorldMapNodeState, number>> = { shut: 0, open: 
             } }
             <button
                 type="button"
-                class="close pmd-button"
+                libGameBtn variant="secondary" class="close"
                 [attr.aria-label]="closeLabel()"
                 (click)="close()">
                 ✕

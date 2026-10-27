@@ -12,6 +12,7 @@ import {
     MinecraftLinkStore,
     type MinecraftLinkNotice,
 } from '../../../../core/services/minecraft-link/minecraft-link.store';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Each notice's sentence, spelled out so the key spec can see every one. */
 const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
@@ -45,29 +46,30 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
  * account-row idiom, which encapsulation keeps from reaching in here.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-minecraft-link-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     providers: [MinecraftLinkStore],
     template: `
-        <h2 id="minecraft-link-title" tabindex="-1" data-pmd-focus-target class="title controls-title">{{ t('minecraftLink.title') }}</h2>
+        <h2 id="minecraft-link-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('minecraftLink.title') }}</h2>
         <div class="account-row">
             <span id="minecraft-link-status" class="account-status">{{ statusText() }}</span>
             @switch (store.phase()) {
                 @case ('unknown') {
-                    <button type="button" class="pmd-button" aria-describedby="minecraft-link-status"
+                    <button type="button" libGameBtn variant="secondary" aria-describedby="minecraft-link-status"
                         [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="store.reload()">
                         {{ t('minecraftLink.retry') }}
                     </button>
                 }
                 @case ('unlinked') {
-                    <button type="button" class="pmd-button minecraft-start" aria-describedby="minecraft-link-status"
+                    <button type="button" libGameBtn variant="secondary" class="minecraft-start" aria-describedby="minecraft-link-status"
                         [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="start()">
                         {{ t('minecraftLink.start') }}
                     </button>
                 }
                 @case ('linked') {
-                    <button type="button" class="pmd-button minecraft-unlink" aria-describedby="minecraft-link-status"
+                    <button type="button" libGameBtn variant="secondary" class="minecraft-unlink" aria-describedby="minecraft-link-status"
                         [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="unlink($event)">
                         {{ t('minecraftLink.unlink') }}
                     </button>
@@ -82,7 +84,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
                     <input id="minecraft-link-code" class="code" type="text" readonly autocomplete="off"
                         spellcheck="false" aria-describedby="minecraft-link-command minecraft-link-expiry"
                         [value]="code" />
-                    <button type="button" class="pmd-button minecraft-copy" (click)="store.copy()">
+                    <button type="button" libGameBtn variant="secondary" class="minecraft-copy" (click)="store.copy()">
                         {{ t('minecraftLink.copy') }}
                     </button>
                 </div>
@@ -94,12 +96,12 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             }
             <div class="account-actions">
                 @if (!store.code()) {
-                    <button type="button" class="pmd-button minecraft-start"
+                    <button type="button" libGameBtn variant="secondary" class="minecraft-start"
                         [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="start()">
                         {{ t('minecraftLink.newCode') }}
                     </button>
                 }
-                <button type="button" class="pmd-button minecraft-cancel"
+                <button type="button" libGameBtn variant="secondary" class="minecraft-cancel"
                     [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="cancel($event)">
                     {{ t('minecraftLink.cancel') }}
                 </button>
@@ -110,11 +112,11 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             <p id="minecraft-link-confirm" class="chat-hint account-hint">{{ confirmText() }}</p>
             <p class="chat-hint account-hint">{{ expiryText() }}</p>
             <div class="account-actions">
-                <button type="button" class="pmd-button minecraft-confirm" aria-describedby="minecraft-link-confirm"
+                <button type="button" libGameBtn variant="secondary" class="minecraft-confirm" aria-describedby="minecraft-link-confirm"
                     [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="confirm($event)">
                     {{ t('minecraftLink.confirm') }}
                 </button>
-                <button type="button" class="pmd-button minecraft-cancel"
+                <button type="button" libGameBtn variant="secondary" class="minecraft-cancel"
                     [attr.aria-disabled]="store.blocked() ? 'true' : null" (click)="cancel($event)">
                     {{ t('minecraftLink.cancel') }}
                 </button>
@@ -165,7 +167,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
                 overflow-wrap: anywhere;
             }
 
-            .pmd-button[aria-disabled='true'] {
+            .lib-game-btn[aria-disabled='true'] {
                 opacity: 1;
             }
 

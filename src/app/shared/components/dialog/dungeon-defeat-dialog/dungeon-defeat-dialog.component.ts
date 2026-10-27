@@ -6,14 +6,14 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent } from './dungeon-log-pages.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Frozen final-turn evidence, using the shared dialog keyboard/gamepad bridge. */
 @Component({
     selector: 'app-dungeon-defeat-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, AccordionGroup, AccordionPanel, AccordionTrigger, DungeonLogPagesComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, AccordionGroup, AccordionPanel, AccordionTrigger, DungeonLogPagesComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.dungeon.defeat.title')">
             <h2 class="title" id="defeat-title">{{ headline() }}</h2>
@@ -27,7 +27,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             @if (messages.length) {
                 <div ngAccordionGroup>
                     <h3>
-                        <button type="button" appPmdButton ngAccordionTrigger
+                        <button type="button" libGameBtn variant="secondary" ngAccordionTrigger
                             [panel]="logPanel" [(expanded)]="expanded">
                             {{ t('story.dungeon.defeat.log') }}
                         </button>
@@ -41,7 +41,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 </div>
             }
             <div pmdDialogFooter class="actions">
-                <button type="button" appPmdButton (click)="dialogRef.close(true)">
+                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close(true)">
                     {{ t('story.dungeon.defeat.return') }}
                 </button>
             </div>

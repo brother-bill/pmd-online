@@ -162,10 +162,12 @@ describe('Settings Always daytime', () => {
         // jsdom cannot paint it; verify the shipped selector and inset ring contract.
         box.focus();
         expect(box.matches('.pmd-dialog-pane :focus:not(cdk-dialog-container, .cdk-visually-hidden)')).toBe(true);
+        // The ring is ngx-ui's game-focus-ring(), included for dialog panes
+        // and coloured gold by PMD's token (dialog-focus-indicator.spec.ts
+        // holds the rest of its contract).
         const css = readFileSync('src/styles.scss', 'utf8');
-        expect(css).toMatch(
-            /\.pmd-dialog-pane :focus[^{}]+\{\s*outline: var\(--pmd-ring-width\) solid var\(--pmd-gold\) !important;\s*outline-offset: var\(--pmd-ring-offset\) !important;/,
-        );
+        expect(css).toMatch(/@include theme\.game-focus-ring\(\$within: \('\.pmd-dialog-pane'/);
+        expect(readFileSync('src/generated-colors.scss', 'utf8')).toMatch(/'--lib-game-ring-color': #ffd76a,/);
     });
 });
 
@@ -400,7 +402,7 @@ describe('Settings Change controls', () => {
     it('sits under the control reference, keyed, as a real button', () => {
         expect(button).not.toBeNull();
         expect(button.type).toBe('button');
-        expect(button.classList).toContain('pmd-button');
+        expect(button.classList).toContain('lib-game-btn');
         expect(button.textContent?.trim()).toBe('story.settings.controls.change');
         expect(button.closest('.report-row')?.previousElementSibling?.classList).toContain('controls');
     });
@@ -462,7 +464,7 @@ describe('Settings Credits', () => {
     it('is a keyed button in Settings', () => {
         expect(button).not.toBeNull();
         expect(button.type).toBe('button');
-        expect(button.classList).toContain('pmd-button');
+        expect(button.classList).toContain('lib-game-btn');
         expect(button.textContent?.trim()).toBe('story.settings.credits.open');
     });
 

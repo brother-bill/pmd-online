@@ -87,7 +87,7 @@ describe('scope-phaser-keyboard', () => {
     });
 
     it('leaves SPACE alone on a focused button (2.1.1: activation is the button’s)', () => {
-        host.innerHTML = '<button type="button" class="pmd-button">ok</button>';
+        host.innerHTML = '<button type="button" libGameBtn variant="secondary">ok</button>';
         const button = host.querySelector('button')!;
         button.focus();
         expect(press(button, ' ', SPACE).defaultPrevented).toBe(false);

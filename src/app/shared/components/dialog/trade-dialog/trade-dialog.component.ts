@@ -32,6 +32,7 @@ import { stackCapFor } from '../../../lib/items/item-stacking';
 import { clampQty, pickerMax, stepQty } from '../../../lib/items/storage-quantity';
 import type { TradeRow } from '../../../lib/multiplayer/trade-protocol';
 import type { TradeChange, TradePhase, TradeView } from '../../../lib/trade/trade-machine';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One bag stack as the picker sees it. `stickyQty` copies can never be offered. */
 export interface TradeBagStack {
@@ -110,7 +111,7 @@ function itemName(itemId: string): string {
     selector: 'app-trade-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         Grid,
         GridRow,
@@ -201,7 +202,7 @@ function itemName(itemId: string): string {
                             (keydown)="onPanelKeydown($event)">
                             <button
                                 type="button"
-                                class="pmd-button panel-close"
+                                libGameBtn variant="secondary" class="panel-close"
                                 [attr.aria-label]="t('story.trade.pick.back')"
                                 (click)="closePanel()">
                                 <span aria-hidden="true">×</span>
@@ -215,7 +216,7 @@ function itemName(itemId: string): string {
                             <div class="qty-picker" role="group" [attr.aria-label]="t('story.trade.qty.label')">
                                 <button
                                     type="button"
-                                    class="pmd-button qty-step"
+                                    libGameBtn variant="secondary" class="qty-step"
                                     [attr.aria-label]="t('story.trade.qty.less')"
                                     [attr.aria-disabled]="pickQty() <= 1"
                                     (click)="nudge(-1)">
@@ -237,7 +238,7 @@ function itemName(itemId: string): string {
                                 </span>
                                 <button
                                     type="button"
-                                    class="pmd-button qty-step"
+                                    libGameBtn variant="secondary" class="qty-step"
                                     [attr.aria-label]="t('story.trade.qty.more')"
                                     [attr.aria-disabled]="pickQty() >= pickMax()"
                                     (click)="nudge(1)">
@@ -247,7 +248,7 @@ function itemName(itemId: string): string {
                             <div class="panel-actions">
                                 <button
                                     type="button"
-                                    class="pmd-button action put"
+                                    libGameBtn variant="secondary" class="action put"
                                     [attr.aria-label]="t('story.trade.pick.putAria', { count: pickQty(), item: cell.name })"
                                     (click)="put(cell, pickQty())">
                                     {{ cell.offered > 0 ? t('story.trade.pick.update') : t('story.trade.pick.put') }}
@@ -272,7 +273,7 @@ function itemName(itemId: string): string {
                                 <span class="line-name">{{ line.name }} <small>×{{ line.qty }}</small></span>
                                 <button
                                     type="button"
-                                    class="pmd-button action remove"
+                                    libGameBtn variant="secondary" class="action remove"
                                     [attr.aria-label]="t('story.trade.mine.removeAria', { count: line.qty, item: line.name })"
                                     [attr.aria-disabled]="view().canEdit ? null : 'true'"
                                     [attr.aria-current]="slot.active ? 'true' : null"
@@ -308,7 +309,7 @@ function itemName(itemId: string): string {
                                  there is nothing to press on it. -->
                             <li
                                 class="row their-row"
-                                data-pmd-cursor
+                                data-lib-cursor
                                 [appPmdCursorRow]="slot"
                                 [attr.tabindex]="slot.active ? 0 : -1"
                                 (focus)="theirList.pointTo(slot.index)">
@@ -337,13 +338,13 @@ function itemName(itemId: string): string {
                      one thing would say it twice. tabindex -1 so focus has
                      somewhere to land when the buttons it was on go away. -->
                 @if (stateText(); as state) {
-                <p class="state" tabindex="-1" data-pmd-focus-target>{{ state }}</p>
+                <p class="state" tabindex="-1" data-lib-focus-target>{{ state }}</p>
                 }
                 <div class="foot-row">
                     @if (stage() === 'negotiate') {
                     <button
                         type="button"
-                        class="pmd-button ready"
+                        libGameBtn variant="secondary" class="ready"
                         [class.on]="view().myReady"
                         [attr.aria-pressed]="view().myReady"
                         [attr.aria-disabled]="readyBlocked() ? 'true' : null"
@@ -352,12 +353,12 @@ function itemName(itemId: string): string {
                     </button>
                     }
                     @if (view().canCancel) {
-                    <button type="button" class="pmd-button cancel" (click)="cancel()">
+                    <button type="button" libGameBtn variant="secondary" class="cancel" (click)="cancel()">
                         {{ t('story.trade.cancel') }}
                     </button>
                     }
                     @if (stage() === 'settled') {
-                    <button type="button" class="pmd-button done" (click)="data.actions.done()">
+                    <button type="button" libGameBtn variant="secondary" class="done" (click)="data.actions.done()">
                         {{ t('story.trade.done') }}
                     </button>
                     }
@@ -477,7 +478,7 @@ function itemName(itemId: string): string {
                 width: auto;
                 height: auto;
                 flex: 1 1 auto;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -681,7 +682,7 @@ function itemName(itemId: string): string {
 
             /* Their row IS the focus stop, so it keeps the ring's band. */
             .their-row {
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
             }
 
             .row.empty {

@@ -33,6 +33,7 @@ import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 import { BALANCE } from '../../../config/balance.config';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -64,7 +65,7 @@ import { BALANCE } from '../../../config/balance.config';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent],
+    imports: [LibGameButtonDirective, NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -191,13 +192,13 @@ import { BALANCE } from '../../../config/balance.config';
             <ng-container [ngTemplateOutlet]="statusEntry" />
             <!-- Everyone's HP, conditions and measured ping in one place.
                  The ground menu has the same entry for keyboard and pad. -->
-            <button type="button" class="pmd-button status-btn" (click)="openPartyStatus()">
+            <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openPartyStatus()">
                 {{ t('story.party.status.open') }}
             </button>
             @if (canForfeit()) {
             <!-- Bowing out is never blocked (doc 25 §6) and it is the one
                  way to end a match nobody has to wait for -->
-            <button type="button" class="pmd-button forfeit" (click)="forfeit()">
+            <button type="button" libGameBtn variant="secondary" class="forfeit" (click)="forfeit()">
                 {{ t('story.dojo.match.forfeit') }}
             </button>
             }
@@ -316,7 +317,7 @@ import { BALANCE } from '../../../config/balance.config';
         -->
         <ng-template #statusEntry>
             @if (store.dungeonActive() && store.playerEntity()) {
-            <button type="button" class="pmd-button status-btn" (click)="openStatus()">
+            <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openStatus()">
                 {{ t('story.status.open') }}
             </button>
             }

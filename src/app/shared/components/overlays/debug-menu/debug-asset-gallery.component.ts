@@ -27,6 +27,7 @@ import type {
     GalleryVerdict,
 } from '../../../lib/gallery/asset-gallery';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { LibGameRangeDirective } from '@singularity/ngx-ui';
 
 /** Tab captions. Debug-only copy stays English, like the rest of F3. */
 const KIND_LABELS: Record<GalleryKind, string> = {
@@ -76,7 +77,7 @@ const KIND_LABELS: Record<GalleryKind, string> = {
     selector: 'app-debug-asset-gallery',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibGameRangeDirective, 
         PmdDialogFrameComponent,
         PmdCursorListDirective,
         PmdCursorRailComponent,
@@ -165,6 +166,7 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                         fps {{ gallery.fps() }}
                         <input
                             type="range"
+                            libGameRange
                             [min]="fpsRange.min"
                             [max]="fpsRange.max"
                             step="1"
@@ -348,8 +350,8 @@ const KIND_LABELS: Record<GalleryKind, string> = {
                 height: 26px;
                 box-sizing: border-box;
                 /* The inset focus ring is painted in the band just inside the
-                   border edge — --pmd-ring-clearance is the floor it needs. */
-                padding: var(--pmd-ring-clearance, 6px);
+                   border edge — --lib-game-ring-clearance is the floor it needs. */
+                padding: var(--lib-game-ring-clearance, 6px);
                 background: rgba(255, 255, 255, 0.06);
                 border: 1px solid rgba(255, 255, 255, 0.18);
                 border-radius: 4px;

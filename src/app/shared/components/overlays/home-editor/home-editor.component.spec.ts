@@ -1539,11 +1539,11 @@ describe('HomeEditorComponent — the Controls entry', () => {
         expect(controls.textContent).toContain('story.home.editor.action.controls');
         expect(controls.getAttribute('aria-keyshortcuts')).toBe('?');
         // Design space: 24 CSS px is 24.5 design px over --ui-scale (2.5.8),
-        // as the tabs state it; the focus ring is the global .pmd-button one.
+        // as the tabs state it; the focus ring is the global .lib-game-btn one.
         const rule = /\n\s*\.controls-button,\s*\n\s*\.hint-dismiss\s*\{([^}]*)\}/.exec(EDITOR_SOURCE)![1];
         expect(rule).toMatch(/min-width:\s*calc\(24\.5px \/ var\(--ui-scale, 1\)\)/);
         expect(rule).toMatch(/min-height:\s*calc\(24\.5px \/ var\(--ui-scale, 1\)\)/);
-        expect(controls.classList).toContain('pmd-button');
+        expect(controls.classList).toContain('lib-game-btn');
     });
 
     it('opens the Controls dialog at the "Home editor" section by click, ? and START', async () => {

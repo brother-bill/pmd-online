@@ -10,7 +10,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -397,7 +397,7 @@ function rowGone(status: RhythmRowStatus): boolean {
     host: {
         '(document:keydown)': 'onKeyDown($event)',
     },
-    imports: [
+    imports: [LibGameButtonDirective, 
         AutoScrollOverflowDirective,
         RhythmLobbyPanelComponent,
         RhythmPartyPanelComponent,
@@ -434,7 +434,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                                          button (or any key) is one. -->
                                     <button
                                         type="button"
-                                        class="pmd-button pmd-button--primary action"
+                                        libGameBtn class="action"
                                         #claimFocus
                                         (click)="rhythm.retryAudio()"
                                     >
@@ -443,7 +443,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                                 }
                                 <button
                                     type="button"
-                                    class="pmd-button action"
+                                    libGameBtn variant="secondary" class="action"
                                     (click)="rhythm.close()"
                                 >
                                     {{ t('story.rhythm.ui.leave') }}
@@ -480,7 +480,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                         <div class="controls">
                             <button
                                 type="button"
-                                class="pmd-button action"
+                                libGameBtn variant="secondary" class="action"
                                 #claimFocus
                                 (click)="rhythm.close()"
                             >
@@ -516,7 +516,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                                  unlike a lane this is not judged on a frame. -->
                             <button
                                 type="button"
-                                class="pmd-button action leave"
+                                libGameBtn variant="secondary" class="action leave"
                                 (click)="leaveRun()"
                             >
                                 {{ t('story.rhythm.ui.leave') }}
@@ -647,7 +647,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                                         @if (trouble === 'blocked') {
                                             <button
                                                 type="button"
-                                                class="pmd-button pmd-button--primary action"
+                                                libGameBtn class="action"
                                                 (click)="rhythm.retryAudio()"
                                             >
                                                 {{ t('story.rhythm.sync.startMusic') }}
@@ -754,13 +754,13 @@ function rowGone(status: RhythmRowStatus): boolean {
                                  Again and reaches Leave in one press. -->
                             <button
                                 type="button"
-                                class="pmd-button pmd-button--primary action"
+                                libGameBtn class="action"
                                 #claimFocus
                                 (click)="again()"
                             >
                                 {{ t('story.rhythm.ui.again') }}
                             </button>
-                            <button type="button" class="pmd-button action" (click)="rhythm.close()">
+                            <button type="button" libGameBtn variant="secondary" class="action" (click)="rhythm.close()">
                                 {{ t('story.rhythm.ui.leave') }}
                             </button>
                         </div>

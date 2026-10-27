@@ -336,7 +336,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                - overflow: CLIP (not hidden), so the cap clips instead of
                  letting the overflow paint over the body — while
                  overflow-clip-margin still lets a focus ring out. Every
-                 .pmd-button draws focus at outline-offset: 2px, and a
+                 .lib-game-btn draws focus at outline-offset: 2px, and a
                  footer region wraps its buttons tightly, so plain hidden
                  would shave the ring off the app's footer buttons (2.4.11)
                  in exchange for a cap nothing reaches today: the tallest

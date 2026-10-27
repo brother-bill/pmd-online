@@ -27,7 +27,7 @@ import {
     formatRescueCode,
     normalizeRescueCode,
 } from '../../../lib/rescue-code/rescue-code';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** What the dialog was opened to show, if anything. */
 export interface RescueCodeDialogData {
@@ -87,7 +87,7 @@ const KEYS_PER_ROW = 8;
     selector: 'app-rescue-code-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, Grid, GridRow, GridCell, GridCellWidget],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, Grid, GridRow, GridCell, GridCellWidget],
     template: `
         <app-pmd-dialog-frame label="Rescue codes">
             <h2 class="title">Rescue codes</h2>
@@ -106,7 +106,7 @@ const KEYS_PER_ROW = 8;
                         spellcheck="false"
                         [value]="prettyHandout()"
                         (focus)="selectAll($event)" />
-                    <button type="button" appPmdButton (click)="copy(handout.code)">
+                    <button type="button" libGameBtn variant="secondary" (click)="copy(handout.code)">
                         Copy
                     </button>
                 </div>
@@ -131,7 +131,7 @@ const KEYS_PER_ROW = 8;
                         (keydown.enter)="use()" />
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [disabled]="!complete() || starting()"
                         (click)="use()">
                         {{ useLabel() }}
@@ -156,7 +156,7 @@ const KEYS_PER_ROW = 8;
                         <span class="key-cell" ngGridCell [colIndex]="$index + 1">
                             <button
                                 type="button"
-                                appPmdButton class="key"
+                                libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 [attr.aria-label]="'Add ' + glyph"
                                 (click)="append(glyph)">
@@ -170,7 +170,7 @@ const KEYS_PER_ROW = 8;
                         <span class="key-cell wide" ngGridCell [colIndex]="1" [colSpan]="2">
                             <button
                                 type="button"
-                                appPmdButton class="key"
+                                libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 (click)="backspace()">
                                 Back
@@ -179,7 +179,7 @@ const KEYS_PER_ROW = 8;
                         <span class="key-cell wide" ngGridCell [colIndex]="3" [colSpan]="2">
                             <button
                                 type="button"
-                                appPmdButton class="key"
+                                libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 (click)="clear()">
                                 Clear
@@ -188,7 +188,7 @@ const KEYS_PER_ROW = 8;
                         <span class="key-cell wide" ngGridCell [colIndex]="5" [colSpan]="2">
                             <button
                                 type="button"
-                                appPmdButton class="key"
+                                libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 [disabled]="!complete() || starting()"
                                 (click)="use()">
@@ -198,7 +198,7 @@ const KEYS_PER_ROW = 8;
                         <span class="key-cell wide" ngGridCell [colIndex]="7" [colSpan]="2">
                             <button
                                 type="button"
-                                appPmdButton class="key"
+                                libGameBtn variant="secondary" class="key"
                                 ngGridCellWidget
                                 (click)="leaveKeypad()">
                                 Done
@@ -220,7 +220,7 @@ const KEYS_PER_ROW = 8;
                     }}</span>
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [attr.aria-label]="t('story.rescue_code.mission.prev_aria')"
                         (click)="stepShare(-1)">
                         {{ t('story.rescue_code.mission.prev') }}
@@ -234,7 +234,7 @@ const KEYS_PER_ROW = 8;
                     }}</span>
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [attr.aria-label]="t('story.rescue_code.mission.next_aria')"
                         (click)="stepShare(1)">
                         {{ t('story.rescue_code.mission.next') }}
@@ -255,19 +255,19 @@ const KEYS_PER_ROW = 8;
                         (focus)="selectAll($event)" />
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [attr.aria-label]="t('story.rescue_code.mission.copy_aria')"
                         (click)="copyShare()">
                         {{ t('story.rescue_code.mission.copy') }}
                     </button>
                 </div>
                 <div class="field-row actions-row">
-                    <button type="button" appPmdButton (click)="rerollShare()">
+                    <button type="button" libGameBtn variant="secondary" (click)="rerollShare()">
                         {{ t('story.rescue_code.mission.reroll') }}
                     </button>
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [disabled]="starting()"
                         (click)="startShared()">
                         {{ t('story.rescue_code.mission.start') }}
@@ -297,14 +297,14 @@ const KEYS_PER_ROW = 8;
                         <code class="mono">{{ pretty(entry.code) }}</code>
                         <button
                             type="button"
-                            appPmdButton
+                            libGameBtn variant="secondary"
                             [attr.aria-label]="'Copy the code for ' + (entry.rescued ?? 'a team')"
                             (click)="copy(entry.code)">
                             Copy
                         </button>
                         <button
                             type="button"
-                            appPmdButton
+                            libGameBtn variant="secondary"
                             [attr.aria-label]="'Mark the code for ' + (entry.rescued ?? 'a team') + ' as sent'"
                             (click)="sent(entry)">
                             Sent
@@ -315,7 +315,7 @@ const KEYS_PER_ROW = 8;
             </section>
             }
 
-            <button type="button" appPmdButton class="close" pmdDialogFooter (click)="dialogRef.close(null)">
+            <button type="button" libGameBtn variant="secondary" class="close" pmdDialogFooter (click)="dialogRef.close(null)">
                 Close
             </button>
         </app-pmd-dialog-frame>

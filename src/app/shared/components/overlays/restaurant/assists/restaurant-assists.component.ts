@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { WORK_MODES, readWorkMode, writeWorkMode } from '../../../../../core/scenes/restaurant/input/work/work-mode';
 import type { WorkMode } from '../../../../../core/scenes/restaurant/input/work/work-mode';
 import { readA11yPrefs, writeA11yPrefs } from './restaurant-a11y-prefs';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Each Work mode's name and its one-line explanation. */
 const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> = {
@@ -34,6 +35,7 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
  * steppers beside it.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-restaurant-assists',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,7 +45,7 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
                 <span class="stepper-label">{{ t('story.restaurant.a11y.assists.work') }}</span>
                 <button
                     type="button"
-                    class="pmd-button small"
+                    libGameBtn variant="secondary" class="small"
                     [attr.aria-label]="t('story.restaurant.a11y.assists.work') + ': ' + t(workKey(work()))"
                     [attr.aria-describedby]="'restaurant-work-help'"
                     (click)="stepWork()">
@@ -55,7 +57,7 @@ const WORK_LABELS: Readonly<Record<WorkMode, { label: string; help: string }>> =
                 <span class="stepper-label">{{ t('story.restaurant.a11y.assists.patienceLines') }}</span>
                 <button
                     type="button"
-                    class="pmd-button small"
+                    libGameBtn variant="secondary" class="small"
                     [attr.aria-pressed]="patienceLines()"
                     [attr.aria-label]="t('story.restaurant.a11y.assists.patienceLines')"
                     (click)="togglePatienceLines()">

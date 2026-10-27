@@ -10,11 +10,11 @@ import {
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { colosseumT } from './colosseum-hud.model';
 import type { ColosseumLogLine } from './colosseum-log.model';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The battle log (owner 2026-10-26): every move, hit, miss, knock-out and
@@ -31,11 +31,11 @@ import type { ColosseumLogLine } from './colosseum-log.model';
     selector: 'app-colosseum-log-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdScrollShellComponent, PmdDialogScrollDirective],
+    imports: [LibGameButtonDirective, PmdScrollShellComponent, PmdDialogScrollDirective],
     template: `
         <div class="head">
             <h2 id="colosseum-log-title" class="title">{{ t('story.colosseum.log.title') }}</h2>
-            <button type="button" appPmdButton data-testid="colosseum-log-close" (click)="closed.emit()">
+            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-log-close" (click)="closed.emit()">
                 {{ t('story.colosseum.kit.close') }} ({{ hotkey() }})
             </button>
         </div>

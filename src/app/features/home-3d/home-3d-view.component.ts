@@ -75,6 +75,7 @@ import {
 import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -185,6 +186,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
  * Every camera gesture has a named button.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -194,14 +196,14 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
             @for (button of visibleCameraButtons(); track button.command) {
                 <button
                     type="button"
-                    class="pmd-button camera-button"
+                    libGameBtn variant="secondary" class="camera-button"
                     [attr.aria-label]="t(button.key)"
                     [attr.title]="t(button.key)"
                     (click)="press(button.command)">
                     <span aria-hidden="true">{{ button.glyph }}</span>
                 </button>
             }
-            <button type="button" class="pmd-button recentre" (click)="press('recentre')">
+            <button type="button" libGameBtn variant="secondary" class="recentre" (click)="press('recentre')">
                 {{ t('story.home.view3d.recentre') }}
             </button>
         </div>
@@ -217,7 +219,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
                  which the overlay publishes. Measured, never seen. -->
             <div #frameArea class="frame-area" aria-hidden="true"></div>
             @if (walk()) {
-                <button type="button" class="pmd-button walk-toggle" (click)="close()">{{ t('story.home.view3d.to-2d') }}</button>
+                <button type="button" libGameBtn variant="secondary" class="walk-toggle" (click)="close()">{{ t('story.home.view3d.to-2d') }}</button>
             }
             @if (walk() && promptChip(); as prompt) {
                 <!-- The 2D Phaser text has no live region. The canvas names
@@ -247,7 +249,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
             @if (interrupted()) {
                 <div class="interrupted" role="alert">
                     <p>{{ t('story.home.view3d.interrupted') }}</p>
-                    <button type="button" class="pmd-button" (click)="close()">
+                    <button type="button" libGameBtn variant="secondary" (click)="close()">
                         {{ t('story.home.view3d.to-2d') }}
                     </button>
                 </div>
@@ -281,7 +283,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
         /* Top LEFT: the docked editor takes the right-hand side. */
         .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; display: flex; flex-wrap: wrap; max-width: calc(100% - var(--home3d-dock-inset, 0px)); gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); box-sizing: border-box; }
         :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; max-width: 45%; }
-        .stage-tools .pmd-button { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
+        .stage-tools .lib-game-btn { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 6px 10px; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); line-height: 1.35; }
         .sign-chip { color: var(--pmd-info); }
         /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
@@ -295,7 +297,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
         .stage .walk-toggle { background: #101722; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
-        .interrupted .pmd-button { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .interrupted .lib-game-btn { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
     `],
 })
 export class Home3dViewComponent {

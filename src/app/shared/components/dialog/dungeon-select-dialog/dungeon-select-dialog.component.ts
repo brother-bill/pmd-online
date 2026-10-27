@@ -69,7 +69,7 @@ import { availableStoryQuests, tutorialSettled } from '../../../config/story-que
 import type { StoryQuestDef } from '../../../config/story-quests';
 import { rankForRp } from '../../../lib/dungeon/progression';
 import { rowSlotsUsed } from '../../../lib/items/item-stacking';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 interface DungeonRow {
     kind: 'dungeon';
@@ -232,7 +232,7 @@ interface EntryInfo {
     selector: 'app-dungeon-select-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
@@ -533,7 +533,7 @@ interface EntryInfo {
                 @if (info(); as current) { @if (current.storyQuests.length > 0) {
                 <button
                     type="button"
-                    appPmdButton class="action story-action"
+                    libGameBtn variant="secondary" class="action story-action"
                     [attr.aria-disabled]="acceptingStoryQuests() ? 'true' : null"
                     [attr.aria-label]="
                         t('dungeon_select.info.story_quests_action_label', {
@@ -553,7 +553,7 @@ interface EntryInfo {
                     <button
                         #cancelButton
                         type="button"
-                        appPmdButton class="action"
+                        libGameBtn variant="secondary" class="action"
                         [attr.aria-describedby]="underLevel() ? 'dungeon-entry-warning' : null"
                         (click)="back()">
                         {{ t('dungeon_select.info.cancel') }}
@@ -561,7 +561,7 @@ interface EntryInfo {
                     <button
                         #enterButton
                         type="button"
-                        appPmdButton class="action enter"
+                        libGameBtn variant="secondary" class="action enter"
                         [attr.aria-describedby]="underLevel() ? 'dungeon-entry-warning' : null"
                         (click)="enter()">
                         {{ t('dungeon_select.info.enter') }}

@@ -7,7 +7,7 @@ import { giftRefusalKey, refusalEndsGift } from '../../../../core/services/grant
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { getItemDef } from '../../../config/item-registry';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * - `arrival` — opened unasked on a hub entry, for the pending gifts that
@@ -43,7 +43,7 @@ interface CardResult {
     selector: 'app-gifts-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -56,11 +56,11 @@ interface CardResult {
             }
             @case ('offline') {
             <p class="note">{{ t('story.gift.offline') }}</p>
-            <button type="button" appPmdButton class="retry" (click)="load()">{{ t('story.gift.retry') }}</button>
+            <button type="button" libGameBtn variant="secondary" class="retry" (click)="load()">{{ t('story.gift.retry') }}</button>
             }
             @case ('unavailable') {
             <p class="note">{{ t('story.gift.unavailable') }}</p>
-            <button type="button" appPmdButton class="retry" (click)="load()">{{ t('story.gift.retry') }}</button>
+            <button type="button" libGameBtn variant="secondary" class="retry" (click)="load()">{{ t('story.gift.retry') }}</button>
             }
             @case ('ready') {
             <p class="note">{{ t(data.mode === 'arrival' ? 'story.gift.intro.arrival' : 'story.gift.intro.mailbox') }}</p>
@@ -88,7 +88,7 @@ interface CardResult {
                     <div class="actions">
                         <button
                             type="button"
-                            appPmdButton class="accept"
+                            libGameBtn variant="secondary" class="accept"
                             [attr.aria-label]="t('story.gift.acceptAria', { name: name(gift) })"
                             [attr.aria-disabled]="busy() ? 'true' : null"
                             (click)="accept(gift)">
@@ -97,7 +97,7 @@ interface CardResult {
                         @if (gift.status === 'pending') {
                         <button
                             type="button"
-                            appPmdButton class="decline"
+                            libGameBtn variant="secondary" class="decline"
                             [attr.aria-label]="t('story.gift.declineAria', { name: name(gift) })"
                             [attr.aria-disabled]="busy() ? 'true' : null"
                             (click)="decline(gift)">
@@ -122,7 +122,7 @@ interface CardResult {
             }
             }
             <div class="footer" pmdDialogFooter>
-                <button type="button" appPmdButton class="close" cdkFocusInitial (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" class="close" cdkFocusInitial (click)="dialogRef.close()">
                     {{ t('story.gift.close') }}
                 </button>
             </div>

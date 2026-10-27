@@ -9,7 +9,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { CampsService, type CampView } from '../../../../core/services/home/camps.service';
 import { campNameKey, type CampSlug } from '../../../config/camps.config';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Friend Areas (doc 65): the camps your Pokémon live in.
@@ -54,7 +54,7 @@ interface CampRow {
     selector: 'app-friend-areas-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()" scroll="none">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -75,7 +75,7 @@ interface CampRow {
                     <li class="row" [appPmdCursorRow]="slot">
                         <button
                             type="button"
-                            class="pmd-button card"
+                            libGameBtn variant="secondary" class="card"
                             [class.owned]="row.owned"
                             [attr.data-camp]="row.slug"
                             [disabled]="busy()"
@@ -102,7 +102,7 @@ interface CampRow {
                 @if (mode === 'shop') {
                 <p class="money">{{ t('story.camp.list.money', { money: money() }) }}</p>
                 }
-                <button type="button" appPmdButton class="action" (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="dialogRef.close()">
                     {{ t('story.camp.list.close') }}
                 </button>
             </div>

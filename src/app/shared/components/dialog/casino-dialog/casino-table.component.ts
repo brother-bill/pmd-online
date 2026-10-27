@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import type { TemplateRef } from '@angular/core';
 import { DOCUMENT, NgOptimizedImage } from '@angular/common';
-import { LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameRangeDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CasinoService } from '../../../../core/services/casino/casino.service';
 import type { CasinoResult, CasinoSnapshot } from '../../../../core/services/casino/casino.service';
@@ -42,7 +42,6 @@ import { CasinoCardComponent } from './casino-card.component';
 import { CoinTossComponent } from './coin-toss.component';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { AssetService } from '../../../../core/services/asset.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /**
  * The paid table — heads-or-tails or blackjack, by `game`.
@@ -81,7 +80,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
 @Component({
     selector: 'app-casino-table',
     standalone: true,
-    imports: [PmdButtonDirective, CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
+    imports: [LibGameRangeDirective, LibGameButtonDirective, CasinoCardComponent, CoinTossComponent, NgOptimizedImage],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[style.--casino-card-h]': 'cardHeight',
@@ -206,6 +205,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             <input
                 [id]="'casino-bet-' + game()"
                 type="range"
+                libGameRange
                 [min]="rules.minBet"
                 [max]="sliderMax()"
                 [step]="rules.betStep"
@@ -220,7 +220,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             @for (preset of rules.quickBets; track preset) {
             <button
                 type="button"
-                appPmdButton
+                libGameBtn variant="secondary"
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-disabled]="preset > cap() ? 'true' : null"
                 [attr.aria-label]="t('quick-set', { bet: amount(preset) })"
@@ -230,7 +230,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             }
             <button
                 type="button"
-                appPmdButton
+                libGameBtn variant="secondary"
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-label]="t('quick-max-label', { bet: amount(cap()) })"
                 (click)="quick(cap())">
@@ -238,7 +238,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             </button>
             <button
                 type="button"
-                appPmdButton
+                libGameBtn variant="secondary"
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-label]="t('quick-half')"
                 (click)="halveStake()">
@@ -246,7 +246,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             </button>
             <button
                 type="button"
-                appPmdButton
+                libGameBtn variant="secondary"
                 [disabled]="busy() || !canAfford()"
                 [attr.aria-disabled]="bet() >= cap() ? 'true' : null"
                 [attr.aria-label]="t('quick-double')"
@@ -270,22 +270,22 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             @if (!activeOther()) {
             <div class="actions" #actionRow>
                 @if (active()) {
-                <button type="button" appPmdButton [disabled]="busy()" (click)="act('hit')">
+                <button type="button" libGameBtn variant="secondary" [disabled]="busy()" (click)="act('hit')">
                     {{ t('hit') }}
                 </button>
-                <button type="button" appPmdButton [disabled]="busy()" (click)="act('stand')">
+                <button type="button" libGameBtn variant="secondary" [disabled]="busy()" (click)="act('stand')">
                     {{ t('stand') }}
                 </button>
                 <button
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     [disabled]="!canAct('double')"
                     (click)="act('double')">
                     {{ t('double', { bet: actionCost('double') }) }}
                 </button>
                 <button
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     [disabled]="!canAct('split')"
                     (click)="act('split')">
                     {{ t('split', { bet: actionCost('split') }) }}
@@ -293,20 +293,20 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 } @else if (game() === 'coin') {
                 <button
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     [disabled]="!canBet()"
                     (click)="start('heads')">
                     {{ t('bet-heads') }}
                 </button>
                 <button
                     type="button"
-                    appPmdButton
+                    libGameBtn variant="secondary"
                     [disabled]="!canBet()"
                     (click)="start('tails')">
                     {{ t('bet-tails') }}
                 </button>
                 } @else {
-                <button type="button" appPmdButton [disabled]="!canBet()" (click)="start()">
+                <button type="button" libGameBtn variant="secondary" [disabled]="!canBet()" (click)="start()">
                     {{ t('deal') }}
                 </button>
                 }
@@ -381,7 +381,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             /* Compact, but never under the 24px target (WCAG 2.5.8), and
                5px of padding, not less: the frame paints its focus ring 5px
                in from the border edge (dialog-focus-indicator.spec.ts). */
-            .quick .pmd-button {
+            .quick .lib-game-btn {
                 min-height: 24px;
                 min-width: 24px;
                 padding: 5px 8px;

@@ -77,7 +77,7 @@ import {
 } from '../../../lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 interface MemberMoveDetail {
     name: string;
@@ -214,7 +214,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
     selector: 'app-team-management-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         RegisteredSealComponent,
@@ -282,7 +282,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @if (panel() === 'list') {
                     <button
                         type="button"
-                        appPmdButton class="action filter-toggle"
+                        libGameBtn variant="secondary" class="action filter-toggle"
                         [class.on]="filterCount() > 0"
                         [attr.aria-expanded]="filtersOpen()"
                         aria-controls="roster-filters"
@@ -330,7 +330,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 @if (d.held) {
                 <p class="detail-line"><span class="detail-label">Held</span>{{ d.held }}</p>
                 }
-                <button type="button" appPmdButton class="action" (click)="openWardrobe()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="openWardrobe()">
                     {{ t('story.wardrobe.title') }}
                 </button>
                 <ul class="detail-moves">
@@ -347,7 +347,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 </ul>
                 <p class="detail-line detail-footer">{{ d.footer }}</p>
                 }
-                <button type="button" appPmdButton class="action back" (click)="closePanel()">
+                <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
             </div>
@@ -358,7 +358,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @for (entry of bagHeldItems(); track entry.itemId) {
                     <button
                         type="button"
-                        appPmdButton class="action"
+                        libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
                         {{ entry.name }} ×{{ entry.qty }}
@@ -367,7 +367,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     <span class="empty-hint">{{ t('story.register.give.empty') }}</span>
                     }
                 </div>
-                <button type="button" appPmdButton class="action back" (click)="closePanel()">
+                <button type="button" libGameBtn variant="secondary" class="action back" (click)="closePanel()">
                     {{ t('story.register.panel.back') }}
                 </button>
             </div>
@@ -455,7 +455,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         }
                     </select>
                 </label>
-                <button type="button" appPmdButton class="action" (click)="clearFilters()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="clearFilters()">
                     {{ t('story.register.filter.clear') }}
                 </button>
             </div>
@@ -469,7 +469,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 </span>
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="
                         t('story.register.prize.claim_aria', { species: prize.species })
                     "
@@ -674,7 +674,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @if (panel() === 'list') {
                     <button
                         type="button"
-                        appPmdButton class="action select-toggle"
+                        libGameBtn variant="secondary" class="action select-toggle"
                         [attr.aria-pressed]="selectMode()"
                         (click)="toggleSelectMode()">
                         {{ t('story.register.free.select') }}
@@ -682,14 +682,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     }
                     <button
                         type="button"
-                        appPmdButton class="action free"
+                        libGameBtn variant="secondary" class="action free"
                         [disabled]="selected().size === 0"
                         (click)="setFree()">
                         {{ t('story.register.free.button_count', { count: selected().size }) }}
                     </button>
                     <button
                         type="button"
-                        appPmdButton class="action close"
+                        libGameBtn variant="secondary" class="action close"
                         (click)="dialogRef.close()">
                         Close
                     </button>
@@ -945,14 +945,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 width: auto;
                 height: auto;
                 flex: 1 1 auto;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
 
             /* 48 authored px against WCAG 2.2 AA's 24 CSS-px minimum (2.5.8).
-               No padding of its own: the styles.scss --pmd-ring-clearance
+               No padding of its own: the styles.scss --lib-game-ring-clearance
                floor applies, so the inset focus ring has its band. */
             .icon {
                 display: block;

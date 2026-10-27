@@ -12,6 +12,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { FriendsService } from '../../../../core/services/friends/friends.service';
 import type { FriendsActionResult, FriendsOutcome } from '../../../../core/services/friends/friends.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Where one account stands with me, read from `FriendsService`'s lists.
@@ -51,6 +52,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
  * dropped, so a late reply can never speak over a newer screen.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-friend-action',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,7 +68,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             @case ('incoming') {
                 <button
                     type="button"
-                    class="pmd-button action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="t('story.friends.action.accept-name', { team: name() })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     [attr.aria-describedby]="busy() ? reasonId : null"
@@ -75,7 +77,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
                 </button>
                 <button
                     type="button"
-                    class="pmd-button action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="t('story.friends.action.decline-name', { team: name() })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     [attr.aria-describedby]="busy() ? reasonId : null"
@@ -86,7 +88,7 @@ export function friendCardName(card: Pick<PlayerCard, 'teamName' | 'alias'>): st
             @default {
                 <button
                     type="button"
-                    class="pmd-button action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="t('story.friends.action.add-name', { team: name() })"
                     [attr.aria-disabled]="reason() ? 'true' : null"
                     [attr.aria-describedby]="reason() ? reasonId : null"

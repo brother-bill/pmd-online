@@ -10,7 +10,7 @@ import { RescueService } from '../../../../core/services/rescue/rescue.service';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../core/services/rescue/rescue-claim-time';
 import { PIT_ID, PIT_NAME } from '../../../config/pit-config';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One parked expedition, decorated with its rescue-job status. */
 export interface ExpeditionRow {
@@ -39,7 +39,7 @@ export type ExpeditionBoardResult =
     selector: 'app-expedition-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Expedition board">
             <h2 class="title" pmdDialogHeader>Expeditions in progress</h2>
@@ -63,7 +63,7 @@ export type ExpeditionBoardResult =
                     <span class="actions">
                         <button
                             type="button"
-                            appPmdButton class="action resume"
+                            libGameBtn variant="secondary" class="action resume"
                             [disabled]="row.rescueStatus === 'waiting'"
                             [attr.aria-label]="'Resume ' + displayName(row.state)"
                             (click)="pick('resume', row.state)">
@@ -71,7 +71,7 @@ export type ExpeditionBoardResult =
                         </button>
                         <button
                             type="button"
-                            appPmdButton class="action"
+                            libGameBtn variant="secondary" class="action"
                             [attr.aria-label]="
                                 (row.rescueStatus === 'waiting' ? 'Give up on ' : 'Abandon ') +
                                 displayName(row.state)
@@ -88,7 +88,7 @@ export type ExpeditionBoardResult =
             <button
                 pmdDialogFooter
                 type="button"
-                appPmdButton class="action later"
+                libGameBtn variant="secondary" class="action later"
                 (click)="dialogRef.close(undefined)">
                 Later
             </button>
