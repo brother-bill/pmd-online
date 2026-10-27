@@ -326,7 +326,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.dojo.bout.*.name': one(DOJO_BOUTS.map(bout => bout.id)),
     'story.dojo.ruleset.*': one(Object.values(DOJO_RULESETS).map(ruleset => ruleset.id)),
     // dojo-dialog's private DojoTab.
-    'story.dojo.tab.*': one(['mazes', 'spar', 'colosseum', 'belts']),
+    'story.dojo.tab.*': one(['mazes', 'spar', 'belts']),
 
     // ── Colosseum (doc 64) ──
     'story.colosseum.affix.*': one(AFFIX_ORDER),
