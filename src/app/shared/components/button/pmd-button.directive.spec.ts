@@ -90,6 +90,11 @@ describe('lib primitives: focused and selected are visibly distinct', () => {
         expect(decl(strong, '--pmd-ring-clearance')).toBe('calc(var(--pmd-ring-width) + 2 * var(--pmd-ring-frame) + 1px)');
         const framed = ruleBody('.pmd-focus-strong .pmd-button:focus:not(:disabled)');
         expect(decl(framed, 'box-shadow')).toMatch(/^inset /);
+        // Selected is a stripe down the left, not a gold edge all round, so
+        // it never reads as the cursor (the hop-in's order step, 2026-10-26).
+        const selected = ruleBody(".pmd-focus-strong .pmd-button[aria-pressed='true']");
+        expect(decl(selected, 'border-color')).not.toBe('var(--pmd-gold)');
+        expect(decl(selected, 'box-shadow')).toBe('inset var(--pmd-selected-stripe) 0 0 var(--pmd-gold)');
     });
 
     it('appPmdButton: the button, every variant, carries the lib look and a safe type', () => {

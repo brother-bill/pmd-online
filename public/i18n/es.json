@@ -7565,6 +7565,8 @@
                 "auto": "Que decida la IA",
                 "keys": "{{move}} para elegir · {{confirm}} para confirmar · {{back}} para que decida la IA",
                 "keysClaim": "{{move}} para elegir · {{confirm}} para tomar el control · {{back}} para seguir mirando",
+                "tapClaim": "Toca un luchador para controlarlo, o sigue mirando.",
+                "tapOrder": "Toca un movimiento y luego un objetivo.",
                 "arrows": "Flechas",
                 "dpad": "Cruceta"
             },

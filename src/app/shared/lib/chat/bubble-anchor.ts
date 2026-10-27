@@ -146,6 +146,76 @@ function measure(texture: MeasurableTexture, readAlpha: ReadAlpha): number | nul
     return best;
 }
 
+/** A drawn box, in px about the frame centre (left and top are negative). */
+export interface DrawnBox {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+const drawnBoxes = new WeakMap<object, DrawnBox | null>();
+
+/**
+ * The box `texture` draws anything inside, over every frame it holds, about
+ * the frame centre; null when that cannot be known. The same read and cache
+ * policy as `drawnTopAboveCentre` (per texture object, a WeakMap), for a
+ * caller that must keep something OFF a sprite, not only above it (the
+ * Colosseum's HP bars in a packed formation).
+ */
+export function drawnBoxAboutCentre(
+    texture: MeasurableTexture | null | undefined,
+    readAlpha: ReadAlpha = readCanvasAlpha,
+): DrawnBox | null {
+    if (!texture || typeof texture !== 'object') return null;
+    if (drawnBoxes.has(texture)) return drawnBoxes.get(texture)!;
+    let box: DrawnBox | null;
+    try {
+        box = measureBox(texture, readAlpha);
+    } catch {
+        box = null;
+    }
+    drawnBoxes.set(texture, box);
+    return box;
+}
+
+function measureBox(texture: MeasurableTexture, readAlpha: ReadAlpha): DrawnBox | null {
+    if (!texture?.frames || typeof texture.getSourceImage !== 'function') return null;
+    if (String(texture.key).startsWith('__')) return null;
+    const blocks = new Map<unknown, AlphaBlock | null>();
+    let box: DrawnBox | null = null;
+    for (const [name, frame] of Object.entries(texture.frames as Record<string, FrameRect>)) {
+        if (name === BASE_FRAME) continue;
+        const image = texture.getSourceImage(name);
+        if (!blocks.has(image)) blocks.set(image, readAlpha(image));
+        const block = blocks.get(image);
+        if (!block) return null;
+        let x0 = Infinity;
+        let y0 = Infinity;
+        let x1 = -Infinity;
+        let y1 = -Infinity;
+        for (let y = 0; y < frame.cutHeight; y++) {
+            const rowStart = (frame.cutY + y) * block.w + frame.cutX;
+            for (let x = 0; x < frame.cutWidth; x++) {
+                if (block.data[(rowStart + x) * 4 + 3] > 0) {
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    if (y < y0) y0 = y;
+                    y1 = y;
+                }
+            }
+        }
+        if (x1 < 0) continue;
+        const cx = frame.cutWidth / 2;
+        const cy = frame.cutHeight / 2;
+        const f = { left: x0 - cx, right: x1 + 1 - cx, top: y0 - cy, bottom: y1 + 1 - cy };
+        box = box
+            ? { left: Math.min(box.left, f.left), right: Math.max(box.right, f.right), top: Math.min(box.top, f.top), bottom: Math.max(box.bottom, f.bottom) }
+            : f;
+    }
+    return box;
+}
+
 /** First row of `frame` (0 = its top) with any non-transparent pixel. */
 function firstDrawnRow(block: AlphaBlock, frame: FrameRect): number | null {
     for (let y = 0; y < frame.cutHeight; y++) {

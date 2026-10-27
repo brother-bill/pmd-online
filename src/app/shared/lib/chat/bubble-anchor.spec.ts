@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
-import { chatBubbleAnchor, drawnTopAboveCentre } from './bubble-anchor';
+import { chatBubbleAnchor, drawnBoxAboutCentre, drawnTopAboveCentre } from './bubble-anchor';
 import type { AlphaBlock, BubbleAnchorSprite, MeasurableTexture } from './bubble-anchor';
 
 /**
@@ -161,5 +161,23 @@ describe('chatBubbleAnchor — the tail just over the drawn head', () => {
         const { texture, readAlpha } = atlas('__MISSING', 32, 32, [0]);
         expect(drawnTopAboveCentre(texture, readAlpha)).toBeNull();
         expect(readAlpha).not.toHaveBeenCalled();
+    });
+});
+
+describe('drawnBoxAboutCentre — the box a sheet draws in, every frame', () => {
+    it('is the union of every frame, about the frame centre', () => {
+        // Each frame draws one column at x = w/2 from its top row down.
+        const { texture, readAlpha } = atlas('Idle_Anim_0007_0000', 32, 40, [12, 6, 10]);
+        expect(drawnBoxAboutCentre(texture, readAlpha)).toEqual({ left: 0, right: 1, top: 6 - 20, bottom: 20 });
+        // Cached per texture: the atlas is read once.
+        drawnBoxAboutCentre(texture, readAlpha);
+        expect(readAlpha).toHaveBeenCalledTimes(1);
+    });
+
+    it('is null for an unreadable or placeholder texture', () => {
+        const { texture } = atlas('Idle_Anim_0008_0000', 32, 40, [12]);
+        expect(drawnBoxAboutCentre(texture, () => null)).toBeNull();
+        expect(drawnBoxAboutCentre({ ...texture, key: '__MISSING' })).toBeNull();
+        expect(drawnBoxAboutCentre(null)).toBeNull();
     });
 });

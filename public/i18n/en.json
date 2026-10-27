@@ -8450,6 +8450,8 @@
                 "auto": "Let the AI decide",
                 "keys": "{{move}} to choose · {{confirm}} to confirm · {{back}} to let the AI decide",
                 "keysClaim": "{{move}} to choose · {{confirm}} to take control · {{back}} to keep watching",
+                "tapClaim": "Tap a fighter to take control, or keep watching.",
+                "tapOrder": "Tap a move, then a target.",
                 "arrows": "Arrow keys",
                 "dpad": "D-pad"
             },

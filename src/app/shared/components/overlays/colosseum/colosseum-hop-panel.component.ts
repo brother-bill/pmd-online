@@ -19,7 +19,7 @@ import {
 } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { PmdButtonDirective } from '../../button/pmd-button.directive';
-import { padButtonName } from '../../dialog/controls-dialog/controls-labels';
+import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
 import { colosseumT } from './colosseum-hud.model';
 
 /**
@@ -98,7 +98,7 @@ import { colosseumT } from './colosseum-hud.model';
                                 @if (!m.usable) {
                                     <p class="lede">{{ t('story.colosseum.hop.noPp') }}</p>
                                 } @else if (m.self) {
-                                    <button type="button" #target appPmdButton="primary" data-testid="colosseum-hop-use" (click)="order(null)">
+                                    <button type="button" #target appPmdButton="card" data-testid="colosseum-hop-use" (click)="order(null)">
                                         {{ t('story.colosseum.hop.useSelf', { move: m.move }) }}
                                     </button>
                                 } @else {
@@ -283,15 +283,20 @@ export class ColosseumHopPanelComponent {
     protected readonly keysLine = computed(() => {
         const pad = this.device.device() === 'gamepad';
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        const claim = this.store.hop()?.phase === 'claim';
+        // Touch has no keys to name: the line says what to tap.
+        if (this.device.device() === 'touch') return this.t(claim ? 'story.colosseum.hop.tapClaim' : 'story.colosseum.hop.tapOrder');
         // At the bell, back (Esc / B) declines; on an order it hands the turn to the AI.
-        const key = this.store.hop()?.phase === 'claim' ? 'story.colosseum.hop.keysClaim' : 'story.colosseum.hop.keys';
+        // Keys and buttons are named by the controls dialog's own helpers, so
+        // the prompt reads exactly as Settings > Controls does, in every language.
+        const key = claim ? 'story.colosseum.hop.keysClaim' : 'story.colosseum.hop.keys';
         return pad
             ? this.t(key, {
                   move: this.t('story.colosseum.hop.dpad'),
                   confirm: padButtonName(LibGamepadButton.A, t),
                   back: padButtonName(LibGamepadButton.B, t),
               })
-            : this.t(key, { move: this.t('story.colosseum.hop.arrows'), confirm: 'Enter', back: 'Esc' });
+            : this.t(key, { move: this.t('story.colosseum.hop.arrows'), confirm: keyName('enter', t), back: keyName('escape', t) });
     });
 
     constructor() {

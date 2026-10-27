@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import type { ColosseumSettled } from '../../../shared/lib/colosseum/colosseum-receipt';
 import type { HopReach } from '../../../shared/lib/colosseum/colosseum-hop-in';
@@ -115,6 +115,7 @@ export class ColosseumHudStore {
     private readonly _samples = signal<readonly StrengthSample[]>([]);
     private readonly _hop = signal<ColosseumHopPrompt | null>(null);
     private readonly _panel = signal<ColosseumPanel | null>(null);
+    private readonly _west = signal<ColosseumSide>('red');
     private actions: ColosseumHudActions | null = null;
 
     readonly active = this._active.asReadonly();
@@ -129,6 +130,16 @@ export class ColosseumHudStore {
     readonly hop = this._hop.asReadonly();
     /** The open side panel (kit or log), which the camera keeps clear of. */
     readonly panel = this._panel.asReadonly();
+    /**
+     * The side standing at the WEST gate (screen left), as the presenter
+     * staged it (`westSideOf`). The scoreboard and the bet's side cards lay
+     * themselves out by it, so they always match the field.
+     */
+    readonly west = this._west.asReadonly();
+    /** [screen left, screen right]. */
+    readonly screenSides = computed<readonly [ColosseumSide, ColosseumSide]>(() =>
+        this._west() === 'red' ? ['red', 'blue'] : ['blue', 'red'],
+    );
 
     /** The scene mounts its actions; the returned function unmounts them. */
     bind(actions: ColosseumHudActions): () => void {
@@ -146,6 +157,7 @@ export class ColosseumHudStore {
             this._samples.set([]);
             this._hop.set(null);
             this._panel.set(null);
+            this._west.set('red');
         };
     }
 
@@ -172,6 +184,10 @@ export class ColosseumHudStore {
     /** Open a side panel, or close it (null, or the open one again). */
     togglePanel(panel: ColosseumPanel | null): void {
         this._panel.set(panel === null || this._panel() === panel ? null : panel);
+    }
+
+    setWest(side: ColosseumSide): void {
+        this._west.set(side);
     }
 
     setStage(stage: ColosseumStage): void {
