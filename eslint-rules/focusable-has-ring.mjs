@@ -15,10 +15,10 @@
  * - give it the role it plays (`option`, `menuitem`, `gridcell`, `tab`,
  *   `button` …);
  * - a cursor stop with no role that fits (a read-only list row): mark it
- *   `data-pmd-cursor`, which the ring draws on;
+ *   `data-lib-cursor`, which the ring draws on;
  * - a focus TARGET rather than a control (a panel, heading or status line
  *   focus is parked on so keys land there, never a cursor): mark it
- *   `data-pmd-focus-target`; the ring then deliberately skips it.
+ *   `data-lib-focus-target`; the ring then deliberately skips it.
  *
  * Keep {@link INTERACTIVE_ROLES} in step with the role list in the global
  * ring's selector; `focus-ring.contract.spec.ts` fails if they drift.
@@ -62,8 +62,8 @@ export default {
             noRing:
                 '<{{name}}> is focusable (tabindex) but has no interactive role, so the global focus ring in ' +
                 'src/styles.scss cannot see it and the cursor is invisible when it is focused. Give it its role ' +
-                '(option, menuitem, gridcell, tab, button …); mark a role-less cursor row data-pmd-cursor; mark a ' +
-                'focus target that is not a control (a panel, heading, status line) data-pmd-focus-target.',
+                '(option, menuitem, gridcell, tab, button …); mark a role-less cursor row data-lib-cursor; mark a ' +
+                'focus target that is not a control (a panel, heading, status line) data-lib-focus-target.',
         },
     },
     create(context) {
@@ -82,7 +82,7 @@ export default {
                 // A literal tab stop is matched by the ring's [tabindex]:not([tabindex='-1']).
                 // A BOUND tabindex can be -1 at run time, so it needs a role like -1 does.
                 if (typeof tabindex.value === 'string' && tabindex.value.trim() !== '-1') return;
-                if (attribute(node, 'data-pmd-focus-target') || attribute(node, 'data-pmd-cursor')) return;
+                if (attribute(node, 'data-lib-focus-target') || attribute(node, 'data-lib-cursor')) return;
                 const role = attribute(node, 'role');
                 if (role) {
                     const value = typeof role.value === 'string' ? role.value.trim() : null;

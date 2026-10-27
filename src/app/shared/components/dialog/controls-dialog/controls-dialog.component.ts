@@ -3,7 +3,7 @@ import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -33,7 +33,6 @@ import {
     keyName,
     padButtonName,
 } from './controls-labels';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** The pad action this dialog listens on while it is waiting for a press. */
 const CAPTURE_ACTION = 'controlsCapture';
@@ -123,7 +122,7 @@ interface ControlsSection {
     selector: 'app-controls-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.controls.title')">
             <h2 class="title">{{ t('story.controls.title') }}</h2>
@@ -160,7 +159,7 @@ interface ControlsSection {
                                 <div class="binding-actions">
                                     <button
                                         type="button"
-                                        appPmdButton
+                                        libGameBtn variant="secondary"
                                         [id]="changeId(action)"
                                         [attr.aria-label]="changeLabel(action)"
                                         [attr.aria-describedby]="routesId(action)"
@@ -173,7 +172,7 @@ interface ControlsSection {
                                     </button>
                                     <button
                                         type="button"
-                                        appPmdButton
+                                        libGameBtn variant="secondary"
                                         [attr.aria-label]="t('story.controls.resetOneLabel', { action: actionName(action) })"
                                         [disabled]="isDefault(action)"
                                         (click)="resetOne(action)">
@@ -195,7 +194,7 @@ interface ControlsSection {
                 <div class="actions">
                     <button
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         [disabled]="!bindings.customized()"
                         (click)="resetAll()">
                         {{ t('story.controls.resetAll.button') }}
@@ -203,7 +202,7 @@ interface ControlsSection {
                     <button
                         #done
                         type="button"
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         (click)="dialogRef.close()">
                         {{ t('story.controls.done') }}
                     </button>

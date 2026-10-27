@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { Overlay } from '@angular/cdk/overlay';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
@@ -26,6 +26,7 @@ const PAD_OPEN = 'pmdPlanningOpen';
  * kitchen verb (E / A interact, Space / X work).
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-restaurant-planning-dock',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,7 +35,7 @@ const PAD_OPEN = 'pmdPlanningOpen';
     },
     template: `
         @if (planning.active() && !open()) {
-            <button type="button" class="pmd-button dock" (click)="openPanel()">
+            <button type="button" libGameBtn variant="secondary" class="dock" (click)="openPanel()">
                 <span class="glyph">{{ glyph() }}</span>
                 {{ t('story.restaurant.planning.dock', { day: day() }) }}
                 @if (!planning.isHost() && planning.ready()) {

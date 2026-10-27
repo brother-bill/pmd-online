@@ -12,6 +12,7 @@ import { ledgerRows, speciesComplete } from '../../../lib/home/garden';
 import type { LedgerRow } from '../../../lib/home/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
 import type { FlowerSpecies } from '../../../config/flower-genetics';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
@@ -59,7 +60,7 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
     selector: 'app-team-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
@@ -187,7 +188,7 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
             </div>
             <button
                 type="button"
-                class="pmd-button close"
+                libGameBtn variant="secondary" class="close"
                 pmdDialogFooter
                 (click)="dialogRef.close()">
                 {{ t('story.square.log.close') }}

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../../core/services/input/input-bindings.service';
@@ -75,7 +75,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     host: {
         '(keydown)': 'onKeydown($event)',
     },
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.planning.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -266,19 +266,19 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                 <p class="note">{{ t('story.restaurant.planning.layout.touch') }}</p>
                             }
                             <div class="row-actions">
-                                <button type="button" class="pmd-button small" (click)="edit({ kind: 'confirm' })">
+                                <button type="button" libGameBtn variant="secondary" class="small" (click)="edit({ kind: 'confirm' })">
                                     {{ t(draft.held ? 'story.restaurant.planning.layout.put' : 'story.restaurant.planning.layout.pick') }}
                                 </button>
                                 <button
                                     type="button"
-                                    class="pmd-button small"
+                                    libGameBtn variant="secondary" class="small"
                                     [attr.aria-disabled]="draft.held?.kind !== 'table' || null"
                                     (click)="edit({ kind: 'rotate' })">
                                     {{ t('story.restaurant.planning.layout.rotate') }}
                                 </button>
                                 <button
                                     type="button"
-                                    class="pmd-button small"
+                                    libGameBtn variant="secondary" class="small"
                                     [attr.aria-disabled]="!draft.held || null"
                                     (click)="edit({ kind: 'cancel' })">
                                     {{ t('story.restaurant.planning.layout.putBack') }}
@@ -296,13 +296,13 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             <div class="row-actions">
                                 <button
                                     type="button"
-                                    class="pmd-button"
+                                    libGameBtn variant="secondary"
                                     [attr.aria-disabled]="!planning.canCommit() || null"
                                     [attr.aria-describedby]="planning.canCommit() ? null : 'planning-done-why'"
                                     (click)="commit()">
                                     {{ t('story.restaurant.planning.layout.done') }}
                                 </button>
-                                <button type="button" class="pmd-button" (click)="stopEditing()">
+                                <button type="button" libGameBtn variant="secondary" (click)="stopEditing()">
                                     {{ t('story.restaurant.planning.layout.discard') }}
                                 </button>
                             </div>
@@ -313,7 +313,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             <p class="note">{{ t('story.restaurant.planning.layout.intro') }}</p>
                             @if (planning.isHost()) {
                                 <div class="row-actions">
-                                    <button type="button" class="pmd-button" (click)="startEditing()">
+                                    <button type="button" libGameBtn variant="secondary" (click)="startEditing()">
                                         {{ t('story.restaurant.planning.layout.edit') }}
                                     </button>
                                 </div>
@@ -355,7 +355,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                 <div class="row-actions">
                                     <button
                                         type="button"
-                                        class="pmd-button small"
+                                        libGameBtn variant="secondary" class="small"
                                         [attr.aria-disabled]="!!menuWhy(undefined, dropId) || null"
                                         (click)="changeMenu(undefined, dropId)">
                                         {{ t('story.restaurant.planning.menu.dropOnly', { dish: dishName(dropId) }) }}
@@ -419,23 +419,23 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 @if (planning.isHost()) {
                     <button
                         type="button"
-                        class="pmd-button primary"
+                        libGameBtn variant="secondary" class="primary"
                         [attr.aria-disabled]="!!planning.draft() || null"
                         (click)="openDoors()">
                         {{ t('story.restaurant.planning.open', { day: day() }) }}
                     </button>
-                    <button type="button" class="pmd-button" [attr.aria-disabled]="!!planning.draft() || null" (click)="retire()">
+                    <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="!!planning.draft() || null" (click)="retire()">
                         {{ t('story.restaurant.planning.retire') }}
                     </button>
                 } @else {
-                    <button type="button" class="pmd-button" [attr.aria-pressed]="planning.ready()" (click)="planning.toggleReady()">
+                    <button type="button" libGameBtn variant="secondary" [attr.aria-pressed]="planning.ready()" (click)="planning.toggleReady()">
                         <span aria-hidden="true">{{ planning.ready() ? '✔' : '…' }}</span>
                         {{ t(planning.ready() ? 'story.restaurant.planning.ready' : 'story.restaurant.planning.readyUp') }}
                     </button>
                 }
                 <!-- Not mid-edit: Done or Discard are the editor's two ways out,
                      so the room is never left dressed as a draft nobody holds. -->
-                <button type="button" class="pmd-button" [attr.aria-disabled]="!!planning.draft() || null" (click)="close()">
+                <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="!!planning.draft() || null" (click)="close()">
                     {{ t('story.restaurant.planning.walk') }}
                 </button>
             </div>
@@ -607,7 +607,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 margin-top: 8px;
             }
 
-            .pmd-button.small {
+            .lib-game-btn.small {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 6px 10px;
             }

@@ -15,6 +15,7 @@ import noRawInteractive from './no-raw-interactive.mjs';
 import interactionStyles, { plainTextParser } from './no-component-interaction-styles.mjs';
 import focusableHasRing, { INTERACTIVE_ROLES } from './focusable-has-ring.mjs';
 import { LIB_ALLOWLIST } from './lib-allowlist.mjs';
+import { LIB_DIRS } from './lib-scope.mjs';
 import { readFileSync } from 'node:fs';
 
 RuleTester.describe = describe;
@@ -28,10 +29,11 @@ const templates = new RuleTester({ languageOptions: { parser: angular.templatePa
 
 templates.run('no-raw-interactive', noRawInteractive, {
     valid: [
-        { code: '<button type="button" appPmdButton (click)="go()">Go</button>', filename: feature },
-        { code: '<button type="button" appPmdButton="card" [attr.aria-pressed]="on">Red</button>', filename: feature },
+        { code: '<button type="button" libGameBtn variant="secondary" (click)="go()">Go</button>', filename: feature },
+        { code: '<button type="button" libGameBtn variant="card" [attr.aria-pressed]="on">Red</button>', filename: feature },
         { code: '<li [appPmdCursorRow]="slot"><button type="button">Row</button></li>', filename: feature },
-        { code: '<a href="/wiki">Wiki</a><input type="range" appPmdRange>', filename: feature },
+        { code: '<a href="/wiki">Wiki</a><input type="range" libGameRange>', filename: feature },
+        { code: '<input type="text"><input type="checkbox">', filename: feature },
         { code: '<app-thing (click)="x()"></app-thing>', filename: feature },
         // Inside the lib, controls are built from raw elements.
         { code: '<button type="button" class="row" (click)="x()">x</button>', filename: lib },
@@ -45,6 +47,9 @@ templates.run('no-raw-interactive', noRawInteractive, {
     ],
     invalid: [
         { code: '<button type="button" class="pmd-button">Go</button>', filename: feature, errors: [{ messageId: 'rawButton' }] },
+        // The local primitives are gone; their attributes no longer count.
+        { code: '<button type="button" appPmdButton>Go</button>', filename: feature, errors: [{ messageId: 'rawButton' }] },
+        { code: '<input type="range" min="0" max="9">', filename: feature, errors: [{ messageId: 'rawRange' }] },
         { code: '<a (click)="go()">Go</a>', filename: feature, errors: [{ messageId: 'anchorWithoutHref' }] },
         { code: '<div class="card" tabindex="0" (click)="pick()">x</div>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
         { code: '<span role="button">x</span>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
@@ -58,7 +63,7 @@ templates.run('no-raw-interactive', noRawInteractive, {
         },
         // Under its count: the allowlist must shrink.
         {
-            code: '<button type="button" appPmdButton>a</button>',
+            code: '<button type="button" libGameBtn>a</button>',
             filename: feature,
 
             options: [{ allow: { 'src/app/features/x/x.component.html': 2 } }],
@@ -71,8 +76,8 @@ templates.run('focusable-has-ring', focusableHasRing, {
     valid: [
         '<div tabindex="0">a tab stop: the ring sees it</div>',
         '<li tabindex="-1" role="option">x</li>',
-        '<li [attr.tabindex]="active ? 0 : -1" data-pmd-cursor>x</li>',
-        '<h2 tabindex="-1" data-pmd-focus-target>x</h2>',
+        '<li [attr.tabindex]="active ? 0 : -1" data-lib-cursor>x</li>',
+        '<h2 tabindex="-1" data-lib-focus-target>x</h2>',
         '<canvas tabindex="0"></canvas>',
     ],
     invalid: [
@@ -88,7 +93,7 @@ const libScss = `${cwd}/src/app/shared/components/menu/x.component.scss`;
 scss.run('no-component-interaction-styles (scss)', interactionStyles, {
     valid: [
         { code: '.card { padding: 8px; }', filename: featureScss },
-        { code: 'h2[data-pmd-focus-target] { outline: none; }', filename: featureScss },
+        { code: 'h2[data-lib-focus-target] { outline: none; }', filename: featureScss },
         // The lib styles its own states; it may not re-gate or re-draw the ring.
         { code: '.row:hover { background: #333; } .row.selected { color: gold; }', filename: libScss },
         { code: 'canvas:focus { outline: 2px solid white; }', filename: libScss },
@@ -130,9 +135,35 @@ describe('lib allowlist', () => {
         }
     });
 
-    it('the ring rule in styles.scss lists exactly the roles focusable-has-ring trusts', () => {
+    it("ngx-ui's game focus ring lists exactly the roles focusable-has-ring trusts", () => {
+        const scss = readFileSync(
+            new URL('../node_modules/@singularity/ngx-ui/src/lib/styles/components/_game-focus.scss', import.meta.url),
+            'utf8',
+        );
+        const list = /\$-interactive-roles:\s*\(([^)]*)\)/.exec(scss)?.[1] ?? '';
+        const roles = [...list.matchAll(/'([a-z]+)'/g)].map(m => m[1]).sort();
+        assert.deepEqual(roles, [...INTERACTIVE_ROLES].sort());
+    });
+
+    it('styles.scss includes the game focus ring', () => {
         const css = readFileSync(new URL('../src/styles.scss', import.meta.url), 'utf8');
-        const roles = [...css.matchAll(/\[role='([a-z]+)'\]/g)].map(m => m[1]).sort();
-        assert.deepEqual([...new Set(roles)], [...INTERACTIVE_ROLES].sort());
+        assert.match(css, /^@include theme\.game-focus-ring\(/m);
+    });
+
+    it('LIB_DIRS only shrinks: a new local control dir belongs in @singularity/ngx-ui', () => {
+        // Remove an entry when its wrapper moves to ngx-ui. Never add one.
+        assert.deepEqual(LIB_DIRS, [
+            'src/app/shared/components/cursor-list/',
+            'src/app/shared/components/menu/',
+            'src/app/shared/components/scrollbar/',
+            'src/app/shared/components/hover-detail/',
+            'src/app/shared/components/item-icon/',
+            'src/app/shared/components/pokemon-icon/',
+            'src/app/shared/components/rank-badge/',
+            'src/app/shared/components/registered-seal/',
+            'src/app/shared/components/species-art-note/',
+            'src/app/shared/components/dialog/pmd-dialog-frame/',
+            'src/app/shared/components/dialog/pmd-tab-strip/',
+        ]);
     });
 });

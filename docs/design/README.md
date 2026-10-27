@@ -288,7 +288,7 @@ What each one settled, where it is not obvious from the code:
   font's line box for text that includes glyphs the game font does not have,
   and a ring drawn 3–5px inside a control that reserved 2px. Doc 29 §6.1 has
   the arithmetic; the readiness chip was removed to make room (doc 02 §3),
-  and `--pmd-ring-clearance` + the audit in `dialog-focus-indicator.spec.ts`
+  and `--lib-game-ring-clearance` + the audit in `dialog-focus-indicator.spec.ts`
   make the clearance a rule — it found 50 rules across 26 components.
 
 Recommended order: M0 → M1 → M2 → M3 → M4 → M5 → M6 → M7 → M8, with M9 woven

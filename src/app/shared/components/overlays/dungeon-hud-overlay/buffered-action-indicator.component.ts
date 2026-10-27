@@ -4,6 +4,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { bufferedActionLabel } from '../../../lib/dungeon/turn-system/buffered-action';
 import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The buffered action, on screen (owner, 2026-10-06: "it would be nice to
@@ -28,6 +29,7 @@ import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
  * simply runs — the move itself is the news then.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-buffered-action',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,7 +37,7 @@ import { translateLine } from '../../../lib/dungeon/turn-system/log-line';
         @if (label(); as action) {
         <button
             type="button"
-            class="pmd-button buffer-chip"
+            libGameBtn variant="secondary" class="buffer-chip"
             [attr.aria-label]="t('dungeon.hud.buffer.aria', { action })"
             (click)="cancel()">
             <span class="buffer-title">{{ t('dungeon.hud.buffer.title', { action }) }}</span>

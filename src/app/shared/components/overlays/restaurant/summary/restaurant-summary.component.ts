@@ -8,7 +8,7 @@ import { getFurnitureDef } from '../../../../config/furniture-registry';
 import { getItemDef } from '../../../../config/item-registry';
 import { accessoryKey, milestoneKey, questKey } from './restaurant-summary.model';
 import type { RestaurantSummaryData, RestaurantSummaryDay } from './restaurant-summary.model';
-import { PmdButtonDirective } from '../../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run summary (doc 45 §16.5): the whole run on one screen when it ends
@@ -27,7 +27,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
     selector: 'app-restaurant-summary',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
@@ -94,7 +94,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
                 }
             </div>
             <div class="actions" pmdDialogFooter>
-                <button type="button" appPmdButton cdkFocusInitial (click)="close()">
+                <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="close()">
                     {{ t('story.restaurant.summary.continue') }}
                 </button>
             </div>

@@ -456,7 +456,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(box().querySelectorAll('button, input').length).toBe(
             PARTY_CELLS + BOX_ORDER.length,
         );
-        expect(box().querySelectorAll('.pmd-button.action').length).toBe(0);
+        expect(box().querySelectorAll('.lib-game-btn.action').length).toBe(0);
     });
 
     it('tabs from the box to the FOOTER in one press', () => {

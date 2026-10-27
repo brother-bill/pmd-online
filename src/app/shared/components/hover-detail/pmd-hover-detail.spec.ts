@@ -732,7 +732,7 @@ describe('PmdHoverDetailDirective', () => {
             expect(group.getAttribute('aria-label')).toContain('Oran Berry');
             expect(group.closest('[aria-hidden="true"]')).toBeNull();
             const [one, all] = cardButtons();
-            expect(one.classList).toContain('pmd-button');
+            expect(one.classList).toContain('lib-game-btn');
             expect(one.textContent!.trim()).toBe('Withdraw');
             expect(one.getAttribute('aria-label')).toBe('Withdraw one Oran Berry');
             expect(one.classList).toContain('primary');

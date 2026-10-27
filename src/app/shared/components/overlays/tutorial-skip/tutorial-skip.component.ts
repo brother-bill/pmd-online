@@ -2,7 +2,7 @@ import { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { afterRenderEffect, ChangeDetectionStrategy, Component, DestroyRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -13,6 +13,7 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
 
 /** Beach has no world HUD. This is its skip-only menu, never a world-menu gate. */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-tutorial-skip',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,9 +25,9 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
             @if (controls.menuOpen()) {
                 <section class="tutorial-menu" [attr.aria-label]="t('story.tutorial.skip.menu')">
                     <h2>{{ t('story.tutorial.skip.menu') }}</h2>
-                    <button #skip type="button" class="pmd-button" [disabled]="controls.busy()"
+                    <button #skip type="button" libGameBtn variant="secondary" [disabled]="controls.busy()"
                         (click)="request()">{{ t('story.tutorial.skip.label') }}</button>
-                    <button type="button" class="pmd-button" [disabled]="controls.busy()"
+                    <button type="button" libGameBtn variant="secondary" [disabled]="controls.busy()"
                         (click)="controls.closeMenu()">{{ t('story.tutorial.skip.cancel') }}</button>
                     <p>{{ t('story.tutorial.skip.padHint') }}</p>
                 </section>
@@ -34,7 +35,7 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
             @if (controls.failed() && !controls.menuOpen()) {
                 <p class="tutorial-skip-failure" role="status">{{ t('story.tutorial.skip.recoveryFailed') }}</p>
             }
-            <button #launcher type="button" class="pmd-button tutorial-skip-launcher"
+            <button #launcher type="button" libGameBtn variant="secondary" class="tutorial-skip-launcher"
                 [disabled]="controls.busy()" (click)="request()">
                 {{ t(controls.busy() ? 'story.tutorial.skip.busy' : 'story.tutorial.skip.label') }}
             </button>

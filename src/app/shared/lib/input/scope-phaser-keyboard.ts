@@ -19,7 +19,7 @@ import type Phaser from 'phaser';
  * behaviour for a control focused on the other side of the app.
  *
  * This is the gameplay side of the bug, not the dialogs': patching each
- * checkbox would leave every `.pmd-button`, slider and text field in the
+ * checkbox would leave every `.lib-game-btn`, slider and text field in the
  * same hole. The scoping rule is the accessible one — a key the FOCUSED
  * control is going to act on is not the game's to cancel:
  *

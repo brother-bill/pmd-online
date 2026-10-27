@@ -23,7 +23,7 @@ import {
     type RpsThrow,
 } from '../../../lib/minigames/rock-paper-scissors';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface RpsDialogData {
     /** `RPS_OPPONENTS` id. Defaults to the first row. */
@@ -82,7 +82,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
  * returns exactly as it does with the server up.
  *
  * **Accessibility (WCAG 2.2 AA).** The three throws are ordinary focusable
- * `.pmd-button`s inside the dialog frame, so all three input worlds are
+ * `.lib-game-btn`s inside the dialog frame, so all three input worlds are
  * already served: Tab/arrows + Enter from a keyboard, `DialogService`'s
  * roving d-pad + A from a controller, and a tap on a 44px target. Outcome
  * is never carried by colour, animation or the hand glyphs — those are
@@ -96,7 +96,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
     selector: 'app-rps-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.rps.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.rps.title') }}</h2>
@@ -152,7 +152,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                             <li>
                                 <button
                                     type="button"
-                                    appPmdButton class="throw"
+                                    libGameBtn variant="secondary" class="throw"
                                     [attr.aria-label]="throwName(option)"
                                     (click)="throwHand(option)"
                                 >
@@ -165,11 +165,11 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                         }
                     </ul>
                 } @else {
-                    <button type="button" appPmdButton="primary" class="action" (click)="playAgain()">
+                    <button type="button" libGameBtn class="action" (click)="playAgain()">
                         {{ t('story.rps.ui.again') }}
                     </button>
                 }
-                <button type="button" appPmdButton class="action" (click)="leave()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="leave()">
                     {{ decided() ? t('story.rps.ui.done') : t('story.rps.ui.leave') }}
                 </button>
             </div>

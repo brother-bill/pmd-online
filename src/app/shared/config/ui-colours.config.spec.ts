@@ -26,6 +26,10 @@ function sources(dir: string): string[] {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) return sources(full);
         if (!entry.isFile() || entry.name.endsWith('.spec.ts')) return [];
+        // Generated from brand.config.json by ngx-ui's (contrast-gated) theme
+        // generator: its M3 palette can coincide with a --pmd-* literal, and
+        // it is never hand-edited, so it is not a place a colour gets re-spelled.
+        if (entry.name === 'generated-colors.scss') return [];
         return /\.(ts|scss|css|html)$/.test(entry.name) ? [full] : [];
     });
 }
@@ -117,13 +121,14 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 /**
- * `.pmd-button` text on every fill it ships with (WCAG 1.4.3, 4.5:1). The
- * button used to say `color: inherit`, and this page sets no root text colour
- * (ngx-ui's `look-retro` class never reaches it), so a button with no
- * coloured ancestor — the 3D home's walk mode, mounted straight in
- * #game-container — drew the browser's black on a #0a0c14 stage.
+ * Game-button (`libGameBtn`) text on every fill PMD themes it with (WCAG
+ * 1.4.3, 4.5:1). The fills and the text are `--lib-game-btn-*` tokens in
+ * styles.scss. The button used to say `color: inherit`, and this page sets no
+ * root text colour (ngx-ui's `look-retro` class never reaches it), so a
+ * button with no coloured ancestor — the 3D home's walk mode, mounted
+ * straight in #game-container — drew the browser's black on a #0a0c14 stage.
  */
-describe('.pmd-button text contrast', () => {
+describe('game button text contrast', () => {
     /** `rgba(r, g, b, a)` composited over an opaque `under`, per channel. */
     function over(fill: string, under: Rgb): Rgb {
         const parts = /rgba\(([^)]+)\)/.exec(fill)?.[1].split(',').map(Number);
@@ -132,48 +137,58 @@ describe('.pmd-button text contrast', () => {
         return [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a)) as Rgb;
     }
 
-    /** A top-level rule's body; nested rules end at a column-0 brace. */
-    function rule(selector: string): string {
-        const escaped = selector.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
-        const body = new RegExp(`^${escaped} \\{([\\s\\S]*?)^\\}`, 'm').exec(STYLES)?.[1];
-        expect(body, `styles.scss declares ${selector}`).toBeDefined();
-        return body!;
+    /**
+     * The value PMD gives a `--lib-game-*` token. They are generated from
+     * src/brand.config.json into src/generated-colors.scss (ngx-ui's
+     * generator gates them too; this holds PMD's own colour rules to them).
+     */
+    const GENERATED = readFileSync(join(SRC, 'generated-colors.scss'), 'utf8');
+    function gameToken(name: string): string {
+        const escaped = name.replace(/[-]/g, '\\-');
+        const m = new RegExp(`'--lib-game-${escaped}': (?:#\\{"([^"]+)"\\}|([^,\\n]+)),`).exec(GENERATED);
+        expect(m, `generated-colors.scss sets --lib-game-${name}`).not.toBeNull();
+        return (m![1] ?? m![2]).trim();
     }
+    const btnToken = (name: string) => gameToken(`btn-${name}`);
+    const GOLD = /^\s*--pmd-gold:\s*(#[0-9a-f]{6});/im.exec(STYLES)?.[1];
 
     const source = (path: string) => readFileSync(join(SRC, path), 'utf8');
-    const BUTTON = rule('.pmd-button');
-    const PRIMARY = rule('.pmd-button--primary');
     const TEXT = rgb(/^\s*--pmd-button-text:\s*([^;]+);/m.exec(STYLES)?.[1] ?? '');
     const fullViewBg = /--full-view-bg,\s*(#[0-9a-f]{6})/i.exec(
         source('app/shared/components/overlays/full-view/full-view.component.ts'),
     )?.[1];
     const VIEW = source('app/features/home-3d/home-3d-view.component.ts');
-    const stageFill = /\.stage-tools \.pmd-button \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
+    const stageFill = /\.stage-tools \.lib-game-btn \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
 
-    it('declares its colour from the token, never inherit', () => {
-        const own = withoutComments(BUTTON).replace(/&[^{]*\{[^}]*\}/g, '');
-        expect(own).toMatch(/^\s*color:\s*var\(--pmd-button-text\);/m);
-        expect(withoutComments(BUTTON)).not.toMatch(/color:\s*inherit/);
+    it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
+        for (const name of ['color', 'color-primary', 'color-selected']) {
+            expect(rgb(btnToken(name))).toEqual(TEXT);
+        }
     });
 
-    const DEFAULT_FILL = /^\s*background:\s*(rgba\([^)]+\));/m.exec(BUTTON)?.[1] ?? '';
-    const HOVER_FILL = /&:hover[^{]*\{\s*background:\s*(rgba\([^)]+\));/.exec(BUTTON)?.[1] ?? '';
+    it('draws the cursor and the selected stripe in --pmd-gold', () => {
+        expect(GOLD, 'styles.scss declares --pmd-gold').toBeDefined();
+        for (const name of ['btn-focus-ring', 'ring-color', 'btn-selected-stripe-color', 'btn-border-color-selected', 'range-accent']) {
+            expect(gameToken(name).toLowerCase(), name).toBe(GOLD!.toLowerCase());
+        }
+    });
+
     const BACKDROPS: [string, string | undefined][] = [
         ['#000', '#000000'],
         ['--full-view-bg', fullViewBg],
     ];
 
-    it.each(BACKDROPS)('holds 4.5:1 on the default and hover fills over %s', (_name, backdrop) => {
+    it.each(BACKDROPS)('holds 4.5:1 on the default, hover and selected fills over %s', (_name, backdrop) => {
         expect(backdrop, 'the backdrop is still declared where it was read').toBeDefined();
-        for (const fill of [DEFAULT_FILL, HOVER_FILL]) {
+        for (const fill of [btnToken('bg'), btnToken('bg-hover'), btnToken('bg-selected'), btnToken('bg-selected-hover')]) {
             expect(contrast(TEXT, over(fill, rgb(backdrop!))), fill).toBeGreaterThanOrEqual(4.5);
         }
     });
 
-    it('holds 4.5:1 on --primary and its hover', () => {
-        const fills = [...withoutComments(PRIMARY).matchAll(/background:\s*(#[0-9a-f]{6})/gi)].map(m => m[1]);
-        expect(fills).toHaveLength(2);
-        for (const fill of fills) expect(contrast(TEXT, rgb(fill)), fill).toBeGreaterThanOrEqual(4.5);
+    it('holds 4.5:1 on primary and its hover', () => {
+        for (const fill of [btnToken('bg-primary'), btnToken('bg-primary-hover')]) {
+            expect(contrast(TEXT, rgb(fill)), fill).toBeGreaterThanOrEqual(4.5);
+        }
     });
 
     it('holds 4.5:1 on the 3D stage tools, and the 2D chip wears the same fill', () => {

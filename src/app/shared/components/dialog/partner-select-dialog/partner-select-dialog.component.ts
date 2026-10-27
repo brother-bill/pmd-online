@@ -19,7 +19,7 @@ import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
 import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
 import { getPMDSpriteInfo } from '../../../lib/pokemon-data';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface PartnerSelectData {
     /** The quiz-assigned starter — can't also be the partner. */
@@ -63,7 +63,7 @@ interface PartnerCard {
     selector: 'app-partner-select-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
         PmdIconGridDirective,
@@ -125,7 +125,7 @@ interface PartnerCard {
                 #confirmButton
                 type="button"
                 pmdDialogFooter
-                appPmdButton="primary" class="confirm"
+                libGameBtn class="confirm"
                 [class.blocked]="!selected()"
                 [attr.aria-disabled]="selected() ? null : 'true'"
                 (click)="confirm()">
@@ -199,7 +199,7 @@ interface PartnerCard {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 background: rgba(255, 255, 255, 0.06);
                 border: 2px solid rgba(255, 255, 255, 0.25);
                 border-radius: 6px;

@@ -56,26 +56,54 @@ function componentFiles(dir: string): string[] {
 }
 
 /**
- * The canonical focus rule, split into its selector list and its
- * declarations. Whitespace-normalised so the assertions below lock the
- * rule's MEANING and not prettier's line breaks.
+ * ngx-ui's game focus ring, as pmd-online gets it. The ring is a lib mixin
+ * (`game-focus-ring()` in ngx-ui's _game-focus.scss) that src/styles.scss
+ * includes once, and its width, inset and colour are tokens styles.scss may
+ * set. So the contract is read from both: the mixin's selector list and
+ * declarations, the include's arguments, and the token values after PMD's
+ * overrides. Whitespace-normalised so the assertions lock the rule's
+ * MEANING and not prettier's line breaks.
  */
-function canonicalRule(source: string): { selectors: string; body: string } {
-    const css = source.replace(/\s+/g, ' ');
-    const start = css.indexOf('.pmd-dialog-pane :focus');
-    if (start < 0) return { selectors: '', body: '' };
-    const open = css.indexOf('{', start);
-    const close = css.indexOf('}', open);
-    // The ring's width and inset are custom properties (an overlay can opt
-    // into the strong cursor); read the app-wide values they default to.
-    const root = /\n:root \{([^}]*--pmd-ring-width[^}]*)\}/.exec(source.replace(/\/\/[^\n]*/g, ''))?.[1] ?? '';
-    const body = css
-        .slice(open + 1, close)
-        .trim()
-        .replace(/var\((--pmd-ring-[a-z]+)\)/g, (all, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(root)?.[1].trim() ?? all);
+const LIB_FOCUS_SCSS = join(APP_ROOT, 'node_modules/@singularity/ngx-ui/src/lib/styles/components/_game-focus.scss');
+const LIB_BUTTON_SCSS = join(APP_ROOT, 'node_modules/@singularity/ngx-ui/src/lib/styles/components/_game-button.scss');
+
+function stripComments(scss: string): string {
+    return scss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+
+interface CanonicalRule {
+    /** The mixin's target list, `$within` scopes from the include, and its :focus selector. */
+    selectors: string;
+    /** The ring's declarations. */
+    body: string;
+    /** Resolved for PMD: px width, px offset, colour expression. */
+    width: number;
+    offset: number;
+    colour: string;
+}
+
+function canonicalRule(globalCss: string): CanonicalRule {
+    const lib = stripComments(readFileSync(LIB_FOCUS_SCSS, 'utf8')).replace(/\s+/g, ' ');
+    const css = stripComments(globalCss);
+    const include = /@include theme\.game-focus-ring\(([^;]*)\);/.exec(css)?.[1] ?? '';
+    const mixin = lib.slice(lib.indexOf('@mixin game-focus-ring'));
+    const targets = /\$targets: \(([^)]*(?:\)[^)]*)*?)\);/.exec(mixin)?.[1] ?? '';
+    const ring = /:focus:not\(#\{-join\(\$skip\)\}\)'\);[\s\S]*?#\{-join\(\$rings\)\} \{([^}]*)\}/.exec(mixin);
+    const body = ring?.[1].trim() ?? '';
+    /** A token's value: PMD's own (styles.scss, or generated from brand.config.json), else the lib's fallback. */
+    const generated = readFileSync(join(APP_ROOT, 'src/generated-colors.scss'), 'utf8');
+    const resolve = (name: string, fallback: string) =>
+        new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm').exec(css)?.[1].trim() ??
+        new RegExp(`'${name}': (?:#\\{"([^"]+)"\\}|([^,\\n]+)),`).exec(generated)?.slice(1).find(Boolean)?.trim() ??
+        fallback;
+    const width = Number(/^([\d.]+)px$/.exec(resolve('--lib-game-ring-width', /var\(--lib-game-ring-width, ([^)]+)\)/.exec(body)?.[1] ?? ''))?.[1]);
+    const offset = Number(/^(-?[\d.]+)px$/.exec(resolve('--lib-game-ring-offset', /var\(--lib-game-ring-offset, ([^)]+)\)/.exec(body)?.[1] ?? ''))?.[1]);
     return {
-        selectors: css.slice(start, open).trim(),
+        selectors: `${targets} within ${include} :focus`,
         body,
+        width,
+        offset,
+        colour: resolve('--lib-game-ring-color', ''),
     };
 }
 
@@ -86,21 +114,27 @@ describe('dialog focus indicator', () => {
     describe('the canonical rule', () => {
         const rule = canonicalRule(readFileSync(GLOBAL_STYLES, 'utf8'));
 
-        it('covers CDK dialog panes, bare frames and .pmd-button in ONE rule', () => {
-            // One rule, three scopes: dialogs in a CDK pane, an
+        it('covers CDK dialog panes, bare frames and every game button in ONE ring', () => {
+            // One ring, three scopes: dialogs in a CDK pane, an
             // app-pmd-dialog-frame used outside one (the home editor's
-            // palette), and .pmd-button wherever else it is used.
-            expect(rule.selectors).not.toBe('');
-            expect(rule.selectors).toContain('app-pmd-dialog-frame :focus');
-            expect(rule.selectors).toContain('.pmd-button:focus');
+            // palette), and libGameBtn wherever else it is used — whose own
+            // ring reads the same width and inset tokens, in PMD's gold.
+            expect(rule.selectors).toContain("'.pmd-dialog-pane'");
+            expect(rule.selectors).toContain("'app-pmd-dialog-frame'");
+            const button = stripComments(readFileSync(LIB_BUTTON_SCSS, 'utf8')).replace(/\s+/g, ' ');
+            expect(button).toMatch(/&:focus \{ outline: var\(--lib-game-ring-width, 2px\) solid var\(--lib-game-btn-focus-ring/);
+            expect(button).toContain('outline-offset: var(--lib-game-ring-offset, -3px) !important');
+            const gold = /^\s*--pmd-gold:\s*(#[0-9a-f]{6});/im.exec(readFileSync(GLOBAL_STYLES, 'utf8'))?.[1];
+            const generated = readFileSync(join(APP_ROOT, 'src/generated-colors.scss'), 'utf8');
+            expect(/'--lib-game-btn-focus-ring': (#[0-9a-f]{6}),/i.exec(generated)?.[1]).toBe(gold);
         });
 
         it('reaches EVERY focusable element, not just dialogs (the Colosseum HUD, 2026-10-26)', () => {
             // An overlay is not a pane; scoping the ring to panes is what let
             // a HUD ship with a cursor nobody could see.
-            expect(rule.selectors).toMatch(/:is\(\s*button,\s*a\[href\],\s*input,/);
-            expect(rule.selectors).toContain("[tabindex]:not([tabindex='-1'])");
-            expect(rule.selectors).toContain('[data-pmd-cursor]');
+            for (const target of ["'button'", "'a[href]'", "'input'", '"[tabindex]:not([tabindex=\'-1\'])"', "'[data-lib-cursor]'"]) {
+                expect(rule.selectors).toContain(target);
+            }
             expect(rule.body).toMatch(/!important/);
         });
 
@@ -108,27 +142,27 @@ describe('dialog focus indicator', () => {
             // A gamepad press is neither a key nor a pointer event, so
             // :focus-visible is free not to match the focus() the pad drives —
             // which is precisely the reported "sound but no outline".
-            expect(rule.selectors).not.toContain(':focus-visible');
+            expect(rule.body).not.toBe('');
+            expect(stripComments(readFileSync(LIB_FOCUS_SCSS, 'utf8'))).not.toContain(':focus-visible');
         });
 
         it('draws INSIDE the border box, so no ancestor overflow can clip it', () => {
-            const offset = /outline-offset:\s*(-?[\d.]+)px/.exec(rule.body);
-            expect(offset, 'canonical rule states no outline-offset').not.toBeNull();
-            expect(Number(offset![1])).toBeLessThan(0);
+            expect(rule.offset).toBeLessThan(0);
         });
 
         it('is a solid ring in the gold token, not a hard-coded colour', () => {
-            expect(rule.body).toMatch(/outline:\s*[\d.]+px\s+solid\s+var\(--pmd-gold\)/);
+            expect(rule.body).toMatch(/outline: var\(--lib-game-ring-width, [\d.]+px\) solid var\(--lib-game-ring-color,/);
+            const gold = /^\s*--pmd-gold:\s*(#[0-9a-f]{6});/im.exec(readFileSync(GLOBAL_STYLES, 'utf8'))?.[1];
+            expect(rule.colour).toBe(gold);
         });
 
         it('inset far enough that the control background is the adjacent colour', () => {
             // 2.4.11 measures the ring against what touches it. At an inset
             // deeper than the ring is thick, that is the control's own
             // background on both flanks (~8.9:1 for --pmd-gold on the standard
-            // .pmd-button fill) rather than its 1px light border (~3.1:1).
-            const width = Number(/outline:\s*([\d.]+)px/.exec(rule.body)![1]);
-            const offset = Number(/outline-offset:\s*(-?[\d.]+)px/.exec(rule.body)![1]);
-            expect(-offset).toBeGreaterThan(width - 1);
+            // game-button fill) rather than its 1px light border (~3.1:1).
+            expect(rule.width).toBeGreaterThan(0);
+            expect(-rule.offset).toBeGreaterThan(rule.width - 1);
         });
     });
 
@@ -229,7 +263,7 @@ describe('dialog focus indicator', () => {
 
     /**
      * The bug was five separate declarations of "the focus ring" — the
-     * global .pmd-button rule plus four component copies — four of them
+     * global button rule plus four component copies — four of them
      * drawn outside the border box where a scroller ate them. One owner, or
      * the next dialog reintroduces it.
      */
@@ -274,22 +308,20 @@ describe('dialog focus indicator', () => {
         const globalCss = readFileSync(GLOBAL_STYLES, 'utf8');
         const rule = canonicalRule(globalCss);
         /** How far in from the border edge the ring's INNER edge lands. */
-        const ringExtent =
-            Math.abs(Number(/outline-offset:\s*(-?[\d.]+)px/.exec(rule.body)![1])) +
-            Number(/outline:\s*([\d.]+)px/.exec(rule.body)![1]);
+        const ringExtent = Math.abs(rule.offset) + rule.width;
 
         it('states the floor as a token, at least as deep as the ring', () => {
-            const declared = /--pmd-ring-clearance:\s*([\d.]+)px/.exec(globalCss);
-            expect(declared, 'styles.scss states no --pmd-ring-clearance').not.toBeNull();
+            const declared = /--lib-game-ring-clearance:\s*([\d.]+)px/.exec(globalCss);
+            expect(declared, 'styles.scss states no --lib-game-ring-clearance').not.toBeNull();
             expect(Number(declared![1])).toBeGreaterThanOrEqual(ringExtent);
         });
 
         it('applies that floor at ZERO specificity, so declared padding still wins', () => {
             // `:where()` and nothing else: a (0,2,0) selector here would beat
-            // .pmd-button's own `6px 16px` and square every button down.
+            // a game button's own `6px 16px` and square every button down.
             const floor = /:where\([^)]*\.pmd-dialog-pane[\s\S]*?\{([^}]*)\}/.exec(globalCss);
             expect(floor, 'no zero-specificity clearance rule').not.toBeNull();
-            expect(floor![1]).toContain('var(--pmd-ring-clearance)');
+            expect(floor![1]).toContain('var(--lib-game-ring-clearance)');
         });
 
         type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -319,8 +351,8 @@ describe('dialog focus indicator', () => {
                 if (!focusable) continue;
                 for (const c of /\bclass="([^"]*)"/.exec(tag)?.[1].split(/\s+/) ?? [])
                     if (c) classes.add(c);
-                // appPmdButton puts .pmd-button on its host.
-                if (/\bappPmdButton\b/.test(tag)) classes.add('pmd-button');
+                // libGameBtn puts .lib-game-btn on its host.
+                if (/\blibGameBtn\b/.test(tag)) classes.add('lib-game-btn');
                 for (const bound of tag.match(/\[class\.([a-zA-Z0-9_-]+)\]/g) ?? [])
                     classes.add(/\[class\.([a-zA-Z0-9_-]+)\]/.exec(bound)![1]);
             }
@@ -346,8 +378,8 @@ describe('dialog focus indicator', () => {
         function px(value: string): number | null {
             const v = value.trim();
             if (v === '0') return 0;
-            if (v === 'var(--pmd-ring-clearance)')
-                return Number(/--pmd-ring-clearance:\s*([\d.]+)px/.exec(globalCss)![1]);
+            if (v === 'var(--lib-game-ring-clearance)')
+                return Number(/--lib-game-ring-clearance:\s*([\d.]+)px/.exec(globalCss)![1]);
             const plain = /^(-?[\d.]+)px$/.exec(v);
             if (plain) return Number(plain[1]);
             // calc(13px * var(--ui-font-scale, 1)) — the scale is >= 1 at the

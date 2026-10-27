@@ -205,7 +205,7 @@ on the room zooms and anywhere else pages the palette.
 **Decided.** The ▲/▼ glyph **fills the button and scales with it**. The
 button keeps the **WCAG 2.5.8 24 CSS px minimum** without extra padding. The
 glyph is sized from the button's box, inside the focus ring's clearance
-(`--pmd-ring-clearance`). When this was written it was a fixed 10px glyph in
+(`--lib-game-ring-clearance`). When this was written it was a fixed 10px glyph in
 6px of padding (`pmd-cursor-rail.component.ts:125`).
 
 *Why:* the target already meets 24px. The visible glyph is what reads as

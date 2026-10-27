@@ -13,7 +13,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../core/services/dialog/dialog.service';
@@ -196,6 +196,7 @@ const SCENE_KEYS = {
  *   says where to find it.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -232,13 +233,13 @@ const SCENE_KEYS = {
                 <button
                     #controlsButton
                     type="button"
-                    class="pmd-button stage-button"
+                    libGameBtn variant="secondary" class="stage-button"
                     aria-controls="lake-controls-panel"
                     [attr.aria-expanded]="controlsOpen()"
                     (click)="toggleControls()">
                     {{ t('story.fishing.ui.lake.controls.button') }}
                 </button>
-                <button type="button" class="pmd-button stage-button recentre" (click)="camera.recentre()">
+                <button type="button" libGameBtn variant="secondary" class="stage-button recentre" (click)="camera.recentre()">
                     {{ t('story.fishing.ui.lake.recentre') }}
                 </button>
             </div>
@@ -259,7 +260,7 @@ const SCENE_KEYS = {
                      TOP of the panel into view where the scene is short. -->
                 <div class="controls-head">
                     <p id="lake-controls-title" class="controls-title">{{ t('story.fishing.ui.lake.controls.title') }}</p>
-                    <button #controlsClose type="button" class="pmd-button stage-button" (click)="closeControls()">
+                    <button #controlsClose type="button" libGameBtn variant="secondary" class="stage-button" (click)="closeControls()">
                         {{ t('story.fishing.ui.lake.controls.close') }}
                     </button>
                 </div>
@@ -293,7 +294,7 @@ const SCENE_KEYS = {
                     @for (mode of qualityModes; track mode) {
                         <button
                             type="button"
-                            class="pmd-button time-button"
+                            libGameBtn variant="secondary" class="time-button"
                             [attr.aria-pressed]="lakeQuality.mode() === mode"
                             (click)="lakeQuality.setMode(mode)">
                             {{ t(qualityLabelKeys[mode]) }}
@@ -397,7 +398,7 @@ const SCENE_KEYS = {
             <button
                 #actionButton
                 type="button"
-                class="pmd-button pmd-button--primary lake-action"
+                libGameBtn class="lake-action"
                 [class.lake-action--reel]="action() === 'reel'"
                 [attr.aria-disabled]="actionIdle() ? 'true' : null"
                 [attr.aria-pressed]="action() === 'reel' ? (holding() ? 'true' : 'false') : null"
@@ -413,7 +414,7 @@ const SCENE_KEYS = {
             @if (interrupted()) {
                 <div class="interrupted" role="alert">
                     <p class="interrupted-text">{{ t('story.fishing.ui.lake.interrupted') }}</p>
-                    <button type="button" class="pmd-button action" (click)="leave.emit()">
+                    <button type="button" libGameBtn variant="secondary" class="action" (click)="leave.emit()">
                         {{ t('story.fishing.ui.leave') }}
                     </button>
                 </div>

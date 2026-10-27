@@ -85,7 +85,7 @@ import { DailyCycleService } from '../../../../core/services/daily/daily-cycle.s
 import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-system/iq-skills';
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 interface BagRow {
     itemId: string;
@@ -236,7 +236,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     selector: 'app-kecleon-shop-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         Grid,
@@ -382,7 +382,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     (keydown)="onPanelKeydown($event)">
                     <button
                         type="button"
-                        appPmdButton class="panel-close"
+                        libGameBtn variant="secondary" class="panel-close"
                         [attr.aria-label]="t('story.shop.grid.back')"
                         (click)="closePanel()">
                         <span aria-hidden="true">×</span>
@@ -408,7 +408,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     <div class="panel-actions">
                         <button
                             type="button"
-                            appPmdButton class="action"
+                            libGameBtn variant="secondary" class="action"
                             [disabled]="row.disabled"
                             [attr.aria-label]="row.actionAria"
                             (click)="act(row)">
@@ -440,14 +440,14 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                         @if (kind !== 'megas') {
                         <button
                             type="button"
-                            appPmdButton class="refresh"
+                            libGameBtn variant="secondary" class="refresh"
                             (click)="performRefresh()"
                             [attr.aria-label]="refreshAria()"
                             [title]="refreshAria()">
                             {{ refreshLabel() }}
                         </button>
                         }
-                        <button type="button" appPmdButton class="close" (click)="dialogRef.close()">
+                        <button type="button" libGameBtn variant="secondary" class="close" (click)="dialogRef.close()">
                             Leave
                         </button>
                     </div>
@@ -589,7 +589,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 width: auto;
                 height: auto;
                 flex: 1 1 auto;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -605,7 +605,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                /* No padding of its own: styles.scss's --pmd-ring-clearance
+                /* No padding of its own: styles.scss's --lib-game-ring-clearance
                    floor is the one that applies, so the inset focus ring has
                    the band it needs and the audit has nothing to argue with. */
                 background: rgba(255, 255, 255, 0.07);

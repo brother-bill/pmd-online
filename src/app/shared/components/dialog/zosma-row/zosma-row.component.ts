@@ -18,6 +18,7 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
 import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The Zosma row (doc 50 §7.3, §12): "Zosma 23/50" with Join or Leave, and a
@@ -38,6 +39,7 @@ import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
  * announced without moving focus.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-zosma-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,32 +51,32 @@ import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
             <div class="actions">
                 @switch (v.kind) {
                 @case ('join') {
-                <button type="button" class="pmd-button join" (click)="join('auto')">
+                <button type="button" libGameBtn variant="secondary" class="join" (click)="join('auto')">
                     {{ t('story.zosma.row.join') }}
                 </button>
                 }
                 @case ('in') {
                 @if (rosterButton()) {
-                <button type="button" class="pmd-button roster" (click)="rosterRequested.emit()">
+                <button type="button" libGameBtn variant="secondary" class="roster" (click)="rosterRequested.emit()">
                     {{ t('story.zosma.row.roster') }}
                 </button>
                 }
-                <button type="button" class="pmd-button leave" (click)="leave()">
+                <button type="button" libGameBtn variant="secondary" class="leave" (click)="leave()">
                     {{ t('story.zosma.row.leave') }}
                 </button>
                 }
                 @case ('connecting') {
-                <button type="button" class="pmd-button leave" (click)="leave()">
+                <button type="button" libGameBtn variant="secondary" class="leave" (click)="leave()">
                     {{ t('story.zosma.row.cancel') }}
                 </button>
                 }
                 @case ('sign-in') {
-                <button type="button" class="pmd-button sign-in" (click)="signIn()">
+                <button type="button" libGameBtn variant="secondary" class="sign-in" (click)="signIn()">
                     {{ t('story.zosma.row.sign-in') }}
                 </button>
                 }
                 @case ('unavailable') {
-                <button type="button" class="pmd-button join" (click)="join(requested())">
+                <button type="button" libGameBtn variant="secondary" class="join" (click)="join(requested())">
                     {{ t('story.zosma.row.retry') }}
                 </button>
                 }
@@ -86,7 +88,7 @@ import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
                 <p class="status">
                     {{ t('story.zosma.row.count', { world: next.name, population: next.population, capacity: next.capacity }) }}
                 </p>
-                <button type="button" class="pmd-button join" (click)="join(next.id)">
+                <button type="button" libGameBtn variant="secondary" class="join" (click)="join(next.id)">
                     {{ t('story.zosma.row.join-world', { world: next.name }) }}
                 </button>
             </div>

@@ -25,6 +25,7 @@ import { RestaurantAssistsComponent } from '../overlays/restaurant/assists/resta
 import { RestaurantSignFieldComponent } from '../overlays/restaurant/sign/restaurant-sign-field.component';
 import { RestaurantRecordsService } from '../../../core/services/restaurant/restaurant-records.service';
 import type { PmdTab } from '../dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface RestaurantLobbyDialogData {
     /** Our leader's sprite id — what our chef is drawn as (the scene resolved it). */
@@ -105,7 +106,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
     selector: 'app-restaurant-lobby-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent, RestaurantSignFieldComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantAssistsComponent, RestaurantSignFieldComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.lobby.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.lobby.title') }}</h2>
@@ -159,18 +160,18 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                             @if (!lobby.seated()) {
                                 <button
                                     type="button"
-                                    class="pmd-button small"
+                                    libGameBtn variant="secondary" class="small"
                                     [attr.aria-disabled]="seatsFull() || null"
                                     (click)="sit()">
                                     {{ t('story.restaurant.lobby.sit') }}
                                 </button>
                             } @else {
-                                <button type="button" class="pmd-button small" (click)="lobby.stand()">
+                                <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.stand()">
                                     {{ t('story.restaurant.lobby.stand') }}
                                 </button>
                             }
                             @if (!isSpectating()) {
-                                <button type="button" class="pmd-button small" (click)="lobby.spectate()">
+                                <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.spectate()">
                                     {{ t('story.restaurant.lobby.spectate') }}
                                 </button>
                             }
@@ -207,7 +208,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                     <div class="stepper">
                         <button
                             type="button"
-                            class="pmd-button small"
+                            libGameBtn variant="secondary" class="small"
                             [attr.aria-label]="t('story.restaurant.lobby.palettePrev')"
                             [attr.aria-disabled]="!editable() || lobby.palettes().length < 2 || null"
                             (click)="stepPalette(-1)">
@@ -216,7 +217,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                         <span class="stepper-value">{{ paletteName(shown()!.palette) }}</span>
                         <button
                             type="button"
-                            class="pmd-button small"
+                            libGameBtn variant="secondary" class="small"
                             [attr.aria-label]="t('story.restaurant.lobby.paletteNext')"
                             [attr.aria-disabled]="!editable() || lobby.palettes().length < 2 || null"
                             (click)="stepPalette(1)">
@@ -230,7 +231,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                             <span class="stepper-label">{{ t(row.label) }}</span>
                             <button
                                 type="button"
-                                class="pmd-button small"
+                                libGameBtn variant="secondary" class="small"
                                 [attr.aria-label]="t(row.label) + ': ' + t(assistValue(row))"
                                 [attr.aria-disabled]="!editable() || null"
                                 (click)="stepAssist(row.key, row.values.length)">
@@ -276,7 +277,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                         }
                     </ul>
                     @if (editable()) {
-                        <button type="button" class="pmd-button small" (click)="lobby.quickStartMenu()">
+                        <button type="button" libGameBtn variant="secondary" class="small" (click)="lobby.quickStartMenu()">
                             {{ t('story.restaurant.lobby.quickStart') }}
                         </button>
                     }
@@ -335,33 +336,33 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                 @if (!lobby.atTable()) {
                     <button
                         type="button"
-                        class="pmd-button"
+                        libGameBtn variant="secondary"
                         [attr.aria-disabled]="!!lobby.draftProblem() || null"
                         (click)="solo()">
                         {{ t('story.restaurant.lobby.solo') }}
                     </button>
-                    <button type="button" class="pmd-button" (click)="together()">
+                    <button type="button" libGameBtn variant="secondary" (click)="together()">
                         {{ t('story.restaurant.lobby.together') }}
                     </button>
                 } @else {
                     @if (lobby.seated() && lobby.proposal()) {
                         <button
                             type="button"
-                            class="pmd-button"
+                            libGameBtn variant="secondary"
                             [attr.aria-pressed]="lobby.amReady()"
                             (click)="lobby.setReady(!lobby.amReady())">
                             {{ t(lobby.amReady() ? 'story.restaurant.lobby.unready' : 'story.restaurant.lobby.readyUp') }}
                         </button>
                     }
                     @if (lobby.canVeto()) {
-                        <button type="button" class="pmd-button" (click)="lobby.veto()">
+                        <button type="button" libGameBtn variant="secondary" (click)="lobby.veto()">
                             {{ t('story.restaurant.lobby.veto') }}
                         </button>
                     }
                     @if (lobby.isHost() && lobby.draftUnproposed()) {
                         <button
                             type="button"
-                            class="pmd-button"
+                            libGameBtn variant="secondary"
                             [attr.aria-disabled]="!lobby.canPropose() || null"
                             (click)="lobby.propose()">
                             {{ t('story.restaurant.lobby.propose') }}
@@ -370,7 +371,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                     @if (lobby.isHost()) {
                         <button
                             type="button"
-                            class="pmd-button"
+                            libGameBtn variant="secondary"
                             [attr.aria-disabled]="!lobby.canStart() || null"
                             (click)="startTogether()">
                             {{ t('story.restaurant.lobby.start') }}
@@ -379,17 +380,17 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                     @if (alone()) {
                         <button
                             type="button"
-                            class="pmd-button"
+                            libGameBtn variant="secondary"
                             [attr.aria-disabled]="!!lobby.draftProblem() || null"
                             (click)="solo()">
                             {{ t('story.restaurant.lobby.solo') }}
                         </button>
                     }
-                    <button type="button" class="pmd-button" (click)="lobby.leaveTable()">
+                    <button type="button" libGameBtn variant="secondary" (click)="lobby.leaveTable()">
                         {{ t('story.restaurant.lobby.leave') }}
                     </button>
                 }
-                <button type="button" class="pmd-button" (click)="close()">
+                <button type="button" libGameBtn variant="secondary" (click)="close()">
                     {{ t('story.restaurant.lobby.close') }}
                 </button>
             </div>
@@ -503,7 +504,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                 margin-top: 8px;
             }
 
-            .pmd-button.small {
+            .lib-game-btn.small {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 6px 10px;
             }

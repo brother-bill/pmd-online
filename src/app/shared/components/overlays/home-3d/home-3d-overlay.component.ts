@@ -8,7 +8,7 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
 import { FullViewComponent } from '../full-view/full-view.component';
 import { HomeEditorComponent } from '../home-editor/home-editor.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The home in 3D, full view (ticket #1583) — the 3D half of the home
@@ -43,7 +43,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
     selector: 'app-home-3d-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, FullViewComponent, Home3dViewComponent, HomeEditorComponent],
+    imports: [LibGameButtonDirective, FullViewComponent, Home3dViewComponent, HomeEditorComponent],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
@@ -63,7 +63,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                          second row on a phone. -->
                     <p id="home3d-intro" hidden>{{ t('story.home.view3d.intro') }}</p>
                 </div>
-                <button type="button" appPmdButton class="bar-button to-2d" (click)="to2d()">
+                <button type="button" libGameBtn variant="secondary" class="bar-button to-2d" (click)="to2d()">
                     @if (glyph()) {
                         <span class="glyph" aria-hidden="true">{{ glyph() }}</span>
                     }

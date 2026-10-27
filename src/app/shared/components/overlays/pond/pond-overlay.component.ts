@@ -42,7 +42,7 @@ import { FullViewComponent } from '../full-view/full-view.component';
 import { LAKESIDE_AVAILABLE } from '../../../../features/fishing-3d/lakeside-capability';
 import { LakesideViewComponent } from '../../../../features/fishing-3d/lakeside-view.component';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 interface LogRow {
     species: string;
@@ -79,7 +79,7 @@ export type PondPanel = 'log' | 'rods';
     selector: 'app-pond-overlay',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         FullViewComponent,
         PmdDialogFrameComponent,
         PmdDialogScrollDirective,
@@ -99,7 +99,7 @@ export type PondPanel = 'log' | 'rods';
                     <button
                         #logButton
                         type="button"
-                        appPmdButton class="bar-button"
+                        libGameBtn variant="secondary" class="bar-button"
                         aria-controls="pond-panel-log"
                         [attr.aria-expanded]="panel() === 'log'"
                         (click)="togglePanel('log')">
@@ -108,13 +108,13 @@ export type PondPanel = 'log' | 'rods';
                     <button
                         #rodsButton
                         type="button"
-                        appPmdButton class="bar-button"
+                        libGameBtn variant="secondary" class="bar-button"
                         aria-controls="pond-panel-rods"
                         [attr.aria-expanded]="panel() === 'rods'"
                         (click)="togglePanel('rods')">
                         {{ t('story.fishing.ui.button.rods') }}
                     </button>
-                    <button type="button" appPmdButton class="bar-button leave" (click)="close()">
+                    <button type="button" libGameBtn variant="secondary" class="bar-button leave" (click)="close()">
                         {{ t('story.fishing.ui.leave') }}
                     </button>
                 </div>
@@ -153,7 +153,7 @@ export type PondPanel = 'log' | 'rods';
                     [hidden]="panel() !== 'log'">
                     <div class="panel-head" pmdDialogHeader>
                         <h3 id="pond-panel-log-title" class="section first">{{ t('story.fishing.ui.button.log') }}</h3>
-                        <button #logClose type="button" appPmdButton class="panel-close" (click)="closePanel()">
+                        <button #logClose type="button" libGameBtn variant="secondary" class="panel-close" (click)="closePanel()">
                             {{ t('story.fishing.ui.panelClose') }}
                         </button>
                     </div>
@@ -198,7 +198,7 @@ export type PondPanel = 'log' | 'rods';
                     [hidden]="panel() !== 'rods'">
                     <div class="panel-head" pmdDialogHeader>
                         <h3 id="pond-panel-rods-title" class="section first">{{ t('story.fishing.ui.button.rods') }}</h3>
-                        <button #rodsClose type="button" appPmdButton class="panel-close" (click)="closePanel()">
+                        <button #rodsClose type="button" libGameBtn variant="secondary" class="panel-close" (click)="closePanel()">
                             {{ t('story.fishing.ui.panelClose') }}
                         </button>
                     </div>
@@ -243,7 +243,7 @@ export type PondPanel = 'log' | 'rods';
                                                  it. Pressing it says why. -->
                                             <button
                                                 type="button"
-                                                appPmdButton class="action"
+                                                libGameBtn variant="secondary" class="action"
                                                 [attr.aria-disabled]="canAfford(prize.costTickets) ? null : 'true'"
                                                 (click)="buy(prize.id)">
                                                 🎟 {{ prize.costTickets }}

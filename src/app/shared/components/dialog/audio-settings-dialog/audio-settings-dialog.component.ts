@@ -22,7 +22,7 @@ import {
     BrobotTransferService,
     linkStartKey,
 } from '../../../../core/services/transfer/brobot-transfer.service';
-import { LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import {
@@ -55,7 +55,7 @@ import {
     selector: 'app-audio-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, MinecraftLinkRowComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, MinecraftLinkRowComponent],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
@@ -124,7 +124,7 @@ import {
             <div class="scale-actions">
                 <button
                     type="button"
-                    class="pmd-button"
+                    libGameBtn variant="secondary"
                     [disabled]="scaleIsDefault()"
                     (click)="onResetScale()">
                     {{ t('story.settings.interface.scaleReset') }}
@@ -211,7 +211,7 @@ import {
             <p class="language-pending" role="status" aria-live="polite">{{ languagePending() ? t('story.settings.language.pending') : '' }}</p>
             @if (languagePending()) {
                 <div class="scale-actions">
-                    <button type="button" class="pmd-button language-restart" (click)="restart()">
+                    <button type="button" libGameBtn variant="secondary" class="language-restart" (click)="restart()">
                         {{ t('story.settings.language.restart') }}
                     </button>
                 </div>
@@ -240,7 +240,7 @@ import {
                 <div class="scale-actions">
                     <button
                         type="button"
-                        class="pmd-button"
+                        libGameBtn variant="secondary"
                         data-testid="dev-time-live"
                         aria-describedby="dev-time-hint"
                         [disabled]="lighting.pinnedHour() === undefined"
@@ -254,7 +254,7 @@ import {
                     <span id="map-browser-label">Map browser</span>
                     <button
                         type="button"
-                        class="pmd-button"
+                        libGameBtn variant="secondary"
                         data-testid="open-map-browser"
                         aria-describedby="map-browser-hint"
                         (click)="openMapBrowser()">
@@ -268,7 +268,7 @@ import {
                     <span id="story-browser-label">Story browser</span>
                     <button
                         type="button"
-                        class="pmd-button"
+                        libGameBtn variant="secondary"
                         data-testid="open-story-browser"
                         aria-describedby="story-browser-hint"
                         (click)="openStoryBrowser()">
@@ -297,7 +297,7 @@ import {
                 <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
             }
 
-            <h2 id="signin-methods-title" tabindex="-1" data-pmd-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
+            <h2 id="signin-methods-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
             @if (auth.isSignedIn()) {
                 @if (auth.identities(); as identities) {
                     <ul class="identity-list" aria-labelledby="signin-methods-title">
@@ -308,7 +308,7 @@ import {
                                     <span class="identity-detail">{{ identity.displayName }}</span>
                                     <span class="identity-detail">{{ identity.email }}</span>
                                 </span>
-                                <button type="button" class="pmd-button"
+                                <button type="button" libGameBtn variant="secondary"
                                     [disabled]="identities.length <= 1"
                                     [attr.aria-disabled]="accountBusy() ? 'true' : null"
                                     [attr.aria-describedby]="identities.length <= 1 ? 'last-identity-reason' : null"
@@ -321,7 +321,7 @@ import {
                     }
                     @if (auth.googleLinkAvailable() && !hasProvider('google')) {
                         <div class="account-row">
-                            <button type="button" class="pmd-button" [attr.aria-disabled]="accountBusy() ? 'true' : null"
+                            <button type="button" libGameBtn variant="secondary" [attr.aria-disabled]="accountBusy() ? 'true' : null"
                                 (click)="linkGoogle()">{{ t('accountMethods.linkGoogle') }}</button>
                         </div>
                     }
@@ -336,7 +336,7 @@ import {
             <div class="account-row">
                 <span id="twitch-status" class="account-status">{{ twitchStatus() }}</span>
                 @if (auth.isSignedIn()) {
-                    <button type="button" class="pmd-button" aria-describedby="twitch-status"
+                    <button type="button" libGameBtn variant="secondary" aria-describedby="twitch-status"
                         [attr.aria-label]="t('accountMethods.linkTwitch')"
                         [attr.aria-disabled]="accountBusy() ? 'true' : null" (click)="linkTwitch()">
                         {{ auth.twitchLink() ? t('transfer.settings.relink') : t('transfer.link.button') }}
@@ -360,7 +360,7 @@ import {
             <!-- The remap screen, opened over this dialog like the issue
                  report below, so its Done comes back here. -->
             <div class="report-row">
-                <button type="button" class="pmd-button change-controls" (click)="openControls()">
+                <button type="button" libGameBtn variant="secondary" class="change-controls" (click)="openControls()">
                     {{ t('story.settings.controls.change') }}
                 </button>
             </div>
@@ -381,7 +381,7 @@ import {
             <!-- Doc 51 §6: the player's issue report, opened over this
                  dialog so Done still leads back to where they were. -->
             <div class="report-row">
-                <button type="button" class="pmd-button issue-report" (click)="openIssueReport()">
+                <button type="button" libGameBtn variant="secondary" class="issue-report" (click)="openIssueReport()">
                     {{ t('story.issueReport.open') }}
                 </button>
             </div>
@@ -389,13 +389,13 @@ import {
             <!-- Who made the game and everything it is built from, stacked
                  over this dialog like the two above. -->
             <div class="report-row">
-                <button type="button" class="pmd-button credits-open" (click)="openCredits()">
+                <button type="button" libGameBtn variant="secondary" class="credits-open" (click)="openCredits()">
                     {{ t('story.settings.credits.open') }}
                 </button>
             </div>
 
             <div class="actions" pmdDialogFooter>
-                <button type="button" class="pmd-button" (click)="dialogRef.close()">Done</button>
+                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">Done</button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -526,8 +526,8 @@ import {
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
-            .account-row .pmd-button:disabled,
-            .account-row .pmd-button[aria-disabled='true'],
+            .account-row .lib-game-btn:disabled,
+            .account-row .lib-game-btn[aria-disabled='true'],
             .chat-hint.account-hint {
                 opacity: 1;
             }

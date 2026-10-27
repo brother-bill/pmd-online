@@ -20,7 +20,7 @@ import { PmdIconGridDirective } from '../../cursor-list/pmd-icon-grid.directive'
 import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { describeItem } from '../../../config/item-registry';
 import { hasItemIcon } from '../../../lib/items/item-icon';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One bag stack the rescued player can give from (unstuck copies only). */
 export interface RescueRewardOption {
@@ -105,7 +105,7 @@ const OUTCOME_KEYS = {
     selector: 'app-rescue-reward-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdCursorRailComponent,
         PmdIconGridDirective,
@@ -191,7 +191,7 @@ const OUTCOME_KEYS = {
 
                 <div class="actions">
                     @if (phase() === 'done') {
-                    <button #doneButton type="button" appPmdButton="primary" (click)="close()">
+                    <button #doneButton type="button" libGameBtn (click)="close()">
                         {{ t('story.rescue.thanks.done') }}
                     </button>
                     } @else {
@@ -202,7 +202,7 @@ const OUTCOME_KEYS = {
                     <button
                         #sendButton
                         type="button"
-                        appPmdButton="primary" class="send"
+                        libGameBtn class="send"
                         [class.blocked]="!canSend()"
                         [attr.aria-disabled]="canSend() ? null : 'true'"
                         (click)="send()">
@@ -210,7 +210,7 @@ const OUTCOME_KEYS = {
                     </button>
                     <button
                         type="button"
-                        appPmdButton class="skip"
+                        libGameBtn variant="secondary" class="skip"
                         [attr.aria-disabled]="phase() === 'sending' ? 'true' : null"
                         (click)="skip()">
                         {{ t('story.rescue.thanks.skip') }}
@@ -272,7 +272,7 @@ const OUTCOME_KEYS = {
                 width: auto;
                 height: auto;
                 flex: 1 1 auto;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -371,7 +371,7 @@ const OUTCOME_KEYS = {
             .amount input {
                 width: 7em;
                 font: inherit;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
             }
 
             .amount input[aria-invalid='true'] {
@@ -385,7 +385,7 @@ const OUTCOME_KEYS = {
                 margin-top: 8px;
             }
 
-            .actions .pmd-button {
+            .actions .lib-game-btn {
                 padding: 8px 14px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;

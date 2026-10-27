@@ -213,7 +213,7 @@ export function artKey(art: MinigameArt): string {
                 align-items: center;
                 justify-content: center;
                 box-sizing: border-box;
-                /* --pmd-ring-clearance (styles.scss): the inset focus ring
+                /* --lib-game-ring-clearance (styles.scss): the inset focus ring
                    lands 3-5px inside the border edge, which is exactly where
                    a 32px .art sat in an unpadded 44px cell. It stays an
                    absolute length while the cell around it resizes, because
@@ -222,7 +222,7 @@ export function artKey(art: MinigameArt): string {
                    fraction of the square. The art scales inside it instead
                    (.art below fills this padding box), which is why that
                    rule is a percentage and this one is not. */
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 border: 1px solid rgba(255, 255, 255, 0.28);
                 border-radius: 3px;
                 background: rgba(255, 255, 255, 0.06);

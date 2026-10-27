@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface MoveReplaceData {
     speciesName: string;
@@ -18,7 +18,7 @@ export interface MoveReplaceData {
     selector: 'app-move-replace-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Learn a new move">
             <h2 class="title" pmdDialogHeader>Learn {{ data.newMove }}?</h2>
@@ -30,7 +30,7 @@ export interface MoveReplaceData {
                 @for (move of data.currentMoves; track move) {
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="'Forget ' + move + ' and learn ' + data.newMove"
                     (click)="dialogRef.close(move)">
                     Forget {{ move }}
@@ -40,7 +40,7 @@ export interface MoveReplaceData {
             <button
                 pmdDialogFooter
                 type="button"
-                appPmdButton class="action skip"
+                libGameBtn variant="secondary" class="action skip"
                 (click)="dialogRef.close(null)">
                 Don't learn {{ data.newMove }}
             </button>

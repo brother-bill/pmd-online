@@ -4,9 +4,11 @@ import { SparBettingService } from '../../../../core/services/party/spar-betting
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { BALANCE } from '../../../config/balance.config';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Lives inside the existing dojo/party PmdDialogFrame and its gamepad focus scope. */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-spar-betting',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -15,7 +17,7 @@ import { BALANCE } from '../../../config/balance.config';
         <p>{{ t('story.dojo.betting.rules', { payout: rules.winReturn }) }}</p>
         <p>{{ t('story.dojo.betting.trust', { minutes: rules.sparPoolLifetimeMs / 60000 }) }}</p>
         @if (betting.isHost() && !betting.active()) {
-        <button type="button" class="pmd-button" [disabled]="!canOpen()" (click)="open()">
+        <button type="button" libGameBtn variant="secondary" [disabled]="!canOpen()" (click)="open()">
             {{ t('story.dojo.betting.open') }}
         </button>
         } @if (betting.pool(); as pool) {
@@ -38,21 +40,21 @@ import { BALANCE } from '../../../config/balance.config';
         <div class="actions">
             <button
                 type="button"
-                class="pmd-button"
+                libGameBtn variant="secondary"
                 [disabled]="busy() || amount() > betting.money()"
                 (click)="bet('a')">
                 {{ t('story.dojo.betting.choose', { name: name(pool.seats[0]) }) }}
             </button>
             <button
                 type="button"
-                class="pmd-button"
+                libGameBtn variant="secondary"
                 [disabled]="busy() || amount() > betting.money()"
                 (click)="bet('b')">
                 {{ t('story.dojo.betting.choose', { name: name(pool.seats[1]) }) }}
             </button>
         </div>
         } @if (betting.active() && pool.host === session.selfId) {
-        <button type="button" class="pmd-button" (click)="betting.cancel()">
+        <button type="button" libGameBtn variant="secondary" (click)="betting.cancel()">
             {{ t('story.dojo.betting.cancel') }}
         </button>
         } }

@@ -47,7 +47,7 @@ import {
     travellingRows,
 } from './travelling-rows';
 import type { TravelOrigin, TravellingFilter, TravellingRow } from './travelling-rows';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type BrobotState = TravellingListState | { kind: 'loading' };
 type MinecraftState = MinecraftListState | { kind: 'loading' };
@@ -102,7 +102,7 @@ interface Candidate {
     selector: 'app-travelling-pokemon-pane',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -141,7 +141,7 @@ interface Candidate {
                 </span>
                 <button
                     type="button"
-                    class="pmd-button action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="sendAria(row)"
                     [attr.aria-disabled]="busy() || row.block ? 'true' : null"
                     [attr.aria-current]="slot.active ? 'true' : null"
@@ -160,7 +160,7 @@ interface Candidate {
         <div class="info" role="note">{{ pickerInfo() }}</div>
         <p class="art-line" appAutoScrollLine><app-species-art-note [status]="pickerArt()" /></p>
         <div class="actions foot">
-            <button type="button" appPmdButton class="action" (click)="closePicker()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="closePicker()">
                 {{ t('minecraftTravel.action.back') }}
             </button>
         </div>
@@ -171,7 +171,7 @@ interface Candidate {
             @for (option of filters; track option) {
             <button
                 type="button"
-                appPmdButton class="filter-chip"
+                libGameBtn variant="secondary" class="filter-chip"
                 [attr.aria-pressed]="filter() === option ? 'true' : 'false'"
                 (click)="setFilter(option)">
                 @if (option === 'brobot') {
@@ -196,7 +196,7 @@ interface Candidate {
         @case ('offline') {
         <p class="note">{{ t('transfer.pane.offline') }}</p>
         <div class="actions">
-            <button type="button" appPmdButton class="action" (click)="refreshBrobot()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshBrobot()">
                 {{ t('transfer.pane.retry') }}
             </button>
         </div>
@@ -204,7 +204,7 @@ interface Candidate {
         @case ('unavailable') {
         <p class="note">{{ t('transfer.pane.unavailable') }}</p>
         <div class="actions">
-            <button type="button" appPmdButton class="action" (click)="refreshBrobot()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshBrobot()">
                 {{ t('transfer.pane.retry') }}
             </button>
         </div>
@@ -215,7 +215,7 @@ interface Candidate {
         <div class="actions">
             <button
                 type="button"
-                appPmdButton class="action"
+                libGameBtn variant="secondary" class="action"
                 [attr.aria-disabled]="linking() ? 'true' : null"
                 (click)="link()">
                 {{ t('transfer.link.button') }}
@@ -239,7 +239,7 @@ interface Candidate {
         @case ('offline') {
         <p class="note">{{ t('minecraftTravel.pane.offline') }}</p>
         <div class="actions">
-            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
             </button>
         </div>
@@ -247,7 +247,7 @@ interface Candidate {
         @case ('unavailable') {
         <p class="note">{{ t('minecraftTravel.pane.unavailable') }}</p>
         <div class="actions">
-            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
             </button>
         </div>
@@ -255,7 +255,7 @@ interface Candidate {
         @case ('not-available') {
         <p class="note">{{ t('minecraftTravel.pane.notAvailable') }}</p>
         <div class="actions">
-            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.retry') }}
             </button>
         </div>
@@ -264,7 +264,7 @@ interface Candidate {
         <p class="note">{{ t('minecraftTravel.pane.unlinked') }}</p>
         <p class="note dim">{{ t('minecraftTravel.pane.capNote', { cap: levelCap }) }}</p>
         <div class="actions">
-            <button type="button" appPmdButton class="action" (click)="refreshMinecraft()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="refreshMinecraft()">
                 {{ t('minecraftTravel.pane.checkAgain') }}
             </button>
         </div>
@@ -310,7 +310,7 @@ interface Candidate {
                 <span class="chip" [class.here]="isHere(row)">{{ stateLabel(row) }}</span>
                 <button
                     type="button"
-                    class="pmd-button action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="actionAria(row)"
                     [attr.aria-disabled]="busy() || blocked(row) ? 'true' : null"
                     [attr.aria-current]="slot.active ? 'true' : null"
@@ -333,7 +333,7 @@ interface Candidate {
         <div class="actions foot">
             <button
                 type="button"
-                appPmdButton class="action"
+                libGameBtn variant="secondary" class="action"
                 [attr.aria-disabled]="busy() ? 'true' : null"
                 (click)="openPicker()">
                 {{ t('minecraftTravel.pane.send') }}
@@ -464,7 +464,7 @@ interface Candidate {
             .row.empty {
                 opacity: 0.75;
                 /* Holds no widget, so it is the focus target itself. */
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
             }
 
             .portrait-cell {

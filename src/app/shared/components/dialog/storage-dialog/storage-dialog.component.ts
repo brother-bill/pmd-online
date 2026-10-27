@@ -57,6 +57,7 @@ import {
     type StorageUsage,
 } from '../../../lib/items/storage-pools';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The dialog's tabs: the two lists it moves items between, and the
@@ -242,7 +243,7 @@ interface StorageCell {
     selector: 'app-storage-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         Grid,
@@ -424,7 +425,7 @@ interface StorageCell {
                     (keydown)="onPanelKeydown($event)">
                     <button
                         type="button"
-                        class="pmd-button panel-close"
+                        libGameBtn variant="secondary" class="panel-close"
                         [attr.aria-label]="t('story.storage.back')"
                         (click)="closePanel()">
                         <span aria-hidden="true">×</span>
@@ -459,7 +460,7 @@ interface StorageCell {
                     <div class="qty-picker" role="group" [attr.aria-label]="t('story.storage.qty.label')">
                         <button
                             type="button"
-                            class="pmd-button qty-step"
+                            libGameBtn variant="secondary" class="qty-step"
                             [attr.aria-label]="t('story.storage.qty.less')"
                             [attr.aria-disabled]="pickQty() <= 1"
                             (click)="nudge(-1)">
@@ -481,7 +482,7 @@ interface StorageCell {
                         </span>
                         <button
                             type="button"
-                            class="pmd-button qty-step"
+                            libGameBtn variant="secondary" class="qty-step"
                             [attr.aria-label]="t('story.storage.qty.more')"
                             [attr.aria-disabled]="pickQty() >= pickMax()"
                             (click)="nudge(1)">
@@ -493,7 +494,7 @@ interface StorageCell {
                         @for (move of actionsFor(cell); track move.kind) {
                         <button
                             type="button"
-                            class="pmd-button action"
+                            libGameBtn variant="secondary" class="action"
                             [disabled]="move.blocked"
                             [attr.aria-label]="move.aria"
                             (click)="act(cell, move.qty)">
@@ -521,13 +522,13 @@ interface StorageCell {
                     @if (side() === 'bag') {
                     <button
                         type="button"
-                        class="pmd-button deposit-bag"
+                        libGameBtn variant="secondary" class="deposit-bag"
                         [disabled]="bagLoose() <= 0"
                         (click)="depositWholeBag()">
                         {{ t(voice.bulkButton) }}
                     </button>
                     }
-                    <button type="button" class="pmd-button close" (click)="dialogRef.close()">
+                    <button type="button" libGameBtn variant="secondary" class="close" (click)="dialogRef.close()">
                         Close
                     </button>
                 </div>
@@ -665,7 +666,7 @@ interface StorageCell {
                 width: auto;
                 height: auto;
                 flex: 1 1 auto;
-                padding: var(--pmd-ring-clearance);
+                padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -681,7 +682,7 @@ interface StorageCell {
                 box-sizing: border-box;
                 width: 100%;
                 height: 100%;
-                /* No padding of its own: styles.scss's --pmd-ring-clearance
+                /* No padding of its own: styles.scss's --lib-game-ring-clearance
                    floor is the one that applies, so the inset focus ring has
                    the band it needs and the audit has nothing to argue with. */
                 background: rgba(255, 255, 255, 0.07);

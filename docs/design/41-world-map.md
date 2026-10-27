@@ -861,7 +861,7 @@ not as a dimmed colour"* — made specific.
   property of the plate, not of whatever the painter put under it, and it is
   measurable once instead of per-pixel. Same for the card.
 - **Focus visible (2.4.7, 2.4.11).** The one shipped idiom: 2 px
-  `--pmd-gold`, inset 3 px, with the hit box carrying `--pmd-ring-clearance`
+  `--pmd-gold`, inset 3 px, with the hit box carrying `--lib-game-ring-clearance`
   so the ring never lands on the emblem.
 - **Target size (2.5.8).** §6.3 — the node is `containerW/16` real px, so it
   meets 24 × 24 outright at 384 px of container and up, and is carried by the

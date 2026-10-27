@@ -11,6 +11,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import type { PatchNote } from '@singularity/pmd-contracts';
 import { PatchNotesService } from './patch-notes.service';
 import { renderPatchNoteMarkdown } from './patch-note-markdown';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** A note as the panel draws it: the body already rendered and sanitised. */
 interface RenderedNote {
@@ -35,6 +36,7 @@ interface RenderedNote {
  * section's h2, native buttons, and one polite status line — no gamepad walk.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-wiki-patch-notes',
     templateUrl: './wiki-patch-notes.component.html',
     styleUrl: './wiki-patch-notes.component.scss',

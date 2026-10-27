@@ -8,7 +8,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { FriendPlotsService } from '../../../../core/services/home/friend-plots.service';
 import type { FriendPlotsActionResult, FriendPlotsRead } from '../../../../core/services/home/friend-plots.service';
 import { friendCardName } from '../friend-action/friend-action.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * One friend-plot sign (design doc 22 §6.4, ticket #2018), read with `E`/`A`
@@ -72,7 +72,7 @@ type SignView =
     selector: 'app-friend-plot-sign-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -87,7 +87,7 @@ type SignView =
                 <p class="line">{{ t('story.home.plots.sign.price', { price }) }}</p>
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="t('story.home.plots.buy.name', { slot: slotLabel })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     (click)="buy()">
@@ -98,7 +98,7 @@ type SignView =
                 <button
                     type="button"
                     role="switch"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-checked]="mayDecorate() ? 'true' : 'false'"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     (click)="toggleDecorate()">
@@ -107,7 +107,7 @@ type SignView =
                 </button>
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="t('story.home.plots.evict.name', { team: ownerName() })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     (click)="evict()">
@@ -117,7 +117,7 @@ type SignView =
                 @case ('owner') {
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [attr.aria-label]="t('story.home.plots.give-up.name', { team: hostName })"
                     [attr.aria-disabled]="busy() ? 'true' : null"
                     (click)="giveUp()">
@@ -129,10 +129,10 @@ type SignView =
             <p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
 
             <div class="actions" pmdDialogFooter>
-                <button type="button" appPmdButton class="action" (click)="enter()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="enter()">
                     {{ t(owner() === null ? 'story.home.plots.sign.tour' : 'story.home.plots.sign.look') }}
                 </button>
-                <button type="button" appPmdButton class="action" (click)="close()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="close()">
                     {{ t('story.home.plots.sign.close') }}
                 </button>
             </div>

@@ -6,7 +6,7 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import type { DojoMatchResult, DojoMatchState } from '../../../lib/multiplayer/dojo-match';
 import { seriesComplete, seriesWinner } from '../../../lib/multiplayer/dojo-match';
 import { teamLetter } from '../../../lib/multiplayer/dojo-ruleset';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface SparResultData {
     result: DojoMatchResult;
@@ -42,7 +42,7 @@ export type SparResultChoice = 'rematch' | 'done';
     selector: 'app-spar-result-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="outcome()">
             <div class="content">
@@ -77,11 +77,11 @@ export type SparResultChoice = 'rematch' | 'done';
 
             <div class="actions" pmdDialogFooter>
                 @if (canRematch()) {
-                <button type="button" appPmdButton (click)="close('rematch')">
+                <button type="button" libGameBtn variant="secondary" (click)="close('rematch')">
                     {{ t('story.dojo.result.rematch') }}
                 </button>
                 }
-                <button type="button" appPmdButton (click)="close('done')">
+                <button type="button" libGameBtn variant="secondary" (click)="close('done')">
                     {{ t('story.dojo.result.done') }}
                 </button>
             </div>

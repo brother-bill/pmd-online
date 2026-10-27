@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -24,7 +24,6 @@ import { acceptsTypedText } from '../../../lib/input/typed-text';
 import { FINALE_BOUT } from '../../../lib/colosseum/colosseum-run';
 import type { ColosseumSide } from '../../../lib/colosseum/colosseum-types';
 import type { ColosseumSettled } from '../../../lib/colosseum/colosseum-receipt';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
@@ -61,7 +60,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        PmdButtonDirective,
+        LibGameButtonDirective,
         ColosseumPhasePanelComponent,
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
@@ -72,7 +71,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
     },
     template: `
         @if (store.active()) {
-            <div #root class="hud pmd-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen()">
+            <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen()">
                 <header class="topbar strip">
                     <span class="venue">{{ t('story.colosseum.venue') }}</span>
                     @if (boutLabel(); as label) {
@@ -91,7 +90,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                     </span>
                     <button type="button"
                         #kitToggle
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         data-testid="colosseum-kit-toggle"
                         aria-controls="colosseum-column"
                         [attr.aria-pressed]="store.panel() === 'kit'"
@@ -100,7 +99,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                     </button>
                     <button type="button"
                         #logToggle
-                        appPmdButton
+                        libGameBtn variant="secondary"
                         data-testid="colosseum-log-toggle"
                         aria-controls="colosseum-column"
                         [attr.aria-pressed]="store.panel() === 'log'"
@@ -108,7 +107,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                         {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
                     </button>
                     @if (store.stage() !== 'watching') {
-                        <button type="button" appPmdButton data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
                             {{ t('story.colosseum.leave') }}
                         </button>
                     }
@@ -133,7 +132,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                                         }}
                                     </p>
                                 }
-                                <button type="button" #continue appPmdButton="primary" data-testid="colosseum-continue" (click)="continueOn()">
+                                <button type="button" #continue libGameBtn data-testid="colosseum-continue" (click)="continueOn()">
                                     {{ t('story.colosseum.continue') }}
                                 </button>
                             </section>
@@ -198,7 +197,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                                         <span class="speeds" role="group" [attr.aria-label]="t('story.colosseum.speed.label')">
                                             @for (s of speeds; track s) {
                                                 <button type="button"
-                                                    appPmdButton
+                                                    libGameBtn variant="secondary"
                                                     class="speed"
                                                     [attr.aria-pressed]="w.speed === s"
                                                     [attr.data-testid]="'colosseum-speed-' + s"
@@ -267,7 +266,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
-            .topbar .pmd-button {
+            .topbar .lib-game-btn {
                 font-size: calc(8px * var(--ui-font-scale, 1));
                 line-height: 1;
                 padding: 8px 14px;
@@ -306,7 +305,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 flex: 1 1 auto;
                 min-height: 0;
             }
-            .column .pmd-button {
+            .column .lib-game-btn {
                 font-size: calc(7.5px * var(--ui-font-scale, 1));
                 line-height: 1.15;
                 padding: 8px 14px;
@@ -473,10 +472,10 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 display: flex;
                 gap: 6px;
             }
-            .speeds .pmd-button {
+            .speeds .lib-game-btn {
                 font-size: calc(7px * var(--ui-font-scale, 1));
                 line-height: 1;
-                padding: var(--pmd-ring-clearance) 10px;
+                padding: var(--lib-game-ring-clearance) 10px;
             }
             .hop-wrap {
                 position: absolute;
@@ -493,10 +492,10 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 flex: 1 1 auto;
                 min-height: 0;
             }
-            .hop-wrap .pmd-button {
+            .hop-wrap .lib-game-btn {
                 font-size: calc(7px * var(--ui-font-scale, 1));
                 line-height: 1.15;
-                padding: var(--pmd-ring-clearance) 12px;
+                padding: var(--lib-game-ring-clearance) 12px;
             }
             .sr-only {
                 position: absolute;

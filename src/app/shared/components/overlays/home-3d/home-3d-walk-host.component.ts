@@ -6,13 +6,13 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
 import { Home3dWalkService } from '../../../../core/services/home/home-3d-walk.service';
 import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** In-place renderer below the HUD, without a modal gate or a pad claim. */
 @Component({
     selector: 'app-home-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, Home3dViewComponent],
+    imports: [LibGameButtonDirective, Home3dViewComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
@@ -21,20 +21,20 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                 <p role="status">{{ t('story.home.view3d.loading') }}</p>
             } @error {
                 <p role="alert">{{ t('story.home.view3d.load-failed') }}</p>
-                <button appPmdButton type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
+                <button libGameBtn variant="secondary" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
             }
         }
         @if (walk.isOpen() && hint.visible()) {
             <aside class="walk-hint">
                 <p role="status" aria-live="polite" aria-atomic="true">{{ hintText() }}</p>
-                <button appPmdButton type="button" (click)="hint.dismiss()"
+                <button libGameBtn variant="secondary" type="button" (click)="hint.dismiss()"
                     [attr.aria-label]="t('story.home.view3d.walk-hint-dismiss')">{{ t('story.home.view3d.walk-hint-dismiss') }}</button>
             </aside>
         }
         @if (walk.interrupted()) {
             <div class="interrupted" role="alert">
                 <p>{{ t('story.home.view3d.interrupted') }}</p>
-                <button appPmdButton type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
+                <button libGameBtn variant="secondary" type="button" (click)="walk.dismissInterruption()">{{ t('story.home.view3d.to-2d') }}</button>
             </div>
         }
     `,

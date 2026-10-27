@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { RoomLayout } from '../../../lib/home/placement';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface HomeRoomsData {
     rooms: RoomLayout[];
@@ -15,20 +15,20 @@ export interface HomeRoomsData {
     selector: 'app-home-rooms-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.home.room.travel')">
             <h2 class="title">{{ t('story.home.room.travel') }}</h2>
             @for (room of data.rooms; track room.id) {
-                <button type="button" appPmdButton
+                <button type="button" libGameBtn variant="secondary"
                     [disabled]="room.id === data.currentId" (click)="ref.close(room.id)">
                     {{ roomName(room.id) }} ({{ room.w }} × {{ room.h }})
                 </button>
             }
-            <button type="button" appPmdButton (click)="ref.close('outside')">
+            <button type="button" libGameBtn variant="secondary" (click)="ref.close('outside')">
                 {{ t('story.home.plot.leave') }}
             </button>
-            <button type="button" appPmdButton pmdDialogFooter (click)="ref.close()">
+            <button type="button" libGameBtn variant="secondary" pmdDialogFooter (click)="ref.close()">
                 {{ t('story.home.residents.done') }}
             </button>
         </app-pmd-dialog-frame>

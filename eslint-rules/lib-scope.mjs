@@ -1,16 +1,23 @@
 /**
- * Where the shared UI lib lives, and the counted allowlist both lib rules use.
+ * Where controls may be built, and the counted allowlist both lib rules use.
  *
- * The lib (`src/app/shared/components/<dir>` below) exists so ONE fix to a
- * control's focus, hover or selected state reaches every screen. Code inside
- * it may build controls from raw elements and style their states; code
- * outside it composes the lib (`pmd/no-raw-interactive`,
- * `pmd/no-component-interaction-styles`).
+ * The UI lib is @singularity/ngx-ui (libs/ngx-ui in the monorepo): its game
+ * controls (`libGameBtn`, `libGameRange`, `<lib-game-menu>`, the game focus
+ * ring) are what every screen composes, so ONE fix to a control's focus,
+ * hover or selected state reaches every screen of every app. A primitive
+ * ngx-ui lacks is added to ngx-ui, never here.
+ *
+ * `LIB_DIRS` are the LOCAL control wrappers that predate that rule (cursor
+ * lists, the row menu, the dialog frame, the tab strip...). Code inside them
+ * may build controls from raw elements and style their states; code outside
+ * composes them or ngx-ui (`pmd/no-raw-interactive`,
+ * `pmd/no-component-interaction-styles`). The list only SHRINKS, as each
+ * moves into ngx-ui (lib-rules.test.mjs pins it): a new local control dir is
+ * the duplicate this rule exists to stop.
  */
 import { relative, sep } from 'node:path';
 
 export const LIB_DIRS = [
-    'src/app/shared/components/button/',
     'src/app/shared/components/cursor-list/',
     'src/app/shared/components/menu/',
     'src/app/shared/components/scrollbar/',

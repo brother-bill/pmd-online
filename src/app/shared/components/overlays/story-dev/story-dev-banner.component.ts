@@ -5,6 +5,7 @@ import type { StoryDevRefusal } from '../../../../core/services/story-dev/story-
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The story browser's dev-slot banner (Settings → Developer → Story
@@ -16,6 +17,7 @@ import { Scenes } from '../../../enums/scenes';
  * dialog is open (the panel, a story box), which owns the screen then.
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-story-dev-banner',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,15 +25,15 @@ import { Scenes } from '../../../enums/scenes';
         @if (dev.active() && !dialogs.hasOpenDialogs()) {
             <div class="banner" role="status" data-testid="story-dev-banner">
                 <span class="text">Dev save slot · your real save is parked{{ label() ? ' · ' + label() : '' }}</span>
-                <button type="button" class="pmd-button action" data-testid="story-dev-banner-panel" (click)="panel()">Panel</button>
+                <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-panel" (click)="panel()">Panel</button>
                 @if (dev.point() !== null && !atEnd()) {
-                    <button type="button" class="pmd-button action" data-testid="story-dev-banner-replay" [disabled]="dev.busy()" (click)="jump(0)">Replay</button>
-                    <button type="button" class="pmd-button action" data-testid="story-dev-banner-next" [disabled]="dev.busy()" (click)="jump(1)">Next</button>
+                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-replay" [disabled]="dev.busy()" (click)="jump(0)">Replay</button>
+                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-next" [disabled]="dev.busy()" (click)="jump(1)">Next</button>
                 }
                 @if (inDungeon()) {
-                    <button type="button" class="pmd-button action" data-testid="story-dev-banner-square" [disabled]="dev.busy()" (click)="toSquare()">Back to square</button>
+                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-square" [disabled]="dev.busy()" (click)="toSquare()">Back to square</button>
                 }
-                <button type="button" class="pmd-button action" data-testid="story-dev-banner-restore" [disabled]="dev.busy()" (click)="restore()">Restore real save</button>
+                <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-restore" [disabled]="dev.busy()" (click)="restore()">Restore real save</button>
             </div>
         }
     `,

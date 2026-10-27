@@ -138,9 +138,9 @@ describe('LevelSyncDialogComponent', () => {
         });
         const buttons = [...el.querySelectorAll<HTMLButtonElement>('.actions button')];
 
-        // Keyboard/gamepad reachability is the shared .pmd-button contract
+        // Keyboard/gamepad reachability is the shared .lib-game-btn contract
         expect(buttons.length).toBe(2);
-        expect(buttons.every(b => b.classList.contains('pmd-button'))).toBe(true);
+        expect(buttons.every(b => b.classList.contains('lib-game-btn'))).toBe(true);
 
         buttons[0].click();
         expect(close).toHaveBeenCalledWith(true);

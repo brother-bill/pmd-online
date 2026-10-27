@@ -3,11 +3,11 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import type { ColosseumMatchup, ColosseumSide } from '../../../lib/colosseum/colosseum-types';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { colosseumT, kitHitsCap, kitLineParams, kitSumLines, kitTotalLines, pct } from './colosseum-hud.model';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The kit panel (owner 2026-10-26: "how do I even view my list of
@@ -23,11 +23,11 @@ import { colosseumT, kitHitsCap, kitLineParams, kitSumLines, kitTotalLines, pct 
     selector: 'app-colosseum-kit-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
+    imports: [LibGameButtonDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
     template: `
         <div class="head">
             <h2 id="colosseum-kit-title" class="title">{{ t('story.colosseum.kit.title') }}</h2>
-            <button type="button" appPmdButton data-testid="colosseum-kit-close" (click)="closed.emit()">
+            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-kit-close" (click)="closed.emit()">
                 {{ t('story.colosseum.kit.close') }} ({{ hotkey() }})
             </button>
         </div>

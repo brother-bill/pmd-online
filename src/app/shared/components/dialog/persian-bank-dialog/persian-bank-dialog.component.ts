@@ -14,7 +14,7 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import type { TerrainId } from '../../../config/terrain-registry';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -25,7 +25,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
     selector: 'app-persian-bank-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Persian Bank">
             <h2 class="title">Persian Bank</h2>
@@ -50,28 +50,28 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             <div class="actions">
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [disabled]="amount() < 1 || money() < amount()"
                     (click)="deposit(amount())">
                     Deposit
                 </button>
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [disabled]="amount() < 1 || banked() < amount()"
                     (click)="withdraw(amount())">
                     Withdraw
                 </button>
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [disabled]="money() === 0"
                     (click)="deposit(money())">
                     Deposit All
                 </button>
                 <button
                     type="button"
-                    appPmdButton class="action"
+                    libGameBtn variant="secondary" class="action"
                     [disabled]="banked() === 0"
                     (click)="withdraw(banked())">
                     Withdraw All
@@ -91,7 +91,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
                     @if (offer.unlocked) {
                     <button
                         type="button"
-                        appPmdButton class="action"
+                        libGameBtn variant="secondary" class="action"
                         [disabled]="buying() || !offer.affordable"
                         [attr.aria-label]="buyLabel(offer)"
                         (click)="buyDeed(offer)">
@@ -114,7 +114,7 @@ import { PmdButtonDirective } from '../../button/pmd-button.directive';
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" appPmdButton class="action close" pmdDialogFooter (click)="dialogRef.close()">
+            <button type="button" libGameBtn variant="secondary" class="action close" pmdDialogFooter (click)="dialogRef.close()">
                 Leave
             </button>
         </app-pmd-dialog-frame>

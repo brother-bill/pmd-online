@@ -484,7 +484,7 @@ function round2(value: number): number {
  * `normal`):
  *
  * - Lines that are purely game-font text barely move: the shop title 33 ->
- *   33.75, a shop row 69 -> 68.63, a `.pmd-button` 45 -> 44.63.
+ *   33.75, a shop row 69 -> 68.63, a `.lib-game-btn` 45 -> 44.63.
  * - Lines containing a glyph **Pokemon-MD does not have** collapse, because
  *   today their box is sized by the taller fallback face that renders that
  *   glyph and 0.625 is not its ratio: the shop's money row (`💰 0 Poké`)

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface GraphicsNoticeData {
     /** The renderer looks CPU-drawn (see software-renderer.ts): say so plainly. */
@@ -19,7 +19,7 @@ export interface GraphicsNoticeData {
     selector: 'app-graphics-notice-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('title.graphics.dialog.title')">
             <h2 class="title" pmdDialogHeader>{{ t('title.graphics.dialog.title') }}</h2>
@@ -32,7 +32,7 @@ export interface GraphicsNoticeData {
                 <li>{{ t('title.graphics.dialog.firefox') }}</li>
             </ul>
             <div class="actions" pmdDialogFooter>
-                <button type="button" appPmdButton cdkFocusInitial (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="dialogRef.close()">
                     {{ t('title.graphics.dialog.ok') }}
                 </button>
             </div>

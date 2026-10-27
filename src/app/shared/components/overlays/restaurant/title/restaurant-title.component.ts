@@ -6,7 +6,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { titleOptions } from './restaurant-title.model';
 import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-title.model';
-import { PmdButtonDirective } from '../../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Spinda's Café's title card (doc 45 §13.1, §16.5) — what walking in shows:
@@ -14,7 +14,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
  * *New run*, *Cook together*, *Records* and *Settings*.
  *
  * A CDK dialog in the `PmdDialogFrame` chrome (screen space): a column of
- * `.pmd-button`s, so the pad's d-pad walks them through `DialogService`'s
+ * `.lib-game-btn`s, so the pad's d-pad walks them through `DialogService`'s
  * bridge, A presses, B / Escape / the ✕ close the card and leave the player
  * standing in the café — the chef's table and Spinda are still there to walk
  * up to. Closes with the `RestaurantTitleChoice`, or undefined.
@@ -26,7 +26,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
     selector: 'app-restaurant-title',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="cafeName()">
             <div class="logo" pmdDialogHeader>
@@ -37,7 +37,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
                 @for (row of rows; track row.choice; let first = $first) {
                     <button
                         type="button"
-                        appPmdButton class="row"
+                        libGameBtn variant="secondary" class="row"
                         [class.lead]="first"
                         [attr.cdkFocusInitial]="first ? '' : null"
                         (click)="pick(row.choice)"
@@ -50,7 +50,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
                 }
             </div>
             <div class="actions" pmdDialogFooter>
-                <button type="button" appPmdButton (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">
                     {{ t('story.restaurant.title.lookAround') }}
                 </button>
             </div>

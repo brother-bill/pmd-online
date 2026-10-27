@@ -20,6 +20,7 @@ import { PatchNotesService } from '../wiki-patch-notes/patch-notes.service';
 import { DEV_BUILD_VERSION } from '../../../core/services/build-version/build-version.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../shared/lib/dungeon/dungeon-player/species-portrait';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One root's thread: what has been loaded of it, and whether it is showing. */
 interface Thread {
@@ -132,7 +133,7 @@ const YEAR = 365 * DAY;
  */
 @Component({
     selector: 'app-wiki-comments',
-    imports: [NgTemplateOutlet],
+    imports: [LibGameButtonDirective, NgTemplateOutlet],
     templateUrl: './wiki-comments.component.html',
     styleUrl: './wiki-comments.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,

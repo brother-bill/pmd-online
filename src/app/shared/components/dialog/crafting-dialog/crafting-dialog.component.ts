@@ -20,7 +20,7 @@ import { CraftingService } from '../../../../core/services/crafting/crafting.ser
 import type { CraftDelivery, CraftResult } from '../../../../core/services/crafting/crafting.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface CraftingDialogData {
     /** The station the player walked up to: its tab is the one selected. */
@@ -101,7 +101,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
     selector: 'app-crafting-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, 
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -141,7 +141,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                             <li class="row" [appPmdCursorRow]="slot">
                                 <button
                                     type="button"
-                                    class="pmd-button recipe"
+                                    libGameBtn variant="secondary" class="recipe"
                                     [class.locked]="!row.known"
                                     [attr.aria-current]="slot.active ? 'true' : null"
                                     [attr.tabindex]="slot.active ? 0 : -1"
@@ -212,7 +212,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                         <button
                             #craftButton
                             type="button"
-                            appPmdButton class="craft"
+                            libGameBtn variant="secondary" class="craft"
                             [attr.aria-disabled]="canCraft() ? null : 'true'"
                             [attr.aria-describedby]="whyId"
                             (click)="craft()">
@@ -225,7 +225,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             <div class="footer" pmdDialogFooter>
                 <p class="announce" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
-                <button type="button" appPmdButton (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">
                     {{ t('story.crafting.close') }}
                 </button>
             </div>

@@ -15,6 +15,7 @@ import { storyCampaigns } from '../../../lib/story/campaign-registry';
 import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
 import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
 import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** One act's points, as the Story tab lists them. */
 interface PointSection {
@@ -66,7 +67,7 @@ const TABS: readonly { id: StoryDevTab; label: string }[] = [
     selector: 'app-story-dev-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     templateUrl: './story-dev-dialog.component.html',
     styleUrl: './story-dev-dialog.component.scss',
 })

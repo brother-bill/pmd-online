@@ -208,7 +208,7 @@ describe('the run can be left without a keyboard (2.1.1 / 2.5.8)', () => {
     const source = readOverlaySource();
 
     it('draws a Leave control while the song is running', () => {
-        expect(source).toMatch(/class="pmd-button action leave"/);
+        expect(source).toMatch(/libGameBtn variant="secondary" class="action leave"/);
         expect(source).toMatch(/\(click\)="leaveRun\(\)"/);
     });
 
@@ -227,7 +227,7 @@ describe('the run can be left without a keyboard (2.1.1 / 2.5.8)', () => {
         // In the TOPBAR, above the highway — not in `.controls` next to the
         // receptors, where a thumb aiming at the right-hand arrow would find
         // it at ~2.2 notes a second.
-        expect(source).toMatch(/class="topbar-end"[\s\S]{0,900}class="pmd-button action leave"/);
+        expect(source).toMatch(/class="topbar-end"[\s\S]{0,900}libGameBtn variant="secondary" class="action leave"/);
     });
 
     it('is reachable by keyboard, which an aria-hidden header would have broken', () => {

@@ -6,7 +6,7 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { getItemDef } from '../../../../config/item-registry';
 import type { RestaurantResultsChoice, RestaurantResultsData } from './restaurant-results.model';
-import { PmdButtonDirective } from '../../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The café's results (doc 45 §1.4; a DAY result in a run, §13.2) — a CDK
@@ -29,7 +29,7 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
     selector: 'app-restaurant-results',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
@@ -79,11 +79,11 @@ import { PmdButtonDirective } from '../../../button/pmd-button.directive';
                 }
             </div>
             <div class="actions" pmdDialogFooter>
-                <button type="button" appPmdButton cdkFocusInitial (click)="close('continue')">
+                <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="close('continue')">
                     {{ continueLabel() }}
                 </button>
                 @if (data.mode !== 'tutorial') {
-                    <button type="button" appPmdButton (click)="close('leave')">
+                    <button type="button" libGameBtn variant="secondary" (click)="close('leave')">
                         {{ t(leaveKey()) }}
                     </button>
                 }

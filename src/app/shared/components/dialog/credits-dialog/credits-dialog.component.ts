@@ -8,7 +8,7 @@ import { GAME_AUTHOR } from '../../../config/credits.config';
 import { CREDITS } from '../../../lib/credits/credits.generated';
 import type { CreditsData } from '../../../lib/credits/notice-credits';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The game's public source repository. Empty (every build until it exists)
@@ -53,7 +53,7 @@ export function openCredits(dialogs: DialogService): void {
     selector: 'app-credits-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, NgTemplateOutlet],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, NgTemplateOutlet],
     template: `
         <!-- Each span is the only thing in its branch, wrapped in an element,
              so the template's own indentation never reaches the text: a bare
@@ -154,7 +154,7 @@ export function openCredits(dialogs: DialogService): void {
             }
 
             <div class="actions" pmdDialogFooter>
-                <button type="button" appPmdButton (click)="dialogRef.close()">
+                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">
                     {{ t('story.settings.credits.done') }}
                 </button>
             </div>

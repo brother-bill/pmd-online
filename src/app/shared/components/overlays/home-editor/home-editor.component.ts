@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { Injector } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadService, LibGamepadInputDevice } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
@@ -150,7 +150,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         '[class.docked]': 'docked()',
         '(document:keydown)': 'onKeydown($event)',
     },
-    imports: [
+    imports: [LibGameButtonDirective, 
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -162,12 +162,12 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         <!-- The single house action row for keyboard, pad and touch. -->
         @if (store.insideHouse() && !store.open() && !docked()) {
         <div class="house-dock">
-            <button type="button" class="pmd-button dock-button" (click)="openEditor()">
+            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openEditor()">
                 {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
             </button>
             <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
             @if (!store.plotTarget()) {
-            <button type="button" class="pmd-button dock-button" (click)="openResidents()">
+            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">
                 {{ inputDevice.binding(actions.HOME_RESIDENTS) }} {{ t('story.home.residents.title') }}
             </button>
             }
@@ -197,7 +197,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         <h2 class="title">{{ editorTitle() }}</h2>
                         <button
                             type="button"
-                            class="pmd-button controls-button"
+                            libGameBtn variant="secondary" class="controls-button"
                             [attr.aria-keyshortcuts]="controlsShortcut()"
                             [attr.aria-describedby]="legend().length > 0 ? legendId : null"
                             (click)="openControls()">
@@ -462,7 +462,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         <span class="controls-hint-text">{{ controlsHintText() }}</span>
                         <button
                             type="button"
-                            class="pmd-button hint-dismiss"
+                            libGameBtn variant="secondary" class="hint-dismiss"
                             [attr.aria-label]="t('story.home.editor.controls-hint-dismiss')"
                             (click)="controlsHint.dismiss()">
                             <span aria-hidden="true">×</span>
@@ -486,26 +486,26 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     <!-- Touch action bar: every pad face button has a visible
                          twin, so no operation is pad- or drag-only (2.5.7) -->
                     <div class="actions" [class.touch]="isTouch()">
-                        <button type="button" class="pmd-button action" [disabled]="store.saving()" (click)="rotate()">
+                        <button type="button" libGameBtn variant="secondary" class="action" [disabled]="store.saving()" (click)="rotate()">
                             {{ t('story.home.editor.action.rotate') }}
                         </button>
                         <!-- The confirm route's verb follows the hand, as A's
                              and Enter's do: Place with a piece in it, Lift
                              (pick a placed piece up to move it) without. -->
-                        <button type="button" class="pmd-button action confirm" [disabled]="store.saving()" (click)="confirm()">
+                        <button type="button" libGameBtn variant="secondary" class="action confirm" [disabled]="store.saving()" (click)="confirm()">
                             {{ t(store.heldFurnitureId() ? 'story.home.editor.action.place' : 'story.home.editor.action.lift') }}
                         </button>
-                        <button type="button" class="pmd-button action put-away" [disabled]="store.saving()" (click)="putAway()">
+                        <button type="button" libGameBtn variant="secondary" class="action put-away" [disabled]="store.saving()" (click)="putAway()">
                             {{ t('story.home.editor.action.put-away') }}
                         </button>
                         <button
                             type="button"
-                            class="pmd-button action"
+                            libGameBtn variant="secondary" class="action"
                             [disabled]="store.saving() || !store.canUndo()"
                             (click)="undo()">
                             {{ t('story.home.editor.action.undo') }}
                         </button>
-                        <button type="button" class="pmd-button action done" [disabled]="store.saving()" (click)="done()">
+                        <button type="button" libGameBtn variant="secondary" class="action done" [disabled]="store.saving()" (click)="done()">
                             {{ t('story.home.editor.action.done') }}
                         </button>
                         <!-- The 2D/3D toggle (ticket #1583). Absent unless
@@ -517,7 +517,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         @if (view3d(); as view) {
                         <button
                             type="button"
-                            class="pmd-button action view-3d"
+                            libGameBtn variant="secondary" class="action view-3d"
                             [attr.aria-pressed]="home3d.isOpen()"
                             [disabled]="view.block !== null"
                             [attr.aria-describedby]="view.block ? 'home-editor-view-3d-reason' : null"
@@ -537,7 +537,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                         @for (room of store.rooms(); track room.id; let i = $index) {
                         <button
                             type="button"
-                            class="pmd-button action"
+                            libGameBtn variant="secondary" class="action"
                             [attr.aria-pressed]="i === store.activeRoomIndex()"
                             [class.active]="i === store.activeRoomIndex()"
                             [disabled]="store.saving()"
@@ -746,7 +746,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
 
             /* The one way to the key list (Controls dialog). A 24 CSS px
                target (2.5.8) stated as the tabs state theirs, and its focus
-               ring is the global .pmd-button one. */
+               ring is the global .lib-game-btn one. */
             .controls-button,
             .hint-dismiss {
                 flex: 0 0 auto;

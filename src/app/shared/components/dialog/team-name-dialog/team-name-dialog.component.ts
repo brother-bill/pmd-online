@@ -23,7 +23,7 @@ import {
     TEAM_NAME_REFUSAL_KEYS,
     checkTeamName,
 } from '../../../lib/team/team-name';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface TeamNameDialogData {
     /**
@@ -64,7 +64,7 @@ export type TeamNameDialogResult = string;
     selector: 'app-team-name-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, ChatKeyboardComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -98,7 +98,7 @@ export type TeamNameDialogResult = string;
                 </p>
                 <button
                     type="button"
-                    appPmdButton class="small keyboard-toggle"
+                    libGameBtn variant="secondary" class="small keyboard-toggle"
                     [attr.aria-expanded]="keyboardOpen()"
                     (click)="toggleKeyboard()">
                     {{ t(keyboardOpen() ? 'story.team_name.hideKeyboard' : 'story.team_name.keyboard') }}
@@ -118,10 +118,10 @@ export type TeamNameDialogResult = string;
                      projection reaches only the frame's direct children, and
                      Save has to be this form's submit button. -->
                 <div class="actions">
-                    <button type="submit" appPmdButton class="save" [attr.aria-busy]="saving() || null">
+                    <button type="submit" libGameBtn variant="secondary" class="save" [attr.aria-busy]="saving() || null">
                         {{ t('story.team_name.save') }}
                     </button>
-                    <button type="button" appPmdButton class="dismiss" (click)="dialogRef.close()">
+                    <button type="button" libGameBtn variant="secondary" class="dismiss" (click)="dialogRef.close()">
                         {{ first ? t('story.team_name.keep', { name: defaultName }) : t('story.team_name.cancel') }}
                     </button>
                 </div>
@@ -187,7 +187,7 @@ export type TeamNameDialogResult = string;
                 align-self: flex-start;
             }
 
-            .pmd-button.small {
+            .lib-game-btn.small {
                 font-size: 11px;
                 padding: 6px 10px;
             }

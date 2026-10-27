@@ -10,7 +10,7 @@
                         Last put at: {{ at.atEnd ? 'the end of the line' : (at.index + 1) + '. ' + (at.row?.chapter ?? '') + ' ' + (at.row?.title ?? '') }}.
                     }
                 </p>
-                <button type="button" class="pmd-button" data-testid="story-dev-restore" [disabled]="dev.busy()" (click)="restore()">
+                <button type="button" libGameBtn variant="secondary" data-testid="story-dev-restore" [disabled]="dev.busy()" (click)="restore()">
                     Restore real save
                 </button>
             } @else {
@@ -25,7 +25,7 @@
                 <button
                     type="button"
                     role="tab"
-                    class="pmd-button tab"
+                    libGameBtn variant="secondary" class="tab"
                     [id]="'story-dev-tab-' + t.id"
                     [attr.aria-selected]="tab() === t.id"
                     [attr.aria-controls]="'story-dev-panel-' + t.id"
@@ -63,7 +63,7 @@
                                     @if (row.action; as action) {
                                         <button
                                             type="button"
-                                            class="pmd-button pick"
+                                            libGameBtn variant="secondary" class="pick"
                                             [attr.data-overview-row]="row.id"
                                             [disabled]="working()"
                                             (click)="run(action)">
@@ -83,13 +83,13 @@
         @case ('story') {
             <div role="tabpanel" id="story-dev-panel-story" aria-labelledby="story-dev-tab-story" data-testid="story-dev-story">
                 <div class="toolbar">
-                    <button type="button" class="pmd-button" data-testid="story-dev-back" [disabled]="dev.busy() || (dev.point() ?? 0) <= 0" (click)="step(-1)">
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-back" [disabled]="dev.busy() || (dev.point() ?? 0) <= 0" (click)="step(-1)">
                         Back one point
                     </button>
-                    <button type="button" class="pmd-button" data-testid="story-dev-next" [disabled]="dev.busy()" (click)="step(1)">
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-next" [disabled]="dev.busy()" (click)="step(1)">
                         {{ dev.point() === null ? 'Play from the start' : 'Next point' }}
                     </button>
-                    <button type="button" class="pmd-button" data-testid="story-dev-end" [disabled]="dev.busy()" (click)="toEnd()">
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-end" [disabled]="dev.busy()" (click)="toEnd()">
                         Whole line played
                     </button>
                 </div>
@@ -114,11 +114,11 @@
                                         <span class="note desc">{{ row.note }}</span>
                                     </span>
                                     <span class="row-actions">
-                                        <button type="button" class="pmd-button pick" [attr.data-play-point]="row.id" [disabled]="dev.busy()" (click)="play(row.index)">Play</button>
-                                        <button type="button" class="pmd-button pick" [attr.data-set-point]="row.id" [disabled]="dev.busy() || working()" (click)="setOnly(row.index)">Set only</button>
+                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-point]="row.id" [disabled]="dev.busy()" (click)="play(row.index)">Play</button>
+                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-set-point]="row.id" [disabled]="dev.busy() || working()" (click)="setOnly(row.index)">Set only</button>
                                         <button
                                             type="button"
-                                            class="pmd-button pick"
+                                            libGameBtn variant="secondary" class="pick"
                                             [attr.aria-expanded]="openChain() === row.id"
                                             (click)="openChain.set(openChain() === row.id ? null : row.id)">
                                             Needs
@@ -154,9 +154,9 @@
                                     <span class="note desc">{{ quest.mission.type }} in {{ quest.mission.dungeonId }}{{ quest.requires.quest ? ', after ' + quest.requires.quest : '' }}</span>
                                 </span>
                                 <span class="row-actions">
-                                    <button type="button" class="pmd-button pick" [disabled]="dev.busy()" (click)="questAvailable(quest.id)">Make available</button>
-                                    <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playDialog(quest.intro)">Intro</button>
-                                    <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playDialog(quest.outro)">Outro</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="dev.busy()" (click)="questAvailable(quest.id)">Make available</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="working()" (click)="playDialog(quest.intro)">Intro</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="working()" (click)="playDialog(quest.outro)">Outro</button>
                                 </span>
                             </li>
                         }
@@ -189,8 +189,8 @@
                         <ul class="rows">
                             @for (entry of group.dialogs; track entry.key) {
                                 <li class="row" [attr.data-dialog-key]="entry.key">
-                                    <button type="button" class="pmd-button pick" [disabled]="working()" (click)="playEntry(entry)">Play</button>
-                                    <button type="button" class="pmd-button pick" [attr.aria-expanded]="openText() === entry.key" (click)="openText.set(openText() === entry.key ? null : entry.key)">Text</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="working()" (click)="playEntry(entry)">Play</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [attr.aria-expanded]="openText() === entry.key" (click)="openText.set(openText() === entry.key ? null : entry.key)">Text</button>
                                     <span class="row-name">{{ entry.title }}</span>
                                     <span class="note">{{ entry.lines.length }} line(s)</span>
                                     <label class="tick">
@@ -241,7 +241,7 @@
                                 <span>New flag</span>
                                 <input type="text" class="search-input" data-testid="story-dev-new-flag" [value]="newFlag()" (input)="newFlag.set(value($event))" (keydown.enter)="addFlag()" />
                             </label>
-                            <button type="button" class="pmd-button" [disabled]="working()" (click)="addFlag()">Set</button>
+                            <button type="button" libGameBtn variant="secondary" [disabled]="working()" (click)="addFlag()">Set</button>
                         </div>
                         <ul class="grid">
                             @for (flag of r.flags; track flag.id) {
@@ -266,7 +266,7 @@
                                     }
                                 </select>
                             </label>
-                            <button type="button" class="pmd-button" [disabled]="working()" (click)="addClear()">Record</button>
+                            <button type="button" libGameBtn variant="secondary" [disabled]="working()" (click)="addClear()">Record</button>
                         </div>
                     </section>
                     @if (r.choices.length) {
@@ -292,10 +292,10 @@
                     save) and survive Restore.
                 </p>
                 <div class="toolbar">
-                    <button type="button" class="pmd-button" data-testid="story-dev-export-json" (click)="exportAs('json')">Export JSON</button>
-                    <button type="button" class="pmd-button" data-testid="story-dev-export-md" (click)="exportAs('md')">Export markdown</button>
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-export-json" (click)="exportAs('json')">Export JSON</button>
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-export-md" (click)="exportAs('md')">Export markdown</button>
                     @if (exportText()) {
-                        <button type="button" class="pmd-button" (click)="copyExport()">Copy</button>
+                        <button type="button" libGameBtn variant="secondary" (click)="copyExport()">Copy</button>
                     }
                 </div>
                 @if (exportText(); as text) {

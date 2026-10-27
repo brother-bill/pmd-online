@@ -1,5 +1,5 @@
 import type { TutorialSkipAction } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
-import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { ElementRef } from '@angular/core';
 import {
     ChangeDetectionStrategy,
@@ -229,7 +229,7 @@ export type StoryTextResult = Record<string, string>;
     selector: 'app-story-text-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, RankBadgeComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, RankBadgeComponent],
     host: {
         '[style.--story-portrait-gap.px]': 'portraitGap',
         '(document:keydown.enter)': 'onKey($event)',
@@ -348,12 +348,12 @@ export type StoryTextResult = Record<string, string>;
                 <div class="tutorial-skip-actions" (click)="$event.stopPropagation()">
                     @if (tutorialSkip?.menuOpen()) {
                         <span>{{ t('story.tutorial.skip.menu') }}</span>
-                        <button type="button" class="pmd-button" data-tutorial-skip
+                        <button type="button" libGameBtn variant="secondary" data-tutorial-skip
                             [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
-                        <button type="button" class="pmd-button" data-tutorial-skip
+                        <button type="button" libGameBtn variant="secondary" data-tutorial-skip
                             [disabled]="tutorialSkip?.busy()" (click)="tutorialSkip?.closeMenu()">{{ t('story.tutorial.skip.cancel') }}</button>
                     } @else {
-                        <button type="button" class="pmd-button" data-tutorial-skip
+                        <button type="button" libGameBtn variant="secondary" data-tutorial-skip
                             [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
                     }
                     <span class="tutorial-pad-hint">{{ t('story.tutorial.skip.padHint') }}</span>
@@ -582,12 +582,12 @@ export type StoryTextResult = Record<string, string>;
             /* A real control, not decoration: it is the one tab stop while no
                choice is showing, so pad A, a screen reader and Tab all reach
                the same "read on" affordance. Padding is deliberately NOT
-               declared — the pane's --pmd-ring-clearance floor applies, which
+               declared — the pane's --lib-game-ring-clearance floor applies, which
                is what keeps the focus ring off the glyph. */
             .advance-hint {
                 position: absolute;
                 /* 6px in from where the bare glyph used to sit: the pane's
-                   --pmd-ring-clearance floor gives this control 6px of
+                   --lib-game-ring-clearance floor gives this control 6px of
                    padding (that is what the focus ring is drawn in), so the
                    offsets come off to land the ▼ where it always was. */
                 right: 6px;

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { BrobotTransferService } from '../../../../core/services/transfer/brobot-transfer.service';
 import { TransferNoticeService } from '../../../../core/services/transfer/transfer-notice.service';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The travelling-Pokémon banner (doc 46 §5): one line, raised from outside
@@ -19,6 +20,7 @@ import { TransferNoticeService } from '../../../../core/services/transfer/transf
  * slow reader never finishes (WCAG 2.2.1).
  */
 @Component({
+    imports: [LibGameButtonDirective],
     selector: 'app-transfer-notice-banner',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,7 +28,7 @@ import { TransferNoticeService } from '../../../../core/services/transfer/transf
         @if (notices.notice(); as notice) {
         <div class="banner" role="status">
             <span class="text">{{ t(notice.key, notice.params) }}</span>
-            <button type="button" class="pmd-button action" (click)="notices.dismiss()">
+            <button type="button" libGameBtn variant="secondary" class="action" (click)="notices.dismiss()">
                 {{ t('transfer.banner.dismiss') }}
             </button>
         </div>

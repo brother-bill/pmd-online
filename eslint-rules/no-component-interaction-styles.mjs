@@ -32,7 +32,7 @@
  *   `outline-width: 0` in a rule set that offers no replacement
  *   (`box-shadow`, `border*`, `background*`), unless every selector's subject
  *   is something that is not a control: a `canvas`, a heading or landmark
- *   focused by a skip link, or an element marked `[data-pmd-focus-target]`.
+ *   focused by a skip link, or an element marked `[data-lib-focus-target]`.
  * - `importantOutline` — any `outline*` declaration with `!important`; the
  *   global ring is `!important` so components cannot remove it, and a
  *   component one would fight it.
@@ -47,7 +47,7 @@ import { ALLOWANCE_SCHEMA, STALE_MESSAGE, appPath, inLib, reportWithAllowance } 
 
 /** Subjects that are focus TARGETS, not controls: no cursor expected. */
 const NON_CONTROL_SUBJECT =
-    /^(?:canvas|h[1-6]|header|main|section|article|nav|aside|footer)(?![\w-])|\[data-pmd-focus-target\]/;
+    /^(?:canvas|h[1-6]|header|main|section|article|nav|aside|footer)(?![\w-])|\[data-lib-focus-target\]/;
 
 const REPLACEMENT_PROPS = /^(?:box-shadow|border(?:-[a-z-]+)?|background(?:-color)?)$/;
 
@@ -236,17 +236,17 @@ export function checkFocusCss(source) {
 
 const MESSAGES = {
     focusVisible:
-        '`{{selector}}` uses :focus-visible. The cursor is the global :focus ring in src/styles.scss; ' +
+        '`{{selector}}` uses :focus-visible. The cursor is ngx-ui\'s game :focus ring (included in src/styles.scss); ' +
         ':focus-visible is a modality heuristic that a gamepad press does not satisfy, so a ring gated on it ' +
         'is invisible to pad players. Delete this rule (or move non-outline styling to :focus).',
     inlineRing:
-        '`{{selector}}` draws its own focus outline. The ONE cursor lives in src/styles.scss (inset gold ring, ' +
+        '`{{selector}}` draws its own focus outline. The ONE cursor is ngx-ui\'s game focus ring (inset gold ring, ' +
         '!important); a component copy is either dead or a second, clippable ring. Delete the outline here.',
     outlineRemoved:
         '`{{selector}}` removes the outline with no replacement (box-shadow/border/background) in the same rule. ' +
-        'If this element is a focus target and not a control, mark it [data-pmd-focus-target].',
+        'If this element is a focus target and not a control, mark it [data-lib-focus-target].',
     importantOutline:
-        'An `!important` outline in a component fights the global focus ring in src/styles.scss.',
+        'An `!important` outline in a component fights ngx-ui\'s game focus ring.',
 };
 
 /** Raw text of a `styles:` value with `${…}` holes blanked in place. */
@@ -307,8 +307,9 @@ export default {
             ...MESSAGES,
             interactionState:
                 '`{{selector}}` styles a focus, hover or selected state in a component outside the shared lib. ' +
-                'Those states belong to the lib controls (appPmdButton + aria-pressed, cursor-list rows, the row ' +
-                'menu) and src/styles.scss, so one fix reaches every screen. Use the lib control and delete this rule.',
+                'Those states belong to @singularity/ngx-ui (libGameBtn + aria-pressed, libGameRange, the game ' +
+                'focus ring; theme them with --lib-game-* tokens in src/styles.scss) and the local lib rows, so one ' +
+                'fix reaches every screen. Use the lib control and delete this rule.',
             staleAllowance: STALE_MESSAGE,
         },
     },

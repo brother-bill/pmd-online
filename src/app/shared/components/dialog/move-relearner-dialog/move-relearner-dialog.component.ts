@@ -1,11 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import {
-    LibGameMenuComponent,
-    type LibGameMenuOption,
-    type LibGameMenuSelectEvent,
-} from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -19,7 +15,6 @@ import {
     relearnableMoves,
 } from '../../../lib/dungeon/progression';
 import { describeMove } from '../../../lib/pokemon-data';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
 
 /** Which stock the counter is showing — the two prices are its two pages. */
 type Page = 'relearn' | 'egg';
@@ -70,7 +65,7 @@ type Step = 'member' | 'page' | 'move' | 'forget';
     selector: 'app-move-relearner-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.relearner.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.relearner.title') }}</h2>
@@ -88,7 +83,7 @@ type Step = 'member' | 'page' | 'move' | 'forget';
 
             <div pmdDialogFooter class="foot">
                 <span class="purse">{{ t('story.relearner.purse', { money: money() }) }}</span>
-                <button type="button" appPmdButton class="action" (click)="goBack()">
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
                     {{
                         step() === 'member'
                             ? t('story.relearner.leave')

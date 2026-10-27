@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
-import { PmdButtonDirective } from '../../button/pmd-button.directive';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** Which of the two saves the player chose to carry on with. */
 export type SaveConflictChoice = 'server' | 'local';
@@ -53,7 +53,7 @@ function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
     selector: 'app-save-conflict-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Two saves to choose between">
             <h2 class="title">Which save do you want?</h2>
@@ -81,7 +81,7 @@ function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
                     </dl>
                     <button
                         type="button"
-                        appPmdButton class="action"
+                        libGameBtn variant="secondary" class="action"
                         (click)="dialogRef.close('server')">
                         Use the cloud save
                     </button>
@@ -105,7 +105,7 @@ function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
                     </dl>
                     <button
                         type="button"
-                        appPmdButton class="action"
+                        libGameBtn variant="secondary" class="action"
                         (click)="dialogRef.close('local')">
                         Keep this device's save
                     </button>
