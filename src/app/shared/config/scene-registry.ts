@@ -86,6 +86,12 @@ export interface SceneRegistryEntry {
      * fails if a scene binds Escape and says true here.
      */
     escOpensMenu?: boolean;
+    /**
+     * The hub clock (`HubClockComponent`) shows here: a town map under the
+     * shared outdoor lighting, so the hour and phase it names are the ones
+     * on screen (owner 2026-10-27). The square and the Guild Grounds.
+     */
+    townClock?: boolean;
 }
 
 /**
@@ -125,6 +131,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     {
         key: Scenes.HubWorld,
         world: true,
+        townClock: true,
         presence: 'hub',
         locationKey: 'story.party.location.hub',
         // Enter opens the dungeon gate here (hub-world.scene.ts).
@@ -161,6 +168,7 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     {
         key: Scenes.DistrictNorth,
         world: true,
+        townClock: true,
         presence: 'north',
         locationKey: 'story.party.location.north',
         hubMenu: true,
@@ -282,6 +290,10 @@ export function sceneHasHubMenu(key: string | undefined): boolean {
  * scene (see `escOpensMenu`). An unknown key reads as "no": a scene nobody
  * declared keeps its Escape to itself.
  */
+export function sceneHasTownClock(key: string | undefined): boolean {
+    return SCENE_REGISTRY.find(entry => entry.key === key)?.townClock === true;
+}
+
 export function sceneEscOpensMenu(key: string | undefined): boolean {
     const entry = SCENE_REGISTRY.find(candidate => candidate.key === key);
     return entry?.hubMenu === true && entry.escOpensMenu === true;

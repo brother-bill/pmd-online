@@ -17,6 +17,10 @@
          all. Which scenes it opens on is `sceneHasHubMenu` (scene-registry),
          which the component asks; the dungeon is NOT one of them (the floor
          has its own ground menu on the same key). -->
+    <!-- The hub clock (owner 2026-10-27): server time and the town's phase
+         of the day, on the town maps under the shared lighting. A readout
+         that owns its visibility (sceneHasTownClock). -->
+    <app-hub-clock></app-hub-clock>
     <app-hub-menu></app-hub-menu>
     <app-tutorial-skip></app-tutorial-skip>
     <!-- The Stadium's note highway (doc 26 §10). Owns its visibility like

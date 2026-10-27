@@ -85,6 +85,11 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         npcId: '0352',
         npcName: 'Kecleon',
         cast: 'megashop',
+        // Behind the stall's counter, on its carpet (owner 2026-10-27): his
+        // shadow (drawn ~4px under the sprite's y) lands under the counter's
+        // top (y 512–522), and the counter (x 224–271, its top outline at
+        // y 512 to its bottom one at 531) is drawn over his feet.
+        behindCounter: { keeperDy: -8, front: { x: 224, y: 512, w: 48, h: 20 } },
     },
     // The move relearner and egg-move tutor (doc 30 §1.5), on PMDO's own
     // `tutor` marker — the one anchor on this painting that already MEANT
@@ -112,6 +117,10 @@ export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
         labelKey: 'story.relearner.station',
         npcId: '0466',
         npcName: 'Electivire',
+        // Behind the counter, in front of its backboard (owner 2026-10-27):
+        // his shadow (~6px under the sprite's y) under the counter's top
+        // (y 528–538), the counter (x 336–383, y 528–547) drawn over his feet.
+        behindCounter: { keeperDy: -9, front: { x: 336, y: 528, w: 48, h: 20 } },
     },
     // Intake, by the guild tree — the first thing a new arrival walks past.
     {

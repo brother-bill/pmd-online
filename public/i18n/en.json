@@ -1553,6 +1553,17 @@
                 "run": {
                     "2": "No new expeditions until they are safe — but the {{pit}} is always open."
                 }
+            },
+            "clock": {
+                "label": "Town time",
+                "phase": {
+                    "dawn": "Dawn",
+                    "morning": "Morning",
+                    "day": "Day",
+                    "evening": "Evening",
+                    "dusk": "Dusk",
+                    "night": "Night"
+                }
             }
         },
         "act1": {

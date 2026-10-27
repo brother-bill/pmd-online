@@ -10,7 +10,10 @@ import { DistrictScene, type DistrictPromptTarget } from './district.scene';
 import type { MapPoint } from './district-map';
 import type { AmbientNpcSet, DistrictPropSet } from './district-props';
 import { mountAmbientNpcs, mountMapDecorations, objectSheetFor } from './district-props';
-import { DISTRICT_DEPTHS, WALKER_FEET_DY } from './district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS, WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
+import { GUILD_GROUNDS_LAMP_LAYOUTS, GUILD_LAMP_SHEETS } from './guild-grounds-lamps';
+import { LampLightLayer } from '../../../shared/lib/lighting/lamp-light-layer';
+import type { LampLightReport } from '../../../shared/lib/lighting/lamp-light-layer';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
 import { COLOSSEUM_BUILDING_TEXTURE, ColosseumBuilding, standsBehindColosseum, underColosseum } from './colosseum-building';
@@ -119,6 +122,7 @@ export class GuildGroundsScene extends DistrictScene {
     private cafe?: RestaurantFacade;
     /** Marowak's Colosseum, from outside (doc 64 §7): only while the arena is open. */
     private arena?: ColosseumBuilding;
+    private lamps?: LampLightLayer;
     /** Resolved on create: has the town remembered the café (doc 45 D3)? */
     private cafeOpen = false;
 
@@ -152,6 +156,12 @@ export class GuildGroundsScene extends DistrictScene {
         if (this.colosseumGate.open() && !this.textures.exists(COLOSSEUM_BUILDING_TEXTURE.key)) {
             this.load.image(COLOSSEUM_BUILDING_TEXTURE.key, this.assetService.getAssetUrl(COLOSSEUM_BUILDING_TEXTURE.path));
         }
+        // The street lamps' posts (`guild-grounds-lamps.ts`): the square's
+        // two v5 lamp sheets, loaded with the painting so the posts and
+        // their light are up before the fade-in.
+        for (const sheet of Object.values(GUILD_LAMP_SHEETS)) {
+            if (!this.textures.exists(sheet.key)) this.load.image(sheet.key, this.assetService.getAssetUrl(sheet.path));
+        }
     }
 
     protected override resetVisitState(): void {
@@ -164,6 +174,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.marquee = undefined;
         this.cafe = undefined;
         this.arena = undefined;
+        this.lamps = undefined;
         this.selectOpen = false;
         this.arrivalBeat = Promise.resolve(null);
     }
@@ -222,6 +233,9 @@ export class GuildGroundsScene extends DistrictScene {
         );
 
         this.installStationInput();
+        // Before anything is awaited: the lamps are lit (or dark) at the
+        // hour it is on the first frame the fade-in shows.
+        this.createStreetLamps();
         if (this.worldArt.below) {
             const openings = new GuildOpeningLight(this, this.worldArt.below, GUILD_GROUNDS_OPENINGS, DISTRICT_DEPTHS.prop + 1);
             const tick = (): void => openings.update(this.facadeFrame().emissiveStrength);
@@ -246,6 +260,40 @@ export class GuildGroundsScene extends DistrictScene {
         void this.createSetDressing();
 
         this.raiseArrivalMoment();
+    }
+
+    /**
+     * The street lamps (`guild-grounds-lamps.ts`): each post on its foot's
+     * sort row, graded by the town's light like the rest of the painted
+     * props, solid round its foot, and lit by the square's lamp layer on the
+     * town's dusk. A post whose sheet failed is left out with its light and
+     * its collider, never an invisible post.
+     */
+    private createStreetLamps(): void {
+        const placed = GUILD_GROUNDS_LAMP_LAYOUTS.filter(lamp => this.textures.exists(lamp.sheet.key));
+        if (placed.length === 0) return;
+        for (const lamp of placed) {
+            const post = this.add.image(lamp.image.x, lamp.image.y, lamp.sheet.key)
+                .setOrigin(0, 0)
+                .setDepth(districtPropDepth(lamp.spot.y))
+                .setName(`lamp:${lamp.spot.id}`);
+            this.registerLightingArt({ sprite: post, kind: 'surface' });
+            this.addSolidRect(lamp.solid);
+        }
+        this.lamps = new LampLightLayer(this, {
+            lamps: placed.map(lamp => lamp.light),
+            // The pool on the ground under everyone; the lantern's glow over the walkers and the canopy.
+            depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: DISTRICT_DEPTHS.above - 0.25 },
+            duskMix: () => this.outdoorLightingFrame().duskMix,
+            reducedMotion: this.effectiveReducedMotion,
+            // Smooth, as the square's are: no rings round a lamp (owner 2026-10-24).
+            smooth: true,
+        });
+    }
+
+    /** The lamps' state, for `__pmdTestApi.guildLamps()`. */
+    streetLampReport(): LampLightReport | null {
+        return this.lamps?.report() ?? null;
     }
 
     /**
