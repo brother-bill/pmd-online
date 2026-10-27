@@ -668,6 +668,17 @@
                 "run": {
                     "2": "No hay expediciones nuevas hasta que estén a salvo, pero {{pit}} siempre está abierto."
                 }
+            },
+            "clock": {
+                "label": "Hora del pueblo",
+                "phase": {
+                    "dawn": "Alba",
+                    "morning": "Mañana",
+                    "day": "Día",
+                    "evening": "Tarde",
+                    "dusk": "Anochecer",
+                    "night": "Noche"
+                }
             }
         },
         "act1": {

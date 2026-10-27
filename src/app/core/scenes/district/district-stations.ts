@@ -122,6 +122,23 @@ export interface DistrictStationDef<Key extends string = string> {
      * `src/testing/station-reach.ts` honest.
      */
     swappable?: boolean;
+    /**
+     * A keeper served across a PAINTED counter (the Guild Grounds' stalls,
+     * owner 2026-10-27: "they need to stand higher up, behind their
+     * counters"). The station point stays where it is, on the counter, so
+     * the walk-up prompt answers from the customer side exactly as before;
+     * the keeper stands `keeperDy` px above it (negative: up the map,
+     * behind the counter), and `front` is the counter itself, cut from the
+     * painting and drawn over the keeper's lower body. It sorts at the
+     * counter's own bottom edge (`front.y + front.h`), so the keeper,
+     * whose feet are above that edge, draws behind it and a player on the
+     * customer side, whose feet are below it, draws in front.
+     */
+    behindCounter?: {
+        readonly keeperDy: number;
+        /** The counter in painting px: the rows that hide the keeper's feet and lower body. */
+        readonly front: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+    };
     /** Draw a table prop here (the Play Yard's three games, doc 26 §2). */
     table?: boolean;
     /** Somebody permanently sat at this table (see `StationSitter`). */

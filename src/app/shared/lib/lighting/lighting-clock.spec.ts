@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inProcessTimezone } from '../../../../testing/civil-time';
 import { BALANCE } from '../../config/balance.config';
-import { emissionForDusk, lightingAtMinute, lightingAtTime } from './lighting-clock';
+import { LIGHTING_PHASES, emissionForDusk, lightingAtMinute, lightingAtTime, lightingPhaseAtMinute, lightingPhaseAtTime } from './lighting-clock';
 
 describe('outdoor civil clock', () => {
     it('reads the injected instant in New York time, including seconds, rather than a gameplay counter', () => {
@@ -61,5 +61,39 @@ describe('outdoor civil clock', () => {
         for (const minute of [300, 420, 960, 1140, 1260]) {
             expect(lightingAtMinute(minute, { alwaysDaytime: true }, 125)).toEqual(lightingAtMinute(600));
         }
+    });
+
+    describe('the phase the hub clock names', () => {
+        it('is the keyframe stretch the lighting is easing through, one phase per keyframe', () => {
+            expect(LIGHTING_PHASES).toEqual(['dawn', 'morning', 'day', 'evening', 'dusk', 'night']);
+            expect(lightingPhaseAtMinute(4 * 60)).toBe('night');
+            expect(lightingPhaseAtMinute(5 * 60)).toBe('dawn');
+            expect(lightingPhaseAtMinute(6 * 60 + 59)).toBe('dawn');
+            expect(lightingPhaseAtMinute(7 * 60)).toBe('morning');
+            expect(lightingPhaseAtMinute(12 * 60)).toBe('day');
+            expect(lightingPhaseAtMinute(17 * 60)).toBe('evening');
+            expect(lightingPhaseAtMinute(20 * 60)).toBe('dusk');
+            expect(lightingPhaseAtMinute(21 * 60)).toBe('night');
+            expect(lightingPhaseAtMinute(-1)).toBe('night');
+            expect(lightingPhaseAtMinute(1440 + 12 * 60)).toBe('day');
+        });
+        it('agrees with the frame at every minute: night and dusk are dark, day is untinted', () => {
+            for (let minute = 0; minute < 1440; minute += 7) {
+                const frame = lightingAtMinute(minute);
+                const phase = lightingPhaseAtMinute(minute);
+                if (phase === 'day') expect(frame.duskMix, `${minute}`).toBe(0);
+                if (phase === 'night') expect(frame.duskMix, `${minute}`).toBe(1);
+                if (phase === 'dusk') expect(frame.duskMix, `${minute}`).toBe(1);
+            }
+        });
+        it('is day when the profile is always daytime, as the frame is', () => {
+            expect(lightingPhaseAtMinute(22 * 60, { alwaysDaytime: true })).toBe('day');
+            expect(lightingAtMinute(22 * 60, { alwaysDaytime: true }).duskMix).toBe(0);
+        });
+        it('reads an instant at New York civil time, like the frame', () => {
+            // 01:30Z on 16 July is 21:30 EDT: night in New York whatever the device zone.
+            const instant = new Date('2026-07-16T01:30:00Z');
+            inProcessTimezone('Asia/Tokyo', instant, () => expect(lightingPhaseAtTime(instant)).toBe('night'));
+        });
     });
 });

@@ -116,7 +116,9 @@ import { worldToTile } from '../../../shared/config/dungeon.config';
 import {
     DISTRICT_DEPTHS,
     SHADOW_DEPTH_GAP,
+    addPaintingFrame,
     addWorldText,
+    districtPropDepth,
     fadeCameraToBlack,
     followWithFixedZoom,
     installDistrictViewportFit,
@@ -144,6 +146,7 @@ import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
 import type { Subscription } from 'rxjs';
 import { RosterIdentityService } from '../../services/save/roster-identity.service';
 import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
+import { markDistrictStage } from './district-timing';
 
 /** One walk-up target for the `[E]` prompt. */
 export interface DistrictPromptTarget extends MapPoint {
@@ -601,6 +604,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.districtLighting = undefined;
         let lighting: DistrictLighting | undefined;
         let revealed = false;
+        markDistrictStage(this.scene.key, 'create');
         try {
             if (!(await this.recoverTutorialSkipAtEntry(currentVisit))) return;
             // Scene instances are reused across transitions (remove: false) —
@@ -793,12 +797,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
             await this.onDistrictReady();
             if (!alive()) return;
+            markDistrictStage(this.scene.key, 'ready');
 
             await this.outdoorLightingReady();
             if (!alive()) return;
             this.cameras.main.setAlpha(1);
             this.cameras.main.fadeIn(400, 0, 0, 0);
             revealed = true;
+            markDistrictStage(this.scene.key, 'reveal');
         } catch (error) {
             if (!(error instanceof SceneLoadCancelled)) throw error;
         } finally {
@@ -1025,7 +1031,43 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.exitRects = mounted.exits;
         this.spawnPoint = mounted.spawn;
         this.anchorStations(mounted.data);
+        this.cutCounterFronts();
         this.onMapRead(mounted.data);
+    }
+
+    /** The painting frame a station's counter front is drawn from (`DistrictStationDef.behindCounter`). */
+    private counterFrontFrame(station: DistrictStationDef): string {
+        return `district:${districtCacheKey(this.descriptor)}:counter-front:${station.key}`;
+    }
+
+    /**
+     * Cut each painted counter a keeper stands behind out of the painting,
+     * BEFORE the lighting bakes the painting's dusk twin (the twin copies the
+     * painting's frames when it is baked, as the square's bridge cuts are).
+     */
+    private cutCounterFronts(): void {
+        const painting = this.worldArt?.below?.texture;
+        if (!painting) return;
+        for (const station of this.districtStations()) {
+            if (station.behindCounter) addPaintingFrame(painting, this.counterFrontFrame(station), station.behindCounter.front);
+        }
+    }
+
+    /**
+     * The counter, drawn again over its keeper: the painting's own pixels,
+     * at the counter's own bottom edge in the y-sort, lit as the painting is.
+     */
+    private mountCounterFront(station: DistrictStationDef): void {
+        const counter = station.behindCounter;
+        if (!counter) return;
+        const painting = this.worldArt?.below;
+        if (!painting || !painting.texture.has(this.counterFrontFrame(station))) return;
+        const { x, y, h } = counter.front;
+        const front = this.add.image(x, y, painting.texture.key, this.counterFrontFrame(station))
+            .setOrigin(0, 0)
+            .setDepth(districtPropDepth(y + h))
+            .setName(`counter-front:${station.key}`);
+        this.registerLightingArt({ sprite: front, kind: 'surface' });
     }
 
     /** Anchors this map's own features (the plot's door/sign/pond points). */
@@ -1350,6 +1392,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const forgotten = this.stationForgotten(station);
 
         this.decorateStation(station, point);
+        this.mountCounterFront(station);
 
         // A shut gate that renders `hidden` draws no cast at all — the
         // keeper the square's closed dojo never had, and a sitter with it.
@@ -1385,7 +1428,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             );
             if (!manager || !currentVisit() || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(point.x, point.y);
+            // Behind a painted counter: up the map, the counter cut over them (`mountCounterFront`).
+            const sprites = driver.initSprites(point.x, point.y + (station.behindCounter?.keeperDy ?? 0));
             driver.ensureAnimations();
             driver.setIdle('down');
             // A keeper stands on the map like anything else with feet (W8):
