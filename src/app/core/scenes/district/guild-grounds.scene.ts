@@ -54,7 +54,6 @@ import type { RpsDialogData } from '../../../shared/components/dialog/rps-dialog
 import type { RpsMatchResult } from '../../../shared/lib/minigames/rock-paper-scissors';
 import { DojoDialogComponent } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
 import {
-    isColosseumChoice,
     type DojoBoutChoice,
     type DojoChoice,
 } from '../../../shared/components/dialog/dojo-dialog/dojo-dialog.component';
@@ -782,10 +781,6 @@ export class GuildGroundsScene extends DistrictScene {
             const choice = await firstValueFrom(ref.closed);
             this.selectOpen = false;
             if (!choice) return;
-            if (isColosseumChoice(choice)) {
-                await this.openColosseum();
-                return;
-            }
             if ((await this.launchDojoBout(choice)) !== 'declined') return;
         }
     }

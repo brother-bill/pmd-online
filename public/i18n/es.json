@@ -1767,8 +1767,7 @@
             "tab": {
                 "mazes": "Laberintos",
                 "spar": "Amistosos",
-                "belts": "Cinturones y premios",
-                "colosseum": "Coliseo"
+                "belts": "Cinturones y premios"
             },
             "lobby": {
                 "title": "Zona de combates amistosos",
@@ -1960,14 +1959,6 @@
                 "marowak-last": {
                     "name": "Marowak, la última lección"
                 }
-            },
-            "colosseum": {
-                "lede": "Marowak dirige un coliseo de apuestas tras el Dojo: mira pelear a las multitudes y apuesta por un bando.",
-                "card": "Nueve combates, de un 2 contra 1 a una Final de 30 contra 30",
-                "money": "Poké de verdad: entra con lo que lleves, hasta 10.000",
-                "kit": "Arma tu equipo sobre la marcha",
-                "kit-detail": "El botín de cada combate y el puesto de Kecleon refuerzan al bando por el que apuestas",
-                "walk": "Ir al coliseo"
             }
         },
         "register": {
@@ -6715,7 +6706,8 @@
                 "homeCameraRecentre": "Cámara 3D: centrar",
                 "homeControls": "Abrir estos controles desde el editor",
                 "colosseumKit": "Coliseo: panel del equipo",
-                "colosseumLog": "Coliseo: registro de combate"
+                "colosseumLog": "Coliseo: registro de combate",
+                "colosseumControl": "Coliseo: tomar o devolver el control"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -7403,7 +7395,8 @@
                 "blue": "Azul"
             },
             "scout": {
-                "group": "{{species}} ×{{count}} · Nv {{level}}"
+                "group": "{{species}} ×{{count}} · Nv {{level}}",
+                "types": "Tipo: {{types}}"
             },
             "bet": {
                 "stake": "Apuesta ({{min}}–{{max}} P)",
@@ -7525,8 +7518,8 @@
                 "ko": "{{by}} dejó fuera de combate a {{who}}.",
                 "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
                 "hopClaim": "Tomaste el control de {{who}}.",
-                "hopAuto": "Dejaste que la IA moviera a tu luchador este turno.",
-                "hopDecline": "Te quedaste en las gradas.",
+                "hopRelease": "Devolviste a {{who}} a la IA.",
+                "hopBell": "¡Suena la campana! Puedes controlar a un luchador de tu bando.",
                 "endWin": "{{side}} gana el combate.",
                 "endDraw": "El combate termina en empate.",
                 "endLimit": "Se alcanzó el límite de turnos: empate.",
@@ -7548,9 +7541,7 @@
             },
             "hop": {
                 "bell": "¡Entra en acción! Controla a un luchador de {{side}}.",
-                "claimLede": "Elige un luchador. En cada uno de sus turnos el combate se detiene y espera tu orden. Entradas restantes en esta racha: {{left}}.",
-                "decline": "No, gracias; sigo mirando",
-                "fighter": "{{name}} · {{hp}}/{{max}} PS",
+                "decline": "Volver; sigo mirando",
                 "title": "Tu turno: {{name}}",
                 "turn": "Turno {{n}} · {{hp}}/{{max}} PS",
                 "move": "{{move}}",
@@ -7567,19 +7558,38 @@
                     "step": "Rival más cercano fuera de alcance",
                     "blocked": "Ningún rival alcanzable"
                 },
-                "target": "{{name}} · {{hp}}/{{max}} PS · {{reach}}",
                 "targets": "Objetivo de {{move}}",
                 "pickMove": "Elige primero un movimiento.",
-                "use": "Usar {{move}} contra {{target}}",
                 "useSelf": "Usar {{move}}",
                 "wait": "Esperar este turno",
-                "auto": "Que decida la IA",
-                "keys": "{{move}} para elegir · {{confirm}} para confirmar · {{back}} para que decida la IA",
-                "keysClaim": "{{move}} para elegir · {{confirm}} para tomar el control · {{back}} para seguir mirando",
-                "tapClaim": "Toca un luchador para controlarlo, o sigue mirando.",
-                "tapOrder": "Toca un movimiento y luego un objetivo.",
+                "keys": "{{move}}: elegir · {{confirm}}: confirmar · mantén {{face}} + {{move}}: girar · {{back}} o {{control}}: devolver a la IA",
+                "tapOrder": "Toca un movimiento y luego un objetivo, o gira y úsalo hacia ese lado.",
                 "arrows": "Flechas",
-                "dpad": "Cruceta"
+                "dpad": "Cruceta",
+                "switchTitle": "Cambiar a otro luchador",
+                "pickLede": "Antes del turno {{n}}. El combate espera tu orden en cada uno de sus turnos. Entradas restantes en esta racha: {{left}}.",
+                "keep": "Volver; sigo con este luchador",
+                "release": "Devolver el control a la IA",
+                "switch": "Cambiar de luchador",
+                "noTargets": "No queda ningún rival en pie.",
+                "facing": "Mirando {{arrow}}",
+                "turnLeft": "Girar a la izquierda",
+                "turnRight": "Girar a la derecha",
+                "useAim": "{{move}} hacia {{arrow}}",
+                "aimNone": "No alcanza a nadie por ahí",
+                "aimHits": "Alcanza a {{n}}",
+                "keysPick": "{{move}}: elegir · {{confirm}}: tomar el control · {{back}}: volver",
+                "tapPick": "Toca un luchador para controlarlo."
+            },
+            "control": {
+                "take": "Tomar el control ({{key}})",
+                "release": "Devolver ({{key}})",
+                "open": "Entrada abierta",
+                "taking": "Tomas el control el próximo turno",
+                "releasing": "{{name}} vuelve a la IA el próximo turno",
+                "pilot": "Controlas a {{name}}",
+                "bell": "Entrada en el turno {{n}}",
+                "spent": "Sin entradas"
             },
             "panel": {
                 "scrollSides": "Luchadores de ambos bandos"

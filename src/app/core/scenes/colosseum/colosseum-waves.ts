@@ -1,11 +1,11 @@
-import type { ColosseumEvent } from '../../../shared/lib/colosseum/colosseum-types';
+import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
 
 /**
  * How the presenter plays a turn (doc 64 §3.7): one MOVEMENT BEAT in which
  * every step tweens together, then the strikes in WAVES. A wave is a run of
  * consecutive strikes whose attackers and targets are all distinct, at most
- * `maxPerWave` of them; they play at the same time. A faint waits for the
- * end of the wave it happened in. Status ticks and regen (the world phase)
+ * `maxPerWave` of them; they play at the same time. A faint belongs to the
+ * strike that caused it and plays when that blow lands. Status ticks and regen (the world phase)
  * are one last beat of their own.
  *
  * Pure: the grouping is the presenter's whole pacing, so it is unit-tested
@@ -20,9 +20,15 @@ export type EndEvent = Extract<ColosseumEvent, { k: 'end' }>;
 
 export interface PresenterWave {
     strikes: StrikeEvent[];
-    /** Steps that came after the first strike (rare: they ride the wave). */
+    /** Steps that came after the first strike (rare: they play before the wave's swings). */
     steps: StepEvent[];
     faints: FaintEvent[];
+    /**
+     * The faints each strike caused, aligned with `strikes` (the sim sweeps
+     * the board after every strike, so a faint follows its killing blow):
+     * a body falls when that blow lands, as in a dungeon turn.
+     */
+    strikeFaints: FaintEvent[][];
 }
 
 export interface PresenterTurn {
@@ -33,10 +39,14 @@ export interface PresenterTurn {
     /** The world phase: status damage and regen, then its faints. */
     ticks: TickEvent[];
     tickFaints: FaintEvent[];
+    /** The statuses standing at the turn's end (the sim's `detail` log), by fighter. */
+    statuses?: Readonly<Record<string, readonly string[]>>;
+    /** Every standing fighter's HP at the turn's end: the bars end each turn on the sim's truth. */
+    hp?: Readonly<Record<string, number>>;
     end?: EndEvent;
 }
 
-const emptyWave = (): PresenterWave => ({ strikes: [], steps: [], faints: [] });
+const emptyWave = (): PresenterWave => ({ strikes: [], steps: [], faints: [], strikeFaints: [] });
 
 /** Group one turn's events (as `ColosseumSim.step()` returns them). */
 export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): PresenterTurn {
@@ -48,6 +58,8 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
         switch (event.k) {
             case 'turn':
                 turn.n = event.n;
+                if (event.st) turn.statuses = event.st;
+                if (event.hp) turn.hp = event.hp;
                 break;
             case 'step':
                 if (wave) wave.steps.push(event);
@@ -68,6 +80,7 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
                 }
                 ids.forEach(id => busy.add(id));
                 wave!.strikes.push(event);
+                wave!.strikeFaints.push([]);
                 break;
             }
             case 'tick':
@@ -76,7 +89,10 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
                 break;
             case 'faint':
                 if (inTicks || !wave) turn.tickFaints.push(event);
-                else wave.faints.push(event);
+                else {
+                    wave.faints.push(event);
+                    wave.strikeFaints[wave.strikeFaints.length - 1]?.push(event);
+                }
                 break;
             case 'end':
                 turn.end = event;

@@ -89,7 +89,8 @@ still open are in §11.
 5. **Hop-in: your side only.** You may only take a fighter on the side you
    backed (§3.6).
 6. **Venue: Marowak's Colosseum tab, and an arena gate on the Guild
-   Grounds.** As recommended (§7).
+   Grounds.** As recommended (§7). **2026-10-27:** the tab is gone; the
+   arena building and Hitmonchan's gate are the way in.
 7. **"20+ Pokémon": 20 distinct species ever owned.** As recommended (§5.1).
 8. **Referee: P2P.** A coordinator with seeded lockstep and commit–reveal
    seeds; the world relay still simulates nothing (§6).
@@ -772,6 +773,35 @@ so the presenter never waits on the sim and the sim never costs a frame.
 
 In solo the player chooses the speed. In MP the coordinator fixes it.
 
+**As built: one timeline with the dungeon (2026-10-27).** The owner saw
+the bars "one turn off" while fighters moved. The causes:
+
+- the scoreboard published only at a turn's start and end;
+- the presenter kept a running HP of its own that never saw recoil, drain
+  or Liquid Ooze;
+- a turn's steps were never played;
+- a strike's VFX fired at the swing, not the hit frame;
+- numbers divided the projectile's flight by the speed;
+- statuses were never drawn;
+- faints waited for the end of the wave.
+
+Now:
+
+- every strike runs on the dungeon's `AttackTimeline` (swing, hit frame,
+  idle);
+- VFX and sounds fire at the hit frame (`emitMoveVfx`, `emitStrikeSfx`);
+- each hit's outcome lands at `outcomeDelayMs`, after the hit frame plus
+  the projectile's flight, as in the dungeon. HP is set to the sim's own
+  value after the hit, written beside the sim's log by the run service
+  (`annotateTurn`, `colosseum-shown.ts`: `hit.hp`, the attacker's `self`
+  for recoil and drain, and the turn's status and HP snapshot `st` / `hp`,
+  read from the sim's entities after each `step()`; the sim itself is
+  untouched, so `simVersion` cannot move). Then come the damage number, the
+  `playHitBlink` flash, the status badge (`StatusBadgeRig`, the dungeon's)
+  and the faint;
+- the scoreboard redraws when a hit lands, at most every 80 ms;
+- in-canvas bars show only on a fighter below its max HP.
+
 ### §3.5 Not deterministic for players, deterministic for us
 
 Every roll is live: accuracy, crits (`critRate 0.12`), the 16-step damage
@@ -824,48 +854,111 @@ plays at 1× while it is choosing, and everything else stays at bout speed.
    §9.2 measures that ("human-random" and "human-greedy" controller bots)
    and sizes `e_close` to cover it.
 
-**As built, solo (2026-10-26, `colosseum-hop-in.ts`).** This replaces the
-6 s prompt and the 8 s timer: solo has nobody to wait for, so the bout
-simply pauses.
+**As built, solo (2026-10-26, `colosseum-hop-in.ts`; control reworked
+2026-10-27).** This replaces the 6 s prompt and the 8 s timer: solo has
+nobody to wait for, so the bout simply pauses.
 
 - **The bell.** `hopInBell(seed, bout)` draws from `mixSeed(seed, 0x4b0b)`,
   a stream of its own. The battle's stream never sees it, so a bout nobody
   hops into plays exactly the draws the bank measured. It is offered while
-  the run has a hop-in left (`hopInPerRun`), and before the bell's turn.
-- **The claim.** A grid of the backed side's standing fighters, or "No
-  thanks". The answer is written into the open bet (`ColosseumBet.hop`:
-  `{ at, id, orders }`) in one save before the next turn plays. A decline
-  spends no hop-in.
-- **The orders.** On each of the claimed fighter's turns
-  (`ColosseumSim.actsNextTurn`), the bout stops and the HUD's order panel
-  offers the four moves, each with PP and whether the nearest foe is in
-  range. Picking a move lists every standing foe, nearest reachable first:
-  strike it, step toward it, or wait when boxed in
-  (`hopMoveChoices`, which reads the board through the sim's own context
-  and draws nothing). The same panel also offers **Wait this turn** and
-  **Let the AI decide**. The pick is previewed on the field as a reticle per
-  target. Every order is saved (`recordHopOrder`, turns only go forward)
-  BEFORE the turn it governs is simulated or shown. Keyboard (arrows,
-  Enter, Esc), pad (D-pad, A, B) and pointer all work, and the panel's
-  prompt names whichever is in use.
-- **The sim hook** is the only change on the sim side:
-  `ColosseumSim.order(id, action)` sets the fighter's action for the next
-  `step()` only, and an order the board no longer allows when the
-  fighter's turn comes (a tile a faster fighter took first, a move out of
-  PP) falls back to `EnemyAI.decide`, the same way every time.
+  the run has a hop-in left (`hopInPerRun`). When its turn comes it does
+  **not** stop the bout: it opens control (`openHopIn` saves
+  `{ at, id: null, orders: [], seen }` and spends nothing), logs "the
+  hop-in bell", and control stays open to the last turn. The top bar says
+  so before and after ("Hop-in opens at turn 5", "Hop-in open", "You
+  control Machop #2").
+- **Tap in and out, any time (owner, 2026-10-27).** The control key
+  (`INPUT_ACTIONS.COLOSSEUM_CONTROL`: **H**, the pad's **RB**, or the top
+  bar's **Take control** button for a pointer or a finger) asks to take a
+  fighter at the next turn boundary; pressed again before then it cancels.
+  Pressed before the bell, the request waits for it. At the boundary the
+  bout pauses on the **pick**: the backed side's standing fighters as
+  numbered cards, the same numbers drawn over them on the field. The
+  first fighter a bet takes spends its hop-in. Switching fighters and
+  taking control again later do not.
+- **Under control** (turn-based pause). On each of the pilot's turns
+  (`ColosseumSim.actsNextTurn`) the bout stops on the **order** panel.
+  It has three columns:
+  - **Moves:** the four moves, each with PP and whether the nearest foe is
+    in range.
+  - **Target:** every standing foe for the picked move, numbered as on the
+    field, nearest reachable first. Each says what choosing it does:
+    strike it, step toward it, or wait when boxed in (`hopMoveChoices`,
+    which reads the board through the sim's own context and draws
+    nothing).
+  - **Facing:** the dungeon's face-in-place control turns the pilot before
+    the move: hold **Z**, **C** or **R**, or the pad's **Y**
+    (`FACE_IN_PLACE_KEYS` / `FACE_IN_PLACE_BUTTON`), and press a direction
+    (two arrows make a diagonal). A tap faces the next foe, as the dungeon's
+    snap does. A pointer or a finger uses ⟲ / ⟳. The field outlines the
+    tile faced and marks who the move reaches that way (`hopAimHits`, the
+    resolver's own range rule). **"Karate Chop facing ↗"** gives that
+    order. While the order panel is up, the pad's Y is the face control,
+    and the kit stays on K and its button.
+
+  Below the columns are **Wait**, **Switch fighter** (back to the pick)
+  and **Hand back to the AI**. Hand back is also Esc, the pad's B, and the
+  control key. The control key pressed while the bout plays hands back at
+  the next turn. When the pilot faints, the next turn pauses on the pick:
+  take another fighter or hand back.
+- **On the field.**
+  - The fighter under control has the **gold** ring and chevron.
+  - The fighter or target under the HUD's cursor gets a **white** reticle,
+    larger and pulsing.
+  - The other candidates get dim reticles tinted by what choosing them
+    does: red for in range, grey for a step or a wait, blue for a fighter
+    to pick.
+  - Every mark carries the card's number, so two Machop are never
+    confused.
+  - Each prompt line names the input in use: the real keys, the pad's
+    buttons (through the controls dialog's own `keyName` /
+    `padButtonName`), or what to tap.
+- **What is saved** (`ColosseumBet.hop`, one save transaction BEFORE the
+  turn it governs is simulated or shown):
+  - **An order** names its fighter: `{ turn, id, type, move?, dir?, to? }`.
+    `{ turn, id, auto }` keeps a fighter that sits the turn out under
+    control. `{ turn, release }` hands back. Who is under control is
+    derived from the orders (`hopPilot`).
+  - **A turn the AI plays** after the bell, with nobody under control or
+    a pilot that does not act, is saved as the watermark `seen` before it
+    is shown (`markHopSeen`).
+  - An order is only accepted for a turn after both the last order and
+    `seen` (`hopFrontier`). So a reload mid-bout replays everything
+    already shown and cannot reach back to take control of a turn whose
+    outcome the player has seen.
+  - An older save (one fighter, no `seen`) reads as that fighter under
+    control throughout, as it was played.
+  - `isHop` reads all of this fail-closed: ids `^[rb]\d{1,2}$` on the
+    first fighter's side, forward turns, and a release carrying nothing
+    else.
+- **The sim hook** is unchanged and still the only change on the sim side:
+  `ColosseumSim.order(id, action)` sets a fighter's action for the next
+  `step()` only (`openBout` passes each order's own fighter). An order the
+  board no longer allows when the fighter's turn comes (a tile a faster
+  fighter took first, a move out of PP) falls back to `EnemyAI.decide`, the
+  same way every time.
 - **Determinism.** The bout seed is unchanged and still crypto-drawn at
-  lock. The bell is derived from it, and the claim and the orders are
-  player INPUTS saved beside it. So a replay, a reload and the settle all
-  run the sim from the same seed and the same orders (`planBout` caches by
-  the hop's JSON) and agree. A reload mid-bout replays every saved order
-  and asks only for the next unsaved one. Because a turn is never shown
-  before its order is saved, a reload cannot take back an order once its
-  outcome is known. The payout is the run service's own re-run, settled
-  once by the bet's seed. Specs: `colosseum-hop-in.spec.ts`.
+  lock. The bell is derived from it, and every order, release and seen
+  turn is a player INPUT saved beside it. So a replay, a reload and the
+  settle all run the sim from the same seed and the same orders
+  (`planBout` caches by the hop's JSON) and agree. The payout is the run
+  service's own re-run, settled once by the bet's seed. Specs:
+  `colosseum-hop-in.spec.ts`.
 - **Tests** ring the bell on any bout with `__pmdTestApi.colosseumHopBell(turn)`.
   That is a dev/e2e hook (`ColosseumRunService.useTestHopBell`), and the
   run's hop-in count still applies.
 - **Not built yet:** the Hero plaque and Renown, and everything multiplayer.
+- **Control, as built (owner, 2026-10-27).** H (pad RB) taps in or out at
+  any point of a bout: on the pick it closes the panel, on an order it hands
+  the fighter back to the AI. The top bar's toggle stays enabled while a
+  fighter is under control, so a mouse can hand back too. The panel puts
+  its actions (Wait, Switch fighter, Hand back) top right beside the title,
+  ahead of the cards in look but last in tab order, so the move and target
+  cards get the full width and nothing clips at 1080p. Turning in place
+  (hold Z + arrows, C/R, pad Y) turns the pilot's sprite on the field as it
+  turns the aim, before the move is confirmed. The pilot keeps a gold ring
+  on the field, the aimed target a reticle, and the hovered card's fighter
+  is marked too.
 
 ---
 
@@ -1304,10 +1397,15 @@ reach the keeper (doc 32 §7).
 
 **Recommendation (decision 6):**
 
-- **Marowak hosts it.** The dojo dialog gains a **Colosseum** tab (rules,
-  your Renown, "Walk to the arena") next to Mazes and Spar. The
-  Colosseum's master of ceremonies is Marowak, which fits his want in
-  doc 25 §1: names back on a wall, and the arena has a wall of champions.
+- **Marowak hosts it.** The Colosseum's master of ceremonies is Marowak,
+  which fits his want in doc 25 §1: names back on a wall, and the arena
+  has a wall of champions.
+  - **Changed (owner, 2026-10-27): no Colosseum tab.** The dojo dialog
+    was built with a Colosseum tab ("Walk to the arena") next to Mazes
+    and Spar. It is gone: the dojo dialog is Mazes, Spar and Belts again,
+    and the only way in is the arena building and Hitmonchan at its gate
+    (below). `colosseum-solo.spec.ts` asserts the dojo has no Colosseum
+    tab and walks in through the gate.
 - **An arena gate** is a new station `colosseum` on the Guild Grounds,
   east of the plaza and re-picked with `station-reach.ts` like the
   Stadium's move. It is a PixelLab stone arch (§8.3) with two braziers,
@@ -1430,6 +1528,52 @@ not its draw call (doc 26 §10.4: "fifteen Pokémon for ten sheets"). So:
 
 - **Reduced motion** holds the crowd on Idle, stops the waves, and keeps
   the audio.
+- **As built (2026-10-27, `colosseum-crowd.ts`).**
+  - **Drawing.** Each stand is one Phaser 4 `SpriteGPULayer`, drawn into
+    that stand's texture, never straight to the screen. Every body's frames
+    are packed once into a single canvas texture. A body's idle loop and bob
+    are member animations on the layer's own clock, which runs every frame.
+    The textures are redrawn round-robin, one stand a frame and at most every
+    100 ms (`CROWD_BAKE_MS`). So the screen pays for four quads, as main's
+    four static stand textures did, plus a quarter of the bowl at most.
+    Drawn every frame, the layers cost a software-GPU Finale more than the
+    whole frame budget.
+  - **Calm tier.** When the frame budget drops the presenter to its `low`
+    tier, resting bodies hold still on their first idle frame and a stand is
+    redrawn only while one of its bodies is reacting. Cheers, gasps and
+    emotes still play.
+  - **Variance.** Each seat draws a temper from its seat pick (`crowdTraits`):
+    - 70% bob;
+    - 18% breathe in place;
+    - 7% stand tall;
+    - 5% sit low.
+
+    Each seat also gets its own phase, period, amplitude and frame speed,
+    and now and then glances one facing either side.
+  - **Reactions** come from the presenter's moments as hits land
+    (`onMoment`):
+    - a super-effective hit draws a cheer that ripples out from the hit's
+      x at 0.45 px/ms (`rippleDelayMs`);
+    - a crit makes the fans near it gasp (a held frame, a dip) while the
+      other side's fans cheer;
+    - a KO makes the fallen side's fans gasp and the winners' fans hop;
+    - a comeback fires once a bout, when the side that trailed by
+      max(2, ⌈total/8⌉) draws level;
+    - the Finale opens with a cheer.
+
+    Emote bubbles (the chat's own `createSpeechBubble` emotes) mark the
+    big ones: at most 3 at once and one burst per 1.8 s.
+    The emotes are named by registry id (`CROWD_EMOTES` in
+    `colosseum-crowd.ts`, `emoji.*`; a spec resolves each through
+    `getEmoteDef`), and only seats the player can see are picked, front row
+    first: the scene passes an `onScreen` test so no bubble lands under the
+    scoreboard or the side panel.
+  - **Drawing the stands.** Each stand bakes into its own render texture
+    through a view camera scrolled to the stand's corner
+    (`camera.setScroll`). A draw offset is not enough: the SpriteGPULayer's
+    shader reads only the drawing camera, so an offset left the east and
+    south stands blank (fixed 2026-10-27). A calm re-seat marks every stand
+    dirty, so each re-bakes once.
 - **With 60 fighters.** From 30 fighters the live front rows drop to 24
   bodies and reactions go band-level (§3.7), so the crowd costs the same
   few quads at 30v30 as at 2v1.
@@ -1439,6 +1583,19 @@ not its draw call (doc 26 §10.4: "fifteen Pokémon for ten sheets"). So:
   acceptance is the §3.7 table (≥ 20 fps median on SwiftShader with ≤ 16
   fighters, ≥ 15 at 30v30; 60 fps median and ≥ 45 p5 on a mid laptop). It
   also needs `spriteLoadStats()` ≤ 120 sheet requests for a bout.
+
+### §8.2a HUD type and side cards (owner, 2026-10-27)
+
+- **Text size.** Every Colosseum overlay steps its type up about 2 design
+  px (9→11 … 14→16), still `calc(Npx * var(--ui-font-scale))`, no new
+  multiplier; `--lib-game-btn-font-size` is 13 design px. The side panel
+  is 640 px wide to hold it.
+- **Types on the side cards.** Each Red/Blue card shows each species'
+  types as `app-type-chip` (`shared/components/type-chip`), in the main
+  series' colours with black or white lettering, whichever passes 4.5:1
+  (`type-colours.config.spec.ts`). The row reads as one image named
+  "Type: Grass / Poison". No per-team tally: a card already lists every
+  species, and a tally would crowd a 30-fighter card.
 
 ### §8.3 PixelLab asset list (plan only, nothing generated)
 

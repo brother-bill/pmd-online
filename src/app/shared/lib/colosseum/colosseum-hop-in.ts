@@ -9,8 +9,11 @@ import { getPMDMove } from '../pokemon-data';
 import type { ColosseumDay, ColosseumReceipt, ColosseumStepResult } from './colosseum-receipt';
 
 /**
- * Hop-in, solo (doc 64 §3.6): the player takes one fighter on the side they
- * backed, and the bout waits for their order on each of its turns.
+ * Hop-in, solo (doc 64 §3.6): once the bell rings the player may take
+ * control of any fighter on the side they backed, at any turn boundary, and
+ * the bout waits for their order on each of its turns. They may switch to
+ * another fighter or hand control back to the AI whenever they like, and
+ * take it again later.
  *
  * ## What it does to the seed
  *
@@ -22,15 +25,17 @@ import type { ColosseumDay, ColosseumReceipt, ColosseumStepResult } from './colo
  *   comes from `mixSeed(seed, HOP_SALT)`, a stream of its own. The battle's
  *   stream never sees it, so a bout nobody hops into plays exactly the
  *   draws the bank measured.
- * - **The claim** (which fighter, or "no thanks") and **every order** are
- *   written into the open bet (`ColosseumBet.hop`) in one save transaction
- *   BEFORE the turn they govern is simulated or shown. A replay, a reload
- *   and the settle all run `ColosseumSim` from the same seed with the same
- *   orders (`planBout`), so they agree, and the payout is still the run
- *   service's own re-run, settled once by the bet's seed.
- * - **A reload mid-bout** replays every saved order and asks only for the
- *   next unsaved one. A turn is never shown before its order is saved, so
- *   reloading cannot take an order back once its outcome is known.
+ * - **Every order** (which fighter, what it does; or "the AI from here")
+ *   is written into the open bet (`ColosseumBet.hop`) in one save
+ *   transaction BEFORE the turn it governs is simulated or shown. A replay,
+ *   a reload and the settle all run `ColosseumSim` from the same seed with
+ *   the same orders (`planBout`), so they agree, and the payout is still
+ *   the run service's own re-run, settled once by the bet's seed.
+ * - **Turns the AI played** after the bell are saved too, as a watermark
+ *   (`seen`), before each is shown. An order is only taken for a turn
+ *   after both the last order and the watermark, so a reload mid-bout
+ *   replays everything already shown and cannot reach back to take control
+ *   of a turn whose outcome the player has seen.
  * - An order the sim finds illegal when it runs (a tile taken by a fighter
  *   that moved first, a move out of PP) falls back to the AI for that turn,
  *   the same way every time, so it is still deterministic.
@@ -44,7 +49,14 @@ const HOP_SALT = 0x4b0b;
 /** One saved order: the turn it governs, and what the fighter does. */
 export interface HopOrder {
     turn: number;
-    /** The player let the AI act this turn. */
+    /**
+     * The fighter it is for. Absent on an order saved before the player
+     * could switch fighters: that was the hop's one fighter (`hop.id`).
+     */
+    id?: string;
+    /** The player handed control back to the AI from this turn on. */
+    release?: true;
+    /** The AI acts this turn, the player keeps control (`id` is taken). */
     auto?: true;
     type?: 'attack' | 'move' | 'wait';
     move?: string;
@@ -52,13 +64,46 @@ export interface HopOrder {
     to?: GridPosition;
 }
 
-/** The hop-in of one bet: the bell's turn, the claim, the orders so far. */
+/** The hop-in of one bet: the bell's turn, the first fighter, the orders so far. */
 export interface ColosseumHop {
-    /** The turn the bell rang before. */
+    /** The turn the bell rang before: control is open from it to the end. */
     at: number;
-    /** The fighter claimed, or null when the player declined. */
+    /**
+     * The first fighter the player took (that spent the run's hop-in), or
+     * null while they have not taken one (or, on an older save, declined).
+     */
     id: string | null;
     orders: HopOrder[];
+    /**
+     * The last turn after the bell that played with no order (the AI's),
+     * saved before it was shown. Absent on a save from before control could
+     * be taken at any turn: that hop's fighter was under control throughout.
+     */
+    seen?: number;
+}
+
+/**
+ * Who the player controls going into the next unsaved turn, from what is
+ * saved: the last order's fighter, or null after a release (or before the
+ * first order).
+ */
+export function hopPilot(hop: ColosseumHop | null | undefined): string | null {
+    if (!hop) return null;
+    let pilot = hop.seen === undefined ? hop.id : null;
+    for (const o of hop.orders) pilot = o.release ? null : (o.id ?? hop.id);
+    return pilot;
+}
+
+/** The fighter an order moves, or null (a release, or the AI's turn). */
+export function orderFighter(hop: ColosseumHop, order: HopOrder | undefined): string | null {
+    if (!order || order.release) return null;
+    return order.id ?? hop.id;
+}
+
+/** The last turn the player can no longer order (saved, or already played by the AI). */
+export function hopFrontier(hop: ColosseumHop): number {
+    const last = hop.orders[hop.orders.length - 1]?.turn ?? -1;
+    return Math.max(last, hop.seen ?? hop.at - 1);
 }
 
 /**
@@ -96,7 +141,7 @@ export function hopInOffer(r: ColosseumReceipt): number | null {
 
 /** The sim's action for a saved order; null leaves the turn to the AI. */
 export function orderAction(order: HopOrder | undefined): EntityAction | null {
-    if (!order || order.auto) return null;
+    if (!order || order.auto || order.release) return null;
     if (order.type === 'wait') return { type: 'wait' };
     if (order.type === 'move' && order.to && order.dir) {
         return { type: 'move', direction: order.dir, targetPosition: { ...order.to } };
@@ -197,6 +242,25 @@ export function hopMoveChoices(
     return out;
 }
 
+/**
+ * The fighters `move` would reach if the pilot faced `dir` (the order's
+ * aim, turned with the dungeon's face-in-place control). The resolver's own
+ * range rule, on the sim's context; draws nothing.
+ */
+export function hopAimHits(entity: DungeonEntity, move: string, dir: Direction8, context: TurnEngineContext): string[] {
+    const facing = entity.direction;
+    entity.direction = dir;
+    try {
+        return RangeResolver.findTargetsInRange(entity, move, context)
+            .filter(t => t.id !== entity.id && t.stats.hp > 0)
+            .map(t => t.id);
+    } catch {
+        return [];
+    } finally {
+        entity.direction = facing;
+    }
+}
+
 function reachRank(reach: HopReach): number {
     return reach === 'hit' ? 0 : reach === 'step' ? 1 : 2;
 }
@@ -226,14 +290,12 @@ function stepToward(entity: DungeonEntity, goal: GridPosition, context: TurnEngi
 const refuse = (reason: 'phase' | 'mismatch' | 'stale'): ColosseumStepResult => ({ ok: false, reason });
 
 /**
- * Answer the bell: claim fighter `id` (on the backed side; the caller
- * checked it stands) or decline with null. Keyed by the bet's seed like the
- * settle, and answered once.
+ * The bell rang: open control for this bet (nothing is spent until the
+ * player takes a fighter). Keyed by the bet's seed like the settle, once.
  */
-export function decideHopIn(
+export function openHopIn(
     r: ColosseumReceipt,
     sealedSeed: number,
-    id: string | null,
     day: ColosseumDay,
     /** A test's bell (`ColosseumRunService.useTestHopBell`); the run's hop-ins still count. */
     testBell?: number,
@@ -244,19 +306,29 @@ export function decideHopIn(
     if (bet.hop) return refuse('stale');
     const at = testBell !== undefined && hopInsLeft(r) > 0 ? testBell : hopInOffer(r);
     if (at === null) return refuse('phase');
-    if (id !== null && !id.startsWith(bet.side === 'red' ? 'r' : 'b')) return refuse('phase');
-    const hop: ColosseumHop = { at, id, orders: [] };
-    return {
-        ok: true,
-        step: {
-            receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop }, hopIns: (r.hopIns ?? 0) + (id ? 1 : 0) },
-            moneyDelta: 0,
-            day,
-        },
-    };
+    const hop: ColosseumHop = { at, id: null, orders: [], seen: at - 1 };
+    return { ok: true, step: { receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop } }, moneyDelta: 0, day } };
 }
 
-/** Save the order for one turn of the claimed fighter (turns only go forward). */
+/**
+ * The AI is about to play `turn` (nobody under control, or the fighter
+ * sits it out): saved before it is shown, so a reload cannot reach back.
+ */
+export function markHopSeen(r: ColosseumReceipt, sealedSeed: number, turn: number, day: ColosseumDay): ColosseumStepResult {
+    const bet = r.bet;
+    if (!bet || r.run.over) return refuse('phase');
+    if (bet.seed !== sealedSeed) return refuse('mismatch');
+    const hop = bet.hop;
+    if (!hop || !isNat(turn) || turn < hop.at || turn > MAX_ORDERS + 1) return refuse('phase');
+    if (turn <= hopFrontier(hop)) return refuse('stale');
+    return { ok: true, step: { receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop: { ...hop, seen: turn } } }, moneyDelta: 0, day } };
+}
+
+/**
+ * Save the order for one turn (turns only go forward, past anything the AI
+ * already played). An order for a fighter takes control of it (the first
+ * one this bet spends the run's hop-in); a release hands it back.
+ */
 export function recordHopOrder(
     r: ColosseumReceipt,
     sealedSeed: number,
@@ -267,14 +339,27 @@ export function recordHopOrder(
     if (!bet || r.run.over) return refuse('phase');
     if (bet.seed !== sealedSeed) return refuse('mismatch');
     const hop = bet.hop;
-    if (!hop?.id || order.turn < hop.at) return refuse('phase');
-    const last = hop.orders[hop.orders.length - 1];
-    if (last && order.turn <= last.turn) return refuse('stale');
+    if (!hop || order.turn < hop.at) return refuse('phase');
+    if (order.turn <= hopFrontier(hop)) return refuse('stale');
     if (!isOrder(order) || hop.orders.length >= MAX_ORDERS) return refuse('phase');
+    const pilot = hopPilot(hop);
+    if (order.release) {
+        if (!pilot) return refuse('phase');
+        return { ok: true, step: { receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop: { ...hop, orders: [...hop.orders, order] } } }, moneyDelta: 0, day } };
+    }
+    const id = order.id ?? pilot;
+    if (!id || !id.startsWith(bet.side === 'red' ? 'r' : 'b')) return refuse('phase');
+    const first = hop.id === null;
+    if (first && hopInsLeft(r) <= 0) return refuse('phase');
     return {
         ok: true,
         step: {
-            receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop: { ...hop, orders: [...hop.orders, order] } } },
+            receipt: {
+                ...r,
+                rev: r.rev + 1,
+                bet: { ...bet, hop: { ...hop, id: hop.id ?? id, orders: [...hop.orders, { ...order, id }] } },
+                ...(first ? { hopIns: (r.hopIns ?? 0) + 1 } : {}),
+            },
             moneyDelta: 0,
             day,
         },
@@ -291,8 +376,15 @@ const isNat = (v: unknown): v is number => Number.isSafeInteger(v) && (v as numb
 const isTile = (v: unknown): v is GridPosition =>
     isObj(v) && Number.isSafeInteger(v['x']) && Number.isSafeInteger(v['y']) && Math.abs(v['x'] as number) < 1000 && Math.abs(v['y'] as number) < 1000;
 
+const FIGHTER_ID = /^[rb]\d{1,2}$/;
+const isFighterId = (v: unknown): v is string => typeof v === 'string' && FIGHTER_ID.test(v);
+
 function isOrder(v: unknown): v is HopOrder {
     if (!isObj(v) || !isNat(v['turn']) || (v['turn'] as number) > MAX_ORDERS + 1) return false;
+    if (v['release'] !== undefined) {
+        return v['release'] === true && v['type'] === undefined && v['auto'] === undefined && v['id'] === undefined;
+    }
+    if (v['id'] !== undefined && !isFighterId(v['id'])) return false;
     if (v['auto'] !== undefined) return v['auto'] === true && v['type'] === undefined;
     const dir = v['dir'];
     const dirOk = dir === undefined || DIR_ORDER.includes(dir as Direction8);
@@ -312,10 +404,14 @@ function isOrder(v: unknown): v is HopOrder {
 export function isHop(v: unknown): v is ColosseumHop {
     if (!isObj(v) || !isNat(v['at'])) return false;
     const id = v['id'];
-    if (id !== null && !(typeof id === 'string' && /^[rb]\d{1,2}$/.test(id))) return false;
+    if (id !== null && !isFighterId(id)) return false;
+    const seen = v['seen'];
+    if (seen !== undefined && !(Number.isSafeInteger(seen) && (seen as number) >= (v['at'] as number) - 1 && (seen as number) <= MAX_ORDERS + 1)) return false;
     const orders = v['orders'];
     if (!Array.isArray(orders) || orders.length > MAX_ORDERS || !orders.every(isOrder)) return false;
     if (id === null && orders.length > 0) return false;
+    // Every fighter ordered is on the first one's side (the side backed).
+    if (id !== null && orders.some(o => o.id !== undefined && o.id[0] !== id[0])) return false;
     for (let i = 1; i < orders.length; i++) if (orders[i].turn <= orders[i - 1].turn) return false;
     return true;
 }

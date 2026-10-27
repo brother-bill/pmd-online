@@ -14,16 +14,27 @@ import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 
 type Device = 'keyboard' | 'gamepad' | 'touch';
 
-const PILOT = { id: 'r0', species: 'Blastoise', label: 'Blastoise', hp: 60, maxHp: 67 };
-const CLAIM: ColosseumHopPrompt = { phase: 'claim', turn: 2, left: 2, fighters: [PILOT] };
+const PILOT = { id: 'r0', species: 'Machop', label: 'Machop #1', hp: 60, maxHp: 67 };
+const TWIN = { id: 'r1', species: 'Machop', label: 'Machop #2', hp: 41, maxHp: 67 };
+const PICK: ColosseumHopPrompt = { phase: 'pick', turn: 2, left: 2, fighters: [{ ...PILOT, n: 1 }, { ...TWIN, n: 2 }], current: null };
 const ORDER: ColosseumHopPrompt = {
     phase: 'order',
     turn: 2,
     pilot: PILOT,
-    moves: [{ move: 'Withdraw', usable: true, pp: 1, self: true, targets: [] }],
+    facing: 'right',
+    canSwitch: true,
+    moves: [
+        {
+            move: 'Karate Chop',
+            usable: true,
+            pp: 1,
+            self: false,
+            targets: [{ id: 'b0', n: 1, species: 'Onix', label: 'Onix', hp: 30, maxHp: 40, reach: 'hit', distance: 1, face: 'right' }],
+        },
+    ],
 };
 
-function render(device: Device, prompt: ColosseumHopPrompt): string {
+function mount(device: Device, prompt: ColosseumHopPrompt): HTMLElement {
     const current = signal<Device>(device);
     TestBed.configureTestingModule({
         imports: [ColosseumHopPanelComponent],
@@ -35,37 +46,75 @@ function render(device: Device, prompt: ColosseumHopPrompt): string {
     TestBed.inject(ColosseumHudStore).setHop(prompt);
     const fixture = TestBed.createComponent(ColosseumHopPanelComponent);
     fixture.detectChanges();
-    const keys = (fixture.nativeElement as HTMLElement).querySelector('[data-testid=colosseum-hop-keys]');
-    return keys?.textContent?.trim() ?? '';
+    return fixture.nativeElement as HTMLElement;
 }
+
+const keysOf = (el: HTMLElement) => el.querySelector('[data-testid=colosseum-hop-keys]')?.textContent?.trim() ?? '';
 
 describe('ColosseumHopPanelComponent — the prompt names the input in use', () => {
     afterEach(() => TestBed.inject(ColosseumHudStore).setHop(null));
 
-    it('a pad: the D-pad and the A and B buttons, on both steps', () => {
-        for (const prompt of [CLAIM, ORDER]) {
-            const line = render('gamepad', prompt);
-            expect(line).toContain('D-pad');
-            expect(line).toMatch(/A button/);
-            expect(line).toMatch(/B button/);
-            expect(line).not.toMatch(/Enter|Esc|Arrow/);
-            TestBed.resetTestingModule();
-        }
+    it('a pad: the D-pad, A, B, the face button (Y) and the control button', () => {
+        const pick = keysOf(mount('gamepad', PICK));
+        expect(pick).toContain('D-pad');
+        expect(pick).toMatch(/A button/);
+        expect(pick).toMatch(/B button/);
+        expect(pick).not.toMatch(/Enter|Esc|Arrow/);
+        TestBed.resetTestingModule();
+        const order = keysOf(mount('gamepad', ORDER));
+        expect(order).toMatch(/Y button/);
+        expect(order).toMatch(/RB|Right bumper|R1/i);
+        expect(order).toMatch(/hand back to the AI/);
     });
 
-    it('a keyboard: the arrow keys, Enter and Escape, and what back does on each step', () => {
-        const claim = render('keyboard', CLAIM);
-        expect(claim).toMatch(/Arrow keys/);
-        expect(claim).toMatch(/Enter/);
-        expect(claim).toMatch(/keep watching/);
-        expect(claim).not.toMatch(/button/);
+    it('a keyboard: the arrow keys, Enter, Escape, Z to turn and H to hand back', () => {
+        const pick = keysOf(mount('keyboard', PICK));
+        expect(pick).toMatch(/Arrow keys/);
+        expect(pick).toMatch(/Enter/);
+        expect(pick).not.toMatch(/button/);
         TestBed.resetTestingModule();
-        expect(render('keyboard', ORDER)).toMatch(/let the AI decide/);
+        const order = keysOf(mount('keyboard', ORDER));
+        expect(order).toMatch(/hold Z/);
+        expect(order).toMatch(/\bH\b/);
+        expect(order).toMatch(/Esc/);
     });
 
     it('touch: what to tap, no keys', () => {
-        expect(render('touch', ORDER)).toBe('Tap a move, then a target.');
+        expect(keysOf(mount('touch', ORDER))).toBe('Tap a move, then a target, or turn and use it facing that way.');
         TestBed.resetTestingModule();
-        expect(render('touch', CLAIM)).toMatch(/^Tap a fighter/);
+        expect(keysOf(mount('touch', PICK))).toMatch(/^Tap a fighter/);
+    });
+});
+
+describe('ColosseumHopPanelComponent — the panel', () => {
+    afterEach(() => TestBed.inject(ColosseumHudStore).setHop(null));
+
+    it('numbers each fighter as the field does, so two of a kind are told apart', () => {
+        const el = mount('keyboard', PICK);
+        const cards = [...el.querySelectorAll('[data-testid^=colosseum-hop-fighter-]')].map(c => [
+            c.querySelector('.num')?.textContent?.trim(),
+            c.querySelector('.name')?.textContent?.trim(),
+        ]);
+        expect(cards).toEqual([
+            ['1', 'Machop #1'],
+            ['2', 'Machop #2'],
+        ]);
+        // Not under control yet: back keeps watching, nothing to hand back.
+        expect(el.querySelector('[data-testid=colosseum-hop-release]')).toBeNull();
+    });
+
+    it('on a switch, marks the fighter under control and offers to hand back', () => {
+        const el = mount('keyboard', { ...PICK, current: 'r0' } as ColosseumHopPrompt);
+        expect(el.querySelector('[data-testid=colosseum-hop-fighter-0]')?.getAttribute('aria-current')).toBe('true');
+        expect(el.querySelector('[data-testid=colosseum-hop-release]')).not.toBeNull();
+    });
+
+    it('offers wait, switch and hand back on an order, the facing, and the aimed use of the move', () => {
+        const el = mount('keyboard', ORDER);
+        expect(el.querySelector('[data-testid=colosseum-hop-wait]')).not.toBeNull();
+        expect(el.querySelector('[data-testid=colosseum-hop-switch]')).not.toBeNull();
+        expect(el.querySelector('[data-testid=colosseum-hop-release]')).not.toBeNull();
+        expect(el.querySelector('[data-testid=colosseum-hop-facing]')?.textContent?.trim()).toBe('→');
+        expect(el.querySelector('[data-testid=colosseum-hop-aim]')?.textContent).toMatch(/Karate Chop facing →/);
     });
 });

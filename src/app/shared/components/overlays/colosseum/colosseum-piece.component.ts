@@ -40,7 +40,7 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
                 text-align: left;
             }
             .rarity {
-                font-size: var(--colosseum-type-sm);
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.1;
                 letter-spacing: 0.02em;
                 color: #d8d8d8;
@@ -57,17 +57,17 @@ import { affixLines, affixReach, colosseumT, kitLineParams, type KitLine } from 
                 gap: 3px;
             }
             .what {
-                font-size: var(--colosseum-type-md);
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.15;
                 color: #fff;
             }
             .when {
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 color: #c9d4e8;
             }
             .reach {
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 color: var(--pmd-info, #9fd3ff);
             }

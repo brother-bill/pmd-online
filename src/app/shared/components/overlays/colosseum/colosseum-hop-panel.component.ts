@@ -1,42 +1,79 @@
+import { DOCUMENT } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     type ElementRef,
     afterRenderEffect,
     computed,
     effect,
     inject,
     signal,
+    untracked,
     viewChildren,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import {
     ColosseumHudStore,
     type HopFighterView,
     type HopMoveView,
     type HopTargetView,
 } from '../../../../core/services/colosseum/colosseum-hud.store';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../config/dungeon.config';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { DIR_ORDER, DIRECTION_OFFSETS } from '../../../lib/dungeon/grid-util';
+import type { Direction8 } from '../../../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
 import { colosseumT } from './colosseum-hud.model';
 
+/** An arrow for each facing, as the order panel shows it. */
+const ARROW: Record<Direction8, string> = {
+    up: '↑',
+    'up-right': '↗',
+    right: '→',
+    'down-right': '↘',
+    down: '↓',
+    'down-left': '↙',
+    left: '←',
+    'up-left': '↖',
+};
+
+/** The arrow keys held while turning, as a facing (two make a diagonal). */
+function facingOf(held: ReadonlySet<string>): Direction8 | null {
+    const x = (held.has('ArrowRight') ? 1 : 0) - (held.has('ArrowLeft') ? 1 : 0);
+    const y = (held.has('ArrowDown') ? 1 : 0) - (held.has('ArrowUp') ? 1 : 0);
+    if (x === 0 && y === 0) return null;
+    return DIR_ORDER.find(d => DIRECTION_OFFSETS[d].x === x && DIRECTION_OFFSETS[d].y === y) ?? null;
+}
+
+const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
+
 /**
- * Hop-in, solo (doc 64 §3.6, "your side only"): the bell, then the pilot's
- * turns. The bout is paused on this panel; nothing plays until it answers.
+ * Hop-in, solo (doc 64 §3.6, "your side only"): the bout is paused on this
+ * panel; nothing plays until it answers.
  *
- * - **The bell**: the backed side's standing fighters as cards (name, HP),
- *   and "No thanks". Focusing a card marks that fighter on the sand.
- * - **A turn**: the pilot's four moves (PP, and greyed when it cannot use
- *   one); picking a move lists every foe it could go for, nearest in range
- *   first, each saying what choosing it does: strike it (in range), take a
- *   step toward it (out of range), or wait (boxed in). Choosing a target
- *   gives the order. Wait and "Let the AI decide" are always there.
+ * - **Pick**: the backed side's standing fighters as numbered cards (name,
+ *   HP). The same numbers stand over them on the field, the one under the
+ *   cursor marked apart from the one already under control, so two of a
+ *   kind are never confused. "Back" keeps watching (or keeps the current
+ *   fighter, on a switch); "Hand back" returns the side to the AI.
+ * - **Order**: the pilot's four moves (PP; greyed when it cannot use one),
+ *   then every foe the move could go for, numbered on the field too and the
+ *   one under the cursor highlighted there: strike it (in range), step
+ *   toward it (out of range), or wait (boxed in). Or aim it: the dungeon's
+ *   face-in-place control (hold Z, C or R, or the pad's Y, and press a
+ *   direction; a tap turns to the next foe) turns the pilot, the field shows
+ *   who that facing reaches, and "Use it facing ↗" gives that order. Wait,
+ *   Switch fighter and Hand back are always there.
  *
  * Every control is a lib button, so the cursor is the shared gold ring for
  * keyboard, pad and pointer alike; the line under the title names the
- * actual keys or pad buttons for the device in use. B (or Escape) is "Let
- * the AI decide" on a turn, and "No thanks" at the bell (the HUD routes it).
+ * actual keys or pad buttons for the device in use, or what to tap.
  */
 @Component({
     selector: 'app-colosseum-hop-panel',
@@ -46,9 +83,13 @@ import { colosseumT } from './colosseum-hud.model';
     template: `
         @if (store.hop(); as hop) {
             <section class="hop" data-testid="colosseum-hop" role="region" aria-labelledby="colosseum-hop-title" [attr.data-phase]="hop.phase">
-                @if (hop.phase === 'claim') {
-                    <h2 id="colosseum-hop-title" class="title">{{ t('story.colosseum.hop.bell', { side: backedName() }) }}</h2>
-                    <p class="lede">{{ t('story.colosseum.hop.claimLede', { left: hop.left }) }}</p>
+                @if (hop.phase === 'pick') {
+                    <div class="head">
+                        <h2 id="colosseum-hop-title" class="title">
+                            {{ hop.current ? t('story.colosseum.hop.switchTitle') : t('story.colosseum.hop.bell', { side: backedName() }) }}
+                        </h2>
+                        <span class="lede">{{ t('story.colosseum.hop.pickLede', { n: hop.turn, left: hop.left }) }}</span>
+                    </div>
                     <p class="keys" data-testid="colosseum-hop-keys">{{ keysLine() }}</p>
                     <div class="grid fighters">
                         @for (f of hop.fighters; track f.id; let i = $index) {
@@ -56,18 +97,27 @@ import { colosseumT } from './colosseum-hud.model';
                                 #choice
                                 libGameBtn variant="card"
                                 class="fighter"
+                                [class.current]="f.id === hop.current"
+                                [attr.aria-current]="f.id === hop.current || null"
                                 [attr.data-testid]="'colosseum-hop-fighter-' + i"
-                                (focus)="previewClaim(f.id)"
-                                (mouseenter)="previewClaim(f.id)"
-                                (click)="claim(f.id)">
-                                <span class="name">{{ f.label }}</span>
+                                (focus)="previewPick(f.id)"
+                                (mouseenter)="previewPick(f.id)"
+                                (click)="pick(f.id)">
+                                <span class="row"><span class="num">{{ f.n ?? i + 1 }}</span><span class="name">{{ f.label }}</span></span>
                                 <span class="hpbar" aria-hidden="true"><span class="fill" [style.width.%]="share(f)"></span></span>
                                 <span class="sub">{{ f.hp }}/{{ f.maxHp }} HP</span>
                             </button>
                         }
                     </div>
                     <div class="foot">
-                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-decline" (click)="claim(null)">{{ t('story.colosseum.hop.decline') }}</button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-back" (click)="pick(null)">
+                            {{ hop.current ? t('story.colosseum.hop.keep') : t('story.colosseum.hop.decline') }}
+                        </button>
+                        @if (hop.current) {
+                            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-release" (click)="pick('release')">
+                                {{ t('story.colosseum.hop.release') }}
+                            </button>
+                        }
                     </div>
                 } @else {
                     <div class="head">
@@ -93,13 +143,15 @@ import { colosseumT } from './colosseum-hud.model';
                         </div>
                         <div class="targets" role="group" [attr.aria-label]="targetsLabel()">
                             @if (move(); as m) {
-                                <span class="targets-title">{{ targetsLabel() }}</span>
+                                <span class="col-title">{{ targetsLabel() }}</span>
                                 @if (!m.usable) {
                                     <p class="lede">{{ t('story.colosseum.hop.noPp') }}</p>
                                 } @else if (m.self) {
                                     <button type="button" #target libGameBtn variant="card" data-testid="colosseum-hop-use" (click)="order(null)">
-                                        {{ t('story.colosseum.hop.useSelf', { move: m.move }) }}
+                                        <span class="name">{{ t('story.colosseum.hop.useSelf', { move: m.move }) }}</span>
                                     </button>
+                                } @else if (m.targets.length === 0) {
+                                    <p class="lede">{{ t('story.colosseum.hop.noTargets') }}</p>
                                 } @else {
                                     <div class="target-list">
                                         @for (tg of m.targets; track tg.id; let j = $index) {
@@ -112,9 +164,12 @@ import { colosseumT } from './colosseum-hud.model';
                                                 (focus)="previewTarget(m, tg.id)"
                                                 (mouseenter)="previewTarget(m, tg.id)"
                                                 (click)="order(j)">
-                                                <span class="name">{{ tg.label }}</span>
+                                                <span class="row">
+                                                    <span class="num">{{ tg.n ?? j + 1 }}</span>
+                                                    <span class="name">{{ tg.label }}</span>
+                                                    <span class="sub reach">{{ reachLabel(tg.reach) }}</span>
+                                                </span>
                                                 <span class="hpbar foe" aria-hidden="true"><span class="fill" [style.width.%]="share(tg)"></span></span>
-                                                <span class="sub">{{ tg.hp }}/{{ tg.maxHp }} HP · {{ reachLabel(tg.reach) }}</span>
                                             </button>
                                         }
                                     </div>
@@ -123,10 +178,29 @@ import { colosseumT } from './colosseum-hud.model';
                                 <p class="lede">{{ t('story.colosseum.hop.pickMove') }}</p>
                             }
                         </div>
+                        <div class="aim" role="group" [attr.aria-label]="t('story.colosseum.hop.facing', { arrow: arrow(aim()) })">
+                            <div class="turn">
+                                <span class="col-title">{{ t('story.colosseum.hop.facing', { arrow: arrow(aim()) }) }}</span>
+                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-turn-left" [attr.aria-label]="t('story.colosseum.hop.turnLeft')" (click)="turn(-1)">⟲</button>
+                                <span class="dir" data-testid="colosseum-hop-facing" aria-hidden="true">{{ arrow(aim()) }}</span>
+                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-turn-right" [attr.aria-label]="t('story.colosseum.hop.turnRight')" (click)="turn(1)">⟳</button>
+                            </div>
+                            @if (move(); as m) {
+                                @if (m.usable && !m.self) {
+                                    <button type="button" libGameBtn variant="card" data-testid="colosseum-hop-aim" (click)="orderAim()">
+                                        <span class="name">{{ t('story.colosseum.hop.useAim', { move: m.move, arrow: arrow(aim()) }) }}</span>
+                                        <span class="sub">{{ aimNote() }}</span>
+                                    </button>
+                                }
+                            }
+                        </div>
                     </div>
                     <div class="foot">
                         <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-wait" (click)="wait()">{{ t('story.colosseum.hop.wait') }}</button>
-                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-auto" (click)="auto()">{{ t('story.colosseum.hop.auto') }}</button>
+                        @if (hop.canSwitch) {
+                            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-switch" (click)="switchFighter()">{{ t('story.colosseum.hop.switch') }}</button>
+                        }
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-hop-release" (click)="release()">{{ t('story.colosseum.hop.release') }}</button>
                     </div>
                 }
             </section>
@@ -139,73 +213,111 @@ import { colosseumT } from './colosseum-hud.model';
                 flex-direction: column;
                 min-height: 0;
             }
+            /* The head, its keys line and the choices down the left; the
+               always-there actions (Wait, Switch, Hand back) top right, so
+               the panel is one row shorter and the pit keeps that room.
+               In the DOM they come last: Tab and the arrow walk reach the
+               choices first. */
             .hop {
                 flex: 1 1 auto;
                 min-height: 0;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-                font-size: var(--colosseum-type-sm);
-                line-height: 1.25;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: auto auto minmax(0, 1fr);
+                grid-template-areas:
+                    'head foot'
+                    'keys keys'
+                    'body body';
+                column-gap: 18px;
+                row-gap: 8px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
             }
             .title {
                 margin: 0;
                 font-weight: normal;
-                font-size: var(--colosseum-type-lg);
-                line-height: 0.8;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
                 color: var(--pmd-gold, #f8d030);
             }
             .head {
+                grid-area: head;
+                align-self: center;
                 display: flex;
                 align-items: baseline;
                 gap: 18px;
+                min-width: 0;
+                white-space: nowrap;
+            }
+            .head .lede {
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
             .lede,
             .keys {
                 margin: 0;
             }
             .hop .lib-game-btn[data-variant='card'] {
+                padding: calc(var(--lib-game-ring-clearance) + 4px) 12px;
+                gap: 6px;
+                min-width: 0;
+                text-align: left;
+            }
+            .hop .lib-game-btn[data-variant='secondary'] {
+                line-height: 1.15;
                 padding: var(--lib-game-ring-clearance) 12px;
-                gap: 4px;
             }
             .keys {
+                grid-area: keys;
                 color: var(--pmd-info, #9fd3ff);
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
             .grid {
                 display: grid;
-                gap: 10px;
+                gap: 8px;
             }
             .fighters {
-                flex: 0 1 auto;
+                grid-area: body;
                 min-height: 0;
-                grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+                grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+                align-content: start;
                 overflow-y: auto;
                 padding: 2px;
             }
+            .fighter.current .name {
+                color: var(--pmd-gold, #f8d030);
+            }
             .order {
-                flex: 1 1 auto;
+                grid-area: body;
                 display: grid;
-                grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-                gap: 18px;
+                grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.8fr);
+                gap: 16px;
                 min-height: 0;
             }
             .moves {
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 align-content: start;
                 min-height: 0;
                 overflow-y: auto;
                 padding: 2px;
             }
-            .targets {
+            .targets,
+            .aim {
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
                 min-height: 0;
+                min-width: 0;
             }
-            .targets-title {
+            .col-title {
                 color: #c9d4e8;
-                font-size: var(--colosseum-type-xs);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
             }
             .target-list {
                 flex: 1 1 auto;
@@ -216,14 +328,42 @@ import { colosseumT } from './colosseum-hud.model';
                 overflow-y: auto;
                 padding: 2px;
             }
+            .row {
+                display: flex;
+                align-items: baseline;
+                gap: 8px;
+                min-width: 0;
+                white-space: nowrap;
+            }
+            .num {
+                flex: none;
+                min-width: 1.4em;
+                text-align: center;
+                color: #10141f;
+                background: #f4f4f4;
+                border-radius: 3px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
             .name {
-                font-size: var(--colosseum-type-sm);
-                line-height: 1.1;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                min-width: 0;
             }
             .sub {
-                font-size: var(--colosseum-type-xs);
-                line-height: 1.2;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.3;
                 color: #c9d4e8;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                min-width: 0;
+            }
+            .reach {
+                margin-left: auto;
             }
             .target.out .name {
                 color: #d8d8d8;
@@ -242,10 +382,24 @@ import { colosseumT } from './colosseum-hud.model';
             .hpbar.foe .fill {
                 background: #ff8a7e;
             }
+            .turn {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .dir {
+                min-width: 1.5em;
+                text-align: center;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 1;
+                color: var(--pmd-gold, #f8d030);
+            }
             .foot {
+                grid-area: foot;
+                align-self: start;
                 display: flex;
                 gap: 12px;
-                flex-wrap: wrap;
+                justify-content: flex-end;
             }
         `,
     ],
@@ -254,13 +408,20 @@ export class ColosseumHopPanelComponent {
     protected readonly store = inject(ColosseumHudStore);
     private readonly trans = inject(TranslationService);
     private readonly device = inject(InputDeviceService);
+    private readonly bindings = inject(InputBindingsService);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly moveIndex = signal<number | null>(null);
+    /** Where the order aims: the pilot's facing, turned with the face-in-place control. */
+    protected readonly aim = signal<Direction8>('down');
     private readonly choices = viewChildren<ElementRef<HTMLElement>>('choice');
     private readonly targets = viewChildren<ElementRef<HTMLElement>>('target');
     /** Bumped when a move is picked, so focus moves on to its first target. */
     private readonly focusTargets = signal(0);
+    /** The face-in-place control is held (a key or the pad's Y), and the arrows held with it. */
+    private faceHeld = false;
+    private readonly heldArrows = new Set<string>();
+    private cycle = 0;
 
     protected readonly move = computed(() => {
         const hop = this.store.hop();
@@ -278,53 +439,84 @@ export class ColosseumHopPanelComponent {
         return m ? this.t('story.colosseum.hop.targets', { move: m.move }) : '';
     });
 
-    /** The keys line, for the device in use: the real keys, or the real pad buttons. */
+    /** Who the move reaches facing the aim, for the button's note and the field. */
+    protected readonly aimHits = computed(() => {
+        const i = this.moveIndex();
+        const m = this.move();
+        if (i === null || !m || m.self || !m.usable) return [] as readonly string[];
+        return this.store.act()?.hopAimHits(i, this.aim()) ?? [];
+    });
+
+    protected readonly aimNote = computed(() => {
+        const hits = this.aimHits();
+        return hits.length === 0 ? this.t('story.colosseum.hop.aimNone') : this.t('story.colosseum.hop.aimHits', { n: hits.length });
+    });
+
+    /** The keys line, for the device in use: the real keys, the real pad buttons, or what to tap. */
     protected readonly keysLine = computed(() => {
-        const pad = this.device.device() === 'gamepad';
+        const hop = this.store.hop();
+        const pick = hop?.phase === 'pick';
+        const device = this.device.device();
         const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
-        const claim = this.store.hop()?.phase === 'claim';
-        // Touch has no keys to name: the line says what to tap.
-        if (this.device.device() === 'touch') return this.t(claim ? 'story.colosseum.hop.tapClaim' : 'story.colosseum.hop.tapOrder');
-        // At the bell, back (Esc / B) declines; on an order it hands the turn to the AI.
+        if (device === 'touch') return this.t(pick ? 'story.colosseum.hop.tapPick' : 'story.colosseum.hop.tapOrder');
+        const pad = device === 'gamepad';
+        const control = pad
+            ? padButtonName(this.bindings.buttonsFor(INPUT_ACTIONS.COLOSSEUM_CONTROL)[0] ?? LibGamepadButton.RB, t)
+            : keyName(this.bindings.keysFor(INPUT_ACTIONS.COLOSSEUM_CONTROL)[0] ?? 'h', t);
         // Keys and buttons are named by the controls dialog's own helpers, so
         // the prompt reads exactly as Settings > Controls does, in every language.
-        const key = claim ? 'story.colosseum.hop.keysClaim' : 'story.colosseum.hop.keys';
-        return pad
-            ? this.t(key, {
+        const names = pad
+            ? {
                   move: this.t('story.colosseum.hop.dpad'),
                   confirm: padButtonName(LibGamepadButton.A, t),
                   back: padButtonName(LibGamepadButton.B, t),
-              })
-            : this.t(key, { move: this.t('story.colosseum.hop.arrows'), confirm: keyName('enter', t), back: keyName('escape', t) });
+                  face: padButtonName(FACE_IN_PLACE_BUTTON, t),
+                  control,
+              }
+            : {
+                  move: this.t('story.colosseum.hop.arrows'),
+                  confirm: keyName('enter', t),
+                  back: keyName('escape', t),
+                  face: FACE_IN_PLACE_KEYS[0],
+                  control,
+              };
+        return this.t(pick ? 'story.colosseum.hop.keysPick' : 'story.colosseum.hop.keys', names);
     });
 
     constructor() {
-        // A new prompt: forget the last move, and put the cursor on the
-        // first choice (the first fighter, or the first usable move).
+        // A new prompt: forget the last move, face where the pilot faces,
+        // and put the cursor on the first choice (the first fighter, or the
+        // first usable move).
         let lastKey = '';
         effect(() => {
             const hop = this.store.hop();
-            const key = hop ? `${hop.phase}:${hop.turn}` : '';
+            const key = hop ? `${hop.phase}:${hop.turn}:${hop.phase === 'order' ? hop.pilot.id : ''}` : '';
             if (key === lastKey) return;
             lastKey = key;
-            if (hop?.phase === 'order') {
-                const first = hop.moves.findIndex(m => m.usable && (m.self || m.targets.length > 0));
-                this.moveIndex.set(first >= 0 ? first : null);
-                const m = first >= 0 ? hop.moves[first]! : null;
-                if (m) this.previewTarget(m, m.targets[0]?.id ?? null);
-            } else {
-                this.moveIndex.set(null);
-                if (hop?.phase === 'claim') this.previewClaim(hop.fighters[0]?.id ?? null);
-            }
+            untracked(() => {
+                this.faceHeld = false;
+                this.heldArrows.clear();
+                this.cycle = 0;
+                if (hop?.phase === 'order') {
+                    this.aim.set(hop.facing);
+                    const first = hop.moves.findIndex(m => m.usable && (m.self || m.targets.length > 0));
+                    this.moveIndex.set(first >= 0 ? first : null);
+                    const m = first >= 0 ? hop.moves[first]! : null;
+                    if (m) this.previewTarget(m, m.targets[0]?.id ?? null);
+                } else {
+                    this.moveIndex.set(null);
+                    if (hop?.phase === 'pick') this.previewPick(hop.current ?? hop.fighters[0]?.id ?? null);
+                }
+            });
         });
         let focusedKey = '';
         afterRenderEffect(() => {
             const hop = this.store.hop();
-            const key = hop ? `${hop.phase}:${hop.turn}` : '';
+            const key = hop ? `${hop.phase}:${hop.turn}:${hop.phase === 'order' ? hop.pilot.id : ''}` : '';
             const choices = this.choices();
             if (!hop || key === focusedKey || choices.length === 0) return;
             focusedKey = key;
-            const i = hop.phase === 'order' ? (this.moveIndex() ?? 0) : 0;
+            const i = hop.phase === 'order' ? (this.moveIndex() ?? 0) : Math.max(0, hop.fighters.findIndex(f => f.id === hop.current));
             choices[i]?.nativeElement.focus({ preventScroll: true });
         });
         let lastFocusTargets = 0;
@@ -335,6 +527,32 @@ export class ColosseumHopPanelComponent {
             lastFocusTargets = bump;
             first.nativeElement.focus({ preventScroll: true });
         });
+        // Window capture: held with the face control, the arrows must turn the
+        // pilot before the overlay's arrow walk (`DialogService`, on the
+        // document's capture phase) moves the cursor.
+        const win = inject(DOCUMENT).defaultView;
+        const down = (e: KeyboardEvent) => this.onKeydown(e);
+        const up = (e: KeyboardEvent) => this.onKeyup(e);
+        win?.addEventListener('keydown', down, true);
+        win?.addEventListener('keyup', up, true);
+        inject(DestroyRef).onDestroy(() => {
+            win?.removeEventListener('keydown', down, true);
+            win?.removeEventListener('keyup', up, true);
+        });
+        // The pad's face-in-place button (the dungeon's Y): held, the d-pad
+        // turns the pilot instead of moving the cursor; a tap faces the next foe.
+        inject(LibGamepadService)
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(inject(DestroyRef)))
+            .subscribe(event => {
+                if (event.button !== FACE_IN_PLACE_BUTTON || this.store.hop()?.phase !== 'order') return;
+                if (event.type === 'down') this.faceDown();
+                else this.faceUp();
+            });
+    }
+
+    protected arrow(dir: Direction8): string {
+        return ARROW[dir];
     }
 
     protected share(f: HopFighterView): number {
@@ -354,20 +572,32 @@ export class ColosseumHopPanelComponent {
         return [pp, reach].filter(Boolean).join(' · ');
     }
 
-    protected previewClaim(id: string | null): void {
+    protected previewPick(id: string | null): void {
         const hop = this.store.hop();
-        if (hop?.phase !== 'claim') return;
+        if (hop?.phase !== 'pick') return;
         this.store.act()?.hopPreview(
-            hop.fighters.map(f => ({ id: f.id, kind: 'pick' as const })),
+            hop.fighters.map((f, i) => ({ id: f.id, kind: 'pick' as const, n: f.n ?? i + 1 })),
             id,
+            null,
         );
     }
 
     protected previewTarget(m: HopMoveView, id: string | null): void {
         this.store.act()?.hopPreview(
-            m.targets.map((tg: HopTargetView) => ({ id: tg.id, kind: tg.reach })),
+            m.targets.map((tg: HopTargetView, i) => ({ id: tg.id, kind: tg.reach, n: tg.n ?? i + 1 })),
             id,
+            null,
         );
+    }
+
+    /** The field shows who the aim reaches, and the facing tile. */
+    private previewAim(): void {
+        const hits = new Set(this.aimHits());
+        const m = this.move();
+        const marks = (m?.targets ?? [])
+            .map((tg, i) => ({ id: tg.id, kind: hits.has(tg.id) ? ('hit' as const) : ('blocked' as const), n: tg.n ?? i + 1 }))
+            .filter(mark => mark.kind === 'hit');
+        this.store.act()?.hopPreview(marks, null, this.aim());
     }
 
     protected pickMove(i: number): void {
@@ -380,8 +610,15 @@ export class ColosseumHopPanelComponent {
         this.focusTargets.update(n => n + 1);
     }
 
-    protected claim(id: string | null): void {
-        this.store.act()?.hopClaim(id);
+    /** Turn the aim one step (the pointer's and the finger's way to face). */
+    protected turn(step: 1 | -1): void {
+        const i = DIR_ORDER.indexOf(this.aim());
+        this.aim.set(DIR_ORDER[(i + step + 8) % 8]!);
+        this.previewAim();
+    }
+
+    protected pick(choice: string | 'release' | null): void {
+        this.store.act()?.hopPick(choice);
     }
 
     protected order(target: number | null): void {
@@ -390,11 +627,69 @@ export class ColosseumHopPanelComponent {
         this.store.act()?.hopOrder({ move: i, target });
     }
 
+    protected orderAim(): void {
+        const i = this.moveIndex();
+        if (i === null) return;
+        this.store.act()?.hopOrder({ move: i, aim: this.aim() });
+    }
+
     protected wait(): void {
         this.store.act()?.hopOrder('wait');
     }
 
-    protected auto(): void {
-        this.store.act()?.hopOrder('auto');
+    protected switchFighter(): void {
+        this.store.act()?.hopOrder('switch');
+    }
+
+    protected release(): void {
+        this.store.act()?.hopOrder('release');
+    }
+
+    // ─── Face in place (the dungeon's control) ────────────────────────────
+
+    private faceDown(): void {
+        if (this.faceHeld) return;
+        this.faceHeld = true;
+        this.heldArrows.clear();
+        // A tap faces the next foe, nearest first (the dungeon's snap).
+        const foes = this.move()?.targets ?? [];
+        const hop = this.store.hop();
+        if (foes.length > 0 && hop?.phase === 'order') {
+            const tg = foes[this.cycle % foes.length]!;
+            this.cycle++;
+            this.aim.set(tg.face);
+        }
+        this.previewAim();
+    }
+
+    private faceUp(): void {
+        this.faceHeld = false;
+        this.heldArrows.clear();
+    }
+
+
+    private onKeydown(event: KeyboardEvent): void {
+        if (this.store.hop()?.phase !== 'order' || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (FACE_KEYS.has(event.key.toLowerCase())) {
+            event.preventDefault();
+            if (!event.repeat) this.faceDown();
+            return;
+        }
+        if (this.faceHeld && ARROW_KEYS.has(event.key)) {
+            // Held with the face control, the arrows turn the pilot, not the cursor.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            this.heldArrows.add(event.key);
+            const dir = facingOf(this.heldArrows);
+            if (dir) {
+                this.aim.set(dir);
+                this.previewAim();
+            }
+        }
+    }
+
+    private onKeyup(event: KeyboardEvent): void {
+        if (FACE_KEYS.has(event.key.toLowerCase())) this.faceUp();
+        else if (ARROW_KEYS.has(event.key)) this.heldArrows.delete(event.key);
     }
 }
