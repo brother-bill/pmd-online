@@ -112,7 +112,6 @@ export class Colosseum3dViewComponent {
                 source,
                 stage: () => this.stage(),
                 view: () => this.viewRect(),
-                turn: () => this.hud.watch()?.turn ?? 0,
                 placement: () => this.placement.edit(),
                 resolveUrl: rel => this.assets.getAssetUrl(rel),
                 reducedMotion: () => this.ui.reduceMotion(),

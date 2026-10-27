@@ -313,6 +313,8 @@ export class ColosseumScene extends BaseScene {
             scene: this,
             layout: () => this.layout,
             fighter: id => this.presenter?.fighterView(id) ?? null,
+            aim: () => this.presenter?.aimTileAt() ?? null,
+            cheer: stand => this.crowd?.cheerLift(stand) ?? 0,
         });
         void this.spawnCrowd(visit);
         this.hud.setStage('ready');

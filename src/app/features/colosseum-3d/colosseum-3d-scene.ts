@@ -10,14 +10,14 @@ import { frameRect as sheetFrameRect, PmdSpriteSheets } from '../../shared/lib/t
 import type { ThreeQuality } from '../../shared/lib/three/three-quality.service';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from '../../core/scenes/colosseum/colosseum-bar-layout';
 import { ARENA_DARK } from '../../core/scenes/colosseum/colosseum-arena-paint';
-import { APRON, STAND_FACING, TILE, crowdSlots, type ArenaLayout } from '../../core/scenes/colosseum/colosseum-layout';
+import { APRON, STAND_FACING, TILE, crowdSlots, type ArenaLayout, type Stand } from '../../core/scenes/colosseum/colosseum-layout';
 import { SIDE_COLOURS } from '../../core/scenes/colosseum/colosseum-presenter';
 import { CROWD_SPECIES } from '../../core/scenes/colosseum/colosseum.scene';
 import type { Colosseum3dSource } from '../../core/services/colosseum/colosseum-3d-view.service';
 import { buildArena, flamePoints, groundPoint, propPoint, tierTop, type ArenaMesh } from './colosseum-3d-arena';
 import { frameRect, placeCamera, settle, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
 import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody } from './colosseum-3d-cards';
-import { ownerOf, readMirror, standOf, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
+import { ownerOf, readMirror, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
 
 /**
  * The Colosseum in 3D (prototype, 2026-10-27): the bowl, its crowd and its
@@ -48,8 +48,6 @@ export interface Colosseum3dSceneDeps {
     readonly stage: () => Colosseum3dStage;
     /** The part of the canvas the HUD leaves the picture (fractions, y down). */
     readonly view: () => ViewRect;
-    /** The bout's turn (0 before the first): bars show from turn 1. */
-    readonly turn: () => number;
     readonly placement: () => FormationEdit | null;
     readonly resolveUrl: (rel: string) => string;
     readonly reducedMotion: () => boolean;
@@ -106,7 +104,6 @@ export class Colosseum3dScene {
     private crowdBodies = 0;
     private crowdKey = '';
     private readonly bounce = new THREE.Vector4();
-    private readonly stripBase = new WeakMap<object, number>();
     private readonly hostBase = new WeakMap<object, number>();
     private readonly propRole = new WeakMap<object, ArenaLayout['props'][number] | null>();
     private readonly tinted = new Map<string, HTMLCanvasElement>();
@@ -320,7 +317,7 @@ export class Colosseum3dScene {
         }
 
         this.drawDecals(mirror, layout);
-        this.updateCrowd(mirror, layout, view);
+        this.updateCrowd(view);
         this.updateFlames(dt);
         this.updatePlacement(layout);
 
@@ -503,22 +500,11 @@ export class Colosseum3dScene {
         });
     }
 
-    private updateCrowd(mirror: ReturnType<typeof readMirror>, layout: ArenaLayout, view: { viewportPx: THREE.Vector2; scale: number }): void {
-        // Each stand's cheer is the 2D strip's bounce: how far its texture
-        // has risen from where it was stamped (tweens only ever lift it).
-        const pitPx = {
-            x0: layout.pit.x * TILE,
-            y0: layout.pit.y * TILE,
-            x1: (layout.pit.x + layout.pit.w) * TILE,
-            y1: (layout.pit.y + layout.pit.h) * TILE,
-        };
-        const lift = [0, 0, 0, 0];
-        for (const strip of mirror.crowd) {
-            const base = Math.max(this.stripBase.get(strip) ?? -Infinity, strip.y);
-            this.stripBase.set(strip, base);
-            lift[standOf(strip, pitPx)] = Math.max(lift[standOf(strip, pitPx)]!, base - strip.y);
-        }
-        this.bounce.set(lift[0]! * view.scale, lift[1]! * view.scale, lift[2]! * view.scale, lift[3]! * view.scale);
+    private updateCrowd(view: { viewportPx: THREE.Vector2; scale: number }): void {
+        // Each stand cheers with the 2D one: the crowd reports how high a
+        // stand is hopping (its members hop inside a GPU layer, unreadable here).
+        const lift = (stand: Stand) => this.deps.source.cheer(stand) * view.scale;
+        this.bounce.set(lift('north'), lift('south'), lift('west'), lift('east'));
         const bob = this.deps.reducedMotion() ? 0 : Math.max(1, Math.round(view.scale * 0.6));
         for (const c of this.crowd) c.update(view, this.clock, bob, this.bounce);
     }
@@ -702,12 +688,11 @@ export class Colosseum3dScene {
         };
 
         // HP bars: above each head, laid out so none crosses another fighter.
-        const stage = this.deps.stage();
+        // Exactly the 2D bars: the presenter's shown HP (each hit's landing,
+        // `annotateTurn`) and its rule for when a bar is up (hurt only).
         const pilotOwner = mirror.chevron ? attach(mirror.chevron)?.f ?? null : null;
         const drawn = new Map<string, BarSpot>();
-        if (stage === 'watching') {
-            const live = this.deps.turn() > 0;
-            const hideFull = !live || fighters.length >= P.bigBoutBodies;
+        {
             const bodies = new Map<string, BarBox>();
             const requests: BarRequest[] = [];
             const views = new Map<string, { hp: number; maxHp: number; side: 'red' | 'blue' }>();
@@ -717,7 +702,7 @@ export class Colosseum3dScene {
                 const body = this.bodyBox(f);
                 bodies.set(f.id, body);
                 views.set(f.id, v);
-                if (hideFull && v.hp >= v.maxHp && f !== pilotOwner) continue;
+                if (!v.bar) continue;
                 requests.push({ id: f.id, cx: f.sx, aboveTop: Math.round(body.y0 - BAR_GAP * s - BAR_H * s), body });
             }
             const key = requests.map(r => `${r.id}:${Math.round(r.cx)},${Math.round(r.aboveTop)}`).join('|');
@@ -781,7 +766,29 @@ export class Colosseum3dScene {
             ctx.stroke();
         }
 
-        // The hop-in's reticles over the fighters it offers, tinted as in 2D.
+        // The pilot's aim: the tile its order faces, gold on the sand (2D's `drawAim`).
+        const aim = this.deps.source.aim();
+        if (aim && this.layout) {
+            const corners = [
+                [aim.x, aim.y],
+                [aim.x + 1, aim.y],
+                [aim.x + 1, aim.y + 1],
+                [aim.x, aim.y + 1],
+            ].map(([x, z]) => this.project(this.scratch.set(x!, 0.01, z!))).map(p => ({ x: p.x, y: p.y }));
+            ctx.beginPath();
+            corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(248,208,48,0.18)';
+            ctx.fill();
+            ctx.lineJoin = 'miter';
+            ctx.lineWidth = Math.max(1, Math.round(s));
+            ctx.strokeStyle = '#f8d030';
+            ctx.stroke();
+        }
+
+        // The hop-in's reticles over the fighters it offers, tinted as in 2D
+        // (the one under the HUD's cursor white, larger and pulsing), and
+        // their list numbers.
         for (const r of mirror.reticles) {
             const at = attach(r);
             const image = r.frame?.source?.image as CanvasImageSource | undefined;
@@ -808,15 +815,15 @@ export class Colosseum3dScene {
             }
         }
 
-        // Damage numbers: the presenter's own labels, at their 2D offset from
+        // Damage numbers (and the marks' list numbers): the presenter's own labels, at their 2D offset from
         // their fighter. A label is a readable world text, rastered for the 2D
         // camera so it never reads under the legibility floor
         // (`addReadableWorldText`): it is drawn at least at that raster's own
         // size, so the floor holds here too, and never blurred up past it.
-        for (const t of mirror.numbers) {
+        const drawLabel = (t: MirrorObject) => {
             const canvas = t.canvas as HTMLCanvasElement | undefined;
             const at = attach(t);
-            if (!canvas || !at || canvas.width <= 0) continue;
+            if (!canvas || !at || canvas.width <= 0) return;
             // The raster is at least as big as the label reads in 2D; never
             // smaller than that, and as big as the 3D scale makes it.
             const dw = (t.displayWidth ?? t.width ?? canvas.width) * s;
@@ -828,7 +835,9 @@ export class Colosseum3dScene {
             ctx.globalAlpha = t.alpha;
             ctx.drawImage(canvas, Math.round(at.x - ox), Math.round(at.y - oy), Math.round(w), Math.round(h));
             ctx.globalAlpha = 1;
-        }
+        };
+        for (const t of mirror.markNumbers) drawLabel(t);
+        for (const t of mirror.numbers) drawLabel(t);
     }
 
     /** A fighter's drawn body on screen (drawing-buffer px, y down), from the pose it plays. */

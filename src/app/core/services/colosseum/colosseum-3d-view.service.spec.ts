@@ -8,6 +8,8 @@ const source = (): Colosseum3dSource => ({
     scene: {} as Colosseum3dSource['scene'],
     layout: () => null,
     fighter: () => null,
+    aim: () => null,
+    cheer: () => 0,
 });
 
 function make(capable = true): Colosseum3dViewService {

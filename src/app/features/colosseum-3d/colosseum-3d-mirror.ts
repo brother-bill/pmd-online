@@ -25,11 +25,12 @@
  *    (depth 9–11, `EFFECT_DEPTH_UNDER/OVER`);
  *  - damage numbers: the presenter's pooled Text labels;
  *  - props (depth 30) and the hosts (depth 40), with their flutter and bounce;
- *  - the start lines' tint;
- *  - each stand's cheer: how far its stamped crowd strip has bounced.
+ *  - the start lines' tint.
  *
- * Everything else (the painted ground, the stamped crowd, the bars'
- * Graphics, the placement drawing) the 3D view draws itself.
+ * Everything else (the painted ground, the crowd, the bars' Graphics, the
+ * pilot's aim tile, the placement drawing) the 3D view draws itself, from
+ * what the scene reports (`Colosseum3dSource`: each fighter's shown HP and
+ * whether its bar is up, the aim tile, each stand's cheer).
  */
 
 /** The slice of a Phaser `TextureSource`. */
@@ -88,10 +89,11 @@ export interface MirrorObject {
 export const BANDS = {
     lines: [2.5, 4],
     particle: [9, 11.5],
-    crowd: [20, 21],
     prop: [30, 31],
     host: [40, 41],
     fighter: [100, 101],
+    /** The hop-in marks' list numbers (`FIGHTER_DEPTH + 56`). */
+    mark: [155.5, 156.5],
     number: [159.5, 161],
 } as const;
 
@@ -125,25 +127,22 @@ export interface MirrorFrame {
     readonly reticles: MirrorObject[];
     readonly chevron: MirrorObject | null;
     readonly numbers: MirrorObject[];
-    /** The crowd strips (RenderTextures), for each stand's bounce. */
-    readonly crowd: MirrorObject[];
+    /** The marks' list numbers, over their reticles. */
+    readonly markNumbers: MirrorObject[];
 }
 
 const within = (d: number, band: readonly [number, number]) => d >= band[0] && d < band[1];
 
 /** One pass over the display list: what the 3D view draws from it this frame. */
 export function readMirror(children: readonly MirrorObject[]): MirrorFrame {
-    const out: MirrorFrame = { sprites: [], decals: [], reticles: [], chevron: null, numbers: [], crowd: [] };
+    const out: MirrorFrame = { sprites: [], decals: [], reticles: [], chevron: null, numbers: [], markNumbers: [] };
     let chevron: MirrorObject | null = null;
     for (const obj of children) {
-        if (obj.type === 'RenderTexture' && within(obj.depth, BANDS.crowd)) {
-            out.crowd.push(obj);
-            continue;
-        }
         if (!obj.visible || obj.alpha <= 0.01) continue;
         const key = obj.texture?.key ?? '';
         if (obj.type === 'Text') {
             if (within(obj.depth, BANDS.number)) out.numbers.push(obj);
+            else if (within(obj.depth, BANDS.mark)) out.markNumbers.push(obj);
             continue;
         }
         if (obj.type !== 'Sprite' && obj.type !== 'Image') continue;
@@ -182,13 +181,4 @@ export function ownerOf<T extends { x: number; y: number }>(label: { x: number; 
         }
     }
     return best;
-}
-
-/** The stand a crowd strip seats, from where its texture sits against the pit (world px). */
-export function standOf(strip: { x: number; y: number; width?: number; height?: number }, pitPx: { x0: number; y0: number; x1: number; y1: number }): 0 | 1 | 2 | 3 {
-    const cx = strip.x + (strip.width ?? 0) / 2;
-    const cy = strip.y + (strip.height ?? 0) / 2;
-    if (cy < pitPx.y0) return 0;
-    if (cy > pitPx.y1) return 1;
-    return cx < pitPx.x0 ? 2 : 3;
 }

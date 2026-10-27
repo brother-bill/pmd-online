@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from '../../shared/lib/dungeon/particle/particle-loader.service';
 import { FIGHTER_DEPTH } from '../../core/scenes/colosseum/colosseum-presenter';
-import { BANDS, FIGHTER_NAME_PREFIX, TEXTURE_KEYS, ownerOf, readMirror, standOf, type MirrorObject } from './colosseum-3d-mirror';
+import { BANDS, FIGHTER_NAME_PREFIX, TEXTURE_KEYS, ownerOf, readMirror, type MirrorObject } from './colosseum-3d-mirror';
 
 const obj = (o: Partial<MirrorObject> & { key?: string }): MirrorObject => ({
     type: 'Image',
@@ -32,10 +32,11 @@ describe('readMirror', () => {
         const host = obj({ type: 'Sprite', depth: 40.02, key: 'pokemon-105' });
         const hostShadow = obj({ type: 'Sprite', depth: 40.02, key: 'pokemon-105-Shadow' });
         const crowd = obj({ type: 'RenderTexture', depth: 20.01, visible: true });
+        const markNumber = obj({ type: 'Text', depth: FIGHTER_DEPTH + 56 });
         const number = obj({ type: 'Text', depth: FIGHTER_DEPTH + 60 });
         const bars = obj({ type: 'Graphics', depth: FIGHTER_DEPTH - 0.25 });
         const hidden = obj({ type: 'Sprite', name: 'colosseum-blue-1', visible: false, key: 'pokemon-4' });
-        const m = readMirror([fighter, driverShadow, ring, glow, line, reticle, chevron, spark, under, torch, host, hostShadow, crowd, number, bars, hidden]);
+        const m = readMirror([fighter, driverShadow, ring, glow, line, reticle, chevron, spark, under, torch, host, hostShadow, crowd, number, markNumber, bars, hidden]);
 
         expect(m.sprites.map(s => [s.role, s.id ?? null])).toEqual([
             ['fighter', 'red-3'],
@@ -48,12 +49,7 @@ describe('readMirror', () => {
         expect(m.reticles).toEqual([reticle]);
         expect(m.chevron).toBe(chevron);
         expect(m.numbers).toEqual([number]);
-        expect(m.crowd).toEqual([crowd]);
-    });
-
-    it('reads a strip even while it is hidden, for its stand', () => {
-        const m = readMirror([obj({ type: 'RenderTexture', depth: 20.5, visible: false })]);
-        expect(m.crowd).toHaveLength(1);
+        expect(m.markNumbers).toEqual([markNumber]);
     });
 
     it('pins the bands to the 2D depths they read', () => {
@@ -61,6 +57,8 @@ describe('readMirror', () => {
         expect(BANDS.particle[1]).toBeGreaterThan(EFFECT_DEPTH_OVER);
         expect(BANDS.number[0]).toBeLessThanOrEqual(FIGHTER_DEPTH + 60);
         expect(BANDS.number[1]).toBeGreaterThan(FIGHTER_DEPTH + 60);
+        expect(BANDS.mark[0]).toBeLessThanOrEqual(FIGHTER_DEPTH + 56);
+        expect(BANDS.mark[1]).toBeGreaterThan(FIGHTER_DEPTH + 56);
     });
 
     it("pins the presenter's and the scene's own names (a rename there must fail here)", () => {
@@ -79,7 +77,6 @@ describe('readMirror', () => {
         }
         expect(scene + presenter).toContain(TEXTURE_KEYS.startLine);
         expect(presenter).toContain(`setName(\`${FIGHTER_NAME_PREFIX}\${`);
-        expect(scene).toMatch(/crowd: 20,/);
         expect(scene).toMatch(/prop: 30,/);
         expect(scene).toMatch(/host: 40,/);
     });
@@ -97,15 +94,5 @@ describe('ownerOf', () => {
     it('owns nothing far from every fighter', () => {
         expect(ownerOf({ x: 300, y: 70 }, fighters)).toBeNull();
         expect(ownerOf({ x: 100, y: 140 }, fighters)).toBeNull();
-    });
-});
-
-describe('standOf', () => {
-    const pit = { x0: 100, y0: 100, x1: 300, y1: 200 };
-    it('names the stand a strip seats', () => {
-        expect(standOf({ x: 120, y: 40, width: 100, height: 20 }, pit)).toBe(0);
-        expect(standOf({ x: 120, y: 240, width: 100, height: 20 }, pit)).toBe(1);
-        expect(standOf({ x: 20, y: 120, width: 20, height: 40 }, pit)).toBe(2);
-        expect(standOf({ x: 340, y: 120, width: 20, height: 40 }, pit)).toBe(3);
     });
 });

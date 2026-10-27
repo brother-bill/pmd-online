@@ -1284,10 +1284,24 @@ export class ColosseumPresenter {
         return out;
     }
 
-    /** One fighter as the screen shows it (the hop-in's claim and target lists). */
-    fighterView(id: string): { id: string; side: ColosseumSide; species: string; hp: number; maxHp: number; alive: boolean } | null {
+    /**
+     * One fighter as the screen shows it (the hop-in's claim and target
+     * lists, the 3D view's bars). `bar`: whether its HP bar is up now, by
+     * `drawBars`' own rule (hurt, standing, on screen, the bout not over).
+     */
+    fighterView(id: string): { id: string; side: ColosseumSide; species: string; hp: number; maxHp: number; alive: boolean; bar: boolean } | null {
         const f = this.fighters.get(id);
-        return f ? { id: f.id, side: f.side, species: f.species, hp: f.hp, maxHp: f.maxHp, alive: f.alive } : null;
+        if (!f) return null;
+        const bar = !this.over && f.alive && !!f.sprite?.visible && f.hp < f.maxHp;
+        return { id: f.id, side: f.side, species: f.species, hp: f.hp, maxHp: f.maxHp, alive: f.alive, bar };
+    }
+
+    /** The tile the pilot's aim outlines (`drawAim`), in arena tiles, or null while none is. */
+    aimTileAt(): { x: number; y: number } | null {
+        const pilot = this.pilotId ? this.fighters.get(this.pilotId) : undefined;
+        if (!this.aim || this.over || !pilot?.alive || !pilot.sprite) return null;
+        const d = DIRECTION_OFFSETS[this.aim];
+        return { x: pilot.tx + d.x + this.opts.offset.x, y: pilot.ty + d.y + this.opts.offset.y };
     }
 
     /**

@@ -6,7 +6,7 @@ import {
     type Colosseum3dRenderer,
 } from '../../../shared/config/colosseum-3d.config';
 import { threeViewAvailable } from '../../../shared/lib/three/three-view-capability';
-import type { ArenaLayout } from '../../scenes/colosseum/colosseum-layout';
+import type { ArenaLayout, Stand } from '../../scenes/colosseum/colosseum-layout';
 import { FullViewHost } from '../full-view/full-view-host';
 
 /**
@@ -19,8 +19,17 @@ import { FullViewHost } from '../full-view/full-view-host';
 export interface Colosseum3dSource {
     readonly scene: Phaser.Scene;
     layout(): ArenaLayout | null;
-    /** A fighter as the presenter holds it (its HP for the 3D bars), or null. */
-    fighter(id: string): { side: 'red' | 'blue'; hp: number; maxHp: number; alive: boolean } | null;
+    /**
+     * A fighter as the presenter shows it, or null: its shown HP (the
+     * annotated turn's, `colosseum-shown.ts`, so a bar drops on the hit that
+     * landed) and `bar`, whether the 2D bar is up now (hurt, standing, the
+     * bout not over). The 3D bars draw exactly those.
+     */
+    fighter(id: string): { side: 'red' | 'blue'; hp: number; maxHp: number; alive: boolean; bar: boolean } | null;
+    /** The tile the pilot's aim outlines in 2D (arena tiles), or null. */
+    aim(): { x: number; y: number } | null;
+    /** How high a stand's crowd is hopping now (world px; 0 at rest). */
+    cheer(stand: Stand): number;
 }
 
 /**

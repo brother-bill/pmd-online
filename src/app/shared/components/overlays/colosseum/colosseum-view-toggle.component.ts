@@ -45,6 +45,15 @@ import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-la
             :host {
                 display: contents;
             }
+            /* The top bar's own button metrics (colosseum-hud .topbar): one
+               line, never shrunk, never wrapped. Focus and hover are the
+               lib button's and the HUD's global ring. */
+            .lib-game-btn {
+                flex: none;
+                line-height: 1;
+                padding: 8px 14px;
+                white-space: nowrap;
+            }
         `,
     ],
 })

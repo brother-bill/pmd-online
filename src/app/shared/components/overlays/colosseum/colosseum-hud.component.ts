@@ -66,7 +66,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
         ColosseumHopPanelComponent,
-        // colo3d lane: the 2D/3D toggle (its own component, one tag below).
+        // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
     ],
     host: {
@@ -94,6 +94,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                             </button>
                         }
                     }
+                    <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
+                    <app-colosseum-view-toggle />
                     @if (receipt(); as r) {
                         @if (!r.paid) {
                             <span class="money" data-testid="colosseum-purse">
@@ -122,8 +124,6 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                         (click)="toggle('log')">
                         {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
                     </button>
-                    <!-- colo3d lane: the 2D/3D view toggle. -->
-                    <app-colosseum-view-toggle />
                     @if (store.stage() !== 'watching') {
                         <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
                             {{ t('story.colosseum.leave') }}
