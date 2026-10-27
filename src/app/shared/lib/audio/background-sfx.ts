@@ -1,0 +1,127 @@
+/**
+ * One-shot sound effects in a background tab: dropped, never queued.
+ *
+ * The bug (owner report, 2026-10-27): with the tab in the background, or
+ * the window unfocused on another monitor, ability sounds were silent;
+ * clicking back in played them ALL AT ONCE, at what sounded like full
+ * volume whatever the sliders said. What happened:
+ *
+ * 1. Phaser's sound manager has `pauseOnBlur` on by default. On window blur
+ *    it calls `context.suspend()` on its AudioContext, and that includes a
+ *    window that is still visible on a second monitor.
+ * 2. `sound.play()` still works on a suspended context. Each call builds a
+ *    buffer source and `start()`s it at `context.currentTime`, which a
+ *    suspended context has frozen. Every sound asked for while away was
+ *    scheduled for the same instant.
+ * 3. On focus Phaser `resume()`s and every queued source starts on the same
+ *    sample. Each one WAS at the player's master × sfx level, but twenty
+ *    copies of the same waveform add up to twenty times the amplitude and
+ *    clip at full scale. Measured in headless Chromium with Phaser 4.2.1:
+ *    one sound peaks at 0.085, ten queued ones at 0.849.
+ *
+ * The fix, applied to the ONE global sound manager every scene shares (so
+ * `LibSoundFxService`, `BattleSfxService`, menus and scenes calling
+ * `this.sound.play` directly are all covered):
+ *
+ * - `pauseOnBlur = false`. Blurring the window no longer suspends anything,
+ *   so a visible window on another monitor plays its sounds live, at the
+ *   moment they happen.
+ * - `play()` / `playAudioSprite()` refuse (return `false`) while the page
+ *   is hidden or the context is not `running` (suspended before the first
+ *   gesture, iOS `interrupted`, Phaser's 100ms suspend/resume on return).
+ *   Hidden-time sounds are DROPPED, none deferred, so nothing bursts when
+ *   the page comes back. A one-shot is feedback for "now"; heard later it
+ *   is noise.
+ * - Every sound that does play goes through the settings: the manager's
+ *   master gain is re-synced to the player's master × sfx before each
+ *   play and whenever the page becomes visible, so even a master node
+ *   rebuilt behind our back (Phaser's `setAudioContext`) cannot play at
+ *   the default gain of 1.
+ *
+ * Music does not go through Phaser (MusicService, AudioGraphService) and
+ * keeps playing through a background tab at its own gain.
+ */
+
+import { clamp01 } from '../util/clamp';
+
+/** The slice of Phaser's `BaseSoundManager` this touches. */
+export interface GuardedSoundManager {
+    play(key: string, extra?: unknown): boolean;
+    playAudioSprite?(key: string, spriteName: string, config?: unknown): boolean;
+    volume: number;
+    pauseOnBlur: boolean;
+    /** Web Audio only; the HTML5 fallback manager has none. */
+    context?: { readonly state: string; resume?(): Promise<void> };
+    /** True until Phaser's own first-gesture unlock has run. */
+    locked?: boolean;
+}
+
+export interface BackgroundSfxOptions {
+    /** The player's effective SFX gain (master × sfx), read at play time. */
+    gain: () => number;
+    document?: Document;
+}
+
+/**
+ * Install the guard on the game's sound manager. Returns the undo.
+ */
+export function guardBackgroundSfx(
+    manager: GuardedSoundManager,
+    { gain, document: doc = document }: BackgroundSfxOptions,
+): () => void {
+    const originalPlay = manager.play;
+    const originalSprite = manager.playAudioSprite;
+    const originalPauseOnBlur = manager.pauseOnBlur;
+
+    const audible = (): boolean => {
+        if (doc.visibilityState === 'hidden') return false;
+        const context = manager.context;
+        if (context === undefined || context.state === 'running') return true;
+        // Visible, unlocked, yet not running: Phaser's suspend/resume on the
+        // way back can lose the race and leave it suspended until its next
+        // step. Nudge it so the NEXT sound is heard; this one is dropped.
+        if (!manager.locked) void context.resume?.().catch(() => undefined);
+        return false;
+    };
+
+    const syncGain = (): void => {
+        const wanted = safeGain(gain());
+        // The Web Audio getter reads a float32 AudioParam back (0.3 comes back
+        // as 0.30000001), so compare loosely or every play rewrites it.
+        if (Math.abs(manager.volume - wanted) > GAIN_EPSILON) manager.volume = wanted;
+    };
+
+    manager.pauseOnBlur = false;
+    manager.play = function play(this: GuardedSoundManager, key, extra) {
+        if (!audible()) return false;
+        syncGain();
+        return originalPlay.call(manager, key, extra);
+    };
+    if (originalSprite) {
+        manager.playAudioSprite = function playAudioSprite(key, spriteName, config) {
+            if (!audible()) return false;
+            syncGain();
+            return originalSprite.call(manager, key, spriteName, config);
+        };
+    }
+
+    const onVisibility = (): void => {
+        if (doc.visibilityState !== 'hidden') syncGain();
+    };
+    doc.addEventListener('visibilitychange', onVisibility);
+    syncGain();
+
+    return () => {
+        doc.removeEventListener('visibilitychange', onVisibility);
+        manager.play = originalPlay;
+        if (originalSprite) manager.playAudioSprite = originalSprite;
+        manager.pauseOnBlur = originalPauseOnBlur;
+    };
+}
+
+const GAIN_EPSILON = 1e-4;
+
+/** NaN or a negative reads as silence, never as Phaser's default of 1. */
+function safeGain(value: number): number {
+    return Number.isFinite(value) ? clamp01(value) : 0;
+}
