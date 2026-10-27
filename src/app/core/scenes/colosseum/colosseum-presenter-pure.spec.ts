@@ -53,7 +53,7 @@ describe('presenter wave grouping', () => {
         expect(turn.end?.winner).toBe('red');
     });
 
-    it('keeps a 30v30 bout to one or two waves a turn on average', () => {
+    it('groups a 30v30 bout into about one wave per two strikes', () => {
         const fighter = { species: 'Machop', level: 30, moves: ['Karate Chop', 'Low Kick', 'Leer', 'Focus Energy'] };
         const side = Array.from({ length: 30 }, () => ({ ...fighter, moves: [...fighter.moves] }));
         const sim = new ColosseumSim(
@@ -72,7 +72,12 @@ describe('presenter wave grouping', () => {
             ms += turnDurationMs(turn, BALANCE.colosseumPresenter.speeds[2]);
         }
         expect(strikes).toBe(sim.result!.strikes);
-        expect(waves / turns).toBeLessThanOrEqual(2.5);
+        // Per strike, not per turn: since the start lines moved in (doc 64
+        // §3.2) a 30v30 meets in fewer, fuller turns (this bout: 12 turns,
+        // 125 strikes, 57 waves; before, 29 turns, 132 strikes, 60 waves),
+        // so waves a turn rose while waves a bout and the bout's length fell.
+        expect(waves / strikes).toBeLessThanOrEqual(0.5);
+        expect(turns).toBeGreaterThan(0);
         // Doc 64 §3.7: a Finale is under about a minute at 2×, not the
         // several minutes a strike-by-strike queue would take.
         expect(ms).toBeLessThan(75_000);

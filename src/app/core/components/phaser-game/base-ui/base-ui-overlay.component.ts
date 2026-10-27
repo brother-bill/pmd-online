@@ -14,6 +14,7 @@ import { RhythmOverlayComponent } from '../../../../shared/components/overlays/r
 import { RestaurantHudComponent } from '../../../../shared/components/overlays/restaurant/hud/restaurant-hud.component';
 import { RestaurantPlanningDockComponent } from '../../../../shared/components/overlays/restaurant/planning/restaurant-planning-dock.component';
 import { ColosseumHudComponent } from '../../../../shared/components/overlays/colosseum/colosseum-hud.component';
+import { ColosseumPlacementComponent } from '../../../../shared/components/overlays/colosseum-placement/colosseum-placement.component';
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { WorldMapOverlayComponent } from '../../../../shared/components/overlays/world-map/world-map-overlay.component';
@@ -35,6 +36,7 @@ import { UiSettingsService } from '../../../services/ui-settings/ui-settings.ser
         RestaurantHudComponent,
         RestaurantPlanningDockComponent,
         ColosseumHudComponent,
+        ColosseumPlacementComponent,
         DebugMenuComponent,
         HomeEditorComponent,
         WorldMapOverlayComponent,

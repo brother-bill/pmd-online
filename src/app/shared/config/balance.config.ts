@@ -2263,7 +2263,20 @@ export const BALANCE = {
         maxPerSide: 30,
         maxBodies: 60,
         /** Distinct species per side (sheet requests, doc 64 §8.2). */
-        maxSpeciesPerSide: 4,
+        maxSpeciesPerSide: 6,
+        /**
+         * The fewest species a side fields, per bout, where its head count
+         * allows (owner, 2026-10-26: "more than 2 species a team as the
+         * bouts go on"). A legend's lone body is its own species.
+         */
+        minSpeciesPerSide: [1, 1, 2, 2, 3, 3, 3, 4, 5],
+        /**
+         * The share of fighters in shiny coats, per bout: cosmetic only, the
+         * stats are the species' own. The Finale's is high on purpose.
+         */
+        shinyChance: [0.01, 0.01, 0.015, 0.015, 0.02, 0.02, 0.03, 0.04, 0.12],
+        /** A fighter's level is its side's, give or take this, so a rank is not a row of clones. */
+        levelSpread: 1,
         /**
          * A bout that has not ended by this many turns is decided on team
          * HP% (doc 25 §5.3's rule). Big bouts take longer to close.
@@ -2273,6 +2286,51 @@ export const BALANCE = {
         turnLimitLargeFromBodies: 30,
         /** AI sight in the pit: the whole arena (`neutralSides`). */
         sight: 40,
+        /**
+         * Tiles between the two front lines at the start (`frontColumn`),
+         * the same in every pit. Was the pit's width less four, 12 to 30
+         * tiles: a ranged side fired for five turns or more before a melee
+         * side arrived (owner, 2026-10-26: "ranged moves are OP"). Odd,
+         * because every pit is an even number of tiles wide and the two
+         * sides mirror about its centre line.
+         */
+        frontGap: 5,
+        /**
+         * Columns a side may be placed in, its front line included
+         * (`formationArea`): a ranged team cannot be parked out of reach.
+         */
+        formationDepth: 3,
+        /**
+         * A placed formation is priced on its own (doc 64 §1.6): the bank's
+         * line is for the default line-up, and the harness measured a moved
+         * formation worth anything from −60 to +60pp on one row (one row
+         * up or down is enough). So a custom formation is simulated with
+         * the backer's kit on `formationPriceSims[bout]` seeds, and the
+         * book's probability is that share plus `formationNoiseK` standard
+         * errors: the margin that keeps a player who re-places and
+         * re-prices from finding a price the noise flattered.
+         */
+        formationPriceSims: [400, 400, 400, 320, 320, 240, 240, 200, 200],
+        formationNoiseK: 2,
+        /**
+         * Work per frame while a formation is priced (ms). The arena stands
+         * still meanwhile (only the cursor pulses), so the sims take most
+         * of each frame: at 24 ms a bout-1 price took ~40 s in a headless
+         * browser, the frames' own cost dwarfing the sims between them.
+         */
+        formationPriceSliceMs: 120,
+        /**
+         * Friendly fire (`EnemyAI`, `neutralSides` only). A move that also
+         * washes over the user's own side (Magnitude, Earthquake, Surf,
+         * Explosion: `target: 'all'`) is fired only when the foes it hits
+         * outweigh the allies by `aiAreaMinNet`, each body counted by the
+         * move's type effectiveness on it (0 when immune) and each ally
+         * `aiFriendlyFireWeight` times over. So nine Geodudes never quake
+         * each other (Ground is super-effective on Rock), and a flying side's
+         * Earthquake user fires at will.
+         */
+        aiFriendlyFireWeight: 1.5,
+        aiAreaMinNet: 1,
         /** `getDungeonLevel` the sim reports: past every BP-cap row. */
         dungeonLevel: 999,
 

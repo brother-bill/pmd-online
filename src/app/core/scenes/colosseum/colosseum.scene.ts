@@ -11,7 +11,8 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-a
 import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/particle-loader.service';
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
-import { ColosseumSim, colosseumTurnLimit } from '../../../shared/lib/colosseum/colosseum-sim';
+import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../../../shared/lib/colosseum/colosseum-sim';
+import { openFormation, type FormationEdit } from '../../../shared/lib/colosseum/colosseum-formation';
 import { FINALE_BOUT } from '../../../shared/lib/colosseum/colosseum-run';
 import type { ColosseumMatchup, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import { AssetService } from '../../services/asset.service';
@@ -33,6 +34,7 @@ import { LogWriter, logRoster, type LogFighter } from '../../../shared/component
 import { hopInsLeft, hopMoveChoices, orderFor, type HopMoveChoice } from '../../../shared/lib/colosseum/colosseum-hop-in';
 import type { ColosseumEvent } from '../../../shared/lib/colosseum/colosseum-types';
 import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
+import { ColosseumPlacementStore } from '../../services/colosseum/colosseum-placement.store';
 import { BaseScene } from '../base/base.scene';
 import {
     ColosseumPresenter,
@@ -101,6 +103,8 @@ const HOSTS = ['Marowak', 'Hitmonchan'] as const;
  * gets the full height).
  */
 export const HUD_TOP_PX = 72;
+/** The placement panel's column on the right (design px), kept clear of the pit. */
+export const PLACEMENT_PANEL_PX = 440;
 /** The ring texture and the darkness outside the bowl. */
 const DARK_HEX = `#${ARENA_DARK.map(c => c.toString(16).padStart(2, '0')).join('')}`;
 export const HUD_SCOREBOARD_PX = 96;
@@ -116,7 +120,15 @@ const DEPTH = {
     crowd: 20,
     prop: 30,
     host: 40,
+    /** The placement grid: over the sand and its lines, under every fighter. */
+    grid: 8,
+    /** The placement cursor: over the fighters, so a body never hides it. */
+    cursor: 190,
 } as const;
+
+/** The placement cursor's colours: gold on a dark keyline, readable on any sand. */
+const CURSOR_GOLD = 0xf8d030;
+const CURSOR_KEYLINE = 0x101828;
 
 interface HostBody {
     driver: PMDAnimationDriver;
@@ -140,6 +152,7 @@ interface CrowdSheet {
 export class ColosseumScene extends BaseScene {
     private readonly runService = inject(ColosseumRunService);
     private readonly hud = inject(ColosseumHudStore);
+    private readonly placement = inject(ColosseumPlacementStore);
     private readonly pokemonLoader = inject(PokemonLoaderService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly assets = inject(AssetService);
@@ -170,6 +183,12 @@ export class ColosseumScene extends BaseScene {
     private syncing: Promise<void> = Promise.resolve();
     /** The hop-in prompt the bout is paused on: its resolver and its choices. */
     private hopWait: { resolve: (choice: HopOrderChoice | string | null) => void; choices: HopMoveChoice[] } | null = null;
+    /** The placement phase's drawing: the area, then the cursor on top. */
+    private placeGrid: Phaser.GameObjects.Graphics | null = null;
+    private placeCursor: Phaser.GameObjects.Graphics | null = null;
+    private drawnEdit: FormationEdit | null = null;
+    /** The staged line-up: fighter ids per side, in matchup order. */
+    private stagedIds: Record<ColosseumSide, string[]> = { red: [], blue: [] };
 
     constructor() {
         super(Scenes.Colosseum);
@@ -230,7 +249,17 @@ export class ColosseumScene extends BaseScene {
             void playParticleEvent(this, this.particleLoader, data, { x: cam.midPoint.x, y: cam.midPoint.y });
         });
         this.input.keyboard?.on('keydown-ESC', () => {
+            // Escape in the placement phase is the placement's own Back.
+            if (this.placement.edit()) return;
             if (!this.boutRunning && this.hud.stage() !== 'loading') this.leave();
+        });
+        this.input.on(Phaser.Input.Events.POINTER_MOVE, (pointer: Phaser.Input.Pointer) => {
+            const tile = this.placementTile(pointer);
+            if (tile) this.placement.hover(tile);
+        });
+        this.input.on(Phaser.Input.Events.POINTER_DOWN, (pointer: Phaser.Input.Pointer) => {
+            const tile = this.placementTile(pointer);
+            if (tile) this.placement.click(tile);
         });
         // Leaving: the next scene's entry sweeps every sheet but its own
         // (`unloadAllExcept`) while this one still updates for the frame the
@@ -262,10 +291,15 @@ export class ColosseumScene extends BaseScene {
     protected override onUpdate(time: number, delta: number): void {
         this.presenter?.update(time, delta);
         this.refitOnViewChange();
+        this.drawPlacement(time);
         if (this.boutRunning && this.hud.stage() === 'watching') this.trackAction(time, delta);
     }
 
     protected override onShutdown(): void {
+        this.placement.close(null);
+        this.placeGrid = null;
+        this.placeCursor = null;
+        this.drawnEdit = null;
         this.presenter?.stop();
         this.presenter?.destroy();
         this.presenter = null;
@@ -329,7 +363,9 @@ export class ColosseumScene extends BaseScene {
         const { pit } = layout;
         const h = (pit.h - 1) * TILE;
         const y = pit.y * TILE + TILE / 2;
-        this.startLines = [3, pit.w - 3].map(col =>
+        // On each side's front line (its edge facing the centre), so the
+        // chalk shows exactly where the two lines face off.
+        this.startLines = [frontColumn(pit, 'red') + 1, frontColumn(pit, 'blue')].map(col =>
             this.add
                 .image((pit.x + col) * TILE, y, lineKey)
                 .setOrigin(0.5, 0)
@@ -583,7 +619,8 @@ export class ColosseumScene extends BaseScene {
      */
     private frameCamera(animate: boolean): void {
         if (!this.layout) return;
-        const fit = this.cameraFit(this.hud.stage() === 'watching' ? 'watching' : 'ready');
+        const stage = this.hud.stage();
+        const fit = this.cameraFit(stage === 'watching' || stage === 'placing' ? stage : 'ready');
         this.actionZoom = fit.zoom;
         this.actionZoomAt = this.time.now;
         const cam = this.cameras.main;
@@ -625,20 +662,23 @@ export class ColosseumScene extends BaseScene {
         if (this.boutRunning) this.actionZoomAt = 0;
     }
 
-    private cameraFit(stage: 'ready' | 'watching'): { zoom: number; centerX: number; centerY: number } {
+    private cameraFit(stage: 'ready' | 'watching' | 'placing'): { zoom: number; centerX: number; centerY: number } {
         const layout = this.layout!;
-        const watching = stage === 'watching';
         // The pit and its apron, the hosts' row included (owner 2026-10-26:
         // "zoom in more"; the stands show at the edges, the fighters are the
-        // subject). Between bouts a tile more, for the line-up at the gates.
-        const margin = watching ? APRON : APRON + 1;
+        // subject). Between bouts a tile more, for the line-up at the gates;
+        // while placing, the pit itself, beside the placement panel.
+        const margin = stage === 'ready' ? APRON + 1 : APRON;
         const world = {
             x: (layout.pit.x - margin) * TILE,
             y: (layout.pit.y - margin) * TILE,
             w: (layout.pit.w + margin * 2) * TILE,
             h: (layout.pit.h + margin * 2) * TILE,
         };
-        const view = this.view(stage);
+        const view =
+            stage === 'placing'
+                ? { x: 0, y: HUD_TOP_PX, w: 1920 - PLACEMENT_PANEL_PX, h: 1080 - HUD_TOP_PX - 16 }
+                : this.view(stage);
         return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps);
     }
 
@@ -750,9 +790,9 @@ export class ColosseumScene extends BaseScene {
     private async reveal(matchup: ColosseumMatchup): Promise<void> {
         this.ensurePit(matchup.pit);
         this.frameCamera(true);
-        // The reveal stands Red at the west gate; the sealed seed may swap
-        // ends at the lock, and the walk-out then shows it.
-        const sim = new ColosseumSim(matchup, { seed: 0, gates: 'redWest' });
+        // Red fights from the west gate and Blue from the east, always: the
+        // sides line up where they will fight.
+        const sim = new ColosseumSim(matchup, { seed: 0 });
         const opening = sim.entities.map(e => ({ ...e, position: { ...e.position } }));
         const plan: ColosseumBoutPlan = {
             matchup,
@@ -764,15 +804,147 @@ export class ColosseumScene extends BaseScene {
             result: { winner: null, reason: 'ko', turns: 0, hpShare: { red: 1, blue: 1 }, survivors: { red: 0, blue: 0 }, strikes: 0 },
         };
         this.stagedMatchupId = matchup.id;
+        this.stagedIds = {
+            red: opening.filter(e => plan.sides.get(e.id) === 'red').map(e => e.id),
+            blue: opening.filter(e => plan.sides.get(e.id) === 'blue').map(e => e.id),
+        };
         this.startLinesFor(plan);
         await this.presenter!.stage(plan);
         this.cheer(0.5);
     }
 
+    /**
+     * Lock a bet: first the placement phase (doc 64 §1.6), where the player
+     * arranges the side they backed, then the sealed bet with that
+     * formation. Back from the placement returns to the bet panel with
+     * nothing staked.
+     */
     private async bet(side: ColosseumSide, stake: number): Promise<boolean> {
-        const ok = await this.runService.placeBet(side, stake);
+        const row = this.runService.currentRow();
+        if (!row || !this.presenter) return false;
+        await this.syncing;
+        if (this.stagedMatchupId !== row.matchup.id) await this.reveal(row.matchup);
+        if (!this.scene.isActive()) return false;
+        const edit = openFormation(side, row.matchup[side].length, row.matchup.pit);
+        this.hud.setStage('placing');
+        this.frameCamera(true);
+        const labels = row.matchup[side].map(f =>
+            this.trans.instant('story.colosseum.place.fighter', { species: f.species, level: f.level }),
+        );
+        const line = this.runService.currentLine();
+        const outcome = await this.placement.open(edit, labels, {
+            line: line ? line[side] : 0,
+            price: (tiles, opts) =>
+                this.runService.priceFormation(side, tiles, { ...opts, cancelled: () => opts.cancelled() || !this.scene.isActive() }),
+        });
+        this.restageDefault(side, edit);
+        if (!this.scene.isActive()) return false;
+        if (!outcome) {
+            this.hud.setStage('ready');
+            this.frameCamera(true);
+            return false;
+        }
+        const ok = await this.runService.placeBet(side, stake, outcome.tiles);
+        if (ok && outcome.tiles) this.showFormation(side, outcome.tiles);
+        this.hud.setStage('ready');
         if (ok) this.queueSync();
+        else this.frameCamera(true);
         return ok;
+    }
+
+    // ─── The placement phase ───────────────────────────────────────────────
+
+    /** The pit tile under the pointer while a placement is open, else null. */
+    private placementTile(pointer: Phaser.Input.Pointer): { x: number; y: number } | null {
+        if (!this.placement.edit() || !this.layout) return null;
+        const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        const x = Math.floor(world.x / TILE) - this.layout.pit.x;
+        const y = Math.floor(world.y / TILE) - this.layout.pit.y;
+        return { x, y };
+    }
+
+    /** Stand the backed side on `tiles` (the sealed bout re-stages from its plan anyway). */
+    private showFormation(side: ColosseumSide, tiles: readonly { x: number; y: number }[]): void {
+        this.stagedIds[side].forEach((id, i) => {
+            const t = tiles[i];
+            if (t) this.presenter?.moveStaged(id, t.x, t.y);
+        });
+    }
+
+    /** Back to the default line-up after a placement closes. */
+    private restageDefault(side: ColosseumSide, edit: FormationEdit): void {
+        this.showFormation(side, openFormation(side, edit.tiles.length, edit.pit).tiles);
+    }
+
+    /**
+     * Draw the open placement: its area shaded in the side's colour with a
+     * tile grid, the held fighter's home tile, and the cursor, a thick gold
+     * frame on a dark keyline that pulses (still under reduced motion), and
+     * stand the fighters where the edit has them, the held one under the
+     * cursor. Redrawn only when the edit changes, except the pulse.
+     */
+    private drawPlacement(time: number): void {
+        const edit = this.placement.edit();
+        if (!edit || !this.layout) {
+            if (this.drawnEdit) {
+                this.placeGrid?.clear();
+                this.placeCursor?.clear();
+                this.drawnEdit = null;
+            }
+            return;
+        }
+        this.placeGrid ??= this.add.graphics().setDepth(DEPTH.grid);
+        this.placeCursor ??= this.add.graphics().setDepth(DEPTH.cursor);
+        const { pit } = this.layout;
+        const px = (tx: number) => (pit.x + tx) * TILE;
+        const py = (ty: number) => (pit.y + ty) * TILE;
+        if (edit !== this.drawnEdit) {
+            this.drawnEdit = edit;
+            const g = this.placeGrid.clear();
+            const tint = SIDE_COLOURS[edit.side].ring;
+            const { area } = edit;
+            g.fillStyle(tint, 0.22);
+            g.fillRect(px(area.x0), py(area.y0), (area.x1 - area.x0 + 1) * TILE, (area.y1 - area.y0 + 1) * TILE);
+            g.lineStyle(1, 0xffffff, 0.35);
+            for (let x = area.x0; x <= area.x1 + 1; x++) g.lineBetween(px(x), py(area.y0), px(x), py(area.y1 + 1));
+            for (let y = area.y0; y <= area.y1 + 1; y++) g.lineBetween(px(area.x0), py(y), px(area.x1 + 1), py(y));
+            g.lineStyle(3, tint, 0.95);
+            g.strokeRect(px(area.x0), py(area.y0), (area.x1 - area.x0 + 1) * TILE, (area.y1 - area.y0 + 1) * TILE);
+            if (edit.held !== null) {
+                const home = edit.tiles[edit.held]!;
+                g.fillStyle(CURSOR_GOLD, 0.3);
+                g.fillRect(px(home.x), py(home.y), TILE, TILE);
+            }
+            // The preview: the held fighter under the cursor, and whoever
+            // stands there on the held one's tile (the swap Confirm makes).
+            const shown = edit.tiles.map(t => ({ ...t }));
+            if (edit.held !== null) {
+                const here = shown.findIndex(t => t.x === edit.cursor.x && t.y === edit.cursor.y);
+                if (here >= 0 && here !== edit.held) shown[here] = { ...edit.tiles[edit.held]! };
+                shown[edit.held] = { ...edit.cursor };
+            }
+            this.showFormation(edit.side, shown);
+        }
+        const c = this.placeCursor.clear();
+        const pulse = this.reducedMotion ? 1 : 0.75 + 0.25 * Math.sin(time / 160);
+        const x = px(edit.cursor.x);
+        const y = py(edit.cursor.y);
+        c.lineStyle(6, CURSOR_KEYLINE, 0.9);
+        c.strokeRect(x - 1, y - 1, TILE + 2, TILE + 2);
+        c.lineStyle(4, CURSOR_GOLD, pulse);
+        c.strokeRect(x, y, TILE, TILE);
+        // Corner ticks outside the frame: the cursor reads even over a body.
+        c.fillStyle(CURSOR_GOLD, pulse);
+        const k = 6;
+        for (const [cx, cy, sx, sy] of [
+            [x - 4, y - 4, 1, 1],
+            [x + TILE + 4, y - 4, -1, 1],
+            [x - 4, y + TILE + 4, 1, -1],
+            [x + TILE + 4, y + TILE + 4, -1, -1],
+        ] as const) {
+            c.fillRect(Math.min(cx, cx + sx * k), cy - (sy < 0 ? 2 : 0), k, 2);
+            c.fillRect(cx - (sx < 0 ? 2 : 0), Math.min(cy, cy + sy * k), 2, k);
+        }
     }
 
     /**

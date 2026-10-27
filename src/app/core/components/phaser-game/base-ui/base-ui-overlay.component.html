@@ -38,6 +38,9 @@
          until the scene binds its actions. -->
     @defer (when inColosseum()) {
         <app-colosseum-hud></app-colosseum-hud>
+        <!-- The placement phase (doc 64 §1.6): renders only while the
+             scene holds a placement open. -->
+        <app-colosseum-placement></app-colosseum-placement>
     }
     <!-- The dungeon gate's world map (doc 41 §3.1). Design space, not a CDK
          pane, so the fitted stage lands at the same real pixels at every

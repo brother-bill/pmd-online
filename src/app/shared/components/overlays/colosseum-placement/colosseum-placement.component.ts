@@ -1,0 +1,349 @@
+import type { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, effect, inject, viewChild, viewChildren } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { BALANCE } from '../../../config/balance.config';
+import { ColosseumPlacementStore } from '../../../../core/services/colosseum/colosseum-placement.store';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { fighterAt } from '../../../lib/colosseum/colosseum-formation';
+
+export type PlacementChoice = 'start' | 'move' | 'reset' | 'back' | 'accept' | 'keep' | 'stop';
+
+/** Grid-mode actions, through `LibGamepadService` (the Angular input world). */
+const GRID_ACTIONS = {
+    up: { name: 'colosseumPlaceUp', keyboard: ['arrowup', 'w'], buttons: [LibGamepadButton.DPAD_UP], dx: 0, dy: -1 },
+    down: { name: 'colosseumPlaceDown', keyboard: ['arrowdown', 's'], buttons: [LibGamepadButton.DPAD_DOWN], dx: 0, dy: 1 },
+    left: { name: 'colosseumPlaceLeft', keyboard: ['arrowleft', 'a'], buttons: [LibGamepadButton.DPAD_LEFT], dx: -1, dy: 0 },
+    right: { name: 'colosseumPlaceRight', keyboard: ['arrowright', 'd'], buttons: [LibGamepadButton.DPAD_RIGHT], dx: 1, dy: 0 },
+} as const;
+const GRID_PICK = { name: 'colosseumPlacePick', keyboard: ['enter', ' '], buttons: [LibGamepadButton.A] };
+const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'], buttons: [LibGamepadButton.B] };
+
+/**
+ * The Colosseum's placement phase (doc 64 §1.6): before a bout is sealed,
+ * the player arranges the side they backed inside its formation area.
+ *
+ * Two input modes, so the arrows never mean two things at once:
+ *
+ * - **Menu** (on open): a column of `libGameBtn` buttons in the lib's
+ *   strong focus scope (`lib-game-focus-strong`, the same ring the HUD
+ *   wears): Start the bout, Move fighters, Reset, Back. Start is first and
+ *   takes focus, so the default layout is one press away. The dialog bridge
+ *   walks them (arrows, WASD, d-pad), Enter/Space/Ⓐ press one, and Escape
+ *   or Ⓑ is Back.
+ * - **Grid** (Move fighters): the arrows, WASD or the d-pad walk a cursor
+ *   over the area in the arena, which the scene draws in Phaser as a thick,
+ *   pulsing gold frame; Enter, Space or Ⓐ picks a fighter up and puts it
+ *   down (on another fighter, the two swap); Escape or Ⓑ puts a held
+ *   fighter back, then returns to the menu, which takes focus again.
+ *
+ * Start on the default line-up seals the bet on the bank's line. Start on a
+ * moved formation asks the book for its own price first (doc 64 §1.6):
+ * the menu becomes Stop pricing while the sims run, then Bet at ×N, Keep
+ * placing and Back, or only Keep placing and Back when the book refuses
+ * that placement.
+ *
+ * The pointer works in both: a click on a fighter, then on a tile, moves it
+ * (the scene's pointer handlers), and every menu item is clickable. The
+ * cursor's tile and its occupant are announced in a polite live region, so
+ * the grid is usable by ear as well as by eye.
+ */
+@Component({
+    selector: 'app-colosseum-placement',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective],
+    template: `
+        @if (store.edit(); as edit) {
+            <section
+                #panel
+                class="placement lib-game-focus-strong"
+                data-testid="colosseum-placement"
+                [attr.aria-label]="t('story.colosseum.place.title')"
+                (focusin)="onFocusIn()">
+                <h2 class="title">{{ t('story.colosseum.place.title') }}</h2>
+                <p class="intro">{{ intro() }}</p>
+                <p class="keys">{{ t('story.colosseum.place.pricingNote') }}</p>
+                <div class="placement-menu" role="group" [attr.aria-label]="t('story.colosseum.place.menuLabel')">
+                    @for (option of options(); track option.value; let first = $first) {
+                        <button
+                            #choice
+                            type="button"
+                            libGameBtn
+                            [variant]="first ? 'primary' : 'secondary'"
+                            [attr.data-testid]="'colosseum-place-' + option.value"
+                            (click)="onSelected(option.value)"
+                            (keydown.escape)="onEscape($event)">
+                            {{ option.label }}
+                        </button>
+                    }
+                </div>
+                @if (quoteText(); as text) {
+                    <p class="quote" role="status" aria-live="polite" data-testid="colosseum-placement-quote">{{ text }}</p>
+                }
+                @if (store.mode() === 'grid') {
+                    <p class="keys" data-testid="colosseum-placement-keys">{{ gridHelp() }}</p>
+                }
+                <p class="keys">{{ t('story.colosseum.place.gridPointer') }}</p>
+                <p class="status" role="status" aria-live="polite" data-testid="colosseum-placement-status">{{ status() }}</p>
+            </section>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                color: #fff;
+            }
+            /* Docked in the right-hand column the scene keeps clear of the
+               pit while placing (PLACEMENT_PANEL_PX in colosseum.scene.ts). */
+            .placement {
+                pointer-events: auto;
+                position: absolute;
+                top: 88px;
+                right: 16px;
+                width: 408px;
+                max-height: calc(var(--ui-box-h, 1080px) - 104px);
+                overflow-y: auto;
+                box-sizing: border-box;
+                padding: 14px 18px;
+                /* Near-opaque, like the HUD's bars: the stands run on under
+                   the panel and a see-through one shows half the crowd. */
+                background: rgba(22, 19, 14, 0.96);
+                border: calc(6px * var(--ui-font-scale, 1)) solid #f8f8f8;
+                border-image: var(--pmd-menu-border);
+                border-radius: calc(8px * var(--ui-font-scale, 1));
+                text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+            }
+            .title {
+                margin: 0 0 6px;
+                font-size: calc(22px * var(--ui-font-scale, 1));
+                color: var(--pmd-gold, #f8d030);
+            }
+            .intro,
+            .keys,
+            .status {
+                margin: 6px 0 0;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+            .keys {
+                color: var(--pmd-info, #9fd3ff);
+            }
+            .status {
+                color: var(--pmd-gold, #f8d030);
+            }
+            .quote {
+                margin: 10px 0 0;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 1;
+                color: var(--pmd-gold, #f8d030);
+            }
+            .placement-menu {
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+                margin-top: 10px;
+            }
+            /* The panel's own type size, as the HUD sets its buttons' (the
+               lib's default is 1rem of the unscaled page); the ring, fill and
+               padding stay the lib's. */
+            .placement-menu .lib-game-btn {
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+        `,
+    ],
+})
+export class ColosseumPlacementComponent {
+    protected readonly store = inject(ColosseumPlacementStore);
+    private readonly gamepad = inject(LibGamepadService);
+    private readonly trans = inject(TranslationService);
+    private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('choice');
+    private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+
+    /** The menu: placing, then whatever the book's quote allows. */
+    /** Set for the rest of the press that took the grid back to the menu. */
+    private gridBackPress = false;
+
+    private readonly choices = computed<readonly PlacementChoice[]>(() => {
+        switch (this.store.quote()?.state) {
+            case 'pricing':
+                return ['stop'];
+            case 'priced':
+                return ['accept', 'keep', 'back'];
+            case 'refused':
+                return ['keep', 'back'];
+            default:
+                return ['start', 'move', 'reset', 'back'];
+        }
+    });
+
+    protected readonly options = computed<{ label: string; value: PlacementChoice }[]>(() => {
+        const quote = this.store.quote();
+        const multiple = quote?.state === 'priced' ? quote.multiple.toFixed(2) : '';
+        return this.choices().map(choice => ({ label: this.t(`story.colosseum.place.${choice}`, { multiple }), value: choice }));
+    });
+
+    /** The book's answer on a moved formation, read out politely with it. */
+    protected readonly quoteText = computed(() => {
+        const quote = this.store.quote();
+        switch (quote?.state) {
+            case 'pricing':
+                return this.t('story.colosseum.place.pricing', { percent: Math.floor(quote.done * 100) });
+            case 'priced':
+                return this.t('story.colosseum.place.priced', { multiple: quote.multiple.toFixed(2), line: quote.line.toFixed(2) });
+            case 'refused':
+                return this.t('story.colosseum.place.refused', { line: quote.line.toFixed(2) });
+            default:
+                return '';
+        }
+    });
+
+    protected readonly intro = computed(() => {
+        const edit = this.store.edit();
+        if (!edit) return '';
+        return this.t('story.colosseum.place.intro', {
+            side: this.t(`story.colosseum.side.${edit.side}`),
+            depth: BALANCE.colosseum.formationDepth - 1,
+        });
+    });
+
+    protected readonly gridHelp = computed(() =>
+        this.gamepad.lastDevice() === LibGamepadInputDevice.GAMEPAD
+            ? this.t('story.colosseum.place.gridPad')
+            : this.t('story.colosseum.place.gridKeys'),
+    );
+
+    /** The cursor's tile and who stands on it, and what is held. */
+    protected readonly status = computed(() => {
+        const edit = this.store.edit();
+        if (!edit) return '';
+        // While a quote stands, the quote's own live region is the news.
+        if (this.store.quote()) return '';
+        const labels = this.store.labels();
+        const here = fighterAt(edit, edit.cursor);
+        const front = edit.side === 'red' ? edit.area.x1 : edit.area.x0;
+        const tile = this.t('story.colosseum.place.tile', {
+            row: edit.cursor.y + 1,
+            depth: Math.abs(front - edit.cursor.x) + 1,
+            who: here === null ? this.t('story.colosseum.place.empty') : (labels[here] ?? ''),
+        });
+        if (edit.held === null) return tile;
+        return `${this.t('story.colosseum.place.holding', { who: labels[edit.held] ?? '' })} ${tile}`;
+    });
+
+    constructor() {
+        const destroyRef = inject(DestroyRef);
+        const dialogs = inject(DialogService);
+
+        // The HUD under this panel claims the dialog bridge's arrows and pad
+        // for its own surface, so an arrow here would walk focus out into the
+        // HUD's buttons. While the placement is up it claims them on top:
+        // in the menu the bridge walks this panel's buttons (Ⓑ is Back); in
+        // the grid the panel reads its own keys, so the claim is self-driven
+        // and one press never both moves the grid cursor and walks focus.
+        let releaseClaim: (() => void) | null = null;
+        let claimedGrid: boolean | null = null;
+        afterRenderEffect(() => {
+            const el = this.panel()?.nativeElement ?? null;
+            const grid = this.store.mode() === 'grid';
+            if (releaseClaim && (!el || claimedGrid !== grid)) {
+                releaseClaim();
+                releaseClaim = null;
+            }
+            if (el && !releaseClaim) {
+                releaseClaim = dialogs.claimInput({ element: el, cancel: () => this.onBack(), selfDriven: grid });
+                claimedGrid = grid;
+            }
+        });
+        destroyRef.onDestroy(() => releaseClaim?.());
+        const all = [...Object.values(GRID_ACTIONS), GRID_PICK, GRID_BACK];
+        for (const a of all) this.gamepad.registerAction(a.name, { keyboard: [...a.keyboard], gamepad: { buttons: [...a.buttons] } });
+        destroyRef.onDestroy(() => {
+            for (const a of all) this.gamepad.unregisterAction(a.name);
+        });
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(destroyRef))
+            .subscribe(event => {
+                if (event.type !== 'down' || !this.store.edit() || this.store.mode() !== 'grid') return;
+                const step = Object.values(GRID_ACTIONS).find(a => a.name === event.action);
+                if (step) this.store.move(step.dx, step.dy);
+                else if (event.action === GRID_PICK.name) this.store.activate();
+                else if (event.action === GRID_BACK.name) {
+                    // The menu takes the arrows back in this same press, and
+                    // its own Back listens on the same key: that one press
+                    // must not also leave the placement.
+                    this.gridBackPress = true;
+                    setTimeout(() => (this.gridBackPress = false));
+                    this.store.back();
+                }
+            });
+        // Back to the menu (Escape or Ⓑ in the grid): the first button takes
+        // focus again, so the focus ring is never left on nothing. So does a
+        // new menu (a quote arriving or leaving swaps the buttons).
+        effect(() => {
+            this.choices();
+            if (this.store.mode() === 'menu' && this.store.edit()) {
+                queueMicrotask(() => this.buttons()[0]?.nativeElement.focus());
+            }
+        });
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** A pointer or Tab into the menu while in grid mode hands the arrows back to it. */
+    protected onFocusIn(): void {
+        if (this.store.mode() === 'grid') this.store.setMode('menu');
+    }
+
+    /** Escape on the menu (the grid's own Escape is a `LibGamepadService` action). */
+    protected onEscape(event: Event): void {
+        if (this.store.mode() !== 'menu') return;
+        event.preventDefault();
+        this.onBack();
+    }
+
+    /** Escape or Ⓑ on the menu: out of a quote back to placing, else back to the bet. */
+    protected onBack(): void {
+        if (this.gridBackPress) return;
+        if (this.store.quote()) this.store.keepPlacing();
+        else this.store.cancel();
+    }
+
+    protected onSelected(choice: PlacementChoice): void {
+        switch (choice) {
+            case 'accept':
+                this.store.accept();
+                return;
+            case 'keep':
+            case 'stop':
+                this.store.keepPlacing();
+                return;
+            case 'start':
+                this.store.confirm();
+                return;
+            case 'move':
+                this.store.setMode('grid');
+                // The grid's cursor is drawn in the arena; the DOM focus
+                // leaves the menu so its arrows cannot also walk the list.
+                (this.panel()?.nativeElement.ownerDocument.activeElement as HTMLElement | null)?.blur();
+                return;
+            case 'reset':
+                this.store.reset();
+                return;
+            case 'back':
+                this.store.cancel();
+                return;
+        }
+    }
+}

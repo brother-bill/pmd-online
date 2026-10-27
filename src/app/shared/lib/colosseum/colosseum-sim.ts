@@ -68,15 +68,15 @@ export interface ColosseumSimOptions {
     /** Override the ladder's turn limit (specs). */
     turnLimit?: number;
     /**
-     * Which gate Red walks out of. Default `seeded`: a coin flip on the
-     * bout's own stream. The shipped AI breaks ties in a fixed scan order,
-     * which at 30v30 is worth ~17pp to the EAST gate on identical teams
-     * (phase-0 harness), so a fixed gate per colour would make Blue the
-     * favourite of every mirror. The flip puts that edge on a coin, and the
-     * bank's odds measure bouts over both.
+     * Where each side's fighters stand at the start, by fighter index, in
+     * pit tiles (the player's placement, doc 64 §3.6). A side left out, or a
+     * formation `validFormation` refuses, stands in `spawnTiles`' default.
      */
-    gates?: 'seeded' | 'redWest' | 'redEast';
+    formation?: ColosseumFormation;
 }
+
+/** Placed tiles per side, fighter i at `tiles[i]`. */
+export type ColosseumFormation = Partial<Record<ColosseumSide, readonly GridPosition[]>>;
 
 interface Fighter {
     entity: DungeonEntity;
@@ -97,34 +97,91 @@ export function colosseumTurnLimit(bodies: number): number {
 }
 
 /**
- * Formation tiles for one gate (`'red'` is the west gate, `'blue'` the
- * east): columns from the gate inward, each column centred on the pit's
- * middle row. East is west mirrored about the vertical centre line, so
- * neither side starts closer. Which colour gets which gate is the sim's
- * seeded coin flip (`ColosseumSimOptions.gates`).
+ * A side's front line: the column nearest the centre it may stand in. Red
+ * always fights from the WEST gate and Blue from the east (owner,
+ * 2026-10-26: a side stays on the side it lined up on), the two front lines
+ * `BALANCE.colosseum.frontGap` tiles apart whatever the pit's width, so a
+ * ranged side gets the same few turns of free fire in a 2v1 as in the
+ * Finale. East is west mirrored about the centre line.
+ */
+export function frontColumn(pit: { w: number }, side: ColosseumSide): number {
+    const west = Math.floor((pit.w - 1 - C.frontGap) / 2);
+    return side === 'red' ? west : pit.w - 1 - west;
+}
+
+/**
+ * The tiles a side may be placed on: its front line and up to
+ * `formationDepth − 1` columns behind it, every row of the pit. The depth
+ * limit is what stops a ranged team being parked out of reach.
+ */
+export function formationArea(pit: { w: number; h: number }, side: ColosseumSide): { x0: number; x1: number; y0: number; y1: number } {
+    const front = frontColumn(pit, side);
+    const back = side === 'red' ? front - (C.formationDepth - 1) : front + (C.formationDepth - 1);
+    return { x0: Math.min(front, back), x1: Math.max(front, back), y0: 0, y1: pit.h - 1 };
+}
+
+/**
+ * The default formation for one side: columns from the front line back,
+ * each column centred on the pit's middle row (the phase-1 layout, moved up
+ * to the front line). Fighter 0 stands front and top.
  */
 export function spawnTiles(count: number, pit: { w: number; h: number }, side: ColosseumSide): GridPosition[] {
     const rows = Math.max(1, Math.min(count, pit.h - 2));
+    const front = frontColumn(pit, side);
+    const back = side === 'red' ? -1 : 1;
     const tiles: GridPosition[] = [];
     for (let i = 0; i < count; i++) {
         const col = Math.floor(i / rows);
         const inCol = Math.min(rows, count - col * rows);
         const row = i % rows;
         const top = Math.floor((pit.h - inCol) / 2);
-        const x = 1 + col;
-        tiles.push({ x: side === 'red' ? x : pit.w - 1 - x, y: top + row });
+        tiles.push({ x: front + back * col, y: top + row });
     }
     return tiles;
 }
 
-function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: number, pos: GridPosition, westGate: boolean): DungeonEntity {
-    const stats = createEntityStats(spec.species, spec.level);
+/** Is `tiles` a legal placement of `count` fighters for `side`? */
+export function validFormation(
+    tiles: readonly GridPosition[] | undefined,
+    count: number,
+    pit: { w: number; h: number },
+    side: ColosseumSide,
+): tiles is readonly GridPosition[] {
+    if (!Array.isArray(tiles) || tiles.length !== count) return false;
+    const area = formationArea(pit, side);
+    const seen = new Set<string>();
+    for (const t of tiles) {
+        if (!t || !Number.isInteger(t.x) || !Number.isInteger(t.y)) return false;
+        if (t.x < area.x0 || t.x > area.x1 || t.y < area.y0 || t.y > area.y1) return false;
+        const key = `${t.x},${t.y}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+    }
+    return true;
+}
+
+/** The tiles a side starts on: its valid placement, else the default. */
+export function startTiles(
+    count: number,
+    pit: { w: number; h: number },
+    side: ColosseumSide,
+    placed?: readonly GridPosition[],
+): GridPosition[] {
+    return validFormation(placed, count, pit, side) ? placed.map(t => ({ x: t.x, y: t.y })) : spawnTiles(count, pit, side);
+}
+
+function makeFighter(spec: ColosseumFighterSpec, side: ColosseumSide, index: number, pos: GridPosition): DungeonEntity {
+    // A mega fights on its mega forme's stats and types (the dex entry,
+    // "Charizard-Mega-X"); the sprite is the base species' mega coat.
+    const stats = createEntityStats(spec.mega ? `${spec.species}-${spec.mega}` : spec.species, spec.level);
     return {
         id: `${side === 'red' ? 'r' : 'b'}${index}`,
         speciesName: spec.species,
         pokemonId: '0000',
         position: { ...pos },
-        direction: westGate ? 'right' : 'left',
+        direction: side === 'red' ? 'right' : 'left',
+        ...(spec.mega ? { megaForme: spec.mega } : {}),
+        ...(spec.shiny ? { isShiny: true } : {}),
         stats,
         moves: [...spec.moves],
         heldItem: spec.heldItem ?? null,
@@ -171,8 +228,6 @@ export class ColosseumSim {
     private outcome: ColosseumResult | null = null;
     /** Hop-in orders for the next `step()` only (doc 64 §3.6), by fighter id. */
     private readonly orders = new Map<string, EntityAction>();
-    /** The gate Red walks out of, in spawnTiles' terms ('red' = west). */
-    readonly redGate: ColosseumSide;
 
     constructor(matchup: ColosseumMatchup, options: ColosseumSimOptions) {
         this.matchup = matchup;
@@ -181,8 +236,6 @@ export class ColosseumSim {
         this.record = options.record ?? false;
         const bodies = matchup.red.length + matchup.blue.length;
         this.turnLimit = options.turnLimit ?? colosseumTurnLimit(bodies);
-        const flip = this.stream() < 0.5;
-        this.redGate = options.gates === 'redWest' ? 'red' : options.gates === 'redEast' ? 'blue' : flip ? 'blue' : 'red';
 
         // The kit's rounding draws from a stream of its own, so a bout with a
         // kit plays the same battle draws as the bout without it (and a bout
@@ -192,11 +245,9 @@ export class ColosseumSim {
             const specs = matchup[side];
             const other = matchup[side === 'red' ? 'blue' : 'red'];
             const totals = kitTotals(options.kits?.[side], specs.length, other.length);
-            // spawnTiles speaks in gates: 'red' is the west gate, 'blue' the east.
-            const gate: ColosseumSide = side === 'red' ? this.redGate : this.redGate === 'red' ? 'blue' : 'red';
-            const tiles = spawnTiles(specs.length, matchup.pit, gate);
+            const tiles = startTiles(specs.length, matchup.pit, side, options.formation?.[side]);
             specs.forEach((spec, i) => {
-                const entity = makeFighter(spec, side, i, tiles[i]!, gate === 'red');
+                const entity = makeFighter(spec, side, i, tiles[i]!);
                 applyKitToFighter(entity, totals, kitStream);
                 const fighter: Fighter = { entity, side, regenPct: totals.regenPct, regenCarry: 0 };
                 this.fighters.push(fighter);
@@ -588,8 +639,12 @@ export class ColosseumSim {
             getAllCombatants: () => this.living(),
             getTeamLeader: () => undefined,
             isXpDisabled: () => true,
+            // Run Away's pinch (the only source of `terrified`) sends a hurt
+            // fighter backing off across the pit for the rest of the bout:
+            // a flight, not a reposition, and the pit has no stairs to run
+            // to (owner, 2026-10-26). The ability stays a dungeon rule.
             applyStatusToEntity: (target, status: StatusType, source, data) =>
-                this.status.apply(target, status, NO_MESSAGE, source, data),
+                status === 'terrified' ? false : this.status.apply(target, status, NO_MESSAGE, source, data),
             notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
             spendExtraPp: (entity, moveName, amount) => {
                 for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;

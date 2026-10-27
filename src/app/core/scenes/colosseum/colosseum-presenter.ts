@@ -356,27 +356,32 @@ export class ColosseumPresenter {
         // frames say nothing about a 30v30's.
         this.monitor = new DegradeMonitor('high', this.opts.forcedTier ?? null, this.opts.reducedMotion);
         this.budget = tierBudget(this.monitor.tier, this.bodies);
-        // One animation set per species (the union of its fighters' moves),
-        // so every fighter of a species shares one manager and one sheet.
-        const movesBySpecies = new Map<string, Set<string>>();
+        // One animation set per coat (species, shiny, mega: the union of its
+        // fighters' moves), so every fighter in one coat shares one manager
+        // and one sheet.
+        const coatOf = (e: ColosseumBoutPlan['opening'][number]) => `${e.speciesName}|${e.isShiny ? 's' : ''}|${e.megaForme ?? ''}`;
+        const coats = new Map<string, { species: string; shiny: boolean; mega?: string; moves: Set<string> }>();
         for (const e of plan.opening) {
-            const set = movesBySpecies.get(e.speciesName) ?? new Set<string>();
-            e.moves.forEach(m => set.add(m));
-            movesBySpecies.set(e.speciesName, set);
+            const key = coatOf(e);
+            const coat = coats.get(key) ?? { species: e.speciesName, shiny: e.isShiny === true, mega: e.megaForme, moves: new Set<string>() };
+            e.moves.forEach(m => coat.moves.add(m));
+            coats.set(key, coat);
         }
         const managers = new Map<string, Awaited<ReturnType<PokemonLoaderService['loadPokemon']>>>();
         await Promise.all(
-            [...movesBySpecies].map(async ([species, moves]) => {
-                const info = getPMDSpriteInfo(species);
+            [...coats].map(async ([key, coat]) => {
+                const info = getPMDSpriteInfo(coat.species);
                 try {
                     managers.set(
-                        species,
-                        await this.deps.pokemonLoader.loadPokemon(this.scene, info.spriteId, species, {
-                            animations: [...animationsForMoves([...moves]), 'Hurt'],
+                        key,
+                        await this.deps.pokemonLoader.loadPokemon(this.scene, info.spriteId, coat.species, {
+                            animations: [...animationsForMoves([...coat.moves]), 'Hurt'],
+                            ...(coat.shiny ? { shiny: true } : {}),
+                            ...(coat.mega ? { mega: coat.mega } : {}),
                         }),
                     );
                 } catch {
-                    managers.set(species, null as never);
+                    managers.set(key, null as never);
                 }
             }),
         );
@@ -413,7 +418,7 @@ export class ColosseumPresenter {
                 restRise: 0,
             };
             this.fighters.set(e.id, fighter);
-            const manager = managers.get(e.speciesName);
+            const manager = managers.get(coatOf(e));
             const mark = this.world(e.position.x, e.position.y);
             // Out of the gate: the corridor's mouth, staggered by row.
             const gateX = (west ? this.opts.gates.westX : this.opts.gates.eastX) * TILE + TILE / 2;
@@ -434,6 +439,20 @@ export class ColosseumPresenter {
         await Promise.all(arrivals);
         this.moving = false;
         for (const f of this.fighters.values()) f.driver?.setIdle(f.dir);
+        this.barsDirty = true;
+    }
+
+    /**
+     * The placement phase's preview (doc 64 §1.6, owned by the sim lane):
+     * stand a staged fighter on another tile, at once, facing the enemy.
+     */
+    moveStaged(id: string, tx: number, ty: number): void {
+        const f = this.fighters.get(id);
+        if (!f || this.live || (f.tx === tx && f.ty === ty)) return;
+        f.tx = tx;
+        f.ty = ty;
+        const at = this.world(tx, ty);
+        this.place(f, at.x, at.y);
         this.barsDirty = true;
     }
 

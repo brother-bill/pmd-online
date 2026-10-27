@@ -18,6 +18,7 @@ import {
     type BoutOutcome,
     type ColosseumRun,
 } from './colosseum-run';
+import type { GridPosition } from '../dungeon/turn-system/entity-types';
 import type { ColosseumSide, KitAffixKind, KitPiece, KitRarity } from './colosseum-types';
 import { isHop, type ColosseumHop } from './colosseum-hop-in';
 
@@ -63,6 +64,12 @@ export interface ColosseumBet {
      * until the bell is answered (and on every bout it does not ring).
      */
     hop?: ColosseumHop;
+    /**
+     * Where the player placed the backed side, sealed with the bet so a
+     * reload replays the same bout. Absent means the default layout; a
+     * placement the sim finds invalid for the pit also falls back to it.
+     */
+    formation?: GridPosition[];
 }
 
 export interface ColosseumSettled {
@@ -199,7 +206,17 @@ function isBet(v: unknown): v is ColosseumBet {
         (v['multiple'] as number) <= C.multipleMax &&
         isInt(v['seed']) &&
         isStr(v['matchupId']) &&
-        (v['hop'] === undefined || isHop(v['hop']))
+        (v['hop'] === undefined || isHop(v['hop'])) &&
+        (v['formation'] === undefined || isFormation(v['formation']))
+    );
+}
+
+function isFormation(v: unknown): v is GridPosition[] {
+    return (
+        Array.isArray(v) &&
+        v.length > 0 &&
+        v.length <= C.maxPerSide &&
+        v.every(t => isObj(t) && isNat(t['x']) && isNat(t['y']))
     );
 }
 

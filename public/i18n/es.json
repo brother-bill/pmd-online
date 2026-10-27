@@ -7572,6 +7572,29 @@
             },
             "panel": {
                 "scrollSides": "Luchadores de ambos bandos"
+            },
+            "place": {
+                "title": "Coloca a tus luchadores",
+                "intro": "Ordena al equipo {{side}} dentro de la zona iluminada: la primera línea y las {{depth}} líneas justo detrás.",
+                "start": "Empezar el combate",
+                "move": "Mover luchadores",
+                "reset": "Restablecer",
+                "back": "Volver a la apuesta",
+                "menuLabel": "Colocación",
+                "gridKeys": "Las flechas mueven el cursor. Intro coge o deja a un luchador. Esc vuelve al menú.",
+                "gridPad": "La cruceta mueve el cursor. Ⓐ coge o deja a un luchador. Ⓑ vuelve al menú.",
+                "gridPointer": "O haz clic en un luchador y luego en la casilla de destino.",
+                "tile": "Fila {{row}}, línea {{depth}} desde el frente: {{who}}",
+                "empty": "vacía",
+                "holding": "Llevas a {{who}}.",
+                "fighter": "{{species}} Nv{{level}}",
+                "pricing": "Marowak está calculando tu formación... {{percent}}%",
+                "priced": "Tu formación paga ×{{multiple}}. La línea de la alineación era ×{{line}}.",
+                "refused": "Marowak no acepta esa formación: hace el combate demasiado seguro. Sigue colocando o vuelve a la alineación para apostar a ×{{line}}.",
+                "pricingNote": "Mover luchadores cambia las cuotas, así que Marowak calcula el precio de una formación movida antes de que apuestes.",
+                "accept": "Apostar a ×{{multiple}}",
+                "keep": "Seguir colocando",
+                "stop": "Dejar de calcular"
             }
         }
     },

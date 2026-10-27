@@ -396,6 +396,27 @@ export class EnemyAI {
      * without changing a rung of it. Enemies carry no orders, so for them
      * every gate below reads exactly as it did before tactics existed.
      */
+    /**
+     * Could this AI ever spend a turn on `moveName`? False for a self-cast
+     * status move outside the setup tables (Double Team, Swords Dance,
+     * Recover: neither the setup picker nor the move picker models them),
+     * for the moves the picker declines by name, and for an unknown move.
+     * Static: it reads the tables, not a board. The Colosseum's moveset
+     * builder skips what this refuses (doc 64 §2.3).
+     */
+    static mayChoose(moveName: string): boolean {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return false;
+        }
+        if (move.category !== 'Status') return true;
+        if (moveName === BEAT_UP_MOVE || moveName === FLING_MOVE || moveName === UPROAR_MOVE) return false;
+        if (SELF_SETUP_MOVES[moveName] || DEFENSIVE_STATUS_MOVES[moveName] || moveName === CURSE_MOVE) return true;
+        return move.range !== 'self';
+    }
+
     static decide(
         entity: DungeonEntity,
         context: TurnEngineContext,
@@ -969,6 +990,13 @@ export class EnemyAI {
         // must not provoke a calm keeper as collateral while fighting a foe.
         if (move.target !== 'all' && move.target !== 'enemy') return false;
 
+        // The Colosseum weighs it instead (BALANCE.colosseum, doc 64 §3.2).
+        if (context.neutralSides && move.target === 'all') {
+            if (move.category === 'Status') return false;
+            const { foes, allies } = this.areaValue(entity, moveName, faceDir, context);
+            return allies > 0 && foes - BALANCE.colosseum.aiFriendlyFireWeight * allies < BALANCE.colosseum.aiAreaMinNet;
+        }
+
         const entityIsHostile = isEnemy(entity);
         const origDir = entity.direction;
         entity.direction = faceDir;
@@ -981,6 +1009,42 @@ export class EnemyAI {
         );
         entity.direction = origDir;
         return hitsOwnSide;
+    }
+
+    /**
+     * What a move fired in `faceDir` is worth to its user's side, in bodies
+     * (`neutralSides` only): every living body it would catch, counted by
+     * the move's type effectiveness on it (0 when immune), split into the
+     * other side's (`foes`) and the user's own (`allies`). A single-target
+     * move is worth at most one foe; Magnitude across a packed pit is worth
+     * every foe it shakes less what it does to its own side.
+     */
+    private static areaValue(
+        entity: DungeonEntity,
+        moveName: string,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): { foes: number; allies: number } {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return { foes: 0, allies: 0 };
+        }
+        const gen = pmdGenerations.get(9);
+        const origDir = entity.direction;
+        entity.direction = faceDir;
+        const caught = RangeResolver.findTargetsInRange(entity, moveName, context);
+        entity.direction = origDir;
+        let foes = 0;
+        let allies = 0;
+        for (const t of caught) {
+            if (t.stats.hp <= 0 || t.id === entity.id) continue;
+            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(move.type, t.stats.types, gen) : 1;
+            if (areHostile(entity, t)) foes += eff;
+            else allies += eff;
+        }
+        return { foes, allies };
     }
 
     /**
@@ -1054,6 +1118,7 @@ export class EnemyAI {
         const dx = player.position.x - entity.position.x;
         const dy = player.position.y - entity.position.y;
         const faceDir = directionFromOffset(dx, dy);
+        const reaching: { name: string; score: number }[] = [];
 
         for (const moveName of entity.moves) {
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
@@ -1091,15 +1156,62 @@ export class EnemyAI {
             entity.direction = origDir;
 
             if (targets.some(t => t.id === player.id)) {
-                return {
-                    type: 'attack',
-                    direction: faceDir,
-                    moveName,
-                };
+                if (!context.neutralSides) {
+                    return {
+                        type: 'attack',
+                        direction: faceDir,
+                        moveName,
+                    };
+                }
+                reaching.push({ name: moveName, score: this.pitMoveScore(entity, moveName, player, faceDir, context) });
             }
         }
 
-        return null;
+        // The pit picks among every move that reaches, the way the melee
+        // picker does (score-weighted), so an area move that would catch a
+        // crowd is not shadowed by whichever single-target move is listed
+        // first.
+        if (reaching.length === 0) return null;
+        const pick = reaching[weightedIndex(reaching.map(r => r.score))]!;
+        return { type: 'attack', direction: faceDir, moveName: pick.name };
+    }
+
+    /**
+     * A damaging move's weight in the pit: base power × type effectiveness
+     * on the target (the melee picker's ×1.5 / ×0.5), times what it is
+     * worth in bodies when it catches more than one (`areaValue`).
+     */
+    private static pitMoveScore(
+        entity: DungeonEntity,
+        moveName: string,
+        target: DungeonEntity,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): number {
+        let move;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return 0;
+        }
+        let score = move.basePower || 40;
+        if (target.stats.types.length > 0) {
+            const eff = calcPMDTypeEffectiveness(move.type, target.stats.types, pmdGenerations.get(9));
+            if (eff > 1) score *= 1.5;
+            else if (eff < 1 && eff > 0) score *= 0.5;
+        }
+        return score * this.areaMultiplier(entity, moveName, faceDir, context);
+    }
+
+    /** `areaValue`'s net worth in bodies, never below one (`neutralSides`). */
+    private static areaMultiplier(
+        entity: DungeonEntity,
+        moveName: string,
+        faceDir: Direction8,
+        context: TurnEngineContext,
+    ): number {
+        const { foes, allies } = this.areaValue(entity, moveName, faceDir, context);
+        return Math.max(1, foes - BALANCE.colosseum.aiFriendlyFireWeight * allies);
     }
 
     /**
@@ -1255,6 +1367,9 @@ export class EnemyAI {
                 }
             }
 
+            // The pit counts what an area move catches (`areaValue`).
+            if (context?.neutralSides && faceDir) score *= this.areaMultiplier(entity, moveName, faceDir, context);
+
             candidates.push({ name: moveName, score });
         }
 
@@ -1367,6 +1482,18 @@ export class EnemyAI {
             pathWalkable,
             movementWallBlocker(entity, context),
         );
+        // In the Colosseum the only obstacles are bodies, and A*'s way round
+        // a wall of them can lead AWAY from the foe: from the stands that
+        // reads as running off (owner, 2026-10-26). A step that keeps the
+        // distance is a reposition and stays; one that opens it waits for
+        // the crowd to move instead, as a PMD mob does in a jammed corridor.
+        if (
+            nextStep &&
+            context.neutralSides &&
+            chebyshev(nextStep, target) > chebyshev(entity.position, target)
+        ) {
+            return { type: 'wait' };
+        }
         if (nextStep && context.canMoveTo(entity, nextStep)) {
             const dx = nextStep.x - entity.position.x;
             const dy = nextStep.y - entity.position.y;

@@ -21,6 +21,10 @@ export interface ColosseumFighterSpec {
     level: number;
     moves: string[];
     heldItem?: string;
+    /** The shiny coat: cosmetic, the stats are the species' own. */
+    shiny?: true;
+    /** A mega forme suffix ('Mega', 'Mega-X', 'Mega-Y'): its stats, types and coat. */
+    mega?: string;
 }
 
 export interface ColosseumMatchup {

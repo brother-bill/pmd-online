@@ -2,9 +2,11 @@ import { BALANCE, getEnemyBpCap } from '../../config/balance.config';
 import { gameplayRng, seedGameplayRng, resetGameplayRng, withSeededRng } from '../dungeon/rng';
 import { CombatResolver } from '../dungeon/turn-system/combat-resolver';
 import { EnemyAI } from '../dungeon/turn-system/enemy-ai';
+import { RangeResolver } from '../dungeon/turn-system/range-resolver';
 import type { DungeonEntity, TurnEngineContext } from '../dungeon/turn-system/entity-types';
 import { estimateOdds } from './colosseum-book';
-import { ColosseumSim, colosseumTurnLimit, spawnTiles } from './colosseum-sim';
+import { hasStatus } from '../dungeon/turn-system/status-engine';
+import { ColosseumSim, colosseumTurnLimit, formationArea, frontColumn, spawnTiles, startTiles, validFormation } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 
 const f = (species: string, level: number, moves: string[]): ColosseumFighterSpec => ({ species, level, moves });
@@ -86,16 +88,97 @@ describe('ColosseumSim', () => {
         });
     });
 
-    it('flips a seeded coin for which gate each colour walks out of', () => {
+    it('Red always fights from the west gate and Blue from the east, front lines a fixed gap apart', () => {
+        for (const row of BALANCE.colosseum.ladder) {
+            const pit = { w: row.pit[0], h: row.pit[1] };
+            expect(frontColumn(pit, 'blue') - frontColumn(pit, 'red')).toBe(BALANCE.colosseum.frontGap);
+            expect(frontColumn(pit, 'red') + frontColumn(pit, 'blue')).toBe(pit.w - 1);
+        }
         const m = matchup([MACHOP], [{ ...MACHOP, moves: [...MACHOP.moves] }], 34, 20);
-        const gates = new Set(Array.from({ length: 16 }, (_, s) => new ColosseumSim(m, { seed: s + 1 }).redGate));
-        expect(gates).toEqual(new Set(['red', 'blue']));
-        const west = new ColosseumSim(m, { seed: 1, gates: 'redWest' });
-        const east = new ColosseumSim(m, { seed: 1, gates: 'redEast' });
-        expect(west.entities[0]!.position.x).toBeLessThan(17);
-        expect(west.entities[0]!.direction).toBe('right');
-        expect(east.entities[0]!.position.x).toBeGreaterThan(17);
-        expect(east.entities[0]!.direction).toBe('left');
+        for (let seed = 1; seed <= 16; seed++) {
+            const [red, blue] = new ColosseumSim(m, { seed }).entities;
+            expect(red!.position.x).toBe(frontColumn(m.pit, 'red'));
+            expect(red!.direction).toBe('right');
+            expect(blue!.position.x).toBe(frontColumn(m.pit, 'blue'));
+            expect(blue!.direction).toBe('left');
+        }
+    });
+
+    it('fills the default formation from the front line back, inside the placement area', () => {
+        for (const row of BALANCE.colosseum.ladder) {
+            const pit = { w: row.pit[0], h: row.pit[1] };
+            const count = Math.min(BALANCE.colosseum.maxPerSide, row.bodies[1] - 1);
+            for (const side of ['red', 'blue'] as const) {
+                const tiles = spawnTiles(count, pit, side);
+                expect(validFormation(tiles, count, pit, side)).toBe(true);
+                expect(tiles[0]!.x).toBe(frontColumn(pit, side));
+            }
+        }
+    });
+
+    it('takes a valid placement and refuses one out of its area, doubled up or short', () => {
+        const pit = { w: 16, h: 10 };
+        const area = formationArea(pit, 'red');
+        expect(area.x1 - area.x0 + 1).toBe(BALANCE.colosseum.formationDepth);
+        const placed = [{ x: area.x0, y: 0 }, { x: area.x1, y: 9 }];
+        expect(validFormation(placed, 2, pit, 'red')).toBe(true);
+        expect(startTiles(2, pit, 'red', placed)).toEqual(placed);
+        // Too far back: past the depth limit.
+        expect(validFormation([{ x: area.x0 - 1, y: 0 }, { x: area.x1, y: 1 }], 2, pit, 'red')).toBe(false);
+        // Over the front line, into the gap.
+        expect(validFormation([{ x: area.x1 + 1, y: 0 }, { x: area.x1, y: 1 }], 2, pit, 'red')).toBe(false);
+        // Blue's half.
+        expect(validFormation(placed, 2, pit, 'blue')).toBe(false);
+        expect(validFormation([{ x: area.x1, y: 2 }, { x: area.x1, y: 2 }], 2, pit, 'red')).toBe(false);
+        expect(validFormation([{ x: area.x1, y: 2 }], 2, pit, 'red')).toBe(false);
+        expect(validFormation([{ x: area.x1, y: 2.5 }, { x: area.x1, y: 1 }], 2, pit, 'red')).toBe(false);
+        expect(startTiles(2, pit, 'red', [{ x: 0, y: 0 }, { x: 0, y: 1 }])).toEqual(spawnTiles(2, pit, 'red'));
+
+        const m = matchup(times(2, MACHOP), [MACHOP], 16, 10);
+        const sim = new ColosseumSim(m, { seed: 3, formation: { red: placed } });
+        expect(sim.entities.slice(0, 2).map(e => e.position)).toEqual(placed);
+    });
+
+    it('never frightens a fighter off: Run Away does not fire in the pit', () => {
+        // Rattata carry Run Away; a strong Onix takes them under half HP fast.
+        const m = matchup(times(4, f('Rattata', 12, ['Tackle', 'Quick Attack', 'Tail Whip'])), [f('Onix', 20, ['Tackle', 'Rock Throw', 'Bind', 'Screech'])]);
+        for (let seed = 1; seed <= 12; seed++) {
+            const sim = new ColosseumSim(m, { seed });
+            while (!sim.result) {
+                sim.step();
+                for (const e of sim.entities) expect(hasStatus(e, 'terrified')).toBe(false);
+            }
+        }
+    });
+
+    it('never steps away from every foe: a blocked fighter waits rather than runs round', () => {
+        // Ranged fire, packed lines: the bout that used to send hurt fighters backwards.
+        const m = matchup(
+            times(8, f('Ponyta', 19, ['Tail Whip', 'Ember', 'Flame Wheel', 'Stomp'])),
+            times(4, f('Victreebel', 18, ['Razor Leaf', 'Sleep Powder', 'Spit Up'])),
+            18,
+            12,
+        );
+        let steps = 0;
+        for (let seed = 1; seed <= 8; seed++) {
+            const sim = new ColosseumSim(m, { seed, record: true });
+            const pos = new Map(sim.entities.map(e => [e.id, { ...e.position }]));
+            while (!sim.result) {
+                const events = sim.step();
+                const confusedNow = new Set(sim.entities.filter(e => hasStatus(e, 'confusion')).map(e => e.id));
+                for (const e of events) {
+                    if (e.k !== 'step') continue;
+                    const from = pos.get(e.id)!;
+                    const foes = sim.entities.filter(o => o.stats.hp > 0 && sim.sideOf(o.id) !== sim.sideOf(e.id));
+                    const near = (p: { x: number; y: number }) =>
+                        Math.min(...foes.map(o => { const q = pos.get(o.id)!; return Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y)); }));
+                    if (!confusedNow.has(e.id)) expect(near(e.to)).toBeLessThanOrEqual(near(from));
+                    pos.set(e.id, { ...e.to });
+                    steps++;
+                }
+            }
+        }
+        expect(steps).toBeGreaterThan(20);
     });
 
     it('fits 30v30 in the largest pit and plays it out', () => {
@@ -169,12 +252,12 @@ describe('neutralSides: the two colours fight as equals', () => {
 
     it('both sides see the whole pit and close in from turn one (no fog, no leader to follow)', () => {
         const m = matchup([MACHOP], [{ ...MACHOP, moves: [...MACHOP.moves] }], 34, 20);
-        const events = new ColosseumSim(m, { seed: 9, record: true, gates: 'redWest' }).step();
+        const events = new ColosseumSim(m, { seed: 9, record: true }).step();
         const steps = events.filter((e): e is Extract<ColosseumEvent, { k: 'step' }> => e.k === 'step');
         const red = steps.find(s => s.id === 'r0');
         const blue = steps.find(s => s.id === 'b0');
-        expect(red && red.to.x > 1).toBe(true);
-        expect(blue && blue.to.x < 32).toBe(true);
+        expect(red && red.to.x > frontColumn(m.pit, 'red')).toBe(true);
+        expect(blue && blue.to.x < frontColumn(m.pit, 'blue')).toBe(true);
     });
 
     it('a mirror match splits evenly (identical teams, mirrored spawn)', () => {
@@ -205,6 +288,52 @@ describe('the sim owns its random stream', () => {
         gameplayRng();
         const b = new ColosseumSim(SWARM, { seed: 5 }).run();
         expect(b).toEqual(a);
+    });
+});
+
+describe('friendly fire in the pit (BALANCE.colosseum.aiFriendlyFireWeight)', () => {
+    const quakes = (m: ColosseumMatchup, move: string, seeds = 6) => {
+        let used = 0;
+        for (let seed = 1; seed <= seeds; seed++) {
+            for (const e of log(m, seed)) if (e.k === 'strike' && e.move === move) used++;
+        }
+        return used;
+    };
+
+    it('nine Geodudes never Magnitude each other while the foes do not outweigh them', () => {
+        // Magnitude is Ground and room-wide: Geodude (Rock/Ground) takes it
+        // super-effectively (PMD's ×1.4), Machop neutrally. Judged when the
+        // move is CHOSEN; earlier strikes in the same turn may thin the room
+        // before it lands.
+        const geodude = f('Geodude', 24, ['Rock Throw', 'Magnitude', 'Tackle', 'Defense Curl']);
+        const m = matchup(times(9, geodude), times(6, f('Machop', 24, ['Karate Chop', 'Low Kick', 'Leer', 'Focus Energy'])), 22, 14);
+        const decide = EnemyAI.decide.bind(EnemyAI);
+        let chosen = 0;
+        const spy = vi.spyOn(EnemyAI, 'decide').mockImplementation((entity, context, movementOnly) => {
+            const action = decide(entity, context, movementOnly);
+            if (action.type === 'attack' && action.moveName === 'Magnitude') {
+                chosen++;
+                const facing = entity.direction;
+                entity.direction = action.direction!;
+                const caught = RangeResolver.findTargetsInRange(entity, 'Magnitude', context).filter(e => e.id !== entity.id && e.stats.hp > 0);
+                entity.direction = facing;
+                const own = caught.filter(e => e.isAlly === entity.isAlly).length;
+                const foes = caught.length - own;
+                expect(foes - BALANCE.colosseum.aiFriendlyFireWeight * 1.4 * own).toBeGreaterThanOrEqual(BALANCE.colosseum.aiAreaMinNet);
+            }
+            return action;
+        });
+        for (let seed = 1; seed <= 6; seed++) new ColosseumSim(m, { seed }).run();
+        spy.mockRestore();
+        // It still comes out once the Geodude side has thinned.
+        expect(chosen).toBeGreaterThan(0);
+    });
+
+    it('a Geodude among flyers quakes the foe at will', () => {
+        const geodude = f('Geodude', 24, ['Rock Throw', 'Magnitude', 'Tackle', 'Defense Curl']);
+        const pidgey = f('Pidgey', 24, ['Gust', 'Quick Attack', 'Sand Attack', 'Tackle']);
+        const m = matchup([geodude, ...times(4, pidgey)], times(5, f('Machop', 22, ['Karate Chop', 'Low Kick', 'Leer', 'Focus Energy'])), 22, 14);
+        expect(quakes(m, 'Magnitude')).toBeGreaterThan(0);
     });
 });
 

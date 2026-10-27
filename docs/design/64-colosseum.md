@@ -241,7 +241,7 @@ REVEAL ──► BET (open line) ──► KIT ──► [MP: kit lock → CLOSI
    scouting panel lists each side by species: count, level, types, the 4
    moves (hover or focus shows power, type and range) and any
    generator-assigned held item. With 30 on a side the panel groups by
-   species, which is why a side has at most 4.
+   species, which is why a side has at most 6.
 2. **Bet.** Pick Red or Blue, then a stake with the casino's stake control
    (`BALANCE.casino.betStep` grain, quick bets, ½, Max), bounded by
    [ante, table limit]. The opening line shows as payout multiples
@@ -342,6 +342,92 @@ Renown is 1 per bout survived plus 5 for a Finale won, in
 local and client-authoritative, like the Daily Dig (doc 34): there is no
 server answer, so no gate can depend on it, by the offline rule (README).
 
+### §1.6 Formation placement (owner, 2026-10-26)
+
+Before a bout is sealed, the player arranges **the side they backed** on a
+tile grid inside its half. The other side keeps the default line-up; the
+player never moves it.
+
+- **The area.** `formationArea(pit, side)`: the side's front line
+  (`frontColumn`, `frontGap` = 5 open columns between the two lines) and
+  `formationDepth − 1` = 2 columns behind it, every row of the pit. The
+  depth limit is what stops a ranged team being parked out of reach.
+- **The default is the auto layout** (`spawnTiles`), so pressing Start
+  straight away is the bout as it was. A formation equal to the default is
+  sealed as no formation at all.
+- **The seal.** `ColosseumBet.formation` holds the backed side's tiles,
+  in fighter order (`isFormation` on read: ≤ `maxPerSide` whole,
+  non-negative tiles). The sim re-checks it (`validFormation`: the right
+  count, inside the area, no tile twice) and falls back to the default when
+  it fails, so an edited save cannot stand a fighter in the enemy's half.
+  A reload replays the sealed seed with the sealed formation.
+
+**Input.** The overlay is `app-colosseum-placement`, built from the
+lib: a column of `libGameBtn` buttons in the lib's strong focus scope
+(`lib-game-focus-strong`, the HUD's ring; no component focus CSS). In the
+menu it claims the dialog bridge (`DialogService.claimInput`) on top of the
+HUD's claim, so the bridge walks its own buttons and Ⓑ is Back; in the grid
+the claim is `selfDriven`, so a press never both moves the cursor and walks
+focus. Two modes, so the arrows never mean two things at once:
+
+| | Keyboard | Pad | Pointer |
+|---|---|---|---|
+| Menu (on open): Start the bout, Move fighters, Reset, Back | arrows / WASD, Enter or Space, Esc | d-pad, Ⓐ, Ⓑ | click a button |
+| Grid (Move fighters) | arrows / WASD walk the cursor; Enter or Space picks up and puts down (onto a fighter: they swap); Esc puts a held fighter back, then returns to the menu | d-pad, Ⓐ, Ⓑ | click a fighter, then a tile, in either mode |
+
+The grid cursor lives in Phaser (`drawPlacement`): a 4 px gold frame on a
+dark keyline with corner ticks, pulsing, drawn over the fighters so no body
+hides it; the area is shaded in the side's colour with its grid. A polite
+live region reads the cursor's row, its line from the front and who stands
+there, and "Holding X" while a fighter is carried. While placing, the
+camera frames the pit to the left of the panel (`PLACEMENT_PANEL_PX`), so
+the panel never covers the area.
+
+**A placed formation is priced on its own.** The bank's line is for the
+default line-up, and placement moves the odds far more than a kit does.
+Measured on the bank's rows (`regime` probe, 100 sims a side):
+
+- Re-ordering the default tiles only (invert, strong in front, melee in
+  front, random): mean best heuristic +1.5pp, max +11pp. Small.
+- Moving them inside the depth-3 area (one column back, a 2-deep block,
+  staggered, one row up or down, spread): **mean best +14.1pp, median
+  +12pp, max +62pp**. One row up or down alone swung a row by ±30pp.
+  Fighters that meet a column later, or out of line, fight the enemy a few
+  at a time, and that decides 30v30s.
+
+A heuristic worth 12pp on the median row is a tap against a 6% edge, so
+**Start on a moved formation does not seal it at the bank's line**:
+
+1. The book simulates the matchup with that formation and the run's kit
+   (`estimateFormationOdds`) on `formationPriceSims[bout]` seeds (400 for
+   the small bouts down to 200 for the Finale), each seed derived from a
+   hash of the matchup, the side and the tiles (`formationSeed`), so the
+   same placement always gets the same price.
+2. Its probability is the measured share plus `formationNoiseK` = 2
+   standard errors: `p_book = p̂ + 2·sqrt(p̂(1 − p̂)/N)`. The kit is in the
+   sims, so no `allowancePp` is added; the noise margin stands in for it.
+   The margin is what keeps a player who tries many placements from
+   finding one that the noise flattered.
+3. The multiple is the same formula, steps and clamps as §1.3
+   (`formationMultiple`). If the clamp would pay more than
+   `1 − e/2` at the book's own p (a placement that makes the side a
+   near-certainty), **the book refuses the placement**, as it refuses
+   such bank rows.
+4. The overlay shows the price against the line-up's: *"Your formation
+   pays ×N. The line-up's line was ×M."* with **Bet at ×N**, **Keep
+   placing** and **Back**, or only the last two on a refusal. The menu is
+   **Stop pricing** while the sims run, with a percentage.
+5. `ColosseumRunService.placeBet` takes a placed formation only at the
+   price `priceFormation` quoted for exactly that placement, on that
+   receipt revision; anything else is refused (`price`).
+
+The sims run on the main thread a slice at a time (24 ms, then the frame
+goes back), about 1–2 s for a small bout and up to ~9 s for a 30v30
+Finale at 45 ms a bout. A Web Worker (§9.4) would take it off the frame;
+the slices keep the arena drawing meanwhile. Results of the oracle
+formation bot, which picks the best of eight placements by their *true*
+odds after the book has priced them, are in §9.2.
+
 ---
 
 ## §2 Matchup generation and the difficulty curve
@@ -361,13 +447,45 @@ Weights per bout, pools and shapes are data in `COLOSSEUM_ARCHETYPES`
 | **Evolution line** | final stages vs their base stage | 3 Charmander vs Charizard | 15–35% | 1 |
 | **Type clash** | the type advantage sits on the *horde* | 14 Squirtle vs 6 Arcanine | 40–50% | 3 |
 | **Warband** | mixed mid-stage teams | Primeape + Haunter + Growlithe vs a mixed horde | 35–50% | 2 |
-| **Mirror** | the same one or two species, levels differ | 12 Eevee (Lv 30) vs 15 Eevee (Lv 27) | 40–50% | 5 |
 | **Legend vs Horde** | 1–3 legends vs many | Zapdos vs 14 Geodude | 1–3 bodies | 6–7 (three legends and a full horde are only 33 bodies) |
+| **Spectacle** | legends and a mega at the head of a varied army, each side | Latios + Mega Steelix + Charizard, Machamp, Nidorina, Arbok vs Registeel + Entei + Mega Altaria + Scizor, Heracross, Nidorino | 47–50% | the Finale only, always |
 
-Late bouts favour the balanced archetypes (type clash, warband, mirror),
-because a 30v30 Finale is two armies, not a giant and a crowd: a horde
-holds at most 30, so in a big bout the elite side grows to make up the
-head count.
+Late bouts favour the balanced archetypes (type clash, warband), because
+a 30v30 Finale is two armies, not a giant and a crowd: a horde holds at
+most 30, so in a big bout the elite side grows to make up the head count.
+
+**Roster variety (owner, 2026-10-26).** The Mirror archetype is gone. The
+owner's Finale was Arbok ×14 + Furret ×14 against the same two species with
+the same moves, and an earlier bout was 8 Staravia + 7 Furret against 8
+Furret + 8 Staravia. So the generator now holds four rules, and the bank
+spec checks every shipped row against them:
+
+1. **No species on both sides.** Each side's picks exclude the other's.
+2. **More species as the card goes on:** at least
+   `minSpeciesPerSide[bout]` (1, 1, 2, 2, 3, 3, 3, 4, 5) when the side has
+   that many bodies, and at most `maxSpeciesPerSide` (6).
+3. **Bodies of one species differ.** Each fighter's level is the side's
+   level ± `levelSpread` (1). The first fighter of a species gets the four
+   moves EoS would give it at that level; later ones swap one or two of
+   them for older moves from the same learnset. The generator also drops
+   moves the arena AI never uses: Foresight, Odor Sleuth and Miracle Eye
+   (`COLOSSEUM_IDLE_MOVES`), and every self-cast status move the AI does
+   not pick (`EnemyAI.mayChoose`).
+4. **The Finale is always the Spectacle.** Each side's stars are two
+   legends and a mega (elite) or one legend and a mega (horde), followed by
+   an army of giants and mid-stage species. Shinies roll per fighter at
+   `shinyChance[bout]` (1% early, 12% in the Finale). A mega fights on its
+   mega forme's dex stats and types and shows its mega coat.
+
+**Which megas.** The CDN was checked species by species
+(`assets.tahatime.com/sprites/<id>/manifest.json`, the variant names).
+`COLOSSEUM_MEGAS` lists the 21 megas with a full animation set there:
+Charizard X, Gengar, Aerodactyl, Lucario, Tyranitar, Steelix, Houndoom,
+Absol, Manectric, Gardevoir, Gallade, Kangaskhan, Alakazam, Banette,
+Altaria, Glalie, Lopunny, Sableye, Mawile, Medicham and Camerupt.
+**Charizard Y has no art** (only `Mega_X` ships), so it is not in the
+pool. Sceptile's mega ships 3 animations and Skarmory's has no dex entry,
+so both are left out. Every candidate species ships a Shiny variant.
 
 ### §2.2 Hitting a probability band
 
@@ -411,10 +529,11 @@ so phase 1 ships with the phase-0 bank topped up, not regenerated.
 ### §2.3 Roster-size, level and stat scaling
 
 - **Bodies:** from 3–5 in bout 1 to 56–60 in the Finale; at most 30 per
-  side and 4 species per side. A 30-body side is 4 sprite sheets, not 30:
+  side and 6 species per side. A 30-body side is at most 6 sprite sheets (a
+  shiny or a mega is one more coat), not 30:
   a full variant is about 177 requests and 318 KB, so the arena loads only
   `COLOSSEUM_FIGHTER_ANIMATIONS` (Idle, Walk, Attack/Shoot/Charge, Hurt,
-  Faint), at most 8 species a bout.
+  Faint), at most 12 species a bout.
 - **Levels:** 8–14 in bout 1, rising to 30–42 in the Finale
   (`BALANCE.colosseum.ladder[r].levels`). The horde's level is drawn first
   and the elite sits 1–15 above it by archetype.
@@ -538,20 +657,57 @@ the same whatever the gameplay stream holds.
   double KO is a draw (a push).
 
 **The pit** is open sand, sized by the ladder: 16 × 10 tiles of 24 px for
-the opener, 34 × 20 for the Finale. The sides spawn in columns from their
-own gate inward, each column centred, east the mirror image of west
-(`spawnTiles`). Pillars are a later option, not phase 0.
+the opener, 34 × 20 for the Finale. Pillars are a later option.
 
-**The gates are a coin flip.** Which gate Red walks out of is the bout's
-first draw on its own stream. The phase-0 harness found that the shipped
-AI's fixed tie-break order (scan order, step order) is worth about 17pp
-to the **east** gate when 30 identical fighters face 30: with fixed gates,
-Blue (east) won 101 of 150 identical 30v30 mirrors (the harness's 300-bout run: 63.7%), and swapping the gates swapped the
-result exactly, so colour itself is perfectly neutral and the edge is
-pure geometry. The flip puts that edge on a coin, the bank's odds measure
-bouts over both, and the presenter paints the gates with whichever colour
-drew them. Making the AI's tie-breaks themselves direction-free is a
-phase-1 follow-up (§11).
+**Start spacing (owner, 2026-10-26).** The sides used to spawn from x = 1
+at each pit edge, 12 to 30 tiles apart: a ranged side got several free
+turns of fire while the other walked. Now each side has a **front line**
+(`frontColumn`), and the two are `frontGap` (5) empty columns apart in
+every pit; the gap is odd because every pit is an even width, so the lines
+mirror exactly about the centre. A side's default formation is columns
+from its front line backward, each column centred (`spawnTiles`). The
+measurement on the same matchups (4 rows a bout, 12 seeds): the share of
+damage dealt at range fell from 15.0% to 10.1%, and bouts got about 40%
+shorter (bout 7: 32.8 to 18.5 turns).
+
+**Red is always west, Blue always east.** The phase-0 seeded gate flip is
+gone: the sides line up where they will fight, and the line-up no longer
+swaps sides as the bout starts (owner, 2026-10-26). The 17pp east-gate edge
+the flip was covering came from the AI's tie-breaks; with the arena AI
+changes below, the mirror ladder is inside its interval at every size with
+fixed sides (§9.2).
+
+**The arena AI (owner, 2026-10-26: "predictable, the way it is in a
+dungeon").** All of this is gated on `neutralSides`, so dungeon AI is
+unchanged; the dungeon turn-system specs (180 files, 2,430 tests) pass
+unmodified.
+
+- **No fleeing.** Two things made fighters run from ranged fire. Run
+  Away's pinch terror (`terrified`) is refused in the pit
+  (`applyStatusToEntity`), and A* stepping around a body could pick a step
+  that took a fighter further from its target; in the pit such a step is
+  a wait instead. A probe over the bank found 2,693 retreat steps from
+  terror and 2,089 from pathing before, and none after (only sideways
+  steps remain). A spec asserts no step ever increases a fighter's
+  distance to the nearest foe unless it is confused.
+- **Area moves, weighed.** Magnitude never fired because `wouldHitOwnSide`
+  vetoed any `target: 'all'` move with an ally in reach. In the pit the
+  AI now counts the bodies a room or area move would hit, each weighted by
+  type effectiveness, and scores it `max(1, foes − aiFriendlyFireWeight ×
+  allies)`: an ally hit costs 1.5 foes (`aiFriendlyFireWeight`), and the
+  move is refused outright when that net is under `aiAreaMinNet` (1). So a
+  Geodude among Pidgeys uses Magnitude, and a Geodude next to two of its
+  own Graveler does not unless it catches four foes. Every reaching ranged
+  move is a weighted pick, not the first in list order.
+- **Dead move slots.** The bank probe listed the moves the AI never picks:
+  self-cast status moves outside its setup and defensive lists (Double
+  Team, Iron Defense, Nasty Plot, Recover and others), Foresight, Fling and
+  Uproar. `EnemyAI.mayChoose` names that rule and the generator keeps them
+  off arena movesets, so no fighter carries a slot it will never use.
+
+*Superseded (phase 0): the gates were a coin flip,* because with the
+phase-0 AI the east gate won 63.7% of identical 30v30 mirrors. Fixed sides
+returned with the start-spacing and AI changes above, measured fair.
 
 ### §3.3 Events: one ordered log
 
@@ -1515,6 +1671,67 @@ the final purse over the buy-in.
 
 What is left above the edge is the top end of one build: a typed-offense kit on a 30v30 whose side is all that type measured +17pp on one row-side. The mean is +4.6pp against a 3.2pp allowance and a 6% edge, so it is a good bet sometimes, never a tap; the daily cap bounds it while phase 1's `runs --check` keeps measuring. If it needs to come down, `typePct` is the knob.
 
+**Arena-AI, spacing and roster pass** (2026-10-26, `simVersion f6e97cb2`):
+no fleeing, friendly-fire-aware AoE, start lines 5 columns apart, Red
+always west, no shared species between sides, a species floor per bout,
+and a spectacle Finale (§2.1, §3.2). The bank was regenerated and every
+command re-run.
+
+*The bank.* 92 rows, 71,488 sims, 269 candidates; every row inside its
+band, none dropped by the honesty rule. A candidate that cannot field
+its bout's species floor (a short type pool, a species with no usable
+moves) is dropped by the generator, and `colosseum-bank.spec.ts` checks
+the floor, the no-shared-species rule and the spectacle Finale on every
+shipped row.
+
+| Bout | Rows | Bodies | Favourite share (median) | Draws | Archetypes |
+|---|---|---|---|---|---|
+| 1 | 14 | 3–5 | 80.8%–90.0% (86.3%) | 0.1% | evolution 9, swarm 5 |
+| 2 | 11 | 5–8 | 76.5%–88.0% (84.5%) | 0.0% | evolution 7, swarm 2, warband 2 |
+| 3 | 12 | 8–12 | 72.0%–83.8% (76.8%) | 0.3% | evolution 6, swarm 1, typeClash 3, warband 2 |
+| 4 | 11 | 12–18 | 69.8%–79.0% (76.3%) | 0.3% | evolution 2, swarm 2, warband 7 |
+| 5 | 9 | 18–24 | 62.0%–73.8% (65.0%) | 0.2% | evolution 1, swarm 1, typeClash 4, warband 3 |
+| 6 | 5 | 29–32 | 58.5%–65.8% (64.3%) | 0.1% | evolution 1, swarm 1, typeClash 2, warband 1 |
+| 7 | 6 | 32–42 | 54.3%–58.5% (56.0%) | 0.8% | swarm 1, typeClash 3, warband 2 |
+| 8 | 5 | 42–48 | 52.3%–57.5% (54.3%) | 0.3% | evolution 1, swarm 1, typeClash 1, warband 2 |
+| 9 | 19 | 56–59 | 50.0%–53.8% (52.3%) | 0.3% | spectacle 19 |
+
+*Calibration* (all 92 rows, two independent 400-sim estimates): every
+band within 1.40pp (0.03, 1.17, 1.40, 0.54, 0.60, 0.79, 0.63, 0.02pp for
+the 10–90% bands); mean per-row |diff| 2.75pp, the sampling noise. Median
+bout length 13 turns, down from 27: the closer start lines.
+
+*Mirror fairness, Red always west:* 1v1 49.4% (±1.3pp), 3v3 49.5%
+(±1.9pp), 10v10 51.2% (±2.8pp), 30v30 53.0% (±5.7pp). Two extra probes
+outside the harness: 30v30 51.7% over 1,000 bouts, 10v10 49.6% over
+1,500.
+
+*Allowance.* The kit fit came out at or under the shipped `allowancePp`
+in every bout (`[0, 0.001, 0.003, 0.005, 0.013, 0.012, 0.008, 0.017,
+0.026]` against `[0, 0.002, 0.005, 0.015, 0.015, 0.019, 0.02, 0.02,
+0.032]`), so it is unchanged.
+
+*Strategy bots*, 20,000 runs each, EV per Poké staked:
+
+| Bot | 500 | 2,000 | 10,000 | P(net ≥ cap) |
+|---|---|---|---|---|
+| favourite | 0.912 | 0.914 | 0.918 | 0% |
+| underdog | 0.905 | 0.905 | 0.909 | 0% |
+| median | 0.912 | 0.914 | 0.918 | 0% |
+| synergy (oracle) | 0.919 | 0.920 | 0.916 | 0% |
+| kelly (oracle) | 0.919 | 0.920 | 0.916 | 0% |
+| quitter | 0.914 | 0.920 | 0.919 | 0% |
+
+*The oracle formation bot* (§1.6), one row a bout, both sides: eight
+placements a side (inverted order, one and two columns back, staggered,
+one row up and down, a 3-deep block) priced by the book exactly as the
+game prices them, then each scored at its **true** odds on 400 fresh
+seeds the book never saw. Of 93 priced placements, none returned 1 or
+more per Poké (max 0.997, mean 0.819); the bot's best placement averaged
+0.876 a row-side; the book refused 9 placements as too sure a thing.
+
+*Bench:* 2v1 3.0 ms a bout, 10v10 15.4 ms, 30v30 42.5 ms.
+
 **Targets** (asserted by `runs --check` nightly from phase 1):
 
 | Metric | Target |
@@ -1543,7 +1760,9 @@ every event recorded (`colosseum-fingerprint.ts`, built in phase 0). The
 probe is literal data, so the fingerprint measures the combat and not the
 learnset loader. It is pinned by `colosseum-bank.spec.ts`, which also
 checks that a bank for that fingerprint ships and that every row sits in
-its band. The phase-0 value is `97e74a7d`. Any combat change
+its band. The phase-0 value was `97e74a7d`; the arena-AI and spacing pass
+(2026-10-26, §3.2) moved it to `f6e97cb2`, with the bank regenerated in
+the same PR. Any combat change
 that moves it fails that spec, and the fix is to regenerate the bank
 (`pnpm sim:colosseum bank`) in the same PR. This is the combat-goldens
 workflow (`pnpm test:goldens:update`) applied to odds.

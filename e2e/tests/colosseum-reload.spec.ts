@@ -79,6 +79,9 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
         await expect(panel).toHaveAttribute('data-phase', 'bet');
         await page.getByTestId('colosseum-side-blue').click();
         await page.getByTestId('colosseum-lock').click();
+        // Placement: the default line-up.
+        const placement = page.getByTestId('colosseum-placement');
+        await placement.getByRole('button', { name: 'Start the bout' }).click();
         // The bout is up and playing at 1×: the reload lands mid-bout.
         await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
         await page.getByTestId('colosseum-speed-1').click();

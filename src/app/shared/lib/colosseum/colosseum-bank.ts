@@ -38,6 +38,10 @@ function parseFighter(v: unknown): ColosseumFighterSpec | null {
     if (v['level'] < 1 || v['level'] > 100) return null;
     const out: ColosseumFighterSpec = { species: v['species'], level: Math.floor(v['level']), moves: [...moves] };
     if (isStr(v['heldItem'])) out.heldItem = v['heldItem'];
+    // The Finale's coats: a mega changes the fight, so dropping it would
+    // play a different bout from the one the bank priced.
+    if (isStr(v['mega'])) out.mega = v['mega'];
+    if (v['shiny'] === true) out.shiny = true;
     return out;
 }
 

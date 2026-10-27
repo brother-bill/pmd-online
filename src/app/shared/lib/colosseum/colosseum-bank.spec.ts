@@ -12,7 +12,7 @@ const C = BALANCE.colosseum;
  * shipped bank was measured on other code: regenerate it in the same PR
  * with `pnpm sim:colosseum bank` and pin the new value here.
  */
-const SIM_VERSION = '82e2d26c';
+const SIM_VERSION = 'f6e97cb2';
 
 const row = (bout: number, id: string) => ({
     matchup: {
@@ -88,6 +88,32 @@ describe('the shipped bank and the sim fingerprint', () => {
                 expect(fav).toBeGreaterThanOrEqual(C.ladder[bout]!.band[0]);
                 expect(fav).toBeLessThanOrEqual(C.ladder[bout]!.band[1]);
                 expect(priceIsHonest(r.odds, bout)).toBe(true);
+            }
+        }
+    });
+
+    /**
+     * Roster variety (owner, 2026-10-26): no bout puts the same species on
+     * both sides (a Finale of Arbok and Furret against Arbok and Furret), a
+     * side brings at least the bout's `minSpeciesPerSide`, and the Finale is
+     * always the spectacle: legendaries, a mega, more species a side.
+     */
+    it('ships no mirror: the two sides never share a species, and late bouts bring variety', () => {
+        const file = join(process.cwd(), 'public/colosseum', bankFileName(version));
+        const bank = parseColosseumBank(JSON.parse(readFileSync(file, 'utf8')))!;
+        const speciesOf = (side: readonly { species: string }[]) => new Set(side.map(f => f.species));
+        for (const r of bank.rows) {
+            const { red, blue, bout, archetype } = r.matchup;
+            const reds = speciesOf(red);
+            const blues = speciesOf(blue);
+            expect([...reds].filter(s => blues.has(s)), `${r.matchup.id}`).toEqual([]);
+            const min = C.minSpeciesPerSide[bout]!;
+            // A side of fewer bodies than the floor fields what it has (a 1v2).
+            expect(reds.size).toBeGreaterThanOrEqual(Math.min(min, red.length));
+            expect(blues.size).toBeGreaterThanOrEqual(Math.min(min, blue.length));
+            if (bout === C.ladder.length - 1) {
+                expect(archetype).toBe('spectacle');
+                expect([...red, ...blue].some(f => f.mega)).toBe(true);
             }
         }
     });
