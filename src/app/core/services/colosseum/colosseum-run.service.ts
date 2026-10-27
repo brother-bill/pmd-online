@@ -11,7 +11,8 @@ import {
     type ColosseumBank,
     type ColosseumBankRow,
 } from '../../../shared/lib/colosseum/colosseum-bank';
-import { payoutMultiple } from '../../../shared/lib/colosseum/colosseum-book';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { estimateFormationOdds, formationMultiple, payoutMultiple } from '../../../shared/lib/colosseum/colosseum-book';
 import { colosseumSimVersion } from '../../../shared/lib/colosseum/colosseum-fingerprint';
 import { FINALE_BOUT } from '../../../shared/lib/colosseum/colosseum-run';
 import {
@@ -45,6 +46,7 @@ import {
     type ColosseumHop,
     type HopOrder,
 } from '../../../shared/lib/colosseum/colosseum-hop-in';
+import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type {
     ColosseumEvent,
     ColosseumKits,
@@ -53,6 +55,11 @@ import type {
     ColosseumSide,
 } from '../../../shared/lib/colosseum/colosseum-types';
 import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/entity-types';
+
+/** A formation quote holds for one receipt revision, matchup, side and placement. */
+function quoteKey(r: ColosseumReceipt, matchupId: string, side: ColosseumSide, tiles: readonly GridPosition[]): string {
+    return `${r.id}|${r.rev}|${matchupId}|${side}|${tiles.map(t => `${t.x},${t.y}`).join(';')}`;
+}
 
 /**
  * Marowak's book, solo (doc 64 phase 1). The one door to the Colosseum's
@@ -101,7 +108,8 @@ function sealedSeed(): number {
  * Simulate a bout and keep its log: synchronous, ~0.1 s at 30v30. With a
  * hop-in, the claimed fighter's saved orders go in on their turns (a turn
  * with no saved order is the AI's), so the presenter's replay, a reload and
- * the settle all play the same bout.
+ * the settle all play the same bout. `formation` stands the backed side
+ * where the player placed it (doc 64 §1.6).
  */
 export function planBout(
     matchup: ColosseumMatchup,
@@ -109,8 +117,9 @@ export function planBout(
     kits: ColosseumKits,
     backed?: ColosseumSide,
     hop?: ColosseumHop,
+    formation?: readonly GridPosition[],
 ): ColosseumBoutPlan {
-    const live = openBout(matchup, seed, kits, () => hop);
+    const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined);
     const turns: ColosseumEvent[][] = [];
     while (!live.sim.result) turns.push(live.step());
     return { matchup, seed, kits, opening: live.opening, sides: live.sides, turns, result: live.sim.result!, backed };
@@ -139,8 +148,9 @@ export function openBout(
     seed: number,
     kits: ColosseumKits,
     hop: () => ColosseumHop | undefined,
+    formation?: Partial<Record<ColosseumSide, readonly GridPosition[]>>,
 ): LiveBout {
-    const sim = new ColosseumSim(matchup, { seed, kits, record: true });
+    const sim = new ColosseumSim(matchup, { seed, kits, record: true, ...(formation ? { formation } : {}) });
     const opening = sim.entities.map(e => ({ ...e, position: { ...e.position }, stats: { ...e.stats } }));
     const sides = new Map(opening.map(e => [e.id, sim.sideOf(e.id)!] as const));
     return {
@@ -176,6 +186,8 @@ export class ColosseumRunService {
     private simVersion = '';
     /** The plan of the open bet, by its seed and saved orders (a reload recomputes it). */
     private planCache: { key: string; plan: ColosseumBoutPlan } | null = null;
+    /** The last placed formation priced, by receipt rev, side and tiles. */
+    private formationQuote: { key: string; multiple: number | null } | null = null;
 
     readonly receipt = this._receipt.asReadonly();
     readonly money = this._money.asReadonly();
@@ -257,7 +269,7 @@ export class ColosseumRunService {
         if (this.planCache?.key === key) return this.planCache.plan;
         const row = this.rowById(bet.matchupId);
         if (!row) return null;
-        const plan = planBout(row.matchup, bet.seed, { [bet.side]: r.run.kit }, bet.side, bet.hop);
+        const plan = planBout(row.matchup, bet.seed, { [bet.side]: r.run.kit }, bet.side, bet.hop, bet.formation);
         this.planCache = { key, plan };
         return plan;
     }
@@ -275,7 +287,13 @@ export class ColosseumRunService {
         if (!row) return null;
         // The orders are read from the receipt at each step, so an order
         // saved mid-bout reaches the turn it was saved for.
-        return openBout(row.matchup, bet.seed, { [bet.side]: r.run.kit }, () => this._receipt()?.bet?.hop);
+        return openBout(
+            row.matchup,
+            bet.seed,
+            { [bet.side]: r.run.kit },
+            () => this._receipt()?.bet?.hop,
+            bet.formation ? { [bet.side]: bet.formation } : undefined,
+        );
     }
 
     /**
@@ -330,15 +348,58 @@ export class ColosseumRunService {
         });
     }
 
-    async placeBet(side: ColosseumSide, stake: number): Promise<boolean> {
+    /**
+     * The price of backing `side` on a placed formation (doc 64 §1.6): the
+     * bout simulated with that formation and the run's kit, a few hundred
+     * times, a slice per frame. `null` multiple: the book refuses that
+     * placement (it makes the side too sure a thing to pay on). `cancelled`
+     * when `opts.cancelled` stopped it. The quote is kept for `placeBet`,
+     * which takes no other price for a placed formation.
+     */
+    async priceFormation(
+        side: ColosseumSide,
+        tiles: readonly GridPosition[],
+        opts: { onProgress?: (done: number) => void; cancelled?: () => boolean } = {},
+    ): Promise<{ multiple: number | null } | 'cancelled'> {
+        const r = this._receipt();
+        const row = this.currentRow(r);
+        if (!r || !row) return { multiple: null };
+        const key = quoteKey(r, row.matchup.id, side, tiles);
+        if (this.formationQuote?.key === key) return { multiple: this.formationQuote.multiple };
+        const bout = row.matchup.bout;
+        const table = BALANCE.colosseum.formationPriceSims;
+        const sims = table[Math.min(bout, table.length - 1)]!;
+        const odds = await estimateFormationOdds(row.matchup, side, tiles, { [side]: r.run.kit }, { sims, ...opts });
+        if (!odds) return 'cancelled';
+        const multiple = formationMultiple(odds, side, bout);
+        this.formationQuote = { key, multiple };
+        return { multiple };
+    }
+
+    /**
+     * `formation` is the backed side's placement; omitted keeps the default
+     * layout and the bank's line. A placed formation pays only the price
+     * `priceFormation` quoted for exactly that placement on this receipt.
+     */
+    async placeBet(side: ColosseumSide, stake: number, formation?: readonly GridPosition[]): Promise<boolean> {
         const r = this._receipt();
         const line = this.currentLine(r);
         if (!r || !line) return this.refuse('phase');
         const seed = sealedSeed();
-        const multiple = side === 'red' ? line.red : line.blue;
+        let multiple = side === 'red' ? line.red : line.blue;
+        if (formation) {
+            const quote = this.formationQuote;
+            if (quote?.key !== quoteKey(r, line.row.matchup.id, side, formation) || quote.multiple === null) return this.refuse('price');
+            multiple = quote.multiple;
+        }
         const expect = { id: r.id, rev: r.rev };
         return this.step((profile, day) =>
-            placeBet(this.mustRead(profile), expect, { side, stake, multiple, seed, matchupId: line.row.matchup.id }, day),
+            placeBet(
+                this.mustRead(profile),
+                expect,
+                { side, stake, multiple, seed, matchupId: line.row.matchup.id, ...(formation ? { formation: formation.map(t => ({ x: t.x, y: t.y })) } : {}) },
+                day,
+            ),
         );
     }
 

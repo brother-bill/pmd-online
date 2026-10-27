@@ -61,8 +61,11 @@ const PROBE: readonly { matchup: ColosseumMatchup; kits?: ColosseumKits }[] = [
         matchup: {
             id: 'probe-4',
             bout: 3,
-            archetype: 'mirror',
-            red: times(5, f('Eevee', 22, ['Tackle', 'Bite', 'Sand Attack', 'Quick Attack'])),
+            archetype: 'spectacle',
+            red: [
+                ...times(4, f('Eevee', 22, ['Tackle', 'Bite', 'Sand Attack', 'Quick Attack'])),
+                { species: 'Charizard', mega: 'Mega-X', shiny: true, level: 22, moves: ['Dragon Claw', 'Flamethrower', 'Slash', 'Scary Face'] },
+            ],
             blue: times(5, f('Eevee', 22, ['Tackle', 'Bite', 'Sand Attack', 'Quick Attack'])),
             pit: { w: 22, h: 14 },
         },

@@ -18,6 +18,11 @@ export type ColosseumStage =
     | 'loading'
     /** Panels follow the run's phase (buy-in, bet, spoils, stall, Finale offer). */
     | 'ready'
+    /**
+     * The player is placing the side they backed (doc 64 §1.6); the
+     * placement overlay has the controls and the HUD's panels stand down.
+     */
+    | 'placing'
     /** A bout is playing; only the speed control and the scoreboard show. */
     | 'watching'
     /** The bout just settled: the result card, until Continue. */

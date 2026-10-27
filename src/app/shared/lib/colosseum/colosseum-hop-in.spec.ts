@@ -44,7 +44,7 @@ const DUEL: ColosseumMatchup = {
 
 /** Play `m` to the end, ordering `id` with `pick(sim)` on each of its turns. */
 function play(seed: number, id?: string, pick?: (sim: ColosseumSim) => EntityAction | null): ColosseumEvent[] {
-    const sim = new ColosseumSim(DUEL, { seed, record: true, gates: 'redWest' });
+    const sim = new ColosseumSim(DUEL, { seed, record: true });
     const out: ColosseumEvent[] = [];
     while (!sim.result) {
         if (id && pick && sim.actsNextTurn(id)) {
@@ -187,7 +187,7 @@ describe('orders and the sim (the one hook on the sim side)', () => {
     });
 
     it('offers the four moves, each with every standing foe, nearest reachable first', () => {
-        const sim = new ColosseumSim(DUEL, { seed: 3, gates: 'redWest' });
+        const sim = new ColosseumSim(DUEL, { seed: 3 });
         const me = sim.entities.find(e => e.id === 'r0')!;
         const foes = sim.entities.filter(e => sim.sideOf(e.id) === 'blue');
         const choices = hopMoveChoices(me, foes, sim.context);

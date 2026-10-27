@@ -28,6 +28,7 @@ import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.conf
 import { AFFIX_ORDER } from './shared/components/overlays/colosseum/colosseum-hud.model';
 import { LOG_KINDS, LOG_TAGS } from './shared/components/overlays/colosseum/colosseum-log.model';
 import type { HopReach } from './shared/lib/colosseum/colosseum-hop-in';
+import type { PlacementChoice } from './shared/components/overlays/colosseum-placement/colosseum-placement.component';
 import type { ColosseumRefusal } from './shared/lib/colosseum/colosseum-receipt';
 import type { BoutOutcome } from './shared/lib/colosseum/colosseum-run';
 import type { ColosseumSide, KitRarity } from './shared/lib/colosseum/colosseum-types';
@@ -335,6 +336,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.hop.reach.*': one(members<HopReach>()(['hit', 'step', 'blocked'])),
     'story.colosseum.hop.reachShort.*': one(members<HopReach>()(['hit', 'step', 'blocked'])),
     'story.colosseum.side.*': one(members<ColosseumSide>()(['red', 'blue'])),
+    'story.colosseum.place.*': one(members<PlacementChoice>()(['start', 'move', 'reset', 'back', 'accept', 'keep', 'stop'])),
     'story.colosseum.rarity.*': one(members<KitRarity>()(['common', 'uncommon', 'rare'])),
     'story.colosseum.result.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
     'story.colosseum.refusal.*': one(

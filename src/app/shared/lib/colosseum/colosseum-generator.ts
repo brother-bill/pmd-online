@@ -2,15 +2,21 @@ import { BALANCE } from '../../config/balance.config';
 import {
     COLOSSEUM_ARCHETYPES,
     COLOSSEUM_GIANTS,
+    COLOSSEUM_IDLE_MOVES,
     COLOSSEUM_LEGENDS,
     COLOSSEUM_LINES,
+    COLOSSEUM_MEGAS,
     COLOSSEUM_MID,
     COLOSSEUM_SMALL,
     COLOSSEUM_TYPE_CLASHES,
     type ColosseumArchetype,
 } from '../../config/colosseum.config';
+import { mixSeed } from '../dungeon/rng';
+import { EnemyAI } from '../dungeon/turn-system/enemy-ai';
 import { getDefaultMoveset } from '../dungeon/turn-system/entity-stats-factory';
-import { getPMDMove } from '../pokemon-data';
+import { filterImplementedMoves } from '../dungeon/turn-system/move-support';
+import { getPMDMove, pmdDefaultMoveset } from '../pokemon-data';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import { estimateOdds, favouriteShare, priceIsHonest, type ColosseumOdds } from './colosseum-book';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './colosseum-types';
 
@@ -20,6 +26,16 @@ import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './co
  * the favourite's win share lands in the bout's band. Levels nudge only when
  * no count in the bout's head-count range can reach the band.
  *
+ * The roster rules (owner, 2026-10-26):
+ *  - a side fields at least `minSpeciesPerSide[bout]` species where its head
+ *    count allows, so the late bouts are mixed armies;
+ *  - the two sides never share a species: no mirror, no near-mirror;
+ *  - within a side, fighters of one species differ: a level either side of
+ *    the side's (`levelSpread`) and, where the species has learned more,
+ *    a different four of its moves;
+ *  - some wear the shiny coat (`shinyChance`), and the Finale (`spectacle`)
+ *    is led by legends and a mega on each side.
+ *
  * Offline only (the harness). It is async because a moveset comes from the
  * learnset loader, and every moveset is frozen into the row it builds, so a
  * client never loads a learnset at bout time.
@@ -28,16 +44,24 @@ import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './co
 const C = BALANCE.colosseum;
 type Row = (typeof C.ladder)[number];
 
+/** A side's species: STARS stand one body each; the ARMY fills the rest. */
+export interface SideRecipe {
+    stars: { species: string; mega?: string }[];
+    army: string[];
+}
+
 /** How a candidate is shaped before it is sized. */
 export interface ColosseumCandidate {
     bout: number;
     archetype: ColosseumArchetype['id'];
     eliteSide: ColosseumSide;
-    eliteSpecies: string[];
-    hordeSpecies: string[];
+    elite: SideRecipe;
+    horde: SideRecipe;
     eliteCount: number;
     eliteLevel: number;
     hordeLevel: number;
+    /** Seeds each fighter's own level, moves and coat (stable as the horde is sized). */
+    variety: number;
 }
 
 export interface GeneratedRow {
@@ -51,8 +75,8 @@ function intIn(rng: () => number, lo: number, hi: number): number {
     return lo + Math.floor(rng() * (hi - lo + 1));
 }
 
-function pickN<T>(rng: () => number, pool: readonly T[], n: number): T[] {
-    const left = [...pool];
+function pickN<T>(rng: () => number, pool: readonly T[], n: number, not: ReadonlySet<T> = new Set()): T[] {
+    const left = pool.filter(p => !not.has(p));
     const out: T[] = [];
     while (out.length < n && left.length > 0) out.push(left.splice(Math.floor(rng() * left.length), 1)[0]!);
     return out;
@@ -69,8 +93,17 @@ function pickArchetype(bout: number, rng: () => number): ColosseumArchetype {
 }
 
 /** Distinct species a side of `count` bodies fields (sheet requests, §2.3). */
-function speciesSlots(rng: () => number, count: number): number {
-    return Math.max(1, Math.min(C.maxSpeciesPerSide, Math.ceil(count / 4), intIn(rng, 1, C.maxSpeciesPerSide)));
+function speciesSlots(rng: () => number, count: number, bout: number): number {
+    const floor = C.minSpeciesPerSide[bout] ?? 1;
+    const ceiling = Math.max(floor, Math.min(C.maxSpeciesPerSide, Math.ceil(count / 4)));
+    return Math.max(1, Math.min(count, intIn(rng, floor, ceiling)));
+}
+
+const army = (species: readonly string[]): SideRecipe => ({ stars: [], army: [...species] });
+
+/** Every species a recipe fields. */
+export function recipeSpecies(r: SideRecipe): string[] {
+    return [...r.stars.map(s => s.species), ...r.army];
 }
 
 /** Propose a candidate for `bout` (unsized: the horde count is the knob). */
@@ -87,94 +120,176 @@ export function proposeCandidate(bout: number, rng: () => number): ColosseumCand
     );
     const hordeLevel = intIn(rng, row.levels[0], row.levels[1]);
     const eliteLevel = Math.min(100, hordeLevel + intIn(rng, archetype.levelGap[0], archetype.levelGap[1]));
-    const eliteSlots = speciesSlots(rng, eliteCount);
-    const hordeSlots = speciesSlots(rng, bodies - eliteCount);
-    let eliteSpecies: string[];
-    let hordeSpecies: string[];
+    const eliteSlots = speciesSlots(rng, eliteCount, bout);
+    const hordeSlots = speciesSlots(rng, Math.max(1, bodies - eliteCount), bout);
+    let elite: SideRecipe;
+    let horde: SideRecipe;
     switch (archetype.id) {
-        case 'swarm':
-            eliteSpecies = pickN(rng, COLOSSEUM_GIANTS, eliteSlots);
-            hordeSpecies = pickN(rng, COLOSSEUM_SMALL, hordeSlots);
+        case 'swarm': {
+            elite = army(pickN(rng, COLOSSEUM_GIANTS, eliteSlots));
+            horde = army(pickN(rng, COLOSSEUM_SMALL, hordeSlots, new Set(elite.army)));
             break;
+        }
         case 'evolution': {
-            const lines = pickN(rng, COLOSSEUM_LINES, Math.min(eliteSlots, hordeSlots));
-            eliteSpecies = lines.map(l => l[1]);
-            hordeSpecies = lines.map(l => l[0]);
+            const lines = pickN(rng, COLOSSEUM_LINES, Math.max(eliteSlots, hordeSlots));
+            elite = army(lines.slice(0, eliteSlots).map(l => l[1]));
+            horde = army(lines.slice(0, hordeSlots).map(l => l[0]));
             break;
         }
         case 'typeClash': {
-            const [elite, horde] = COLOSSEUM_TYPE_CLASHES[Math.floor(rng() * COLOSSEUM_TYPE_CLASHES.length)]!;
-            eliteSpecies = pickN(rng, elite, eliteSlots);
-            hordeSpecies = pickN(rng, horde, hordeSlots);
+            const [elitePool, hordePool] = COLOSSEUM_TYPE_CLASHES[Math.floor(rng() * COLOSSEUM_TYPE_CLASHES.length)]!;
+            elite = army(pickN(rng, elitePool, eliteSlots));
+            horde = army(pickN(rng, hordePool, hordeSlots, new Set(elite.army)));
             break;
         }
-        case 'mirror': {
-            const species = pickN(rng, COLOSSEUM_MID, Math.min(eliteSlots, 2));
-            eliteSpecies = species;
-            hordeSpecies = [...species];
+        case 'legend': {
+            elite = { stars: pickN(rng, COLOSSEUM_LEGENDS, eliteCount).map(species => ({ species })), army: [] };
+            horde = army(pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeSlots));
             break;
         }
-        case 'legend':
-            eliteSpecies = pickN(rng, COLOSSEUM_LEGENDS, eliteCount);
-            hordeSpecies = pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeSlots);
+        case 'spectacle': {
+            // Two legends and a mega lead the elite, one of each the horde;
+            // each army is mid and giant species, none on both sides.
+            const legends = pickN(rng, COLOSSEUM_LEGENDS, 3);
+            const megas = pickN(rng, COLOSSEUM_MEGAS, 2);
+            const taken = new Set<string>([...legends, ...megas.map(m => m[0])]);
+            const pool = [...COLOSSEUM_GIANTS, ...COLOSSEUM_MID];
+            const eliteArmy = pickN(rng, pool, Math.max(1, eliteSlots - 3), taken);
+            eliteArmy.forEach(sp => taken.add(sp));
+            const hordeArmy = pickN(rng, pool, Math.max(1, hordeSlots - 2), taken);
+            elite = { stars: [{ species: legends[0]! }, { species: legends[1]! }, { species: megas[0]![0], mega: megas[0]![1] }], army: eliteArmy };
+            horde = { stars: [{ species: legends[2]! }, { species: megas[1]![0], mega: megas[1]![1] }], army: hordeArmy };
             break;
+        }
         case 'warband':
-        default:
-            eliteSpecies = pickN(rng, COLOSSEUM_MID, eliteSlots);
-            hordeSpecies = pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeSlots);
+        default: {
+            elite = army(pickN(rng, COLOSSEUM_MID, eliteSlots));
+            horde = army(pickN(rng, [...COLOSSEUM_SMALL, ...COLOSSEUM_MID], hordeSlots, new Set(elite.army)));
+        }
     }
     return {
         bout,
         archetype: archetype.id,
         eliteSide: rng() < 0.5 ? 'red' : 'blue',
-        eliteSpecies,
-        hordeSpecies,
+        elite,
+        horde,
         eliteCount,
         eliteLevel,
         hordeLevel,
+        variety: Math.floor(rng() * 0x7fffffff),
     };
 }
 
-const movesetCache = new Map<string, Promise<string[] | null>>();
+/**
+ * Could the pit's AI ever pick this move? `EnemyAI.mayChoose`, less the
+ * moves the bank's probe never saw picked (`COLOSSEUM_IDLE_MOVES`).
+ */
+export function pitMoveUsable(move: string): boolean {
+    return EnemyAI.mayChoose(move) && !COLOSSEUM_IDLE_MOVES.has(move);
+}
 
-/** A frozen moveset with at least one damaging move, or null (§2.3). */
-export function fighterMoves(species: string, level: number): Promise<string[] | null> {
+function damaging(move: string): boolean {
+    try {
+        return getPMDMove(move).category !== 'Status';
+    } catch {
+        return false;
+    }
+}
+
+const movePoolCache = new Map<string, Promise<string[] | null>>();
+
+/**
+ * Every move a species at `level` might fight with in the pit, most recently
+ * learned last: the EoS level-up list (the last eight it learned), less what
+ * the pit's AI never picks. Null when none of it does damage (§2.3).
+ */
+export function fighterMovePool(species: string, level: number): Promise<string[] | null> {
     const key = `${species}@${level}`;
-    let hit = movesetCache.get(key);
+    let hit = movePoolCache.get(key);
     if (!hit) {
-        hit = getDefaultMoveset(species, level).then(moves => {
-            const damaging = moves.some(m => {
-                try {
-                    return getPMDMove(m).category !== 'Status';
-                } catch {
-                    return false;
-                }
-            });
-            return damaging ? moves : null;
+        const eos = pmdDefaultMoveset(species, level, 8);
+        const source = eos ? Promise.resolve(filterImplementedMoves(eos)) : getDefaultMoveset(species, level);
+        hit = source.then(moves => {
+            const usable = moves.filter(pitMoveUsable);
+            return usable.some(damaging) ? usable : null;
         });
-        movesetCache.set(key, hit);
+        movePoolCache.set(key, hit);
     }
     return hit;
 }
 
-async function side(species: readonly string[], count: number, level: number): Promise<ColosseumFighterSpec[] | null> {
-    const usable: { species: string; moves: string[] }[] = [];
-    for (const name of species) {
-        const moves = await fighterMoves(name, level);
-        if (moves) usable.push({ species: name, moves });
+/** A species' default frozen moveset in the pit: the last four usable moves it learned. */
+export async function fighterMoves(species: string, level: number): Promise<string[] | null> {
+    const pool = await fighterMovePool(species, level);
+    return pool ? pool.slice(-4) : null;
+}
+
+/**
+ * One fighter's four: the default four for its first body, then a mix that
+ * swaps one or two of them for older moves of the pool, always keeping a
+ * damaging move.
+ */
+function variedMoves(pool: readonly string[], rng: () => number, first: boolean): string[] {
+    const last = pool.slice(-4);
+    if (first || pool.length <= 4) return last;
+    const older = pool.slice(0, -4);
+    const out = [...last];
+    const swaps = intIn(rng, 1, Math.min(2, older.length));
+    for (let k = 0; k < swaps; k++) {
+        const from = older.splice(Math.floor(rng() * older.length), 1)[0]!;
+        out[Math.floor(rng() * out.length)] = from;
     }
-    if (usable.length === 0) return null;
-    return Array.from({ length: count }, (_, i) => {
-        const u = usable[i % usable.length]!;
-        return { species: u.species, level, moves: [...u.moves] };
-    });
+    return out.some(damaging) ? out : last;
+}
+
+async function buildSide(
+    recipe: SideRecipe,
+    count: number,
+    level: number,
+    bout: number,
+    seed: number,
+): Promise<ColosseumFighterSpec[] | null> {
+    const rng = mulberry32(seed);
+    const spread = C.levelSpread;
+    const shinyChance = C.shinyChance[bout] ?? 0;
+    const out: ColosseumFighterSpec[] = [];
+    const seen = new Set<string>();
+    const fighter = async (species: string, lvl: number, mega?: string): Promise<ColosseumFighterSpec | null> => {
+        // A mega knows what its base species knows (the dex keeps no
+        // learnset for a forme).
+        const pool = await fighterMovePool(species, lvl);
+        if (!pool) return null;
+        const spec: ColosseumFighterSpec = { species, level: lvl, moves: variedMoves(pool, rng, !seen.has(species)) };
+        seen.add(species);
+        if (mega) spec.mega = mega;
+        if (rng() < shinyChance) spec.shiny = true;
+        return spec;
+    };
+    for (const star of recipe.stars.slice(0, count)) {
+        const spec = await fighter(star.species, level, star.mega);
+        if (spec) out.push(spec);
+    }
+    const usableArmy: string[] = [];
+    for (const species of recipe.army) if (await fighterMovePool(species, level)) usableArmy.push(species);
+    if (usableArmy.length === 0 && out.length < count) return out.length > 0 && recipe.army.length === 0 ? out : null;
+    for (let i = 0; out.length < count; i++) {
+        const species = usableArmy[i % usableArmy.length]!;
+        const lvl = Math.max(2, Math.min(100, level + intIn(rng, -spread, spread)));
+        const spec = await fighter(species, lvl);
+        if (!spec) return null;
+        out.push(spec);
+    }
+    return out.length > 0 ? out : null;
 }
 
 /** Build the matchup a candidate describes at a given horde head count. */
 export async function buildMatchup(c: ColosseumCandidate, hordeCount: number, id: string): Promise<ColosseumMatchup | null> {
-    const elite = await side(c.eliteSpecies, c.eliteCount, c.eliteLevel);
-    const horde = await side(c.hordeSpecies, hordeCount, c.hordeLevel);
+    const elite = await buildSide(c.elite, c.eliteCount, c.eliteLevel, c.bout, mixSeed(c.variety, 1));
+    const horde = await buildSide(c.horde, hordeCount, c.hordeLevel, c.bout, mixSeed(c.variety, 2));
     if (!elite || !horde) return null;
+    // A short type pool, or a species with no usable moves, can leave a side
+    // under the bout's species floor: that candidate is dropped, not shipped.
+    if (!meetsSpeciesFloor(elite, c.bout) || !meetsSpeciesFloor(horde, c.bout)) return null;
     const pit = C.ladder[c.bout]!.pit;
     return {
         id,
@@ -184,6 +299,17 @@ export async function buildMatchup(c: ColosseumCandidate, hordeCount: number, id
         blue: c.eliteSide === 'red' ? horde : elite,
         pit: { w: pit[0], h: pit[1] },
     };
+}
+
+/** Does a side field the bout's species floor (or every body a different species, when smaller)? */
+function meetsSpeciesFloor(side: readonly ColosseumFighterSpec[], bout: number): boolean {
+    return new Set(side.map(f => f.species)).size >= Math.min(C.minSpeciesPerSide[bout] ?? 1, side.length);
+}
+
+/** Do the two sides share a species? (Never, by construction; the bank spec holds it.) */
+export function sidesOverlap(m: Pick<ColosseumMatchup, 'red' | 'blue'>): boolean {
+    const red = new Set(m.red.map(f => f.species));
+    return m.blue.some(f => red.has(f.species));
 }
 
 export interface GenerateOptions {

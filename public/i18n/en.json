@@ -8457,6 +8457,29 @@
             },
             "panel": {
                 "scrollSides": "Both sides' fighters"
+            },
+            "place": {
+                "title": "Place your fighters",
+                "intro": "Arrange {{side}} inside the lit area: the front line and the {{depth}} lines just behind it.",
+                "start": "Start the bout",
+                "move": "Move fighters",
+                "reset": "Reset to default",
+                "back": "Back to the bet",
+                "menuLabel": "Placement",
+                "gridKeys": "Arrows move the cursor. Enter picks a fighter up or puts it down. Esc returns to the menu.",
+                "gridPad": "D-pad moves the cursor. Ⓐ picks a fighter up or puts it down. Ⓑ returns to the menu.",
+                "gridPointer": "Or click a fighter, then the tile to move it to.",
+                "tile": "Row {{row}}, line {{depth}} from the front: {{who}}",
+                "empty": "empty",
+                "holding": "Holding {{who}}.",
+                "fighter": "{{species}} Lv{{level}}",
+                "pricing": "Marowak is pricing your formation... {{percent}}%",
+                "priced": "Your formation pays ×{{multiple}}. The line-up's line was ×{{line}}.",
+                "refused": "Marowak won't take that formation: it makes the bout too sure a thing. Keep placing, or reset to the line-up to bet at ×{{line}}.",
+                "pricingNote": "Moved fighters change the odds, so Marowak prices a moved formation before you bet on it.",
+                "accept": "Bet at ×{{multiple}}",
+                "keep": "Keep placing",
+                "stop": "Stop pricing"
             }
         }
     },

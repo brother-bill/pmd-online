@@ -117,6 +117,9 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
         // ── back Red at the ante ──
         await page.getByTestId('colosseum-side-red').click();
         await page.getByTestId('colosseum-lock').click();
+        // The placement phase opens with the default line-up; Start takes it.
+        const placement = page.getByTestId('colosseum-placement');
+        await placement.getByRole('button', { name: 'Start the bout' }).click();
         await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
         const sealed = (await colosseum(page))!;
         expect(sealed.phase).toBe('bout');

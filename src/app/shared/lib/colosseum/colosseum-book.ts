@@ -1,5 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import { mixSeed } from '../dungeon/rng';
+import { hashString } from '@singularity/pmd-contracts';
+import type { GridPosition } from '../dungeon/turn-system/entity-types';
 import { ColosseumSim } from './colosseum-sim';
 import type { ColosseumKits, ColosseumMatchup, ColosseumSide } from './colosseum-types';
 
@@ -72,8 +74,12 @@ export function bookProbability(odds: ColosseumOdds, side: ColosseumSide, bout: 
  * rows whose price sits inside it unclamped (§1.3).
  */
 export function payoutMultiple(odds: ColosseumOdds, side: ColosseumSide, bout: number, edge: number = C.edgeOpen): number {
-    const p = bookProbability(odds, side, bout);
-    const fair = ((1 - edge) * (1 - odds.draw)) / Math.max(p, 1e-6);
+    return multipleAt(bookProbability(odds, side, bout), odds.draw, bout, edge);
+}
+
+/** The stepped, clamped multiple at book probability `p`. */
+function multipleAt(p: number, draw: number, bout: number, edge: number): number {
+    const fair = ((1 - edge) * (1 - draw)) / Math.max(p, 1e-6);
     const stepped = Math.floor(fair / C.multipleStep + 1e-9) * C.multipleStep;
     const isFinale = bout >= C.ladder.length - 1;
     const lo = isFinale ? C.finaleMultipleMin : C.multipleMin;
@@ -99,4 +105,62 @@ export function priceIsHonest(odds: ColosseumOdds, bout: number, edge: number = 
         const p = bookProbability(odds, side, bout);
         return stakeEv(p, odds.draw, payoutMultiple(odds, side, bout, edge)) <= 1 - edge / 2;
     });
+}
+
+// ─── A placed formation (doc 64 §1.6) ──────────────────────────────────────
+
+/** The formation's own seed: the same placement always prices the same. */
+export function formationSeed(matchup: ColosseumMatchup, side: ColosseumSide, tiles: readonly GridPosition[]): number {
+    return hashString(`${matchup.id}|${side}|${tiles.map(t => `${t.x},${t.y}`).join(';')}`);
+}
+
+/**
+ * The price of backing `side` on its placed formation: `null` when the book
+ * will not take it (the clamp would pay more than the edge allows, which is
+ * what a formation that makes `side` a near-certainty does). The kit is in
+ * the sims, so no kit allowance is added; the noise margin is.
+ */
+export function formationMultiple(odds: ColosseumOdds, side: ColosseumSide, bout: number, edge: number = C.edgeOpen): number | null {
+    const share = odds[side];
+    const se = Math.sqrt((Math.max(share, 1e-3) * (1 - share)) / Math.max(1, odds.sims));
+    const p = Math.min(0.99, share + C.formationNoiseK * se);
+    const multiple = multipleAt(p, odds.draw, bout, edge);
+    return stakeEv(p, odds.draw, multiple) <= 1 - edge / 2 ? multiple : null;
+}
+
+/**
+ * `estimateOdds` with `side` on its placed formation, a bout at a time,
+ * handing the frame back every `sliceMs` (`formationPriceSliceMs`) so the
+ * arena keeps drawing (a 30v30 is ~45 ms a bout). `onProgress` gets the share done; `cancelled`
+ * stops it early (the scene left) and the result is then null.
+ */
+export async function estimateFormationOdds(
+    matchup: ColosseumMatchup,
+    side: ColosseumSide,
+    tiles: readonly GridPosition[],
+    kits: ColosseumKits,
+    opts: { sims: number; sliceMs?: number; onProgress?: (done: number) => void; cancelled?: () => boolean },
+): Promise<ColosseumOdds | null> {
+    const seed = formationSeed(matchup, side, tiles);
+    const slice = opts.sliceMs ?? C.formationPriceSliceMs;
+    let red = 0;
+    let blue = 0;
+    const turns: number[] = [];
+    let mark = performance.now();
+    for (let i = 0; i < opts.sims; i++) {
+        if (opts.cancelled?.()) return null;
+        const result = new ColosseumSim(matchup, { seed: mixSeed(seed, i), kits, formation: { [side]: tiles } }).run();
+        if (result.winner === 'red') red++;
+        else if (result.winner === 'blue') blue++;
+        turns.push(result.turns);
+        if (performance.now() - mark >= slice) {
+            opts.onProgress?.((i + 1) / opts.sims);
+            await new Promise<void>(resolve => setTimeout(resolve, 0));
+            mark = performance.now();
+        }
+    }
+    opts.onProgress?.(1);
+    turns.sort((a, b) => a - b);
+    const sims = opts.sims;
+    return { red: red / sims, blue: blue / sims, draw: (sims - red - blue) / sims, sims, medianTurns: turns[Math.floor(sims / 2)] ?? 0 };
 }

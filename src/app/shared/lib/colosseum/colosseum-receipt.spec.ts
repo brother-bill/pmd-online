@@ -111,6 +111,21 @@ describe('Colosseum receipts: a bout', () => {
         });
     });
 
+    it('seals a placed formation with the bet, and it survives a reload', () => {
+        const { receipt, day } = boughtIn();
+        const formation = [
+            { x: 4, y: 0 },
+            { x: 6, y: 5 },
+        ];
+        const bet = ok(placeBet(receipt, expectOf(receipt), { side: 'red', stake: 50, multiple: 2, seed: 5, matchupId: 'm', formation }, day));
+        const reloaded = readColosseumReceipt({ [COLOSSEUM_RUN_KEY]: JSON.stringify(bet.receipt) })!;
+        expect(reloaded.bet?.formation).toEqual(formation);
+        for (const bad of [[], [{ x: -1, y: 0 }], [{ x: 1.5, y: 0 }], 'tiles', Array.from({ length: C.maxPerSide + 1 }, (_, y) => ({ x: 0, y }))]) {
+            const value = JSON.stringify({ ...bet.receipt, bet: { ...bet.receipt.bet, formation: bad } });
+            expect(() => readColosseumReceipt({ [COLOSSEUM_RUN_KEY]: value })).toThrow('Invalid Colosseum receipt');
+        }
+    });
+
     it('pays a win at the frozen multiple, takes a loss, and pushes a draw', () => {
         const { receipt, day } = boughtIn(1000);
         const ante = anteFor(receipt.run);

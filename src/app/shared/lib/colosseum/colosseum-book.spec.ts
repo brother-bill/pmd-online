@@ -1,5 +1,16 @@
 import { BALANCE } from '../../config/balance.config';
-import { bookProbability, payoutMultiple, priceIsHonest, stakeEv, type ColosseumOdds } from './colosseum-book';
+import {
+    bookProbability,
+    estimateFormationOdds,
+    formationMultiple,
+    formationSeed,
+    payoutMultiple,
+    priceIsHonest,
+    stakeEv,
+    type ColosseumOdds,
+} from './colosseum-book';
+import { spawnTiles } from './colosseum-sim';
+import type { ColosseumMatchup } from './colosseum-types';
 
 const C = BALANCE.colosseum;
 const FINALE = C.ladder.length - 1;
@@ -49,5 +60,54 @@ describe('the book', () => {
 
     it('uses the closing edge when asked (the Gallery line)', () => {
         expect(payoutMultiple(odds(0.4), 'red', 2, C.edgeClose)).toBeLessThanOrEqual(payoutMultiple(odds(0.4), 'red', 2));
+    });
+});
+
+describe('the book on a placed formation (doc 64 §1.6)', () => {
+    it('prices the measured share plus K standard errors, never past the edge', () => {
+        const o = odds(0.5);
+        const se = Math.sqrt((0.5 * 0.5) / o.sims);
+        const m = formationMultiple(o, 'red', 3)!;
+        // At the book's own (margined) probability the stake returns at most 1 − edge.
+        expect(stakeEv(0.5 + C.formationNoiseK * se, o.draw, m)).toBeLessThanOrEqual(1 - C.edgeOpen + 1e-9);
+        // The margin pays less than the bank's line would at the same share without it.
+        expect(m).toBeLessThan(payoutMultiple({ ...o, red: 0.5 - C.allowancePp[3]! }, 'red', 3) + 1e-9);
+        for (let bout = 0; bout < C.ladder.length; bout++) {
+            for (let p = 0.05; p <= 0.95; p += 0.05) {
+                const q = formationMultiple(odds(p), 'red', bout);
+                if (q !== null) expect(stakeEv(p, 0, q)).toBeLessThanOrEqual(1 - C.edgeOpen / 2);
+            }
+        }
+    });
+
+    it('refuses a placement that makes the side a near-certainty', () => {
+        expect(formationMultiple(odds(0.99), 'red', 0)).toBeNull();
+        expect(formationMultiple(odds(0.75), 'red', FINALE)).toBeNull();
+    });
+
+    it('simulates the placement on its own seed: the same placement, the same odds', async () => {
+        console.debug = () => undefined;
+        const pit = { w: 12, h: 8 };
+        const m: ColosseumMatchup = {
+            id: 'p',
+            bout: 0,
+            archetype: 'swarm',
+            red: [
+                { species: 'Rattata', level: 8, moves: ['Tackle'] },
+                { species: 'Rattata', level: 8, moves: ['Tackle'] },
+            ],
+            blue: [{ species: 'Geodude', level: 9, moves: ['Tackle'] }],
+            pit,
+        };
+        const tiles = spawnTiles(2, pit, 'red').map(t => ({ x: t.x - 1, y: t.y }));
+        const progress: number[] = [];
+        const a = await estimateFormationOdds(m, 'red', tiles, {}, { sims: 12, sliceMs: 0, onProgress: d => progress.push(d) });
+        const b = await estimateFormationOdds(m, 'red', tiles, {}, { sims: 12 });
+        expect(a).toEqual(b);
+        expect(a!.red + a!.blue + a!.draw).toBeCloseTo(1, 9);
+        expect(progress.at(-1)).toBe(1);
+        expect(progress.length).toBeGreaterThan(1);
+        expect(formationSeed(m, 'red', tiles)).not.toBe(formationSeed(m, 'red', spawnTiles(2, pit, 'red')));
+        await expect(estimateFormationOdds(m, 'red', tiles, {}, { sims: 12, cancelled: () => true })).resolves.toBeNull();
     });
 });
