@@ -46,6 +46,9 @@ function overlap(a: BarBox, b: BarBox): number {
     return w > 0 && h > 0 ? w * h : 0;
 }
 
+/** How far below the head's top a beside-the-head bar sits (world px). */
+const BESIDE_DROP = 5;
+
 /** Grid cell (world px) for the overlap lookups: about a tile and a bar. */
 const CELL = 32;
 
@@ -114,7 +117,10 @@ export function layoutBars(
     const out = new Map<string, BarSpot>();
     for (const r of order) {
         const x = Math.round(r.cx - w / 2);
-        const besideY = Math.round(r.body.y0);
+        // Beside the head, a little below its top: level with the face, so
+        // a bar at a fighter's side reads as that fighter's and not as the
+        // one standing a row above.
+        const besideY = Math.round(r.body.y0 + Math.min(BESIDE_DROP, (r.body.y1 - r.body.y0) / 4));
         const candidates: BarSpot[] = [
             { x, y: r.aboveTop, at: 'above' },
             // Beside the head, just clear of its own body.

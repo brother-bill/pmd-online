@@ -82,7 +82,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xl);
                 line-height: 0.625;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -97,7 +97,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 flex-direction: column;
                 gap: 14px;
                 padding: 4px 6px 16px 0;
-                font-size: calc(7px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
                 line-height: 1.3;
             }
             .lede,
@@ -130,7 +130,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 background: rgba(255, 255, 255, 0.05);
             }
             .slot {
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
                 color: #b8c2d8;
             }
             .total {
@@ -145,7 +145,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .total-title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(8px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-md);
                 line-height: 1.1;
                 color: var(--pmd-gold, #f8d030);
             }

@@ -145,13 +145,13 @@ import { colosseumT } from './colosseum-hud.model';
                 display: flex;
                 flex-direction: column;
                 gap: 8px;
-                font-size: calc(7px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
                 line-height: 1.25;
             }
             .title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-lg);
                 line-height: 0.8;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -170,7 +170,7 @@ import { colosseumT } from './colosseum-hud.model';
             }
             .keys {
                 color: var(--pmd-info, #9fd3ff);
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
             }
             .grid {
                 display: grid;
@@ -205,7 +205,7 @@ import { colosseumT } from './colosseum-hud.model';
             }
             .targets-title {
                 color: #c9d4e8;
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
             }
             .target-list {
                 flex: 1 1 auto;
@@ -217,11 +217,11 @@ import { colosseumT } from './colosseum-hud.model';
                 padding: 2px;
             }
             .name {
-                font-size: calc(7.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
                 line-height: 1.1;
             }
             .sub {
-                font-size: calc(6px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
                 line-height: 1.2;
                 color: #c9d4e8;
             }

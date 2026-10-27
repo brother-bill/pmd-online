@@ -82,14 +82,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xl);
                 line-height: 0.625;
                 color: var(--pmd-gold, #f8d030);
             }
             .lede,
             .empty {
                 margin: 0;
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
                 line-height: 1.3;
                 color: #c9d4e8;
             }
@@ -109,7 +109,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 display: flex;
                 flex-direction: column;
                 gap: 4px;
-                font-size: calc(7px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
                 line-height: 1.3;
             }
             .line {
@@ -125,7 +125,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .turn {
                 color: var(--pmd-gold, #f8d030);
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
             }
             .line.faint .text,
             .line.ko .text {
@@ -153,7 +153,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 border-radius: 3px;
                 text-align: center;
                 color: #fff;
-                font-size: calc(6px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
             }
             .chip.red {
                 background: #b8322a;
@@ -162,7 +162,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 background: #2d5fc4;
             }
             .tag {
-                font-size: calc(6px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
                 padding: 1px 4px;
                 border-radius: 3px;
                 border: 1px solid currentColor;

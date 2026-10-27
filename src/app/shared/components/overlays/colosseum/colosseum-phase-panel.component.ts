@@ -278,7 +278,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 flex-direction: column;
                 gap: 12px;
                 min-height: 0;
-                font-size: calc(8px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-md);
                 line-height: 1.25;
             }
             .body-shell {
@@ -298,7 +298,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
             .panel-title {
                 margin: 0;
                 font-weight: normal;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xl);
                 line-height: 0.8;
                 color: var(--pmd-gold, #f8d030);
             }
@@ -337,7 +337,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 display: flex;
                 align-items: center;
                 gap: 12px;
-                font-size: calc(8.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-md);
             }
             .badge {
                 padding: 3px 10px;
@@ -352,7 +352,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
             }
             .count {
                 flex: 1;
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
                 color: #c9d4e8;
             }
             .multiple {
@@ -362,10 +362,10 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 display: flex;
                 flex-direction: column;
                 gap: 2px;
-                font-size: calc(7px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
             }
             .group small {
-                font-size: calc(6px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
                 color: #c9d4e8;
                 line-height: 1.25;
             }
@@ -389,7 +389,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 gap: 6px;
             }
             .stake-label {
-                font-size: calc(7px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-sm);
             }
             .stake-controls {
                 display: flex;
@@ -406,7 +406,7 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 color: var(--pmd-gold, #f8d030);
             }
             .kit-line {
-                font-size: calc(6.5px * var(--ui-font-scale, 1));
+                font-size: var(--colosseum-type-xs);
             }
             .cap {
                 color: var(--pmd-warn, #ffb347);
