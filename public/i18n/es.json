@@ -6707,7 +6707,8 @@
                 "homeControls": "Abrir estos controles desde el editor",
                 "colosseumKit": "Coliseo: panel del equipo",
                 "colosseumLog": "Coliseo: registro de combate",
-                "colosseumControl": "Coliseo: tomar o devolver el control"
+                "colosseumControl": "Coliseo: tomar o devolver el control",
+                "colosseumView3d": "Coliseo: vista 2D o 3D"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -7616,6 +7617,14 @@
                 "accept": "Apostar a ×{{multiple}}",
                 "keep": "Seguir colocando",
                 "stop": "Dejar de calcular"
+            },
+            "view": {
+                "to3d": "Vista 3D ({{key}})",
+                "loading": "Construyendo la arena en 3D.",
+                "loadFailed": "No se pudo cargar la vista 3D. La vista 2D sigue funcionando.",
+                "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico. El combate sigue en 2D.",
+                "dismiss": "Aceptar",
+                "canvas": "La arena en 3D. El combate, el HUD y todos los controles son los mismos que en 2D."
             }
         }
     },

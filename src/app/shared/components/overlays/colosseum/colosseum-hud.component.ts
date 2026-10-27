@@ -29,6 +29,7 @@ import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
+import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
 /**
@@ -65,6 +66,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
         ColosseumHopPanelComponent,
+        // colo3d lane: the 2D/3D toggle (its own component, one tag below).
+        ColosseumViewToggleComponent,
     ],
     host: {
         '(document:keydown)': 'onKeydown($event)',
@@ -119,6 +122,8 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                         (click)="toggle('log')">
                         {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
                     </button>
+                    <!-- colo3d lane: the 2D/3D view toggle. -->
+                    <app-colosseum-view-toggle />
                     @if (store.stage() !== 'watching') {
                         <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
                             {{ t('story.colosseum.leave') }}

@@ -23,6 +23,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   the run on to Spoils;
  * - the Kit and Log panels open and close on their real keys (K, L), and the
  *   log still holds the bout after it ends;
+ * - the 2D/3D toggle swaps the picture mid-bout on its real key (J) and
+ *   back, without touching the bout (the 3D view is a lazy chunk, so this
+ *   is also the one browser load of it);
  * - Leave lands the walker back on the Guild Grounds.
  *
  * It took the smoke tier's Guild Grounds slot from `guild-grounds-round-trip`
@@ -138,6 +141,18 @@ test.describe("Marowak's Colosseum, solo (doc 64 phase 1)", () => {
         // The stake rides on the receipt; the purse moves only at the settle.
         expect(sealed.run!.purse).toBe(BUY_IN);
         await page.getByTestId('colosseum-speed-3').click();
+
+        // ── the 3D view, on its key, mid-bout, and back: one bout, two pictures ──
+        // (the settle below still pays the sealed winner, so the switch changed
+        // nothing about the bout).
+        const view = page.getByTestId('colosseum-view-toggle');
+        await expect(view).toHaveAttribute('aria-pressed', 'false');
+        await page.keyboard.press('j');
+        await expect(page.getByTestId('colosseum-3d-canvas')).toBeVisible({ timeout: 30_000 });
+        await expect(view).toHaveAttribute('aria-pressed', 'true');
+        await page.keyboard.press('j');
+        await expect(page.getByTestId('colosseum-3d-canvas')).toBeHidden();
+        await expect(view).toHaveAttribute('aria-pressed', 'false');
 
         // ── the settle ──
         const result = page.getByTestId('colosseum-result');

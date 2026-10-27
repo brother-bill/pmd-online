@@ -1,0 +1,912 @@
+import * as THREE from 'three';
+
+import { BALANCE } from '../../shared/config/balance.config';
+import { COLOSSEUM_3D } from '../../shared/config/colosseum-3d.config';
+import { drawnBoxAboutCentre, drawnFrameBoxes, type MeasurableTexture } from '../../shared/lib/chat/bubble-anchor';
+import { PMD_DIRECTIONS } from '../../shared/lib/dungeon/grid-util';
+import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data/pmd-species-adapter';
+import type { FormationEdit } from '../../shared/lib/colosseum/colosseum-formation';
+import { frameRect as sheetFrameRect, PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
+import type { ThreeQuality } from '../../shared/lib/three/three-quality.service';
+import { layoutBars, type BarBox, type BarRequest, type BarSpot } from '../../core/scenes/colosseum/colosseum-bar-layout';
+import { ARENA_DARK } from '../../core/scenes/colosseum/colosseum-arena-paint';
+import { APRON, STAND_FACING, TILE, crowdSlots, type ArenaLayout } from '../../core/scenes/colosseum/colosseum-layout';
+import { SIDE_COLOURS } from '../../core/scenes/colosseum/colosseum-presenter';
+import { CROWD_SPECIES } from '../../core/scenes/colosseum/colosseum.scene';
+import type { Colosseum3dSource } from '../../core/services/colosseum/colosseum-3d-view.service';
+import { buildArena, flamePoints, groundPoint, propPoint, tierTop, type ArenaMesh } from './colosseum-3d-arena';
+import { frameRect, placeCamera, settle, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
+import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody } from './colosseum-3d-cards';
+import { ownerOf, readMirror, standOf, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
+
+/**
+ * The Colosseum in 3D (prototype, 2026-10-27): the bowl, its crowd and its
+ * light built from the arena layout, and every frame the 2D scene's
+ * fighters, VFX, numbers, rings and props stood in it
+ * (`colosseum-3d-mirror.ts`). It owns the renderer and its loop; the
+ * component owns the DOM, the input and the lifecycle.
+ */
+
+const P = BALANCE.colosseumPresenter;
+
+/** The HP bar, in texels (the presenter's numbers). */
+const BAR_W = 16;
+const BAR_H = 7;
+const BAR_GAP = 1;
+/** The fighter's feet sit this many px below its sprite's y (where its ring is). */
+const FEET_PX = 8;
+/** Flame light (candela-ish, three's physical units): a warm pool on the apron, never a blown-out one. */
+const BRAZIER_LIGHT = 5;
+const TORCH_LIGHT = 3;
+const SIN_PITCH = Math.sin(THREE.MathUtils.degToRad(COLOSSEUM_3D.camera.pitchDeg));
+
+export type Colosseum3dStage = 'loading' | 'ready' | 'placing' | 'watching' | 'settled';
+
+export interface Colosseum3dSceneDeps {
+    readonly source: Colosseum3dSource;
+    /** The HUD's state, for the camera's room and the bars. */
+    readonly stage: () => Colosseum3dStage;
+    /** The part of the canvas the HUD leaves the picture (fractions, y down). */
+    readonly view: () => ViewRect;
+    /** The bout's turn (0 before the first): bars show from turn 1. */
+    readonly turn: () => number;
+    readonly placement: () => FormationEdit | null;
+    readonly resolveUrl: (rel: string) => string;
+    readonly reducedMotion: () => boolean;
+    readonly quality: () => ThreeQuality;
+    readonly onContextLost: () => void;
+    readonly onFrameError: (error: unknown) => void;
+    /** Each frame's numbers, for the probe. */
+    readonly onStats?: (stats: Colosseum3dStats) => void;
+}
+
+export interface Colosseum3dStats {
+    /** CPU ms of the 3D frame (mirror, pose, render submit). */
+    cpuP50: number;
+    cpuP95: number;
+    frames: number;
+    draws: number;
+    triangles: number;
+    fighters: number;
+    crowd: number;
+    scale: number;
+}
+
+interface FighterSeen {
+    id: string;
+    obj: MirrorObject;
+    /** Projected feet, drawing-buffer px, y down. */
+    sx: number;
+    sy: number;
+    alpha: number;
+}
+
+export class Colosseum3dScene {
+    private readonly renderer: THREE.WebGLRenderer;
+    private readonly scene = new THREE.Scene();
+    private readonly camera = new THREE.PerspectiveCamera(COLOSSEUM_3D.camera.fovDeg, 16 / 9, COLOSSEUM_3D.camera.near, COLOSSEUM_3D.camera.far);
+    private readonly overlay: CanvasRenderingContext2D | null;
+    private readonly textures = new MirrorTextures();
+    private readonly sheets: PmdSpriteSheets;
+    private readonly viewportPx = new THREE.Vector2(1, 1);
+    private readonly cards = new Map<object, SpriteCard>();
+    private readonly cardRoot = new THREE.Group();
+    private readonly rings: DecalBatch;
+    private readonly glows: DecalBatch;
+    private readonly shadows: DecalBatch;
+    private readonly lines: DecalBatch;
+    private readonly flames: { light: THREE.PointLight | null; glow: THREE.Sprite; base: number; phase: number }[] = [];
+    private readonly flameRoot = new THREE.Group();
+    private readonly glowTexture: THREE.Texture;
+    private placementMesh: { edit: FormationEdit; batch: DecalBatch; texture: THREE.Texture } | null = null;
+    private arena: ArenaMesh | null = null;
+    private arenaKey = '';
+    private layout: ArenaLayout | null = null;
+    private crowd: CrowdBatch[] = [];
+    private crowdBodies = 0;
+    private crowdKey = '';
+    private readonly bounce = new THREE.Vector4();
+    private readonly stripBase = new WeakMap<object, number>();
+    private readonly hostBase = new WeakMap<object, number>();
+    private readonly propRole = new WeakMap<object, ArenaLayout['props'][number] | null>();
+    private readonly tinted = new Map<string, HTMLCanvasElement>();
+    private goal: CameraGoal | null = null;
+    private readonly target = new THREE.Vector3();
+    private distance = 0;
+    private scale = 1;
+    private zoomInAt = 0;
+    private frameNo = 0;
+    private readonly cpu: number[] = [];
+    private lastTime = 0;
+    private clock = 0;
+    private disposed = false;
+    private readonly onLost: (event: Event) => void;
+    private readonly scratch = new THREE.Vector3();
+    private barSpots = new Map<string, BarSpot>();
+    private barKey = '';
+
+    constructor(
+        private readonly canvas: HTMLCanvasElement,
+        private readonly overlayCanvas: HTMLCanvasElement,
+        private readonly deps: Colosseum3dSceneDeps,
+    ) {
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.overlay = overlayCanvas.getContext('2d');
+        this.onLost = event => {
+            event.preventDefault();
+            if (this.disposed) return;
+            this.renderer.setAnimationLoop(null);
+            this.deps.onContextLost();
+        };
+        canvas.addEventListener('webglcontextlost', this.onLost);
+        this.sheets = new PmdSpriteSheets({ resolveUrl: deps.resolveUrl });
+
+        const dark = new THREE.Color().setRGB(ARENA_DARK[0] / 255, ARENA_DARK[1] / 255, ARENA_DARK[2] / 255, THREE.SRGBColorSpace);
+        this.scene.background = dark;
+        this.scene.fog = new THREE.Fog(dark, 70, 160);
+        // Late afternoon in a bowl: a warm sky over everything and a low sun
+        // from the south-west, so every riser that faces the pit is lit and
+        // the west faces fall into shade, as the 2D painting shades them.
+        this.scene.add(new THREE.HemisphereLight(0xfff2de, 0x5a3c2a, 1.9));
+        const sun = new THREE.DirectionalLight(0xffe0b0, 1.5);
+        sun.position.set(-18, 40, 30);
+        this.scene.add(sun);
+        this.scene.add(this.cardRoot, this.flameRoot);
+
+        // The presenter's ring, texel for texel (a 26x12 ellipse in a 30x16
+        // frame, a 3-texel rim over a faint fill), sampled nearest so it is
+        // as crisp on the ground as it is in 2D.
+        const ringTex = canvasTexture(30, 16, ctx => {
+            ctx.fillStyle = 'rgba(255,255,255,0.38)';
+            ctx.beginPath();
+            ctx.ellipse(15, 8, 13, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#fff';
+            ctx.beginPath();
+            ctx.ellipse(15, 8, 13, 6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        }, true);
+        this.glowTexture = canvasTexture(64, 64, ctx => {
+            const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            g.addColorStop(0, 'rgba(255,255,255,0.95)');
+            g.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+        });
+        const shadowTex = canvasTexture(64, 32, ctx => {
+            const g = ctx.createRadialGradient(32, 16, 0, 32, 16, 30);
+            g.addColorStop(0, 'rgba(0,0,0,0.85)');
+            g.addColorStop(0.6, 'rgba(0,0,0,0.5)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.setTransform(1, 0, 0, 0.5, 0, 8);
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+        });
+        const lineTex = canvasTexture(4, 4, ctx => {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, 4, 4);
+        }, true);
+        this.shadows = new DecalBatch(shadowTex, 160, { renderOrder: 1 });
+        this.glows = new DecalBatch(this.glowTexture, 160, { additive: true, renderOrder: 2 });
+        this.rings = new DecalBatch(ringTex, 160, { renderOrder: 3 });
+        this.lines = new DecalBatch(lineTex, 8, { renderOrder: 1 });
+        for (const b of [this.shadows, this.glows, this.rings, this.lines]) this.scene.add(b.mesh);
+    }
+
+    start(): void {
+        this.lastTime = performance.now();
+        this.renderer.setAnimationLoop(time => {
+            try {
+                this.frame(time);
+            } catch (error) {
+                this.renderer.setAnimationLoop(null);
+                this.deps.onFrameError(error);
+            }
+        });
+    }
+
+    /** The canvas changed size (CSS px) or pixel ratio. */
+    resize(cssW: number, cssH: number, dpr: number): void {
+        const w = Math.max(1, Math.round(cssW * dpr));
+        const h = Math.max(1, Math.round(cssH * dpr));
+        this.renderer.setPixelRatio(1);
+        this.renderer.setSize(w, h, false);
+        this.overlayCanvas.width = w;
+        this.overlayCanvas.height = h;
+        this.viewportPx.set(w, h);
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.goal = null;
+    }
+
+    /** The ground point under a canvas point (CSS px from its top-left), tiles; null off the ground. */
+    groundAt(cssX: number, cssY: number, cssW: number, cssH: number): { x: number; z: number } | null {
+        const ndc = new THREE.Vector2((cssX / cssW) * 2 - 1, 1 - (cssY / cssH) * 2);
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(ndc, this.camera);
+        const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+        return hit ? { x: hit.x, z: hit.z } : null;
+    }
+
+    get pitOrigin(): { x: number; y: number } | null {
+        return this.layout ? { x: this.layout.pit.x, y: this.layout.pit.y } : null;
+    }
+
+    // ─── The frame ─────────────────────────────────────────────────────────
+
+    private frame(time: number): void {
+        const started = performance.now();
+        const dt = Math.min(0.1, Math.max(0, (time - this.lastTime) / 1000));
+        this.lastTime = time;
+        this.clock += dt;
+        this.frameNo++;
+        const layout = this.deps.source.layout();
+        if (!layout) return;
+        this.ensureArena(layout);
+
+        const children = (this.deps.source.scene.children?.list ?? []) as unknown as MirrorObject[];
+        const mirror = readMirror(children);
+
+        // The fighters' feet first: the camera frames them, and the bars, numbers and marks hang off them.
+        this.updateCamera(dt, mirror, time);
+        const view = { viewportPx: this.viewportPx, scale: this.scale };
+
+        // Cards: fighters, hosts, props, VFX.
+        const now = this.frameNo;
+        const fighters: FighterSeen[] = [];
+        for (const s of mirror.sprites) {
+            const obj = s.obj;
+            const frame = this.cardFrame(obj, now);
+            if (!frame) continue;
+            let card = this.cards.get(obj);
+            if (!card) {
+                card = new SpriteCard(s.role === 'particle' ? { blend: true, depthNudge: 1.1, renderOrder: 6 } : { depthNudge: 0.35 });
+                this.cards.set(obj, card);
+                this.cardRoot.add(card.mesh);
+            }
+            card.stamp = now;
+            const anchor = this.scratch;
+            let originY = obj.displayOriginY ?? 0;
+            let liftY = 0;
+            if (s.role === 'fighter' || s.role === 'host') {
+                // Anchored at the feet (where the ring is), so the card takes the
+                // feet's depth; the frame is drawn from the same sprite origin.
+                let y = obj.y;
+                if (s.role === 'host') {
+                    const base = Math.max(this.hostBase.get(obj) ?? -Infinity, obj.y);
+                    this.hostBase.set(obj, base);
+                    liftY = (base - obj.y) * this.scale;
+                    y = base;
+                }
+                groundPoint(layout, obj.x, y + FEET_PX, anchor);
+                originY += FEET_PX / Math.max(0.01, obj.scaleY ?? 1);
+            } else if (s.role === 'prop') {
+                const prop = this.propFor(obj, layout);
+                if (prop) propPoint(layout, prop, anchor);
+                else groundPoint(layout, obj.x, obj.y, anchor);
+            } else {
+                groundPoint(layout, obj.x, obj.y, anchor);
+                anchor.y = 0;
+            }
+            card.pose(
+                {
+                    anchor,
+                    frame,
+                    originX: obj.displayOriginX ?? 0,
+                    originY,
+                    scaleX: Math.abs(obj.scaleX ?? 1),
+                    scaleY: Math.abs(obj.scaleY ?? 1),
+                    flipX: !!obj.flipX,
+                    flipY: !!obj.flipY,
+                    rotation: obj.rotation ?? 0,
+                    tint: obj.tintTopLeft ?? 0xffffff,
+                    opacity: obj.alpha,
+                    liftY,
+                },
+                view,
+            );
+            if (s.role === 'fighter' && s.id) {
+                const p = this.project(anchor);
+                fighters.push({ id: s.id, obj, sx: p.x, sy: p.y, alpha: obj.alpha });
+            }
+        }
+        for (const [obj, card] of this.cards) {
+            if (card.stamp === now) continue;
+            card.dispose();
+            this.cards.delete(obj);
+        }
+
+        this.drawDecals(mirror, layout);
+        this.updateCrowd(mirror, layout, view);
+        this.updateFlames(dt);
+        this.updatePlacement(layout);
+
+        this.renderer.render(this.scene, this.camera);
+        this.drawOverlay(mirror, fighters);
+        if (this.frameNo % 600 === 0) this.textures.prune(this.frameNo - 600);
+
+        const cost = performance.now() - started;
+        this.cpu.push(cost);
+        if (this.cpu.length > 2000) this.cpu.shift();
+        if (this.deps.onStats && this.frameNo % 30 === 0) this.deps.onStats(this.stats(fighters.length));
+    }
+
+    stats(fighters = 0): Colosseum3dStats {
+        const sorted = [...this.cpu].sort((a, b) => a - b);
+        const at = (q: number) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0;
+        const info = this.renderer.info.render;
+        return {
+            cpuP50: at(0.5),
+            cpuP95: at(0.95),
+            frames: sorted.length,
+            draws: info.calls,
+            triangles: info.triangles,
+            fighters,
+            crowd: this.crowdBodies,
+            scale: this.scale,
+        };
+    }
+
+    resetStats(): void {
+        this.cpu.length = 0;
+    }
+
+    /** Drawing-buffer px (y down) of a world point. */
+    private project(p: THREE.Vector3): { x: number; y: number } {
+        const v = this.scratch.copy(p).project(this.camera);
+        return { x: (v.x * 0.5 + 0.5) * this.viewportPx.x, y: (0.5 - v.y * 0.5) * this.viewportPx.y };
+    }
+
+    /** The atlas frame a game object draws now, as a card frame; null when it has none. */
+    private cardFrame(obj: MirrorObject, now: number): CardFrame | null {
+        const f = obj.frame as MirrorFrameLike | undefined;
+        const image = f?.source?.image as (TexImageSource & object) | undefined;
+        if (!f || !image || f.rotated || f.cutWidth <= 0 || f.cutHeight <= 0) return null;
+        return {
+            texture: this.textures.get(image, now),
+            imageW: f.source.width,
+            imageH: f.source.height,
+            cutX: f.cutX,
+            cutY: f.cutY,
+            cutW: f.cutWidth,
+            cutH: f.cutHeight,
+            trimX: f.x,
+            trimY: f.y,
+        };
+    }
+
+    private propFor(obj: MirrorObject, layout: ArenaLayout): ArenaLayout['props'][number] | null {
+        if (this.propRole.has(obj)) return this.propRole.get(obj)!;
+        const key = obj.texture?.key;
+        const prop = layout.props.find(p => p.key === key && Math.abs(p.x - obj.x) < 1 && Math.abs(p.y - obj.y) < 1) ?? null;
+        this.propRole.set(obj, prop);
+        return prop;
+    }
+
+    // ─── The arena ─────────────────────────────────────────────────────────
+
+    private ensureArena(layout: ArenaLayout): void {
+        const key = `${layout.pit.w}x${layout.pit.h}`;
+        if (key === this.arenaKey) return;
+        this.arenaKey = key;
+        this.layout = layout;
+        this.arena?.dispose();
+        this.arena = buildArena(layout);
+        this.scene.add(this.arena.group);
+        this.buildFlames(layout);
+        void this.buildCrowd(layout, key);
+        this.goal = null;
+    }
+
+    private buildFlames(layout: ArenaLayout): void {
+        for (const f of this.flames) {
+            f.light?.dispose();
+            (f.glow.material as THREE.Material).dispose();
+        }
+        this.flames.length = 0;
+        this.flameRoot.clear();
+        const points = flamePoints(layout);
+        const lights = COLOSSEUM_3D.lights[this.deps.quality()];
+        // The braziers first (the pit's corners), then torches nearest the gong.
+        const cx = layout.pit.x + layout.pit.w / 2;
+        const lit = [...points]
+            .sort((a, b) => (a.role === 'brazier' ? 0 : 1) - (b.role === 'brazier' ? 0 : 1) || Math.abs(a.at.x - cx) - Math.abs(b.at.x - cx))
+            .slice(0, lights);
+        points.forEach((p, i) => {
+            const glow = new THREE.Sprite(
+                new THREE.SpriteMaterial({
+                    map: this.glowTexture,
+                    color: p.role === 'lantern' ? 0xffd9a0 : 0xffa040,
+                    blending: THREE.AdditiveBlending,
+                    transparent: true,
+                    depthWrite: false,
+                    opacity: 0.55,
+                }),
+            );
+            const base = p.role === 'brazier' ? 2.2 : p.role === 'torch' ? 1.3 : 1.1;
+            glow.scale.setScalar(base);
+            glow.position.copy(p.at);
+            glow.renderOrder = 7;
+            this.flameRoot.add(glow);
+            let light: THREE.PointLight | null = null;
+            if (lit.includes(p)) {
+                light = new THREE.PointLight(0xffa456, p.role === 'brazier' ? BRAZIER_LIGHT : TORCH_LIGHT, p.role === 'brazier' ? 7 : 5, 1.8);
+                light.position.copy(p.at);
+                this.flameRoot.add(light);
+            }
+            this.flames.push({ light, glow, base, phase: i * 1.37 });
+        });
+    }
+
+    private updateFlames(dt: number): void {
+        if (dt <= 0 || this.deps.reducedMotion()) return;
+        for (const f of this.flames) {
+            const flicker = 0.5 + 0.5 * Math.sin(this.clock * 13 + f.phase) * Math.sin(this.clock * 7.3 + f.phase * 2);
+            const m = f.glow.material as THREE.SpriteMaterial;
+            m.opacity = 0.42 + 0.26 * flicker;
+            f.glow.scale.setScalar(f.base * (0.94 + 0.12 * flicker));
+            if (f.light) f.light.intensity = (f.base > 2 ? BRAZIER_LIGHT : TORCH_LIGHT) * (0.88 + 0.24 * flicker);
+        }
+    }
+
+    // ─── The crowd ─────────────────────────────────────────────────────────
+
+    private async buildCrowd(layout: ArenaLayout, key: string): Promise<void> {
+        this.crowdKey = key;
+        for (const c of this.crowd) c.dispose();
+        this.crowd = [];
+        this.crowdBodies = 0;
+        const loaded = await Promise.all(
+            CROWD_SPECIES.map(async species => {
+                try {
+                    return await this.sheets.load(getPMDSpriteInfo(species).spriteId, ['Idle']);
+                } catch {
+                    return null;
+                }
+            }),
+        );
+        if (this.disposed || this.crowdKey !== key) return;
+        const sheets = loaded.filter((s): s is NonNullable<typeof s> => !!s && s.animations.has('Idle'));
+        if (sheets.length === 0) return;
+        const perSheet = sheets.map(() => [] as CrowdBody[]);
+        const standIndex = { north: 0, south: 1, west: 2, east: 3 } as const;
+        for (const strip of layout.strips) {
+            const row = PMD_DIRECTIONS.indexOf(STAND_FACING[strip.stand]);
+            const shrink = 1 - strip.row * P.crowdRowShrink;
+            const shade = 1 - strip.row * P.crowdRowDim;
+            const y = tierTop(strip.row);
+            for (const slot of crowdSlots(strip, P.crowdSpacingPx)) {
+                const i = slot.pick % sheets.length;
+                const anim = sheets[i]!.animations.get('Idle')!;
+                const rect = sheetFrameRect(anim, Math.max(0, row), 0);
+                if (!rect) continue;
+                const { w, h } = anim.imageSize;
+                perSheet[i]!.push({
+                    anchor: new THREE.Vector3(slot.x / TILE, y, slot.y / TILE),
+                    quad: [-(rect.w / 2) * shrink, -anim.feetTexels * shrink, rect.w * shrink, rect.h * shrink],
+                    uv: [rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h],
+                    shade,
+                    phase: (slot.pick % 1000) / 159,
+                    stand: standIndex[strip.stand],
+                });
+            }
+        }
+        perSheet.forEach((bodies, i) => {
+            if (bodies.length === 0) return;
+            const batch = new CrowdBatch(sheets[i]!.animations.get('Idle')!.texture, bodies);
+            this.crowd.push(batch);
+            this.crowdBodies += bodies.length;
+            this.scene.add(batch.mesh);
+        });
+    }
+
+    private updateCrowd(mirror: ReturnType<typeof readMirror>, layout: ArenaLayout, view: { viewportPx: THREE.Vector2; scale: number }): void {
+        // Each stand's cheer is the 2D strip's bounce: how far its texture
+        // has risen from where it was stamped (tweens only ever lift it).
+        const pitPx = {
+            x0: layout.pit.x * TILE,
+            y0: layout.pit.y * TILE,
+            x1: (layout.pit.x + layout.pit.w) * TILE,
+            y1: (layout.pit.y + layout.pit.h) * TILE,
+        };
+        const lift = [0, 0, 0, 0];
+        for (const strip of mirror.crowd) {
+            const base = Math.max(this.stripBase.get(strip) ?? -Infinity, strip.y);
+            this.stripBase.set(strip, base);
+            lift[standOf(strip, pitPx)] = Math.max(lift[standOf(strip, pitPx)]!, base - strip.y);
+        }
+        this.bounce.set(lift[0]! * view.scale, lift[1]! * view.scale, lift[2]! * view.scale, lift[3]! * view.scale);
+        const bob = this.deps.reducedMotion() ? 0 : Math.max(1, Math.round(view.scale * 0.6));
+        for (const c of this.crowd) c.update(view, this.clock, bob, this.bounce);
+    }
+
+    // ─── Decals ────────────────────────────────────────────────────────────
+
+    private drawDecals(mirror: ReturnType<typeof readMirror>, layout: ArenaLayout): void {
+        this.rings.begin();
+        this.glows.begin();
+        this.shadows.begin();
+        this.lines.begin();
+        for (const d of mirror.decals) {
+            const o = d.obj;
+            const tint = o.tintTopLeft ?? 0xffffff;
+            // The 2D ring and glow are drawn flat on the screen; laid on the
+            // ground they are stretched along z by 1/sin(pitch), so the
+            // camera's foreshortening gives back the 2D shape and size.
+            if (d.kind === 'ring') {
+                this.rings.add(o.x / TILE, o.y / TILE, (o.displayWidth ?? 30) / TILE, (o.displayHeight ?? 16) / TILE / SIN_PITCH, tint, o.alpha);
+            } else if (d.kind === 'glow') {
+                this.glows.add(o.x / TILE, o.y / TILE, (o.displayWidth ?? 48) / TILE, (o.displayHeight ?? 48) / TILE / SIN_PITCH, tint, o.alpha * 0.9);
+            } else {
+                const w = (o.displayWidth ?? 4) / TILE;
+                const h = (o.displayHeight ?? 64) / TILE;
+                this.lines.add(o.x / TILE, o.y / TILE + h / 2, w, h, tint, o.alpha);
+            }
+        }
+        for (const s of mirror.sprites) {
+            if (s.role !== 'fighter' && s.role !== 'host') continue;
+            const o = s.obj;
+            const w = Math.min(1.1, Math.max(0.55, ((o.frame?.realWidth ?? 24) * 0.55) / TILE));
+            const base = s.role === 'host' ? (this.hostBase.get(o) ?? o.y) : o.y;
+            this.shadows.add(o.x / TILE, (base + FEET_PX) / TILE, w, w * 0.5, 0x000000, 0.42 * o.alpha);
+        }
+        for (const p of layout.props) {
+            if (p.role === 'flag' || p.role === 'banner') continue;
+            const at = propPoint(layout, p, this.scratch);
+            const w = p.role === 'brazier' || p.role === 'gong' ? 1.1 : 0.7;
+            this.shadows.add(at.x, at.z - 0.08, w, w * 0.5, 0x000000, 0.35, at.y + 0.02);
+        }
+        this.rings.end();
+        this.glows.end();
+        this.shadows.end();
+        this.lines.end();
+    }
+
+    private updatePlacement(layout: ArenaLayout): void {
+        const edit = this.deps.placement();
+        if (this.placementMesh && this.placementMesh.edit !== edit) {
+            this.placementMesh.batch.dispose();
+            this.placementMesh.texture.dispose();
+            this.placementMesh = null;
+        }
+        if (!edit || this.placementMesh) return;
+        const { area } = edit;
+        const cols = area.x1 - area.x0 + 1;
+        const rows = area.y1 - area.y0 + 1;
+        const px = 24;
+        const tint = SIDE_COLOURS[edit.side].ring;
+        const css = (rgb: number, a: number) => `rgba(${(rgb >> 16) & 255},${(rgb >> 8) & 255},${rgb & 255},${a})`;
+        const texture = canvasTexture(cols * px, rows * px, ctx => {
+            ctx.fillStyle = css(tint, 0.22);
+            ctx.fillRect(0, 0, cols * px, rows * px);
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            for (let x = 0; x <= cols; x++) ctx.fillRect(Math.min(cols * px - 1, x * px), 0, 1, rows * px);
+            for (let y = 0; y <= rows; y++) ctx.fillRect(0, Math.min(rows * px - 1, y * px), cols * px, 1);
+            ctx.strokeStyle = css(tint, 0.95);
+            ctx.lineWidth = 3;
+            ctx.strokeRect(1.5, 1.5, cols * px - 3, rows * px - 3);
+            if (edit.held !== null) {
+                const home = edit.tiles[edit.held]!;
+                ctx.fillStyle = 'rgba(248,208,48,0.3)';
+                ctx.fillRect((home.x - area.x0) * px, (home.y - area.y0) * px, px, px);
+            }
+        }, true);
+        const batch = new DecalBatch(texture, 1, { renderOrder: 1 });
+        batch.begin();
+        batch.add(layout.pit.x + area.x0 + cols / 2, layout.pit.y + area.y0 + rows / 2, cols, rows, 0xffffff, 1, 0.015);
+        batch.end();
+        this.scene.add(batch.mesh);
+        this.placementMesh = { edit, batch, texture };
+    }
+
+    // ─── The camera ────────────────────────────────────────────────────────
+
+    private updateCamera(dt: number, mirror: ReturnType<typeof readMirror>, time: number): void {
+        const layout = this.layout!;
+        const stage = this.deps.stage();
+        const view = this.deps.view();
+        const canvasPx = { w: this.viewportPx.x, h: this.viewportPx.y };
+        const head = COLOSSEUM_3D.camera.headTiles;
+        const { pit } = layout;
+        const dpr = this.viewportPx.y / Math.max(1, this.canvas.clientHeight || this.viewportPx.y);
+        let goal: CameraGoal;
+        if (stage === 'watching') {
+            let box: { x0: number; z0: number; x1: number; z1: number } | null = null;
+            for (const s of mirror.sprites) {
+                if (s.role !== 'fighter' || s.obj.alpha < 0.5) continue;
+                const x = s.obj.x / TILE;
+                const z = (s.obj.y + FEET_PX) / TILE;
+                box = box ? { x0: Math.min(box.x0, x), z0: Math.min(box.z0, z), x1: Math.max(box.x1, x), z1: Math.max(box.z1, z) } : { x0: x, z0: z, x1: x, z1: z };
+            }
+            const pad = P.actionPadTiles;
+            let rect: GroundRect;
+            if (box) {
+                let x0 = Math.max(pit.x - 1, box.x0 - pad);
+                let x1 = Math.min(pit.x + pit.w + 1, box.x1 + pad);
+                let z0 = Math.max(pit.y - 1, box.z0 - pad);
+                let z1 = Math.min(pit.y + pit.h + 1, box.z1 + pad * 0.6);
+                if (x1 - x0 < P.actionMinTiles.w) {
+                    const mid = (x0 + x1) / 2;
+                    x0 = mid - P.actionMinTiles.w / 2;
+                    x1 = mid + P.actionMinTiles.w / 2;
+                }
+                if (z1 - z0 < P.actionMinTiles.h) {
+                    const mid = (z0 + z1) / 2;
+                    z0 = mid - P.actionMinTiles.h / 2;
+                    z1 = mid + P.actionMinTiles.h / 2;
+                }
+                rect = { x0, z0, x1, z1, top: head };
+            } else {
+                rect = { x0: pit.x - APRON, z0: pit.y - APRON, x1: pit.x + pit.w + APRON, z1: pit.y + pit.h + APRON, top: head };
+            }
+            const base = this.pitGoal(layout, 'watching', view, canvasPx);
+            goal = frameRect(rect, view, canvasPx, { maxScale: P.actionMaxZoom * dpr, minScale: base.scale });
+        } else {
+            goal = this.pitGoal(layout, stage === 'placing' ? 'placing' : 'ready', view, canvasPx);
+        }
+        // Out at once; in only once the wider frame has held a while (the 2D rule).
+        if (this.goal && goal.scale > this.goal.scale && time - this.zoomInAt < P.actionZoomHoldMs) {
+            goal = { ...goal, scale: this.goal.scale, distance: this.goal.distance };
+        } else if (!this.goal || goal.scale !== this.goal.scale) {
+            this.zoomInAt = time;
+        }
+        const first = !this.goal;
+        this.goal = goal;
+        const k = first || this.deps.reducedMotion() ? 1 : settle(dt);
+        if (first) {
+            this.target.copy(goal.target);
+            this.distance = goal.distance;
+        } else {
+            this.target.lerp(goal.target, k);
+            this.distance += (goal.distance - this.distance) * k;
+        }
+        placeCamera(this.camera, this.target, this.distance);
+        // The sprite scale is the camera's own at its target: exactly the
+        // goal's clean step once the camera has settled.
+        const exact = (this.viewportPx.y / (2 * this.distance * Math.tan(THREE.MathUtils.degToRad(COLOSSEUM_3D.camera.fovDeg) / 2))) * COLOSSEUM_3D.worldPerTexel;
+        this.scale = Math.abs(exact - goal.scale) < 0.02 ? goal.scale : exact;
+    }
+
+    private pitGoal(layout: ArenaLayout, stage: 'ready' | 'watching' | 'placing', view: ViewRect, canvasPx: { w: number; h: number }): CameraGoal {
+        const margin = stage === 'ready' ? APRON + 1 : APRON;
+        const { pit } = layout;
+        return frameRect(
+            { x0: pit.x - margin, z0: pit.y - margin - (stage === 'ready' ? 0.6 : 0), x1: pit.x + pit.w + margin, z1: pit.y + pit.h + margin, top: COLOSSEUM_3D.camera.headTiles },
+            view,
+            canvasPx,
+        );
+    }
+
+    // ─── The overlay: bars, numbers, marks ────────────────────────────────
+
+    private drawOverlay(mirror: ReturnType<typeof readMirror>, fighters: FighterSeen[]): void {
+        const ctx = this.overlay;
+        if (!ctx) return;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.viewportPx.x, this.viewportPx.y);
+        ctx.imageSmoothingEnabled = false;
+        const s = this.scale;
+        const byObj = new Map<object, FighterSeen>();
+        for (const f of fighters) byObj.set(f.obj, f);
+
+        // Where a 2D point attached to a fighter lands: its feet on screen,
+        // plus its 2D offset from the sprite at the sprite scale.
+        const attach = (o: { x: number; y: number }) => {
+            const owner = ownerOf(o, fighters.map(f => ({ x: f.obj.x, y: f.obj.y, f })));
+            if (!owner) return null;
+            const f = owner.f;
+            return { f, x: f.sx + (o.x - f.obj.x) * s, y: f.sy + (o.y - f.obj.y - FEET_PX) * s };
+        };
+
+        // HP bars: above each head, laid out so none crosses another fighter.
+        const stage = this.deps.stage();
+        const pilotOwner = mirror.chevron ? attach(mirror.chevron)?.f ?? null : null;
+        const drawn = new Map<string, BarSpot>();
+        if (stage === 'watching') {
+            const live = this.deps.turn() > 0;
+            const hideFull = !live || fighters.length >= P.bigBoutBodies;
+            const bodies = new Map<string, BarBox>();
+            const requests: BarRequest[] = [];
+            const views = new Map<string, { hp: number; maxHp: number; side: 'red' | 'blue' }>();
+            for (const f of fighters) {
+                const v = this.deps.source.fighter(f.id);
+                if (!v || !v.alive || f.alpha < 0.5) continue;
+                const body = this.bodyBox(f);
+                bodies.set(f.id, body);
+                views.set(f.id, v);
+                if (hideFull && v.hp >= v.maxHp && f !== pilotOwner) continue;
+                requests.push({ id: f.id, cx: f.sx, aboveTop: Math.round(body.y0 - BAR_GAP * s - BAR_H * s), body });
+            }
+            const key = requests.map(r => `${r.id}:${Math.round(r.cx)},${Math.round(r.aboveTop)}`).join('|');
+            if (key !== this.barKey) {
+                this.barKey = key;
+                this.barSpots = layoutBars(requests, bodies, (BAR_W + 4) * s, BAR_H * s);
+            }
+            for (const r of requests) {
+                const spot = this.barSpots.get(r.id);
+                const v = views.get(r.id);
+                if (!spot || !v) continue;
+                drawn.set(r.id, spot);
+                const pilot = pilotOwner?.id === r.id;
+                const x = Math.round(spot.x);
+                const y = Math.round(spot.y);
+                const u = Math.max(1, Math.round(s));
+                const w = Math.round((BAR_W + 4) * s);
+                const h = Math.round(BAR_H * s);
+                const share = Math.max(0, Math.min(1, v.hp / Math.max(1, v.maxHp)));
+                ctx.fillStyle = hex(pilot ? 0xf8d030 : SIDE_COLOURS[v.side].ring);
+                ctx.fillRect(x, y, w, h);
+                ctx.fillStyle = 'rgba(0,0,0,0.9)';
+                ctx.fillRect(x + u, y + u, w - 2 * u, h - 2 * u);
+                ctx.fillStyle = '#2a2a2a';
+                ctx.fillRect(x + 2 * u, y + 2 * u, w - 4 * u, h - 4 * u);
+                ctx.fillStyle = hex(share > 0.25 ? SIDE_COLOURS[v.side].bar : 0xffd04a);
+                ctx.fillRect(x + 2 * u, y + 2 * u, Math.max(u, Math.round((w - 4 * u) * share)), h - 4 * u);
+            }
+        }
+
+        // The placement cursor: the 2D scene's gold tile frame on its dark
+        // keyline, on the ground and over every body (2D draws it at depth 190).
+        const edit = this.deps.placement();
+        if (edit && this.layout) {
+            const { pit } = this.layout;
+            const x0 = pit.x + edit.cursor.x;
+            const z0 = pit.y + edit.cursor.y;
+            const corners = [
+                [x0, z0],
+                [x0 + 1, z0],
+                [x0 + 1, z0 + 1],
+                [x0, z0 + 1],
+            ].map(([x, z]) => {
+                const p = this.project(this.scratch.set(x!, 0.01, z!));
+                return { x: p.x, y: p.y };
+            });
+            const pulse = this.deps.reducedMotion() ? 1 : 0.75 + 0.25 * Math.sin(this.clock * 6.25);
+            const path = () => {
+                ctx.beginPath();
+                corners.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+                ctx.closePath();
+            };
+            ctx.lineJoin = 'miter';
+            path();
+            ctx.lineWidth = Math.max(3, 3 * s);
+            ctx.strokeStyle = 'rgba(16,24,40,0.9)';
+            ctx.stroke();
+            path();
+            ctx.lineWidth = Math.max(2, 2 * s);
+            ctx.strokeStyle = `rgba(248,208,48,${pulse})`;
+            ctx.stroke();
+        }
+
+        // The hop-in's reticles over the fighters it offers, tinted as in 2D.
+        for (const r of mirror.reticles) {
+            const at = attach(r);
+            const image = r.frame?.source?.image as CanvasImageSource | undefined;
+            if (!at || !image || !r.frame) continue;
+            const sprite = this.tintedImage(image, r.frame, r.tintTopLeft ?? 0xffffff);
+            const w = (r.displayWidth ?? r.frame.cutWidth) * s;
+            const h = (r.displayHeight ?? r.frame.cutHeight) * s;
+            ctx.globalAlpha = r.alpha;
+            ctx.drawImage(sprite, Math.round(at.x - w / 2), Math.round(at.y - h / 2), Math.round(w), Math.round(h));
+            ctx.globalAlpha = 1;
+        }
+        // The pilot's chevron, over its bar wherever the layout put it.
+        if (mirror.chevron && pilotOwner) {
+            const c = mirror.chevron;
+            const image = c.frame?.source?.image as CanvasImageSource | undefined;
+            const spot = drawn.get(pilotOwner.id);
+            if (image && c.frame) {
+                const sprite = this.tintedImage(image, c.frame, 0xffffff);
+                const w = c.frame.cutWidth * s;
+                const h = c.frame.cutHeight * s;
+                const cx = spot ? spot.x + ((BAR_W + 4) * s) / 2 : pilotOwner.sx;
+                const top = spot ? spot.y : this.bodyBox(pilotOwner).y0;
+                ctx.drawImage(sprite, Math.round(cx - w / 2), Math.round(top - 2 * s - h), Math.round(w), Math.round(h));
+            }
+        }
+
+        // Damage numbers: the presenter's own labels, at their 2D offset from
+        // their fighter. A label is a readable world text, rastered for the 2D
+        // camera so it never reads under the legibility floor
+        // (`addReadableWorldText`): it is drawn at least at that raster's own
+        // size, so the floor holds here too, and never blurred up past it.
+        for (const t of mirror.numbers) {
+            const canvas = t.canvas as HTMLCanvasElement | undefined;
+            const at = attach(t);
+            if (!canvas || !at || canvas.width <= 0) continue;
+            // The raster is at least as big as the label reads in 2D; never
+            // smaller than that, and as big as the 3D scale makes it.
+            const dw = (t.displayWidth ?? t.width ?? canvas.width) * s;
+            const k = Math.max(dw, canvas.width) / canvas.width;
+            const w = canvas.width * k;
+            const h = canvas.height * k;
+            const ox = w * ((t.displayOriginX ?? 0) / Math.max(1, t.width ?? canvas.width));
+            const oy = h * ((t.displayOriginY ?? 0) / Math.max(1, t.height ?? canvas.height));
+            ctx.globalAlpha = t.alpha;
+            ctx.drawImage(canvas, Math.round(at.x - ox), Math.round(at.y - oy), Math.round(w), Math.round(h));
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    /** A fighter's drawn body on screen (drawing-buffer px, y down), from the pose it plays. */
+    private bodyBox(f: FighterSeen): BarBox {
+        const o = f.obj;
+        const s = this.scale;
+        const sx = Math.abs(o.scaleX ?? 1);
+        const sy = Math.abs(o.scaleY ?? 1);
+        const w = o.frame?.realWidth ?? o.width ?? 24;
+        const h = o.frame?.realHeight ?? o.height ?? 24;
+        // The frame centre relative to the feet, texels (y down).
+        const cx = (w / 2 - (o.displayOriginX ?? w / 2)) * sx;
+        const cy = (h / 2 - (o.displayOriginY ?? h / 2)) * sy - FEET_PX;
+        const frames = o.anims?.currentAnim?.frames?.map(fr => String(fr.textureFrame));
+        const texture = o.texture as MeasurableTexture | undefined;
+        const box = drawnBoxAboutCentre(texture, frames) ?? (frames ? null : drawnFrameBoxes(texture)?.get(String(o.frame?.name)) ?? null);
+        if (!box) return { x0: f.sx - 0.4 * TILE * s, x1: f.sx + 0.4 * TILE * s, y0: f.sy - 1.2 * TILE * s, y1: f.sy };
+        return {
+            x0: f.sx + (cx + box.left * sx) * s,
+            x1: f.sx + (cx + box.right * sx) * s,
+            y0: f.sy + (cy + box.top * sy) * s,
+            y1: f.sy + (cy + box.bottom * sy) * s,
+        };
+    }
+
+    /** A frame of a 2D texture, tinted as Phaser tints (multiply), cached. */
+    private tintedImage(image: CanvasImageSource, frame: MirrorFrameLike, tint: number): HTMLCanvasElement {
+        const key = `${frame.cutX},${frame.cutY},${frame.cutWidth},${frame.cutHeight}:${tint}:${(image as { src?: string }).src ?? ''}`;
+        let hit = this.tinted.get(key);
+        if (hit) return hit;
+        hit = document.createElement('canvas');
+        hit.width = frame.cutWidth;
+        hit.height = frame.cutHeight;
+        const c = hit.getContext('2d');
+        if (c) {
+            c.drawImage(image, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);
+            if (tint !== 0xffffff) {
+                c.globalCompositeOperation = 'multiply';
+                c.fillStyle = hex(tint);
+                c.fillRect(0, 0, frame.cutWidth, frame.cutHeight);
+                c.globalCompositeOperation = 'destination-in';
+                c.drawImage(image, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);
+            }
+        }
+        this.tinted.set(key, hit);
+        return hit;
+    }
+
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.renderer.setAnimationLoop(null);
+        this.canvas.removeEventListener('webglcontextlost', this.onLost);
+        for (const card of this.cards.values()) card.dispose();
+        this.cards.clear();
+        for (const c of this.crowd) c.dispose();
+        this.crowd = [];
+        for (const b of [this.rings, this.glows, this.shadows, this.lines]) {
+            (b.mesh.material as THREE.ShaderMaterial).uniforms['uMap']?.value?.dispose?.();
+            b.dispose();
+        }
+        if (this.placementMesh) {
+            this.placementMesh.batch.dispose();
+            this.placementMesh.texture.dispose();
+        }
+        for (const f of this.flames) {
+            f.light?.dispose();
+            (f.glow.material as THREE.Material).dispose();
+        }
+        this.glowTexture.dispose();
+        this.arena?.dispose();
+        this.textures.dispose();
+        this.sheets.dispose();
+        this.tinted.clear();
+        this.renderer.dispose();
+    }
+}
+
+function hex(rgb: number): string {
+    return `#${rgb.toString(16).padStart(6, '0')}`;
+}

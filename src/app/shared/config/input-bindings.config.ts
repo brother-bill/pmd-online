@@ -108,6 +108,8 @@ export const INPUT_ACTIONS = {
     COLOSSEUM_KIT: 'colosseum.kit',
     /** Colosseum: open or close the battle log. */
     COLOSSEUM_LOG: 'colosseum.log',
+    /** Colosseum: switch the arena between its 2D and 3D views. */
+    COLOSSEUM_VIEW_3D: 'colosseum.view-3d',
     /**
      * Colosseum: take control of a fighter at the next turn, or hand it back
      * to the AI (hop-in, doc 64 §3.6).
@@ -235,6 +237,9 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // H for "hop in"; the right shoulder, which nothing in the arena holds
     // (the dialogs' tab paging owns it only inside a tabbed dialog).
     [INPUT_ACTIONS.COLOSSEUM_CONTROL]: { keys: ['h'], buttons: [LibGamepadButton.RB] },
+    // The home's 2D/3D toggle keys (J, L3), so one pair means "the other
+    // view" wherever a 3D view exists.
+    [INPUT_ACTIONS.COLOSSEUM_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
     // F8 is bound by nothing else in the game or by the browser, and it is
     // not a key anyone types. SELECT is shared on purpose: chat's toggle,
     // home-editor undo and the rhythm game's exit keep it while they are
@@ -323,6 +328,9 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
 /** The Colosseum overlay's panels. */
 export const COLOSSEUM_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_KIT, INPUT_ACTIONS.COLOSSEUM_LOG, INPUT_ACTIONS.COLOSSEUM_CONTROL];
 
+/** The arena's view toggle: live beside the panels, handled by its own button. */
+export const COLOSSEUM_VIEW_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_VIEW_3D];
+
 /**
  * Actions live on EVERY surface at once. Each is listed in its own Controls
  * section, and a remap is checked against every group, both ways: neither
@@ -380,7 +388,7 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
         actions: [...HOME_3D_CAMERA_ACTIONS, ...HOME_EDITOR_ACTIONS, ...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS],
     },
     { id: 'fishing', actions: FISHING_ACTIONS },
-    { id: 'colosseum', actions: COLOSSEUM_ACTIONS },
+    { id: 'colosseum', actions: [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS] },
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 
