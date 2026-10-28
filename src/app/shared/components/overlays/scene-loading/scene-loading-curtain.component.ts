@@ -25,8 +25,9 @@ const PAD = {
 } as const;
 
 /**
- * The loading curtain (doc 66): black over the whole game while a scene
- * stages, with the place's title card, and after half a second a status
+ * The loading curtain (doc 66, concept A, owner 2026-10-28): black over
+ * the whole game while a scene stages (faded on over a room left by a
+ * door), with the place's title card, and after half a second a status
  * line and a progress bar. Past the time limit it offers Retry and the way
  * out, which take the keyboard (Tab, Enter / Space), the pad (D-pad left and
  * right, A) and a click alike.
@@ -46,7 +47,9 @@ const PAD = {
     template: `
         @if (loading.curtain(); as curtain) {
             <div class="curtain"
+                [class.covering]="curtain.coverMs > 0"
                 [class.revealing]="curtain.revealing"
+                [style.--curtain-cover-ms]="curtain.coverMs + 'ms'"
                 [style.--curtain-fade-ms]="curtain.fadeMs + 'ms'">
                 @if (title(); as text) {
                     <div class="card" [attr.aria-hidden]="text.detail ? 'true' : null">
@@ -106,6 +109,12 @@ const PAD = {
                 pointer-events: auto;
                 text-align: center;
                 opacity: 1;
+            }
+
+            /* A door: the room being left fades out under it. Declared
+               before the lift so a lifting curtain takes the lift's fade. */
+            .curtain.covering {
+                animation: curtain-cover var(--curtain-cover-ms) ease-in both;
             }
 
             .curtain.revealing {
@@ -169,6 +178,11 @@ const PAD = {
             .actions {
                 display: flex;
                 gap: 24px;
+            }
+
+            @keyframes curtain-cover {
+                from { opacity: 0; }
+                to { opacity: 1; }
             }
 
             @keyframes curtain-lift {

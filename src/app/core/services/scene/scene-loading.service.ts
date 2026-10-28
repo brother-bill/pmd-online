@@ -21,6 +21,11 @@ export interface LoadingCurtain {
     /** The curtain is fading off a ready scene. */
     revealing: boolean;
     fadeMs: number;
+    /**
+     * How long the curtain takes to fade ON over the scene being left; 0 when
+     * it is black at once (the scene being left is already gone or dark).
+     */
+    coverMs: number;
     /** Past `BALANCE.sceneLoading.indicatorAfterMs`: show the progress line. */
     indicator: boolean;
     /** Past `slowAfterMs`: say the connection is slow. */
@@ -46,6 +51,12 @@ export interface BeginLoading {
     exit?: () => void;
     /** The least time the title stays up (a dungeon floor's card); loading counts toward it. */
     holdMs?: number;
+    /**
+     * Fade the curtain on over the scene being left, which is still drawing
+     * (a door): the handoff waits for `covered()`. Without it the curtain is
+     * black at once, for a scene that has already faded itself out (a road).
+     */
+    cover?: boolean;
 }
 
 /**
@@ -96,6 +107,8 @@ export class SceneLoadingService {
     private cancelWait?: () => void;
     private loaded = 0;
     private queued = 0;
+    /** `covered()` callers; a reset releases them, so no handoff waits on a curtain that went. */
+    private coverWaiters: (() => void)[] = [];
 
     /**
      * Put the curtain down for `target`. A curtain already down for it keeps
@@ -124,14 +137,14 @@ export class SceneLoadingService {
         this.exitFn = options.exit;
         this.loaded = 0;
         this.queued = 0;
+        const reduced = prefersReducedMotion();
         this.state.set({
             visit,
             target,
             title: options.title ?? null,
             revealing: false,
-            fadeMs: prefersReducedMotion()
-                ? BALANCE.sceneLoading.reducedFadeMs
-                : BALANCE.sceneLoading.fadeInMs,
+            fadeMs: reduced ? BALANCE.sceneLoading.reducedFadeMs : BALANCE.sceneLoading.fadeInMs,
+            coverMs: !options.cover ? 0 : reduced ? BALANCE.sceneLoading.reducedFadeMs : BALANCE.sceneLoading.coverMs,
             indicator: false,
             slow: false,
             stalled: false,
@@ -142,6 +155,28 @@ export class SceneLoadingService {
         this.log.push({ visit, target, outcome: 'pending' });
         this.armTimers(visit);
         return visit;
+    }
+
+    /**
+     * Resolves once the curtain has finished fading on (at once when it does
+     * not fade), or when it is taken away first. A handoff behind a door
+     * waits on this, so the room being left fades out under it.
+     */
+    covered(): Promise<void> {
+        const current = this.state();
+        const remaining = current ? current.coverMs - (performance.now() - this.startedAt) : 0;
+        if (remaining <= 0) return Promise.resolve();
+        return new Promise(resolve => {
+            const timer = setTimeout(done, remaining);
+            const waiters = this.coverWaiters;
+            function done(): void {
+                clearTimeout(timer);
+                const at = waiters.indexOf(done);
+                if (at >= 0) waiters.splice(at, 1);
+                resolve();
+            }
+            waiters.push(done);
+        });
     }
 
     /** A file was queued (`queued`) or finished (`loaded`) for the scene behind the curtain. */
@@ -215,6 +250,7 @@ export class SceneLoadingService {
     }
 
     private reset(): void {
+        for (const release of this.coverWaiters.slice()) release();
         this.clearTimers();
         this.cancelWait?.();
         this.state.set(null);

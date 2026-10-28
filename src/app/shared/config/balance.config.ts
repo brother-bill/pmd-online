@@ -1780,6 +1780,12 @@ export const BALANCE = {
          * load counts toward it. A dungeon floor holds `floorCardHoldMs`.
          */
         placeTitleHoldMs: 600,
+        /**
+         * A door fades the room out under the curtain for this long before
+         * the handoff (doc 66 §5, concept A, owner 2026-10-28). A road needs
+         * none: the map fades its own camera out first.
+         */
+        coverMs: 200,
         fadeInMs: 300,
         reducedFadeMs: 80,
     },

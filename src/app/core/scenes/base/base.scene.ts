@@ -314,9 +314,12 @@ export class BaseScene extends Scene {
         data?: object,
     ): Promise<void> {
         const title = loadingTitleFor(key, data);
-        this.sceneLoading?.begin(key, {
+        const loading = this.sceneLoading;
+        const curtain = loading?.begin(key, {
             title,
             holdMs: title ? BALANCE.sceneLoading.placeTitleHoldMs : 0,
+            // A door: the room fades out under the curtain (concept A).
+            cover: true,
             retry: () => void this.transitionToLazy(key, load, data)
                 .catch(this.crashReports.reportRejection('scene/lazy-retry')),
             exit: () => this.leaveFromCurtain(),
@@ -324,11 +327,18 @@ export class BaseScene extends Scene {
         const visit = new SceneLoadVisit(this);
         const transition = async () => {
             try {
-                const SceneClass = await visit.wait(load()).catch((error: unknown) => {
-                    if (!(error instanceof SceneLoadCancelled)) this.sceneLoading?.fail(key);
-                    throw error;
-                });
+                // The chunk downloads while the curtain fades on.
+                const [SceneClass] = await Promise.all([
+                    visit.wait(load()).catch((error: unknown) => {
+                        if (!(error instanceof SceneLoadCancelled)) loading?.fail(key);
+                        throw error;
+                    }),
+                    visit.wait(loading?.covered() ?? Promise.resolve()),
+                ]);
                 visit.check();
+                // Main menu from the stalled card, or another handoff, took
+                // the curtain while the chunk was on its way: this one is off.
+                if (loading && loading.curtain()?.visit !== curtain) return;
                 await this.transitionTo(key, SceneClass, data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;

@@ -311,6 +311,31 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         expect(loading.curtain()).toMatchObject({ target: Scenes.Plot });
     });
 
+    it('a door fades the room out under the curtain while its chunk downloads, then hands off', async () => {
+        const grounds = scene(Room, Scenes.DistrictNorth);
+        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        const going = grounds.transitionToLazy(Scenes.Restaurant, async () => Room);
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Restaurant, coverMs: BALANCE.sceneLoading.coverMs });
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.coverMs - 1);
+        expect(handoff).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        await going;
+        expect(handoff).toHaveBeenCalledOnce();
+    });
+
+    it('a door whose chunk is still coming when the player picks Main menu never hands off', async () => {
+        const grounds = scene(Room, Scenes.DistrictNorth);
+        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        let arrive!: (kind: typeof Room) => void;
+        const going = grounds.transitionToLazy(Scenes.Club, () => new Promise<typeof Room>(resolve => { arrive = resolve; }));
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+        expect(loading.status()).toBe('stalled');
+        loading.clear(); // what Main menu does before its own handoff
+        arrive(Room);
+        await going;
+        expect(handoff).not.toHaveBeenCalled();
+    });
+
     it('the title screen makes its own entrance', () => {
         expect(OWN_ENTRANCE.has(Scenes.Title)).toBe(true);
         scene(Room, Scenes.Intro).go(Scenes.Title, { fadeFrom: 'white' });

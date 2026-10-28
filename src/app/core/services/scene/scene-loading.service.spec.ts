@@ -143,6 +143,36 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         expect(await arrived).toBe(true);
     });
 
+    it('a door fades the curtain on, and covered() waits for that fade', async () => {
+        loading.begin('RestaurantScene', { title: TITLE, cover: true });
+        expect(loading.curtain()?.coverMs).toBe(LIMITS.coverMs);
+        const covered = vi.fn();
+        void loading.covered().then(covered);
+        await vi.advanceTimersByTimeAsync(LIMITS.coverMs - 1);
+        expect(covered).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(covered).toHaveBeenCalledOnce();
+    });
+
+    it('a road (no cover) is black at once, and covered() does not wait', async () => {
+        loading.begin('PlotScene');
+        expect(loading.curtain()?.coverMs).toBe(0);
+        const covered = vi.fn();
+        void loading.covered().then(covered);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(covered).toHaveBeenCalledOnce();
+    });
+
+    it('covered() never strands a handoff: a curtain taken away releases it', async () => {
+        loading.begin('RestaurantScene', { cover: true });
+        const covered = vi.fn();
+        void loading.covered().then(covered);
+        loading.clear();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(covered).toHaveBeenCalledOnce();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('clear leaves no timer running', () => {
         loading.begin('PlotScene', { retry: vi.fn() });
         loading.clear();

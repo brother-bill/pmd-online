@@ -1,6 +1,8 @@
 # 66 — Loading screens: the curtain over every scene handoff
 
-> **Status 2026-10-28: plumbing built, visual concept awaiting the owner.**
+> **Status 2026-10-28: built, concept A (owner's pick, 2026-10-28).** The
+> keyboard/controller walk of every path is still owed: fleet jobs cannot
+> run a browser, so it is the operator's or the nightly suite's.
 > Owner request, 2026-10-28: moving between town maps and rooms, entering a
 > dungeon or a floor, or any other handoff that waits on assets or the
 > network shows a real loading screen, never a frozen or blank one. That
@@ -10,11 +12,10 @@
 > owner's art bar (memory `feedback-pmd-map-art-bar`, doc 42 §13), and the
 > concept is approved **before** it is built.
 >
-> This branch builds everything that does not depend on the look: one
-> curtain, one rule for every handoff, and the test that holds it. It draws
-> the curtain with the floor card the dungeon already shipped (black, title,
-> gold floor line), extended to every place, so nothing is left blank in the
-> meantime. §5 holds the concepts for the owner to pick from.
+> One curtain, one rule for every handoff, and the test that holds it. It is
+> drawn as the floor card the dungeon already shipped (black, title, gold
+> floor line), extended to every place: concept A of §5, which the owner
+> picked over B and C.
 
 ## §1 The model
 
@@ -127,16 +128,16 @@ Routes covered (from the spec):
 All three use the shipped game font, `--pmd-gold` and the menu frame. None
 adds new painted art.
 
-- **A — the floor card everywhere (built on this branch as the baseline).**
+- **A — the floor card everywhere. CHOSEN (owner, 2026-10-28), built.**
   Black, the place's name centred in white, a dungeon's floor in gold under
   it: today's floor card, now on every door. The status line and a thin
   gold-framed bar appear under it after half a second. Closest to the PMD
   games, where a transition is a fade through black and a dungeon floor is
-  white text on black. No art risk. Going in, the roads already fade the
-  map out before the handoff; a door (the café, the Colosseum, the
-  Stadium, the house) still cuts to the card, and giving doors the same
-  fade-out is part of building the approved look, since it delays every
-  handoff by the fade.
+  white text on black. No art risk. Going in, a road fades its map out
+  before the handoff, and a door (the café, the Colosseum, the Stadium, the
+  house, a Friend Area) fades the curtain on over the room for
+  `coverMs` (200 ms, 80 under reduced motion) while the room's code chunk
+  downloads, so the door costs no more than the larger of the two.
 - **B — a PMD nameplate.** Fade through black, then the place's name in a
   menu-framed nameplate (the dialog 9-slice) at top-left, over a dimmed still
   of where you are going. It is the most "location card" of the three. It
@@ -148,5 +149,6 @@ adds new painted art.
   sprites already loaded. It needs the leader's sheet before the target's
   load, which it always has.
 
-Recommendation: **A**, with C's walking leader as an optional follow-up. A
-is the PMD idiom and already lives in the game, so it cannot look assembled.
+The recommendation was **A**, with C's walking leader as an optional
+follow-up, because A is the PMD idiom and already lives in the game. The owner
+answered "A".
