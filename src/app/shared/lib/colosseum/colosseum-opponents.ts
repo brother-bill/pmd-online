@@ -1,0 +1,135 @@
+import { BALANCE } from '../../config/balance.config';
+import { drawDistinctRows, type ColosseumBank, type ColosseumBankRow } from './colosseum-bank';
+import type { ColosseumFighterSpec, ColosseumSide } from './colosseum-types';
+
+/**
+ * The v2 run's opponents (doc 64 v2 §3.2, §7): one side of a bank row per
+ * bout, the army always on the other end of the pit. Pure, and seeded by
+ * the run seed alone, so a reload deals the same card.
+ *
+ * Until recalibration ships a v2 bank of single sides (§3.3), the card is
+ * drawn from the shipped v1 bank:
+ *
+ * - bout `k` of the run is fought on ladder row `cardRows[k]` (8 bouts from
+ *   9 rows, owner (d)), and the skipped row is never drawn;
+ * - the opponent is the row's LARGER side, ties to the favourite, so its
+ *   head count follows the army cap's growth (§1.1);
+ * - no species is an opponent twice in a run (§7 V1). That is `drawCard`'s
+ *   draw (`drawDistinctRows`) reading only the opponent's side, so the side
+ *   that never fights cannot crowd a row out; where the bank leaves no way
+ *   round a repeat, the fewest-repeats fallback keeps it to the least.
+ */
+
+const C = BALANCE.colosseum;
+
+/** `mixSeed` salt for the v2 card's shuffles (v1's card has its own). */
+const OPPONENT_SALT = 0x0a2c;
+
+/** One bout of the card as the receipt stores it: the bank row, and which of its sides fights the army. */
+export interface ArmyCardEntry {
+    id: string;
+    side: ColosseumSide;
+}
+
+/** One bout's opponent, resolved against the bank. */
+export interface ArmyOpponent {
+    /** The run's bout (0-based; `bouts - 1` is the Final). */
+    bout: number;
+    row: ColosseumBankRow;
+    side: ColosseumSide;
+    fighters: readonly ColosseumFighterSpec[];
+}
+
+/** The run's last bout. */
+export const FINAL_BOUT = C.bouts - 1;
+
+/** The ladder row bout `bout` of a v2 run is fought on. */
+export function ladderRowFor(bout: number): number {
+    return C.cardRows[Math.max(0, Math.min(FINAL_BOUT, bout))]!;
+}
+
+/** The side of a row that fights the army: the larger, ties to the favourite (and to red on even odds). */
+export function opponentSide(row: ColosseumBankRow): ColosseumSide {
+    const { red, blue } = row.matchup;
+    if (red.length !== blue.length) return red.length > blue.length ? 'red' : 'blue';
+    return row.odds.blue > row.odds.red ? 'blue' : 'red';
+}
+
+/** The species an opponent side fields (a mega is its base species). */
+export function opponentSpecies(row: ColosseumBankRow, side: ColosseumSide = opponentSide(row)): Set<string> {
+    return new Set(row.matchup[side].map(f => f.species));
+}
+
+/**
+ * The run's card: an opponent for each of the `bouts` bouts, deterministic in
+ * the run seed. Null when the bank has no row for some bout (a run cannot
+ * start on a card with a hole in it).
+ */
+export function drawOpponents(bank: ColosseumBank, runSeed: number): ArmyCardEntry[] | null {
+    let cards = dealtCache.get(bank);
+    if (!cards) dealtCache.set(bank, (cards = new Map()));
+    if (!cards.has(runSeed)) {
+        // A handful of seeds at once (the run's, a preview's): keep the last few.
+        if (cards.size >= 8) cards.delete(cards.keys().next().value!);
+        cards.set(runSeed, dealOpponents(bank, runSeed));
+    }
+    const card = cards.get(runSeed);
+    return card ? card.map(e => ({ ...e })) : null;
+}
+
+const dealtCache = new WeakMap<ColosseumBank, Map<number, ArmyCardEntry[] | null>>();
+
+function dealOpponents(bank: ColosseumBank, runSeed: number): ArmyCardEntry[] | null {
+    const { card } = drawDistinctRows(bank, runSeed, {
+        salt: OPPONENT_SALT,
+        bouts: C.cardRows,
+        species: row => opponentSpecies(row),
+    });
+    const out: ArmyCardEntry[] = [];
+    for (let bout = 0; bout < C.bouts; bout++) {
+        const row = card[ladderRowFor(bout)];
+        if (!row) return null;
+        out.push({ id: row.matchup.id, side: opponentSide(row) });
+    }
+    return out;
+}
+
+/**
+ * Resolve a stored card against a bank. Null when any entry no longer
+ * resolves (a deploy shipped a new bank mid-run: Marowak calls the card
+ * off, §1.5 R12) or names a row from the wrong ladder row.
+ */
+export function resolveOpponents(bank: ColosseumBank, card: readonly ArmyCardEntry[]): ArmyOpponent[] | null {
+    if (card.length !== C.bouts) return null;
+    const byId = rowIndex(bank);
+    const out: ArmyOpponent[] = [];
+    for (let bout = 0; bout < card.length; bout++) {
+        const entry = card[bout]!;
+        const row = byId.get(entry.id);
+        if (!row || row.matchup.bout !== ladderRowFor(bout)) return null;
+        out.push({ bout, row, side: entry.side, fighters: row.matchup[entry.side] });
+    }
+    return out;
+}
+
+/** Every species the card's opponents field: what the draft and recruit offers leave out (§7 V2). */
+export function cardSpecies(opponents: readonly ArmyOpponent[]): Set<string> {
+    const out = new Set<string>();
+    for (const o of opponents) for (const f of o.fighters) out.add(f.species);
+    return out;
+}
+
+/** Species that are an opponent in more than one bout (the spec's measure; 0 on almost every card). */
+export function opponentRepeats(opponents: readonly ArmyOpponent[]): number {
+    const seen = new Map<string, number>();
+    for (const o of opponents) for (const sp of new Set(o.fighters.map(f => f.species))) seen.set(sp, (seen.get(sp) ?? 0) + 1);
+    return [...seen.values()].reduce((n, c) => n + (c - 1), 0);
+}
+
+const rowIndexCache = new WeakMap<ColosseumBank, Map<string, ColosseumBankRow>>();
+
+function rowIndex(bank: ColosseumBank): Map<string, ColosseumBankRow> {
+    let index = rowIndexCache.get(bank);
+    if (!index) rowIndexCache.set(bank, (index = new Map(bank.rows.map(r => [r.matchup.id, r]))));
+    return index;
+}

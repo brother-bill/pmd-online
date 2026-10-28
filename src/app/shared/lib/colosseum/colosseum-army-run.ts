@@ -1,0 +1,165 @@
+import { BALANCE } from '../../config/balance.config';
+import type { ArmySquad } from './colosseum-army';
+import { FINAL_BOUT } from './colosseum-opponents';
+import { gateOpenToday, type BoutOutcome } from './colosseum-run';
+import type { KitPiece, KitRarity } from './colosseum-types';
+
+/**
+ * A v2 Colosseum run (doc 64 v2 §1.4, §5, §6): an army climbs a card of
+ * `bouts` bouts for prizes. Pure: the receipt (`colosseum-army-receipt.ts`)
+ * and the harness's army bots drive the same reducer, so what the bots
+ * measure is what players get.
+ *
+ * - Entry is free (owner (c)): the purse starts at 0, so a run can never
+ *   lose carried Poké, only win less.
+ * - A won bout adds its prize to the purse; the Final pays `finalPrize`.
+ * - 3 hearts (owner (b)): a lost bout costs one, a draw none. The run ends
+ *   at 0 hearts or after the Final, which is played once whatever the
+ *   hearts.
+ * - One optional bet, on the Final only (owner (a)): the whole purse at a
+ *   fixed ×2, sealed with the Final's seed.
+ * - You may cash out between any two bouts.
+ *
+ * How a run ends, and what it pays (§1.4 R9):
+ *
+ * | End          | Pays                                                         |
+ * |--------------|--------------------------------------------------------------|
+ * | `champion`   | purse + the Final's prize; with the bet, 2 × purse + prize    |
+ * | `cashOut`    | the purse                                                    |
+ * | `finalDrawn` | the purse (a bet is a push), no Final prize                  |
+ * | `betLost`    | nothing: the bet took the purse, whatever the hearts         |
+ * | `finalLost`  | the purse (lost without the bet, a heart left)               |
+ * | `hearts`     | `bustKeepShare` of the purse, rounded down                   |
+ * | `calledOff`  | the purse (the bank changed mid-run, §1.5 R12)               |
+ */
+
+const C = BALANCE.colosseum;
+
+export type ArmyEndReason = 'champion' | 'cashOut' | 'finalDrawn' | 'betLost' | 'finalLost' | 'hearts' | 'calledOff';
+
+export const ARMY_END_REASONS: readonly ArmyEndReason[] = [
+    'champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts', 'calledOff',
+];
+
+export interface ArmyRun {
+    /** The bout to be played next (0-based); `bouts` once the Final is played. */
+    bout: number;
+    hearts: number;
+    /** Prizes won so far, less the stall's takings. */
+    purse: number;
+    army: ArmySquad[];
+    kit: KitPiece[];
+    over: boolean;
+    endReason?: ArmyEndReason;
+    /** What the run returns to carried Poké, set with `over`. */
+    payout?: number;
+    /** Spent at the stall, for the receipt. */
+    stallSpent: number;
+}
+
+export function startArmyRun(): ArmyRun {
+    return { bout: 0, hearts: C.hearts, purse: 0, army: [], kit: [], over: false, stallSpent: 0 };
+}
+
+export function isFinalBout(bout: number): boolean {
+    return bout === FINAL_BOUT;
+}
+
+/** What winning bout `bout` pays: its prize, or the Final's bonus. */
+export function prizeFor(bout: number): number {
+    return isFinalBout(bout) ? C.finalPrize : (C.prizes[bout] ?? 0);
+}
+
+/** The most the purse can hold going into bout `bout`: every earlier prize won. */
+export function purseCeiling(bout: number): number {
+    let sum = 0;
+    for (let b = 0; b < Math.min(bout, FINAL_BOUT); b++) sum += C.prizes[b] ?? 0;
+    return sum;
+}
+
+/** The most any run pays (§5.3): every prize, the whole purse doubled on the Final, and the Final's prize. */
+export function runCeiling(): number {
+    return purseCeiling(FINAL_BOUT) * C.finalBetMultiple + C.finalPrize;
+}
+
+/** The Final bet's stake: the whole purse, offered only on the Final and only on a purse above 0. */
+export function finalBetStake(run: ArmyRun): number | null {
+    return !run.over && isFinalBout(run.bout) && run.purse > 0 ? run.purse : null;
+}
+
+const end = (run: ArmyRun, endReason: ArmyEndReason, payout: number): ArmyRun => ({
+    ...run,
+    over: true,
+    endReason,
+    payout: Math.max(0, Math.floor(payout)),
+});
+
+const bust = (run: ArmyRun): ArmyRun => end(run, 'hearts', run.purse * C.bustKeepShare);
+
+/**
+ * Settle the bout being played: the army's outcome, and whether the Final
+ * bet was sealed with it. A run that is over is returned as it is.
+ */
+export function settleArmyRun(run: ArmyRun, outcome: BoutOutcome, bet: boolean): ArmyRun {
+    if (run.over) return run;
+    const final = isFinalBout(run.bout);
+    const hearts = outcome === 'lose' ? run.hearts - 1 : run.hearts;
+    const next: ArmyRun = { ...run, bout: run.bout + 1, hearts };
+    if (!final) {
+        if (outcome === 'win') return { ...next, purse: run.purse + prizeFor(run.bout) };
+        return hearts <= 0 ? bust(next) : next;
+    }
+    const staked = bet && run.purse > 0;
+    if (outcome === 'win') return end(next, 'champion', (staked ? run.purse * C.finalBetMultiple : run.purse) + C.finalPrize);
+    if (outcome === 'draw') return end(next, 'finalDrawn', run.purse);
+    if (staked) return end(next, 'betLost', 0);
+    return hearts <= 0 ? bust(next) : end(next, 'finalLost', run.purse);
+}
+
+/** Walk out with the purse (between bouts: the receipt keeps it out of a sealed one). */
+export function cashOutArmy(run: ArmyRun): ArmyRun {
+    return run.over ? run : end(run, 'cashOut', run.purse);
+}
+
+/** Marowak calls the card off (§1.5 R12): the purse is paid as a cash out, a sealed Final bet unplayed. */
+export function callOffArmy(run: ArmyRun): ArmyRun {
+    return run.over ? run : end(run, 'calledOff', run.purse);
+}
+
+/**
+ * The daily cap (§5.1 E2): once today's payouts reach `dailyNetWinCap`, no
+ * run starts until the next UTC day. A run in progress finishes, so a day
+ * mints at most the cap plus one run's ceiling.
+ */
+export function armyGateOpen(paidToday: number): boolean {
+    return gateOpenToday(paidToday);
+}
+
+// ─── The kit: Spoils and Kecleon's stall ───────────────────────────────────
+
+/** Take a piece into the kit, replacing slot `replace` when it is full. Null when it cannot go in. */
+export function takeArmyPiece(run: ArmyRun, piece: KitPiece, replace?: number): ArmyRun | null {
+    if (run.kit.length < C.kitSlots) return replace === undefined ? { ...run, kit: [...run.kit, piece] } : null;
+    if (replace === undefined || !Number.isInteger(replace) || replace < 0 || replace >= run.kit.length) return null;
+    const kit = [...run.kit];
+    kit[replace] = piece;
+    return { ...run, kit };
+}
+
+/** Is Kecleon's stall open before the next bout (before bouts 4 and 7)? */
+export function armyStallOpen(run: ArmyRun): boolean {
+    return !run.over && (C.stallAfter as readonly number[]).includes(run.bout);
+}
+
+/** A stall piece's price in Poké; null for a rarity that is never for sale. */
+export function stallPrice(rarity: KitRarity): number | null {
+    return rarity === 'legendary' ? null : C.stallPrices[rarity];
+}
+
+/** Buy a stall piece from the purse. Null when the stall is shut, the purse short, or the piece will not go in. */
+export function buyArmyPiece(run: ArmyRun, piece: KitPiece, replace?: number): ArmyRun | null {
+    const price = stallPrice(piece.rarity);
+    if (price === null || !armyStallOpen(run) || run.purse < price) return null;
+    const taken = takeArmyPiece(run, piece, replace);
+    return taken && { ...taken, purse: taken.purse - price, stallSpent: taken.stallSpent + price };
+}
