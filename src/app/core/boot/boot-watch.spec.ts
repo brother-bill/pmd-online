@@ -85,16 +85,20 @@ describe('the copies index.html and main.ts carry', () => {
  * never calling `handOver` IS the hanging chunk.
  */
 describe("index.html's inline boot notice", () => {
-    let clock = 0;
-
     const notice = () => document.getElementById('pmd-boot-notice') as HTMLElement | null;
     const part = (selector: string) => notice()?.querySelector<HTMLElement>(selector) ?? null;
     const visible = (el: HTMLElement | null) => !!el && !el.hidden && !el.closest('[hidden]');
 
     beforeEach(() => {
-        clock = 0;
-        vi.useFakeTimers();
-        vi.spyOn(performance, 'now').mockImplementation(() => clock);
+        // The fake clock owns performance.now too, so turning it off puts
+        // the real one back. A spy on it here outlived the test: restored
+        // after the timers it had wrapped the FAKE clock's function, and
+        // every later file in the worker read a frozen performance.now
+        // (loot-return's turn loop timed out behind this file, 2026-10-28).
+        vi.useFakeTimers({
+            toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+            now: 0,
+        });
         vi.stubGlobal('requestAnimationFrame', () => 0);
         const markup = /<div id="pmd-boot-notice"[\s\S]*?<\/script>/.exec(html)?.[0] ?? '';
         document.body.innerHTML = markup;
@@ -109,13 +113,9 @@ describe("index.html's inline boot notice", () => {
         document.body.innerHTML = '';
         vi.useRealTimers();
         vi.unstubAllGlobals();
-        vi.restoreAllMocks();
     });
 
-    const advance = (ms: number) => {
-        clock += ms;
-        vi.advanceTimersByTime(ms);
-    };
+    const advance = (ms: number) => vi.advanceTimersByTime(ms);
 
     it('says the connection is slow at 8s, and offers Reload at 30s, while a chunk hangs', () => {
         advance(TIMES.slowAfterMs - TIMES.tickMs);
