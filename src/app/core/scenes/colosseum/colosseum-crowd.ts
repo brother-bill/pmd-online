@@ -7,95 +7,46 @@ import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubbl
 import { createSceneEmoteStage } from '../../../shared/lib/emote/scene-emote-stage';
 import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import type { Stand } from './colosseum-layout';
+import { CHEER_HOPS, cheerHop, crowdSheetKey, type CrowdBody, type CrowdPlan, type CrowdTraits } from './colosseum-crowd-plan';
 
 /**
  * The stands, alive (doc 64 §8.2; owner 2026-10-27: "the crowd all jumps up
- * and down very slowly, at the same time").
+ * and down very slowly, at the same time", then "it's lagging or they
+ * aren't animated that well (very choppy)").
+ *
+ * Who sits where, in which coat, and how each one moves is the pure plan
+ * (`colosseum-crowd-plan.ts`: half the seats, front tiers first, a few
+ * shinies and now and then a legend, seeded per bout). This file draws it.
  *
  * Every body is a member of its stand's `SpriteGPULayer` (Phaser 4's batch
- * for many small animated quads), so each one moves on its own. The layers
- * never draw to the screen: each is drawn into its stand's texture,
- * round-robin, one stand a frame and at most every `CROWD_BAKE_MS`, so the
- * screen pays for four quads whatever the head count:
+ * for many small animated quads), drawn straight to the screen every frame,
+ * so a hop moves on every frame the display shows. (Until 2026-10-28 each
+ * stand was redrawn into a texture one stand a frame and at most ten times
+ * a second, which is what read as choppy.) The motion runs on the GPU: a
+ * member's `y` is a looping eased curve from its own seeded period, height
+ * and phase, so a frame costs the CPU nothing per body.
  *
- * - **Variance.** Seeded per body: its own idle frame rate and phase (the
- *   sheet's real Idle frames, not a squash), its own bob speed and height,
- *   and a temperament: most bob, some only breathe, a few stand tall and
- *   still, a few sit low. Now and then a body turns to its neighbour for a
- *   moment and back.
+ * - **Motion.** Most bodies hold one frame and bob (an eased sine) or hop
+ *   (a parabola); a few only breathe, stand tall or sit low. A small share
+ *   (`CROWD_ANIMATED_SHARE`, and every legend) plays its real Idle loop.
+ *   Now and then a body turns to its neighbour for a moment and back.
  * - **Reactions.** A cheer ripples out along the stands from the point of
- *   the action (`react`), a body's hop delayed by its distance from it. A
- *   crit or a KO makes the near stand gasp (a flinch, then still), and a KO
- *   makes the fallen side's fans gasp while the other side's cheer. On the
- *   big moments a few bodies pop the game's own emote bubbles
- *   (`createSceneEmoteStage`, the hub's and the dungeon's), rate-limited.
+ *   the action, a body's two hops delayed by its distance from it and
+ *   higher for a bigger moment. A crit or a KO makes the near stand gasp (a
+ *   flinch, then still), and a KO makes the fallen side's fans gasp while
+ *   the other side's cheer. On the big moments a few bodies near the action,
+ *   on screen, pop the game's own emote bubbles (`createSceneEmoteStage`),
+ *   rate-limited.
  *
- * The idle frames and the bob run on the GPU (a member's `y` is a looping
- * sine and its frame an `animation`, each from the member's own seeded
- * period and phase). A reaction edits only the members it reaches, when
- * it reaches them, and puts each back when it is over. Shadows never move,
- * so they are stamped once per stand into a texture.
+ * A reaction edits only the members it reaches, when it reaches them, and
+ * puts each back when it is over. Shadows never move, so they are stamped
+ * once per stand into a texture.
  *
- * At the presenter's `low` tier the crowd goes calm (`setCalm`): resting
- * bodies hold their first idle frame and a stand is redrawn only while a
- * body in it is reacting.
+ * At the presenter's `low` tier (and under reduced motion) the crowd goes
+ * calm (`setCalm`): resting bodies hold still, and each stand is shown as a
+ * texture redrawn only while a body in it is reacting (at most every
+ * `CROWD_BAKE_MS`), so a frame costs four quads whatever the head count.
  */
-
-/** One loaded crowd species: its Idle atlas. */
-export interface CrowdSheet {
-    atlas: string;
-}
-
-/** A seat to fill: where, which tier, which species. */
-export interface CrowdSeat {
-    x: number;
-    y: number;
-    row: number;
-    pick: number;
-    stand: Stand;
-}
-
-export type CrowdTemper = 'bob' | 'breathe' | 'stand' | 'sit';
-
-/** A body's seeded traits (pure: `crowdTraits`). */
-export interface CrowdTraits {
-    temper: CrowdTemper;
-    /** Bob period, ms. */
-    periodMs: number;
-    /** Bob height, world px. */
-    amp: number;
-    /** Phase offset, 0..1. */
-    phase: number;
-    /** Idle frame time, ms. */
-    frameMs: number;
-    /** Ms between glances to a neighbour (0: never). */
-    glanceEveryMs: number;
-}
-
-/**
- * A body's traits from its seat's pick. 70% bob, 18% only breathe, 7% stand
- * tall and still, 5% sit low; every period, height and phase differs.
- */
-export function crowdTraits(pick: number): CrowdTraits {
-    const rnd = mulberry32((pick * 2654435761) | 0);
-    const roll = rnd();
-    const temper: CrowdTemper = roll < 0.7 ? 'bob' : roll < 0.88 ? 'breathe' : roll < 0.95 ? 'stand' : 'sit';
-    const periodMs = temper === 'bob' ? 520 + rnd() * 900 : 1400 + rnd() * 1400;
-    const amp = temper === 'bob' ? 0.6 + rnd() * 1.6 : temper === 'breathe' ? 0.5 : 0;
-    return {
-        temper,
-        periodMs,
-        amp,
-        phase: rnd(),
-        frameMs: 120 + rnd() * 160,
-        glanceEveryMs: rnd() < 0.35 ? 5000 + rnd() * 14000 : 0,
-    };
-}
-
-/** Ms a cheer takes to reach a body `dx` world px from the action (a ripple, ~0.45 px/ms). */
-export function rippleDelayMs(dx: number): number {
-    return Math.round(Math.abs(dx) / 0.45);
-}
 
 /**
  * The emote bubbles each moment pops, by registry id (`emoji.<slug>`, the
@@ -112,6 +63,22 @@ export const CROWD_EMOTES = {
 /** The stand whose fans back a side (Red's sit north, Blue's south). */
 export const FANS_OF: Record<ColosseumSide, Stand> = { red: 'north', blue: 'south' };
 
+/** One loaded crowd sheet: its Idle atlas. */
+export interface CrowdSheet {
+    atlas: string;
+}
+
+/**
+ * A stand's cheer as the 3D view reads it (`cheerWave`): how long ago it
+ * started, where on the sand (null: a whole-bowl cheer, stand by stand) and
+ * how big. Each body works out its own hops from that (`cheerHop`).
+ */
+export interface CrowdCheerWave {
+    agoMs: number;
+    atX: number | null;
+    share: number;
+}
+
 /**
  * A layer member as this file writes it. The layer reads `animation` as a
  * name OR as `{ base, duration }` (a loop at its own speed); Phaser's typings
@@ -125,14 +92,12 @@ type CrowdMember = Omit<Partial<Phaser.Types.GameObjects.SpriteGPULayer.Member>,
 const toMember = (m: CrowdMember) => m as unknown as Partial<Phaser.Types.GameObjects.SpriteGPULayer.Member>;
 
 /**
- * One stand's bodies: a `SpriteGPULayer` drawn into a texture (`view`),
- * never straight to the screen.
+ * One stand's bodies: a `SpriteGPULayer` on screen, and the texture (`view`)
+ * it is drawn into instead while the crowd is calm.
  */
 interface Bowl {
     layer: Phaser.GameObjects.SpriteGPULayer;
     view: Phaser.GameObjects.RenderTexture;
-    x0: number;
-    y0: number;
     bakedAt: number;
     count: number;
     /** Calm: a member moves until then. */
@@ -151,9 +116,9 @@ interface Body {
     baseY: number;
     height: number;
     traits: CrowdTraits;
-    /** Its resting member (the bob and the idle), kept to put back after a reaction. */
+    /** Its resting member (the bob and the frame or loop), kept to put back after a reaction. */
     rest: CrowdMember;
-    /** Glance animations (left, right) for its facing. */
+    /** What it shows to either side (left, right): a loop's name, or a frame. */
     glance: [string, string];
     nextGlance: number;
     /** When the reaction it shows now ends (0: resting). */
@@ -175,9 +140,11 @@ const CROWD_PACK = 'colosseum-crowd-pack';
 /** Budget for the emote bubbles: at most this many at once, and a gap between bursts. */
 const EMOTE_MAX_LIVE = 3;
 const EMOTE_BURST_GAP_MS = 1800;
-/** How often the bowl is redrawn (ms): ten times a second, a pixel crowd's own beat. */
+/** Calm, a stand still moving is redrawn into its texture at most this often (ms). */
 export const CROWD_BAKE_MS = 100;
 const EMOTE_LIFE_MS = 1600;
+/** A legend stands taller than the crowd round it (its shadow and its bubble's anchor). */
+const LEGEND_SIZE = 1.5;
 
 export interface CrowdOptions {
     reducedMotion: boolean;
@@ -190,23 +157,23 @@ export interface CrowdOptions {
     onScreen?: (x: number, y: number) => boolean;
 }
 
+/** One Idle loop (a sheet facing one way) and whether a body plays it or only holds its first frame. */
+interface Loop {
+    atlas: string;
+    frames: string[];
+    played: boolean;
+}
+
 export class ColosseumCrowd {
     private bodies: Body[] = [];
-    /**
-     * The stands, one `Bowl` each. The screen shows each stand's texture,
-     * and one stand is redrawn a frame, at most every `CROWD_BAKE_MS`. The
-     * bodies' own clocks still run every frame (each redraw is where that
-     * body is now), so the crowd keeps its variance while a frame pays for
-     * a quarter of the bowl at most. Drawn every frame, the layers cost a
-     * software-GPU Finale more than main's four static stand textures.
-     */
+    /** The stands, one `Bowl` each. */
     private bowls: Bowl[] = [];
     private nextBake = 0;
     /**
      * The presenter's lowest degrade tier: the bodies rest (no bob, no idle
-     * loop, no glances), so a stand is redrawn only while it reacts. A
-     * frame then costs main's four static stand textures, and the cheers,
-     * gasps and emotes still play.
+     * loop, no glances) and each stand is shown as its texture, redrawn
+     * only while it reacts. A frame then costs four static stand textures,
+     * and the cheers, gasps and emotes still play.
      */
     private calm = false;
     private baked = false;
@@ -218,10 +185,11 @@ export class ColosseumCrowd {
     private emoteSeq = 0;
     private readonly rnd = mulberry32(0x5eed);
     private now = 0;
-    /** Each stand's cheer as a whole (its window and its tallest hop), for the 3D view's stands. */
-    private readonly cheers = new Map<Stand, { from: number; until: number; amp: number }>();
-    /** Each loop's first frame (a gasp freezes on it). */
+    /** Each stand's last cheer (its start, its point, its size, its end), for the 3D view's stands. */
+    private readonly cheers = new Map<Stand, { from: number; until: number; atX: number | null; share: number }>();
+    /** Each loop's first frame (a still body, and a gasp, hold it). */
     private loopFirst = new Map<string, string>();
+    private seatedPlan: CrowdPlan | null = null;
 
     constructor(
         private readonly scene: Phaser.Scene,
@@ -232,86 +200,117 @@ export class ColosseumCrowd {
         return this.bodies.length;
     }
 
-    /** Fill the stands (again, after a pit change). */
-    seat(seats: readonly CrowdSeat[], sheets: readonly CrowdSheet[], facing: Record<Stand, number>, shrink: number, dim: number, shadowKey: string): void {
+    /** The plan the stands show now (the 3D view draws the same one). */
+    get plan(): CrowdPlan | null {
+        return this.seatedPlan;
+    }
+
+    /** What the stands hold now: bodies, shinies, legends, and how many play a loop. */
+    stats(): { bodies: number; shiny: number; legends: string[]; animated: number } {
+        const seated = this.seatedPlan?.bodies ?? [];
+        return {
+            bodies: this.bodies.length,
+            shiny: seated.filter(b => b.shiny).length,
+            legends: seated.filter(b => b.legend).map(b => `${b.species}${b.shiny ? ' (shiny)' : ''}`),
+            animated: this.bodies.filter(b => !!b.rest.animation).length,
+        };
+    }
+
+    /**
+     * Fill the stands from `plan` (again, after a pit change or a new bout).
+     * `sheets` holds each loaded (species, coat) by `crowdSheetKey`; a body
+     * whose sheet failed wears its species' normal coat, else a common's.
+     */
+    seat(plan: CrowdPlan, sheets: ReadonlyMap<string, CrowdSheet>, facing: Record<Stand, number>, shrink: number, dim: number, shadowKey: string): void {
         this.clear();
-        if (sheets.length === 0) return;
-        const byStand = new Map<Stand, CrowdSeat[]>();
-        for (const s of seats) byStand.set(s.stand, [...(byStand.get(s.stand) ?? []), s]);
-        // Every (species, direction) Idle loop a body may show, by name.
-        const loops = new Map<string, { atlas: string; frames: string[] }>();
-        const loopFor = (atlas: string, dir: number): string | null => {
+        const commons = plan.sheets.filter(n => !n.shiny).map(n => sheets.get(crowdSheetKey(n))).filter((s): s is CrowdSheet => !!s);
+        if (commons.length === 0) return;
+        const sheetOf = (b: CrowdBody): CrowdSheet =>
+            sheets.get(crowdSheetKey(b)) ?? sheets.get(crowdSheetKey({ species: b.species, shiny: false })) ?? commons[b.pick % commons.length]!;
+        const byStand = new Map<Stand, CrowdBody[]>();
+        for (const b of plan.bodies) byStand.set(b.stand, [...(byStand.get(b.stand) ?? []), b]);
+        // Every (sheet, direction) Idle loop a body may show, by name.
+        const loops = new Map<string, Loop>();
+        const loopFor = (atlas: string, dir: number, played: boolean): string | null => {
             const name = `${atlas}@${dir}`;
-            if (!loops.has(name)) {
-                const frames = this.idleFrames(atlas, dir);
-                if (frames.length === 0) return null;
-                loops.set(name, { atlas, frames });
+            const known = loops.get(name);
+            if (known) {
+                known.played ||= played;
+                return name;
             }
+            const frames = this.idleFrames(atlas, dir);
+            if (frames.length === 0) return null;
+            loops.set(name, { atlas, frames, played });
             return name;
         };
-        const planned: { s: CrowdSeat; stand: Stand; loop: string; glance: [string, string] }[] = [];
+        const planned: { b: CrowdBody; loop: string; glance: [string, string] }[] = [];
         for (const [stand, list] of byStand) {
             // The shadows, once per stand: they never move.
-            const x0 = Math.min(...list.map(b => b.x)) - 12;
-            const y0 = Math.min(...list.map(b => b.y)) - 6;
-            const x1 = Math.max(...list.map(b => b.x)) + 12;
-            const y1 = Math.max(...list.map(b => b.y)) + 6;
+            const x0 = Math.min(...list.map(b => b.x)) - 16;
+            const y0 = Math.min(...list.map(b => b.y)) - 8;
+            const x1 = Math.max(...list.map(b => b.x)) + 16;
+            const y1 = Math.max(...list.map(b => b.y)) + 8;
             const rt = this.scene.add.renderTexture(x0, y0, Math.ceil(x1 - x0), Math.ceil(y1 - y0)).setOrigin(0, 0);
             rt.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
-            for (const s of list) rt.stamp(shadowKey, undefined, s.x - x0, s.y - y0, { alpha: 0.4, scale: 1 - s.row * shrink });
+            for (const b of list) {
+                const scale = (1 - b.row * shrink) * (b.legend ? LEGEND_SIZE : 1);
+                rt.stamp(shadowKey, undefined, b.x - x0, b.y - y0, { alpha: 0.4, scale });
+            }
             rt.render();
             rt.setDepth(this.opts.depth - 0.001);
             this.shadows.push(rt);
             const dir = facing[stand];
-            for (const s of list) {
-                const atlas = sheets[s.pick % sheets.length]!.atlas;
-                const loop = loopFor(atlas, dir);
+            for (const b of list) {
+                const { atlas } = sheetOf(b);
+                const played = b.traits.animated && !this.opts.reducedMotion;
+                const loop = loopFor(atlas, dir, played);
                 if (!loop) continue;
-                const left = loopFor(atlas, (dir + 7) % 8) ?? loop;
-                const right = loopFor(atlas, (dir + 1) % 8) ?? loop;
-                planned.push({ s, stand, loop, glance: [left, right] });
+                const left = loopFor(atlas, (dir + 7) % 8, played) ?? loop;
+                const right = loopFor(atlas, (dir + 1) % 8, played) ?? loop;
+                planned.push({ b, loop, glance: [left, right] });
             }
         }
         if (!this.pack(loops)) return;
+        this.seatedPlan = plan;
         // Back to front: a member draws over the ones before it.
-        planned.sort((a, b) => a.s.y - b.s.y || a.s.x - b.s.x);
-        const animations = [...loops].map(([name, loop]) => ({ name, frames: loop.frames.map(f => `${loop.atlas}|${f}`), duration: 1000 }));
+        planned.sort((p, q) => p.b.y - q.b.y || p.b.x - q.b.x);
+        const played = [...loops].filter(([, loop]) => loop.played);
+        const animations = played.map(([name, loop]) => ({ name, frames: loop.frames.map(f => `${loop.atlas}|${f}`), duration: 1000 }));
         this.loopFirst = new Map([...loops].map(([name, loop]) => [name, `${loop.atlas}|${loop.frames[0]}`]));
         const bowlOf = new Map<Stand, Bowl>();
-        for (const stand of new Set(planned.map(p => p.stand))) {
-            const here = planned.filter(p => p.stand === stand);
-            const layer = this.scene.add.spriteGPULayer(CROWD_PACK, here.length);
-            // Drawn into its view only; its clock is driven from `update`.
-            layer.removeFromDisplayList();
-            layer.setAnimations(animations);
-            const x0 = Math.floor(Math.min(...here.map(p => p.s.x)) - 24);
-            const y0 = Math.floor(Math.min(...here.map(p => p.s.y)) - 48);
-            const x1 = Math.ceil(Math.max(...here.map(p => p.s.x)) + 24);
-            const y1 = Math.ceil(Math.max(...here.map(p => p.s.y)) + 8);
-            const view = this.scene.add.renderTexture(x0, y0, x1 - x0, y1 - y0).setOrigin(0, 0).setDepth(this.opts.depth);
+        for (const stand of new Set(planned.map(p => p.b.stand))) {
+            const here = planned.filter(p => p.b.stand === stand);
+            const layer = this.scene.add.spriteGPULayer(CROWD_PACK, here.length).setDepth(this.opts.depth);
+            if (animations.length > 0) layer.setAnimations(animations);
+            const x0 = Math.floor(Math.min(...here.map(p => p.b.x)) - 40);
+            const y0 = Math.floor(Math.min(...here.map(p => p.b.y)) - 72);
+            const x1 = Math.ceil(Math.max(...here.map(p => p.b.x)) + 40);
+            const y1 = Math.ceil(Math.max(...here.map(p => p.b.y)) + 8);
+            const view = this.scene.add.renderTexture(x0, y0, x1 - x0, y1 - y0).setOrigin(0, 0).setDepth(this.opts.depth).setVisible(false);
             view.texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
             // The layer's shader places members by the drawing camera alone
             // (it never reads a draw offset or its own x/y), so the view's
             // camera is scrolled to the stand instead.
             view.camera.setScroll(x0, y0);
-            const bowl: Bowl = { layer, view, x0, y0, bakedAt: -Infinity, count: 0, liveUntil: Infinity, dirty: true };
+            const bowl: Bowl = { layer, view, bakedAt: -Infinity, count: 0, liveUntil: Infinity, dirty: true };
             this.bowls.push(bowl);
             bowlOf.set(stand, bowl);
         }
         this.baked = false;
         const still = this.opts.reducedMotion;
-        planned.forEach(({ s, stand, loop, glance }) => {
-            const bowl = bowlOf.get(stand)!;
-            const traits = crowdTraits(s.pick);
-            const scale = 1 - s.row * shrink;
-            const shade = 1 - s.row * dim;
+        planned.forEach(({ b, loop, glance }) => {
+            const bowl = bowlOf.get(b.stand)!;
+            const traits = b.traits;
+            const scale = 1 - b.row * shrink;
+            const shade = 1 - b.row * dim;
             const tint = Phaser.Display.Color.GetColor(255 * shade, 248 * shade, 236 * shade);
             const lift = traits.temper === 'stand' ? 2 : traits.temper === 'sit' ? -2 : 0;
-            const baseY = Math.round(s.y - 9 * scale - lift);
-            const frames = loops.get(loop)!.frames.length;
+            const baseY = Math.round(b.y - 9 * scale - lift);
+            const theLoop = loops.get(loop)!;
+            const plays = theLoop.played && traits.animated && !still;
             const rest: CrowdMember = {
-                x: s.x,
-                y: still || traits.amp === 0 ? baseY : { base: baseY, amplitude: -traits.amp, duration: traits.periodMs / 2, ease: 'Sine.easeInOut', yoyo: true },
+                x: b.x,
+                y: still || traits.amp === 0 ? baseY : restY(baseY, traits),
                 scaleX: scale,
                 scaleY: traits.temper === 'sit' ? scale * 0.92 : scale,
                 tintTopLeft: tint,
@@ -320,27 +319,30 @@ export class ColosseumCrowd {
                 tintBottomRight: tint,
                 // Each body's own phase for its bob and its idle loop.
                 creationTime: -traits.phase * 20_000,
-                ...(still
-                    ? { frame: `${loops.get(loop)!.atlas}|${loops.get(loop)!.frames[0]}` }
-                    : { animation: { base: loop, duration: traits.frameMs * frames } }),
+                ...(plays
+                    ? { animation: { base: loop, duration: traits.frameMs * theLoop.frames.length } }
+                    : { frame: this.loopFirst.get(loop)! }),
             };
             bowl.layer.addMember(toMember(rest));
             this.bodies.push({
                 bowl,
                 index: bowl.count++,
-                stand,
-                row: s.row,
-                x: s.x,
+                stand: b.stand,
+                row: b.row,
+                x: b.x,
                 baseY,
-                height: 24 * scale,
+                height: 24 * scale * (b.legend ? LEGEND_SIZE : 1),
                 traits,
                 rest,
-                glance,
+                // A body that plays its loop turns into the side loop; one
+                // that holds a frame holds the side loop's first.
+                glance: plays ? glance : [this.loopFirst.get(glance[0])!, this.loopFirst.get(glance[1])!],
                 nextGlance: traits.glanceEveryMs ? traits.phase * traits.glanceEveryMs : Infinity,
                 busyUntil: 0,
                 pending: null,
             });
         });
+        this.show();
         // Seated calm (a re-seat at the low tier): rest them now.
         if (this.calm) {
             this.calm = false;
@@ -362,18 +364,19 @@ export class ColosseumCrowd {
     }
 
     /**
-     * Copy every loop's frames into one canvas texture (`CROWD_PACK`), a
-     * frame each (`atlas|frame`), at the frame's untrimmed size so a body
-     * stands exactly where its atlas frame would. One plain image, a power of
-     * two tall and wide, as the layer wants.
+     * Copy every frame a body shows into one canvas texture (`CROWD_PACK`),
+     * a frame each (`atlas|frame`), at the frame's untrimmed size so a body
+     * stands exactly where its atlas frame would: a played loop's every
+     * frame, a held one's first. One plain image, a power of two tall and
+     * wide, as the layer wants.
      */
-    private pack(loops: ReadonlyMap<string, { atlas: string; frames: string[] }>): boolean {
+    private pack(loops: ReadonlyMap<string, Loop>): boolean {
         const textures = this.scene.textures;
         if (textures.exists(CROWD_PACK)) textures.remove(CROWD_PACK);
         const cells: { key: string; frame: Phaser.Textures.Frame; w: number; h: number }[] = [];
         const seen = new Set<string>();
         for (const loop of loops.values()) {
-            for (const name of loop.frames) {
+            for (const name of loop.played ? loop.frames : loop.frames.slice(0, 1)) {
                 const key = `${loop.atlas}|${name}`;
                 if (seen.has(key)) continue;
                 seen.add(key);
@@ -414,6 +417,15 @@ export class ColosseumCrowd {
         return true;
     }
 
+    /** Live: the layers draw to the screen. Calm or still: their textures do. */
+    private show(): void {
+        const baked = this.calm || this.opts.reducedMotion;
+        for (const bowl of this.bowls) {
+            bowl.layer.setVisible(!baked);
+            bowl.view.setVisible(baked);
+        }
+    }
+
     setCalm(calm: boolean): void {
         if (calm === this.calm || this.opts.reducedMotion) return;
         this.calm = calm;
@@ -421,13 +433,14 @@ export class ColosseumCrowd {
             if (b.busyUntil > 0 || b.pending) continue;
             b.bowl.layer.editMember(b.index, toMember(calm ? this.still(b) : b.rest));
         }
-        // Every stand is redrawn once more on its new members, however
-        // slow the frame: a re-seat at this tier left three stands empty
-        // when this was a 100 ms window one stand a frame could not cover.
+        // Every stand is redrawn at once on its new members, however slow
+        // the frame: a re-seat at this tier left three stands empty when
+        // this was a 100 ms window one stand a frame could not cover.
         for (const bowl of this.bowls) {
             bowl.liveUntil = this.now;
-            bowl.dirty = true;
+            if (calm) this.bake(bowl, this.now);
         }
+        this.show();
     }
 
     /** A body at rest with no motion: its loop's first frame, on its seat. */
@@ -442,7 +455,7 @@ export class ColosseumCrowd {
         return out;
     }
 
-    update(time: number, delta: number): void {
+    update(time: number): void {
         this.now = time;
         if (this.bowls.length === 0) return;
         if (this.opts.reducedMotion) {
@@ -451,10 +464,10 @@ export class ColosseumCrowd {
             this.baked = true;
             return;
         }
-        for (const bowl of this.bowls) bowl.layer.updateTimer(time, delta);
-        // Reactions due now, then the ones that are over.
-        // One pass over the bodies: reactions due now start, finished ones
-        // go back to rest (O(bodies) a frame, whatever the cheer's size).
+        // The layers' clocks run on their own (`preUpdate`, the scene's
+        // update list). One pass over the bodies: reactions due now start,
+        // finished ones go back to rest (O(bodies) a frame, whatever the
+        // cheer's size).
         for (const b of this.bodies) {
             const c = b.pending;
             if (c && c.at <= time) {
@@ -476,15 +489,17 @@ export class ColosseumCrowd {
             if (this.calm || time < b.nextGlance) continue;
             const hold = 900 + this.rnd() * 1400;
             b.nextGlance = time + hold + b.traits.glanceEveryMs * (0.6 + this.rnd() * 0.8);
-            if (b.busyUntil > time || !b.rest.animation) continue;
-            const anim = b.glance[this.rnd() < 0.5 ? 0 : 1];
-            this.cue(b, time, { ...b.rest, animation: { ...b.rest.animation, base: anim } }, hold);
+            if (b.busyUntil > time) continue;
+            const side = b.glance[this.rnd() < 0.5 ? 0 : 1];
+            const anim = b.rest.animation;
+            this.cue(b, time, anim ? { ...b.rest, animation: { ...anim, base: side } } : { ...b.rest, frame: side }, hold);
         }
-        // One stand a frame, the stalest, once it is `CROWD_BAKE_MS` old.
-        // Calm, a stand that has stopped moving is not redrawn at all.
+        if (!this.calm) return;
+        // Calm: one stand a frame, the stalest, once it is `CROWD_BAKE_MS`
+        // old, and only while something in it moves.
         for (let i = 0; i < this.bowls.length; i++) {
             const bowl = this.bowls[(this.nextBake + i) % this.bowls.length]!;
-            if (this.calm && time > bowl.liveUntil && !bowl.dirty) continue;
+            if (time > bowl.liveUntil && !bowl.dirty) continue;
             if (time - bowl.bakedAt < CROWD_BAKE_MS) continue;
             this.bake(bowl, time);
             this.nextBake += i + 1;
@@ -508,39 +523,31 @@ export class ColosseumCrowd {
     /**
      * Everyone (or one stand) cheers, higher for a bigger moment. From a
      * point (`atX`), the cheer ripples out along the stands from there.
+     * Each body hops twice, a parabola each (`cheerHop`).
      */
     cheer(share: number, stand?: Stand, atX?: number): void {
         if (this.opts.reducedMotion) return;
         const t0 = this.now;
-        const order: Record<Stand, number> = { north: 0, east: 90, south: 180, west: 270 };
         for (const b of this.bodies) {
             if (stand && b.stand !== stand) continue;
-            const jitter = (b.traits.phase * 160) | 0;
-            const delay = (atX === undefined ? order[b.stand] : rippleDelayMs(b.x - atX)) + jitter;
-            // Sitters bounce least; those standing tall bounce most.
-            const temper = b.traits.temper === 'sit' ? 0.5 : b.traits.temper === 'stand' ? 1.3 : 1;
-            const hopMs = Math.round(300 + b.traits.phase * 160);
-            const amp = Math.max(1, Math.round((2 + 5 * share) * temper * (0.75 + 0.5 * b.traits.phase)));
-            // Two hops: up and down twice over the cue.
-            this.cue(b, t0 + delay, { ...b.rest, y: { base: b.baseY, amplitude: -amp, duration: hopMs / 2, ease: 'Quad.easeOut', yoyo: true } }, hopMs * 2);
+            const hop = cheerHop(b.traits, b.x, b.stand, share, atX);
+            const ms = hop.hopMs * CHEER_HOPS;
+            const y = { base: b.baseY, amplitude: -hop.amp, duration: hop.hopMs / 2, ease: 'Quad.easeOut', yoyo: true };
+            this.cue(b, t0 + hop.delayMs, { ...b.rest, y }, ms);
             const c = this.cheers.get(b.stand);
-            const fresh = !c || c.until < t0;
-            this.cheers.set(b.stand, {
-                from: fresh ? t0 + delay : Math.min(c.from, t0 + delay),
-                until: fresh ? t0 + delay + hopMs * 2 : Math.max(c.until, t0 + delay + hopMs * 2),
-                amp: fresh ? amp : Math.max(c.amp, amp),
-            });
+            const end = t0 + hop.delayMs + ms;
+            this.cheers.set(b.stand, { from: t0, until: c && c.from === t0 ? Math.max(c.until, end) : end, atX: atX ?? null, share });
         }
     }
 
     /**
-     * How high a stand is hopping now (world px, 0 at rest): the 3D view's
-     * stands cheer with the 2D ones, which it cannot read off the GPU layer.
+     * A stand's cheer now, or null at rest: the 3D view's stands hop with
+     * the 2D ones, body by body, from this (it cannot read the GPU layer).
      */
-    cheerLift(stand: Stand): number {
+    cheerWave(stand: Stand): CrowdCheerWave | null {
         const c = this.cheers.get(stand);
-        if (!c || this.now < c.from || this.now > c.until) return 0;
-        return c.amp * Math.abs(Math.sin(((this.now - c.from) / 380) * Math.PI));
+        if (!c || this.now > c.until) return null;
+        return { agoMs: this.now - c.from, atX: c.atX, share: c.share };
     }
 
     /** One stand (or every body within `radius` px of `atX`) gasps: a flinch, then still. */
@@ -550,15 +557,8 @@ export class ColosseumCrowd {
         for (const b of this.bodies) {
             if (stand && b.stand !== stand) continue;
             if (atX !== undefined && Math.abs(b.x - atX) > radius) continue;
-            const anim = b.rest.animation;
             // A pixel up (the flinch) and frozen on the first frame of its loop.
-            const still: CrowdMember = { ...b.rest, y: b.baseY - 1 };
-            if (anim) {
-                delete still.animation;
-                const first = this.loopFirst.get(anim.base);
-                if (first) still.frame = first;
-            }
-            this.cue(b, t0 + ((b.traits.phase * 90) | 0), still, Math.round(520 + b.traits.phase * 300));
+            this.cue(b, t0 + ((b.traits.phase * 90) | 0), { ...this.still(b), y: b.baseY - 1 }, Math.round(520 + b.traits.phase * 300));
         }
     }
 
@@ -642,6 +642,8 @@ export class ColosseumCrowd {
         for (const s of this.shadows) s.destroy();
         this.bodies = [];
         this.shadows = [];
+        this.seatedPlan = null;
+        this.cheers.clear();
     }
 
     destroy(): void {
@@ -654,4 +656,19 @@ export class ColosseumCrowd {
         this.bubbleAnchor.clear();
         this.emoteLive.clear();
     }
+}
+
+/**
+ * A resting body's `y`: a bob (an eased sine) or a hop (a parabola: the
+ * layer's `Quad.easeOut` up, and its yoyo back down), half its period each
+ * way.
+ */
+function restY(baseY: number, traits: CrowdTraits): CrowdMember['y'] {
+    return {
+        base: baseY,
+        amplitude: -traits.amp,
+        duration: traits.periodMs / 2,
+        ease: traits.temper === 'hop' ? 'Quad.easeOut' : 'Sine.easeInOut',
+        yoyo: true,
+    };
 }

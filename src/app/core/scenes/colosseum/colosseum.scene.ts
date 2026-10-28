@@ -7,6 +7,7 @@ import { COLOSSEUM_BGM } from '../../../shared/config/music-registry';
 import { AppEvents } from '../../../shared/events';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { PokemonSpriteManager } from '../../../shared/lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
@@ -61,6 +62,7 @@ import {
 } from './colosseum-presenter';
 import type { PresenterMoment } from './colosseum-presenter';
 import { ColosseumCrowd, CROWD_EMOTES, FANS_OF, type CrowdSheet } from './colosseum-crowd';
+import { CROWD_SPECIES, crowdCast, crowdSeats, crowdSeed, crowdSheetKey, type CrowdSheetNeed } from './colosseum-crowd-plan';
 import { PMD_DIRECTIONS, deltaToDir } from '../../../shared/lib/dungeon/grid-util';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import {
@@ -68,7 +70,6 @@ import {
     STAND_FACING,
     TILE,
     arenaLayout,
-    crowdSlots,
     fitCamera,
     type ArenaLayout,
     type PropPlacement,
@@ -84,8 +85,8 @@ import type { DegradeTier } from './colosseum-degrade';
  * ground is painted (`colosseum-arena-paint.ts`: a packed-earth pit with
  * its markings, the paved apron, the pit wall, six stone tiers, the rim and
  * the dark outside), the crowd is real PMD sprites — hundreds of
- * them, stamped once per tier into one texture, so a packed bowl costs a
- * few draws a frame — and the dressing is CDN objects: braziers, torches,
+ * them, one GPU layer a stand, so a full bowl costs a few draws a frame
+ * (`ColosseumCrowd`) — and the dressing is CDN objects: braziers, torches,
  * rim flags, team banners, gate statues, the gong and its drums, with
  * Marowak and Hitmonchan hosting beside it. Phase 2's PixelLab arena
  * replaces the walls, the paint and the props; the presenter and the HUD
@@ -101,12 +102,7 @@ export interface ColosseumSceneData {
     from?: string;
 }
 
-/** The crowd's species: small and common (one Idle frame each, stamped). Exported for the 3D view's stands. */
-export const CROWD_SPECIES = [
-    'Pikachu', 'Eevee', 'Meowth', 'Psyduck', 'Machop', 'Marill',
-    'Jigglypuff', 'Teddiursa', 'Phanpy', 'Wooper', 'Zigzagoon', 'Shinx',
-    'Bidoof', 'Pidgey', 'Rattata', 'Oddish', 'Poliwag', 'Sentret',
-] as const;
+/** The crowd loads its Idle sheets only (the species and the guests: `colosseum-crowd-plan.ts`). */
 const CROWD_ANIMATIONS = ['Idle'] as const;
 
 /** The hosts on the north apron: Marowak by the gong, Hitmonchan calling the gates. */
@@ -177,7 +173,14 @@ export class ColosseumScene extends BaseScene {
     private propObjects: Phaser.GameObjects.GameObject[] = [];
     private paint: Phaser.GameObjects.Image | null = null;
     private startLines: Phaser.GameObjects.Image[] = [];
-    private crowdSheets: CrowdSheet[] | null = null;
+    /** Every crowd sheet loaded this visit, by `crowdSheetKey` (a species in a coat). */
+    private readonly crowdSheets = new Map<string, CrowdSheet>();
+    /** Sheets that failed to load this visit: never asked for again. */
+    private readonly crowdSheetsFailed = new Set<string>();
+    /** The bout the stands are cast for (null: none staged yet, cast from the pit). */
+    private crowdBout: { id: string | null; finale: boolean } = { id: null, finale: false };
+    /** Bumped by every cast, so a slower load never seats a stale one. */
+    private crowdCastSeq = 0;
     /** The stands, one image per body (`ColosseumCrowd`). */
     private crowd: ColosseumCrowd | null = null;
     private hosts: HostBody[] = [];
@@ -314,7 +317,8 @@ export class ColosseumScene extends BaseScene {
             layout: () => this.layout,
             fighter: id => this.presenter?.fighterView(id) ?? null,
             aim: () => this.presenter?.aimTileAt() ?? null,
-            cheer: stand => this.crowd?.cheerLift(stand) ?? 0,
+            cheer: stand => this.crowd?.cheerWave(stand) ?? null,
+            crowd: () => this.crowd?.plan ?? null,
         });
         void this.spawnCrowd(visit);
         this.hud.setStage('ready');
@@ -324,7 +328,7 @@ export class ColosseumScene extends BaseScene {
     protected override onUpdate(time: number, delta: number): void {
         this.presenter?.update(time, delta);
         this.crowd?.setCalm(this.presenter?.tier === 'low');
-        this.crowd?.update(time, delta);
+        this.crowd?.update(time);
         // A 30v30 lands a hit most frames: the scoreboard (DOM) redraws at
         // most every `SCORE_FLUSH_MS`, which is still the frame its hit
         // lands to the eye, and never a turn late.
@@ -350,7 +354,10 @@ export class ColosseumScene extends BaseScene {
         this.propObjects = [];
         this.paint = null;
         this.startLines = [];
-        this.crowdSheets = null;
+        this.crowdSheets.clear();
+        this.crowdSheetsFailed.clear();
+        this.crowdBout = { id: null, finale: false };
+        this.crowdCastSeq++;
         this.crowd?.destroy();
         this.crowd = null;
         this.hosts = [];
@@ -502,24 +509,10 @@ export class ColosseumScene extends BaseScene {
 
     // ─── The crowd ─────────────────────────────────────────────────────────
 
-    /** Load the crowd's and the hosts' sheets once a visit, then fill the stands. */
+    /** Load the hosts' sheets once a visit (the stands load their own: `castCrowd`). */
     private async spawnCrowd(visit: number): Promise<void> {
-        const load = async (species: string) => {
-            try {
-                const info = getPMDSpriteInfo(species);
-                return await this.pokemonLoader.loadPokemon(this, info.spriteId, species, { animations: CROWD_ANIMATIONS });
-            } catch {
-                return null;
-            }
-        };
-        const [crowd, hosts] = await Promise.all([
-            Promise.all(CROWD_SPECIES.map(load)),
-            Promise.all(HOSTS.map(load)),
-        ]);
+        const hosts = await Promise.all(HOSTS.map(species => this.loadCrowdSheet(species)));
         if (!this.visitActive(visit)) return;
-        this.crowdSheets = crowd
-            .map(manager => (manager ? { atlas: manager.getAnimTextureKey('Idle') } : null))
-            .filter((sheet): sheet is CrowdSheet => !!sheet && this.textures.exists(sheet.atlas));
         this.hosts = [];
         for (const manager of hosts) {
             if (!manager) continue;
@@ -528,35 +521,69 @@ export class ColosseumScene extends BaseScene {
             driver.ensureAnimations();
             this.hosts.push({ driver, sprite, shadow });
         }
-        this.stampCrowd();
         this.placeHosts();
     }
 
+    private async loadCrowdSheet(species: string, shiny = false): Promise<PokemonSpriteManager | null> {
+        try {
+            const info = getPMDSpriteInfo(species);
+            return (await this.pokemonLoader.loadPokemon(this, info.spriteId, species, { animations: CROWD_ANIMATIONS, ...(shiny ? { shiny } : {}) })) ?? null;
+        } catch {
+            return null;
+        }
+    }
+
+    /** Load every crowd sheet `needs` names that this visit has not loaded (or failed) yet. */
+    private async loadCrowdSheets(needs: readonly CrowdSheetNeed[]): Promise<void> {
+        const missing = needs.filter(n => !this.crowdSheets.has(crowdSheetKey(n)) && !this.crowdSheetsFailed.has(crowdSheetKey(n)));
+        await Promise.all(
+            missing.map(async need => {
+                const manager = await this.loadCrowdSheet(need.species, need.shiny);
+                const atlas = manager?.getAnimTextureKey('Idle');
+                if (atlas && this.textures.exists(atlas)) this.crowdSheets.set(crowdSheetKey(need), { atlas });
+                else this.crowdSheetsFailed.add(crowdSheetKey(need));
+            }),
+        );
+    }
+
+    /** A bout is staged: its crowd (its shinies, its legends) takes the stands. */
+    private castCrowdFor(matchup: ColosseumMatchup): void {
+        if (this.crowdBout.id === matchup.id) return;
+        this.crowdBout = { id: matchup.id, finale: matchup.bout >= FINALE_BOUT };
+        this.stampCrowd();
+    }
+
     /**
-     * Fill every tier, one image per body on its species' Idle atlas, the
-     * back tiers a touch smaller and dimmer (`ColosseumCrowd`): each body
-     * then idles, bobs, glances and cheers on its own.
+     * Fill the stands for this pit and bout (`crowdSeats` then `crowdCast`):
+     * the sheets the cast wears are loaded first, then every body is seated
+     * at once (`ColosseumCrowd`), each on its own bob, hop or idle.
      */
     private stampCrowd(): void {
+        void this.castCrowd().catch(this.crashReports.reportRejection('colosseum.crowd'));
+    }
+
+    private async castCrowd(): Promise<void> {
         const layout = this.layout;
-        const sheets = this.crowdSheets;
-        if (!layout || !sheets || sheets.length === 0) return;
+        if (!layout) return;
+        const seq = ++this.crowdCastSeq;
+        const visit = this.visitId;
         const P = BALANCE.colosseumPresenter;
+        const plan = crowdCast(crowdSeats(layout, P.crowdSpacingPx), crowdSeed(this.crowdBout.id, layout.pit), { finale: this.crowdBout.finale });
+        await this.loadCrowdSheets(plan.sheets);
+        if (!this.visitActive(visit) || seq !== this.crowdCastSeq || this.layout !== layout) return;
+        if (!CROWD_SPECIES.some(species => this.crowdSheets.has(crowdSheetKey({ species, shiny: false })))) return;
         this.crowd ??= new ColosseumCrowd(this, {
             reducedMotion: this.reducedMotion,
             depth: DEPTH.crowd,
             onScreen: (x, y) => this.onFreeScreen(x, y),
         });
-        const seats = layout.strips.flatMap(strip =>
-            crowdSlots(strip, P.crowdSpacingPx).map(slot => ({ x: slot.x, y: slot.y, pick: slot.pick, row: strip.row, stand: strip.stand })),
-        );
         const facing = {
             north: PMD_DIRECTIONS.indexOf(STAND_FACING.north),
             south: PMD_DIRECTIONS.indexOf(STAND_FACING.south),
             west: PMD_DIRECTIONS.indexOf(STAND_FACING.west),
             east: PMD_DIRECTIONS.indexOf(STAND_FACING.east),
         };
-        this.crowd.seat(seats, sheets, facing, P.crowdRowShrink, P.crowdRowDim, this.crowdShadowTexture());
+        this.crowd.seat(plan, this.crowdSheets, facing, P.crowdRowShrink, P.crowdRowDim, this.crowdShadowTexture());
     }
 
     /** A small soft shadow under each body, generated once. */
@@ -846,6 +873,7 @@ export class ColosseumScene extends BaseScene {
     /** Both sides walk out to their gates for the scouting look. */
     private async reveal(matchup: ColosseumMatchup): Promise<void> {
         this.ensurePit(matchup.pit);
+        this.castCrowdFor(matchup);
         this.frameCamera(true);
         // Red fights from the west gate and Blue from the east, always: the
         // sides line up where they will fight.
@@ -1313,6 +1341,7 @@ export class ColosseumScene extends BaseScene {
         try {
             const bodies = staging.opening.length;
             this.ensurePit(staging.matchup.pit);
+            this.castCrowdFor(staging.matchup);
             this.hud.setStage('watching');
             this.hud.startBout();
             this.logRoster = logRoster(staging.opening, staging.sides);
@@ -1451,6 +1480,7 @@ export class ColosseumScene extends BaseScene {
             tier: this.presenter?.tier ?? null,
             pit: this.layout ? { w: this.layout.pit.w, h: this.layout.pit.h } : null,
             crowd: this.crowd?.size ?? 0,
+            crowdCast: this.crowd?.stats() ?? null,
             hosts: this.hosts.filter(h => h.sprite.visible).length,
             zoom: this.cameras.main.zoom,
             frameStats: this.lastFrameStats,

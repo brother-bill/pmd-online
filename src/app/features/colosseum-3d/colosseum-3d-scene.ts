@@ -10,13 +10,25 @@ import { frameRect as sheetFrameRect, PmdSpriteSheets } from '../../shared/lib/t
 import type { ThreeQuality } from '../../shared/lib/three/three-quality.service';
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from '../../core/scenes/colosseum/colosseum-bar-layout';
 import { ARENA_DARK } from '../../core/scenes/colosseum/colosseum-arena-paint';
-import { APRON, STAND_FACING, TILE, crowdSlots, type ArenaLayout, type Stand } from '../../core/scenes/colosseum/colosseum-layout';
+import { APRON, STAND_FACING, TILE, type ArenaLayout } from '../../core/scenes/colosseum/colosseum-layout';
 import { SIDE_COLOURS } from '../../core/scenes/colosseum/colosseum-presenter';
-import { CROWD_SPECIES } from '../../core/scenes/colosseum/colosseum.scene';
+import {
+    CHEER_MIN_AMP,
+    CHEER_STAND_ORDER_MS,
+    RIPPLE_PX_PER_MS,
+    cheerBaseAmp,
+    cheerHopMs,
+    cheerJitterMs,
+    cheerScale,
+    crowdSheetKey,
+    type CrowdBody as PlannedBody,
+    type CrowdPlan,
+} from '../../core/scenes/colosseum/colosseum-crowd-plan';
 import type { Colosseum3dSource } from '../../core/services/colosseum/colosseum-3d-view.service';
 import { buildArena, flamePoints, groundPoint, propPoint, tierTop, type ArenaMesh } from './colosseum-3d-arena';
 import { frameRect, placeCamera, settle, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
-import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody } from './colosseum-3d-cards';
+import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody, type CrowdWave } from './colosseum-3d-cards';
+import type { PmdAnimationSheet, PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import { ownerOf, readMirror, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
 
 /**
@@ -103,7 +115,7 @@ export class Colosseum3dScene {
     private crowd: CrowdBatch[] = [];
     private crowdBodies = 0;
     private crowdKey = '';
-    private readonly bounce = new THREE.Vector4();
+    private readonly waves: (CrowdWave | null)[] = [null, null, null, null];
     private readonly hostBase = new WeakMap<object, number>();
     private readonly propRole = new WeakMap<object, ArenaLayout['props'][number] | null>();
     private readonly tinted = new Map<string, HTMLCanvasElement>();
@@ -317,6 +329,8 @@ export class Colosseum3dScene {
         }
 
         this.drawDecals(mirror, layout);
+        const plan = this.deps.source.crowd();
+        if (plan && plan.key !== this.crowdKey) void this.buildCrowd(plan, plan.key);
         this.updateCrowd(view);
         this.updateFlames(dt);
         this.updatePlacement(layout);
@@ -388,13 +402,20 @@ export class Colosseum3dScene {
     private ensureArena(layout: ArenaLayout): void {
         const key = `${layout.pit.w}x${layout.pit.h}`;
         if (key === this.arenaKey) return;
+        // A new pit: the stands empty until the 2D crowd re-seats for it (its
+        // plan until then is the old pit's, so it is not built here).
+        if (this.arenaKey !== '') {
+            for (const c of this.crowd) c.dispose();
+            this.crowd = [];
+            this.crowdBodies = 0;
+            this.crowdKey = this.deps.source.crowd()?.key ?? '';
+        }
         this.arenaKey = key;
         this.layout = layout;
         this.arena?.dispose();
         this.arena = buildArena(layout);
         this.scene.add(this.arena.group);
         this.buildFlames(layout);
-        void this.buildCrowd(layout, key);
         this.goal = null;
     }
 
@@ -451,62 +472,85 @@ export class Colosseum3dScene {
 
     // ─── The crowd ─────────────────────────────────────────────────────────
 
-    private async buildCrowd(layout: ArenaLayout, key: string): Promise<void> {
+    /**
+     * The stands from the 2D crowd's own plan (`crowdCast`): the same seats,
+     * species, coats, legends and motion, one batch a sheet. A sheet that
+     * fails falls back to the species' normal coat, then to a common one.
+     */
+    private async buildCrowd(plan: CrowdPlan, key: string): Promise<void> {
         this.crowdKey = key;
-        for (const c of this.crowd) c.dispose();
-        this.crowd = [];
-        this.crowdBodies = 0;
-        const loaded = await Promise.all(
-            CROWD_SPECIES.map(async species => {
+        const loaded = new Map<string, PmdSpriteSheet>();
+        await Promise.all(
+            plan.sheets.map(async need => {
                 try {
-                    return await this.sheets.load(getPMDSpriteInfo(species).spriteId, ['Idle']);
+                    const sheet = await this.sheets.load(getPMDSpriteInfo(need.species).spriteId, ['Idle'], { shiny: need.shiny });
+                    if (sheet.animations.has('Idle')) loaded.set(crowdSheetKey(need), sheet);
                 } catch {
-                    return null;
+                    // Left out: its bodies wear a fallback.
                 }
             }),
         );
         if (this.disposed || this.crowdKey !== key) return;
-        const sheets = loaded.filter((s): s is NonNullable<typeof s> => !!s && s.animations.has('Idle'));
-        if (sheets.length === 0) return;
-        const perSheet = sheets.map(() => [] as CrowdBody[]);
+        for (const c of this.crowd) c.dispose();
+        this.crowd = [];
+        this.crowdBodies = 0;
+        const commons = plan.sheets.filter(n => !n.shiny).map(n => crowdSheetKey(n)).filter(k => loaded.has(k));
+        if (commons.length === 0) return;
+        const sheetOf = (b: PlannedBody): string => {
+            const own = crowdSheetKey(b);
+            if (loaded.has(own)) return own;
+            const plain = crowdSheetKey({ species: b.species, shiny: false });
+            return loaded.has(plain) ? plain : commons[b.pick % commons.length]!;
+        };
         const standIndex = { north: 0, south: 1, west: 2, east: 3 } as const;
-        for (const strip of layout.strips) {
-            const row = PMD_DIRECTIONS.indexOf(STAND_FACING[strip.stand]);
-            const shrink = 1 - strip.row * P.crowdRowShrink;
-            const shade = 1 - strip.row * P.crowdRowDim;
-            const y = tierTop(strip.row);
-            for (const slot of crowdSlots(strip, P.crowdSpacingPx)) {
-                const i = slot.pick % sheets.length;
-                const anim = sheets[i]!.animations.get('Idle')!;
-                const rect = sheetFrameRect(anim, Math.max(0, row), 0);
-                if (!rect) continue;
-                const { w, h } = anim.imageSize;
-                perSheet[i]!.push({
-                    anchor: new THREE.Vector3(slot.x / TILE, y, slot.y / TILE),
-                    quad: [-(rect.w / 2) * shrink, -anim.feetTexels * shrink, rect.w * shrink, rect.h * shrink],
-                    uv: [rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h],
-                    shade,
-                    phase: (slot.pick % 1000) / 159,
-                    stand: standIndex[strip.stand],
-                });
-            }
+        const perSheet = new Map<string, CrowdBody[]>();
+        for (const b of plan.bodies) {
+            const k = sheetOf(b);
+            const anim = loaded.get(k)!.animations.get('Idle')!;
+            const row = Math.max(0, PMD_DIRECTIONS.indexOf(STAND_FACING[b.stand]));
+            const rect = sheetFrameRect(anim, row, 0);
+            if (!rect) continue;
+            const shrink = 1 - b.row * P.crowdRowShrink;
+            const { w, h } = anim.imageSize;
+            const t = b.traits;
+            const frames = t.animated ? loopFrames(anim, row) : 1;
+            const list = perSheet.get(k) ?? [];
+            list.push({
+                anchor: new THREE.Vector3(b.x / TILE, tierTop(b.row), b.y / TILE),
+                quad: [-(rect.w / 2) * shrink, -anim.feetTexels * shrink, rect.w * shrink, rect.h * shrink],
+                uv: [rect.x / w, 1 - (rect.y + rect.h) / h, (rect.x + rect.w) / w, 1 - rect.y / h],
+                shade: 1 - b.row * P.crowdRowDim,
+                motion: [t.amp, t.periodMs / 1000, t.phase, t.temper === 'hop'],
+                cheer: [cheerScale(t), cheerJitterMs(t) / 1000, cheerHopMs(t) / 1000],
+                anim: [frames, t.frameMs / 1000, rect.w / w],
+                stand: standIndex[b.stand],
+            });
+            perSheet.set(k, list);
         }
-        perSheet.forEach((bodies, i) => {
-            if (bodies.length === 0) return;
-            const batch = new CrowdBatch(sheets[i]!.animations.get('Idle')!.texture, bodies);
+        const o = CHEER_STAND_ORDER_MS;
+        const rules = {
+            order: [o.north / 1000, o.south / 1000, o.west / 1000, o.east / 1000] as const,
+            ripple: 1 / (RIPPLE_PX_PER_MS * 1000),
+            minHop: CHEER_MIN_AMP,
+        };
+        for (const [k, bodies] of perSheet) {
+            const batch = new CrowdBatch(loaded.get(k)!.animations.get('Idle')!.texture, bodies, rules, TILE);
             this.crowd.push(batch);
             this.crowdBodies += bodies.length;
             this.scene.add(batch.mesh);
-        });
+        }
     }
 
     private updateCrowd(view: { viewportPx: THREE.Vector2; scale: number }): void {
-        // Each stand cheers with the 2D one: the crowd reports how high a
-        // stand is hopping (its members hop inside a GPU layer, unreadable here).
-        const lift = (stand: Stand) => this.deps.source.cheer(stand) * view.scale;
-        this.bounce.set(lift('north'), lift('south'), lift('west'), lift('east'));
-        const bob = this.deps.reducedMotion() ? 0 : Math.max(1, Math.round(view.scale * 0.6));
-        for (const c of this.crowd) c.update(view, this.clock, bob, this.bounce);
+        // Each stand cheers with the 2D one: the crowd reports when its
+        // cheer began, from where and how big, and every body works out its
+        // own hops from that, as the 2D ones do.
+        const still = this.deps.reducedMotion();
+        (['north', 'south', 'west', 'east'] as const).forEach((stand, i) => {
+            const wave = still ? null : this.deps.source.cheer(stand);
+            this.waves[i] = wave ? { start: this.clock - wave.agoMs / 1000, originX: wave.atX ?? -1, height: cheerBaseAmp(wave.share) } : null;
+        });
+        for (const c of this.crowd) c.update(view, this.clock, still ? 0 : 1, this.waves);
     }
 
     // ─── Decals ────────────────────────────────────────────────────────────
@@ -918,4 +962,21 @@ export class Colosseum3dScene {
 
 function hex(rgb: number): string {
     return `#${rgb.toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * How many frames of a direction's Idle loop sit side by side, one frame's
+ * width apart, from frame 0 (the shader steps along the row); 1 when the
+ * sheet is laid out any other way, so a body holds its first frame.
+ */
+function loopFrames(anim: PmdAnimationSheet, row: number): number {
+    const first = sheetFrameRect(anim, row, 0);
+    if (!first) return 1;
+    let n = 1;
+    for (;;) {
+        const next = sheetFrameRect(anim, row, n);
+        if (!next || next.y !== first.y || next.x !== first.x + n * first.w || next.w !== first.w) break;
+        n++;
+    }
+    return n;
 }
