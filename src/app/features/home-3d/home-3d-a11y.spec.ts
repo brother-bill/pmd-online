@@ -145,9 +145,9 @@ describe('The home in 3D — accessibility', () => {
             const before = canvas.getAttribute('aria-label');
             const described = () => el.querySelector('#home3d-controls')!.textContent;
             const description = described();
-            // Every look stop, both views, a zoom and a slide: neither the
-            // name nor the description moves with the camera.
-            for (const command of ['turnLeft', 'turnLeft', 'turnRight', 'turnRight', 'plan', 'stage', 'zoomIn', 'zoomOut'] as const) {
+            // A zoom each way, a recentre and a slide: neither the name nor
+            // the description moves with the camera.
+            for (const command of ['zoomIn', 'zoomOut', 'zoomOut', 'recentre'] as const) {
                 fixture.componentInstance.controls.press(command);
                 fixture.detectChanges();
                 expect(canvas.getAttribute('aria-label'), command).toBe(before);
@@ -170,21 +170,22 @@ describe('The home in 3D — accessibility', () => {
             for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'W', 'A', 'S', 'D', 'Enter']) {
                 expect(keys).toContain(key);
             }
-            // The camera's own actions: Z / X, minus / equals, C by default.
-            for (const key of ['Z', 'X', '-', '=', 'C']) expect(keys).toContain(key);
-            // Q/E are the panes and R turns the piece: not the canvas's.
-            for (const key of ['Q', 'E', 'R']) expect(keys).not.toContain(key);
+            // The camera's own actions: minus / equals and C by default.
+            for (const key of ['-', '=', 'C']) expect(keys).toContain(key);
+            // Q/E are the panes and R turns the piece: not the canvas's. Z / X
+            // looked left and right before the camera stopped turning.
+            for (const key of ['Q', 'E', 'R', 'Z', 'X']) expect(keys).not.toContain(key);
         });
 
         it('a remap re-labels the shortcuts and the description', async () => {
             const { fixture, el, canvas } = await view();
             const bindings = TestBed.inject(InputBindingsService);
-            bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['k'] });
+            bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { keys: ['k'] });
             bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['p'] });
             fixture.detectChanges();
             const keys = canvas.getAttribute('aria-keyshortcuts')!.split(' ');
             expect(keys).toContain('K');
-            expect(keys).not.toContain('Z');
+            expect(keys).not.toContain('C');
             expect(el.querySelector('#home3d-controls')?.textContent).toContain('"place":"P"');
         });
 
@@ -305,7 +306,7 @@ describe('The home in 3D — accessibility', () => {
             expect(frame.leader.x * HOME_3D_WORLD_PER_PX).toBeGreaterThan(halfWidth);
         });
 
-        it('walk mode has no look: its camera buttons are zoom and recentre, and Z / X are not its shortcuts', async () => {
+        it('walk mode has the same camera: zoom and recentre buttons, and Z / X are not its shortcuts', async () => {
             const { fixture, el, canvas } = await view();
             fixture.componentRef.setInput('walk', true);
             fixture.detectChanges();
@@ -326,15 +327,12 @@ describe('The home in 3D — accessibility', () => {
             expect(group.getAttribute('role')).toBe('group');
             expect(group.getAttribute('aria-label')).toBe('story.home.view3d.camera.label');
             const buttons = Array.from(group.querySelectorAll('button'));
-            expect(buttons.length).toBe(7);
             const names = buttons.map(button => button.getAttribute('aria-label') ?? button.textContent!.trim());
-            // The look and view buttons keep their keys; only their words changed
-            // (Look left / right, Plan view, Stage view — the stage camera).
-            expect(names.slice(0, 4)).toEqual([
-                'story.home.view3d.camera.orbit-left',
-                'story.home.view3d.camera.orbit-right',
-                'story.home.view3d.camera.raise',
-                'story.home.view3d.camera.lower',
+            // Zoom and recentre only: no look, no Plan or Stage view (owner playtest 2026-10-27).
+            expect(names).toEqual([
+                'story.home.view3d.camera.zoom-in',
+                'story.home.view3d.camera.zoom-out',
+                'story.home.view3d.recentre',
             ]);
             for (const name of names) expect(name).toMatch(/^story\.home\.view3d\./);
             expect(new Set(names).size).toBe(names.length);

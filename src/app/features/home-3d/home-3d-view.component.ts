@@ -30,7 +30,7 @@ import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
-import { HOME_3D_STAGE, type Home3dStageStops } from '../../shared/config/home-3d-stage.config';
+import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
 import { HOME_3D_WALK } from '../../shared/config/home-3d-walk.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { HOME_3D_CAMERA_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
@@ -116,26 +116,13 @@ interface CameraButton {
 
 /**
  * Every gesture's button twin (WCAG 2.5.7), in reading order. Literal keys,
- * for `i18n-keys.spec.ts` — and the ORBIT / raise / lower keys are kept on
- * purpose: they name a look and the Plan and Stage views since the stage
- * camera (2026-10-12), and only their words changed.
+ * for `i18n-keys.spec.ts`. Zoom alone: nothing turns the camera (owner
+ * playtest 2026-10-27), so there is no look or Plan/Stage button.
  */
 const CAMERA_BUTTONS: readonly CameraButton[] = [
-    { command: 'turnLeft', glyph: '‹', key: 'story.home.view3d.camera.orbit-left' },
-    { command: 'turnRight', glyph: '›', key: 'story.home.view3d.camera.orbit-right' },
-    { command: 'plan', glyph: '⌃', key: 'story.home.view3d.camera.raise' },
-    { command: 'stage', glyph: '⌄', key: 'story.home.view3d.camera.lower' },
     { command: 'zoomIn', glyph: '+', key: 'story.home.view3d.camera.zoom-in' },
     { command: 'zoomOut', glyph: '−', key: 'story.home.view3d.camera.zoom-out' },
 ];
-
-/** Walk mode's yaw is fixed and its pitch is the stage: it keeps zoom alone (and the recentre). */
-const WALK_CAMERA_COMMANDS: ReadonlySet<Home3dCameraButton> = new Set(['zoomIn', 'zoomOut']);
-
-/** The camera actions walk mode answers to: zoom and recentre, never a look. */
-const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filter(
-    action => action !== INPUT_ACTIONS.HOME_CAMERA_LEFT && action !== INPUT_ACTIONS.HOME_CAMERA_RIGHT,
-);
 
 /**
  * The home's 3D view (ticket #1583): the room being decorated, drawn in
@@ -163,8 +150,8 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
  * (`Home3dControls`), on keys and buttons the editor does not use.
  *
  * The camera is Paper Mario's stage (`Home3dStageCamera`, doc 56 §4): a
- * fixed yaw and pitch that only ever step between stops, and a follow along
- * x — the leader in walk mode, the editor's cursor in the editor. The room is
+ * fixed yaw and pitch that nothing turns, a zoom, and a follow along x —
+ * the leader in walk mode, the editor's cursor in the editor. The room is
  * framed in the part of the canvas the docked palette leaves, which the
  * overlay publishes as `--home3d-dock-inset` (the `.frame-area` probe
  * measures it, so this view never reads the editor's layout).
@@ -193,7 +180,7 @@ const WALK_CAMERA_ACTIONS: readonly InputAction[] = HOME_3D_CAMERA_ACTIONS.filte
     host: { '[class.walk-view]': 'walk()' },
     template: `
         <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
-            @for (button of visibleCameraButtons(); track button.command) {
+            @for (button of cameraButtons; track button.command) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="camera-button"
@@ -351,7 +338,7 @@ export class Home3dViewComponent {
             ...CANVAS_EDITOR_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             'w', 'a', 's', 'd',
             ...(this.walk() ? [INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D] : [INPUT_ACTIONS.HOME_CONFIRM]).flatMap(action => this.bindings.keysFor(action)),
-            ...(this.walk() ? WALK_CAMERA_ACTIONS : HOME_3D_CAMERA_ACTIONS).flatMap(action => this.bindings.keysFor(action)),
+            ...HOME_3D_CAMERA_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
             ...this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS),
         ];
         return [...new Set(tokens.map(ariaKey))].join(' ');
@@ -376,9 +363,7 @@ export class Home3dViewComponent {
             view: first(INPUT_ACTIONS.HOME_VIEW_3D),
         };
     });
-    protected readonly visibleCameraButtons = computed(() => this.walk()
-        ? CAMERA_BUTTONS.filter(button => WALK_CAMERA_COMMANDS.has(button.command))
-        : CAMERA_BUTTONS);
+    protected readonly cameraButtons = CAMERA_BUTTONS;
     protected readonly interrupted = signal(false);
     private requiredArtPending = true;
 
@@ -412,8 +397,8 @@ export class Home3dViewComponent {
         return lot.holder ? this.t('story.home.plots.sign.owned', { team: lot.holder }) : this.t('story.home.view3d.lot-sold');
     });
 
-    /** The stage camera, on the editor's stops until `mount` knows the mode. */
-    camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion(), mode: 'editor' });
+    /** The stage camera; `mount` builds a fresh one. */
+    camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion() });
 
     /** Keys, buttons and gestures for the camera, and what a pointer means for the editor. */
     controls = this.buildControls(false);
@@ -621,7 +606,7 @@ export class Home3dViewComponent {
         }
         try {
             const walk = this.walk();
-            this.camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion(), mode: walk ? 'walk' : 'editor' });
+            this.camera = new Home3dStageCamera({ reducedMotion: this.ui.reduceMotion() });
             this.controls = this.buildControls(walk);
             // Step computes the follow before the scene reads its target.
             const camera = {
@@ -794,8 +779,7 @@ export class Home3dViewComponent {
 
     /**
      * One camera frame: the pad, when this surface is the one driving it —
-     * the right stick's flick (the camera's own step), the bound buttons,
-     * and the triggers while no list has focus and no list is the page
+     * the bound buttons, and the triggers while no list has focus and no list is the page
      * owner a pull goes to (`cameraPages`) — the held camera keys, and the
      * follow along x: the leader in walk mode, the cursor in the editor.
      */
@@ -806,7 +790,7 @@ export class Home3dViewComponent {
             home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement) &&
             (pages === null || pages === this.cameraPages);
         this.controls.step(dtSec, pad, triggersFree);
-        const pose = this.camera.step(dtSec, pad);
+        const pose = this.camera.step(dtSec);
         const room = this.room();
         if (!room) return pose;
         const halfWidth = room.w * HOME_3D.cellWorld / 2;
@@ -1024,9 +1008,8 @@ export class Home3dViewComponent {
             // the whole width (a portrait phone follows along x instead).
             const fitsYard = !!room && isOutdoorRoom(room) && (!walk || rect.width >= rect.height);
             const yard = fitsYard ? this.yardArt(room).shell : null;
-            const stops = HOME_3D_STAGE[walk ? 'walk' : 'editor'];
-            this.camera.fitTo(yard ? home3dEditorYardDistance(shell, yard, this.frameAspect, stops) : home3dFrameDistance(shell, {
-                pitches: HOME_3D_STAGE[walk ? 'walk' : 'editor'].pitchStops,
+            this.camera.fitTo(yard ? home3dEditorYardDistance(shell, yard, this.frameAspect) : home3dFrameDistance(shell, {
+                pitches: [HOME_3D_STAGE.pitch],
                 aspect: this.frameAspect,
                 fitWidth: !walk || rect.width >= rect.height,
             }));
@@ -1131,15 +1114,15 @@ export class Home3dViewComponent {
 
 /** Fit the editor's actual vertical facade as well as its placement ground.
  * The outdoor room shell has no back wall, so fitting it alone omits the
- * house roof. Use the renderer's native coordinates and the normal camera
- * stops, without changing the house size, pivot or materials. Walk mode
- * fits a friend-plot slot's view (its show home) by the same rule, on the
- * walk's own stops. */
+ * house roof. Use the renderer's native coordinates and the camera's one
+ * angle (yaw 0, `pitch`), without changing the house size, pivot or
+ * materials. Walk mode fits a friend-plot slot's view (its show home) by
+ * the same rule. */
 export function home3dEditorYardDistance(
     shell: Home3dShell,
     yard: Home3dYardShell,
     aspect: number,
-    stops: Pick<Home3dStageStops, 'pitchStops' | 'yawStops'> = HOME_3D_STAGE.editor,
+    pitch: number = HOME_3D_STAGE.pitch,
 ): number {
     const points: THREE.Vector3[] = [];
     const addGround = (rect: Home3dYardShell['pane']) => {
@@ -1154,14 +1137,13 @@ export function home3dEditorYardDistance(
     const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, Math.max(aspect, HOME_3D_WALK.minAspect), HOME_3D.cameraNear, HOME_3D.cameraFar);
     const pivot = new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z);
     const limit = 1 - HOME_3D.frameMargin;
-    const holds = (distance: number) => stops.pitchStops.every(polar =>
-        stops.yawStops.every(az => {
-            placeOrbitCamera(camera, pivot, { dist: distance, polar, az });
-            return points.every(point => {
-                const at = point.clone().project(camera);
-                return at.z > -1 && at.z < 1 && Math.abs(at.x) <= limit && Math.abs(at.y) <= limit;
-            });
-        }));
+    const holds = (distance: number) => {
+        placeOrbitCamera(camera, pivot, { dist: distance, polar: pitch, az: 0 });
+        return points.every(point => {
+            const at = point.clone().project(camera);
+            return at.z > -1 && at.z < 1 && Math.abs(at.x) <= limit && Math.abs(at.y) <= limit;
+        });
+    };
     let near = HOME_3D_STAGE.minDistance, far = HOME_3D_STAGE.maxDistance;
     for (let step = 0; step < 40; step++) {
         const mid = (near + far) / 2;

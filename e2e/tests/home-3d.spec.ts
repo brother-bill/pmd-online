@@ -383,9 +383,13 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
     const palette = dialog.locator('app-home-editor .palette-frame');
     await expect(canvas).toBeVisible(); await expect(palette).toBeVisible();
     const frame = () => page.evaluate(() => (window as any).__pmdTestApi.home3d.state().frames);
+    // The camera only zooms (owner playtest 2026-10-27): no look or Plan/Stage button is offered.
+    for (const gone of ['Look left', 'Look right', 'Plan view', 'Stage view']) {
+        await expect(dialog.getByRole('button', { name: gone, exact: true })).toHaveCount(0);
+    }
     for (const viewport of YARD_VIEWPORTS) {
         await page.setViewportSize(viewport);
-        for (const name of ['Stage view', 'Look left', 'Look right', 'Look right', 'Plan view']) {
+        for (const name of ['Zoom out', 'Zoom in']) {
             const last = await frame();
             await dialog.getByRole('button', { name, exact: true }).press('Enter');
             await page.waitForFunction(last => (window as any).__pmdTestApi.home3d.state().frames > last + 20, last);

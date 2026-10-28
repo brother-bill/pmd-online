@@ -472,19 +472,17 @@ describe('native yard editor framing', () => {
     const shell = home3dShell(room);
     const yard = home3dYardShell(room, null, { w: 112, h: 112, door: { x: 40, y: 40 } });
     for (const aspect of [390 / 310, 626 / 260, 1060 / 760]) {
-        it(`keeps native facade corners inside every Stage/Plan/peek at available aspect ${aspect}`, () => {
+        it(`keeps native facade corners inside the stage view at available aspect ${aspect}`, () => {
             const before = JSON.stringify({ shell, yard });
             const distance = home3dEditorYardDistance(shell, yard, aspect);
             const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
             const house = yard.house!;
-            for (const polar of HOME_3D_STAGE.editor.pitchStops) for (const az of HOME_3D_STAGE.editor.yawStops) {
-                placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az, polar, dist: distance });
-                for (const x of [house.x - house.w / 2, house.x + house.w / 2]) for (const y of [0, house.h]) {
-                    const point = new THREE.Vector3(x, y, house.z).project(camera);
-                    expect(Math.abs(point.x)).toBeLessThanOrEqual(1 - HOME_3D.frameMargin + 1e-8);
-                    expect(Math.abs(point.y)).toBeLessThanOrEqual(1 - HOME_3D.frameMargin + 1e-8);
-                    expect(point.z).toBeGreaterThan(-1); expect(point.z).toBeLessThan(1);
-                }
+            placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az: 0, polar: HOME_3D_STAGE.pitch, dist: distance });
+            for (const x of [house.x - house.w / 2, house.x + house.w / 2]) for (const y of [0, house.h]) {
+                const point = new THREE.Vector3(x, y, house.z).project(camera);
+                expect(Math.abs(point.x)).toBeLessThanOrEqual(1 - HOME_3D.frameMargin + 1e-8);
+                expect(Math.abs(point.y)).toBeLessThanOrEqual(1 - HOME_3D.frameMargin + 1e-8);
+                expect(point.z).toBeGreaterThan(-1); expect(point.z).toBeLessThan(1);
             }
             expect(JSON.stringify({ shell, yard })).toBe(before);
             expect(distance).toBeLessThan(HOME_3D_STAGE.maxDistance);
@@ -492,11 +490,11 @@ describe('native yard editor framing', () => {
     }
     it('includes the roof omitted by fitting the zero-height outdoor room alone', () => {
         const aspect = 1.2;
-        const old = home3dFrameDistance(shell, { aspect, pitches: HOME_3D_STAGE.editor.pitchStops, fitWidth: true });
+        const old = home3dFrameDistance(shell, { aspect, pitches: [HOME_3D_STAGE.pitch], fitWidth: true });
         const current = home3dEditorYardDistance(shell, yard, aspect);
         expect(current).toBeGreaterThan(old);
         const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
-        placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az: 0, polar: 1, dist: old });
+        placeOrbitCamera(camera, new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z), { az: 0, polar: HOME_3D_STAGE.pitch, dist: old });
         expect(new THREE.Vector3(yard.house!.x, yard.house!.h, yard.house!.z).project(camera).y).toBeGreaterThan(1);
     });
 });

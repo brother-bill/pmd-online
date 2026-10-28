@@ -1,6 +1,6 @@
 /**
- * Walk camera (doc 58 §1.4): the follow along x. Its yaw and pitch are the
- * stage camera's walk stops (`HOME_3D_STAGE.walk`).
+ * Walk camera (doc 58 §1.4): the follow along x. Its yaw is 0 and its pitch
+ * the stage camera's (`HOME_3D_STAGE.pitch`).
  */
 export const HOME_3D_WALK = {
     followDamping: 8,

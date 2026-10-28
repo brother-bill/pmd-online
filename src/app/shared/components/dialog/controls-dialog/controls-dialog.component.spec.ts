@@ -165,14 +165,14 @@ describe('ControlsDialogComponent', () => {
         expect(h.row('Done decorating').textContent).toContain('Keyboard: none');
         // Every control has a name that contains its visible text (2.5.3).
         expect(h.change('Rotate').getAttribute('aria-label')).toBe('Change Rotate');
-        // The 3D camera's rows (doc 56 §4): Z / X, a look one stop per
-        // press, with the right stick's FLICK named as its pad route, which
-        // is not a button.
-        const look = h.row('3D camera: look left').textContent ?? '';
-        expect(look).toContain('Keyboard: Z');
-        expect(look).toContain('Controller: Right stick flick left');
-        expect(h.row('3D camera: look right').textContent).toContain('Controller: Right stick flick right');
+        // The 3D camera's rows (doc 56 §4): zoom and recentre, and no look —
+        // nothing turns the camera (owner playtest 2026-10-27).
+        const zoomIn = h.row('3D camera: zoom in').textContent ?? '';
+        expect(zoomIn).toContain('Keyboard: =');
+        expect(zoomIn).toContain('Controller: Right trigger (RT)');
         expect(h.row('3D camera: recentre').textContent).toContain('Keyboard: C');
+        expect(names).not.toContain('3D camera: look left');
+        expect(names).not.toContain('3D camera: look right');
         expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
     });
 
@@ -629,9 +629,9 @@ describe('ControlsDialogComponent', () => {
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
             expect(h.notice()).toContain(enText('story.controls.action.homeRotate'));
             // … and so is the 3D camera's, which is live beside the docked editor …
-            h.press('z');
+            h.press('c');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual(['delete']);
-            expect(h.notice()).toContain(enText('story.controls.action.homeCameraLeft'));
+            expect(h.notice()).toContain(enText('story.controls.action.homeCameraRecentre'));
             // … as is a pad button the editor holds; a free key goes straight in.
             h.pad(LibGamepadButton.A);
             expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_PUT_AWAY)).toEqual([]);
