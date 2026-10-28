@@ -16,6 +16,7 @@ import { Component } from '@angular/core';
 import { BOOT_SPLASH_ID, OWNS_BOOT_SPLASH } from './core/boot/boot-splash';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from './core/services/asset.service';
+import { BOOT_WATCH_CLOCK, BootWatchService } from './core/services/boot-watch/boot-watch.service';
 
 describe('AppComponent', () => {
     const mockAssetService = {
@@ -34,6 +35,9 @@ describe('AppComponent', () => {
                     provide: AssetService,
                     useValue: mockAssetService,
                 },
+                // The boot watchdog reads the page's clock, which in a worker
+                // that has run for a while is long past the 8s slow line.
+                { provide: BOOT_WATCH_CLOCK, useValue: () => 0 },
             ],
         }).compileComponents();
     });
@@ -50,6 +54,21 @@ describe('AppComponent', () => {
         fixture.detectChanges();
         const app = fixture.componentInstance;
         expect(app).toBeTruthy();
+    });
+
+    it('mounts the connection banner, the boot notice and the update prompt, and starts the boot watch', () => {
+        const handOver = vi.fn();
+        (window as { __pmdBoot?: { handOver(): void } }).__pmdBoot = { handOver };
+        const fixture = TestBed.createComponent(AppComponent);
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        for (const tag of ['app-connection-banner', 'app-boot-notice', 'app-update-prompt']) {
+            expect(root.querySelector(tag), tag).not.toBeNull();
+        }
+        // index.html's inline notice steps down for the app's own.
+        expect(handOver).toHaveBeenCalledTimes(1);
+        expect(TestBed.inject(BootWatchService).phase()).toBe('quiet');
+        delete (window as { __pmdBoot?: unknown }).__pmdBoot;
     });
 
     it(`should have as title 'pmd-online'`, () => {

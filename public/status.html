@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Connection problems | PMD Online</title>
+        <!--
+            Where the connection banner and the boot notice send a player
+            (2026-10-28): what "slow" and "can't reach" mean, what still works,
+            and how to tell the network from the game. Static and self-contained
+            (no scripts, no fonts, no images), and precached by the service
+            worker, so it opens even while the link that raised the banner is
+            crawling. Keep it in step with the connection_health and boot_notice
+            rows of public/i18n/*.json.
+        -->
+        <style>
+            :root {
+                color-scheme: dark;
+            }
+            body {
+                margin: 0;
+                background: #0b0d1c;
+                color: #f2f2f6;
+                font: 16px/1.5 system-ui, sans-serif;
+            }
+            main {
+                max-width: 42rem;
+                margin: 0 auto;
+                padding: 1.5rem 1rem 3rem;
+            }
+            nav {
+                display: flex;
+                gap: 1rem;
+                margin-bottom: 1rem;
+            }
+            a {
+                color: #f8d030;
+            }
+            h1 {
+                font-size: 1.6rem;
+                line-height: 1.25;
+            }
+            h2 {
+                font-size: 1.15rem;
+                margin-top: 1.75rem;
+            }
+            section + section {
+                margin-top: 3rem;
+                border-top: 1px solid rgba(255, 255, 255, 0.3);
+            }
+            .amber {
+                color: #ffd27a;
+            }
+            .red {
+                color: #ff9a8a;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <nav aria-label="Language">
+                <a href="#en" hreflang="en">English</a>
+                <a href="#es" hreflang="es" lang="es">Español</a>
+                <a href="#ja" hreflang="ja" lang="ja">日本語</a>
+            </nav>
+
+            <section id="en" lang="en">
+                <h1>Connection problems</h1>
+                <p>
+                    PMD Online talks to its servers for your cloud save, the daily board, the Post, parties
+                    and the town. When those requests start taking much longer than they should, or stop
+                    being answered, the game says so at the top of the screen.
+                </p>
+                <h2 class="amber">"Connection to the game servers is slow — retrying"</h2>
+                <p>
+                    Requests are getting through, but slowly: most of them are taking more than a few
+                    seconds, or some are timing out. The game keeps going and keeps trying.
+                </p>
+                <h2 class="red">"Can't reach the game servers — retrying"</h2>
+                <p>
+                    Several requests in a row got no answer, or an error from the servers' network. The
+                    game keeps checking, every few seconds and then less often.
+                </p>
+                <h2>What still works</h2>
+                <ul>
+                    <li>Your progress is saved on this device. Nothing is lost while you wait.</li>
+                    <li>Anything that does not need the servers keeps working: exploring, dungeons you can already reach, your team.</li>
+                    <li>Online features (cloud save, the Post, parties, the town) come back on their own when the connection does.</li>
+                </ul>
+                <h2>The banner goes away by itself</h2>
+                <p>
+                    You do not need to do anything: once requests are quick again, the banner clears. If the
+                    game is stuck on its loading screen, it offers <strong>Try again</strong> and
+                    <strong>Reload</strong> after about thirty seconds.
+                </p>
+                <h2>Is it the game, or the network?</h2>
+                <p>
+                    Usually the network. The game's files and servers sit behind Cloudflare, and when one of
+                    its data centres has trouble, players near it see this while everyone else plays
+                    normally. On 27–28 October 2026 that happened to players in Maryland, Virginia and
+                    Washington DC for most of a day. You can check Cloudflare's own status page:
+                    <a href="https://www.cloudflarestatus.com/">cloudflarestatus.com</a>.
+                </p>
+                <p>
+                    Things worth trying: another network (mobile data instead of Wi-Fi, or the other way
+                    round), turning a VPN off or on, or simply waiting a few minutes and reloading.
+                </p>
+                <p><a href="/">Back to the game</a></p>
+            </section>
+
+            <section id="es" lang="es">
+                <h1>Problemas de conexión</h1>
+                <p>
+                    PMD Online se comunica con sus servidores para tu guardado en la nube, el tablón diario,
+                    la Oficina de Correos, los grupos y el pueblo. Cuando esas peticiones empiezan a tardar
+                    mucho más de lo normal, o dejan de tener respuesta, el juego lo avisa en la parte
+                    superior de la pantalla.
+                </p>
+                <h2 class="amber">«La conexión con los servidores del juego va lenta — reintentando»</h2>
+                <p>
+                    Las peticiones llegan, pero despacio: la mayoría tarda más de unos segundos, o alguna
+                    agota el tiempo de espera. El juego sigue funcionando y sigue intentándolo.
+                </p>
+                <h2 class="red">«No se puede conectar con los servidores del juego — reintentando»</h2>
+                <p>
+                    Varias peticiones seguidas no han tenido respuesta, o la red de los servidores ha
+                    devuelto un error. El juego sigue comprobándolo, cada pocos segundos y luego con menos
+                    frecuencia.
+                </p>
+                <h2>Lo que sigue funcionando</h2>
+                <ul>
+                    <li>Tu progreso está guardado en este dispositivo. No se pierde nada mientras esperas.</li>
+                    <li>Todo lo que no necesita los servidores sigue funcionando: explorar, las mazmorras a las que ya puedes ir, tu equipo.</li>
+                    <li>Las funciones en línea (guardado en la nube, Correos, grupos, el pueblo) vuelven solas cuando vuelve la conexión.</li>
+                </ul>
+                <h2>El aviso desaparece solo</h2>
+                <p>
+                    No tienes que hacer nada: cuando las peticiones vuelven a ser rápidas, el aviso se
+                    quita. Si el juego se queda en la pantalla de carga, ofrece <strong>Reintentar</strong>
+                    y <strong>Recargar</strong> pasados unos treinta segundos.
+                </p>
+                <h2>¿Es el juego o la red?</h2>
+                <p>
+                    Normalmente, la red. Los archivos y servidores del juego están detrás de Cloudflare, y
+                    cuando uno de sus centros de datos tiene problemas, los jugadores cercanos ven esto
+                    mientras los demás juegan con normalidad. El 27 y 28 de octubre de 2026 les pasó a los
+                    jugadores de Maryland, Virginia y Washington D. C. durante casi un día. Puedes consultar
+                    la página de estado de Cloudflare:
+                    <a href="https://www.cloudflarestatus.com/">cloudflarestatus.com</a>.
+                </p>
+                <p>
+                    Cosas que vale la pena probar: otra red (datos móviles en lugar de wifi, o al revés),
+                    activar o desactivar una VPN, o simplemente esperar unos minutos y recargar.
+                </p>
+                <p><a href="/">Volver al juego</a></p>
+            </section>
+
+            <section id="ja" lang="ja">
+                <h1>接続の問題について</h1>
+                <p>
+                    PMD Online は、クラウドセーブ、デイリーボード、ポスト、パーティー、町のためにサーバーと通信しています。
+                    その通信にいつもよりずっと時間がかかるようになったり、応答がなくなったりすると、画面上部でお知らせします。
+                </p>
+                <h2 class="amber">「ゲームサーバーへの接続が遅くなっています — 再試行中」</h2>
+                <p>
+                    通信は届いていますが、遅くなっています。ほとんどの通信に数秒以上かかっているか、一部がタイムアウトしています。
+                    ゲームはそのまま動き続け、再試行を続けます。
+                </p>
+                <h2 class="red">「ゲームサーバーに接続できません — 再試行中」</h2>
+                <p>
+                    いくつかの通信が続けて応答を得られなかったか、サーバー側のネットワークからエラーが返りました。
+                    ゲームは数秒ごとに、その後は間隔を空けて確認を続けます。
+                </p>
+                <h2>そのまま使えるもの</h2>
+                <ul>
+                    <li>進行状況はこの端末に保存されています。待っている間に失われることはありません。</li>
+                    <li>サーバーを必要としないものはそのまま遊べます。探索、すでに行けるダンジョン、チームなど。</li>
+                    <li>オンライン機能（クラウドセーブ、ポスト、パーティー、町）は、接続が戻ると自動的に戻ります。</li>
+                </ul>
+                <h2>お知らせは自動的に消えます</h2>
+                <p>
+                    何もする必要はありません。通信が速くなれば、お知らせは消えます。ゲームが読み込み画面のまま止まっている場合は、
+                    約30秒後に<strong>再試行</strong>と<strong>再読み込み</strong>が表示されます。
+                </p>
+                <h2>原因はゲーム？それともネットワーク？</h2>
+                <p>
+                    多くの場合はネットワークです。ゲームのファイルとサーバーは Cloudflare を経由しており、
+                    そのデータセンターの一つに問題が起きると、近くのプレイヤーにだけこの表示が出て、他の人は普段どおり遊べます。
+                    2026年10月27日から28日にかけて、メリーランド州・バージニア州・ワシントンD.C.のプレイヤーにほぼ一日この状態が起きました。
+                    Cloudflare の状況ページで確認できます：
+                    <a href="https://www.cloudflarestatus.com/">cloudflarestatus.com</a>。
+                </p>
+                <p>
+                    試してみる価値があること：別のネットワーク（Wi-Fi の代わりにモバイルデータ、またはその逆）、
+                    VPN のオン・オフ、または数分待ってから再読み込み。
+                </p>
+                <p><a href="/">ゲームに戻る</a></p>
+            </section>
+        </main>
+    </body>
+</html>

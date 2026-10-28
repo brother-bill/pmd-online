@@ -1,0 +1,208 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+    LibGameButtonDirective,
+    LibGamepadButton,
+    LibGamepadInputDevice,
+    LibGamepadService,
+    LibProgressBarComponent,
+} from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { BootWatchService } from '../../../../core/services/boot-watch/boot-watch.service';
+import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
+import { bootPercent } from '../../../../core/boot/boot-watch';
+import { CONNECTION_STATUS_URL } from '../../../config/connection.config';
+
+/** The notice's pad actions, namespaced. */
+const PAD = { RETRY: 'pmdBootRetry', RELOAD: 'pmdBootReload' } as const;
+
+/**
+ * A for Try again (Reload when there is nothing to retry), X for Reload. The
+ * loading screen has no other use for either: its "press anything" gate only
+ * appears once loading is over, and this notice is gone by then.
+ */
+export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibGamepadButton.X } as const;
+
+/**
+ * "Still loading — your connection to our servers is slow" (2026-10-28):
+ * the boot watchdog's notice, from `BootWatchService.phase()`. Eight
+ * seconds in it names the step and its progress; thirty seconds in it adds
+ * Try again (only when something is waiting to be retried), Reload and the
+ * status page. It replaces `index.html`'s inline copy once Angular is up.
+ *
+ * It never takes focus and never blocks the boot underneath: `role="status"`,
+ * so a screen reader hears it without losing its place, and the buttons are
+ * real buttons for Tab and touch. A pad reaches them through A and X.
+ *
+ * Screen space, outside every canvas box: real px, `--ui-font-scale` 1, an
+ * explicit unitless line-height. z-index 1000 puts it over the pre-boot
+ * splash (999) and under a CDK dialog raised during boot (the overlay
+ * container, also 1000, comes later in the document).
+ */
+@Component({
+    selector: 'app-boot-notice',
+    standalone: true,
+    imports: [LibGameButtonDirective, LibProgressBarComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (visible()) {
+        <div class="notice" role="status" [attr.data-phase]="watch.phase()">
+            <p class="message">{{ t('boot_notice.slow') }}</p>
+            <p class="step">{{ stepLine() }}</p>
+            <lib-progress-bar
+                class="bar"
+                [mode]="watch.progress() === null ? 'indeterminate' : 'determinate'"
+                [value]="percent()"
+                [ariaLabel]="t('boot_notice.slow')" />
+            @if (stuck()) {
+            <p class="stuck">{{ t('boot_notice.stuck') }}</p>
+            <div class="actions">
+                @if (watch.canRetry()) {
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="watch.retry()">
+                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ retryGlyph }}</span>}
+                    {{ t('boot_notice.retry') }}
+                </button>
+                }
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="watch.reload()">
+                    @if (padHints()) {<span class="glyph" aria-hidden="true">{{ reloadGlyph }}</span>}
+                    {{ t('boot_notice.reload') }}
+                </button>
+                <a class="status" [href]="statusUrl" target="_blank" rel="noopener">{{ t('boot_notice.status_link') }}</a>
+            </div>
+            }
+        </div>
+        }
+    `,
+    styles: [
+        `
+            .notice {
+                position: fixed;
+                left: 50%;
+                bottom: max(16px, env(safe-area-inset-bottom));
+                transform: translateX(-50%);
+                z-index: 1000;
+                box-sizing: border-box;
+                width: min(520px, 92vw);
+                padding: 10px 14px;
+                /* The rejoin banner's panel: white at 0.5 over --hud-panel-bg
+                   is >= 4.4:1 for the edge (WCAG 1.4.11). */
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                border-radius: 6px;
+                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                color: #fff;
+                /* UI_FALLBACK_LINE_HEIGHT: the dash and the Japanese lines
+                   come from the fallback face. */
+                line-height: 1.2;
+                text-align: center;
+                /* Clicks go through to the loading screen under it (its
+                   tap-to-start gate is the whole canvas); only the buttons
+                   and the link take them. A loading curtain that swallowed
+                   pointer events was reverted on 2026-10-28 (#1174). */
+                pointer-events: none;
+            }
+
+            .message {
+                margin: 0 0 4px;
+                font-size: 15px;
+                color: var(--pmd-warn);
+            }
+
+            .step,
+            .stuck {
+                margin: 0 0 6px;
+                font-size: 13px;
+            }
+
+            .bar {
+                display: block;
+                margin: 4px 0 8px;
+            }
+
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: center;
+                gap: 10px;
+            }
+
+            .action,
+            .status {
+                pointer-events: auto;
+            }
+
+            .action {
+                flex: 0 0 auto;
+                font-size: 13px;
+                /* A tap target, not only a click one (WCAG 2.5.8). */
+                min-height: 24px;
+            }
+
+            .status {
+                font-size: 13px;
+                color: var(--pmd-gold);
+            }
+
+            .glyph {
+                margin-right: 4px;
+                color: var(--pmd-gold);
+            }
+        `,
+    ],
+})
+export class BootNoticeComponent {
+    protected readonly watch = inject(BootWatchService);
+    private readonly trans = inject(TranslationService);
+    private readonly inputDevice = inject(InputDeviceService);
+    private readonly gamepad = inject(LibGamepadService);
+
+    protected readonly statusUrl = CONNECTION_STATUS_URL;
+    protected readonly retryGlyph = padGlyph(BOOT_NOTICE_PAD_BUTTONS.retry);
+    protected readonly reloadGlyph = padGlyph(BOOT_NOTICE_PAD_BUTTONS.reload);
+
+    protected readonly visible = computed(() => {
+        const phase = this.watch.phase();
+        return phase === 'slow' || phase === 'stuck';
+    });
+    protected readonly stuck = computed(() => this.watch.phase() === 'stuck');
+    protected readonly percent = computed(() => bootPercent(this.watch.progress() ?? 0));
+    protected readonly stepLine = computed(() => {
+        const step = this.t(this.watch.step());
+        if (this.watch.progress() === null) return step;
+        return String(this.trans.instant('boot_notice.progress', { step, percent: this.percent() }));
+    });
+
+    constructor() {
+        this.gamepad.registerAction(PAD.RETRY, { gamepad: { buttons: [BOOT_NOTICE_PAD_BUTTONS.retry] } });
+        this.gamepad.registerAction(PAD.RELOAD, { gamepad: { buttons: [BOOT_NOTICE_PAD_BUTTONS.reload] } });
+        const destroyRef = inject(DestroyRef);
+        this.gamepad
+            .buttonEvents()
+            .pipe(takeUntilDestroyed(destroyRef))
+            .subscribe(event => {
+                // On release, once per press: a held button repeats `down`.
+                if (event.type !== 'up' || event.device === LibGamepadInputDevice.KEYBOARD) return;
+                if (!this.stuck()) return;
+                if (event.action === PAD.RETRY) this.watch.retry();
+                else if (event.action === PAD.RELOAD) this.watch.reload();
+            });
+        const release = () => {
+            this.gamepad.unregisterAction(PAD.RETRY);
+            this.gamepad.unregisterAction(PAD.RELOAD);
+        };
+        destroyRef.onDestroy(release);
+        // The boot is over for good: A and X go back to the game.
+        effect(() => {
+            if (this.watch.phase() === 'done') release();
+        });
+    }
+
+    /** Pad glyphs on the buttons, while a pad is what the player is holding. */
+    protected padHints(): boolean {
+        return this.inputDevice.device() === 'gamepad';
+    }
+
+    protected t(key: string): string {
+        return String(this.trans.instant(key));
+    }
+}

@@ -1,7 +1,18 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType, type HttpResponse } from '@angular/common/http';
 import { inject, type Provider } from '@angular/core';
 import { TranslateLoader, type TranslationObject } from '@ngx-translate/core';
-import { defer, switchMap, type Observable } from 'rxjs';
+import {
+    TimeoutError,
+    defer,
+    filter,
+    map,
+    retry,
+    switchMap,
+    throwError,
+    timeout,
+    timer,
+    type Observable,
+} from 'rxjs';
 import { settleWithin } from '../../core/boot/boot-sequence';
 import {
     BuildVersionService,
@@ -49,15 +60,49 @@ export class BuildStampedTranslateLoader implements TranslateLoader {
         private readonly http: HttpClient,
         private readonly build: BuildVersionService,
         private readonly stampCapMs: number,
+        /**
+         * How long the pack's request may go SILENT (`BALANCE.bootWatch.packTimeoutMs`)
+         * before it is given up and asked again after `retryDelaysMs`. Bootstrap
+         * waits for this pack, so a request that hangs on a degraded edge must
+         * not be waited on for good (2026-10-28). Silence, not total time: the
+         * clock restarts with every chunk of download progress, so a big pack
+         * on a slow link that is still delivering is never cut off.
+         */
+        private readonly packTimeoutMs = Number.POSITIVE_INFINITY,
+        private readonly retryDelaysMs: readonly number[] = [],
     ) {}
 
     getTranslation(lang: string): Observable<TranslationObject> {
         return defer(() => settleWithin(this.build.load(), this.stampCapMs, undefined)).pipe(
-            switchMap(() =>
-                this.http.get<TranslationObject>(translationUrl(lang, this.build.version())),
-            ),
+            switchMap(() => {
+                const events = this.http.get<TranslationObject>(translationUrl(lang, this.build.version()), {
+                    observe: 'events',
+                    reportProgress: true,
+                });
+                const watched = Number.isFinite(this.packTimeoutMs)
+                    ? events.pipe(timeout({ each: this.packTimeoutMs }))
+                    : events;
+                return watched.pipe(
+                    filter((event): event is HttpResponse<TranslationObject> => event.type === HttpEventType.Response),
+                    map(response => response.body ?? {}),
+                );
+            }),
+            retry({
+                count: this.retryDelaysMs.length,
+                delay: (error: unknown, attempt: number) =>
+                    isTransientFailure(error) ? timer(this.retryDelaysMs[attempt - 1]) : throwError(() => error),
+            }),
         );
     }
+}
+
+/**
+ * Worth asking again: no answer in time, a network error, or the server's
+ * (or its edge's) 5xx. A 404 is not: the pack is not there to retry for.
+ */
+export function isTransientFailure(error: unknown): boolean {
+    if (error instanceof TimeoutError) return true;
+    return error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
 }
 
 /**
@@ -73,6 +118,8 @@ export function provideBuildStampedTranslations(): Provider {
                 inject(HttpClient),
                 inject(BuildVersionService),
                 BALANCE.titleSequence.buildStampCapMs,
+                BALANCE.bootWatch.packTimeoutMs,
+                BALANCE.bootWatch.retryDelaysMs,
             ),
     };
 }

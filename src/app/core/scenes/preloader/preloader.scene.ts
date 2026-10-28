@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGamepadButton } from '@singularity/ngx-ui';
+import { ConnectionHealthService, LibGamepadButton } from '@singularity/ngx-ui';
 import { Scenes } from '../../../shared/enums/scenes';
 import { queueUiSfx } from '../../../shared/config/ui-sfx.config';
 import type { IntroScene, MainMenuScene, TitleScene } from '../index';
@@ -46,6 +46,9 @@ import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-tex
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
+import { BootWatchService } from '../../services/boot-watch/boot-watch.service';
+import { capQueuedFileTimeouts, retryBootFiles } from '../../boot/boot-file-retry';
+import type { BootFileLoader } from '../../boot/boot-file-retry';
 
 /**
  * Design-space layout — the game renders 1920×1080 and FITs it to the page.
@@ -112,6 +115,8 @@ export class PreloaderScene extends Scene {
     private readonly overlayAssets = inject(UiOverlayAssetLoaderService);
     private readonly video = inject(TitleVideoService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly bootWatch = inject(BootWatchService);
+    private readonly connectionHealth = inject(ConnectionHealthService);
 
     private bar?: Phaser.GameObjects.Rectangle;
     private barLight?: Phaser.GameObjects.Rectangle;
@@ -145,8 +150,19 @@ export class PreloaderScene extends Scene {
         // Started HERE, not in create(): the first step is the Phaser loader
         // itself, and its listeners have to be attached before `preload()`
         // queues anything or the bar misses the whole download.
-        const sequence = new BootSequence(this.steps(), state => this.render(state));
+        // Every step is bounded twice: by its own cap, and by the watchdog's
+        // backstop (`stepLimitMs`) for one that has none. The watchdog hears
+        // each state, so a slow boot says so with its step and progress.
+        const sequence = new BootSequence(
+            this.steps(),
+            state => {
+                this.render(state);
+                this.bootWatch.report(state);
+            },
+            BALANCE.bootWatch.stepLimitMs,
+        );
         void sequence.run().then(() => {
+            this.bootWatch.finish();
             if (sequence.failed.length) {
                 console.info(`[Boot] continued without: ${sequence.failed.join(', ')}`);
             }
@@ -157,6 +173,11 @@ export class PreloaderScene extends Scene {
     preload() {
         // Everything queued here, and the boot steps' songs and films, is on
         // scripts/validate-boot-assets.ts's list: a new load goes there too.
+        //
+        // A boot file that hangs is abandoned at `fileTimeoutMs` and retried
+        // with backoff (`awaitPhaserLoader`), never retried at once by
+        // Phaser: an edge that is failing needs the pause.
+        this.load.maxRetries = 0;
         // Every UI blip, once, into the game-global audio cache — a key
         // loaded per-scene is only audible in that scene (see queueUiSfx).
         queueUiSfx(this.load, path => this.assetService.getAssetUrl(path));
@@ -168,6 +189,7 @@ export class PreloaderScene extends Scene {
         // The title screen's poster: the first frame of its looping video,
         // drawn at once while the video streams in over it (TitleScene).
         this.load.image(TITLE_SCREEN_POSTER_KEY, this.assetService.getAssetUrl(titleScreenPosterPath()));
+        capQueuedFileTimeouts(this.load.list, BALANCE.bootWatch.fileTimeoutMs);
     }
 
     create() {
@@ -376,16 +398,51 @@ export class PreloaderScene extends Scene {
         return steps;
     }
 
-    /** The scene's own `preload()` queue — the bar's first slice. */
-    private awaitPhaserLoader(report: (fraction: number) => void): Promise<void> {
-        return new Promise<void>(resolve => {
+    /**
+     * The scene's own `preload()` queue — the bar's first slice — and then
+     * whatever of it failed, again, after `retryDelaysMs` (a Try again skips
+     * the wait). What still fails after the last retry is left out, as it
+     * always was: each of these files has a fallback.
+     */
+    private async awaitPhaserLoader(report: (fraction: number) => void): Promise<void> {
+        const loader = this.load;
+        const failed: { type: string; key: string; url: string }[] = [];
+        let roundStartedAt = Date.now();
+        const onError = (file: Phaser.Loader.File) => {
+            failed.push({ type: file.type, key: file.key, url: String(file.url) });
+            // Only a timeout says anything certain about the link: a quick
+            // failure may be a 404, and a missing file is not a slow network.
+            const waited = Date.now() - roundStartedAt;
+            if (waited >= BALANCE.bootWatch.fileTimeoutMs * 0.9) this.connectionHealth.record('timeout', waited);
+        };
+        loader.on(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+        loader.on(Phaser.Loader.Events.PROGRESS, report);
+        await new Promise<void>(resolve => {
             this.loaderDone = resolve;
-            this.load.on(Phaser.Loader.Events.PROGRESS, report);
-            this.load.once(Phaser.Loader.Events.COMPLETE, () => {
+            loader.once(Phaser.Loader.Events.COMPLETE, () => {
                 this.loaderDone = null;
                 resolve();
             });
         });
+        const files: BootFileLoader = {
+            requeue: file => {
+                if (file.type === 'audio') loader.audio(file.key, file.url);
+                else if (file.type === 'image') loader.image(file.key, file.url);
+            },
+            run: () =>
+                new Promise<void>(resolve => {
+                    roundStartedAt = Date.now();
+                    loader.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+                    capQueuedFileTimeouts(loader.list, BALANCE.bootWatch.fileTimeoutMs);
+                    loader.start();
+                }),
+        };
+        const missing = await retryBootFiles(failed, files, BALANCE.bootWatch.retryDelaysMs, retry =>
+            this.bootWatch.setRetry(retry),
+        );
+        loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, onError);
+        loader.off(Phaser.Loader.Events.PROGRESS, report);
+        if (missing.length) console.info(`[Boot] gave up on ${missing.map(file => file.key).join(', ')}`);
     }
 
     /**

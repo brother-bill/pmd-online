@@ -34,4 +34,5 @@ export const environment = {
     worldUrl: '',
     /** No source link until the public repository exists; see `environment.ts`. */
     repositoryUrl: '',
+    serviceWorker: false,
 };

@@ -802,6 +802,51 @@ export const BALANCE = {
         skipHintDelayMs: 1000,
     },
 
+    /**
+     * The boot's watchdog (2026-10-28). An edge that took 5-20s per file left
+     * players on the loading screen for good, told nothing, and the owner
+     * thought the server was down. Times are from navigation start, or from
+     * the last Try again. `index.html`'s inline fallback and `main.ts` carry
+     * their own copies (neither can afford this file); `boot-watch.spec.ts`
+     * holds them equal.
+     */
+    bootWatch: {
+        /** "Still loading — your connection to our servers is slow", with progress. */
+        slowAfterMs: 8_000,
+        /** …and Try again / Reload beside it. */
+        stuckAfterMs: 30_000,
+        /** How often the notice re-reads the clock. */
+        tickMs: 500,
+        /**
+         * Per-file bound on the loading screen's own downloads (the UI blips,
+         * the menu painting, the title poster): a request that hangs past it
+         * is abandoned and retried, instead of holding the bar for good. It is
+         * the XHR's TOTAL time, so it is sized for the biggest of them (the
+         * painting, a few hundred KB) on a slow link that is still delivering.
+         */
+        fileTimeoutMs: 30_000,
+        /** Gaps before each retry of a boot file, a language pack or an app chunk. */
+        retryDelaysMs: [1_000, 3_000, 9_000],
+        /**
+         * How long a language pack's request (bootstrap waits for it) may go
+         * silent, no headers and no bytes, before it is retried. Silence, not
+         * total time: a slow pack that is still arriving is never cut off.
+         */
+        packTimeoutMs: 15_000,
+        /**
+         * The backstop on any one loading-screen step: past it the boot goes
+         * on without whatever that step was waiting for. Above every step's
+         * own bound, so it only ever catches a step that has none.
+         */
+        stepLimitMs: 180_000,
+    },
+
+    /** The service worker's update checks (doc: CLAUDE.md "Offline app shell"). */
+    appUpdate: {
+        /** A long session asks for a new deploy this often, and on every return to the tab. */
+        checkIntervalMs: 15 * 60_000,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
