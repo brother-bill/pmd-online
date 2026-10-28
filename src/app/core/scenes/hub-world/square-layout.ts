@@ -25,7 +25,7 @@ import {
     v4Stations,
 } from './square-v4-layout';
 import type { SquareV4Contract } from './square-v4-contract';
-import { contractTownsfolk, v5Descriptor } from './square-v5-layout';
+import { contractTownsfolk, v5Colliders, v5Descriptor } from './square-v5-layout';
 import type { SquareV5Contract } from './square-v5-contract';
 import type { SquareV5Atlas } from './square-v5-atlas';
 import type { DistrictDescriptor } from '../district/district-descriptor';
@@ -193,14 +193,17 @@ export function squareV5Layout(
     url: (path: string) => string,
     atlas: SquareV5Atlas | null = null,
 ): SquareLayout {
-    const v4 = squareV4Layout(contract, url);
-    const descriptor = v5Descriptor(contract, v4.roads, url);
+    // The counter fronts the contract's colliders miss (`v5Colliders`), on
+    // every reader of the layout's contract: the physics' map, the cast's ground.
+    const ground: SquareV5Contract = { ...contract, colliders: v5Colliders(contract) };
+    const v4 = squareV4Layout(ground, url);
+    const descriptor = v5Descriptor(ground, v4.roads, url);
     return {
         ...v4,
         id: 'v5',
         descriptor,
-        hillPoint: contract.stations['hill'] ?? descriptor.spawnDefault,
-        v5: { contract, url, atlas },
+        hillPoint: ground.stations['hill'] ?? descriptor.spawnDefault,
+        v5: { contract: ground, url, atlas },
     };
 }
 

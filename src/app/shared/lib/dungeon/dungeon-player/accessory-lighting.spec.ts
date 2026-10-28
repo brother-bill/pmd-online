@@ -91,14 +91,14 @@ describe('wardrobe accessories under town lighting', () => {
             .toEqual(['halo']);
     });
 
-    it('lets go of a piece when it is taken off, a scene sleeps, or a room remounts the rig', () => {
+    it('lets go of a piece when it is taken off, a scene sleeps, or the wardrobe remounts the rig', () => {
         const t = town(NIGHT);
         t.driver.setAccessories(['top-hat']);
         t.frame();
         const [first] = t.wearing();
         expect(tints(first)).not.toEqual(WHITE);
-        // Remounting (a room's depth bracket) builds fresh images: they are lit too.
-        t.driver.setAccessoryDepthOffset(0.0005);
+        // Remounting (a wardrobe change) builds fresh images: they are lit too.
+        t.driver.setAccessories(['top-hat', 'gold-pendant']);
         t.frame();
         const [second] = t.wearing();
         expect(second).not.toBe(first);

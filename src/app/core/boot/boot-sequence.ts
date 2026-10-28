@@ -25,6 +25,13 @@ export interface BootStep {
     /** i18n key for the status line under the bar (`title.boot.*`). */
     readonly key: string;
     run(report: BootStepReport): Promise<void>;
+    /**
+     * The most this step may hold the boot, in ms; past it the sequence goes
+     * on without it, as it does for a step that rejects. Defaults to the
+     * sequence's `stepLimitMs`. Every step should have a bound of its own
+     * well inside this: the limit is the backstop for one that does not.
+     */
+    readonly limitMs?: number;
 }
 
 export interface BootProgress {
@@ -40,9 +47,9 @@ export interface BootProgress {
 /**
  * Run boot steps in order, reporting one monotonic 0..1 for the bar.
  *
- * A step that REJECTS is recorded and skipped, never rethrown: every step
- * here is "the next screen would be nicer with this", and none of them is
- * worth a player staring at a stalled bar. A step that must tell the caller
+ * A step that REJECTS, or outlasts its limit, is recorded and skipped, never
+ * rethrown: every step here is "the next screen would be nicer with this",
+ * and none of them is worth a player staring at a stalled bar. A step that must tell the caller
  * what happened (the video: ready or not) does it through its own closure,
  * not through the rejection.
  */
@@ -51,9 +58,14 @@ export class BootSequence {
     /** Keys of steps that rejected — the scene logs them, nothing more. */
     readonly failed: string[] = [];
 
+    /** The step being awaited; a report from any other is too late to show. */
+    private active = -1;
+
     constructor(
         private readonly steps: readonly BootStep[],
         private readonly onProgress: (state: BootProgress) => void,
+        /** The default per-step limit (`BALANCE.bootWatch.stepLimitMs`); none when omitted. */
+        private readonly stepLimitMs = Number.POSITIVE_INFINITY,
     ) {
         this.current = {
             progress: 0,
@@ -76,6 +88,7 @@ export class BootSequence {
         }
         for (let index = 0; index < total; index++) {
             const step = this.steps[index];
+            this.active = index;
             this.publish({
                 progress: index / total,
                 key: step.key,
@@ -84,6 +97,9 @@ export class BootSequence {
                 done: false,
             });
             const report: BootStepReport = fraction => {
+                // A step the limit left behind may still be running; its
+                // reports must not walk the label back to it.
+                if (this.active !== index) return;
                 const clamped = Math.min(1, Math.max(0, fraction));
                 this.publish({
                     progress: (index + clamped) / total,
@@ -93,12 +109,22 @@ export class BootSequence {
                     done: false,
                 });
             };
+            const limit = step.limitMs ?? this.stepLimitMs;
+            let work: Promise<'done' | 'failed'>;
             try {
-                await step.run(report);
+                work = step.run(report).then(
+                    () => 'done' as const,
+                    () => 'failed' as const,
+                );
             } catch {
-                this.failed.push(step.key);
+                work = Promise.resolve('failed' as const);
             }
+            const outcome = Number.isFinite(limit)
+                ? await settleWithin(work, limit, 'timed-out' as const)
+                : await work;
+            if (outcome !== 'done') this.failed.push(step.key);
         }
+        this.active = -1;
         this.publish({
             progress: 1,
             key: this.steps[total - 1].key,

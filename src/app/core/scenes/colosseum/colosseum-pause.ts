@@ -14,8 +14,10 @@
  * - `freezeSceneClock`: what is already in flight. The scene's timers (the
  *   attack timeline's hit frames, the hit flash, the crowd's emotes), its
  *   tweens (walks, HP-carrying floats, the faint's fade, the flags and the
- *   hosts' bounce) and every playing sprite animation (fighters, move
- *   particles and beams) stop on the frame they show, and pick up from it.
+ *   hosts' bounce), every playing sprite animation (fighters, move
+ *   particles and beams) and every object's own elapse timer (the crowd's
+ *   `SpriteGPULayer` stands, whose shader animates off it) stop on the
+ *   frame they show, and pick up from it.
  *   Phaser's clock advances timers by each frame's delta, never by the wall
  *   clock, so a timer half-way through its delay has the other half left
  *   after a resume, however long the pause was.
@@ -58,9 +60,11 @@ interface FreezableAnims {
     resume(): unknown;
 }
 
-/** The slice of a game object: a sprite's anims, or a container's children. */
+/** The slice of a game object: a sprite's anims, an elapse timer, or a container's children. */
 interface FreezableObject {
     anims?: FreezableAnims;
+    /** Phaser's `ElapseTimer` component (a `SpriteGPULayer`, a shader). */
+    timePaused?: boolean;
     list?: readonly unknown[];
 }
 
@@ -72,15 +76,17 @@ export interface FreezableScene {
 }
 
 /**
- * Stop the scene's clock, its tweens and every animation playing on its
- * display list (inside containers too). Returns the thaw, which resumes
- * exactly what this paused: an animation something else had paused stays
- * paused, and one destroyed meanwhile is skipped.
+ * Stop the scene's clock, its tweens, every animation playing on its
+ * display list and every elapse timer running there (inside containers
+ * too). Returns the thaw, which resumes exactly what this paused: an
+ * animation or timer something else had paused stays paused, and one
+ * destroyed meanwhile is skipped.
  */
 export function freezeSceneClock(scene: FreezableScene): () => void {
     scene.time.paused = true;
     scene.tweens.pauseAll();
     const frozen: FreezableAnims[] = [];
+    const timers: FreezableObject[] = [];
     const walk = (objects: readonly unknown[]) => {
         for (const o of objects) {
             const obj = o as FreezableObject | null;
@@ -89,6 +95,10 @@ export function freezeSceneClock(scene: FreezableScene): () => void {
             if (anims && anims.isPlaying && !anims.isPaused) {
                 anims.pause();
                 frozen.push(anims);
+            }
+            if (obj.timePaused === false) {
+                obj.timePaused = true;
+                timers.push(obj);
             }
             if (Array.isArray(obj.list)) walk(obj.list);
         }
@@ -100,6 +110,7 @@ export function freezeSceneClock(scene: FreezableScene): () => void {
         thawed = true;
         scene.time.paused = false;
         scene.tweens.resumeAll();
+        for (const timer of timers) timer.timePaused = false;
         for (const anims of frozen) {
             // A sprite destroyed while paused has no AnimationState left to
             // resume (`Sprite.preDestroy` drops it); one replayed since is

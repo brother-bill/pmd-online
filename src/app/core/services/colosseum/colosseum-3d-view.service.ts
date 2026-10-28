@@ -7,6 +7,8 @@ import {
 } from '../../../shared/config/colosseum-3d.config';
 import { threeViewAvailable } from '../../../shared/lib/three/three-view-capability';
 import type { ArenaLayout, Stand } from '../../scenes/colosseum/colosseum-layout';
+import type { CrowdCheerWave } from '../../scenes/colosseum/colosseum-crowd';
+import type { CrowdPlan } from '../../scenes/colosseum/colosseum-crowd-plan';
 import { FullViewHost } from '../full-view/full-view-host';
 
 /**
@@ -28,8 +30,13 @@ export interface Colosseum3dSource {
     fighter(id: string): { side: 'red' | 'blue'; hp: number; maxHp: number; alive: boolean; bar: boolean } | null;
     /** The tile the pilot's aim outlines in 2D (arena tiles), or null. */
     aim(): { x: number; y: number } | null;
-    /** How high a stand's crowd is hopping now (world px; 0 at rest). */
-    cheer(stand: Stand): number;
+    /**
+     * A stand's cheer now (when it started, from where, how big), or null at
+     * rest: each 3D body works out its own hops from it, as the 2D ones do.
+     */
+    cheer(stand: Stand): CrowdCheerWave | null;
+    /** Who sits where in the stands, in which coat, and how each moves (the 2D crowd's plan). */
+    crowd(): CrowdPlan | null;
     /**
      * The bout is paused: the 2D scene's sprites stand on their frames (the
      * mirror reads them as they are), and the view's own clock (the crowd's

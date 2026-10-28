@@ -63,11 +63,12 @@ export const INPUT_ACTIONS = {
     /**
      * The home's 3D view: the camera (ticket #1583, step 3). Their own
      * actions, never the editor's keys, so one key never does two things
-     * whichever control has focus (doc 56 §4): orbit left / right, zoom
-     * in / out and recentre. Live only while `BALANCE.home3dEnabled` is.
+     * whichever control has focus (doc 56 §4): zoom in / out and recentre.
+     * Nothing turns the camera (owner playtest 2026-10-27), so the look
+     * left / right pair (`home3d.camera-left`/`-right`) is gone; a saved
+     * remap of either is ignored on restore. Live only while
+     * `BALANCE.home3dEnabled` is.
      */
-    HOME_CAMERA_LEFT: 'home3d.camera-left',
-    HOME_CAMERA_RIGHT: 'home3d.camera-right',
     HOME_CAMERA_ZOOM_IN: 'home3d.camera-zoom-in',
     HOME_CAMERA_ZOOM_OUT: 'home3d.camera-zoom-out',
     HOME_CAMERA_RECENTRE: 'home3d.camera-recentre',
@@ -181,17 +182,13 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // in the editor, and the 3D view keeps
     // R3 for its camera's recentre. A finger has the button itself.
     [INPUT_ACTIONS.HOME_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
-    // The 3D camera. Not the brief's Q/E/R: Q/E are the editor's pane tabs
-    // and R turns the piece in hand, and the owner's rule (2026-10-06) is
-    // that a key never means two things depending on where focus is. Z/X
-    // sit beside each other under the left hand, C is "centre". On the pad
-    // the orbit is the RIGHT STICK (not a button: every face button, both
-    // shoulder pairs, SELECT, START and L3 already mean something in the
-    // editor), the zoom the triggers, shared with list paging by design —
-    // they zoom only while no list has focus — and R3 recentres. A finger
-    // has the camera buttons, one per command.
-    [INPUT_ACTIONS.HOME_CAMERA_LEFT]: { keys: ['z'], buttons: [] },
-    [INPUT_ACTIONS.HOME_CAMERA_RIGHT]: { keys: ['x'], buttons: [] },
+    // The 3D camera: zoom and recentre, never a turn (owner playtest
+    // 2026-10-27). Not R for recentre: R turns the piece in hand, and the
+    // owner's rule (2026-10-06) is that a key never means two things
+    // depending on where focus is. C is "centre". On the pad the zoom is the
+    // triggers, shared with list paging by design — they zoom only while no
+    // list has focus — and R3 recentres. A finger has the camera buttons,
+    // one per command.
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: { keys: ['='], buttons: [LibGamepadButton.RT] },
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: { keys: ['-'], buttons: [LibGamepadButton.LT] },
     [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: { keys: ['c'], buttons: [LibGamepadButton.R3] },
@@ -281,8 +278,6 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
 
 /** The home 3D view's camera, in the order its keyboard matcher resolves them. */
 export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
-    INPUT_ACTIONS.HOME_CAMERA_LEFT,
-    INPUT_ACTIONS.HOME_CAMERA_RIGHT,
     INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN,
     INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT,
     INPUT_ACTIONS.HOME_CAMERA_RECENTRE,

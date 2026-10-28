@@ -1,0 +1,107 @@
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { SwUpdate, type UnrecoverableStateEvent, type VersionEvent } from '@angular/service-worker';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { APP_UPDATE_RELOAD, AppUpdateService } from './app-update.service';
+
+/**
+ * The offline shell must never strand a player on the build it cached
+ * (2026-10-28): a ready deploy is offered, a deploy the worker could not
+ * install takes the worker away, and nothing ever reloads by itself.
+ */
+
+function setup(enabled = true) {
+    const versionUpdates = new Subject<VersionEvent>();
+    const unrecoverable = new Subject<UnrecoverableStateEvent>();
+    const checkForUpdate = vi.fn(async () => false);
+    const reload = vi.fn();
+    TestBed.configureTestingModule({
+        providers: [
+            {
+                provide: SwUpdate,
+                useValue: {
+                    isEnabled: enabled,
+                    versionUpdates: versionUpdates.asObservable(),
+                    unrecoverable: unrecoverable.asObservable(),
+                    checkForUpdate,
+                },
+            },
+            { provide: APP_UPDATE_RELOAD, useValue: reload },
+        ],
+    });
+    const service = TestBed.inject(AppUpdateService);
+    return { service, versionUpdates, unrecoverable, checkForUpdate, reload };
+}
+
+const version = { hash: 'abc', appData: undefined };
+
+describe('AppUpdateService', () => {
+    let unregister: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        unregister = vi.fn(async () => true);
+        Object.defineProperty(navigator, 'serviceWorker', {
+            configurable: true,
+            value: { getRegistrations: async () => [{ unregister }] },
+        });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        Reflect.deleteProperty(navigator, 'serviceWorker');
+    });
+
+    it('asks for a new deploy at start, on an interval and on every return to the tab', async () => {
+        const { service, checkForUpdate } = setup();
+        service.start();
+        expect(checkForUpdate).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.checkIntervalMs);
+        expect(checkForUpdate).toHaveBeenCalledTimes(2);
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(checkForUpdate).toHaveBeenCalledTimes(3);
+    });
+
+    it('offers a ready version, reloads only when asked, and Later puts the prompt away', () => {
+        const { service, versionUpdates, reload } = setup();
+        service.start();
+        expect(service.prompting()).toBe(false);
+
+        versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'def' } });
+        expect(service.prompting()).toBe(true);
+        expect(reload).not.toHaveBeenCalled();
+
+        service.later();
+        expect(service.prompting()).toBe(false);
+        // A newer deploy asks again.
+        versionUpdates.next({ type: 'VERSION_READY', currentVersion: version, latestVersion: { ...version, hash: 'ghi' } });
+        expect(service.prompting()).toBe(true);
+        service.reload();
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the worker away when a deploy will not install, so the next load is fresh, and asks for it', async () => {
+        const { service, versionUpdates, reload } = setup();
+        service.start();
+        versionUpdates.next({ type: 'VERSION_INSTALLATION_FAILED', version, error: 'Hash mismatch' });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(unregister).toHaveBeenCalledTimes(1);
+        expect(service.prompting()).toBe(true);
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does the same when the cached build can no longer be served whole', async () => {
+        const { service, unrecoverable } = setup();
+        service.start();
+        unrecoverable.next({ type: 'UNRECOVERABLE_STATE', reason: 'missing chunk' });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(unregister).toHaveBeenCalledTimes(1);
+        expect(service.prompting()).toBe(true);
+    });
+
+    it('does nothing where there is no worker (dev, e2e, an old browser)', () => {
+        const { service, checkForUpdate } = setup(false);
+        service.start();
+        expect(checkForUpdate).not.toHaveBeenCalled();
+        expect(service.prompting()).toBe(false);
+    });
+});

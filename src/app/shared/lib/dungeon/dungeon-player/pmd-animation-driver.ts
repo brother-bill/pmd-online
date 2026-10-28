@@ -4,7 +4,6 @@ import { isDevMode } from '@angular/core';
 import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../../config/accessories.config';
-import { BALANCE } from '../../../config/balance.config';
 import { PokemonAccessoryRig } from './pokemon-accessory-rig';
 import type { AccessoryDefinition } from './accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
@@ -120,7 +119,6 @@ type FallbackState =
 export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private accessoryDefinitions: AccessoryDefinition[] = [];
     private accessoryRig?: PokemonAccessoryRig;
-    private accessoryDepthOffset: number = BALANCE.accessoryDepthOffset;
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
@@ -229,10 +227,7 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         body.once?.('destroy', release);
         // Before the accessories mount: the rig's postupdate reads the body's
         // depth, so the sort has to have run first in the same frame.
-        if (isDungeonYSorted(this.scene)) {
-            this.accessoryDepthOffset = BALANCE.accessoryDepthOffsetSorted;
-            this.startDepthSort(body);
-        }
+        if (isDungeonYSorted(this.scene)) this.startDepthSort(body);
         this.mountAccessories();
         // A sprite with no manager at all shows the placeholder from its
         // first frame, not Phaser's missing-texture box. (A broken one is
@@ -377,22 +372,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return this.accessoryDefinitions.map(def => def.id);
     }
 
-    /**
-     * How far in front of / behind the body this driver's accessories sort.
-     *
-     * A ROOM's call, not a driver's: the default brackets a dungeon's flat
-     * depths, and a y-sorted room (a district, the club) spends a thousandth
-     * of that per row — see `BALANCE.accessoryDepthOffsetSorted`. Remounts a
-     * live rig, so it may be set before or after `setAccessories`.
-     */
-    setAccessoryDepthOffset(offset: number): void {
-        if (offset === this.accessoryDepthOffset) return;
-        this.accessoryDepthOffset = offset;
-        this.accessoryRig?.destroy();
-        this.accessoryRig = undefined;
-        this.mountAccessories();
-    }
-
     /** The live accessory images, for a room that mirrors what it draws. */
     accessoryImages(): readonly GameObjects.Image[] {
         return this.accessoryRig?.images ?? [];
@@ -403,7 +382,6 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.accessoryRig = new PokemonAccessoryRig(
             this.scene, this.sprite, this.accessoryDefinitions,
             (animation, texture) => this.manager?.getFrameOffsetData(animation, texture),
-            this.accessoryDepthOffset,
         );
     }
 

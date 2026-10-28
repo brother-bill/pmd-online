@@ -47,21 +47,21 @@ import { Home3dStageCamera } from './home-3d-stage-camera';
  *
  * What is wired here is what the view wires: `Home3dControls` on a canvas
  * inside the surface, the camera gate (`home3dCameraKeyGate`), a real
- * `Home3dStageCamera` on the editor's stops (`home3dCameraTarget`, as the
+ * `Home3dStageCamera` (`home3dCameraTarget`, as the
  * view builds it), and the pointer routes (`home3dTap`, `home3dHover`). The
  * stand-ins are the pick — a client point (x, y) here is cell (x / 10,
  * y / 10), and a piece's picture is wherever `pictures` says one is drawn;
  * the raycaster has its own spec (`home-3d-pick.spec.ts`) — and a slide's
  * scale, `WORLD_PER_PX`.
  *
- * The camera is the stage (owner, 2026-10-12): nothing orbits. A look or a
- * pad flick is ONE stop per press however long it is held, and a drag
- * slides the stage along x.
+ * The camera is the stage (owner, 2026-10-12), and nothing turns it (owner
+ * playtest 2026-10-27: "Only allow zooming in/out"): no key, stick, button,
+ * drag or pinch moves its yaw or pitch. Zoom is held or pinched, a press
+ * recentres, and a drag slides the stage along x.
  */
 
 /** A slide's stand-in scale: world units per CSS px. */
 const WORLD_PER_PX = 0.01;
-const [LOOK_RIGHT, STRAIGHT, LOOK_LEFT] = HOME_3D_STAGE.editor.yawStops;
 
 /** The stand-in pick: 10 client px a cell. */
 const cellAt = (x: number, y: number): Cell => ({ x: Math.floor(x / 10), y: Math.floor(y / 10) });
@@ -135,7 +135,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         canvas = document.createElement('canvas');
         canvas.tabIndex = 0;
         root.querySelector('.room')!.appendChild(canvas);
-        const camera = new Home3dStageCamera({ reducedMotion: true, mode: 'editor' });
+        const camera = new Home3dStageCamera({ reducedMotion: true });
         /** Client cell "x,y" → the instance whose picture is drawn there (a tall card's top over the cells behind it). */
         const pictures = new Map<string, string>();
         /** The view-local pointed piece, as the view keeps it. */
@@ -162,7 +162,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         /**
          * Where the camera stands, and the stage along x (a slide moves it).
          * The GOAL: under reduced motion the pose snaps to it, and reading it
-         * steps nothing — a step with no pad would re-arm the stick's flick.
+         * steps nothing.
          */
         const pose = () => ({ ...camera.goal, x: camera.followX });
         const start = pose();
@@ -180,7 +180,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             /** One frame of the view's camera loop, with a pad state. */
             frame(dt: number, state: Gamepad | null = null) {
                 controls.step(dt, state, home3dTriggersFree(document.activeElement));
-                camera.step(dt, state);
+                camera.step(dt);
             },
             /** A key going down, again and again, as an auto-repeat sends it. */
             repeat(key: string, times: number) {
@@ -256,24 +256,17 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.room()!.placed[0]).toMatchObject({ furnitureId: 'table', ...cell });
         });
 
-        it('Z and X step one look stop per press and never orbit; minus and equals zoom; C recentres', async () => {
+        it('no key turns the camera: Z and X, the old looks, are not the camera\'s; minus and equals zoom; C recentres', async () => {
             const ui = await setup();
-            expect(ui.start.az).toBe(STRAIGHT);
-            ui.press('z');
-            ui.frame(1);
-            expect(ui.pose().az).toBe(LOOK_LEFT);
-            ui.hold('x');
-            ui.frame(1);
-            expect(ui.pose().az).toBe(STRAIGHT);
-            // Held: the auto-repeat steps nothing, and a second of frames turns nothing.
-            ui.repeat('x', 5);
-            ui.frame(1);
-            expect(ui.pose().az).toBe(STRAIGHT);
-            ui.press('x');
-            expect(ui.pose().az).toBe(LOOK_RIGHT);
-            // The ends clamp: a fourth stop does not exist.
-            ui.press('x');
-            expect(ui.pose().az).toBe(LOOK_RIGHT);
+            expect(ui.start.az).toBe(0);
+            expect(ui.start.polar).toBe(HOME_3D_STAGE.pitch);
+            for (const key of ['z', 'x']) {
+                expect(ui.press(key).defaultPrevented, key).toBe(false);
+                ui.hold(key);
+                ui.repeat(key, 5);
+                ui.frame(1);
+                expect(ui.pose(), key).toEqual(ui.start);
+            }
             ui.hold('=');
             ui.frame(0.2);
             expect(ui.pose().dist).toBeLessThan(ui.start.dist);
@@ -310,7 +303,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.pose()).toEqual(ui.start);
         });
 
-        it('a remap wins over the camera table: Z bound to rotate rotates the piece and does not look', async () => {
+        it('a remap wins over the camera table: Z bound to rotate rotates the piece and moves no camera', async () => {
             const ui = await setup({ remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['z'] }) });
             ui.take();
             ui.hold('z');
@@ -319,15 +312,16 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.pose()).toEqual(ui.start);
         });
 
-        it('the camera keys are remappable actions: K bound to look left looks, and Z no longer does', async () => {
-            const ui = await setup({ remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['k'] }) });
-            ui.hold('z');
+        it('the camera keys are remappable actions: K bound to zoom in zooms, and equals no longer does', async () => {
+            const ui = await setup({ remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN, { keys: ['k'] }) });
+            ui.hold('=');
             ui.frame(0.3);
             expect(ui.pose()).toEqual(ui.start);
-            ui.press('z');
+            ui.press('=');
             ui.hold('k');
             ui.frame(0.3);
-            expect(ui.pose().az).toBe(LOOK_LEFT);
+            expect(ui.pose().dist).toBeLessThan(ui.start.dist);
+            expect([ui.pose().az, ui.pose().polar]).toEqual([ui.start.az, ui.start.polar]);
             ui.press('k');
             ui.press('c');
             ui.frame(0);
@@ -337,10 +331,10 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         it('a remap that would make one key do two things is refused, both ways', () => {
             const map = DEFAULT_INPUT_BINDINGS;
             // The brief's keys: Q/E are the pane tabs and R turns the piece.
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_LEFT, { key: 'q' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_PREV);
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RIGHT, { key: 'e' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_NEXT);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN, { key: 'q' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_PREV);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT, { key: 'e' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_NEXT);
             expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { key: 'r' })?.action).toBe(INPUT_ACTIONS.HOME_ROTATE);
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { key: 'z' })?.action).toBe(INPUT_ACTIONS.HOME_CAMERA_LEFT);
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { key: '=' })?.action).toBe(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN);
             expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { button: LibGamepadButton.L3 })?.action).toBe(
                 INPUT_ACTIONS.HOME_VIEW_3D,
             );
@@ -394,43 +388,16 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.open()).toBe(true);
         });
 
-        it('a right-stick flick steps one look stop, and a stick held out steps no more; the left stick does nothing', async () => {
+        it('neither stick turns the camera: a right-stick flick or hold, any way, and the left stick leave it standing', async () => {
             const ui = await setup();
             ui.frame(0.5, padState({ left: [1, 0] }));
             expect(ui.pose()).toEqual(ui.start);
-            ui.frame(1 / 60, padState({ right: [1, 0] }));
-            expect(ui.pose().az).toBe(LOOK_RIGHT);
-            ui.frame(1 / 60, null);
-            ui.frame(1 / 60, padState({ right: [-1, 0] }));
-            expect(ui.pose().az).toBe(STRAIGHT);
-            // Held for two seconds: still one stop, never a slow orbit.
-            for (let i = 0; i < 120; i++) ui.frame(1 / 60, padState({ right: [-1, 0] }));
-            expect(ui.pose().az).toBe(STRAIGHT);
-        });
-
-        it('a vertical flick steps between Stage and Plan, as the buttons do', async () => {
-            const ui = await setup();
-            const [plan, stage] = HOME_3D_STAGE.editor.pitchStops;
-            expect(ui.start.polar).toBe(stage);
-            ui.frame(1 / 60, null); // the stick is at rest: the flick arms
-            ui.frame(1 / 60, padState({ right: [0, 1] }));
-            expect(ui.pose().polar).toBe(plan);
-            ui.frame(1 / 60, null);
-            ui.frame(1 / 60, padState({ right: [0, -1] }));
-            expect(ui.pose().polar).toBe(stage);
-            expect(ui.pose().az).toBe(ui.start.az);
-        });
-
-        it('a look bound to a pad button steps once per press', async () => {
-            const ui = await setup({ remap: bindings => bindings.setBinding(INPUT_ACTIONS.HOME_CAMERA_LEFT, { keys: ['z'], buttons: [LibGamepadButton.L3] }) });
-            const l3 = padState();
-            (l3.buttons as unknown as { pressed: boolean; value: number }[])[LibGamepadButton.L3] = { pressed: true, value: 1 } as never;
-            ui.frame(1 / 60, null); // the press that opened the view is up
-            for (let i = 0; i < 30; i++) ui.frame(1 / 60, l3);
-            expect(ui.pose().az).toBe(LOOK_LEFT);
-            ui.controls.press('recentre');
-            for (let i = 0; i < 30; i++) ui.frame(1 / 60, l3);
-            expect(ui.pose().az).toBe(STRAIGHT);
+            for (const right of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+                ui.frame(1 / 60, null);
+                ui.frame(1 / 60, padState({ right: [...right] }));
+                for (let i = 0; i < 120; i++) ui.frame(1 / 60, padState({ right: [...right] }));
+                expect(ui.pose(), `right stick ${right}`).toEqual(ui.start);
+            }
         });
 
         it('R3 recentres — the recentre binding\'s pad route — once per press', async () => {
@@ -438,12 +405,12 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             const r3 = padState();
             (r3.buttons as unknown as { pressed: boolean; value: number }[])[LibGamepadButton.R3] = { pressed: true, value: 1 } as never;
             ui.frame(0.016, null); // the press that opened the view is up
-            ui.controls.press('turnLeft');
+            ui.controls.press('zoomIn');
             ui.frame(0, r3);
             expect(ui.pose()).toEqual(ui.start);
-            ui.controls.press('turnLeft');
+            ui.controls.press('zoomIn');
             ui.frame(0, r3);
-            expect(ui.pose().az).not.toBe(ui.start.az);
+            expect(ui.pose().dist).toBeLessThan(ui.start.dist);
         });
 
         it('the triggers zoom over the room, and leave the palette list to page', async () => {
@@ -519,7 +486,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.room()!.placed).toHaveLength(0);
         });
 
-        it('the docked legend lists the camera beside the editor: its keys, then the pad\'s stick and buttons', async () => {
+        it('the docked legend lists the camera\'s zoom and recentre beside the editor, keys then pad, and no look', async () => {
             const ui = await setup();
             const legend = () => {
                 ui.fixture.detectChanges();
@@ -527,16 +494,16 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             };
             TestBed.inject(InputDeviceService).use('keyboard');
             expect(legend()).toEqual(expect.arrayContaining([
-                'Z/X story.home.editor.legend.orbit',
                 '-/= story.home.editor.legend.zoom',
                 'C story.home.editor.legend.recentre',
             ]));
+            expect(legend().filter(entry => entry.includes('orbit'))).toEqual([]);
             TestBed.inject(InputDeviceService).use('gamepad');
             expect(legend()).toEqual(expect.arrayContaining([
-                'RS story.home.editor.legend.orbit',
                 'LT/RT story.home.editor.legend.zoom',
                 'R3 story.home.editor.legend.recentre',
             ]));
+            expect(legend().filter(entry => entry.includes('orbit') || entry.startsWith('RS '))).toEqual([]);
         });
 
         it('the touch d-pad stays, and moves the cursor', async () => {
@@ -550,23 +517,17 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             expect(ui.store.cursor()).toEqual({ x: from.x + 1, y: from.y });
         });
 
-        it('every gesture has a camera button twin (WCAG 2.5.7), and each press steps once', async () => {
+        it('every gesture has a camera button twin (WCAG 2.5.7): each press zooms one step and turns nothing', async () => {
             const ui = await setup();
-            const [plan, stage] = HOME_3D_STAGE.editor.pitchStops;
             for (const [command, check] of [
-                ['turnLeft', () => ui.pose().az === LOOK_LEFT],
-                ['turnRight', () => ui.pose().az === LOOK_RIGHT],
-                ['plan', () => ui.pose().polar === plan],
                 ['zoomIn', () => ui.pose().dist < ui.start.dist],
                 ['zoomOut', () => ui.pose().dist > ui.start.dist],
             ] as const) {
                 ui.controls.press('recentre');
                 ui.controls.press(command);
                 expect(check(), command).toBe(true);
+                expect([ui.pose().az, ui.pose().polar], command).toEqual([ui.start.az, ui.start.polar]);
             }
-            ui.controls.press('plan');
-            ui.controls.press('stage');
-            expect(ui.pose().polar).toBe(stage);
             ui.controls.press('recentre');
             expect(ui.pose()).toEqual(ui.start);
         });
@@ -712,7 +673,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
                 ],
             }).compileComponents();
             const bindings = TestBed.inject(InputBindingsService);
-            const camera = new Home3dStageCamera({ reducedMotion: true, mode: 'walk' });
+            const camera = new Home3dStageCamera({ reducedMotion: true });
             const controls = new Home3dControls(
                 home3dCameraTarget(camera, () => WORLD_PER_PX),
                 { hover: () => undefined, tap: () => undefined },
@@ -723,17 +684,16 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             return { camera, controls, pose, start: pose() };
         }
 
-        it('the yaw is fixed: Z and X are not the camera\'s, and no stick, button or drag turns or slides it', async () => {
+        it('Z and X are not the camera\'s, and no stick or drag turns or slides it', async () => {
             const ui = await walk();
             for (const key of ['z', 'x']) {
                 expect(ui.controls.keyDown(new KeyboardEvent('keydown', { key })), key).toBe(false);
             }
-            ui.controls.press('turnLeft');
-            ui.controls.press('plan');
-            ui.camera.step(1 / 60, null);
             for (const stick of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
-                ui.camera.step(1 / 60, padState({ right: [...stick] }));
-                ui.camera.step(1 / 60, null);
+                ui.controls.step(1 / 60, padState({ right: [...stick] }), true);
+                ui.camera.step(1 / 60);
+                ui.controls.step(1 / 60, null, true);
+                ui.camera.step(1 / 60);
             }
             const mouse = { pointerId: 1, pointerType: 'mouse', button: 2, buttons: 2, clientX: 20, clientY: 20 };
             ui.controls.pointerDown(mouse);
@@ -741,7 +701,7 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
             ui.controls.pointerUp({ ...mouse, clientX: 90 });
             expect(ui.pose()).toEqual(ui.start);
             expect(ui.start.az).toBe(0);
-            expect(ui.start.polar).toBe(HOME_3D_STAGE.walk.startPitch);
+            expect(ui.start.polar).toBe(HOME_3D_STAGE.pitch);
         });
 
         it('zoom and recentre stay', async () => {

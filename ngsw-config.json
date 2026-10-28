@@ -1,0 +1,62 @@
+{
+    "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+    "index": "/index.html",
+    "assetGroups": [
+        {
+            "name": "shell",
+            "installMode": "prefetch",
+            "updateMode": "prefetch",
+            "resources": {
+                "files": [
+                    "/index.html",
+                    "/status.html",
+                    "/favicon.ico",
+                    "/*.png",
+                    "/*.svg",
+                    "/site.webmanifest",
+                    "/*.css",
+                    "/*.js",
+                    "/fonts/**"
+                ]
+            }
+        },
+        {
+            "name": "local-assets",
+            "installMode": "lazy",
+            "updateMode": "prefetch",
+            "resources": {
+                "files": ["/maps/**", "/beatmaps/**", "/colosseum/**", "/zone-ambience/**"]
+            }
+        }
+    ],
+    "dataGroups": [
+        {
+            "name": "language-packs",
+            "urls": ["/i18n/**"],
+            "cacheQueryOptions": { "ignoreSearch": true },
+            "cacheConfig": {
+                "strategy": "freshness",
+                "timeout": "5s",
+                "maxSize": 6,
+                "maxAge": "30d"
+            }
+        },
+        {
+            "name": "cdn-front-door",
+            "urls": [
+                "https://assets.tahatime.com/ui/**",
+                "https://assets.tahatime.com/feature/ui/**",
+                "https://assets.tahatime.com/feature/main-menu/**",
+                "https://assets.tahatime.com/sound/menu/**",
+                "https://assets.tahatime.com/video/*.jpg"
+            ],
+            "cacheConfig": {
+                "strategy": "freshness",
+                "timeout": "3s",
+                "maxSize": 120,
+                "maxAge": "30d"
+            }
+        }
+    ],
+    "navigationUrls": ["/**", "!/**/*.*", "!/**/*__*", "!/**/*__*/**", "!/api/**"]
+}

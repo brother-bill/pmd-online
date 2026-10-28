@@ -9,7 +9,7 @@ import { v4Descriptor } from './square-v4-layout';
 import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
-import type { MapPoint } from '../district/district-map';
+import type { MapPoint, MapRect } from '../district/district-map';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { LightSource } from '../../../shared/lib/lighting/light-map';
 
@@ -121,6 +121,51 @@ export function v5WindowDepth(window: SquareV5Window, owner: SquareV5Object | nu
  */
 export function v5PlantDepth(plant: Pick<SquareV5Plant, 'y' | 'pivot' | 'footY'>): number {
     return v5ObjectDepth({ footY: plant.footY ?? plant.y + plant.pivot.y }) + SQUARE_V5_PLANT_LIFT;
+}
+
+/**
+ * A counter whose front the contract's colliders stop short of, and the
+ * rows they miss. Everywhere else on v5 a counter's collider ends on the
+ * counter's own `footY` (the bank's, the Register's and the lampkeepers' at
+ * 288, 288 and 504, Sudowoodo's stall at 472), so a walker coming up from
+ * the south stops with its feet box (`walker-body.ts`, top edge at
+ * `sprite.y`) on the counter's front edge.
+ */
+export interface SquareV5CounterFront {
+    /** The counter as the contract places it; the fix holds only while it is still there. */
+    readonly object: Pick<SquareV5Object, 'id' | 'x' | 'y' | 'footY'>;
+    /** The counter's front face below the contract's colliders, world px. */
+    readonly front: MapRect;
+}
+
+/**
+ * Owner 2026-10-28: on v5 the player walked up INTO Kangaskhan Storage's
+ * counter. The r5 export's colliders under it end at y 496 ([280,480,112,16])
+ * while `storage-counter.png` (74×22 at (291,488)) draws its front face down
+ * to row 508, its `footY` 509, so the feet box stood 13 px into the counter.
+ * The appraisal dome's counter (90×53 at (604,471), front face x 623..674 to
+ * row 523, `footY` 524) is short the same way by 4 px ([608,488,80,32] ends
+ * at 520). Each `front` is that counter's front face, measured from its
+ * sheet, from the collider's bottom to `footY`.
+ *
+ * Kecleon's counter needs nothing: its collider ([264,256,56,8], to 264)
+ * already reaches past the counter's front (row 259).
+ *
+ * The contract is authored outside this repo; a re-export that carries
+ * these rows makes a front redundant (an overlapping rect costs nothing),
+ * and one that moves a counter drops its front with it.
+ */
+export const SQUARE_V5_COUNTER_FRONTS: readonly SquareV5CounterFront[] = [
+    { object: { id: 'storage-counter', x: 291, y: 488, footY: 509 }, front: { x: 292, y: 496, w: 72, h: 13 } },
+    { object: { id: 'dome-counter', x: 604, y: 471, footY: 524 }, front: { x: 623, y: 520, w: 52, h: 4 } },
+];
+
+/** v5's collision: the contract's colliders plus the counter fronts it misses (`SQUARE_V5_COUNTER_FRONTS`). */
+export function v5Colliders(contract: Pick<SquareV5Contract, 'colliders' | 'objects'>): MapRect[] {
+    const fronts = SQUARE_V5_COUNTER_FRONTS.filter(({ object }) =>
+        contract.objects.some(o => o.id === object.id && o.x === object.x && o.y === object.y && o.footY === object.footY),
+    ).map(({ front }) => front);
+    return [...contract.colliders, ...fronts];
 }
 
 /** The ground the cast may stand on: v4's or v5's contract alike. */

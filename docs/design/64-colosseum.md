@@ -1415,18 +1415,49 @@ The pit is centred, the gates mirror, and the layout script asserts both.
 
 ### §12.3 The crowd and props
 
-The crowd (`colosseum-crowd.ts`, as built on 2026-10-27):
+The crowd (`colosseum-crowd.ts` and `colosseum-crowd-plan.ts`, as built
+on 2026-10-28; owner 2026-10-27: "we don't need so many rows of a crowd …
+they aren't animated that well (very choppy)"):
 
-- **Bodies.** About 140 real SpriteCollab Pokémon, never generated
-  lookalikes.
-- **Drawing.** Each stand is one Phaser 4 `SpriteGPULayer` drawn into the
-  stand's texture. The textures re-bake round-robin, at most every 100 ms
-  (`CROWD_BAKE_MS`), so the screen pays for four quads.
-- **Calm tier.** At the presenter's Low tier, resting bodies hold still.
-- **Tempers** (`crowdTraits`): 70% bob, 18% breathe, 7% stand tall, 5% sit
-  low. Each seat also gets its own phase, period and glances.
+- **Bodies.** Real SpriteCollab Pokémon, never generated lookalikes. One
+  pure plan (`crowdCast`) says who sits where, in which coat and how each
+  moves, and both the 2D crowd and the 3D stands draw it.
+- **Half the seats.** `crowdSeats` keeps half of what `crowdSlots` packs
+  (`CROWD_FILL`), stand by stand, front tiers first. The tiers by the pit
+  wall stay full and the back thins to a seeded scatter: the opener seats
+  377 of 756, the 30v30 bout 633 of 1,270.
+- **Drawing.** Each stand is one Phaser 4 `SpriteGPULayer` drawn straight
+  to the screen every frame. Every frame a body shows is packed once,
+  trimmed to its opaque pixels, with a pivot that keeps the body in place
+  (a PMD frame is mostly margin, and the trim is most of the fill saved).
+  Until 2026-10-28 each stand was re-baked into a texture at most every
+  100 ms, one stand a frame, so a body moved at 10 Hz or less: the
+  choppiness the owner saw.
+- **Calm tier.** At the presenter's Low tier, and under reduced motion,
+  each stand is shown as its baked texture again (`CROWD_BAKE_MS`), and
+  resting bodies hold still.
+- **Motion** (`crowdTraits`, seeded by the seat): 50% bob (an eased sine),
+  22% hop (a parabola), 14% breathe, 8% stand tall, 6% sit low, each with
+  its own period, height and phase. Most hold their Idle loop's first
+  frame; 14% (`CROWD_ANIMATED_SHARE`) and every legend play the loop. Each
+  seat also glances to a side now and then.
+- **Guests, seeded per bout** (`crowdSeed`: the matchup's id). Three
+  common species wear their shiny coat on about one seat in six of theirs.
+  0–2 legends or mythicals (`CROWD_LEGENDS`, none bigger than a Raikou; one
+  more in the Final) take a front seat of the north stand, which the
+  scoreboard never covers, and the seats at their elbows stay empty. A
+  seat's common species is its own stable pick, so only the guests change
+  between bouts.
+- **3D.** The 3D stands draw the same plan, one instanced batch a sheet,
+  with each body's bob or hop, Idle loop and cheer worked out in the vertex
+  shader. Each stand's cheer comes from `cheerWave` (when it began, from
+  where, how big), so a 3D body hops when its 2D twin does.
+- **Evidence.** `docs/art/evidence/colosseum-crowd-oct28/` holds the 1440p
+  screenshots and the before/after frame times
+  (`scripts/probe-colosseum-crowd.cjs`).
 - **Reactions** (`onMoment`):
-  - a cheer ripples out from a super-effective hit at 0.45 px/ms;
+  - a cheer ripples out from a super-effective hit at 0.45 px/ms, two
+    parabolic hops a body, 3 + 6 × the moment's share high (`cheerHop`);
   - a crit makes nearby fans gasp while the other side's cheer;
   - a KO makes the fallen side's fans gasp and the winners' fans hop;
   - a comeback cheer fires once a bout;

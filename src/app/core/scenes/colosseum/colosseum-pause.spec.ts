@@ -83,6 +83,17 @@ describe('freezeSceneClock: what is in flight stops on its frame', () => {
         expect(particle.resume).toHaveBeenCalledOnce();
     });
 
+    it('stops every elapse timer (the crowd\'s GPU layers) and restarts only those it stopped', () => {
+        const stand = { timePaused: false };
+        const heldElsewhere = { timePaused: true };
+        const s = scene([stand, { list: [heldElsewhere] }]);
+        const thaw = freezeSceneClock(s);
+        expect(stand.timePaused).toBe(true);
+        thaw();
+        expect(stand.timePaused).toBe(false);
+        expect(heldElsewhere.timePaused).toBe(true);
+    });
+
     it('resumes only what it paused, skips what was torn down, and thaws once', () => {
         const pausedBefore = anims(true, true);
         const destroyed = anims(true);

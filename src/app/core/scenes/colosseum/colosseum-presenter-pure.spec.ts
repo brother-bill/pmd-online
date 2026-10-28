@@ -3,7 +3,7 @@ import { ColosseumSim } from '../../../shared/lib/colosseum/colosseum-sim';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { groupTurn, turnDurationMs } from './colosseum-waves';
 import { DegradeMonitor, median, tierBudget } from './colosseum-degrade';
-import { CROWD_EMOTES, FANS_OF, crowdTraits, rippleDelayMs } from './colosseum-crowd';
+import { CROWD_EMOTES, FANS_OF } from './colosseum-crowd';
 import { getEmoteDef } from '../../../shared/config/emote-registry';
 
 const strike = (id: string, ...targets: string[]): ColosseumEvent => ({
@@ -159,31 +159,6 @@ describe('degrade tiers', () => {
 });
 
 describe('the crowd (pure parts)', () => {
-    it('gives every seat its own temper, pace and phase, mostly bobbing', () => {
-        const traits = Array.from({ length: 2000 }, (_, i) => crowdTraits(i));
-        const share = (t: string) => traits.filter(x => x.temper === t).length / traits.length;
-        expect(share('bob')).toBeGreaterThan(0.62);
-        expect(share('bob')).toBeLessThan(0.78);
-        expect(share('breathe')).toBeGreaterThan(0.12);
-        expect(share('stand')).toBeGreaterThan(0.03);
-        expect(share('sit')).toBeGreaterThan(0.02);
-        // No two neighbours move as one.
-        expect(new Set(traits.slice(0, 50).map(t => Math.round(t.periodMs))).size).toBeGreaterThan(40);
-        expect(new Set(traits.slice(0, 50).map(t => t.phase.toFixed(3))).size).toBeGreaterThan(45);
-        for (const t of traits) {
-            expect(t.amp).toBeGreaterThanOrEqual(0);
-            expect(t.frameMs).toBeGreaterThanOrEqual(120);
-        }
-        // Seeded: the same seat is the same body every visit.
-        expect(crowdTraits(77)).toEqual(crowdTraits(77));
-    });
-
-    it('ripples a cheer outward from the action, either way', () => {
-        expect(rippleDelayMs(0)).toBe(0);
-        expect(rippleDelayMs(90)).toBe(rippleDelayMs(-90));
-        expect(rippleDelayMs(180)).toBeGreaterThan(rippleDelayMs(90));
-    });
-
     it('seats Red\'s fans north and Blue\'s south', () => {
         expect(FANS_OF).toEqual({ red: 'north', blue: 'south' });
     });

@@ -802,6 +802,51 @@ export const BALANCE = {
         skipHintDelayMs: 1000,
     },
 
+    /**
+     * The boot's watchdog (2026-10-28). An edge that took 5-20s per file left
+     * players on the loading screen for good, told nothing, and the owner
+     * thought the server was down. Times are from navigation start, or from
+     * the last Try again. `index.html`'s inline fallback and `main.ts` carry
+     * their own copies (neither can afford this file); `boot-watch.spec.ts`
+     * holds them equal.
+     */
+    bootWatch: {
+        /** "Still loading — your connection to our servers is slow", with progress. */
+        slowAfterMs: 8_000,
+        /** …and Try again / Reload beside it. */
+        stuckAfterMs: 30_000,
+        /** How often the notice re-reads the clock. */
+        tickMs: 500,
+        /**
+         * Per-file bound on the loading screen's own downloads (the UI blips,
+         * the menu painting, the title poster): a request that hangs past it
+         * is abandoned and retried, instead of holding the bar for good. It is
+         * the XHR's TOTAL time, so it is sized for the biggest of them (the
+         * painting, a few hundred KB) on a slow link that is still delivering.
+         */
+        fileTimeoutMs: 30_000,
+        /** Gaps before each retry of a boot file, a language pack or an app chunk. */
+        retryDelaysMs: [1_000, 3_000, 9_000],
+        /**
+         * How long a language pack's request (bootstrap waits for it) may go
+         * silent, no headers and no bytes, before it is retried. Silence, not
+         * total time: a slow pack that is still arriving is never cut off.
+         */
+        packTimeoutMs: 15_000,
+        /**
+         * The backstop on any one loading-screen step: past it the boot goes
+         * on without whatever that step was waiting for. Above every step's
+         * own bound, so it only ever catches a step that has none.
+         */
+        stepLimitMs: 180_000,
+    },
+
+    /** The service worker's update checks (doc: CLAUDE.md "Offline app shell"). */
+    appUpdate: {
+        /** A long session asks for a new deploy this often, and on every return to the tab. */
+        checkIntervalMs: 15 * 60_000,
+    },
+
     /** Casino: carried Poké only. Multipliers return the stake as well as winnings. */
     casino: {
         // Lost starts/results cannot strand a wager indefinitely (also used on reload).
@@ -869,27 +914,6 @@ export const BALANCE = {
             coinFloorPx: 4,
         },
     },
-    /** Accessories bracket the body (10 → 9.9/10.1), inside effects at 9.5/10.5. */
-    accessoryDepthOffset: 0.1,
-    /**
-     * The same bracket, for a room whose bodies are Y-SORTED into one band.
-     *
-     * A dungeon draws mons at a flat 10 and its effects at 9.5/10.5, so 0.1 is
-     * a tenth of the nearest gap there. A y-sorted room has no gap of that
-     * size at all: `districtActorDepth` spends `ROW_DEPTH_STEP` (0.01) per
-     * 16px row, so the club's whole floor is ~25.3–25.7 and 0.1 is a quarter
-     * of the room — a hat drawn a quarter of the floor in front of the head
-     * wearing it, sorted over every dancer in between (owner 2026-09-22, the
-     * Stadium wardrobe pass).
-     *
-     * Half the shadow gap (`SHADOW_DEPTH_GAP` = 0.001) is the value, and the
-     * reasoning is the shadow's: an accessory belongs to ONE body and must
-     * never sort away from it, so its bracket has to be smaller than the
-     * smallest gap the body itself owns. Under it, a `behind` hat still draws
-     * over that body's own shadow, and no accessory can reach the next body
-     * however close the two are standing.
-     */
-    accessoryDepthOffsetSorted: 0.0005,
     /** Ignore neutral stick noise when choosing prompt glyphs. */
     inputDeviceDeadzone: 0.15,
     /**
@@ -2576,10 +2600,11 @@ export const BALANCE = {
         degradeMediumMs: 20,
         degradeLowMs: 28,
         /**
-         * The crowd: bodies stamped shoulder to shoulder along every tier, this
-         * many px apart on the long stands (three quarters of it down the short
+         * The crowd: seats shoulder to shoulder along every tier, this many
+         * px apart on the long stands (three quarters of it down the short
          * ones), each tier back a little smaller and dimmer than the one in
-         * front. Stamped once per tier, so the count costs nothing per frame.
+         * front. Half of them are filled, front tiers first
+         * (`colosseum-crowd-plan.ts`, `CROWD_FILL`).
          */
         crowdSpacingPx: 13,
         crowdRowShrink: 0.035,

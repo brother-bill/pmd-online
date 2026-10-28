@@ -581,7 +581,7 @@ const HOME_STORAGE_BY_TIER = HOME_TIERS.map(
  * into this chunk), so `wiki.content.spec.ts` reads `MAIN_ROWS` out of
  * hub-menu.component.ts and holds this copy to it.
  */
-export const HUB_MENU_ROWS: readonly string[] = ['Bag', 'Moves', 'Team', 'Co-op Status', 'Zosma', 'Logs', 'Journal', 'Settings'];
+export const HUB_MENU_ROWS: readonly string[] = ['Bag', 'Moves', 'Team', 'Online', 'Wiki', 'Settings'];
 
 /** Which tiers have badge art and which still draw their emoji, from the ladder itself. */
 export const RANK_BADGE_ART = RANK_TIERS.filter(tier => tier.badge.image).map(tier => tier.name);
@@ -1011,7 +1011,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The town menu', paragraphs: [
                 'Tab, or START on a pad, opens the town menu anywhere in town. Escape opens it too — in the square, the Guild Grounds, the Landing, your plot and your house. The two exceptions are the Stadium, where Escape takes you back out, and Spinda’s Café, where it pauses the kitchen.',
-                `The menu has up to ${HUB_MENU_ROWS.length} rows: ${listAnd(HUB_MENU_ROWS)}. Zosma is there only while the public town world is open to you. Team lists your party, each member opening the same Status panel the dungeon shows, plus Rename team. Logs holds the Team Log and the combat log of your last expedition. Settings covers sound, interface size and chat, and its Change controls button remaps any key or pad button.`,
+                `The menu has ${HUB_MENU_ROWS.length} rows: ${listAnd(HUB_MENU_ROWS)}. Team lists your party, each member opening the same Status panel the dungeon shows, then the Team Log, the combat log of your last expedition and Rename team. Online holds Co-op Status and, while the public town world is open to you, Zosma; when Zosma is not, Online opens Co-op Status straight away. Wiki opens this handbook without leaving the game. Settings covers sound, interface size and chat, and its Change controls button remaps any key or pad button.`,
                 'In a dungeon the same key opens the ground menu instead — Moves, Items, Party, Status and the rest.',
             ], difference: 'The Bag in the town menu is for browsing. Eating and throwing are dungeon actions, so nothing in it is used up in town.' },
             { title: 'One door per place', paragraphs: [
@@ -1539,7 +1539,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'If the player hosting the floor is the one who disappears, somebody else takes over and the floor carries on. Who it is, is worked out the same way on every machine rather than negotiated, so there is never an argument about it.',
             ], note: 'The rejoin runs when you reach the hub, not at the title screen: reporting that you are standing in the square while the main menu is still up would draw a ghost of you for everyone else.' },
             { title: 'Zosma, the public town', paragraphs: [
-                `Zosma is the town with everybody in it. Sign in, open Play Together (or the Zosma row of the town menu) and press Join, and the square, the Guild Grounds, the Landing, the Stadium and Spinda’s Café fill with other players. It is never automatic: you join, and Leave takes you out again without touching your party. Reload the page and the game rejoins the world you were in for up to ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes.`,
+                `Zosma is the town with everybody in it. Sign in, open Play Together (or Online, then Zosma, in the town menu) and press Join, and the square, the Guild Grounds, the Landing, the Stadium and Spinda’s Café fill with other players. It is never automatic: you join, and Leave takes you out again without touching your party. Reload the page and the game rejoins the world you were in for up to ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes.`,
                 `A world holds ${WORLD_CAPACITY_DEFAULT} players. Join picks the fullest one that still has room, and when ${WORLD_NAMES_DEFAULT[0]} is full the next one opens — ${WORLD_NAMES_DEFAULT.slice(1, 4).join(', ')} and so on. Each place sees and hears only who is standing in it. Nobody sees you while you are in a dungeon or at home; the roster just says you are away, and where.`,
                 'Strangers see your Pokémon, its accessories, your rank and where you are standing, under a made-up name like “Brave Charizard #4821”; your party sees your team name. Nobody outside your party ever sees your HP, your floor or your stats. Each party wears a coloured tag, so you can tell groups apart.',
                 'Quick Chat and emotes reach everyone in the same place. Team Talk, the free typing, never leaves your party — in Zosma without a party its box is hidden.',

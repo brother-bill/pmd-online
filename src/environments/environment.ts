@@ -54,4 +54,13 @@ export const environment = {
      * (`environment.spec.ts`).
      */
     repositoryUrl: '',
+    /**
+     * Register the service worker (`ngsw-config.json`, the offline app shell:
+     * returning players boot from local cache even when the CDN is slow).
+     * Only the production build carries the worker at all (angular.json's
+     * `serviceWorker`); dev would serve stale code from it between edits,
+     * and the e2e suite must boot what it just built. `environment.spec.ts`
+     * pins all three.
+     */
+    serviceWorker: false,
 };

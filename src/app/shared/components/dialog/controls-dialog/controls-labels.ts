@@ -25,8 +25,6 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_ROOM_NEXT]: 'story.controls.action.homeRoomNext',
     [INPUT_ACTIONS.HOME_UNDO]: 'story.controls.action.homeUndo',
     [INPUT_ACTIONS.HOME_DONE]: 'story.controls.action.homeDone',
-    [INPUT_ACTIONS.HOME_CAMERA_LEFT]: 'story.controls.action.homeCameraLeft',
-    [INPUT_ACTIONS.HOME_CAMERA_RIGHT]: 'story.controls.action.homeCameraRight',
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: 'story.controls.action.homeCameraZoomIn',
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: 'story.controls.action.homeCameraZoomOut',
     [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: 'story.controls.action.homeCameraRecentre',
@@ -74,18 +72,6 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
 export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, readonly string[]>>> = {
     homeEditor: ['story.home.editor.how', 'story.controls.intro.homeTouch'],
     home3d: ['story.controls.intro.home3d'],
-};
-
-/**
- * A pad route that is not a button, so not remappable, named beside the
- * buttons an action has: the 3D camera's look left and right is a flick of
- * the right stick, read as an axis (`Home3dStageCamera`) — one step per
- * flick, not a held turn. Without it the row would say "none" for a control
- * the pad does have.
- */
-export const FIXED_PAD_ROUTE_KEYS: Readonly<Partial<Record<InputAction, string>>> = {
-    [INPUT_ACTIONS.HOME_CAMERA_LEFT]: 'story.controls.pad.rightStickLeft',
-    [INPUT_ACTIONS.HOME_CAMERA_RIGHT]: 'story.controls.pad.rightStickRight',
 };
 
 /** Keys whose `keyToken` is not already readable as written. */

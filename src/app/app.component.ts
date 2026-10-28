@@ -10,12 +10,16 @@ import { SaveConflictHostService } from './core/services/sync/save-conflict-host
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
 import { VaultWithdrawalService } from './core/services/market/vault-withdrawal.service';
 import { GiftService } from './core/services/grant/gift.service';
-import { LibApiAvailabilityBannerComponent } from '@singularity/ngx-ui';
+import { ConnectionBannerComponent } from './shared/components/overlays/connection-banner/connection-banner.component';
+import { BootNoticeComponent } from './shared/components/overlays/boot-notice/boot-notice.component';
+import { BootWatchService } from './core/services/boot-watch/boot-watch.service';
+import { AppUpdatePromptComponent } from './shared/components/overlays/app-update/app-update-prompt.component';
+import { AppUpdateService } from './core/services/app-update/app-update.service';
 import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
 
 @Component({
-    imports: [RouterModule, LibApiAvailabilityBannerComponent],
+    imports: [RouterModule, ConnectionBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
     selector: 'app-root',
     templateUrl: './app.component.html',
     styleUrl: './app.component.scss',
@@ -29,10 +33,17 @@ export class AppComponent {
     private saveDatabaseFailures = inject(SaveDatabaseFailureHostService);
     private router = inject(Router);
     private document = inject(DOCUMENT);
+    private bootWatch = inject(BootWatchService);
 
     title = 'pmd-online';
 
     constructor() {
+        // The boot watchdog takes over from index.html's inline notice: the
+        // loading screen is watched from here to the title (boot-watch.ts).
+        this.bootWatch.start();
+        // The offline shell's update checks, and its way out of a cached
+        // build that can no longer be served (app-update.service.ts).
+        inject(AppUpdateService).start();
         inject(InputDeviceService).start();
         // The language packs are initialised before bootstrap, by
         // provideGameLanguage (app.config.ts), so the first frame is
@@ -73,5 +84,7 @@ export class AppComponent {
         while (route.firstChild) route = route.firstChild;
         if (route.data[OWNS_BOOT_SPLASH]) return;
         retireBootSplash(this.document, { reducedMotion: prefersReducedMotion() });
+        // …and its boot is over: a page that is not the game has no loading screen to watch.
+        this.bootWatch.finish();
     }
 }

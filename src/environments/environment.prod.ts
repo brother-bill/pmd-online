@@ -32,4 +32,5 @@ export const environment = {
      * exists, which hides the link; see `environment.ts`.
      */
     repositoryUrl: '',
+    serviceWorker: true,
 };

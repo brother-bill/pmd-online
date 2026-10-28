@@ -17,6 +17,7 @@ import {
 } from './square-layout';
 import { IDENTITY_PRESENCE } from './square-presence';
 import { parseSquareV5Contract } from './square-v5-contract';
+import { v5Colliders } from './square-v5-layout';
 import { squareV5ContractJson } from '../../../../testing/square-v5-contract.fixture';
 /**
  * Which square a visit stands in (owner 2026-10-20; v5 for every player
@@ -97,7 +98,8 @@ describe('pickSquareLayout: v5 for everyone, the shipped square as the fallback'
         const markAvailability = vi.fn();
         const layout = await pickSquareLayout({ wanted: true, v5: v5(), load, markAvailability });
         expect(layout.id).toBe('v5');
-        expect(layout.v5?.contract).toBe(CONTRACT);
+        // The contract's own, with the counter fronts it misses (`v5Colliders`).
+        expect(layout.v5?.contract).toEqual({ ...CONTRACT, colliders: v5Colliders(CONTRACT) });
         expect(layout.descriptor.image).toBe(url('base.png'));
         expect(layout.stations.find(station => station.key === 'wareshop')).toMatchObject({ x: 856, y: 454 });
         expect(load).toHaveBeenCalledWith(layout);

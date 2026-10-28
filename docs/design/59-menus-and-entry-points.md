@@ -136,6 +136,29 @@ pairs of them are the same subject.
 holds Team Log and Last expedition; Settings opens the §3.3 dialog. Every
 label and page title is keyed under `story.hub_menu.*` in en/es/ja.
 
+*Regrouped* (owner, 2026-10-27: "Journal in the hub world should be
+renamed to wiki", and the menu was getting cluttered). **Bag, Moves, Team,
+Online, Wiki, Settings**, six rows instead of eight, and every action at
+most two steps from the main page:
+
+- *Team* keeps the party (each opening Status) and gains the team's two
+  records under it, Team Log and Last expedition, before Rename team. The
+  Logs row goes: both logs are the team's own history, and the Team page is
+  where a player already looks for the team.
+- *Online* is Co-op Status and, while the world is shown, Zosma: the two
+  rows about other players. Without Zosma it would be a page of one row, so
+  the row opens Co-op Status itself.
+- *Wiki* is the Journal row renamed, label and dialog title alike (the
+  tutorial tip and its "Read the Wiki" reply too). `JournalService`, the
+  dialog component and the `story.journal.*` keys keep their internal
+  names.
+- Tutorial skip stays a context row after Settings, shown only while
+  eligible.
+
+The rows are ngx-ui `libGameBtn` (ghost). The cursor is still the shared
+panel's `.selected` row from `pmd-menu-panel.scss`, because the menu does
+not move DOM focus off the canvas (`hub-menu.component.ts`'s docblock).
+
 ### 3.3 Settings is one dialog
 
 **Decided.** `audio-settings-dialog` is THE settings dialog. It gains a
@@ -273,7 +296,9 @@ Found while taking the inventory. Each is a ticket of its own:
 
 ## Journal (ticket 2002, 2026-10-14)
 
-The town Tab/START menu adds Journal between Logs and Settings. It opens the
+The town Tab/START menu adds Journal between Logs and Settings (renamed
+Wiki on 2026-10-28, §3.2's regrouping, which also folded Logs into Team).
+It opens the
 existing wiki inside a dialog, retaining the live Phaser scene rather than
 routing it away. `JournalService.openJournal(section)` accepts canonical
 wiki section IDs such as `multiplayer`, `battle`, `floors` and `recruitment`.

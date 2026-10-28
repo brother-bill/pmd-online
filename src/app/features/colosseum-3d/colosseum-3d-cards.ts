@@ -261,28 +261,63 @@ export class MirrorTextures {
 
 // ─── Instanced cards: the crowd ───────────────────────────────────────────
 
+/**
+ * The 3D stands move as the 2D ones do (`colosseum-crowd-plan.ts`): each
+ * body its own bob (an eased sine) or hop (a parabola) from its seeded
+ * period, height and phase, a few playing their Idle loop, and a cheer that
+ * ripples out from the action, two parabolic hops a body. All of it is
+ * worked out here per vertex from per-body attributes and a cheer per stand
+ * (`uWave`), so a frame costs four uniforms whatever the head count. Lifts
+ * are rounded to whole drawing-buffer px, which at the 3D view's scale is a
+ * fraction of a texel: smooth at 60 fps, still crisp.
+ */
 const CROWD_VERTEX = /* glsl */ `
 attribute vec3 aAnchor;
 attribute vec4 aQuad;
 attribute vec4 aUv;
-attribute vec2 aShade;   // brightness, bob phase
+attribute float aShade;
+attribute vec4 aMotion;  // height (texels), period (s), phase (0..1), 1 = hop (parabola), 0 = bob (sine)
+attribute vec3 aCheer;   // cheer height scale, lag (s), hop (s)
+attribute vec3 aAnim;    // frames, frame time (s), u step a frame
 attribute float aStand;
 uniform float uScale;
 uniform vec2 uViewport;
 uniform float uTime;
-uniform float uBob;
-uniform vec4 uBounce;    // per stand, drawing-buffer px up
+uniform float uMotion;   // 0 under reduced motion
+uniform vec4 uWave[4];   // per stand: start (s, uTime's clock; < -1e5 none), origin x (world px; < 0 none), base height (texels), unused
+uniform vec4 uOrder;     // whole-bowl cheer start per stand (s)
+uniform float uRipple;   // s per world px
+uniform float uMinHop;
+uniform float uTile;
 varying vec2 vUv;
 varying float vShade;
+float standPick(vec4 v) {
+    return aStand < 0.5 ? v.x : aStand < 1.5 ? v.y : aStand < 2.5 ? v.z : v.w;
+}
 void main() {
     vec2 corner = vec2(position.x + 0.5, position.y);
-    vUv = vec2(mix(aUv.x, aUv.z, corner.x), mix(aUv.y, aUv.w, corner.y));
-    vShade = aShade.x;
+    float frame = aAnim.x > 1.5 ? mod(floor(uMotion * (uTime / aAnim.y + aMotion.z * aAnim.x)), aAnim.x) : 0.0;
+    vUv = vec2(mix(aUv.x, aUv.z, corner.x) + frame * aAnim.z, mix(aUv.y, aUv.w, corner.y));
+    vShade = aShade;
     vec4 clip = projectionMatrix * viewMatrix * vec4(aAnchor, 1.0);
     vec2 px = (clip.xy / clip.w * 0.5 + 0.5) * uViewport;
-    float bounce = aStand < 0.5 ? uBounce.x : aStand < 1.5 ? uBounce.y : aStand < 2.5 ? uBounce.z : uBounce.w;
-    float bob = floor(uBob * (0.5 + 0.5 * sin(uTime * 7.0 + aShade.y)) + 0.5);
-    vec2 p = floor(px + 0.5) + vec2(0.0, floor(bounce + 0.5) + bob) + (aQuad.xy + corner * aQuad.zw) * uScale;
+    vec4 wave = aStand < 0.5 ? uWave[0] : aStand < 1.5 ? uWave[1] : aStand < 2.5 ? uWave[2] : uWave[3];
+    float lift = 0.0;
+    float t = -1.0;
+    if (wave.x > -1e5) {
+        float delay = (wave.y < 0.0 ? standPick(uOrder) : abs(aAnchor.x * uTile - wave.y) * uRipple) + aCheer.y;
+        t = uTime - wave.x - delay;
+    }
+    if (t >= 0.0 && t < aCheer.z * 2.0) {
+        float u = fract(t / aCheer.z);
+        lift = max(uMinHop, aCheer.x * wave.z) * 4.0 * u * (1.0 - u);
+    } else {
+        float u = fract(uTime / aMotion.y + aMotion.z);
+        float shape = aMotion.w > 0.5 ? 4.0 * u * (1.0 - u) : 0.5 - 0.5 * cos(6.2831853 * u);
+        lift = aMotion.x * shape;
+    }
+    lift *= uMotion;
+    vec2 p = floor(px + 0.5) + vec2(0.0, floor(lift * uScale + 0.5)) + (aQuad.xy + corner * aQuad.zw) * uScale;
     vec3 toCam = normalize(cameraPosition - aAnchor);
     vec4 depthClip = projectionMatrix * viewMatrix * vec4(aAnchor + toCam * 0.3, 1.0);
     gl_Position = vec4((p / uViewport * 2.0 - 1.0) * depthClip.w, depthClip.z, depthClip.w);
@@ -305,15 +340,36 @@ export interface CrowdBody {
     readonly anchor: THREE.Vector3;
     /** Texels: left, bottom from the feet (y up), width, height (already shrunk for its tier). */
     readonly quad: readonly [number, number, number, number];
-    /** UV rect: u0, v0, u1, v1. */
+    /** UV rect of its first frame: u0, v0, u1, v1. */
     readonly uv: readonly [number, number, number, number];
     readonly shade: number;
-    readonly phase: number;
+    /** Its resting motion: height (texels), period (s), phase (0..1), whether it hops (else bobs). */
+    readonly motion: readonly [number, number, number, boolean];
+    /** Its part in a cheer: height scale, lag (s), one hop (s). */
+    readonly cheer: readonly [number, number, number];
+    /** Its Idle loop: frames (1: it holds one), frame time (s), u step a frame. */
+    readonly anim: readonly [number, number, number];
     /** 0 north, 1 south, 2 west, 3 east. */
     readonly stand: number;
 }
 
-/** One species' bodies in the stands, one draw. */
+/** A stand's cheer for the shader: start (s), origin x (world px, < 0 none), base height (texels). */
+export interface CrowdWave {
+    start: number;
+    originX: number;
+    height: number;
+}
+
+/** The constants the shader's cheer reads (the plan's own numbers). */
+export interface CrowdCheerRules {
+    /** Whole-bowl cheer start per stand (s), north, south, west, east. */
+    order: readonly [number, number, number, number];
+    /** s per world px of the ripple. */
+    ripple: number;
+    minHop: number;
+}
+
+/** One sheet's bodies in the stands, one draw. */
 export class CrowdBatch {
     readonly mesh: THREE.Mesh;
     private readonly uniforms: {
@@ -321,31 +377,44 @@ export class CrowdBatch {
         uScale: THREE.IUniform<number>;
         uViewport: THREE.IUniform<THREE.Vector2>;
         uTime: THREE.IUniform<number>;
-        uBob: THREE.IUniform<number>;
-        uBounce: THREE.IUniform<THREE.Vector4>;
+        uMotion: THREE.IUniform<number>;
+        uWave: THREE.IUniform<THREE.Vector4[]>;
+        uOrder: THREE.IUniform<THREE.Vector4>;
+        uRipple: THREE.IUniform<number>;
+        uMinHop: THREE.IUniform<number>;
+        uTile: THREE.IUniform<number>;
         uTint: THREE.IUniform<THREE.Color>;
     };
 
-    constructor(texture: THREE.Texture, bodies: readonly CrowdBody[]) {
+    constructor(texture: THREE.Texture, bodies: readonly CrowdBody[], rules: CrowdCheerRules, tilePx: number) {
         const geometry = new THREE.InstancedBufferGeometry();
         geometry.index = QUAD.index;
         geometry.setAttribute('position', QUAD.getAttribute('position'));
         const anchor = new Float32Array(bodies.length * 3);
         const quad = new Float32Array(bodies.length * 4);
         const uv = new Float32Array(bodies.length * 4);
-        const shade = new Float32Array(bodies.length * 2);
+        const shade = new Float32Array(bodies.length);
+        const motion = new Float32Array(bodies.length * 4);
+        const cheer = new Float32Array(bodies.length * 3);
+        const anim = new Float32Array(bodies.length * 3);
         const stand = new Float32Array(bodies.length);
         bodies.forEach((b, i) => {
             anchor.set([b.anchor.x, b.anchor.y, b.anchor.z], i * 3);
             quad.set(b.quad, i * 4);
             uv.set(b.uv, i * 4);
-            shade.set([b.shade, b.phase], i * 2);
+            shade[i] = b.shade;
+            motion.set([b.motion[0], Math.max(0.05, b.motion[1]), b.motion[2], b.motion[3] ? 1 : 0], i * 4);
+            cheer.set([b.cheer[0], b.cheer[1], Math.max(0.05, b.cheer[2])], i * 3);
+            anim.set([b.anim[0], Math.max(0.02, b.anim[1]), b.anim[2]], i * 3);
             stand[i] = b.stand;
         });
         geometry.setAttribute('aAnchor', new THREE.InstancedBufferAttribute(anchor, 3));
         geometry.setAttribute('aQuad', new THREE.InstancedBufferAttribute(quad, 4));
         geometry.setAttribute('aUv', new THREE.InstancedBufferAttribute(uv, 4));
-        geometry.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 2));
+        geometry.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 1));
+        geometry.setAttribute('aMotion', new THREE.InstancedBufferAttribute(motion, 4));
+        geometry.setAttribute('aCheer', new THREE.InstancedBufferAttribute(cheer, 3));
+        geometry.setAttribute('aAnim', new THREE.InstancedBufferAttribute(anim, 3));
         geometry.setAttribute('aStand', new THREE.InstancedBufferAttribute(stand, 1));
         geometry.instanceCount = bodies.length;
         this.uniforms = {
@@ -353,8 +422,12 @@ export class CrowdBatch {
             uScale: { value: 1 },
             uViewport: { value: new THREE.Vector2(1, 1) },
             uTime: { value: 0 },
-            uBob: { value: 0 },
-            uBounce: { value: new THREE.Vector4() },
+            uMotion: { value: 1 },
+            uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e6, -1, 0, 0)) },
+            uOrder: { value: new THREE.Vector4(...rules.order) },
+            uRipple: { value: rules.ripple },
+            uMinHop: { value: rules.minHop },
+            uTile: { value: tilePx },
             uTint: { value: new THREE.Color(1, 1, 1) },
         };
         this.mesh = new THREE.Mesh(
@@ -364,19 +437,24 @@ export class CrowdBatch {
         this.mesh.frustumCulled = false;
     }
 
-    update(view: CardView, timeSec: number, bobPx: number, bounce: THREE.Vector4): void {
+    /** `waves` per stand (north, south, west, east), null at rest; `motion` 0 holds every body still. */
+    update(view: CardView, timeSec: number, motion: number, waves: readonly (CrowdWave | null)[]): void {
         this.uniforms.uScale.value = view.scale;
         this.uniforms.uViewport.value.copy(view.viewportPx);
         this.uniforms.uTime.value = timeSec;
-        this.uniforms.uBob.value = bobPx;
-        this.uniforms.uBounce.value.copy(bounce);
+        this.uniforms.uMotion.value = motion;
+        this.uniforms.uWave.value.forEach((v, i) => {
+            const w = waves[i];
+            if (w) v.set(w.start, w.originX, w.height, 0);
+            else v.set(-1e6, -1, 0, 0);
+        });
     }
 
     dispose(): void {
         this.mesh.removeFromParent();
         // The index and position are the shared quad's; only ours go.
         const geometry = this.mesh.geometry;
-        for (const name of ['aAnchor', 'aQuad', 'aUv', 'aShade', 'aStand']) geometry.deleteAttribute(name);
+        for (const name of ['aAnchor', 'aQuad', 'aUv', 'aShade', 'aMotion', 'aCheer', 'aAnim', 'aStand']) geometry.deleteAttribute(name);
         geometry.dispose();
         (this.mesh.material as THREE.Material).dispose();
     }

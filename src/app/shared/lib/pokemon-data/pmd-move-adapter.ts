@@ -241,22 +241,58 @@ function createTackleFallback(moveName: string): PMDMove {
 }
 
 /**
- * Human-readable move info (doc 08 Info panels): PMD-adapted numbers plus
- * the mainline short description for the effect.
+ * One move's facts as fields, for a panel that labels each one (the army
+ * picker's move details, `app-move-details`). The numbers are the
+ * PMD-adapted move's, as `getPMDMove` resolves it; an accuracy of 0 is a
+ * sure hit. `description` is registry English, PMD's own line where the
+ * game had one and the mainline shortDesc otherwise, and undefined when
+ * neither knows the move.
  */
-export function describeMove(moveName: string, genNum = 9): string {
+export interface MoveDetails {
+    readonly name: string;
+    readonly type: TypeName;
+    readonly category: PMDMove['category'];
+    readonly basePower: number;
+    readonly accuracy: number;
+    readonly maxPp: number;
+    readonly range: PMDMoveRange;
+    readonly target: PMDMoveTarget;
+    readonly description: string | undefined;
+}
+
+export function moveDetails(moveName: string, genNum = 9): MoveDetails {
     const m = getPMDMove(moveName, genNum);
-    const stats =
-        m.category === 'Status'
-            ? `${m.type} · Status`
-            : `${m.type} · ${m.category} · ${m.basePower} power · ${m.accuracy}% accuracy`;
     // Prefer the PMD-authentic description; fall back to the mainline @pkmn
     // shortDesc (covers the J–R moves the reference truncated, and gen-5+ moves
     // the classic PMD list never had).
     const pmdDesc =
         PMD_MOVE_OVERRIDES[m.id]?.pmdDescription ?? PMD_MOVE_DATA[m.id]?.pmdDescription;
-    const desc = pmdDesc ?? gens.get(genNum).moves.get(moveName)?.shortDesc;
-    return [`${stats} · range: ${m.range}`, desc].filter(Boolean).join(' — ');
+    const description = pmdDesc ?? gens.get(genNum).moves.get(moveName)?.shortDesc;
+    return {
+        name: m.name,
+        type: m.type,
+        category: m.category,
+        basePower: m.basePower,
+        accuracy: m.accuracy,
+        maxPp: m.maxPp,
+        range: m.range,
+        target: m.target,
+        description,
+    };
+}
+
+/**
+ * Human-readable move info (doc 08 Info panels): PMD-adapted numbers plus
+ * the mainline short description for the effect. One English line, built
+ * from `moveDetails`.
+ */
+export function describeMove(moveName: string, genNum = 9): string {
+    const m = moveDetails(moveName, genNum);
+    const stats =
+        m.category === 'Status'
+            ? `${m.type} · Status`
+            : `${m.type} · ${m.category} · ${m.basePower} power · ${m.accuracy}% accuracy`;
+    return [`${stats} · range: ${m.range}`, m.description].filter(Boolean).join(' — ');
 }
 
 /** Re-export the Generations instance for use elsewhere */

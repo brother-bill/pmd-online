@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
-import { BALANCE } from '../../../config/balance.config';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from '../dungeon-depth';
 
@@ -282,12 +281,6 @@ describe('PMDAnimationDriver dungeon y-sort', () => {
         sprite.y = tileToWorld(chestRow - 1);
         fake.fireSceneEvent('postupdate');
         expect(sprite.depth).toBeLessThan(dungeonPropDepth(chestRow));
-    });
-
-    it('brackets accessories by the sorted offset, which never reaches a neighbouring row', async () => {
-        const { driver } = await setup(undefined, { ySorted: true });
-        const offset = (driver as unknown as { accessoryDepthOffset: number }).accessoryDepthOffset;
-        expect(offset).toBe(BALANCE.accessoryDepthOffsetSorted);
     });
 
     it('stops sorting a body a cutscene pinned, and one that was destroyed', async () => {

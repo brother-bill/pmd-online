@@ -1,0 +1,95 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { AppUpdateService } from '../../../../core/services/app-update/app-update.service';
+
+/**
+ * "A new version of PMD Online is ready" (2026-10-28): the service worker
+ * downloaded a newer deploy, and the tab is still on the one it booted.
+ * Reload now, or Later (the next load is the new build either way).
+ *
+ * A toast, not a dialog: it never takes focus or input, because it can land
+ * mid-dungeon, and nothing reloads until the player says so. `role="status"`
+ * announces it without moving a screen reader. Tab and touch reach its
+ * buttons; a pad player meets it again at the next load, which is the new
+ * build regardless, so it claims no pad button from the game.
+ *
+ * Screen space: real px, `--ui-font-scale` 1, an explicit line-height.
+ * Bottom left, clear of the boot notice (bottom centre) and the connection
+ * banner (top).
+ */
+@Component({
+    selector: 'app-update-prompt',
+    standalone: true,
+    imports: [LibGameButtonDirective],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (updates.prompting()) {
+        <div class="toast" role="status">
+            <p class="title">{{ t('app_update.title') }}</p>
+            <p class="description">{{ t('app_update.description') }}</p>
+            <div class="actions">
+                <button type="button" libGameBtn class="action" (click)="updates.reload()">
+                    {{ t('app_update.reload') }}
+                </button>
+                <button type="button" libGameBtn variant="secondary" class="action" (click)="updates.later()">
+                    {{ t('app_update.later') }}
+                </button>
+            </div>
+        </div>
+        }
+    `,
+    styles: [
+        `
+            .toast {
+                position: fixed;
+                left: max(12px, env(safe-area-inset-left));
+                bottom: max(12px, env(safe-area-inset-bottom));
+                z-index: 70;
+                box-sizing: border-box;
+                width: min(340px, 92vw);
+                padding: 10px 12px;
+                /* The rejoin banner's panel (WCAG 1.4.11 for the edge). */
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                border-radius: 6px;
+                background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
+                color: #fff;
+                line-height: 1.2;
+                /* Only its two buttons take clicks: it can sit over a corner
+                   of the HUD for as long as the player leaves it there. */
+                pointer-events: none;
+            }
+
+            .title {
+                margin: 0 0 4px;
+                font-size: 14px;
+                color: var(--pmd-gold);
+            }
+
+            .description {
+                margin: 0 0 8px;
+                font-size: 12px;
+            }
+
+            .actions {
+                display: flex;
+                gap: 8px;
+            }
+
+            .action {
+                pointer-events: auto;
+                font-size: 12px;
+                /* A tap target, not only a click one (WCAG 2.5.8). */
+                min-height: 24px;
+            }
+        `,
+    ],
+})
+export class AppUpdatePromptComponent {
+    protected readonly updates = inject(AppUpdateService);
+    private readonly trans = inject(TranslationService);
+
+    protected t(key: string): string {
+        return String(this.trans.instant(key));
+    }
+}

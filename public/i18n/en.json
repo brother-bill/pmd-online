@@ -50,6 +50,39 @@
         "outage_title": "Online service under maintenance",
         "outage_description": "Your local adventure remains playable. Online features will recover automatically when service returns."
     },
+    "connection_health": {
+        "slow_title": "Connection to the game servers is slow — retrying",
+        "slow_description": "Your adventure keeps going on this device. Loading may take longer than usual.",
+        "unreachable_title": "Can't reach the game servers — retrying",
+        "unreachable_description": "Your adventure on this device keeps working. Online features come back on their own.",
+        "status_link": "What's going on?",
+        "dialog": {
+            "title": "What's going on?",
+            "slow": "Files and online requests are taking much longer than usual to reach the game servers. The game keeps trying, and this notice goes away by itself once the connection recovers.",
+            "unreachable": "The game can't reach its servers right now. It keeps trying, and this notice goes away by itself once they answer again.",
+            "recovered": "The connection is back to normal.",
+            "saved": "Your progress is saved on this device, so nothing is lost while you wait.",
+            "retrying": "If it lasts, the problem is often on the network between you and our servers, not in the game. Reloading the page can help once the connection is better.",
+            "more": "More detail, and how to check:",
+            "ok": "OK"
+        }
+    },
+    "boot_notice": {
+        "slow": "Still loading — your connection to our servers is slow",
+        "progress": "{{step}} {{percent}}%",
+        "stuck": "This is taking much longer than it should.",
+        "retry": "Try again",
+        "reload": "Reload",
+        "status_link": "What's going on?",
+        "step_download": "Downloading the game…",
+        "step_start": "Starting up…"
+    },
+    "app_update": {
+        "title": "A new version of PMD Online is ready",
+        "description": "Reload to play it. Your progress is saved.",
+        "reload": "Reload now",
+        "later": "Later"
+    },
     "common_play": "Play",
     "common_settings": "Settings",
     "dungeon_select": {
@@ -1601,7 +1634,7 @@
                     "oran": "An Oran Berry restores health. Use one when you're hurt, before the next hit catches you out.",
                     "reviver": "A Reviver Seed can get you back on your feet if you faint. Keep one in your bag for a rough turn.",
                     "coop": "When we play with others, only players within range of a fight wait on each other's turns. Everyone else can walk freely.",
-                    "journal": "The Journal explains recruiting teammates and deeper things like IQ. We can read it whenever we need a reminder.",
+                    "journal": "The Wiki explains recruiting teammates and deeper things like IQ. We can read it whenever we need a reminder.",
                     "enemy-near": "There's an enemy nearby. Stay close and watch which tile you step onto.",
                     "facing": {
                         "keyboard": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and a direction key points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
@@ -1638,7 +1671,7 @@
                 },
                 "journal-choice": {
                     "keep-going": "Keep going",
-                    "read": "Read Journal"
+                    "read": "Read the Wiki"
                 }
             },
             "intro": {
@@ -3801,7 +3834,6 @@
                     "back": "Back",
                     "put-back": "Put back",
                     "close": "Close",
-                    "orbit": "Look",
                     "zoom": "Zoom",
                     "recentre": "Recentre"
                 },
@@ -4527,10 +4559,6 @@
                 "no-room": "There is no room to show in 3D.",
                 "camera": {
                     "label": "Camera",
-                    "orbit-left": "Look left",
-                    "orbit-right": "Look right",
-                    "raise": "Plan view",
-                    "lower": "Stage view",
                     "zoom-in": "Zoom in",
                     "zoom-out": "Zoom out"
                 },
@@ -6468,6 +6496,53 @@
                 }
             }
         },
+        "moveDetails": {
+            "label": {
+                "type": "Type",
+                "category": "Category",
+                "power": "Power",
+                "accuracy": "Accuracy",
+                "pp": "PP",
+                "range": "Range",
+                "target": "Targets",
+                "effect": "Effect"
+            },
+            "category": {
+                "Physical": "Physical",
+                "Special": "Special",
+                "Status": "Status"
+            },
+            "power": {
+                "none": "—"
+            },
+            "accuracy": {
+                "value": "{{value}}%",
+                "sure": "Never misses"
+            },
+            "range": {
+                "front-1": "The tile in front",
+                "front-1-wide": "The tile in front and both front corners",
+                "front-2": "Up to 2 tiles ahead",
+                "front-area": "Two rows ahead, fanning out",
+                "front-10": "A straight line up to 10 tiles, stopping at the first Pokémon",
+                "front-10-piercing": "A straight line up to 10 tiles, passing through Pokémon",
+                "front-endlessly": "A straight line until it hits a wall",
+                "around-1": "All 8 tiles around the user",
+                "around-2": "Everything within 2 tiles",
+                "room": "The whole room",
+                "floor": "The whole floor",
+                "self": "The user"
+            },
+            "target": {
+                "enemy": "Foes",
+                "ally": "One teammate",
+                "party": "The whole team, user included",
+                "allies-only": "Teammates, not the user",
+                "all": "Everyone in range but the user",
+                "self": "The user"
+            },
+            "empty": "Pick a move to see what it does."
+        },
         "status": {
             "title": "Status",
             "open": "Status",
@@ -7584,8 +7659,6 @@
                 "issueReport": "Send a report",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Switch between the 2D and 3D view",
-                "homeCameraLeft": "3D camera: look left",
-                "homeCameraRight": "3D camera: look right",
                 "homeCameraZoomIn": "3D camera: zoom in",
                 "homeCameraZoomOut": "3D camera: zoom out",
                 "homeCameraRecentre": "3D camera: recentre",
@@ -7633,13 +7706,11 @@
                 "dpadDown": "D-pad down",
                 "dpadLeft": "D-pad left",
                 "dpadRight": "D-pad right",
-                "other": "Button {{n}}",
-                "rightStickLeft": "Right stick flick left",
-                "rightStickRight": "Right stick flick right"
+                "other": "Button {{n}}"
             },
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
-                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. On a controller, flick the right stick left or right to look that way, or down and up for the plan and stage views. The camera buttons at the top left do the same."
+                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too."
             }
         },
         "partner_select": {
@@ -7675,13 +7746,13 @@
             "bag": "Bag",
             "moves": "Moves",
             "team": "Team",
-            "logs": "Logs",
             "settings": "Settings",
             "rename": "Rename team",
             "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
-            "journal": "Journal"
+            "online": "Online",
+            "wiki": "Wiki"
         },
         "zosma": {
             "menu": "Zosma",
@@ -8157,8 +8228,8 @@
             }
         },
         "journal": {
-            "title": "Journal",
-            "close": "Close Journal",
+            "title": "Wiki",
+            "close": "Close Wiki",
             "edition": "The handbook is in English. Co-op turns below are translated into your chosen language. Contains progression spoilers.",
             "coop_title": "Co-op turns",
             "coop_danger": "A round waits only on players within {{range}} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.",
