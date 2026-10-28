@@ -5578,6 +5578,53 @@
                 }
             }
         },
+        "moveDetails": {
+            "label": {
+                "type": "Tipo",
+                "category": "Categoría",
+                "power": "Potencia",
+                "accuracy": "Precisión",
+                "pp": "PP",
+                "range": "Alcance",
+                "target": "Afecta a",
+                "effect": "Efecto"
+            },
+            "category": {
+                "Physical": "Física",
+                "Special": "Especial",
+                "Status": "Estado"
+            },
+            "power": {
+                "none": "—"
+            },
+            "accuracy": {
+                "value": "{{value}} %",
+                "sure": "Nunca falla"
+            },
+            "range": {
+                "front-1": "La casilla de enfrente",
+                "front-1-wide": "La casilla de enfrente y sus dos esquinas",
+                "front-2": "Hasta 2 casillas por delante",
+                "front-area": "Dos filas por delante, en abanico",
+                "front-10": "Una línea recta de hasta 10 casillas; se detiene en el primer Pokémon",
+                "front-10-piercing": "Una línea recta de hasta 10 casillas; atraviesa a los Pokémon",
+                "front-endlessly": "Una línea recta hasta chocar con una pared",
+                "around-1": "Las 8 casillas alrededor del usuario",
+                "around-2": "Todo a 2 casillas o menos",
+                "room": "Toda la sala",
+                "floor": "Todo el piso",
+                "self": "El usuario"
+            },
+            "target": {
+                "enemy": "Enemigos",
+                "ally": "Un compañero",
+                "party": "Todo el equipo, usuario incluido",
+                "allies-only": "Los compañeros, no el usuario",
+                "all": "Todos en el alcance menos el usuario",
+                "self": "El usuario"
+            },
+            "empty": "Elige un movimiento para ver qué hace."
+        },
         "status": {
             "title": "Estado",
             "open": "Estado",

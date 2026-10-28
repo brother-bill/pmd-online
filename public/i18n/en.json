@@ -6463,6 +6463,53 @@
                 }
             }
         },
+        "moveDetails": {
+            "label": {
+                "type": "Type",
+                "category": "Category",
+                "power": "Power",
+                "accuracy": "Accuracy",
+                "pp": "PP",
+                "range": "Range",
+                "target": "Targets",
+                "effect": "Effect"
+            },
+            "category": {
+                "Physical": "Physical",
+                "Special": "Special",
+                "Status": "Status"
+            },
+            "power": {
+                "none": "—"
+            },
+            "accuracy": {
+                "value": "{{value}}%",
+                "sure": "Never misses"
+            },
+            "range": {
+                "front-1": "The tile in front",
+                "front-1-wide": "The tile in front and both front corners",
+                "front-2": "Up to 2 tiles ahead",
+                "front-area": "Two rows ahead, fanning out",
+                "front-10": "A straight line up to 10 tiles, stopping at the first Pokémon",
+                "front-10-piercing": "A straight line up to 10 tiles, passing through Pokémon",
+                "front-endlessly": "A straight line until it hits a wall",
+                "around-1": "All 8 tiles around the user",
+                "around-2": "Everything within 2 tiles",
+                "room": "The whole room",
+                "floor": "The whole floor",
+                "self": "The user"
+            },
+            "target": {
+                "enemy": "Foes",
+                "ally": "One teammate",
+                "party": "The whole team, user included",
+                "allies-only": "Teammates, not the user",
+                "all": "Everyone in range but the user",
+                "self": "The user"
+            },
+            "empty": "Pick a move to see what it does."
+        },
         "status": {
             "title": "Status",
             "open": "Status",
