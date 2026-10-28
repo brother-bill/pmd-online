@@ -869,27 +869,6 @@ export const BALANCE = {
             coinFloorPx: 4,
         },
     },
-    /** Accessories bracket the body (10 → 9.9/10.1), inside effects at 9.5/10.5. */
-    accessoryDepthOffset: 0.1,
-    /**
-     * The same bracket, for a room whose bodies are Y-SORTED into one band.
-     *
-     * A dungeon draws mons at a flat 10 and its effects at 9.5/10.5, so 0.1 is
-     * a tenth of the nearest gap there. A y-sorted room has no gap of that
-     * size at all: `districtActorDepth` spends `ROW_DEPTH_STEP` (0.01) per
-     * 16px row, so the club's whole floor is ~25.3–25.7 and 0.1 is a quarter
-     * of the room — a hat drawn a quarter of the floor in front of the head
-     * wearing it, sorted over every dancer in between (owner 2026-09-22, the
-     * Stadium wardrobe pass).
-     *
-     * Half the shadow gap (`SHADOW_DEPTH_GAP` = 0.001) is the value, and the
-     * reasoning is the shadow's: an accessory belongs to ONE body and must
-     * never sort away from it, so its bracket has to be smaller than the
-     * smallest gap the body itself owns. Under it, a `behind` hat still draws
-     * over that body's own shadow, and no accessory can reach the next body
-     * however close the two are standing.
-     */
-    accessoryDepthOffsetSorted: 0.0005,
     /** Ignore neutral stick noise when choosing prompt glyphs. */
     inputDeviceDeadzone: 0.15,
     /**

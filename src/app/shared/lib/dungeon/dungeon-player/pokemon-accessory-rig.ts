@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../../../config/accessories.config';
-import { BALANCE } from '../../../config/balance.config';
 import { registerOutdoorPokemon } from '../../lighting/town-lighting';
 import type { LightingRegistration } from '../../lighting/lighting.types';
 import { accessoryFrame, resolveAccessoryPose } from './accessory-pose';
@@ -37,6 +36,43 @@ function ensureTexture(scene: Phaser.Scene): void {
     texture.refresh();
 }
 
+const depthBits = new DataView(new ArrayBuffer(8));
+
+/**
+ * Where an accessory sorts: the very next depth a JS number can hold on its
+ * side of the body (one ulp in front for `front`, one behind for `behind`).
+ *
+ * It used to be `body.depth ± offset`, and the offset was a room's call: the
+ * dungeon's 0.1, and a y-sorted room had to ask for a smaller one. Most
+ * never did. A town spends 0.01 of depth per 16px row, so 0.1 is ten rows:
+ * a hat sorted over every tree and roof whose foot stood less than ten rows
+ * south of its wearer, floating there while the body was hidden behind it
+ * (owner 2026-10-28). No offset is small enough for every room, and an ulp
+ * needs none: nothing can sort strictly between a depth and its neighbour,
+ * so whatever covers the body covers what it wears, in every room alike.
+ * (Phaser compares depths as JS numbers, so one ulp is a real order.)
+ */
+export function accessoryDepth(bodyDepth: number, layer: 'front' | 'behind'): number {
+    if (!Number.isFinite(bodyDepth)) return bodyDepth;
+    const up = layer === 'front';
+    if (bodyDepth === 0) return up ? Number.MIN_VALUE : -Number.MIN_VALUE;
+    depthBits.setFloat64(0, bodyDepth);
+    // A float's bits count up with its magnitude, so a step away from zero is
+    // +1 on them, carried across the two 32-bit halves.
+    let high = depthBits.getUint32(0);
+    let low = depthBits.getUint32(4);
+    if (up === bodyDepth > 0) {
+        low = (low + 1) >>> 0;
+        if (low === 0) high += 1;
+    } else {
+        if (low === 0) high -= 1;
+        low = (low - 1) >>> 0;
+    }
+    depthBits.setUint32(0, high);
+    depthBits.setUint32(4, low);
+    return depthBits.getFloat64(0);
+}
+
 /** Only equipped bodies own a rig. Images follow the body's rendered frame and transforms. */
 export class PokemonAccessoryRig {
     private readonly attachments: {
@@ -57,12 +93,6 @@ export class PokemonAccessoryRig {
         private readonly body: Phaser.GameObjects.Sprite,
         definitions: readonly AccessoryDefinition[],
         private readonly offsetsFor: (animation: string, texture: string) => OffsetData | undefined,
-        /**
-         * How far in front of / behind its body an attachment sorts. The
-         * dungeon's flat-depth bracket by default; a y-sorted room passes its
-         * own, far smaller one (`BALANCE.accessoryDepthOffsetSorted`).
-         */
-        private readonly depthOffset: number = BALANCE.accessoryDepthOffset,
     ) {
         ensureTexture(scene);
         this.attachments = definitions.map(definition => ({
@@ -139,7 +169,7 @@ export class PokemonAccessoryRig {
             image.setOrigin(body.flipX ? 1 - originX : originX, body.flipY ? 1 - originY : originY);
             image.setScale(body.scaleX, body.scaleY).setFlip(body.flipX, body.flipY);
             image.setRotation(body.rotation + pose.rotation * (body.flipX !== body.flipY ? -1 : 1));
-            const depth = body.depth + (pose.layer === 'front' ? 1 : -1) * this.depthOffset;
+            const depth = accessoryDepth(body.depth, pose.layer);
             // Phaser queues a scene-wide sort even when setDepth receives the same value.
             if (image.depth !== depth) image.setDepth(depth);
             image.setAlpha(body.alpha);

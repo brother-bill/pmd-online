@@ -172,7 +172,6 @@ describe('CosmeticsLayer', () => {
                 calls.push([...ids]);
                 return [...ids];
             }),
-            setAccessoryDepthOffset: vi.fn(),
         };
         return { driver: driver as unknown as PMDAnimationDriver, calls, raw: driver };
     }
@@ -198,7 +197,7 @@ describe('CosmeticsLayer', () => {
         return { layer, drivers, grants, ownership };
     }
 
-    it('dresses every chef for service once, with the sorted depth, and back in their wardrobe at ended', () => {
+    it('dresses every chef for service once, and back in their wardrobe at ended', () => {
         const { layer, drivers } = setup();
         const state = initKitchen(SETUP);
         const service = { ...state, phase: 'service' as const };
@@ -207,9 +206,6 @@ describe('CosmeticsLayer', () => {
         expect(drivers[0].calls).toEqual([['sunglasses', CHEF_TOQUE]]);
         // A peer's golden toque is read off what they wear: never filtered by what this player owns.
         expect(drivers[1].calls).toEqual([[GOLDEN_TOQUE]]);
-        expect(drivers[0].raw.setAccessoryDepthOffset).toHaveBeenCalledExactlyOnceWith(
-            BALANCE.accessoryDepthOffsetSorted,
-        );
         layer.render({ ...state, phase: 'ended' });
         expect(drivers[0].calls.at(-1)).toEqual(['straw-hat', 'sunglasses']);
         expect(drivers[1].calls.at(-1)).toEqual(['golden-toque']);
