@@ -33,16 +33,18 @@ function centre(col: number, row: number) {
     return gridToWorld(shell.grid, col + 0.5, row + 0.5);
 }
 
-const STOPS = HOME_3D_STAGE.editor;
+/** The stage camera's one angle: straight on, at the stage pitch. */
+const YAW = 0;
+const PITCH = HOME_3D_STAGE.pitch;
 
 /**
- * The stage camera at one of the editor's stops, framed as the view frames
+ * The stage camera, framed as the view frames
  * the room (`home3dFrameDistance`), and drawn clear of the docked palette's
  * `inset` (the scene's `setViewOffset`) when there is one.
  */
 function camera(
-    az: number = STOPS.startYaw,
-    polar: number = STOPS.startPitch,
+    az: number = YAW,
+    polar: number = PITCH,
     inset = 0,
     room: RoomLayout = ROOM,
 ): THREE.PerspectiveCamera {
@@ -50,7 +52,7 @@ function camera(
     const cam = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
     const framed = home3dShell(room);
     const pivot = new THREE.Vector3(framed.centre.x, framed.centre.y, framed.centre.z);
-    const fit = home3dFrameDistance(framed, { pitches: STOPS.pitchStops, aspect: aspect * (1 - inset), fitWidth: true });
+    const fit = home3dFrameDistance(framed, { pitches: [PITCH], aspect: aspect * (1 - inset), fitWidth: true });
     const dist = Math.min(HOME_3D_STAGE.maxDistance, Math.max(HOME_3D_STAGE.minDistance, fit));
     placeOrbitCamera(cam, pivot, { az, polar, dist });
     if (inset > 0) cam.setViewOffset(1600, 900, (1600 * inset) / 2, 0, 1600, 900);
@@ -58,8 +60,8 @@ function camera(
     return cam;
 }
 
-/** Every stop the editor's camera can stand on: three looks, Plan and Stage. */
-const EVERY_STOP = STOPS.yawStops.flatMap(az => STOPS.pitchStops.map(polar => [az, polar] as const));
+/** The one angle the camera stands at: nothing turns it (owner playtest 2026-10-27). */
+const EVERY_STOP = [[YAW, PITCH]] as const;
 
 const RECT = { left: 100, top: 50, width: 1600, height: 900 };
 
@@ -100,10 +102,6 @@ describe('home3dPickCell — a ray to a cell', () => {
 
 describe('Home3dPicker — the raycaster, through a real camera', () => {
     const picker = new Home3dPicker();
-
-    it('has six stops to stand on: three looks, each at Plan and at Stage', () => {
-        expect(EVERY_STOP).toHaveLength(6);
-    });
 
     for (const [az, polar] of EVERY_STOP) {
         for (const inset of [0, 0.35]) {
@@ -284,7 +282,7 @@ describe('Home3dPicker.pickPiece — a click on a piece\'s picture', () => {
         const room = await furnished(FURNISHED, false);
         try {
             const cam = camera();
-            room.faceView(STOPS.startYaw);
+            room.faceView(YAW);
             const gap = onCard(room, cam, 0.5, 0.12);
             const top = onCard(room, cam, 0.5, 0.9);
             expect(picker.pickPiece(cam, FURNISHED, RECT, gap.x, gap.y, room.standingPieces())?.instanceId).toBeNull();
@@ -299,8 +297,8 @@ describe('Home3dPicker.pickPiece — a click on a piece\'s picture', () => {
         const layout: RoomLayout = { ...ROOM, placed: [behind, TALL_ITEM] };
         const room = await furnished(layout);
         try {
-            const cam = camera(STOPS.startYaw, STOPS.pitchStops[STOPS.pitchStops.length - 1]);
-            room.faceView(STOPS.startYaw);
+            const cam = camera(YAW, PITCH);
+            room.faceView(YAW);
             const front = onCard(room, cam, 0.5, 0.5);
             expect(picker.pickPiece(cam, layout, RECT, front.x, front.y, room.standingPieces())?.instanceId).toBe(TALL_ITEM.instanceId);
         } finally {
@@ -312,7 +310,7 @@ describe('Home3dPicker.pickPiece — a click on a piece\'s picture', () => {
         const room = await furnished();
         try {
             const cam = camera();
-            room.faceView(STOPS.startYaw);
+            room.faceView(YAW);
             const top = onCard(room, cam, 0.5, 0.9);
             const floor = picker.pick(cam, FURNISHED, RECT, top.x, top.y);
             expect(picker.pickPiece(cam, { ...FURNISHED, placed: [] }, RECT, top.x, top.y, room.standingPieces())).toEqual({ cell: floor, instanceId: null });

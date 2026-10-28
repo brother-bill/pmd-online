@@ -756,7 +756,7 @@ describe('Home3dActorBillboards — a failed load', () => {
 
 describe('Home3dScene — one room frame and stable billboards per tick', () => {
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
-    const pose = { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance };
+    const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance };
 
     function sheet() {
         return {
@@ -838,7 +838,7 @@ describe('Home3dScene — independent benchmark windows', () => {
         });
         const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
         const scene = new HeadlessHome3dScene(document.createElement('canvas'), { ...ROOM, placed: [] }, {
-            camera: { step: () => ({ az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance }) },
+            camera: { step: () => ({ az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance }) },
             resolveAssetUrl: path => path,
             onContextLost: vi.fn(),
             onFrameError: vi.fn(),
@@ -952,7 +952,7 @@ describe('Home3dScene — the walk target moves the real camera pivot', () => {
         }
     }
 
-    const pose = { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance };
+    const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance };
 
     function expectAim(camera: THREE.Camera, x: number) {
         const centre = home3dShell(ROOM).centre;
@@ -1088,10 +1088,12 @@ describe('Home3dScene — the stage camera\'s view plane and framing (doc 56 §4
     it('turns every card, and the ghost in hand, to the pose\'s yaw — the view plane, not the lens\'s position', () => {
         const faceView = vi.spyOn(Home3dRoom.prototype, 'faceView');
         const cursorFrame = vi.spyOn(Home3dCursor.prototype, 'frame');
-        const { done } = oneFrame({ az: HOME_3D_STAGE.editor.yawStops[0], polar: HOME_3D_STAGE.editor.startPitch, dist: 6 });
+        // The stage camera's yaw is always 0; any pose's yaw is the cards'.
+        const yaw = 0.35;
+        const { done } = oneFrame({ az: yaw, polar: HOME_3D_STAGE.pitch, dist: 6 });
         try {
-            expect(faceView).toHaveBeenLastCalledWith(HOME_3D_STAGE.editor.yawStops[0]);
-            expect(cursorFrame.mock.lastCall![1]).toBe(HOME_3D_STAGE.editor.yawStops[0]);
+            expect(faceView).toHaveBeenLastCalledWith(yaw);
+            expect(cursorFrame.mock.lastCall![1]).toBe(yaw);
         } finally {
             done();
             faceView.mockRestore();
@@ -1101,7 +1103,7 @@ describe('Home3dScene — the stage camera\'s view plane and framing (doc 56 §4
 
     it('picks a piece through the room it draws, and carries the highlight into a rebuilt room', () => {
         const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 3, y: 3, rot: 0, layer: 'object' };
-        const pose = { az: 0, polar: HOME_3D_STAGE.editor.startPitch, dist: 6 };
+        const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: 6 };
         const { scene, camera, done } = oneFrame(pose, built => {
             built.resize(1000, 500, 1);
             built.showRoom({ ...ROOM, placed: [table] }, art, '');
@@ -1130,7 +1132,7 @@ describe('Home3dScene — the stage camera\'s view plane and framing (doc 56 §4
     });
 
     it('draws the pivot in the middle of what the inset leaves, and picks back what it projects there', () => {
-        const pose = { az: 0, polar: HOME_3D_STAGE.editor.startPitch, dist: 6 };
+        const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: 6 };
         const { scene, camera, done } = oneFrame(pose, built => {
             built.resize(1000, 500, 1);
             built.setFrameInset(0.4);
@@ -1158,7 +1160,7 @@ describe('Home3dScene — the stage camera\'s view plane and framing (doc 56 §4
 
 describe('Home3dScene — a failure never strands the renderer', () => {
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
-    const pose = { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist: HOME_3D_STAGE.startDistance };
+    const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance };
 
     it('a frame that throws calls the failure hook once and asks for no further frame', () => {
         const callbacks: FrameRequestCallback[] = [];

@@ -2916,7 +2916,6 @@
                     "back": "Atrás",
                     "put-back": "Devolver",
                     "close": "Cerrar",
-                    "orbit": "Mirar",
                     "zoom": "Zoom",
                     "recentre": "Centrar"
                 },
@@ -3642,10 +3641,6 @@
                 "no-room": "No hay ninguna habitación que mostrar en 3D.",
                 "camera": {
                     "label": "Cámara",
-                    "orbit-left": "Mirar a la izquierda",
-                    "orbit-right": "Mirar a la derecha",
-                    "raise": "Vista de plano",
-                    "lower": "Vista de escenario",
                     "zoom-in": "Acercar",
                     "zoom-out": "Alejar"
                 },
@@ -6699,8 +6694,6 @@
                 "issueReport": "Enviar un informe",
                 "sprint": "Correr (mantener)",
                 "homeView3d": "Cambiar entre la vista 2D y la 3D",
-                "homeCameraLeft": "Cámara 3D: mirar a la izquierda",
-                "homeCameraRight": "Cámara 3D: mirar a la derecha",
                 "homeCameraZoomIn": "Cámara 3D: acercar",
                 "homeCameraZoomOut": "Cámara 3D: alejar",
                 "homeCameraRecentre": "Cámara 3D: centrar",
@@ -6747,13 +6740,11 @@
                 "dpadDown": "Cruceta abajo",
                 "dpadLeft": "Cruceta izquierda",
                 "dpadRight": "Cruceta derecha",
-                "other": "Botón {{n}}",
-                "rightStickLeft": "Toque del stick derecho a la izquierda",
-                "rightStickRight": "Toque del stick derecho a la derecha"
+                "other": "Botón {{n}}"
             },
             "intro": {
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
-                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Con el mando, da un toque al stick derecho a la izquierda o a la derecha para mirar hacia ese lado, o abajo y arriba para las vistas de plano y de escenario. Los botones de cámara de arriba a la izquierda hacen lo mismo."
+                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan."
             }
         },
         "partner_select": {

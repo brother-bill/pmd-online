@@ -27,7 +27,6 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import {
     ACTION_LABEL_KEYS,
     BINDABLE_PAD_BUTTONS,
-    FIXED_PAD_ROUTE_KEYS,
     GROUP_INTRO_KEYS,
     GROUP_LABEL_KEYS,
     keyName,
@@ -428,8 +427,6 @@ export class ControlsDialogComponent {
 
     protected buttonsText(action: InputAction): string {
         const names = this.bindings.buttonsFor(action).map(button => padButtonName(button, this.t.bind(this)));
-        const fixed = FIXED_PAD_ROUTE_KEYS[action];
-        if (fixed) names.push(this.t(fixed));
         if (names.length === 0) return this.t('story.controls.none');
         return names.join(', ');
     }

@@ -6,7 +6,6 @@ import { disposeObject } from '../../shared/lib/three/dispose-object';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
-import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
 import { HOME_STYLES } from '../../shared/config/home-style.config';
 import { furniture3dKind } from '../../shared/lib/home/furniture-3d-kind';
 import { CELL_PX, propDrawBox } from '../../shared/lib/home/furniture-draw';
@@ -36,6 +35,8 @@ import {
  */
 
 const CELL = HOME_3D.cellWorld;
+/** Yaws inside a turnaround's ±22.5° view: the camera's is always 0, and a card faces whatever it is given. */
+const ANY_YAWS = [-0.35, 0, 0.35];
 
 // Keep the real host id for surfaceHostAt, but pin the art and kind under test.
 const CARD_TABLE: FurnitureDef = {
@@ -523,7 +524,7 @@ describe('turnaround meshes', () => {
         disposeObject(mesh);
         texture.dispose();
     });
-    it('faces the view plane at every look stop without selecting another frame, then reloads on rotation', async () => {
+    it('faces the view plane at any yaw without selecting another frame, then reloads on rotation', async () => {
         const placed = item(pilot.id, 2, 2);
         const r = room([placed]);
         const piece = home3dPiece(r, placed)!;
@@ -535,7 +536,7 @@ describe('turnaround meshes', () => {
         }, { load });
         await Promise.resolve();
         const mesh = view.cardMeshes()[0];
-        for (const yaw of HOME_3D_STAGE.editor.yawStops) {
+        for (const yaw of ANY_YAWS) {
             view.faceView(yaw);
             expect(mesh.rotation.y).toBe(yaw);
         }
@@ -566,7 +567,7 @@ describe('turnaround cursor regression', () => {
         cursor.set({ rect, valid: true, ghost: { piece, art } });
         await Promise.resolve();
         const ghost = cursor.ghostMesh!;
-        for (const yaw of HOME_3D_STAGE.editor.yawStops) {
+        for (const yaw of ANY_YAWS) {
             cursor.frame(0.01, yaw);
             expect(cursor.ghostMesh).toBe(ghost);
             expect(ghost.rotation.y).toBe(yaw);
@@ -583,8 +584,8 @@ describe('turnaround cursor regression', () => {
         expect(load).toHaveBeenCalledTimes(2);
         expect(load.mock.calls[1][0]).toMatchObject({ region: { x: 136, y: 0, w: 68, h: 68 } });
         // The view plane is one yaw for the whole room: the ghost's own spot never turns it.
-        cursor.frame(0.01, HOME_3D_STAGE.editor.yawStops[2]);
-        expect(turnedGhost.rotation.y).toBe(HOME_3D_STAGE.editor.yawStops[2]);
+        cursor.frame(0.01, ANY_YAWS[2]);
+        expect(turnedGhost.rotation.y).toBe(ANY_YAWS[2]);
         cursor.dispose();
         texture.dispose();
     });

@@ -13,18 +13,16 @@ import { acceptsTypedText } from '../../shared/lib/input/typed-text';
 import type { Home3dPick } from './home-3d-pick';
 import type { Home3dStageCamera } from './home-3d-stage-camera';
 
-/** What a camera binding does: press to look left or right, or recentre; hold to zoom. */
-export type Home3dCameraCommand = 'turnLeft' | 'turnRight' | 'zoomIn' | 'zoomOut' | 'recentre';
+/** What a camera binding does: hold to zoom, or press to recentre. Nothing turns the camera. */
+export type Home3dCameraCommand = 'zoomIn' | 'zoomOut' | 'recentre';
 
 /**
  * Each command's action (`INPUT_ACTIONS.HOME_CAMERA_*`). The keys and pad
- * buttons are the player's, from `InputBindingsService` — Z / X, minus /
- * equals, C and R3 by default — never a table here, so a remap reaches the
- * camera, the Controls dialog and the editor's legend at once.
+ * buttons are the player's, from `InputBindingsService` — minus / equals,
+ * C, the triggers and R3 by default — never a table here, so a remap
+ * reaches the camera, the Controls dialog and the editor's legend at once.
  */
 export const HOME_3D_CAMERA_COMMANDS: Readonly<Record<Home3dCameraCommand, InputAction>> = {
-    turnLeft: INPUT_ACTIONS.HOME_CAMERA_LEFT,
-    turnRight: INPUT_ACTIONS.HOME_CAMERA_RIGHT,
     zoomIn: INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN,
     zoomOut: INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT,
     recentre: INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
@@ -75,11 +73,11 @@ function travel(pad: Gamepad | null, buttons: readonly number[], deadzone: numbe
 const WHEEL_LINE_PX = 16;
 
 /**
- * The camera half the controls drive: the stage camera's stops and zoom,
+ * The camera half the controls drive: the stage camera's zoom,
  * and a slide of the stage measured in CSS px — the view knows how far a
  * pixel reaches at the room (`home3dCameraTarget`).
  */
-export interface Home3dCameraTarget extends Pick<Home3dStageCamera, 'peek' | 'view' | 'zoom' | 'wheel' | 'recentre' | 'goal'> {
+export interface Home3dCameraTarget extends Pick<Home3dStageCamera, 'zoom' | 'wheel' | 'recentre' | 'goal'> {
     /** A drag's travel along x, CSS px (right = the stage moves right). */
     slide(dxPx: number): void;
 }
@@ -96,8 +94,6 @@ export function home3dCameraTarget(
     slid: () => void = () => undefined,
 ): Home3dCameraTarget {
     return {
-        peek: dir => camera.peek(dir),
-        view: dir => camera.view(dir),
         zoom: delta => camera.zoom(delta),
         wheel: deltaPx => camera.wheel(deltaPx),
         recentre: () => camera.recentre(),
@@ -151,12 +147,9 @@ function heldKey(event: Pick<KeyboardEvent, 'key' | 'code'>): string {
 const INPUT = HOME_3D.input;
 
 /** One camera button's command — the gesture-free twin of each gesture (WCAG 2.5.7). */
-export type Home3dCameraButton = 'turnLeft' | 'turnRight' | 'plan' | 'stage' | 'zoomIn' | 'zoomOut' | 'recentre';
+export type Home3dCameraButton = 'zoomIn' | 'zoomOut' | 'recentre';
 
-/** The commands a press steps once, and never again while it is held. */
-const STEPPED: readonly Home3dCameraCommand[] = ['turnLeft', 'turnRight', 'recentre'];
-
-/** Which surface the controls drive: walk mode's camera has no looks and no slide. */
+/** Which surface the controls drive: walk mode's camera has no slide. */
 export interface Home3dControlsOptions {
     readonly walk?: boolean;
 }
@@ -168,8 +161,9 @@ export interface Home3dControlsOptions {
  * (`Home3dPointerIntents`) and the camera.
  *
  * The camera is the stage (`Home3dStageCamera`, owner 2026-10-12: "less
- * rotating perspective"): nothing here orbits. Every look is a STOP, and a
- * press steps once however long it is held.
+ * rotating perspective"), and nothing here turns it (owner playtest
+ * 2026-10-27: "Only allow zooming in/out"). No key, button, stick, drag or
+ * pinch changes its yaw or pitch.
  *
  * The rules, chosen so the editor's own inputs are never shadowed:
  * - **Mouse/pen, primary button**: a click places the piece in hand (or
@@ -182,18 +176,16 @@ export interface Home3dControlsOptions {
  * - **One finger**: a tap places or aims; a one-finger drag does nothing,
  *   for the same reason. **Two fingers**: dragging slides, pinching zooms.
  * - **Keys and pad buttons** (`HOME_3D_CAMERA_COMMANDS`, the player's
- *   bindings): a look left or right steps one stop per press, zoom is
- *   held, a press recentres. Which key presses reach here is the view's
- *   call — never one the editor is bound to.
- * - **Pad**: the right stick is a flick, which the camera reads itself; the
- *   bound buttons — the triggers zoom, R3 recentres — are read in `step`,
- *   and zoom only when `step` is told no list has the triggers for paging.
+ *   bindings): zoom is held, a press recentres. Which key presses reach
+ *   here is the view's call — never one the editor is bound to.
+ * - **Pad**: the bound buttons — the triggers zoom, R3 recentres — are
+ *   read in `step`, and zoom only when `step` is told no list has the
+ *   triggers for paging. The right stick is not the camera's.
  * - **Buttons** (`press`): one step per press, every gesture covered. A
  *   slide's single-pointer twin is the cursor: the camera follows it to
  *   any cell, and the touch d-pad moves it.
- * - **Walk mode** (`walk`): the yaw is fixed, so the look keys are not the
- *   camera's (they reach the game), and a drag slides nothing — the camera
- *   follows the leader. Zoom and recentre stay.
+ * - **Walk mode** (`walk`): a drag slides nothing — the camera follows the
+ *   leader. Zoom and recentre stay.
  */
 export class Home3dControls {
     private readonly pointers = new Map<number, Tracked>();
@@ -209,10 +201,10 @@ export class Home3dControls {
      */
     private readonly held = new Map<string, Home3dCameraCommand>();
     /**
-     * Each stepped command's buttons were down last frame (a press steps
-     * once). All down at first: the press that opened the view may still be.
+     * The recentre's buttons were down last frame (a press recentres once).
+     * Down at first: the press that opened the view may still be.
      */
-    private readonly padWas = new Map<Home3dCameraCommand, boolean>(STEPPED.map(command => [command, true]));
+    private recentreWas = true;
     private readonly walk: boolean;
 
     constructor(
@@ -230,7 +222,6 @@ export class Home3dControls {
     keyDown(event: KeyboardEvent): boolean {
         const command = this.routes.commandFor(event);
         if (!command) return false;
-        if (this.walk && (command === 'turnLeft' || command === 'turnRight')) return false;
         if (command === 'zoomIn' || command === 'zoomOut') this.held.set(heldKey(event), command);
         else if (!event.repeat) this.press(command);
         return true;
@@ -258,22 +249,6 @@ export class Home3dControls {
     /** One camera button press: one step of what the matching gesture does. */
     press(button: Home3dCameraButton): void {
         switch (button) {
-            // The thumb convention (`Home3dStageCamera`): looking left is
-            // the thumb going left, which swings the lens to the right.
-            case 'turnLeft':
-                this.camera.peek(-1);
-                break;
-            case 'turnRight':
-                this.camera.peek(1);
-                break;
-            // Pitch is measured from straight down: Plan, nearer top down,
-            // is the thumb going down; the Stage is the thumb going up.
-            case 'plan':
-                this.camera.view(1);
-                break;
-            case 'stage':
-                this.camera.view(-1);
-                break;
             case 'zoomIn':
                 this.camera.zoom(-INPUT.buttonZoom);
                 break;
@@ -291,8 +266,7 @@ export class Home3dControls {
     /**
      * Held zoom keys and bound pad buttons. Zoom's buttons only count when
      * `triggersFree` (no list has focus to page with them — LT/RT are
-     * both, by default). A look or recentre button steps once per press.
-     * The right stick's flick is the camera's own step.
+     * both, by default). A recentre button recentres once per press.
      */
     step(dtSec: number, pad: Gamepad | null, triggersFree: boolean): void {
         const dz = INPUT.triggerDeadzone;
@@ -303,12 +277,9 @@ export class Home3dControls {
         if (triggersFree) zoom += button('zoomOut') - button('zoomIn');
         if (zoom !== 0) this.camera.zoom(zoom * INPUT.zoomPerSec * dtSec);
 
-        for (const command of STEPPED) {
-            const down = button(command) > 0;
-            const live = !this.walk || command === 'recentre';
-            if (down && !this.padWas.get(command) && live) this.press(command);
-            this.padWas.set(command, down);
-        }
+        const recentre = button('recentre') > 0;
+        if (recentre && !this.recentreWas) this.press('recentre');
+        this.recentreWas = recentre;
     }
 
     // ─── pointers ───
@@ -351,7 +322,7 @@ export class Home3dControls {
         if (touches.length < 2) return;
         // Two fingers: the midpoint's travel along x slides the stage, the
         // span's change zooms (spreading them brings the camera in, as on
-        // every map app). Up and down do nothing: there is no orbit.
+        // every map app). Up and down do nothing: nothing turns the camera.
         const prevMidX = this.midX;
         const prevSpan = this.span;
         this.measure();

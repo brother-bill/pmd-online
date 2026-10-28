@@ -34,7 +34,7 @@ export const HOME_3D = {
      * Input (step 3). A press that moves less than `tapSlopPx` CSS px is a
      * tap; more is a drag. One zoom button press moves `buttonZoom` world
      * units; a held zoom key (or a trigger at full travel) `zoomPerSec`. A
-     * trigger under `triggerDeadzone` is resting drift. The camera's stops
+     * trigger under `triggerDeadzone` is resting drift. The camera's angle
      * and clamps are `HOME_3D_STAGE`'s (`home-3d-stage.config.ts`).
      */
     input: {

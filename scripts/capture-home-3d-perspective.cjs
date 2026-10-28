@@ -3,13 +3,14 @@
  * crate, and likely other furniture items, don't match the new perspective").
  * Boots a BUILT app, stands in the tier-2 house (one 12x8 room) and, for
  * every standing furniture row, places it alone in the room, opens the 3D
- * editor and screenshots it at the stage camera's two pitches: Stage (1.0
- * rad, the walk mode's only pitch and the editor's default) and Plan (0.6
- * rad), at centre and both yaw stops. Surface items stand on a `table`. Decals are not captured: a rug or
- * a wall piece is flat in both projections.
+ * editor and screenshots it at the stage camera's one angle: Stage (1.0
+ * rad, straight on). The camera no longer turns (owner playtest
+ * 2026-10-27), so the old Plan pitch and yaw peeks are gone. Surface items
+ * stand on a `table`. Decals are not captured: a rug or a wall piece is
+ * flat in both projections.
  *
- * Writes one crop per piece and pitch, then one contact sheet per 24
- * pieces (`sheet-NN.png`: the 2D sheet at native size, Stage, Plan), and
+ * Writes one crop per piece, then one contact sheet per 24 pieces
+ * (`sheet-NN.png`: the 2D sheet at native size, Stage), and
  * `capture.json` with what each placement did.
  *
  *   pnpm exec ng build --configuration e2e --output-path /tmp/pmd-e2e
@@ -41,18 +42,14 @@ const HOST = 'table';
 const PER_SHEET = 24;
 
 const standing = AUDIT.rows.filter(r => r.layer === 'object' || r.layer === 'surface');
-/** Resumable: a piece whose two crops are already in OUT is not shot again. */
-const shot = id => ['stage', 'plan', 'stage-left', 'stage-right', 'plan-left', 'plan-right'].every(tag => fs.existsSync(path.join(OUT, `${id}-${tag}.png`)));
+/** Resumable: a piece whose crop is already in OUT is not shot again. */
+const shot = id => fs.existsSync(path.join(OUT, `${id}-stage.png`));
 const rows = standing.filter(r => (!ONLY || ONLY.has(r.id)) && !shot(r.id));
 
 async function settle(page, ms) {
     const start = await page.evaluate(() => window.__pmdTestApi.home3d?.state().frames ?? 0);
     await page.waitForFunction(n => (window.__pmdTestApi.home3d?.state().frames ?? 0) > n + 3, start, { timeout: 30000 }).catch(() => undefined);
     await page.waitForTimeout(ms);
-}
-
-async function camera(page, name) {
-    await page.click(`.camera-button[aria-label="${name}"]`);
 }
 
 /** The screen box of a footprint's cells, grown up for the art's height. */
@@ -126,25 +123,11 @@ async function clipFor(page, row) {
         }, { id: row.id, a: ANCHOR, surface, host: HOST });
         const result = { id: row.id, kind3d: row.kind3d, verdict, shots: [] };
         if (verdict === 'placed') {
-            for (const [tag, button] of [['stage', 'Stage view'], ['plan', 'Plan view']]) {
-                await camera(page, button);
-                await settle(page, 350);
-                const clip = await clipFor(page, surface ? { ...row, footprint: { w: 2, h: 2 }, art: { w: 32, h: 48 } } : row);
-                const file = `${row.id}-${tag}.png`;
-                if (clip) await page.screenshot({ path: path.join(OUT, file), clip });
-                result.shots.push(clip ? file : null);
-                for (const [side, look, reset] of [['left', 'Look left', 'Look right'], ['right', 'Look right', 'Look left']]) {
-                    await camera(page, look);
-                    await settle(page, 350);
-                    const yawClip = await clipFor(page, surface ? { ...row, footprint: { w: 2, h: 2 }, art: { w: 32, h: 48 } } : row);
-                    const yawFile = `${row.id}-${tag}-${side}.png`;
-                    if (yawClip) await page.screenshot({ path: path.join(OUT, yawFile), clip: yawClip });
-                    result.shots.push(yawClip ? yawFile : null);
-                    await camera(page, reset);
-                    await settle(page, 150);
-                }
-            }
-            await camera(page, 'Stage view');
+            await settle(page, 350);
+            const clip = await clipFor(page, surface ? { ...row, footprint: { w: 2, h: 2 }, art: { w: 32, h: 48 } } : row);
+            const file = `${row.id}-stage.png`;
+            if (clip) await page.screenshot({ path: path.join(OUT, file), clip });
+            result.shots.push(clip ? file : null);
         }
         // Clear the room for the next piece: lift everything back to storage.
         await page.evaluate(async () => {
@@ -163,22 +146,21 @@ async function clipFor(page, row) {
         writeLedger();
     }
 
-    // Contact sheets: id | 2D sheet (CDN, native x2) | Stage | Plan.
+    // Contact sheets: id | 2D sheet (CDN, native x2) | Stage.
     const sheetPage = await browser.newPage({ viewport: { width: 1200, height: 800 } });
     // Every piece shot so far, in the audit's order, so the sheets do not depend on the runs.
-    const captured = standing.filter(r => shot(r.id)).map(r => ({ id: r.id, kind3d: r.kind3d, shots: [`${r.id}-stage.png`, `${r.id}-plan.png`] }));
+    const captured = standing.filter(r => shot(r.id)).map(r => ({ id: r.id, kind3d: r.kind3d, shots: [`${r.id}-stage.png`] }));
     for (let s = 0; s * PER_SHEET < captured.length; s++) {
         const chunk = captured.slice(s * PER_SHEET, (s + 1) * PER_SHEET).map(r => {
             const row = standing.find(x => x.id === r.id);
             const b64 = f => (f ? 'data:image/png;base64,' + fs.readFileSync(path.join(OUT, f)).toString('base64') : '');
-            return { id: r.id, kind: r.kind3d, art: `${row.art.w}x${row.art.h} on ${row.footprint.w}x${row.footprint.h}`, sheet: STAGED && fs.existsSync(path.join(STAGED, row.sheet + '.png')) ? 'data:image/png;base64,' + fs.readFileSync(path.join(STAGED, row.sheet + '.png')).toString('base64') : CDN + row.sheet + '.png', stage: b64(r.shots[0]), plan: b64(r.shots[1]) };
+            return { id: r.id, kind: r.kind3d, art: `${row.art.w}x${row.art.h} on ${row.footprint.w}x${row.footprint.h}`, sheet: STAGED && fs.existsSync(path.join(STAGED, row.sheet + '.png')) ? 'data:image/png;base64,' + fs.readFileSync(path.join(STAGED, row.sheet + '.png')).toString('base64') : CDN + row.sheet + '.png', stage: b64(r.shots[0]) };
         });
         const html = `<html><body style="margin:0;background:#1b1b24;color:#eee;font:13px sans-serif">
 <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;padding:6px">${chunk.map(c => `
 <div style="background:#2a2a36;padding:4px;display:flex;gap:4px;align-items:flex-end">
  <div style="width:130px"><b>${c.id}</b><br>${c.kind}<br>${c.art}<br><img src="${c.sheet}" style="image-rendering:pixelated;width:auto;max-width:120px;zoom:2"></div>
  <div><div>Stage</div><img src="${c.stage}" style="height:220px"></div>
- <div><div>Plan</div><img src="${c.plan}" style="height:220px"></div>
 </div>`).join('')}</div></body></html>`;
         await sheetPage.setContent(html, { waitUntil: 'networkidle' });
         await sheetPage.screenshot({ path: path.join(OUT, `sheet-${String(s + 1).padStart(2, '0')}.png`), fullPage: true });
