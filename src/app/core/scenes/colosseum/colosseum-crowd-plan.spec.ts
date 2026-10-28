@@ -141,7 +141,7 @@ describe('crowdCast: shinies and legends, seeded per bout', () => {
         expect(casts.every(c => c.bodies.some(b => b.shiny))).toBe(true);
     });
 
-    it('seats a legend or two in most bouts, a front seat of a long stand, its elbows clear', () => {
+    it('seats a legend or two in most bouts, a front seat of the north stand (never under the scoreboard), its elbows clear', () => {
         const counts = casts.map(c => c.bodies.filter(b => b.legend).length);
         const mean = counts.reduce((a, b) => a + b, 0) / counts.length;
         expect(mean).toBeGreaterThan(0.8);
@@ -151,7 +151,7 @@ describe('crowdCast: shinies and legends, seeded per bout', () => {
             for (const l of c.bodies.filter(b => b.legend)) {
                 expect(CROWD_LEGENDS as readonly string[]).toContain(l.species);
                 expect(l.row).toBeLessThan(2);
-                expect(['north', 'south']).toContain(l.stand);
+                expect(l.stand).toBe('north');
                 expect(l.traits.animated).toBe(true);
                 const elbow = c.bodies.filter(b => b !== l && b.stand === l.stand && b.row === l.row && Math.abs(b.x - l.x) <= 15);
                 expect(elbow).toEqual([]);

@@ -1659,8 +1659,9 @@ not its draw call (doc 26 §10.4: "fifteen Pokémon for ten sheets"). So:
   - **Guests, seeded per bout** (`crowdCast`, seed `crowdSeed`: the
     matchup's id). Three common species wear their shiny coat on about one
     seat in six of theirs. 0–2 legends or mythicals (`CROWD_LEGENDS`, none
-    bigger than a Raikou; one more at the Finale) take a front seat of a
-    long stand, and the seats at their elbows stay empty. A seat's common
+    bigger than a Raikou; one more at the Finale) take a front seat of the
+    north stand (the scoreboard covers the south stand's front through a
+    bout), and the seats at their elbows stay empty. A seat's common
     species is its own stable pick, so the stands do not reshuffle between
     bouts; only the guests change. The scene loads each guest's Idle sheet
     in its coat before seating, and a sheet that fails falls back to the

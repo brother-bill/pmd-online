@@ -50,7 +50,11 @@ const SHINY_SPECIES_PER_BOUT = 3;
 const SHINY_CHANCE = 1 / 6;
 /** A legend's own chance of being shiny. */
 const LEGEND_SHINY_CHANCE = 1 / 10;
-/** Legends only take the front tiers of the long stands, this far apart at least (world px). */
+/**
+ * Legends only take the north stand's front tiers, this far apart at least
+ * (world px): the camera always shows them, while the scoreboard covers the
+ * south stand's front through a bout.
+ */
 const LEGEND_ROWS = 2;
 const LEGEND_SPACING_PX = 140;
 /** A legend is bigger than a Pikachu: the seats either side of it stay empty (world px). */
@@ -232,7 +236,7 @@ export const crowdSheetKey = (need: CrowdSheetNeed): string => `${need.species}$
  * - `SHINY_SPECIES_PER_BOUT` species wear a shiny coat on about one seat in
  *   six of theirs;
  * - 0–2 legends (20% none, 50% one, 30% two; the Finale one more) in the
- *   front tiers of the long stands, the seats at their elbows left empty.
+ *   north stand's front tiers, the seats at their elbows left empty.
  */
 export function crowdCast(seats: readonly CrowdSeat[], seed: number, opts: { finale?: boolean } = {}): CrowdPlan {
     const rnd = mulberry32(seed ^ 0x63726f77);
@@ -242,12 +246,12 @@ export function crowdCast(seats: readonly CrowdSeat[], seed: number, opts: { fin
     }
     const roll = rnd();
     const legendCount = (roll < 0.2 ? 0 : roll < 0.7 ? 1 : 2) + (opts.finale ? 1 : 0);
-    // Legends: front tiers of the long stands, spread out.
+    // Legends: the north stand's front tiers, spread out.
     const legendSeats: CrowdSeat[] = [];
-    const candidates = seats.filter(s => s.row < LEGEND_ROWS && (s.stand === 'north' || s.stand === 'south'));
+    const candidates = seats.filter(s => s.row < LEGEND_ROWS && s.stand === 'north');
     for (let tries = 0; legendSeats.length < legendCount && tries < 40 && candidates.length > 0; tries++) {
         const s = candidates[Math.floor(rnd() * candidates.length)]!;
-        if (legendSeats.some(l => Math.abs(l.x - s.x) < LEGEND_SPACING_PX && l.stand === s.stand)) continue;
+        if (legendSeats.some(l => Math.abs(l.x - s.x) < LEGEND_SPACING_PX)) continue;
         legendSeats.push(s);
     }
     const legendNames: string[] = [];
