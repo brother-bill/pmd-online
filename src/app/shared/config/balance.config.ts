@@ -2568,10 +2568,11 @@ export const BALANCE = {
         degradeMediumMs: 20,
         degradeLowMs: 28,
         /**
-         * The crowd: bodies stamped shoulder to shoulder along every tier, this
-         * many px apart on the long stands (three quarters of it down the short
+         * The crowd: seats shoulder to shoulder along every tier, this many
+         * px apart on the long stands (three quarters of it down the short
          * ones), each tier back a little smaller and dimmer than the one in
-         * front. Stamped once per tier, so the count costs nothing per frame.
+         * front. Half of them are filled, front tiers first
+         * (`colosseum-crowd-plan.ts`, `CROWD_FILL`).
          */
         crowdSpacingPx: 13,
         crowdRowShrink: 0.035,
