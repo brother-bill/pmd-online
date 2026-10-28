@@ -7753,28 +7753,6 @@
                 "dismiss": "Aceptar",
                 "canvas": "La arena en 3D. El combate, el HUD y todos los controles son los mismos que en 2D."
             }
-        },
-        "loading": {
-            "place": {
-                "hub": "Plaza Pokémon",
-                "plot": "Camino del Oeste",
-                "home": "Hogar",
-                "zone": "Área de amigos",
-                "north": "Recinto del Gremio",
-                "south": "El Embarcadero",
-                "club": "El Estadio",
-                "restaurant": "Café de Spinda",
-                "colosseum": "Coliseo de Marowak"
-            },
-            "status": {
-                "loading": "Cargando…",
-                "slow": "La conexión es lenta. Sigue cargando…",
-                "offline": "Sin conexión. Esperando a que vuelva…",
-                "stalled": "Esto está tardando demasiado."
-            },
-            "retry": "Reintentar",
-            "exit": "Menú principal",
-            "progress": "Progreso de carga"
         }
     },
     "species": {

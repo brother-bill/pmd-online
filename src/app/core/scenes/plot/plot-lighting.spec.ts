@@ -142,7 +142,7 @@ describe('plot lighting profiles', () => {
         const subject = {
             terrain: terrainFor('forest'), viewTerrain: () => terrainFor('safari'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
-            destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
+            destroyGhosts: vi.fn(), scene: { restart }, stageRetired: () => false,
         };
         expect(methods.restageForTerrain.call(subject, 'visit')).toBe(true);
         expect(restart).toHaveBeenCalledExactlyOnceWith({ from: 'hub' });

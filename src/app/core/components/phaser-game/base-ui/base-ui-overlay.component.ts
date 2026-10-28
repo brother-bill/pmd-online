@@ -21,7 +21,6 @@ import { HubClockComponent } from '../../../../shared/components/overlays/hub-cl
 import { WorldMapOverlayComponent } from '../../../../shared/components/overlays/world-map/world-map-overlay.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-scale.config';
 import { UiSettingsService } from '../../../services/ui-settings/ui-settings.service';
-import { SceneLoadingCurtainComponent } from '../../../../shared/components/overlays/scene-loading/scene-loading-curtain.component';
 
 @Component({
     selector: 'app-ui-overlay',
@@ -44,7 +43,6 @@ import { SceneLoadingCurtainComponent } from '../../../../shared/components/over
         WorldMapOverlayComponent,
         TutorialSkipComponent,
         HubClockComponent,
-        SceneLoadingCurtainComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
