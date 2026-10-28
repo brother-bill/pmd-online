@@ -8638,6 +8638,28 @@
                 "dismiss": "OK",
                 "canvas": "The arena in 3D. The bout, the HUD and every control are the same as in 2D."
             }
+        },
+        "loading": {
+            "place": {
+                "hub": "Pokémon Square",
+                "plot": "West Road",
+                "home": "Home",
+                "zone": "Friend Area",
+                "north": "Guild Grounds",
+                "south": "The Landing",
+                "club": "The Stadium",
+                "restaurant": "Spinda's Café",
+                "colosseum": "Marowak's Colosseum"
+            },
+            "status": {
+                "loading": "Loading…",
+                "slow": "The connection is slow. Still loading…",
+                "offline": "No connection. Waiting for it to come back…",
+                "stalled": "This is taking too long."
+            },
+            "retry": "Try again",
+            "exit": "Main menu",
+            "progress": "Loading progress"
         }
     },
     "species": {

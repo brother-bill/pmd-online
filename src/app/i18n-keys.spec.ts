@@ -66,6 +66,7 @@ import { UPGRADE_IDS } from './shared/lib/kitchen/kitchen-run';
 import type { RhythmJudgement } from './shared/lib/minigames/rhythm/rhythm-scoring';
 import type { DojoHazards, DojoItems, DojoMode } from './shared/lib/multiplayer/dojo-ruleset';
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
+import type { LoadingStatus } from './core/services/scene/scene-loading.service';
 import type { StatusWeather } from './shared/lib/status/describe-status';
 
 /**
@@ -275,6 +276,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
             'counter', 'mirrorCoat', 'metalBurst',
         ]),
     ),
+    // The loading curtain's status line (scene-loading-curtain.component.ts).
+    'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled'])),
     'story.party.tactics.*.label': one(ALLY_TACTICS),
     'story.party.tactics.*.hint': one(ALLY_TACTICS),
     'story.party.switch.refuse.*': one(
