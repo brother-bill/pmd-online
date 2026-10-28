@@ -50,6 +50,39 @@
         "outage_title": "Servicio en línea en mantenimiento",
         "outage_description": "Puedes seguir jugando tu aventura local. Las funciones en línea se recuperarán automáticamente cuando vuelva el servicio."
     },
+    "connection_health": {
+        "slow_title": "La conexión con los servidores del juego va lenta — reintentando",
+        "slow_description": "Tu aventura sigue en este dispositivo. Puede que todo tarde más de lo normal en cargar.",
+        "unreachable_title": "No se puede conectar con los servidores del juego — reintentando",
+        "unreachable_description": "Tu aventura en este dispositivo sigue funcionando. Las funciones en línea volverán por sí solas.",
+        "status_link": "¿Qué está pasando?",
+        "dialog": {
+            "title": "¿Qué está pasando?",
+            "slow": "Los archivos y las peticiones en línea tardan mucho más de lo normal en llegar a los servidores del juego. El juego sigue intentándolo, y este aviso desaparecerá solo cuando la conexión se recupere.",
+            "unreachable": "El juego no puede conectar con sus servidores ahora mismo. Sigue intentándolo, y este aviso desaparecerá solo cuando vuelvan a responder.",
+            "recovered": "La conexión ha vuelto a la normalidad.",
+            "saved": "Tu progreso está guardado en este dispositivo, así que no se pierde nada mientras esperas.",
+            "retrying": "Si dura, el problema suele estar en la red entre tú y nuestros servidores, no en el juego. Recargar la página puede ayudar cuando la conexión mejore.",
+            "more": "Más detalles y cómo comprobarlo:",
+            "ok": "Aceptar"
+        }
+    },
+    "boot_notice": {
+        "slow": "Sigue cargando — tu conexión con nuestros servidores va lenta",
+        "progress": "{{step}} {{percent}} %",
+        "stuck": "Esto está tardando mucho más de lo normal.",
+        "retry": "Reintentar",
+        "reload": "Recargar",
+        "status_link": "¿Qué está pasando?",
+        "step_download": "Descargando el juego…",
+        "step_start": "Iniciando…"
+    },
+    "app_update": {
+        "title": "Hay una nueva versión de PMD Online lista",
+        "description": "Recarga para jugarla. Tu progreso está guardado.",
+        "reload": "Recargar ahora",
+        "later": "Más tarde"
+    },
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
         "list": "Puerta de mazmorras, {{total}} entradas",

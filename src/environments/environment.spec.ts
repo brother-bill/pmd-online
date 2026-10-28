@@ -51,6 +51,15 @@ describe('environments', () => {
         expect(e2e.worldUrl).toBe('');
     });
 
+    it('only the shipped build registers the service worker', () => {
+        // Dev would serve stale code between edits, and the e2e suite must
+        // boot the build it just made, not a cached shell (angular.json gives
+        // only the production configuration a worker to register).
+        expect(prod.serviceWorker).toBe(true);
+        expect(dev.serviceWorker).toBe(false);
+        expect(e2e.serviceWorker).toBe(false);
+    });
+
     it('the source link is empty or an https URL in every build', () => {
         // Settings → Credits shows the link only when this is set; a typo'd
         // scheme would ship a link that goes nowhere (or somewhere unsafe).

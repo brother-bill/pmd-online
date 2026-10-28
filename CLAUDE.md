@@ -594,6 +594,31 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `sentryInitOptions` keeps tracing and replay at an explicit 0 and drops
   the SDK's own window/timer capture, so the dedupe and per-session cap
   stay the only gate. Never install `@sentry/angular`; never `setUser`.
+- Slow or failing links (2026-10-28, after an edge took 5-20s per file for
+  a day and the game sat on its loading screen saying nothing). Three parts,
+  each with one home:
+  - **The banner** is ngx-ui's `ConnectionHealthService` + `lib-connection-health-banner`
+    (`provideConnectionHealth` in `app.config.ts`; pmd's
+    `ConnectionBannerComponent` adds the pad's Y → `ConnectionStatusDialogComponent`).
+    It hears HttpClient (`connectionHealthInterceptor`), fetch to the API,
+    Resource Timing for the page and the CDN, failed scripts and chunks, and
+    `record()` from the game. Thresholds are `connection-health.ts`'s
+    (median over 3s: amber; three failures in a row: red); a new loader
+    reports a TIMEOUT through `record`, never a 404.
+  - **The boot watchdog**: `index.html`'s inline notice until Angular is up
+    (`window.__pmdBoot`), then `BootWatchService` + `BootNoticeComponent`.
+    Its numbers are `BALANCE.bootWatch`; `boot-watch.spec.ts` holds the
+    inline copies (and `main.ts`'s chunk retry delays) equal. A new boot
+    step needs its own bound (`BootStep.limitMs` is the backstop), and
+    anything retryable registers with `BootWatchService.setRetry`.
+  - **The offline shell**: `@angular/service-worker`, production build only
+    (`ngsw-config.json`, `environment.serviceWorker`). `AppUpdateService`
+    checks for deploys and prompts; a version that fails to install, or
+    an unrecoverable worker, gets the worker unregistered. Nothing reloads
+    by itself. Kill switch: deploy without `ngsw.json` (a 404) and every
+    worker deletes its caches and unregisters. Never put `version.json` (the
+    deploy stamps it after the build) or `/api` in a group;
+    `ngsw-config.spec.ts` says why.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are

@@ -27,6 +27,87 @@ function step(key: string, run: BootStep['run']): BootStep {
 }
 
 describe('BootSequence', () => {
+    /**
+     * The boot-timeout path (2026-10-28): an edge that never answered held
+     * the loading screen for good. A step that hangs is left behind at its
+     * limit, recorded like a step that rejected, and the boot goes on.
+     */
+    describe('a step that hangs', () => {
+        afterEach(() => vi.useRealTimers());
+
+        it('is left behind at the sequence limit, and the boot finishes', async () => {
+            vi.useFakeTimers();
+            const ran: string[] = [];
+            const sequence = new BootSequence(
+                [
+                    step('title.boot.assets', () => new Promise<void>(() => undefined)),
+                    step('title.boot.text', async () => void ran.push('text')),
+                ],
+                () => undefined,
+                5_000,
+            );
+            let finished = false;
+            void sequence.run().then(() => (finished = true));
+
+            await vi.advanceTimersByTimeAsync(4_999);
+            expect(finished).toBe(false);
+            expect(ran).toEqual([]);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(finished).toBe(true);
+            expect(ran).toEqual(['text']);
+            expect(sequence.failed).toEqual(['title.boot.assets']);
+        });
+
+        it('takes its own limit over the sequence default', async () => {
+            vi.useFakeTimers();
+            const sequence = new BootSequence(
+                [{ key: 'a', limitMs: 100, run: () => new Promise<void>(() => undefined) }],
+                () => undefined,
+                60_000,
+            );
+            const done = sequence.run();
+            await vi.advanceTimersByTimeAsync(100);
+            await done;
+            expect(sequence.failed).toEqual(['a']);
+        });
+
+        it('cannot walk the label back once it has been left behind', async () => {
+            vi.useFakeTimers();
+            let lateReport: ((fraction: number) => void) | undefined;
+            const seen: BootProgress[] = [];
+            const sequence = new BootSequence(
+                [
+                    step('first', report => {
+                        lateReport = report;
+                        return new Promise<void>(() => undefined);
+                    }),
+                    step('second', () => new Promise<void>(() => undefined)),
+                ],
+                state => seen.push(state),
+                1_000,
+            );
+            void sequence.run();
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(sequence.state().key).toBe('second');
+            lateReport?.(0.9);
+            expect(sequence.state().key).toBe('second');
+        });
+
+        it('counts a step that throws before returning a promise as failed', async () => {
+            const sequence = new BootSequence(
+                [
+                    step('broken', () => {
+                        throw new Error('no loader');
+                    }),
+                ],
+                () => undefined,
+            );
+            await sequence.run();
+            expect(sequence.failed).toEqual(['broken']);
+            expect(sequence.state().done).toBe(true);
+        });
+    });
+
     it('reports a monotonic 0..1 across steps and ends done', async () => {
         const seen: BootProgress[] = [];
         const sequence = new BootSequence(

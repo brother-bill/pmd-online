@@ -50,6 +50,39 @@
         "outage_title": "Online service under maintenance",
         "outage_description": "Your local adventure remains playable. Online features will recover automatically when service returns."
     },
+    "connection_health": {
+        "slow_title": "Connection to the game servers is slow — retrying",
+        "slow_description": "Your adventure keeps going on this device. Loading may take longer than usual.",
+        "unreachable_title": "Can't reach the game servers — retrying",
+        "unreachable_description": "Your adventure on this device keeps working. Online features come back on their own.",
+        "status_link": "What's going on?",
+        "dialog": {
+            "title": "What's going on?",
+            "slow": "Files and online requests are taking much longer than usual to reach the game servers. The game keeps trying, and this notice goes away by itself once the connection recovers.",
+            "unreachable": "The game can't reach its servers right now. It keeps trying, and this notice goes away by itself once they answer again.",
+            "recovered": "The connection is back to normal.",
+            "saved": "Your progress is saved on this device, so nothing is lost while you wait.",
+            "retrying": "If it lasts, the problem is often on the network between you and our servers, not in the game. Reloading the page can help once the connection is better.",
+            "more": "More detail, and how to check:",
+            "ok": "OK"
+        }
+    },
+    "boot_notice": {
+        "slow": "Still loading — your connection to our servers is slow",
+        "progress": "{{step}} {{percent}}%",
+        "stuck": "This is taking much longer than it should.",
+        "retry": "Try again",
+        "reload": "Reload",
+        "status_link": "What's going on?",
+        "step_download": "Downloading the game…",
+        "step_start": "Starting up…"
+    },
+    "app_update": {
+        "title": "A new version of PMD Online is ready",
+        "description": "Reload to play it. Your progress is saved.",
+        "reload": "Reload now",
+        "later": "Later"
+    },
     "common_play": "Play",
     "common_settings": "Settings",
     "dungeon_select": {

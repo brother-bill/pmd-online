@@ -6,9 +6,15 @@ import {
     provideZonelessChangeDetection,
 } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { provideServiceWorker } from '@angular/service-worker';
 import { appRoutes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { apiAvailabilityInterceptor, provideApiAvailability } from '@singularity/ngx-ui';
+import {
+    apiAvailabilityInterceptor,
+    connectionHealthInterceptor,
+    provideApiAvailability,
+    provideConnectionHealth,
+} from '@singularity/ngx-ui';
 import { environment } from '../environments/environment';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { providePmdSoundFx } from './shared/providers/pmd-sound-fx.provider';
@@ -17,6 +23,7 @@ import { provideDocumentLanguage } from './shared/providers/document-language.pr
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
+import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -29,8 +36,27 @@ export const appConfig: ApplicationConfig = {
             exhaustive: true, // check all components
         }),
         provideRouter(appRoutes),
-        provideHttpClient(withInterceptors([apiAvailabilityInterceptor])),
+        // The offline app shell (ngsw-config.json): a returning player boots
+        // from local cache even when the CDN is slow. Registered once the app
+        // is stable, or after 30s at most, so its prefetch never competes
+        // with the boot's own downloads. Production only (environment.spec).
+        provideServiceWorker('ngsw-worker.js', {
+            enabled: environment.serviceWorker,
+            registrationStrategy: 'registerWhenStable:30000',
+        }),
+        provideHttpClient(withInterceptors([apiAvailabilityInterceptor, connectionHealthInterceptor])),
         provideApiAvailability({ apiBaseUrl: environment.apiBaseUrl, monitorFetch: true }),
+        // Slow or failing links, not only outages (2026-10-28: an edge that
+        // took 5-20s per file left players on the loading screen, told
+        // nothing). The API, the game's own files and the asset CDN all
+        // count; the banner is ConnectionBannerComponent.
+        provideConnectionHealth({
+            apiBaseUrl: environment.apiBaseUrl,
+            watchOrigins: [environment.assetBaseUrl],
+            monitorFetch: true,
+            observeResources: true,
+            statusUrl: CONNECTION_STATUS_URL,
+        }),
         provideTranslation('en'),
         // After provideTranslation, so its loader is the one kept: the packs
         // are fetched under the deploy's build stamp (a cached en.json from
