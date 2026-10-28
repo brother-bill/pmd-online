@@ -109,7 +109,9 @@ async function bootLogo(variant) {
     if (variant && variant !== '1') {
         // A variant's own mark: `wordmark(stage)` draws it settled, centred
         // in the 1400×760 page, on a transparent background.
-        const M = await fetch('/cache/manifest.json').then(r => r.json());
+        // A mark is type alone, so a cache with fonts and no manifest
+        // (`assets.mjs --fonts`) is enough to cut one.
+        const M = await fetch('/cache/manifest.json').then(r => (r.ok ? r.json() : {}));
         const mod = await import(`./variants/${variant}.js`);
         await mod.wordmark(stage, M);
     } else {

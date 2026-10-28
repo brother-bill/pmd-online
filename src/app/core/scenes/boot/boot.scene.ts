@@ -17,7 +17,9 @@ import { bootSplashWordmark } from '../../boot/boot-splash';
  * it exists: the wordmark and the menus' frame. The pre-boot splash is still
  * up while this runs, showing the same mark, so this wait costs nothing to
  * look at — and each load is bounded (`bootArtTimeoutMs`), because a stalled
- * fetch here would hold the splash with no bar under it.
+ * fetch here would hold the splash with no bar under it. Its loads are on
+ * `scripts/validate-boot-assets.ts`'s list, which fails CI when the CDN
+ * lacks one; a new load here goes on that list too.
  */
 // constructor -> init -> preload -> create -> update -> shutdown -> destroy
 export class BootScene extends Scene {

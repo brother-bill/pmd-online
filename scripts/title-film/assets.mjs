@@ -5,6 +5,7 @@
  * the cache is not fetched again (`--refresh` refetches the manifests).
  *
  *   node scripts/title-film/assets.mjs
+ *   node scripts/title-film/assets.mjs --fonts   # the faces only: enough for render.mjs --logo
  *
  * Sources: the game's CDN (sprites, portraits, paintings, district maps,
  * tilesets, items, particles, UI), the game's own font, the gameplay clips
@@ -19,6 +20,12 @@ import { dirname, join } from 'node:path';
 import { APP_DIR, CACHE_DIR, CAPTURE_DIR, CDN, ffmpegBin, run } from './lib.mjs';
 
 const refresh = process.argv.includes('--refresh');
+/**
+ * The wordmark (render.mjs --logo, and from it the boot wordmark) draws
+ * nothing but type, so it needs the faces and none of the gameplay capture
+ * the full fetch requires.
+ */
+const fontsOnly = process.argv.includes('--fonts');
 const require = createRequire(join(APP_DIR, 'package.json'));
 const { Dex } = require('@pkmn/dex');
 
@@ -251,6 +258,11 @@ async function fonts() {
 
 async function main() {
     mkdirSync(CACHE_DIR, { recursive: true });
+    if (fontsOnly) {
+        await fonts();
+        console.log(`fonts in ${join(CACHE_DIR, 'fonts')}`);
+        return;
+    }
     const numbersFile = join(CAPTURE_DIR, 'numbers.json');
     if (!existsSync(numbersFile)) throw new Error(`${numbersFile} missing — run "capture.mjs numbers" in scripts/title-capture`);
     const numbers = JSON.parse(readFileSync(numbersFile, 'utf-8'));
