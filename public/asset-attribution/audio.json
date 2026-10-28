@@ -97,6 +97,44 @@
       }
     },
     {
+      "path": "sound/battle/DUN_Money.ogg",
+      "title": "DUN_Money",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "1196cb1fb6218107e24bf5268e62ff17ea6a910e31227917d35161a3e3e8d5ec",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Money.ogg",
+        "use": "Dungeon Poké pickup (src/app/shared/config/pickup-sfx.config.ts; owner request 2026-10-27)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-10-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
+      "path": "sound/battle/DUN_Pick_Up.ogg",
+      "title": "DUN_Pick_Up",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "0e2806b9f3236ff8c3f8109a302c57d3bcdbb7f13c30a9624ae5ec2d3be7d344",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Pick_Up.ogg",
+        "use": "Dungeon item pickup (src/app/shared/config/pickup-sfx.config.ts; owner request 2026-10-27)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-10-28). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
       "path": "sound/battle/DUN_Water_Sport.ogg",
       "title": "DUN_Water_Sport",
       "kind": "sfx",

@@ -10,6 +10,7 @@ import {
     applyEvent,
     clampAllowance,
     engagedPeers,
+    floorItemAt,
     floorItemLedger,
     floorStateHash,
     floorTrapLedger,
@@ -993,6 +994,14 @@ export class FloorSyncService {
      * stops existing on the ones that did not win it.
      */
     onItemSnatched?: (at: GridPos, byPeerId: string) => void;
+    /**
+     * A teammate picked an item up: the pickup sound (doc 10 §2's claims,
+     * owner 2026-10-27). Once per pickup: only a verdict that newly settles
+     * its tile, so the host re-asserting a standing verdict to a slow
+     * winner stays quiet, and never for an item a Pokémon trap consumed.
+     * Our own pickups sound locally, at the step, through `ITEM_PICKED_UP`.
+     */
+    onPeerPickedUp?: (itemKey: string, byPeerId: string) => void;
     /** An ordered find-item claim: transfer its sole copy and record owner evidence. */
     onMissionItemClaimed?: (
         missionId: string,
@@ -2106,7 +2115,13 @@ export class FloorSyncService {
      * roll back the whole stack/pile rather than one unit, and with the time
      * it went out so an unanswered claim can be re-sent.
      */
-    claimItem(at: GridPos, itemKey: string, count = 1, missionId?: string): void {
+    claimItem(
+        at: GridPos,
+        itemKey: string,
+        count = 1,
+        missionId?: string,
+        { consumed = false }: { consumed?: boolean } = {},
+    ): void {
         // A tile we ALREADY know is claimed never reaches the host: we have
         // the authoritative answer in hand, so refuse it here rather than
         // banking the item for a round trip. (The host still refuses it on
@@ -2122,7 +2137,13 @@ export class FloorSyncService {
             count,
             missionId,
         });
-        this.submitIntent({ kind: 'claimItem', at, itemKey, missionId });
+        this.submitIntent({
+            kind: 'claimItem',
+            at,
+            itemKey,
+            missionId,
+            consumed: consumed ? true : undefined,
+        });
     }
 
     /** Ask the host to route a helper-held quest item to our new transport id. */
@@ -2956,6 +2977,12 @@ export class FloorSyncService {
                 // THROWN item it was the duplication itself, because the
                 // thrower's floor copy is one the thrower created.
                 this.onPeerClaimedItem?.({ ...event.body.at }, event.body.itemKey);
+                const settledNow =
+                    !isItemClaimed(before, event.body.at) &&
+                    floorItemAt(this.state, event.body.at)?.by === event.body.peerId;
+                if (settledNow && !event.body.consumed) {
+                    this.onPeerPickedUp?.(event.body.itemKey, event.body.peerId);
+                }
             }
             if (event.body.missionId !== undefined) {
                 const wasClaimed = before.missionItemClaims?.[event.body.missionId];

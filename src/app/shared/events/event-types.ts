@@ -261,6 +261,10 @@ export interface EventMap {
     [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
+        /** `pickup`: an ally's Pickup ability took them (a pickup, with its
+         *  sound). `reinforcement`: a Pokémon trap turned them into
+         *  Pokémon, and nobody picked anything up. */
+        cause: 'pickup' | 'reinforcement';
     };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     /** Arrival on a floor: the name and depth the card announces. */

@@ -195,6 +195,7 @@ describe('parse gate — floor intents', () => {
                 { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
             ], hitDelayMs: 250, animMs: 600, sfx: { outcome: 'miss' } },
             { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry' },
+            { kind: 'claimItem', at: { x: 3, y: 3 }, itemKey: 'oran_berry', consumed: true },
             { kind: 'adoptMissionItem', missionId: 'daily-find-berry' },
             { kind: 'reviveTeammate', targetPeerId: 'peer-b' },
             { kind: 'itemHitPeer', targetPeerId: 'peer-b', itemKey: 'reviver_seed' },
@@ -324,6 +325,19 @@ describe('parse gate — floor intents', () => {
         ).toBeNull();
     });
 
+    it('refuses a claim whose consumed flag is not a flag', () => {
+        const intent = { kind: 'claimItem', at: { x: 1, y: 1 }, itemKey: 'oran_berry' };
+        const event = {
+            seq: 1,
+            floor: 1,
+            body: { kind: 'itemClaimed', peerId: 'p', at: { x: 1, y: 1 }, itemKey: 'oran_berry', instanceId: 'i1:1' },
+        };
+        for (const consumed of ['yes', 1, null, {}]) {
+            expect(parseFloorIntent({ ...intent, consumed }), JSON.stringify(consumed)).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, consumed } }), JSON.stringify(consumed)).toBeNull();
+        }
+    });
+
     it('refuses an item key this build does not have', () => {
         expect(
             parseFloorIntent({ kind: 'dropItem', at: { x: 1, y: 1 }, itemKey: 'forged_mythic' }),
@@ -442,6 +456,14 @@ describe('parse gate — floor events', () => {
                 instanceId: 'shop:1,2',
                 count: 1,
                 shopPrice: 120,
+            },
+            {
+                kind: 'itemClaimed',
+                peerId: 'p',
+                at: { x: 1, y: 2 },
+                itemKey: 'oran_berry',
+                instanceId: 'i1:3',
+                consumed: true,
             },
             {
                 kind: 'missionItemAdopted',
