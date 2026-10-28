@@ -1759,6 +1759,37 @@ export const BALANCE = {
         monsterHouse: 140,
     },
 
+    /**
+     * The loading curtain over every scene handoff (doc 66,
+     * `SceneLoadingService`).
+     */
+    sceneLoading: {
+        /** A load shorter than this is a plain cut to black and back: no progress line (owner, 2026-10-28). */
+        indicatorAfterMs: 500,
+        /** From here the card says the connection is slow, whatever the health signal says. */
+        slowAfterMs: 5_000,
+        /**
+         * Then it stops waiting quietly and offers Retry. Above
+         * `spriteRequestTimeoutMs`, so one sprite that times out (and falls
+         * back) never reads as a stalled scene.
+         */
+        timeLimitMs: 30_000,
+        /**
+         * A place's name stays up at least this long, so a door whose scene
+         * is cached reads as a title card rather than a flash of text. The
+         * load counts toward it. A dungeon floor holds `floorCardHoldMs`.
+         */
+        placeTitleHoldMs: 600,
+        /**
+         * A door fades the room out under the curtain for this long before
+         * the handoff (doc 66 §5, concept A, owner 2026-10-28). A road needs
+         * none: the map fades its own camera out first.
+         */
+        coverMs: 200,
+        fadeInMs: 300,
+        reducedFadeMs: 80,
+    },
+
     /** Minimum black title hold; asset loading consumes this time, never adds to it. */
     floorCardHoldMs: 900,
     floorEntryFadeOutMs: 150,

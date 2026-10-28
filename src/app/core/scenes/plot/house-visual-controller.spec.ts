@@ -444,11 +444,11 @@ function entering(opts: { authored?: boolean; reducedMotion?: boolean; holes?: s
         fadeOut: vi.fn(async () => { order.push(`fade:${sprite.frame.name}`); }),
         suspendOutdoorLighting: vi.fn(() => order.push('suspend')),
         resumeOutdoorLighting: vi.fn(() => order.push('resume')),
-        transitionTo: vi.fn(opts.transition ?? (async () => { order.push('transition'); })),
+        transitionToLazy: vi.fn(opts.transition ?? (async () => { order.push('transition'); })),
         cameras: { main: { fadeIn: vi.fn() } },
     }) as Record<string, unknown> & {
         departing: boolean; restaging: boolean; player: { inputLocked: boolean };
-        fadeOut: ReturnType<typeof vi.fn>; transitionTo: ReturnType<typeof vi.fn>;
+        fadeOut: ReturnType<typeof vi.fn>; transitionToLazy: ReturnType<typeof vi.fn>;
         resumeOutdoorLighting: ReturnType<typeof vi.fn>; stagingGeneration: number;
     };
     return {
@@ -479,7 +479,7 @@ describe('walking in: the door opens on the house, then the existing fade', () =
         for (const opts of [{ reducedMotion: true }, { authored: false }, { holes: [cell(1, 0)] }]) {
             const f = entering(opts);
             await methods.enterInterior.call(f.subject);
-            expect(f.subject.transitionTo).toHaveBeenCalledOnce();
+            expect(f.subject.transitionToLazy).toHaveBeenCalledOnce();
             // Snapped or skipped, the door is at its target where the sheet has it; never a hole.
             expect(f.order[0]).toBe(`fade:${opts.authored === false ? cell(0, 0) : cell(2, 0)}`);
         }
@@ -497,7 +497,7 @@ describe('walking in: the door opens on the house, then the existing fade', () =
         expect([f.subject.departing, f.subject.restaging]).toEqual([false, false]);
         expect(f.order).toEqual([`fade:${cell(2, 0)}`, 'suspend', 'resume']);
         // …and the next press walks in again.
-        f.subject.transitionTo.mockImplementation(async () => { f.order.push('transition'); });
+        f.subject.transitionToLazy.mockImplementation(async () => { f.order.push('transition'); });
         const again = methods.enterInterior.call(f.subject);
         f.tick(240);
         await again;
@@ -519,7 +519,7 @@ describe('walking in: the door opens on the house, then the existing fade', () =
         f.stop();
         await expect(walking).resolves.toBeUndefined();
         expect(f.subject.fadeOut).not.toHaveBeenCalled();
-        expect(f.subject.transitionTo).not.toHaveBeenCalled();
+        expect(f.subject.transitionToLazy).not.toHaveBeenCalled();
     });
 
     it('a replaced staging or a visit that moved under the swing walks nowhere', async () => {

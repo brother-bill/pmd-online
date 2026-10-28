@@ -715,7 +715,7 @@ export class PlotScene extends DistrictScene {
         if (move === 'restart') {
             this.restaging = true;
             this.destroyGhosts();
-            this.scene.restart({ from: this.arrivedFrom });
+            this.restartVisit({ from: this.arrivedFrom });
         }
         return true;
     }
@@ -3196,9 +3196,8 @@ export class PlotScene extends DistrictScene {
         this.player.inputLocked = true;
         await this.fadeOut(300);
         if (!this.scene.isActive()) return false;
-        const { ZoneScene } = await import('../zone/zone.scene');
         const data: ZoneSceneData = { slug, camp: true, from: 'plot' };
-        await this.transitionTo(Scenes.Zone, ZoneScene, data);
+        await this.transitionToLazy(Scenes.Zone, () => import('../zone/zone.scene').then(m => m.ZoneScene), data);
         return true;
     }
 
@@ -3472,10 +3471,8 @@ export class PlotScene extends DistrictScene {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
                 () => { this.restaging = true; },
-                async () => {
-                    const { HomeRoomScene } = await import('./home-room.scene');
-                    await this.transitionTo(Scenes.HomeRoom, HomeRoomScene);
-                },
+                () => this.transitionToLazy(Scenes.HomeRoom,
+                    () => import('./home-room.scene').then(m => m.HomeRoomScene)),
             );
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
