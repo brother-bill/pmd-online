@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { retryWithBackoff, waitOrSkip } from './retry-with-backoff';
-import { retryBootFiles } from './boot-file-retry';
+import { capQueuedFileTimeouts, retryBootFiles } from './boot-file-retry';
 import type { BootFile } from './boot-file-retry';
 
 /**
@@ -100,5 +100,13 @@ describe('retryBootFiles — the loading screen\'s own downloads', () => {
         const run = vi.fn(async () => undefined);
         await expect(retryBootFiles([], { requeue: vi.fn(), run }, [60_000])).resolves.toEqual([]);
         expect(run).not.toHaveBeenCalled();
+    });
+});
+
+describe('capQueuedFileTimeouts — a bound each boot file actually obeys', () => {
+    it('sets the timeout on every queued file, where Phaser reads it, and keeps a bound already there', () => {
+        const files = [{ xhrSettings: { timeout: 0 } }, { xhrSettings: { timeout: 0 } }, { xhrSettings: { timeout: 3_000 } }];
+        capQueuedFileTimeouts(new Set(files), 30_000);
+        expect(files.map(file => file.xhrSettings.timeout)).toEqual([30_000, 30_000, 3_000]);
     });
 });

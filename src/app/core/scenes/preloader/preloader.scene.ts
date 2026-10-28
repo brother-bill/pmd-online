@@ -47,7 +47,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { BootWatchService } from '../../services/boot-watch/boot-watch.service';
-import { retryBootFiles } from '../../boot/boot-file-retry';
+import { capQueuedFileTimeouts, retryBootFiles } from '../../boot/boot-file-retry';
 import type { BootFileLoader } from '../../boot/boot-file-retry';
 
 /**
@@ -178,7 +178,6 @@ export class PreloaderScene extends Scene {
         // with backoff (`awaitPhaserLoader`), never retried at once by
         // Phaser: an edge that is failing needs the pause.
         this.load.maxRetries = 0;
-        this.load.xhr.timeout = BALANCE.bootWatch.fileTimeoutMs;
         // Every UI blip, once, into the game-global audio cache — a key
         // loaded per-scene is only audible in that scene (see queueUiSfx).
         queueUiSfx(this.load, path => this.assetService.getAssetUrl(path));
@@ -190,6 +189,7 @@ export class PreloaderScene extends Scene {
         // The title screen's poster: the first frame of its looping video,
         // drawn at once while the video streams in over it (TitleScene).
         this.load.image(TITLE_SCREEN_POSTER_KEY, this.assetService.getAssetUrl(titleScreenPosterPath()));
+        capQueuedFileTimeouts(this.load.list, BALANCE.bootWatch.fileTimeoutMs);
     }
 
     create() {
@@ -433,6 +433,7 @@ export class PreloaderScene extends Scene {
                 new Promise<void>(resolve => {
                     roundStartedAt = Date.now();
                     loader.once(Phaser.Loader.Events.COMPLETE, () => resolve());
+                    capQueuedFileTimeouts(loader.list, BALANCE.bootWatch.fileTimeoutMs);
                     loader.start();
                 }),
         };

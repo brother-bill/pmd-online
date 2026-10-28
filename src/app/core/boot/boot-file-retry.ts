@@ -47,3 +47,24 @@ export async function retryBootFiles(
     }
     return failed.splice(0);
 }
+
+/** The slice of a queued Phaser file whose request settings this touches. */
+export interface TimedFile {
+    readonly xhrSettings: { timeout?: number };
+}
+
+/**
+ * Give every queued file a request timeout of `ms`.
+ *
+ * It has to be per file. Setting the loader's own `xhr.timeout` does nothing:
+ * Phaser builds each file its own XHR settings with `timeout: 0` already in
+ * them, and `MergeXHRSettings` lets a file's defined value win over the
+ * loader's. So a CDN request that hung held the loading screen for good
+ * (seen 2026-10-28, a boot stuck at 21% on a degraded link while the
+ * loader-wide timeout sat unused). A file already given a bound keeps it.
+ */
+export function capQueuedFileTimeouts(files: Iterable<TimedFile>, ms: number): void {
+    for (const file of files) {
+        if (!((file.xhrSettings.timeout ?? 0) > 0)) file.xhrSettings.timeout = ms;
+    }
+}
