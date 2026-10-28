@@ -84,6 +84,8 @@ export class BaseScene extends Scene {
         this.events.on(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
         this.watchLoaderForCurtain();
         this.awaitingArrival = true;
+        const curtain = this.sceneLoading?.curtain();
+        this.arrivalVisit = curtain && curtain.target === this.scene?.key ? curtain.visit : undefined;
         try { this.onInit(data); }
         catch (error) {
             this.debugVisitReady?.reject(error);
@@ -165,6 +167,7 @@ export class BaseScene extends Scene {
         // cost", which is a per-entry question, so re-entering opens a new
         // one rather than adding to the old.
         spriteLoadMeter.beginScope(this.scene.key);
+        this.sceneLoading?.markCreated(this.scene.key);
         const ready = this.debugVisitReady;
         this.debugVisitReady = undefined;
         let creation: void | Promise<void>;
@@ -233,6 +236,13 @@ export class BaseScene extends Scene {
         for (const release of this.canvasTouchHolds?.splice(0) ?? []) release();
         this.unwatchLoader?.();
         this.unwatchLoader = undefined;
+        // Left before arriving (by anything, a bare `scene.start` included):
+        // its curtain must not outlive it. A restart under `restartVisit`
+        // has already put down the curtain the next visit will lift.
+        if (this.awaitingArrival && !this.restartingVisit && this.arrivalVisit !== undefined) {
+            this.sceneLoading?.abandonVisit(this.arrivalVisit);
+        }
+        this.restartingVisit = false;
         this.awaitingArrival = false;
         this.onShutdown();
         this.cleanupScene();
@@ -462,6 +472,7 @@ export class BaseScene extends Scene {
     protected restartVisit(data?: object): void {
         // A plain curtain: the room is the one the player is already in.
         this.beginCurtain(this.scene.key, data, null);
+        this.restartingVisit = true;
         this.scene.restart(data);
     }
 
@@ -505,6 +516,10 @@ export class BaseScene extends Scene {
     private unwatchLoader?: () => void;
     /** Between `init` and the end of this visit's `onCreate` (or, for a scene that lifts its own curtain, its shutdown). */
     private awaitingArrival = false;
+    /** The curtain visit this scene was started under, if any. */
+    private arrivalVisit?: number;
+    /** `restartVisit` is restarting this scene: its shutdown keeps the new curtain. */
+    private restartingVisit = false;
 
     /**
      * Feed this visit's loader traffic to the curtain's progress line. Every

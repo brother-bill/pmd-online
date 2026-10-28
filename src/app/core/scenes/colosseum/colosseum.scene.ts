@@ -318,6 +318,10 @@ export class ColosseumScene extends BaseScene {
         });
         void this.spawnCrowd(visit);
         this.hud.setStage('ready');
+        // Ready to play: lift the loading curtain HERE, not when onCreate
+        // settles. `sync()` plays a resumed bout to its end, and the curtain
+        // held over it is what reverted #1172 (colosseum-reload).
+        void this.liftCurtain();
         await this.sync();
     }
 

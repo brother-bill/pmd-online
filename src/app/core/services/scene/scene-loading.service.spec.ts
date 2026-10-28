@@ -58,11 +58,11 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         expect(loading.status()).toBe('slow');
     });
 
-    it('never leaves a dead screen: past the time limit it offers Retry, which starts the scene again', async () => {
+    it('a build that throws offers Try again, which starts the scene again, and Main menu', async () => {
         const retry = vi.fn();
         const exit = vi.fn();
         loading.begin('ZoneScene', { title: TITLE, retry, exit });
-        await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
+        loading.fail('ZoneScene');
         expect(loading.status()).toBe('stalled');
         expect(loading.curtain()).toMatchObject({ stalled: true, canRetry: true, canExit: true });
         expect(loading.log.at(-1)?.outcome).toBe('stalled');
@@ -72,17 +72,43 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         // A fresh clock under the same title: the status line waits again.
         expect(loading.curtain()).toMatchObject({ target: 'ZoneScene', title: TITLE, stalled: false });
         expect(loading.status()).toBeNull();
-        await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
-        expect(loading.status()).toBe('stalled');
+        loading.fail('ZoneScene');
 
         loading.exit();
         expect(exit).toHaveBeenCalledOnce();
         expect(loading.curtain()).toBeNull();
     });
 
-    it('a stalled scene that does finish still lifts the curtain itself', async () => {
-        loading.begin('ZoneScene', { retry: vi.fn() });
+    it('the time limit ALWAYS brings the curtain up: a live scene keeps the screen (#1172 revert)', async () => {
+        // The Colosseum resumed a bout inside its create and never settled it.
+        loading.begin('ColosseumScene', { title: TITLE, holdMs: 900 });
+        loading.markCreated('ColosseumScene');
         await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
+        expect(loading.curtain()?.revealing).toBe(true);
+        await vi.advanceTimersByTimeAsync(LIMITS.fadeInMs);
+        expect(loading.curtain()).toBeNull();
+        expect(loading.log.at(-1)?.outcome).toBe('arrived');
+    });
+
+    it('the time limit takes away the curtain of a handoff that never landed', async () => {
+        loading.begin('ClubScene', { retry: vi.fn() });
+        await vi.advanceTimersByTimeAsync(LIMITS.timeLimitMs);
+        expect(loading.curtain()).toBeNull();
+        expect(loading.log.at(-1)?.outcome).toBe('cleared');
+    });
+
+    it('a scene that left before arriving takes only its own visit\'s curtain', () => {
+        const first = loading.begin('PlotScene');
+        loading.abandonVisit(first);
+        expect(loading.curtain()).toBeNull();
+        const second = loading.begin('PlotScene');
+        loading.abandonVisit(first);
+        expect(loading.curtain()?.visit).toBe(second);
+    });
+
+    it('a failed scene that does finish still lifts the curtain itself', async () => {
+        loading.begin('ZoneScene', { retry: vi.fn() });
+        loading.fail('ZoneScene');
         const arrived = loading.arrive('ZoneScene');
         await vi.advanceTimersByTimeAsync(LIMITS.fadeInMs);
         expect(await arrived).toBe(true);

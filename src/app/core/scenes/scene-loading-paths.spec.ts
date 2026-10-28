@@ -225,6 +225,11 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         Object.assign(made as unknown as Record<string, unknown>, {
             events,
             load: { on: () => {}, off: () => {}, state: 0 },
+            // What a shutdown's sweep touches.
+            sound: { stopAll: () => {} },
+            tweens: { killAll: () => {} },
+            time: { removeAllEvents: () => {} },
+            children: { removeAll: () => {} },
             game: { scene: { getScene: (k: string) => ({ scene: { restart: (data?: object) => restarts.push({ key: k, data }) } }) } },
             scene: {
                 key,
@@ -328,12 +333,48 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
         let arrive!: (kind: typeof Room) => void;
         const going = grounds.transitionToLazy(Scenes.Club, () => new Promise<typeof Room>(resolve => { arrive = resolve; }));
-        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
-        expect(loading.status()).toBe('stalled');
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs - 1);
         loading.clear(); // what Main menu does before its own handoff
         arrive(Room);
         await going;
         expect(handoff).not.toHaveBeenCalled();
+    });
+
+    it('a door whose chunk never lands is given up at the time limit: no curtain, no late handoff', async () => {
+        const grounds = scene(Room, Scenes.DistrictNorth);
+        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        let arrive!: (kind: typeof Room) => void;
+        const going = grounds.transitionToLazy(Scenes.Club, () => new Promise<typeof Room>(resolve => { arrive = resolve; }));
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+        expect(loading.curtain()).toBeNull();
+        arrive(Room);
+        await going;
+        expect(handoff).not.toHaveBeenCalled();
+    });
+
+    it('a scene still building at the time limit gets the screen (the Colosseum resuming a bout)', async () => {
+        scene(Room, Scenes.DistrictNorth).go(Scenes.Colosseum);
+        const arena = scene(Room, Scenes.Colosseum);
+        arena.creation = new Promise(() => {}); // the bout never ends
+        arena.init();
+        arena.create();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs + BALANCE.sceneLoading.fadeInMs);
+        expect(loading.curtain()).toBeNull();
+    });
+
+    it('a scene that leaves before arriving takes its curtain with it; a rebuild keeps the new one', () => {
+        scene(Room, Scenes.HubWorld).go(Scenes.Plot);
+        const plot = scene(Room, Scenes.Plot);
+        plot.init();
+        (plot as unknown as { handleShutdown(): void }).handleShutdown();
+        expect(loading.curtain()).toBeNull();
+
+        const cafe = scene(Room, Scenes.Restaurant);
+        scene(Room, Scenes.DistrictNorth).go(Scenes.Restaurant);
+        cafe.init();
+        cafe.rebuild({ blueprintId: 'b' });
+        (cafe as unknown as { handleShutdown(): void }).handleShutdown();
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Restaurant });
     });
 
     it('the title screen makes its own entrance', () => {

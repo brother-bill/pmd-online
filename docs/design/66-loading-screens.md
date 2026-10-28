@@ -1,6 +1,9 @@
 # 66 — Loading screens: the curtain over every scene handoff
 
-> **Status 2026-10-28: built, concept A (owner's pick, 2026-10-28).** The
+> **Status 2026-10-28: built, concept A (owner's pick, 2026-10-28).** First
+> landed as #1172 and reverted in #1174: build-sites run 40656350368 had 47
+> e2e failures, because the curtain took pointer input and stayed down over a
+> Colosseum that resumes a bout inside its create. Re-landed with §6. The
 > keyboard/controller walk of every path is still owed: fleet jobs cannot
 > run a browser, so it is the operator's or the nightly suite's.
 > Owner request, 2026-10-28: moving between town maps and rooms, entering a
@@ -46,7 +49,8 @@ overlay, so it covers the incoming scene's HUD too).
 | `indicatorAfterMs` 500 | The status line "Loading…", and a gold progress bar when the scene's loader can count files. It counts every batch of the visit, so the bar does not restart. |
 | `slowAfterMs` 5 s, or health `slow` | "The connection is slow. Still loading…" |
 | health `offline` | "No connection. Waiting for it to come back…", at once. |
-| `timeLimitMs` 30 s, or the build threw | "This is taking too long." with **Try again** and **Main menu**. |
+| the build threw | "This is taking too long." with **Try again** and **Main menu**. |
+| `timeLimitMs` 30 s | The curtain comes up, always (§6). A scene that has begun its create keeps the screen; a handoff that never landed is given up, and the player is still where they were. |
 
 - **The hold.** A place's name stays up at least `placeTitleHoldMs` (600 ms)
   and a floor's at least `floorCardHoldMs` (900 ms), so a cached door reads as
@@ -152,3 +156,26 @@ adds new painted art.
 The recommendation was **A**, with C's walking leader as an optional
 follow-up, because A is the PMD idiom and already lives in the game. The owner
 answered "A".
+
+## §6 Never in the way (after the #1172 revert)
+
+#1172 assumed a scene is ready when its `onCreate` settles. The Colosseum
+broke that assumption: on a reload into a sealed bout, `onCreate` awaits
+`sync()`, which plays the whole bout. The curtain therefore stayed down over
+a playable arena, and because it took pointer input, every click on the HUD
+under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
+<div class='curtain covering'>"). Four rules now hold, each with a spec:
+
+- **It takes no pointer input.** `.curtain` is `pointer-events: none` in
+  every state (covering, loading, lifting); only the stall's buttons take a
+  click (`scene-loading-curtain.component.spec.ts`).
+- **The time limit always lifts it.** At `timeLimitMs` a scene that has
+  begun `create` (`markCreated`) gets the screen, whatever its create is
+  still doing. A handoff that never landed is cleared, and a door whose
+  chunk arrives after that does not fire.
+- **A scene that leaves before arriving takes its own curtain with it**
+  (`abandonVisit` at shutdown), even when it leaves by a bare
+  `scene.start`. A `restartVisit` rebuild keeps the curtain it put down.
+- **A scene that does long work in its create lifts the curtain at its own
+  ready point.** The Colosseum lifts at `hud.setStage('ready')`, before
+  `sync()`.

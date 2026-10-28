@@ -30,7 +30,7 @@ export interface LoadingCurtain {
     indicator: boolean;
     /** Past `slowAfterMs`: say the connection is slow. */
     slow: boolean;
-    /** Past `timeLimitMs`, or the scene failed to build: offer Retry. */
+    /** The scene failed to build: offer Retry. (The time limit lifts the curtain instead.) */
     stalled: boolean;
     /** 0..1 when the scene's loader can say, null when it cannot. */
     progress: number | null;
@@ -67,8 +67,11 @@ export interface BeginLoading {
  *
  * - **Never a dead screen.** Past `indicatorAfterMs` the card grows a progress
  *   line, past `slowAfterMs` (or with the connection already reported slow
- *   or offline) it says why, and past `timeLimitMs` it offers Retry, the
- *   way the boot does. A build that throws goes straight to that last state.
+ *   or offline) it says why, and at `timeLimitMs` it comes up whatever
+ *   happened, the way the boot's caps move on. A build that throws offers
+ *   Try again and Main menu instead.
+ * - **Never in the way.** The curtain takes no pointer input (only its stall
+ *   buttons do), so a scene that is ready under it is never blocked.
  * - **One visit at a time.** Every `begin` bumps `visit`; an `arrive`, a
  *   progress report or a reveal for an older visit does nothing, so a scene
  *   left half-built cannot lift the curtain over the next one.
@@ -107,6 +110,8 @@ export class SceneLoadingService {
     private cancelWait?: () => void;
     private loaded = 0;
     private queued = 0;
+    /** The visit whose target scene has begun `create` (`markCreated`). */
+    private createdVisit?: number;
     /** `covered()` callers; a reset releases them, so no handoff waits on a curtain that went. */
     private coverWaiters: (() => void)[] = [];
 
@@ -236,6 +241,22 @@ export class SceneLoadingService {
         exit();
     }
 
+    /**
+     * The target scene has begun `create`: it is live, so the time limit
+     * lifts the curtain off it rather than abandoning a handoff that never
+     * landed.
+     */
+    markCreated(target: string): void {
+        const current = this.state();
+        if (current?.target === target && !current.revealing) this.createdVisit = current.visit;
+    }
+
+    /** The scene a visit was for left before arriving: take that visit's curtain away. */
+    abandonVisit(visit: number): void {
+        const current = this.state();
+        if (current?.visit === visit && !current.revealing) this.clear();
+    }
+
     /** A handoff to `target` never started: take its curtain away, if it is down. */
     abandon(target: string): void {
         const current = this.state();
@@ -266,7 +287,26 @@ export class SceneLoadingService {
         const limits = BALANCE.sceneLoading;
         at(limits.indicatorAfterMs, curtain => ({ ...curtain, indicator: true }));
         at(limits.slowAfterMs, curtain => ({ ...curtain, slow: true }));
-        this.timers.push(setTimeout(() => this.stall(visit), limits.timeLimitMs));
+        this.timers.push(setTimeout(() => this.expire(visit), limits.timeLimitMs));
+    }
+
+    /**
+     * The time limit. The curtain ALWAYS comes up here (the revert of #1172:
+     * a scene that does long work inside its create, the Colosseum playing a
+     * resumed bout, held it down for good). A scene that has begun `create`
+     * is live and owns the screen from now on, whatever it is doing; a
+     * handoff that never landed leaves the player where they were, and a
+     * door's pending handoff sees its visit gone and does not fire.
+     */
+    private expire(visit: number): void {
+        const current = this.state();
+        if (current?.visit !== visit || current.revealing) return;
+        if (this.createdVisit === visit) {
+            this.holdMs = 0;
+            void this.arrive(current.target);
+        } else {
+            this.clear();
+        }
     }
 
     private stall(visit: number): void {

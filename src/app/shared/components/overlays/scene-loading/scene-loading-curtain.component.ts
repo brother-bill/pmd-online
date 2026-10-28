@@ -106,7 +106,10 @@ const PAD = {
                 gap: 24px;
                 padding: 24px;
                 background: #000;
-                pointer-events: auto;
+                /* Never in the way: a scene ready under the curtain keeps its
+                   clicks (the revert of #1172). Only the stall's buttons
+                   take the pointer. */
+                pointer-events: none;
                 text-align: center;
                 opacity: 1;
             }
@@ -118,7 +121,6 @@ const PAD = {
             }
 
             .curtain.revealing {
-                pointer-events: none;
                 animation: curtain-lift var(--curtain-fade-ms) ease-out forwards;
             }
 
@@ -176,6 +178,7 @@ const PAD = {
             }
 
             .actions {
+                pointer-events: auto;
                 display: flex;
                 gap: 24px;
             }
