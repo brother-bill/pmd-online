@@ -8,8 +8,10 @@ import { parseSquareV5Contract } from './square-v5-contract';
 import type { SquareV5Contract } from './square-v5-contract';
 import {
     SQUARE_V5_CACHE_KEY,
+    SQUARE_V5_COUNTER_FRONTS,
     SQUARE_V5_LIGHT_MAP_DEPTH,
     SQUARE_V5_MAP_KEY,
+    v5Colliders,
     v5LampLights,
     v5ObjectDepth,
     v5PlantDepth,
@@ -158,5 +160,26 @@ describe('pickSquareLayout and v5', () => {
         expect(picked).toBe(SQUARE_LAYOUT);
         expect(load).not.toHaveBeenCalled();
         expect(markAvailability).toHaveBeenCalledWith(false);
+    });
+});
+
+describe('v5Colliders: the counter fronts the contract misses', () => {
+    const storage = { id: 'storage-counter', sheet: 'objects/storage-counter.png', x: 291, y: 488, footY: 509 };
+    const wall = { x: 280, y: 480, w: 112, h: 16 };
+
+    it("adds a counter's front under the contract's own colliders while the counter is where it was measured", () => {
+        expect(v5Colliders({ colliders: [wall], objects: [storage] })).toEqual([wall, { x: 292, y: 496, w: 72, h: 13 }]);
+    });
+
+    it('drops it when a re-export moves the counter, or leaves it out', () => {
+        expect(v5Colliders({ colliders: [wall], objects: [{ ...storage, y: 492, footY: 513 }] })).toEqual([wall]);
+        expect(v5Colliders({ colliders: [wall], objects: [] })).toEqual([wall]);
+    });
+
+    it("each front runs from the contract's collider bottom to its counter's footY", () => {
+        for (const { object, front } of SQUARE_V5_COUNTER_FRONTS) {
+            expect(front.y + front.h, object.id).toBe(object.footY);
+            expect(front.x, object.id).toBeGreaterThanOrEqual(object.x);
+        }
     });
 });

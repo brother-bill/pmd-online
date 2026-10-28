@@ -30,12 +30,15 @@ const { contract, problems } = parseSquareV5Contract(LIVE);
 const CONTRACT = contract!;
 const LAYOUT = squareV5Layout(CONTRACT, path => path);
 
-/** The square's collision as the scene builds it: the contract's colliders (`v4TiledMap`). */
+/** What the scene's map is built from (`v4TiledMap`): the contract, with v5's counter fronts (`v5Colliders`). */
+const GROUND = LAYOUT.v4!.contract;
+
+/** The square's collision as the scene builds it. */
 const FIXTURE: ObstacleFixture = {
     source: 'feature/hub-world/square-v5/square-v5.json',
     mapWidth: CONTRACT.size.width,
     mapHeight: CONTRACT.size.height,
-    colliders: CONTRACT.colliders.map(rect => ({ kind: 'rect' as const, ...rect })),
+    colliders: GROUND.colliders.map(rect => ({ kind: 'rect' as const, ...rect })),
 };
 
 const REACH = mapReach(FIXTURE, LAYOUT.descriptor.spawnDefault);
@@ -44,7 +47,7 @@ const GRID = reachGrid(FIXTURE, LAYOUT.descriptor.spawnDefault);
 const blockedAt = (x: number, y: number) => GRID.blocked(x + DEFAULT_BODY.dx, y + DEFAULT_BODY.dy);
 
 /** The map as the scene reads it (`v4TiledMap` → `readDistrictMap`), for where an arrival lands. */
-const MAP = readDistrictMap(v4TiledMap(CONTRACT, ''));
+const MAP = readDistrictMap(v4TiledMap(GROUND, ''));
 
 /**
  * The west bridge's deck as base.png draws it: the plank rows 296..330 (log
@@ -116,6 +119,57 @@ describe('square v5 (the live contract) walks', () => {
         const approach = LIVE.stations.wareshop.approach;
         expect(REACH.standable(approach)).toBe(true);
         expect(REACH.promptAt(approach, ALL_STATIONS)).toBe('wareshop');
+    });
+});
+
+/**
+ * Every counter on the square, as its sheet draws it: the rows of its front
+ * face end on `front` (the object's `footY`; Kecleon's is the yard piece
+ * `yard-256-248`'s), and `cols` are the sprite x's of its bottom row (of
+ * Kecleon's, the gap between the yard's posts a 16 px body fits). A
+ * walker coming up from the south stops with its feet box's top edge on
+ * `stop`: never above the counter's front edge (owner 2026-10-28: the player
+ * walked up into Kangaskhan Storage's counter), and at the counter itself
+ * on every counter but Kecleon's, whose collider has always reached 4 px
+ * further than its art.
+ */
+const COUNTERS = [
+    { id: 'storage-counter', stations: ['storage'], front: 509, stop: 509, cols: [297, 358] },
+    { id: 'dome-counter', stations: ['appraisal'], front: 524, stop: 524, cols: [623, 674] },
+    { id: 'counter-bank', stations: ['bank'], front: 288, stop: 288, cols: [617, 662] },
+    { id: 'counter-team', stations: ['team'], front: 288, stop: 288, cols: [761, 806] },
+    { id: 'counter-lampkeepers', stations: [], front: 504, stop: 504, cols: [737, 782] },
+    { id: 'stall-counter', stations: ['wareshop'], front: 472, stop: 472, cols: [833, 880] },
+    { id: 'yard-256-248', stations: ['shop', 'tmshop'], front: 260, stop: 264, cols: [280, 304] },
+] as const;
+
+describe('square v5 (the live contract): a walker stops at a counter, not in it', () => {
+    it.each(COUNTERS.map(counter => [counter.id, counter] as const))('%s', (id, counter) => {
+        expect(CONTRACT.objects.find(object => object.id === id)?.footY, `${id}'s footY`).toBe(counter.front);
+        expect(counter.stop).toBeGreaterThanOrEqual(counter.front);
+        const [x0, x1] = counter.cols;
+        for (let x = x0; x <= x1; x++) {
+            expect(blockedAt(x, counter.stop - 1), `${id}: a body at (${x},${counter.stop - 1}) is in the counter`).toBe(true);
+            expect(blockedAt(x, counter.stop), `${id}: a body at (${x},${counter.stop}) stands in front of it`).toBe(false);
+        }
+        // Held up from the south, the walk stops there…
+        const mid = Math.round((x0 + x1) / 2);
+        const up = REACH.walk({ x: mid, y: counter.stop + 40 }, { x: mid, y: counter.stop - 40 });
+        expect(up.arrived).toBe(false);
+        expect(up.end.y, `${id}: walking up stopped at (${up.end.x},${up.end.y})`).toBeGreaterThanOrEqual(counter.stop);
+        expect(up.end.y).toBeLessThan(counter.stop + 2);
+        // …and the keeper across it still answers there (either Kecleon, at his).
+        if (counter.stations.length) expect(counter.stations).toContain(REACH.promptAt(up.end, ALL_STATIONS));
+    });
+
+    it("v5's counter fronts are what moves the storage and dome counters' stops", () => {
+        expect(GROUND.colliders.slice(CONTRACT.colliders.length)).toEqual([
+            { x: 292, y: 496, w: 72, h: 13 },
+            { x: 623, y: 520, w: 52, h: 4 },
+        ]);
+        const raw = reachGrid({ ...FIXTURE, colliders: CONTRACT.colliders.map(rect => ({ kind: 'rect' as const, ...rect })) }, LAYOUT.descriptor.spawnDefault);
+        expect(raw.blocked(328 + DEFAULT_BODY.dx, 500 + DEFAULT_BODY.dy), 'the contract alone lets a body into the storage counter').toBe(false);
+        expect(raw.blocked(648 + DEFAULT_BODY.dx, 521 + DEFAULT_BODY.dy), 'the contract alone lets a body into the dome counter').toBe(false);
     });
 });
 
