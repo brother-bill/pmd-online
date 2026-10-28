@@ -1,0 +1,344 @@
+import { vi } from 'vitest';
+
+vi.mock('phaser', async () =>
+    (await import('../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { BaseScene } from './base/base.scene';
+import { Scenes } from '../../shared/enums/scenes';
+import { LOADING_PLACE_KEYS, OWN_ENTRANCE, loadingTitleFor } from '../../shared/config/loading-titles';
+import { SceneLoadingService } from '../services/scene/scene-loading.service';
+import { CONNECTION_HEALTH } from '../services/scene/connection-health';
+import { SceneService } from '../services/scene/scene.service';
+import { InjectableService } from '../services/injectable/injectable.service';
+import { LoggerService } from '../services/logger/logger.service';
+import { CrashReportService } from '../services/crash-report/crash-report.service';
+import { BALANCE } from '../../shared/config/balance.config';
+
+/**
+ * Every scene handoff goes through the loading curtain (doc 66, owner
+ * 2026-10-28: "cover every transition path … add a test that each one goes
+ * through the loader").
+ *
+ * The curtain is put down in ONE place, `BaseScene` (`transitionTo`,
+ * `transitionToKey`, `transitionToLazy`, `restartVisit`), and lifted in one
+ * (`BaseScene.create`, once `onCreate` settles; the dungeon per floor). So
+ * the guarantee has two halves, and this file holds both:
+ *
+ * 1. **Every handoff is one of those calls.** `HANDOFFS` is the list of
+ *    them, by file, with where each goes; the scan below fails if a file
+ *    gains or loses one without the list saying so. A bare Phaser handoff
+ *    (`scene.start` / `transition` / `restart` / `switch` / `run` /
+ *    `launch`) anywhere else fails unless `UNCURTAINED` names it and why.
+ * 2. **Those calls put the curtain down and the target lifts it** — the
+ *    behaviour tests at the bottom, on a real `BaseScene`.
+ */
+
+const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+
+type Via = 'transitionTo' | 'transitionToKey' | 'transitionToLazy' | 'restartVisit';
+
+/** The inventory: every handoff call, by file. This is the PR's list of paths. */
+const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; routes: readonly string[] }[] = [
+    { file: 'core/scenes/main-menu/main-menu.scene.ts', calls: { transitionToKey: 1 },
+        routes: ['Main menu Play → Quiz / Beach / Plot / Square'] },
+    { file: 'core/scenes/title/title.scene.ts', calls: { transitionToKey: 1 },
+        routes: ['Title → Main menu'] },
+    { file: 'core/scenes/intro/intro.scene.ts', calls: { transitionToKey: 1 },
+        routes: ['Intro film → Title (OWN_ENTRANCE: fades up from the white wash, no curtain)'] },
+    { file: 'core/scenes/personality-quiz/personality-quiz.scene.ts', calls: { transitionTo: 2, transitionToKey: 1 },
+        routes: ['Quiz → the scene that opened it', 'Quiz → Beach (first run)', 'Quiz → Square'] },
+    { file: 'core/scenes/beach-intro/beach-intro.scene.ts', calls: { transitionTo: 3, transitionToKey: 1 },
+        routes: ['Beach → Tutorial dungeon', 'Beach → Square (plea answered or not)', 'Beach → Square (debug reset)', 'Beach → Plot (tutorial skip)'] },
+    { file: 'core/scenes/hub-world/hub-world.scene.ts', calls: { transitionTo: 7 },
+        routes: ['Square → Plot (west road)', 'Square → Landing (south road)', 'Square → Guild Grounds (north road)',
+            'Square → Beach (plea owed)', 'Square → Plot (tutorial plot)', 'Square → Plot (plot grant)', 'Square → Dungeon (the gate)'] },
+    { file: 'core/scenes/district/district.scene.ts', calls: { transitionToKey: 4 },
+        routes: ['Any town map → Main menu (skip recovery failed)', 'Any town map → Plot (skip home pending)',
+            'Any town map → its road exit', 'Any town map → Square (party Follow)'] },
+    { file: 'core/scenes/district/guild-grounds.scene.ts', calls: { transitionTo: 2, transitionToLazy: 3 },
+        routes: ['Guild Grounds → Café', 'Guild Grounds → Colosseum', 'Guild Grounds → Stadium',
+            'Guild Grounds → Quiz tent', 'Guild Grounds → Dungeon (dojo bout)'] },
+    { file: 'core/scenes/zone/zone.scene.ts', calls: { transitionToLazy: 1 },
+        routes: ['Friend Area (camp) → Plot'] },
+    { file: 'core/scenes/zone/enter-zone.ts', calls: { transitionTo: 2 },
+        routes: ['F3 / test API → Zone', 'F3 / test API → Square'] },
+    { file: 'core/scenes/plot/plot.scene.ts', calls: { transitionTo: 1, transitionToKey: 1, transitionToLazy: 2, restartVisit: 1 },
+        routes: ['House → Plot', 'Plot → Square (home unavailable)', 'Plot → Friend Area', 'Plot → House',
+            'Plot restaged for a visited camp'] },
+    { file: 'core/scenes/restaurant/restaurant.scene.ts', calls: { restartVisit: 3 },
+        routes: ['Café rebuilt for a resumed layout', 'Café rebuilt for a dealt start', 'Café rebuilt to watch a party service'] },
+    { file: 'core/scenes/club/club.scene.ts', calls: { transitionToKey: 2 },
+        routes: ['Stadium → Square (party Follow)', 'Stadium → the map it was opened from'] },
+    { file: 'core/scenes/colosseum/colosseum.scene.ts', calls: { transitionToKey: 1 },
+        routes: ['Colosseum → the map it was opened from'] },
+    { file: 'core/scenes/dungeon/dungeon.scene.ts', calls: { transitionTo: 2, transitionToKey: 2 },
+        routes: ['Dungeon → Square (every run end)', 'Tutorial → Plot (skip home)', 'Tutorial → Plot (home granted)', 'Tutorial → Beach'] },
+    { file: 'core/services/party/spar-arena-entry.service.ts', calls: { transitionTo: 1 },
+        routes: ['Any world scene → Dungeon (a spar starts)'] },
+    { file: 'core/services/test-api/test-api.service.ts', calls: { transitionTo: 1 },
+        routes: ['test API → Dungeon'] },
+    { file: 'core/services/map-preview/map-preview.service.ts', calls: { transitionTo: 1 },
+        routes: ['Developer map browser → a map'] },
+    { file: 'core/services/story-dev/story-dev.service.ts', calls: { transitionTo: 1 },
+        routes: ['Story dev → a scene'] },
+    { file: 'core/scenes/base/base.scene.ts', calls: { transitionTo: 1, transitionToKey: 3, transitionToLazy: 1 },
+        routes: ['transitionTo → transitionToKey', 'transitionToLazy → transitionTo (and its Retry)',
+            'test reset → Square', 'the curtain\'s way out → Main menu'] },
+];
+
+/** Bare Phaser handoffs that do not take the curtain, and why each is right not to. */
+const UNCURTAINED: readonly { file: string; method: string; count: number; why: string }[] = [
+    { file: 'core/scenes/boot/boot.scene.ts', method: 'start', count: 1,
+        why: 'Boot → Preloader: the pre-boot splash in index.html is up.' },
+    { file: 'core/scenes/preloader/preloader.scene.ts', method: 'start', count: 2,
+        why: 'The preloader IS the loading screen; it leaves only once the next screen\'s assets are in.' },
+    { file: 'core/services/test-api/test-api.service.ts', method: 'start', count: 1,
+        why: '__pmdTestApi.showTitleScreen: the title makes its own entrance (OWN_ENTRANCE).' },
+    { file: 'core/services/map-preview/map-preview.service.ts', method: 'restart', count: 1,
+        why: 'Developer map browser re-rendering the map it is on.' },
+    { file: 'core/services/story-dev/story-dev.service.ts', method: 'restart', count: 1,
+        why: 'Story dev tool re-running the scene it is on.' },
+    { file: 'core/scenes/base/base.scene.ts', method: 'transition', count: 1,
+        why: 'transitionToKey itself, after beginCurtain.' },
+    { file: 'core/scenes/base/base.scene.ts', method: 'restart', count: 3,
+        why: 'restartVisit (after beginCurtain), the curtain\'s Retry, and the test API rebuild.' },
+    // three.js scenes, not Phaser handoffs: their hosts show their own loading state.
+    { file: 'features/home-3d/home-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/colosseum-3d/colosseum-3d-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+    { file: 'features/fishing-3d/lakeside-view.component.ts', method: 'start', count: 1, why: 'three.js render loop.' },
+];
+
+function sourceFiles(dir: string, found: string[] = []): string[] {
+    for (const entry of readdirSync(join(appRoot, 'src/app', dir), { withFileTypes: true })) {
+        const path = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.isDirectory()) sourceFiles(path, found);
+        else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) found.push(path);
+    }
+    return found;
+}
+
+/** Source with comments removed: prose naming a call is not a call. */
+function code(file: string): string {
+    return readFileSync(join(appRoot, 'src/app', file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '');
+}
+
+function count(text: string, pattern: RegExp): Map<string, number> {
+    const found = new Map<string, number>();
+    for (const match of text.matchAll(pattern)) found.set(match[1], (found.get(match[1]) ?? 0) + 1);
+    return found;
+}
+
+describe('every scene handoff goes through the loading curtain', () => {
+    const files = sourceFiles('');
+
+    it('HANDOFFS lists every transitionTo / transitionToKey / transitionToLazy / restartVisit call', () => {
+        const calls = /\.(transitionTo|transitionToKey|transitionToLazy|restartVisit)\(/g;
+        const scanned: Record<string, Record<string, number>> = {};
+        for (const file of files) {
+            const found = count(code(file), calls);
+            if (found.size) scanned[file] = Object.fromEntries([...found].sort());
+        }
+        const listed = Object.fromEntries(HANDOFFS.map(row =>
+            [row.file, Object.fromEntries(Object.entries(row.calls).sort())]));
+        expect(scanned).toEqual(listed);
+    });
+
+    it('a bare Phaser handoff exists only where UNCURTAINED says why', () => {
+        const raw = /\.scene\.(start|transition|restart|switch|run|launch)\(/g;
+        const scanned: string[] = [];
+        for (const file of files) {
+            for (const [method, n] of count(code(file), raw)) scanned.push(`${file} ${method} ×${n}`);
+        }
+        expect(scanned.sort()).toEqual(UNCURTAINED.map(row => `${row.file} ${row.method} ×${row.count}`).sort());
+    });
+
+    it('names every place in all three packs, and decides every scene', () => {
+        expect(Object.keys(LOADING_PLACE_KEYS).sort()).toEqual(Object.values(Scenes).sort());
+        for (const lang of ['en', 'es', 'ja']) {
+            const pack = JSON.parse(readFileSync(join(appRoot, 'public/i18n', `${lang}.json`), 'utf8'));
+            for (const key of Object.values(LOADING_PLACE_KEYS).filter((k): k is string => !!k)) {
+                const value = key.split('.').reduce((node, part) => node?.[part], pack);
+                expect(typeof value, `${lang}: ${key}`).toBe('string');
+            }
+        }
+    });
+
+    it('titles a Friend Area by its own name, and an unnamed one generically', () => {
+        expect(loadingTitleFor(Scenes.Zone, { slug: 'eos-d19p11a-png-878' }))
+            .toEqual({ place: { key: 'zone.eos.dark-hill-entrance' } });
+        expect(loadingTitleFor(Scenes.Zone, { slug: 'eos-d31p41a-png-878' }))
+            .toEqual({ place: { key: 'story.loading.place.zone' } });
+        expect(loadingTitleFor(Scenes.MainMenu)).toBeNull();
+    });
+});
+
+class Room extends BaseScene {
+    creation: Promise<void> = Promise.resolve();
+    constructor(key: string) { super({ key }); }
+    protected override onCreate(): Promise<void> { return this.creation; }
+    go(target: string, data?: object): void { this.transitionToKey(target, data); }
+    rebuild(data?: object): void { this.restartVisit(data); }
+}
+
+class OwnCurtain extends Room {
+    protected override readonly liftsOwnCurtain = true;
+}
+
+describe('BaseScene puts the curtain down and the target lifts it', () => {
+    let loading: SceneLoadingService;
+    let restarts: { key: string; data?: object }[];
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+        vi.stubGlobal('matchMedia', () => ({ matches: false }));
+        TestBed.configureTestingModule({ providers: [{ provide: CONNECTION_HEALTH, useValue: signal('good') }] });
+        loading = TestBed.inject(SceneLoadingService);
+        restarts = [];
+    });
+
+    afterEach(() => {
+        loading.clear();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    function scene<T extends Room>(Kind: new (key: string) => T, key: string): T {
+        const injector = Injector.create({
+            providers: [
+                { provide: SceneLoadingService, useValue: loading },
+                { provide: SceneService, useValue: { setCurrentScene: () => {}, getCurrentScene: () => undefined } },
+                { provide: InjectableService, useValue: {} },
+                { provide: LoggerService, useValue: { info: () => {} } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            ],
+        });
+        const made = runInInjectionContext(injector, () => new Kind(key));
+        const events = { on: () => {}, off: () => {}, once: () => {}, emit: () => {}, removeAllListeners: () => {} };
+        Object.assign(made as unknown as Record<string, unknown>, {
+            events,
+            load: { on: () => {}, off: () => {}, state: 0 },
+            game: { scene: { getScene: (k: string) => ({ scene: { restart: (data?: object) => restarts.push({ key: k, data }) } }) } },
+            scene: {
+                key,
+                transition: vi.fn(),
+                restart: vi.fn(),
+                manager: { getScene: () => ({}) },
+            },
+        });
+        return made;
+    }
+
+    it('a handoff puts the curtain down, titled, with Retry restarting the target', () => {
+        scene(Room, Scenes.HubWorld).go(Scenes.DistrictNorth, { from: 'north' });
+        expect(loading.curtain()).toMatchObject({
+            target: Scenes.DistrictNorth,
+            title: { place: { key: 'story.loading.place.north' } },
+            canRetry: true,
+            canExit: true,
+        });
+        loading.retry();
+        expect(restarts).toEqual([{ key: Scenes.DistrictNorth, data: { from: 'north' } }]);
+    });
+
+    it('the target lifts it once its onCreate settles, not before', async () => {
+        scene(Room, Scenes.HubWorld).go(Scenes.Plot);
+        const plot = scene(Room, Scenes.Plot);
+        let finish!: () => void;
+        plot.creation = new Promise(resolve => { finish = resolve; });
+        plot.create();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.indicatorAfterMs);
+        expect(loading.status()).toBe('loading');
+        finish();
+        // The place's name holds its reading time (the load counted toward
+        // it), then the curtain fades.
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.placeTitleHoldMs - BALANCE.sceneLoading.indicatorAfterMs - 1);
+        expect(loading.curtain()?.revealing).toBe(false);
+        await vi.advanceTimersByTimeAsync(1 + BALANCE.sceneLoading.fadeInMs);
+        expect(loading.curtain()).toBeNull();
+        expect(loading.log.at(-1)).toMatchObject({ target: Scenes.Plot, outcome: 'arrived' });
+    });
+
+    it('a target whose build throws offers Retry at once', async () => {
+        scene(Room, Scenes.HubWorld).go(Scenes.Club);
+        const club = scene(Room, Scenes.Club);
+        club.creation = Promise.reject(new Error('sheet 404'));
+        club.create();
+        // The rejection still reaches the crash report the way it always did.
+        await expect((club as unknown as { debugCreation: Promise<void> }).debugCreation).rejects.toThrow('sheet 404');
+        expect(loading.status()).toBe('stalled');
+    });
+
+    it('a rebuilt room is a plain curtain, lifted by its own create', async () => {
+        const cafe = scene(Room, Scenes.Restaurant);
+        cafe.rebuild({ blueprintId: 'b' });
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Restaurant, title: null });
+        cafe.create();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs);
+        expect(loading.curtain()).toBeNull();
+    });
+
+    it('the dungeon lifts its own curtain, per floor, not at create', async () => {
+        scene(Room, Scenes.HubWorld).go(Scenes.Dungeon);
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Dungeon, canRetry: false, canExit: true });
+        scene(OwnCurtain, Scenes.Dungeon).create();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.fadeInMs);
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Dungeon, revealing: false });
+    });
+
+    it('a handoff Phaser refuses takes its curtain back up, unless the target is still building', () => {
+        const hub = scene(Room, Scenes.HubWorld);
+        const plot = scene(Room, Scenes.Plot);
+        const refuse = (from: Room, live: Room) => Object.assign(from.scene, {
+            transition: () => false,
+            manager: { getScene: () => live },
+        });
+        refuse(hub, plot);
+        hub.go(Scenes.Plot);
+        expect(loading.curtain()).toBeNull();
+
+        // The plot is mid-build (init ran, its create has not settled):
+        // its own arrival will lift the curtain, so the refusal leaves it.
+        plot.init();
+        hub.go(Scenes.Plot);
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Plot });
+    });
+
+    it('a door fades the room out under the curtain while its chunk downloads, then hands off', async () => {
+        const grounds = scene(Room, Scenes.DistrictNorth);
+        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        const going = grounds.transitionToLazy(Scenes.Restaurant, async () => Room);
+        expect(loading.curtain()).toMatchObject({ target: Scenes.Restaurant, coverMs: BALANCE.sceneLoading.coverMs });
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.coverMs - 1);
+        expect(handoff).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        await going;
+        expect(handoff).toHaveBeenCalledOnce();
+    });
+
+    it('a door whose chunk is still coming when the player picks Main menu never hands off', async () => {
+        const grounds = scene(Room, Scenes.DistrictNorth);
+        const handoff = vi.spyOn(grounds, 'transitionTo').mockResolvedValue();
+        let arrive!: (kind: typeof Room) => void;
+        const going = grounds.transitionToLazy(Scenes.Club, () => new Promise<typeof Room>(resolve => { arrive = resolve; }));
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs);
+        expect(loading.status()).toBe('stalled');
+        loading.clear(); // what Main menu does before its own handoff
+        arrive(Room);
+        await going;
+        expect(handoff).not.toHaveBeenCalled();
+    });
+
+    it('the title screen makes its own entrance', () => {
+        expect(OWN_ENTRANCE.has(Scenes.Title)).toBe(true);
+        scene(Room, Scenes.Intro).go(Scenes.Title, { fadeFrom: 'white' });
+        expect(loading.curtain()).toBeNull();
+    });
+});

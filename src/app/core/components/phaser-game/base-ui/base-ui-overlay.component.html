@@ -51,6 +51,10 @@
          text-size preference; mounted once and owning its visibility, like
          the two above, so no scene switch case can leave it unmounted. -->
     <app-world-map></app-world-map>
+    <!-- The loading curtain (doc 66): black and the place's title card over
+         every scene handoff, until the scene asked for is ready. LAST, so it
+         covers whatever HUD the incoming scene has already mounted. -->
+    <app-scene-loading-curtain></app-scene-loading-curtain>
 </div>
 <!-- F3 debug menu: every scene, dev/?debug only (renders nothing otherwise) -->
 <app-debug-menu></app-debug-menu>

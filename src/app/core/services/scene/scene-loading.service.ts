@@ -1,0 +1,302 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { CONNECTION_HEALTH } from './connection-health';
+
+/** A line of the title card: an i18n key, or text a registry already named (a dungeon). */
+export type LoadingText = { key: string; params?: Record<string, unknown> } | { text: string };
+
+/** What the curtain says while it is down: the place, and a second line when there is one (B3F). */
+export interface LoadingTitle {
+    place: LoadingText;
+    detail?: LoadingText;
+}
+
+export interface LoadingCurtain {
+    /** Bumped by every `begin` and `retry`; a late answer for an older visit is ignored. */
+    visit: number;
+    /** The scene key being loaded. */
+    target: string;
+    title: LoadingTitle | null;
+    /** The curtain is fading off a ready scene. */
+    revealing: boolean;
+    fadeMs: number;
+    /**
+     * How long the curtain takes to fade ON over the scene being left; 0 when
+     * it is black at once (the scene being left is already gone or dark).
+     */
+    coverMs: number;
+    /** Past `BALANCE.sceneLoading.indicatorAfterMs`: show the progress line. */
+    indicator: boolean;
+    /** Past `slowAfterMs`: say the connection is slow. */
+    slow: boolean;
+    /** Past `timeLimitMs`, or the scene failed to build: offer Retry. */
+    stalled: boolean;
+    /** 0..1 when the scene's loader can say, null when it cannot. */
+    progress: number | null;
+    /** Retry is on offer (the opener said how to start the scene again). */
+    canRetry: boolean;
+    /** The way out is on offer (back to the main menu). */
+    canExit: boolean;
+}
+
+/** The line under the title, once there is one (`story.loading.status.*`). */
+export type LoadingStatus = 'loading' | 'slow' | 'offline' | 'stalled';
+
+export interface BeginLoading {
+    title?: LoadingTitle | null;
+    /** Start the target again from scratch. Without one, a stall offers only the way out. */
+    retry?: () => void;
+    /** Give up on the target and go somewhere that works (the main menu). */
+    exit?: () => void;
+    /** The least time the title stays up (a dungeon floor's card); loading counts toward it. */
+    holdMs?: number;
+    /**
+     * Fade the curtain on over the scene being left, which is still drawing
+     * (a door): the handoff waits for `covered()`. Without it the curtain is
+     * black at once, for a scene that has already faded itself out (a road).
+     */
+    cover?: boolean;
+}
+
+/**
+ * The loading curtain (doc 66): one black card over the game, put down at
+ * every scene handoff and lifted when the scene that was asked for says it is
+ * ready. The view is `SceneLoadingCurtainComponent`; this is the state, so a
+ * scene, the HUD and a spec all read the same thing.
+ *
+ * - **Never a dead screen.** Past `indicatorAfterMs` the card grows a progress
+ *   line, past `slowAfterMs` (or with the connection already reported slow
+ *   or offline) it says why, and past `timeLimitMs` it offers Retry, the
+ *   way the boot does. A build that throws goes straight to that last state.
+ * - **One visit at a time.** Every `begin` bumps `visit`; an `arrive`, a
+ *   progress report or a reveal for an older visit does nothing, so a scene
+ *   left half-built cannot lift the curtain over the next one.
+ *
+ * Who calls it: `BaseScene.transitionTo` / `transitionToKey` / `restartVisit`
+ * begin, `BaseScene.create` arrives once `onCreate` settles, and the dungeon,
+ * which builds floors inside one scene, begins and reveals each floor itself.
+ */
+@Injectable({ providedIn: 'root' })
+export class SceneLoadingService {
+    private readonly health = inject(CONNECTION_HEALTH);
+
+    private readonly state = signal<LoadingCurtain | null>(null);
+    readonly curtain = this.state.asReadonly();
+
+    /** The copy the card shows under the title, once it shows any. */
+    readonly status = computed<LoadingStatus | null>(() => {
+        const curtain = this.state();
+        if (!curtain || curtain.revealing) return null;
+        if (curtain.stalled) return 'stalled';
+        const health = this.health();
+        if (health === 'offline') return 'offline';
+        if (!curtain.indicator) return null;
+        return curtain.slow || health === 'slow' ? 'slow' : 'loading';
+    });
+
+    /** Every visit this page load, for `__pmdTestApi` and the transition spec. */
+    readonly log: { visit: number; target: string; outcome: 'arrived' | 'stalled' | 'cleared' | 'pending' }[] = [];
+
+    private visitCounter = 0;
+    private startedAt = 0;
+    private holdMs = 0;
+    private retryFn?: () => void;
+    private exitFn?: () => void;
+    private timers: ReturnType<typeof setTimeout>[] = [];
+    private cancelWait?: () => void;
+    private loaded = 0;
+    private queued = 0;
+    /** `covered()` callers; a reset releases them, so no handoff waits on a curtain that went. */
+    private coverWaiters: (() => void)[] = [];
+
+    /**
+     * Put the curtain down for `target`. A curtain already down for it keeps
+     * its clock and takes the new title (the dungeon names the floor once
+     * its run says which).
+     */
+    begin(target: string, options: BeginLoading = {}): number {
+        const current = this.state();
+        if (current && current.target === target && !current.revealing && !current.stalled) {
+            this.state.set({
+                ...current,
+                title: options.title ?? current.title,
+                canRetry: current.canRetry || !!options.retry,
+                canExit: current.canExit || !!options.exit,
+            });
+            if (options.retry) this.retryFn = options.retry;
+            if (options.exit) this.exitFn = options.exit;
+            if (options.holdMs !== undefined) this.holdMs = options.holdMs;
+            return current.visit;
+        }
+        this.reset();
+        const visit = ++this.visitCounter;
+        this.startedAt = performance.now();
+        this.holdMs = options.holdMs ?? 0;
+        this.retryFn = options.retry;
+        this.exitFn = options.exit;
+        this.loaded = 0;
+        this.queued = 0;
+        const reduced = prefersReducedMotion();
+        this.state.set({
+            visit,
+            target,
+            title: options.title ?? null,
+            revealing: false,
+            fadeMs: reduced ? BALANCE.sceneLoading.reducedFadeMs : BALANCE.sceneLoading.fadeInMs,
+            coverMs: !options.cover ? 0 : reduced ? BALANCE.sceneLoading.reducedFadeMs : BALANCE.sceneLoading.coverMs,
+            indicator: false,
+            slow: false,
+            stalled: false,
+            progress: null,
+            canRetry: !!options.retry,
+            canExit: !!options.exit,
+        });
+        this.log.push({ visit, target, outcome: 'pending' });
+        this.armTimers(visit);
+        return visit;
+    }
+
+    /**
+     * Resolves once the curtain has finished fading on (at once when it does
+     * not fade), or when it is taken away first. A handoff behind a door
+     * waits on this, so the room being left fades out under it.
+     */
+    covered(): Promise<void> {
+        const current = this.state();
+        const remaining = current ? current.coverMs - (performance.now() - this.startedAt) : 0;
+        if (remaining <= 0) return Promise.resolve();
+        return new Promise(resolve => {
+            const timer = setTimeout(done, remaining);
+            const waiters = this.coverWaiters;
+            function done(): void {
+                clearTimeout(timer);
+                const at = waiters.indexOf(done);
+                if (at >= 0) waiters.splice(at, 1);
+                resolve();
+            }
+            waiters.push(done);
+        });
+    }
+
+    /** A file was queued (`queued`) or finished (`loaded`) for the scene behind the curtain. */
+    reportFiles(target: string, change: { queued?: number; loaded?: number }): void {
+        const current = this.state();
+        if (!current || current.target !== target || current.revealing) return;
+        this.queued += change.queued ?? 0;
+        this.loaded += change.loaded ?? 0;
+        const progress = this.queued > 0 ? Math.min(1, this.loaded / this.queued) : null;
+        if (progress !== current.progress) this.state.set({ ...current, progress });
+    }
+
+    /**
+     * The scene `target` is ready: lift the curtain. Resolves false when a
+     * later visit (or `clear`) took the curtain first. `show` runs at the
+     * start of the fade, for whatever the scene held back behind the card.
+     */
+    async arrive(target: string, show?: () => void): Promise<boolean> {
+        const current = this.state();
+        if (!current || current.target !== target || current.revealing) return false;
+        const visit = current.visit;
+        const remaining = this.holdMs - (performance.now() - this.startedAt);
+        if (remaining > 0) await this.wait(remaining);
+        const held = this.state();
+        if (!held || held.visit !== visit) return false;
+        this.clearTimers();
+        show?.();
+        this.state.set({ ...held, revealing: true, stalled: false });
+        await this.wait(held.fadeMs);
+        if (this.state()?.visit !== visit) return false;
+        this.state.set(null);
+        this.mark(visit, 'arrived');
+        return true;
+    }
+
+    /** The scene behind the curtain failed to build: stop waiting and offer Retry now. */
+    fail(target: string): void {
+        const current = this.state();
+        if (!current || current.target !== target || current.revealing) return;
+        this.stall(current.visit);
+    }
+
+    /** Retry from the card: start the scene again under a fresh clock. */
+    retry(): void {
+        const current = this.state();
+        const retry = this.retryFn;
+        if (!current || !retry) return;
+        this.begin(current.target, { title: current.title, retry, exit: this.exitFn, holdMs: this.holdMs });
+        retry();
+    }
+
+    /** The way out from the card. The handoff it makes puts its own curtain down. */
+    exit(): void {
+        const exit = this.exitFn;
+        if (!this.state() || !exit) return;
+        this.clear();
+        exit();
+    }
+
+    /** A handoff to `target` never started: take its curtain away, if it is down. */
+    abandon(target: string): void {
+        const current = this.state();
+        if (current?.target === target && !current.revealing) this.clear();
+    }
+
+    /** Take the curtain away without a reveal (the scene was left, the page is resetting). */
+    clear(): void {
+        const current = this.state();
+        this.reset();
+        if (current) this.mark(current.visit, 'cleared');
+    }
+
+    private reset(): void {
+        for (const release of this.coverWaiters.slice()) release();
+        this.clearTimers();
+        this.cancelWait?.();
+        this.state.set(null);
+    }
+
+    private armTimers(visit: number): void {
+        const at = (ms: number, apply: (curtain: LoadingCurtain) => LoadingCurtain) => {
+            this.timers.push(setTimeout(() => {
+                const current = this.state();
+                if (current?.visit === visit && !current.revealing) this.state.set(apply(current));
+            }, ms));
+        };
+        const limits = BALANCE.sceneLoading;
+        at(limits.indicatorAfterMs, curtain => ({ ...curtain, indicator: true }));
+        at(limits.slowAfterMs, curtain => ({ ...curtain, slow: true }));
+        this.timers.push(setTimeout(() => this.stall(visit), limits.timeLimitMs));
+    }
+
+    private stall(visit: number): void {
+        const current = this.state();
+        if (current?.visit !== visit || current.revealing) return;
+        this.clearTimers();
+        this.state.set({ ...current, indicator: true, slow: true, stalled: true });
+        this.mark(visit, 'stalled');
+    }
+
+    private clearTimers(): void {
+        for (const timer of this.timers.splice(0)) clearTimeout(timer);
+    }
+
+    private mark(visit: number, outcome: 'arrived' | 'stalled' | 'cleared'): void {
+        const entry = this.log.find(row => row.visit === visit);
+        if (entry && entry.outcome !== 'arrived') entry.outcome = outcome;
+        // Bounded: a long session crosses hundreds of doors.
+        if (this.log.length > 200) this.log.splice(0, this.log.length - 200);
+    }
+
+    private wait(ms: number): Promise<void> {
+        return new Promise(resolve => {
+            const finish = () => {
+                clearTimeout(timer);
+                if (this.cancelWait === finish) this.cancelWait = undefined;
+                resolve();
+            };
+            const timer = setTimeout(finish, ms);
+            this.cancelWait = finish;
+        });
+    }
+}

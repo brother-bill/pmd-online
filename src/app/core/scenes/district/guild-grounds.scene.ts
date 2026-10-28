@@ -416,8 +416,9 @@ export class GuildGroundsScene extends DistrictScene {
             await this.sayStory([this.storyText(`${getTownFeature('restaurant').keyBase}.closed`)]);
             return;
         }
-        const { RestaurantScene } = await import('../restaurant/restaurant.scene');
-        await this.transitionTo(Scenes.Restaurant, RestaurantScene, { from: this.scene.key });
+        await this.transitionToLazy(Scenes.Restaurant,
+            () => import('../restaurant/restaurant.scene').then(m => m.RestaurantScene),
+            { from: this.scene.key });
     }
 
     // ─── Marowak's Colosseum (doc 64 §7) ───
@@ -475,8 +476,9 @@ export class GuildGroundsScene extends DistrictScene {
             return;
         }
         if (!this.scene.isActive()) return;
-        const { ColosseumScene } = await import('../colosseum/colosseum.scene');
-        await this.transitionTo(Scenes.Colosseum, ColosseumScene, { from: this.scene.key });
+        await this.transitionToLazy(Scenes.Colosseum,
+            () => import('../colosseum/colosseum.scene').then(m => m.ColosseumScene),
+            { from: this.scene.key });
     }
 
     // ─── the Stadium's doorway (doc 32 §7) ───
@@ -668,8 +670,9 @@ export class GuildGroundsScene extends DistrictScene {
             // player back to whatever key opened it, so arriving from the
             // Guild Grounds returns to the Guild Grounds rather than the hub.
             case 'stadium': {
-                const { ClubScene } = await import('../club/club.scene');
-                await this.transitionTo(Scenes.Club, ClubScene, { from: this.scene.key });
+                await this.transitionToLazy(Scenes.Club,
+                    () => import('../club/club.scene').then(m => m.ClubScene),
+                    { from: this.scene.key });
                 return;
             }
             case 'restaurant':
