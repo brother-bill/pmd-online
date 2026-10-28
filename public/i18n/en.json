@@ -1601,7 +1601,7 @@
                     "oran": "An Oran Berry restores health. Use one when you're hurt, before the next hit catches you out.",
                     "reviver": "A Reviver Seed can get you back on your feet if you faint. Keep one in your bag for a rough turn.",
                     "coop": "When we play with others, only players within range of a fight wait on each other's turns. Everyone else can walk freely.",
-                    "journal": "The Journal explains recruiting teammates and deeper things like IQ. We can read it whenever we need a reminder.",
+                    "journal": "The Wiki explains recruiting teammates and deeper things like IQ. We can read it whenever we need a reminder.",
                     "enemy-near": "There's an enemy nearby. Stay close and watch which tile you step onto.",
                     "facing": {
                         "keyboard": "Hold {{button}} to turn without taking a step: you'll face the nearest enemy, and a direction key points you anywhere. Turning doesn't use up a turn, so face a foe before you attack.",
@@ -1638,7 +1638,7 @@
                 },
                 "journal-choice": {
                     "keep-going": "Keep going",
-                    "read": "Read Journal"
+                    "read": "Read the Wiki"
                 }
             },
             "intro": {
@@ -7674,13 +7674,13 @@
             "bag": "Bag",
             "moves": "Moves",
             "team": "Team",
-            "logs": "Logs",
             "settings": "Settings",
             "rename": "Rename team",
             "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
-            "journal": "Journal"
+            "online": "Online",
+            "wiki": "Wiki"
         },
         "zosma": {
             "menu": "Zosma",
@@ -8156,8 +8156,8 @@
             }
         },
         "journal": {
-            "title": "Journal",
-            "close": "Close Journal",
+            "title": "Wiki",
+            "close": "Close Wiki",
             "edition": "The handbook is in English. Co-op turns below are translated into your chosen language. Contains progression spoilers.",
             "coop_title": "Co-op turns",
             "coop_danger": "A round waits only on players within {{range}} tiles of an enemy in the shared floor state, or who have already spent an action. Everyone else walks freely. Attacking engages you even from farther away.",

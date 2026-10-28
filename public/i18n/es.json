@@ -716,7 +716,7 @@
                     "oran": "Una Baya Aranja recupera salud. Úsala si estás herido, antes de que el siguiente golpe te pille desprevenido.",
                     "reviver": "Una Semilla Revivir puede levantarte si te debilitas. Guarda una en la bolsa por si un turno se complica.",
                     "coop": "Cuando jugamos con otros, solo quienes están al alcance de un combate esperan los turnos de los demás. El resto puede caminar libremente.",
-                    "journal": "El Diario explica cómo reclutar compañeros y detalles más avanzados, como el CI. Podemos consultarlo cuando necesitemos un recordatorio.",
+                    "journal": "La Wiki explica cómo reclutar compañeros y detalles más avanzados, como el CI. Podemos consultarlo cuando necesitemos un recordatorio.",
                     "enemy-near": "Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
                     "facing": {
                         "keyboard": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con una tecla de dirección te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
@@ -753,7 +753,7 @@
                 },
                 "journal-choice": {
                     "keep-going": "Seguir adelante",
-                    "read": "Leer el Diario"
+                    "read": "Leer la Wiki"
                 }
             },
             "intro": {
@@ -6789,13 +6789,13 @@
             "bag": "Bolsa",
             "moves": "Movimientos",
             "team": "Equipo",
-            "logs": "Diarios",
             "settings": "Ajustes",
             "rename": "Cambiar el nombre del equipo",
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
-            "journal": "Diario"
+            "online": "En línea",
+            "wiki": "Wiki"
         },
         "zosma": {
             "menu": "Zosma",
@@ -7271,8 +7271,8 @@
             }
         },
         "journal": {
-            "title": "Diario",
-            "close": "Cerrar diario",
+            "title": "Wiki",
+            "close": "Cerrar la Wiki",
             "edition": "El manual está en inglés. Las reglas de turnos cooperativos se muestran en tu idioma. Contiene detalles de la historia.",
             "coop_title": "Turnos cooperativos",
             "coop_danger": "Una ronda espera solo a quienes estén a {{range}} casillas o menos de un enemigo en el estado compartido del piso, o hayan gastado una acción. Los demás caminan libremente. Atacar te involucra incluso desde más lejos.",

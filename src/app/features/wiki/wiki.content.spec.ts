@@ -449,8 +449,7 @@ describe('player wiki, the 2026-10-13 refresh', () => {
         const rows = [...(initializer ?? '').matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
         const label: Record<string, string> = {
             bag: 'story.hub_menu.bag', moves: 'story.hub_menu.moves', team: 'story.hub_menu.team',
-            coop: 'story.party.status.open', zosma: 'story.zosma.menu', logs: 'story.hub_menu.logs',
-            journal: 'story.hub_menu.journal', settings: 'story.hub_menu.settings',
+            online: 'story.hub_menu.online', wiki: 'story.hub_menu.wiki', settings: 'story.hub_menu.settings',
         };
         // The handbook lists the ordinary town menu. Tutorial skip is an
         // owner-eligible context action, not a permanent ninth town row.

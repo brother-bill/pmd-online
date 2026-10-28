@@ -444,7 +444,8 @@ your world room (a server id, their pseudonym).
     directory and the sign-in state (`zosmaRowView`), and it heads both the
     Party tab of Play Together and the world roster. The roster also opens
     from the town Tab menu, as a row after Co-op that exists only while the
-    row is not hidden.
+    row is not hidden (since 2026-10-28 both sit on the menu's Online page,
+    doc 59 §3.2).
   - A ticket api-time will not mint is an answer, not a failed attempt:
     `WorldTicketService` rejects with `WorldTicketRefusal` (`auth` when
     signed out, `closed` for `world_closed`), and `WorldRoom` ends refused at
