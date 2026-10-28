@@ -51,12 +51,14 @@ committed output is out of date instead of rewriting it.
 
 They change nothing and exit non-zero on a problem. `pnpm run
 validate:content` runs the content set together (the dungeon registry, item
-textures, story keys, and the market-item and evolution-edge `--check`s).
+textures, story keys, the market-item and evolution-edge `--check`s, and the
+boot's CDN files).
 Several of them HEAD-check the live CDN, so they need the network.
 
 | File | `pnpm run` | Checks |
 |---|---|---|
 | [`validate-dungeon-registry.ts`](validate-dungeon-registry.ts) | `validate:content` | The 104-dungeon registry, its bosses and spawn tables, and every tileset on the CDN (doc 02 §7) |
+| [`validate-boot-assets.ts`](validate-boot-assets.ts) | `validate:boot-assets`, `validate:content` | Every CDN file the first load asks for before the main menu (the boot wordmark at 1x and 2x, the menus' frame, UI blips, menu paintings, the title films and songs), HEAD-checked: each has an in-app fallback, so a missing one is otherwise silent (doc 40 §1.1) |
 | [`validate-story-keys.ts`](validate-story-keys.ts) | `validate:story-keys`, `validate:content` | Every `story.*`, `dungeon.log.*` and `transfer.*` key used in code exists in `en.json` |
 | [`verify-spritecollab-bytes.ts`](verify-spritecollab-bytes.ts) | `verify:spritecollab-bytes` | The served sprites and portraits, byte for byte, against SpriteCollab |
 | [`patch-notes/validate.mjs`](patch-notes/validate.mjs) | `validate:patch-notes` | `docs/patch-notes/` before anything is published from it, through the reader in [`patch-notes/notes.mjs`](patch-notes/notes.mjs) that the publish script shares |

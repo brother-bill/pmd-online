@@ -155,6 +155,8 @@ export class PreloaderScene extends Scene {
     }
 
     preload() {
+        // Everything queued here, and the boot steps' songs and films, is on
+        // scripts/validate-boot-assets.ts's list: a new load goes there too.
         // Every UI blip, once, into the game-global audio cache — a key
         // loaded per-scene is only audible in that scene (see queueUiSfx).
         queueUiSfx(this.load, path => this.assetService.getAssetUrl(path));
