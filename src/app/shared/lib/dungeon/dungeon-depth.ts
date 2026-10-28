@@ -23,7 +23,6 @@
  */
 import type { Scene } from 'phaser';
 import { DungeonConfig, tileToWorld } from '../../config/dungeon.config';
-import { BALANCE } from '../../config/balance.config';
 
 /** The flat depth every dungeon Pokémon used to draw at: the band's floor. */
 export const DUNGEON_ACTOR_DEPTH = 10;
@@ -45,11 +44,12 @@ export const DUNGEON_SORT_MAX_Y = DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y * Dunge
 const DEPTH_PER_PX = DUNGEON_ACTOR_DEPTH_SPAN / DUNGEON_SORT_MAX_Y;
 
 /**
- * How far behind a Pokémon on the same tile a prop on that tile sorts.
- * Twice an accessory's bracket, so even a hat worn BEHIND its body stays in
- * front of the prop, and far under one row's worth of depth.
+ * How far behind a Pokémon on the same tile a prop on that tile sorts: far
+ * under one row's worth of depth, and far over an accessory's bracket (one
+ * ulp, `accessoryDepth`), so even a hat worn BEHIND its body stays in front
+ * of the prop.
  */
-export const DUNGEON_PROP_TIE_BREAK = BALANCE.accessoryDepthOffsetSorted * 2;
+export const DUNGEON_PROP_TIE_BREAK = 0.001;
 
 /** A dungeon body's depth from its FEET y in world px (a Pokémon's `sprite.y`). */
 export function dungeonActorDepth(feetY: number): number {

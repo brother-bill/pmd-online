@@ -1,4 +1,3 @@
-import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PMDAnimationDriver } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { WardrobeOwnershipService } from '../../../services/wardrobe/wardrobe-ownership.service';
@@ -59,7 +58,6 @@ export class CosmeticsLayer implements KitchenLayer {
         const look = ids.join(',');
         const last = this.dressed.get(index);
         if (last?.driver === driver && last.look === look) return;
-        if (last?.driver !== driver) driver.setAccessoryDepthOffset(BALANCE.accessoryDepthOffsetSorted);
         driver.setAccessories(ids);
         this.dressed.set(index, { driver, look });
     }
