@@ -1499,6 +1499,81 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         expect(snatched).toEqual([{ at, by: PEER }]);
     });
 
+    // ─── The pickup sound on a teammate's screen (owner 2026-10-27) ───
+
+    it('a teammate’s pickup sounds once, however often the verdict is re-asserted', () => {
+        hostFloor();
+        const at = { x: 3, y: 3 };
+        const heard: { itemKey: string; by: string }[] = [];
+        sync.onPeerPickedUp = (itemKey, by) => void heard.push({ itemKey, by });
+        const claim = () =>
+            session.onFloorIntent!(
+                { from: PEER, intent: { kind: 'claimItem', at, itemKey: 'poke_money' }, sentAt: 0 },
+                PEER,
+            );
+
+        claim();
+        // The winner re-sending a claim it never saw confirmed: the host
+        // re-broadcasts the standing verdict, which is not a second pickup.
+        claim();
+        expect(session.sent.map(e => e.body.kind)).toEqual(['itemClaimed', 'itemClaimed']);
+        expect(heard).toEqual([{ itemKey: 'poke_money', by: PEER }]);
+
+        // Our own pickup sounded at the step (ITEM_PICKED_UP), not here.
+        sync.claimItem({ x: 5, y: 5 }, 'oran_berry');
+        expect(heard).toHaveLength(1);
+    });
+
+    it('an item a Pokémon trap consumed is claimed everywhere but sounds nowhere', () => {
+        hostFloor();
+        const at = { x: 3, y: 3 };
+        const heard: string[] = [];
+        const snatched: string[] = [];
+        sync.onPeerPickedUp = itemKey => void heard.push(itemKey);
+        sync.onItemSnatched = (_at, by) => void snatched.push(by);
+
+        session.onFloorIntent!(
+            {
+                from: PEER,
+                intent: { kind: 'claimItem', at, itemKey: 'oran_berry', consumed: true },
+                sentAt: 0,
+            },
+            PEER,
+        );
+        expect(session.sent[0].body).toMatchObject({ kind: 'itemClaimed', peerId: PEER, consumed: true });
+        expect(snatched).toEqual([PEER]);
+        expect(heard).toEqual([]);
+
+        // …and our own consumed claim says so on the wire.
+        session.sent = [];
+        sync.claimItem({ x: 6, y: 6 }, 'apple_red', 1, undefined, { consumed: true });
+        expect(session.sent[0].body).toMatchObject({ kind: 'itemClaimed', peerId: SELF, consumed: true });
+    });
+
+    it('a follower hears a teammate’s pickup off the host’s verdict, never off a refusal', () => {
+        followFloor('aaa-host');
+        const at = { x: 4, y: 4 };
+        const heard: string[] = [];
+        sync.onPeerPickedUp = itemKey => void heard.push(itemKey);
+        const verdict = (seq: number) =>
+            session.onFloorEvent!(
+                {
+                    seq,
+                    floor: 1,
+                    body: { kind: 'itemClaimed', peerId: PEER, at, itemKey: 'oran_berry', instanceId: 'i1:1' },
+                },
+                'aaa-host',
+            );
+
+        verdict(1);
+        verdict(2);
+        session.onFloorEvent!(
+            { seq: 3, floor: 1, body: { kind: 'itemClaimRejected', peerId: 'ccc', at, itemKey: 'oran_berry' } },
+            'aaa-host',
+        );
+        expect(heard).toEqual(['oran_berry']);
+    });
+
     it('losing a race rolls the bag back once, and only for the client that raced', () => {
         followFloor('aaa-host');
         const at = { x: 4, y: 4 };

@@ -6,6 +6,7 @@ vi.mock('phaser', async () =>
 
 import { describe, expect, it } from 'vitest';
 import { TUTORIAL_FLOOR } from '../../../config/tutorial.config';
+import { AppEvents, EventBus } from '../../../events';
 import { DungeonStateManager } from '../dungeon-state';
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
@@ -51,6 +52,24 @@ describe('Pickup on floor entry', () => {
         enterFloor();
         expect(ally.heldItem).toBe('apple_red');
         expect(state.getItemLocations().map(item => item.itemKey)).toEqual(['oran_berry', 'reviver_seed']);
+    });
+
+    it('is one pickup event (and one pickup sound) for the whole floor entry', () => {
+        const { engine, state, enterFloor } = makeEngine('Meowth');
+        const second = {
+            id: 'ally-2', speciesName: 'Munchlax', position: { x: 4, y: 1 }, direction: 'down' as const,
+            stats: createEntityStats('Munchlax', 5), moves: ['Scratch'], isPlayer: false, isAlly: true,
+            statuses: [], heldItem: null as string | null,
+        };
+        (engine as unknown as { entityGrid: EntityGrid }).entityGrid.add(second as unknown as DungeonEntity);
+        const events: { tiles: { itemKey: string }[]; cause: string }[] = [];
+        EventBus.on(AppEvents.FLOOR_ITEMS_CONSUMED, data => void events.push(data));
+
+        enterFloor();
+        expect(events).toHaveLength(1);
+        expect(events[0].cause).toBe('pickup');
+        expect(events[0].tiles.map(tile => tile.itemKey)).toEqual(['apple_red', 'reviver_seed']);
+        expect(state.getItemLocations().map(item => item.itemKey)).toEqual(['oran_berry']);
     });
 
     it('leaves every authored item on the floor once the tutorial switches it off', () => {

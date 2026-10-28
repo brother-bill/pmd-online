@@ -542,6 +542,7 @@ export class FloorHost {
                         ownerPending: missionRecipient?.pending ? true : undefined,
                         count: existing?.count,
                         shopPrice: existing?.shopPrice,
+                        consumed: intent.consumed ? true : undefined,
                     }),
                 ];
             }

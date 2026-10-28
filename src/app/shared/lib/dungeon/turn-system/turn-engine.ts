@@ -4012,7 +4012,7 @@ export class TurnEngine implements TurnEngineContext {
             this.onReinforcementSpawned?.(enemy);
         }
         if (consumed.length > 0) {
-            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: consumed });
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: consumed, cause: 'reinforcement' });
         }
         if (spawned === 0) this.addMessage('dungeon.log.trap.nothing-appeared');
     }
@@ -4721,6 +4721,9 @@ export class TurnEngine implements TurnEngineContext {
      */
     private applyFloorEntryPickup(): void {
         if (this.floorEntryPickupDisabled) return;
+        // One event for the whole floor entry, so two allies with Pickup
+        // make one pickup sound rather than two on the same frame.
+        const taken: { x: number; y: number; itemKey: string; count: number }[] = [];
         for (const ally of this.entityGrid.getAllAllies()) {
             if (ally.isRemotePeer || ally.heldItem || !abilityPicksUpOnFloorEntry(ally)) continue;
             const nearest = this.dungeonState
@@ -4729,11 +4732,14 @@ export class TurnEngine implements TurnEngineContext {
             if (!nearest) continue;
             this.dungeonState.pickUpItem(nearest.x, nearest.y);
             ally.heldItem = nearest.itemKey;
-            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: [nearest] });
+            taken.push(nearest);
             this.addMessage('dungeon.log.ability.pickup', {
                 name: ally.speciesName,
                 item: indefiniteItem(nearest.itemKey),
             });
+        }
+        if (taken.length > 0) {
+            EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: taken, cause: 'pickup' });
         }
     }
 

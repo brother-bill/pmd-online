@@ -204,6 +204,8 @@ import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.servic
 import type { RunResume } from '../../services/dungeon-run/dungeon-run.service';
 import { MusicService } from '../../services/music/music.service';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
+import { PickupSfxCue } from '../../../shared/lib/dungeon/pickup-sfx-cue';
+import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { emitMoveVfx, emitStrikeSfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
@@ -560,6 +562,10 @@ export class DungeonScene extends BaseScene {
     private readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** The pickup sound: ours, an ally's Pickup, a teammate's (once each). */
+    private readonly pickupSfx = new PickupSfxCue(sound =>
+        void this.battleSfx.play(sound.key, { volume: sound.volume }),
+    );
     private readonly portraitLoader = inject(PortraitLoaderService);
     private readonly storyState = inject(StoryStateService);
     private readonly storyDirector = inject(StoryDirectorService);
@@ -1302,6 +1308,9 @@ export class DungeonScene extends BaseScene {
             }
             pinchPrevDist = dist;
         });
+
+        // The pickup sounds, fetched now so the first pickup is on time.
+        for (const { key } of Object.values(PICKUP_SFX)) this.battleSfx.preload(key);
 
         // Turn system setup
         await this.initTurnSystem(spawnX, spawnY);
@@ -3868,6 +3877,8 @@ export class DungeonScene extends BaseScene {
                 this.cancelDropInFlight(at);
                 this.removeFloorItemAt(at.x, at.y);
             };
+            // A teammate's pickup sounds here too (owner 2026-10-27).
+            this.floorSync.onPeerPickedUp = itemKey => this.pickupSfx.pickedUp(itemKey);
             // A wholesale ledger sync: our first snapshot as a mid-floor
             // joiner, or a heal after a desync. Make our floor say what the
             // shared one says — no more, no less.
@@ -4852,6 +4863,10 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.ITEM_PICKED_UP, data => {
             this.itemManager?.removeItem(data.x, data.y);
             this.tutorialCoach?.pickedUp(data.itemKey);
+            // At the step, not at the host's verdict: a pickup that waited a
+            // round trip would not feel like one. A lost race is rare and
+            // its rollback says so in the log.
+            this.pickupSfx.pickedUp(data.itemKey);
         });
 
         // Held-item equips persist to the roster docs (doc 06 §3.5), so
@@ -5022,14 +5037,20 @@ export class DungeonScene extends BaseScene {
             );
         });
 
-        // Floor items eaten by the Pokémon trap: re-render, and in a party
-        // claim the tiles so the stack vanishes for everyone (doc 10 §2).
+        // Floor items an ally's Pickup took, or the Pokémon trap ate:
+        // re-render, and in a party claim the tiles so the stack vanishes
+        // for everyone (doc 10 §2). Only a pickup sounds like one, here and
+        // on every teammate's screen (`consumed` rides the claim).
         this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
             this.itemManager?.clear();
             this.itemManager?.renderItems(this.dungeonState.getItemLocations());
+            const consumed = data.cause !== 'pickup';
+            if (!consumed && data.tiles[0]) this.pickupSfx.pickedUp(data.tiles[0].itemKey);
             if (this.session.isActive()) {
                 for (const tile of data.tiles) {
-                    this.floorSync.claimItem({ x: tile.x, y: tile.y }, tile.itemKey, tile.count);
+                    this.floorSync.claimItem({ x: tile.x, y: tile.y }, tile.itemKey, tile.count, undefined, {
+                        consumed,
+                    });
                 }
             }
         });

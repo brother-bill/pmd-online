@@ -686,8 +686,15 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const at = tile(raw['at']);
             const key = itemKey(raw['itemKey']);
             const missionId = optional(raw['missionId'], value => id(value));
-            if (!at || !key || bad(missionId)) return null;
-            return { kind: 'claimItem', at, itemKey: key, missionId: missionId ?? undefined };
+            const consumed = optional(raw['consumed'], flag);
+            if (!at || !key || bad(missionId) || bad(consumed)) return null;
+            return {
+                kind: 'claimItem',
+                at,
+                itemKey: key,
+                missionId: missionId ?? undefined,
+                consumed: consumed ?? undefined,
+            };
         }
         case 'adoptMissionItem': {
             const missionId = id(raw['missionId']);
@@ -1101,10 +1108,11 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const ownerPending = optional(raw['ownerPending'], flag);
             const count = optional(raw['count'], v => int(v, 1, BALANCE.itemStackCap));
             const shopPrice = optional(raw['shopPrice'], amount);
+            const consumed = optional(raw['consumed'], flag);
             if (!peerId || !at || !key || !instanceId) return null;
             if (
                 bad(missionId) || bad(recipientPeerId) || bad(ownerPending) ||
-                bad(count) || bad(shopPrice)
+                bad(count) || bad(shopPrice) || bad(consumed)
             ) return null;
             if ((missionId === undefined) !== (recipientPeerId === undefined)) return null;
             if (ownerPending !== undefined && (missionId === undefined || recipientPeerId !== peerId)) {
@@ -1121,6 +1129,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 ownerPending: ownerPending ?? undefined,
                 count: count ?? undefined,
                 shopPrice: shopPrice ?? undefined,
+                consumed: consumed ?? undefined,
             };
         }
         case 'missionItemAdopted': {

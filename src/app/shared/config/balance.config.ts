@@ -115,6 +115,15 @@ export const BALANCE = {
     /** Per sprite File transport budget; queueing and image decode are separate. */
     spriteRequestTimeoutMs: 20_000,
     spriteRequestMaxRetries: 0,
+    /**
+     * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
+     * than this play as one. Several pickups can land on the same frame (two
+     * allies with Pickup on floor entry, a teammate's claims replayed after
+     * a lag spike), and copies of one waveform started together add up
+     * rather than reading as "more": the background-tab burst of #1157 in
+     * miniature. Shorter than any two pickups a player can make by walking.
+     */
+    pickupSfxMinGapMs: 80,
     /** Native zone paintings use an integer camera zoom, including homes. */
     zoneZoom: 4,
     /**

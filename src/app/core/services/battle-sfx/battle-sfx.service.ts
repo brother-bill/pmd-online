@@ -56,6 +56,17 @@ export class BattleSfxService {
     }
 
     /**
+     * Fetch a `sound/battle` key ahead of its first play, so a sound that has
+     * to land on its moment (a pickup, on the step) is not late by a
+     * download the first time. Same cache, same negative cache as `play`.
+     */
+    preload(key: string): void {
+        const scene = this.sceneService.getCurrentScene();
+        if (!scene || !scene.sys?.isActive()) return;
+        void this.ensureLoaded(scene, key);
+    }
+
+    /**
      * Play a one-shot that lives outside `sound/battle` — a fanfare such as
      * `sound/fanfare/Item.ogg`. Same on-demand load, negative cache and
      * scene scoping; `key` is the audio cache key, so it must name the file

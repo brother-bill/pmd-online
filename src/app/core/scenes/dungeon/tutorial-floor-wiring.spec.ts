@@ -77,6 +77,7 @@ function fixture() {
             endDungeon: vi.fn(), setCutsceneActive: vi.fn(),
         },
         playerAdapter: { position: { x: 0, y: 0 }, direction: 'down', stats: { level: 5, hp: 20, maxHp: 20 } },
+        pickupSfx: { pickedUp: vi.fn() },
         inputDevice: { device: () => device },
         roomIndexAt: () => 1,
         buildDungeonStoryScript: async () => ({
@@ -159,9 +160,12 @@ describe('DungeonScene scripted tutorial floor', () => {
             tutorialCoach: { pickedUp: (key: string) => void };
             dialogService: { open: ReturnType<typeof vi.fn> };
             tutorialPlan: TutorialFloorPlan;
+            pickupSfx: { pickedUp: ReturnType<typeof vi.fn> };
         };
         call(scene, 'setupEventHandlers');
         handlers.get(AppEvents.ITEM_PICKED_UP)![0]({ x: 0, y: 0, itemKey: 'oran_berry', count: 1 });
+        // The pickup sound, once for the one pickup (owner 2026-10-27).
+        expect(owned.pickupSfx.pickedUp.mock.calls).toEqual([['oran_berry']]);
         await call(scene, 'pollTutorialCoach');
         await call(scene, 'pollTutorialCoach');
         expect(scene.tutorialState().firedTips).toEqual(['turns']);
@@ -385,6 +389,22 @@ describe('DungeonScene scripted tutorial floor', () => {
         // square, which first comes up with the rescue found.
         expect((scene as unknown as { changeScene: () => void }).changeScene).not.toHaveBeenCalled();
         expect((scene as unknown as { transitionTo: () => void }).transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.BeachIntro, expect.any(Function));
+    });
+
+    it('sounds an ally’s Pickup once a floor entry, and never a Pokémon trap eating the floor', async () => {
+        const { scene, handlers } = fixture();
+        await call(scene, 'buildDungeon', 'DeepDuskForest1', 1);
+        Object.assign(scene, { session: { updateLocalStatus: vi.fn(), isActive: () => false } });
+        call(scene, 'setupEventHandlers');
+        const consumed = handlers.get(AppEvents.FLOOR_ITEMS_CONSUMED)![0] as (data: unknown) => void;
+        const tiles = [
+            { x: 1, y: 1, itemKey: 'apple_red', count: 1 },
+            { x: 2, y: 1, itemKey: 'oran_berry', count: 1 },
+        ];
+        consumed({ tiles, cause: 'pickup' });
+        consumed({ tiles, cause: 'reinforcement' });
+        const { pickupSfx } = scene as unknown as { pickupSfx: { pickedUp: ReturnType<typeof vi.fn> } };
+        expect(pickupSfx.pickedUp.mock.calls).toEqual([['apple_red']]);
     });
 
     it('joins duplicate real return events while the additive bag write is pending', async () => {

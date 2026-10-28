@@ -438,7 +438,15 @@ export type FloorIntent =
      * until the ordered `itemClaimed` comes back, and the host answers a
      * repeat with the SAME verdict (see `FloorHost.validate`).
      */
-    | { kind: 'claimItem'; at: GridPos; itemKey: string; missionId?: string }
+    | {
+          kind: 'claimItem';
+          at: GridPos;
+          itemKey: string;
+          missionId?: string;
+          /** Nobody picked it up: a Pokémon trap turned it into a Pokémon.
+           *  The claim is the same; only the pickup sound stays off. */
+          consumed?: boolean;
+      }
     /**
      * I own the accepted find-item mission whose sole copy is temporarily
      * held by its helper claimant. Used only after every owner transport id
@@ -745,6 +753,8 @@ export type FloorEventBody =
           ownerPending?: boolean;
           count?: number;
           shopPrice?: number;
+          /** The claim's `consumed`: no pickup sound on any screen. */
+          consumed?: boolean;
       }
     /** A reconnected accepted owner takes over a copy whose prior recipient is absent. */
     | { kind: 'missionItemAdopted'; missionId: string; recipientPeerId: string }
