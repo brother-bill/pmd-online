@@ -137,8 +137,8 @@ export const LIB_ALLOWLIST = {
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
         'src/app/shared/components/overlays/hub-menu/hub-menu.component.ts': {
-            count: 14,
-            reason: 'Ground/Tab menus with their own .selected cursor (pmd-menu-panel.scss); migrate onto app-pmd-row-menu.',
+            count: 1,
+            reason: 'Rows are libGameBtn (2026-10-28); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the ground menu\'s backdrop.',
         },
         'src/app/shared/components/overlays/restaurant/day-card/restaurant-day-badge.component.ts': {
             count: 1,

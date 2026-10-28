@@ -3,7 +3,7 @@ import { test, expect } from '../helpers/fixtures';
 import { playerPos, waitForPlayerControl } from '../helpers/walk';
 
 
-/** Exact unscaled Journal/frame contracts, not an arbitrary readable-area threshold. */
+/** Exact unscaled Wiki dialog/frame contracts, not an arbitrary readable-area threshold. */
 async function expectJournalBounds(journal: Locator): Promise<void> {
     await expect.poll(() => journal.evaluate(element => {
         const frame = element.querySelector<HTMLElement>('app-pmd-dialog-frame')!;
@@ -38,14 +38,14 @@ async function expectJournalBounds(journal: Locator): Promise<void> {
         dialogContainsFrame: true, bodyReadable: true, regionReadable: true });
 }
 
-test('Journal chapters and Close retain the live game route and restore player control', async ({ game }) => {
+test('Wiki chapters and Close retain the live game route and restore player control', async ({ game }) => {
     const { page } = game;
     await game.skipWithoutAssets();
     await waitForPlayerControl(page);
     const originalUrl = page.url();
     const position = await playerPos(page);
     await page.keyboard.press('Tab');
-    await page.getByRole('button', { name: 'Journal', exact: true }).click();
+    await page.getByRole('button', { name: 'Wiki', exact: true }).click();
     const journal = page.locator('app-journal-dialog');
     await expect(journal).toBeVisible();
     await expectJournalBounds(journal);
@@ -62,9 +62,9 @@ test('Journal chapters and Close retain the live game route and restore player c
     // Reopen at a phone width: the close stays outside the scrolling handbook.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.keyboard.press('Tab');
-    await page.getByRole('button', { name: 'Journal', exact: true }).click();
+    await page.getByRole('button', { name: 'Wiki', exact: true }).click();
     await expect(journal).toBeVisible();
-    const close = journal.getByRole('button', { name: 'Close Journal', exact: true });
+    const close = journal.getByRole('button', { name: 'Close Wiki', exact: true });
     await expect(close).toBeInViewport();
     await expectJournalBounds(journal);
     await journal.screenshot({ path: test.info().outputPath('journal-phone.png') });

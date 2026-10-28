@@ -64,6 +64,16 @@ const ALLY_TACTICS = [
 const LEADER_SWITCH_REFUSALS = [
     'no-run', 'not-your-turn', 'unknown-ally', 'ally-down', 'foe-adjacent', 'locked',
 ];
+/**
+ * pmd-types.ts PMDMoveRange / PMDMoveTarget and @pkmn's MoveCategory: the
+ * move-details panel's range, target and category words.
+ */
+const MOVE_RANGES = [
+    'front-1', 'front-1-wide', 'front-2', 'front-area', 'front-10',
+    'front-10-piercing', 'front-endlessly', 'around-1', 'around-2', 'room', 'floor', 'self',
+];
+const MOVE_TARGETS = ['enemy', 'ally', 'party', 'allies-only', 'all', 'self'];
+const MOVE_CATEGORIES = ['Physical', 'Special', 'Status'];
 
 /**
  * Furniture ids, read out of the registry's own rows.
@@ -411,6 +421,10 @@ const VARIANTS = [
         `story.party.tactics.${t}.hint`,
     ]),
     ...LEADER_SWITCH_REFUSALS.map(r => `story.party.switch.refuse.${r}`),
+    // The move-details panel (move-details.component.ts).
+    ...MOVE_RANGES.map(r => `story.moveDetails.range.${r}`),
+    ...MOVE_TARGETS.map(t => `story.moveDetails.target.${t}`),
+    ...MOVE_CATEGORIES.map(c => `story.moveDetails.category.${c}`),
 ];
 
 // Quick Chat (doc 23): keys are built as `story.quickchat.${group}.${id}`

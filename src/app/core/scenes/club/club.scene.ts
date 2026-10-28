@@ -1300,10 +1300,7 @@ export class ClubScene extends BaseScene {
         // whole feature working. Facing down also matches the crowd, who all
         // dance towards the room.
         player.face('down');
-        // Whatever the leader is wearing rides on this body, at THIS room's
-        // sort bracket — see `BALANCE.accessoryDepthOffsetSorted`. Set before
-        // the ids arrive so the rig is mounted once, with the right one.
-        player.driver?.setAccessoryDepthOffset(BALANCE.accessoryDepthOffsetSorted);
+        // Whatever the leader is wearing rides on this body.
         player.driver?.setAccessories(this.accessoryIds);
         // Your own reflection in the polished floor, like every dancer's —
         // built here, before anything that can throw, because a room where
@@ -1797,10 +1794,6 @@ export class ClubScene extends BaseScene {
             labelDy: ClubScene.GHOST_LABEL_DY,
             animations: CLUB_PLAYER_ANIMATIONS,
             readinessPolicy: 'intended-only',
-            // This room y-sorts every body into ~25.3–25.7, so the dungeon's
-            // 0.1 bracket would sort a teammate's hat a quarter of the floor
-            // in front of them, over whoever is dancing in between.
-            accessoryDepthOffset: BALANCE.accessoryDepthOffsetSorted,
             addLabel: (x, y, view) =>
                 addReadableWorldText(this, 1, x, y, view.text, ClubScene.GHOST_LABEL_PX, {
                     color: view.colour,

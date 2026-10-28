@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpEventType, provideHttpClient } from '@angular/common/http';
+import { TimeoutError } from 'rxjs';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TranslateLoader, TranslateService } from '@ngx-translate/core';
 import { provideTranslation } from '@singularity/ngx-utils';
 import { BALANCE } from '../config/balance.config';
-import { BUILD_VERSION_URL } from '../../core/services/build-version/build-version.service';
+import { BUILD_VERSION_URL, type BuildVersionService } from '../../core/services/build-version/build-version.service';
 import {
     BuildStampedTranslateLoader,
+    isTransientFailure,
     provideBuildStampedTranslations,
     translationUrl,
 } from './build-stamped-translate-loader';
@@ -132,5 +134,83 @@ describe('build-stamped translation loading', () => {
     it('escapes the stamp, whose "+" a query string would otherwise read as a space', () => {
         expect(translationUrl('en', STAMP)).toBe('i18n/en.json?v=2026.09.27%2Babc1234');
         expect(translationUrl('ja', 'dev')).toBe('i18n/ja.json');
+    });
+
+    /**
+     * Bootstrap waits for this pack, and on 2026-10-27/28 an edge took 5-20s
+     * per file or never answered: a pack that hung held the splash for good.
+     * So a transient failure is asked again after backoff, and a request that
+     * goes silent is given up, while a pack that is merely big and slow is
+     * left to finish.
+     */
+    describe('on a failing link', () => {
+        const [first, second] = BALANCE.bootWatch.retryDelaysMs;
+
+        it('asks again after a 5xx or a network error, with backoff', async () => {
+            vi.useFakeTimers();
+            const { http, translate } = boot(async () => stampAnswer('dev'));
+            await vi.advanceTimersByTimeAsync(0);
+            http.expectOne('i18n/en.json').flush('', { status: 520, statusText: 'edge' });
+
+            await vi.advanceTimersByTimeAsync(first - 1);
+            http.expectNone('i18n/en.json');
+            await vi.advanceTimersByTimeAsync(1);
+            http.expectOne('i18n/en.json').error(new ProgressEvent('error'));
+
+            await vi.advanceTimersByTimeAsync(second);
+            http.expectOne('i18n/en.json').flush(PACK);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(translate.instant('title.game')).toBe(PACK.title.game);
+        });
+
+        it('does not ask again for a pack that is not there (404)', async () => {
+            vi.useFakeTimers();
+            TestBed.resetTestingModule();
+            TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+            const http = TestBed.inject(HttpClient);
+            const build = { load: async () => undefined, version: () => 'dev' } as unknown as BuildVersionService;
+            const loader = new BuildStampedTranslateLoader(http, build, 0, 15_000, [first, second]);
+            const failed = vi.fn();
+            loader.getTranslation('en').subscribe({ error: failed });
+            booted = TestBed.inject(HttpTestingController);
+            await vi.advanceTimersByTimeAsync(0);
+            booted.expectOne('i18n/en.json').flush('', { status: 404, statusText: 'Not Found' });
+            await vi.advanceTimersByTimeAsync(60_000);
+            booted.expectNone('i18n/en.json');
+            expect(failed).toHaveBeenCalledTimes(1);
+        });
+
+        it('gives up a request that goes silent, and asks again', async () => {
+            vi.useFakeTimers();
+            const { http } = boot(async () => stampAnswer('dev'));
+            await vi.advanceTimersByTimeAsync(0);
+            const hung = http.expectOne('i18n/en.json');
+
+            await vi.advanceTimersByTimeAsync(BALANCE.bootWatch.packTimeoutMs);
+            expect(hung.cancelled).toBe(true);
+            await vi.advanceTimersByTimeAsync(first);
+            http.expectOne('i18n/en.json').flush(PACK);
+        });
+
+        it('never cuts off a pack that is still arriving, however long it takes', async () => {
+            vi.useFakeTimers();
+            const { http } = boot(async () => stampAnswer('dev'));
+            await vi.advanceTimersByTimeAsync(0);
+            const slow = http.expectOne('i18n/en.json');
+            for (let i = 0; i < 4; i++) {
+                await vi.advanceTimersByTimeAsync(BALANCE.bootWatch.packTimeoutMs - 1);
+                slow.event({ type: HttpEventType.DownloadProgress, loaded: (i + 1) * 100_000 });
+            }
+            expect(slow.cancelled).toBe(false);
+            slow.flush(PACK);
+        });
+
+        it('reads only no-answer, network and server failures as worth retrying', () => {
+            expect(isTransientFailure(new TimeoutError())).toBe(true);
+            expect(isTransientFailure(new HttpErrorResponse({ status: 0 }))).toBe(true);
+            expect(isTransientFailure(new HttpErrorResponse({ status: 503 }))).toBe(true);
+            expect(isTransientFailure(new HttpErrorResponse({ status: 404 }))).toBe(false);
+            expect(isTransientFailure(new Error('parse'))).toBe(false);
+        });
     });
 });

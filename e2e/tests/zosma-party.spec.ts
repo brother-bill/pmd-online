@@ -170,16 +170,18 @@ async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): P
 }
 
 /**
- * The world roster, the way a player opens it: Tab, then the menu's Zosma
- * row. Tab is pressed only until the menu answers — once it is up, Tab is the
- * MENU's key and would close it again.
+ * The world roster, the way a player opens it: Tab, the menu's Online row,
+ * then its Zosma row. Tab is pressed only until the menu answers — once it is
+ * up, Tab is the MENU's key and would close it again.
  */
 async function openRoster(page: Page): Promise<Locator> {
+    const online = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Online\s*$/ });
     const zosma = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Zosma\s*$/ });
     await expect(async () => {
-        if (!(await zosma.isVisible())) await page.keyboard.press('Tab');
-        await expect(zosma).toBeVisible({ timeout: 1000 });
+        if (!(await online.isVisible())) await page.keyboard.press('Tab');
+        await expect(online).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 30_000 });
+    await online.click();
     await zosma.click();
     const roster = page.locator('app-world-roster-dialog');
     await expect(roster).toBeVisible();

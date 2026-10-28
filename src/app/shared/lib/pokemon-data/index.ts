@@ -24,7 +24,14 @@ export {
 } from './pmd-type-effectiveness';
 
 // Move adapter
-export { getPMDMove, describeMove, classifyMove, pmdGenerations } from './pmd-move-adapter';
+export type { MoveDetails } from './pmd-move-adapter';
+export {
+    getPMDMove,
+    describeMove,
+    moveDetails,
+    classifyMove,
+    pmdGenerations,
+} from './pmd-move-adapter';
 export type { CanonMoveRange } from './pmd-canon-ranges';
 export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 

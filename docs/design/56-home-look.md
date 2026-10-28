@@ -247,8 +247,8 @@ A second renderer for the home, in the pattern the 3D café set (doc 48;
 the café itself is 2D only since 2026-10-07). It uses
 **three.js**, with each furniture piece drawn as an **upright card**
 standing on a 3D floor. The camera is **Paper Mario's stage** (owner,
-2026-10-12: "less rotating perspective"): a fixed yaw, a few discrete looks
-and no free orbit, so a card is never seen edge-on — see "The stage camera"
+2026-10-12: "less rotating perspective"): a fixed yaw and pitch that
+nothing turns, only a zoom (owner playtest 2026-10-27), so a card is never seen edge-on — see "The stage camera"
 below.
 
 - **Editing works in both views** through the same `HomeEditorStore`
@@ -331,9 +331,8 @@ down and its live region goes quiet. No rule moved into the view.
   drawn over everything; a refused cell is crossed out, so the verdict is
   never colour alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
 - **Input.** Arrows, W/A/S/D and the d-pad move the cursor; Enter and A
-  place. Z/X, the look buttons and a sideways flick of the right stick step
-  between the three looks; a vertical flick and the Plan / Stage buttons
-  change the view. A right-button drag or a two-finger drag slides the stage
+  place. Nothing turns the camera (owner playtest 2026-10-27, below). A
+  right-button drag or a two-finger drag slides the stage
   along x. The wheel, a pinch and the triggers zoom (the triggers only while
   no list has focus to page with them). A one-finger drag does nothing.
   Every gesture has a named camera button (2.5.7), and the touch d-pad
@@ -356,19 +355,17 @@ editor's legend, which is off screen since 2026-10-07):
 
 | Action | Keyboard | Pad | Touch |
 | --- | --- | --- | --- |
-| `home3d.camera-left` / `-right` (look, one stop a press) | Z / X | a sideways flick of the right stick (an axis, named in Controls; not a button) | Look left / Look right buttons |
-| Plan view / Stage view (no action of its own) | the buttons | a vertical flick of the right stick | Plan view / Stage view buttons |
 | `home3d.camera-zoom-in` / `-out` | = / - | RT / LT | zoom buttons, pinch |
 | `home3d.camera-recentre` | C | R3 | Recentre |
 
-The action ids kept their `camera-left` / `-right` names when the orbit
-became a look (2026-10-12): players' saved remaps key on them. The i18n
-keys kept theirs as well (`story.home.view3d.camera.orbit-left` and the
-rest); only the en/es/ja values changed.
+The look actions (`home3d.camera-left` / `-right`, Z / X and a flick of the
+right stick), the Plan / Stage views and their buttons and strings went on
+2026-10-27, when the camera stopped turning. A player's saved remap of a
+look is ignored on restore (`InputBindingsService` reads only known ids).
 
 The Controls group `home3d` holds the camera beside the editor's actions
 and the pane tabs and pages, so a remap that would give one key two
-meanings in the 3D view is refused by name — Q or E for a look, R for
+meanings in the 3D view is refused by name — Q or E for a zoom, R for
 the recentre, and the other way round. The triggers are shared with list
 paging by design (a shipped overlap, not a collision): they zoom only while
 no list has focus. With `home3dEnabled` off, the section is not listed.
@@ -379,23 +376,19 @@ perspective").** One camera for both 3D surfaces, `Home3dStageCamera`
 `shared/config/home-3d-stage.config.ts`. It is Paper Mario's: the room is a
 stage seen from the front, and nothing turns continuously.
 
-- **Stops, not an orbit.** Yaw and pitch only ever sit on STOPS. Every
-  input moves the goal by one stop, and a held key, button or stick is still
-  one step: a key's auto-repeat is ignored, a pad button is read on its
-  press, and the right stick is a FLICK that re-arms only once the thumb
-  comes back (`flick.enter` 0.6 / `flick.release` 0.3). Only zoom is
-  continuous, within its clamps (2.5–14 world units).
-- **Walk mode** has one stop of each: yaw 0 and the stage pitch. The look
-  buttons and Plan / Stage are not shown, Z/X are not the camera's there
-  (they reach the game), and no stick or drag moves it. It keeps zoom and
-  Recentre. The camera follows the leader along x (a small dead zone, then
+- **Zoom only, never a turn (owner playtest 2026-10-27: "Don't allow
+  rotating the camera view when in the house in 3D. Only allow zooming
+  in/out.").** Yaw is 0 and pitch the stage's 1.0 rad, in walk mode and the
+  editor alike, and no key, button, stick, drag or pinch changes either.
+  Zoom is continuous, within its clamps (2.5–14 world units), and Recentre
+  puts it back. Before this the editor stepped between three looks (yaw
+  ±0.35 rad) and two views (Stage 1.0, Plan 0.6) on Z/X, a right-stick
+  flick and buttons.
+- **Walk mode** keeps zoom and Recentre; no drag moves it. The camera follows the leader along x (a small dead zone, then
   `home3dWalkFollowX`, clamped so the side walls stay on screen). When
   walk mode mounts, `enter()` swings the camera from the 2D view's overhead
   angle down to the stage over 0.6 s; under reduced motion it snaps.
-- **The editor** has three looks (yaw −0.35, 0, +0.35 rad) and two views,
-  Stage (pitch 1.0 rad) and Plan (0.6 rad). A peek stays inside ±22.5°, so a
-  turnaround piece never changes frame from looking (doc 58 §2.5). A
-  right-button drag or a two-finger drag SLIDES the stage along x instead
+- **The editor.** A right-button drag or a two-finger drag SLIDES the stage along x instead
   of orbiting; up and down do nothing. The camera follows the editor's
   cursor along x when the room is wider than the view, to the view's edge
   less `cursorMargin`, never to its centre — and not at all from a slide
@@ -404,7 +397,7 @@ stage seen from the front, and nothing turns continuously.
   camera follows.
 - **Framing.** `home3dFrameDistance` (`home-3d-frame.ts`) finds the distance
   that holds the floor's corners and the top of the back wall's face inside
-  the framed area at every pitch the mode can reach, through the same
+  the framed area at the stage pitch, through the same
   projection the scene draws with. The yard (no wall face) frames by the
   same rule. The editor fits the whole room; walk mode on a portrait screen
   fits its depth and follows. The fit is also where Recentre returns.
@@ -421,6 +414,6 @@ stage seen from the front, and nothing turns continuously.
   as Paper Mario's flat props do, instead of each turning to the lens's
   position. Boxes are unchanged, and so is `PmdBillboard` (the lake shares
   it).
-- **The owner's to confirm (defaults built):** the stage pitch (1.0 rad) and
-  Plan (0.6 rad); whether the editor keeps the ±0.35 rad looks (yes); and
-  whether walk mode keeps zoom (yes, clamped).
+- **The owner's to confirm (defaults built):** the stage pitch (1.0 rad),
+  and whether walk mode keeps zoom (yes, clamped). The looks and Plan were
+  answered on 2026-10-27: no.

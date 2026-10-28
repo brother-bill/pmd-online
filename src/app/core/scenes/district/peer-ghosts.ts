@@ -114,14 +114,6 @@ export interface PeerGhostOptions {
     animations?: readonly string[];
     /** Omit to retain fallback art; intended-only waits for the peer's own frame. */
     readinessPolicy?: IntendedSpritePolicy;
-    /**
-     * How far in front of / behind a ghost's body its accessories sort. The
-     * dungeon's bracket by default, which is a quarter of a y-sorted room's
-     * whole band — a room that sorts by feet passes its own
-     * (`BALANCE.accessoryDepthOffsetSorted`), or a teammate's hat draws over
-     * the dancers between you and them.
-     */
-    accessoryDepthOffset?: number;
     /** Is the room still open? A sheet that lands after it closed is dropped. */
     isActive(): boolean;
     /**
@@ -363,12 +355,7 @@ export class PeerGhostLayer {
             driver.ensureAnimations();
             const direction = (latest.dir as Direction8) || 'down';
             driver.setIdle(direction);
-            // Dressed before it is ever drawn. The offset first, so the rig is
-            // mounted once at the room's own depth bracket rather than built,
-            // destroyed and rebuilt by the following line.
-            if (this.opts.accessoryDepthOffset !== undefined) {
-                driver.setAccessoryDepthOffset(this.opts.accessoryDepthOffset);
-            }
+            // Dressed before it is ever drawn.
             const accessories = driver.setAccessories(parseAccessoryIds(latest.accessories));
             const scale = this.opts.scale ?? 1;
             if (scale !== 1) {

@@ -13,7 +13,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -62,10 +62,10 @@ interface MenuEntry {
 
 /**
  * Which page is up. `items` and `moves` are the windowed browse pages (one
- * cursor list); `main`, `team` and `logs` are short fixed pages of buttons
+ * cursor list); `main`, `team` and `online` are short fixed pages of buttons
  * driven by `selectedIndex`, which wrap.
  */
-type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'logs';
+type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'online';
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -77,22 +77,29 @@ const PAD_ACTIONS = {
 } as const;
 
 /**
- * The main page's rows, in order. Zosma is there only while a world is
- * configured and the beta gate has not shut it (`zosmaShown`), so the rows
- * are indexed by key, never by a number that would shift under it.
+ * The main page's rows, in order. Skip is there only while the tutorial can
+ * be skipped, so the rows are indexed by key, never by a number that would
+ * shift under it.
  */
-const MAIN_ROWS = ['bag', 'moves', 'team', 'coop', 'zosma', 'logs', 'journal', 'settings', 'skip'] as const;
+const MAIN_ROWS = ['bag', 'moves', 'team', 'online', 'wiki', 'settings', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
-/** The Logs page's rows, in order. */
-const LOG_ROWS = ['teamLog', 'lastLog'] as const;
+/** The Team page's rows after the party, in order. */
+const TEAM_ROWS = ['teamLog', 'lastLog', 'rename'] as const;
+
+/**
+ * The Online page's rows, in order. Zosma is there only while a world is
+ * configured and the beta gate has not shut it (`zosmaShown`).
+ */
+const ONLINE_ROWS = ['coop', 'zosma'] as const;
+type OnlineRow = (typeof ONLINE_ROWS)[number];
 
 /** The main-page row each sub-page was opened from — where Back lands. */
 const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     items: 'bag',
     moves: 'moves',
     team: 'team',
-    logs: 'logs',
+    online: 'online',
 };
 
 /**
@@ -101,17 +108,27 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * leader flourishes the animation, replicated to the party) but items are
  * not — eating and throwing stay dungeon verbs.
  *
- * ## Eight rows, and the Register is not one of them
+ * ## Six rows, and the Register is not one of them
  *
- * Bag, Moves, Team, Co-op, [Zosma], Logs, Journal, Settings. Team is a page of its
- * own, like the dungeon ground menu's party page: the leader and the party,
- * each opening the same Status panel the dungeon shows, and a last row that
- * renames the team. It is a READ page. Editing the party happens only at the
- * team desk (doc 08 §5), and the Register is Chansey's (doc 28 §1), so this
- * menu no longer opens `TeamManagementDialogComponent` at all — Chansey's
- * station is its one door. Logs pairs the Team Log with the last
- * expedition's combat log, and Settings is one row: the settings dialog
- * links to Controls itself.
+ * Bag, Moves, Team, Online, Wiki, Settings (doc 59 §3.2, regrouped
+ * 2026-10-28), and every action is at most two steps from the main page.
+ * Team is a page of its own, like the dungeon ground menu's party page: the
+ * leader and the party, each opening the same Status panel the dungeon
+ * shows, then the team's two records (the Team Log and the last
+ * expedition's combat log) and a last row that renames the team. It is a
+ * READ page. Editing the party happens only at the team desk (doc 08 §5),
+ * and the Register is Chansey's (doc 28 §1), so this menu never opens
+ * `TeamManagementDialogComponent` — Chansey's station is its one door.
+ * Online is Co-op Status and, while the world is shown, Zosma; with Zosma
+ * hidden it is one action, so the row opens Co-op Status itself rather than
+ * a page of one row. Wiki opens the handbook in a dialog
+ * (`JournalService`, which keeps its internal name), and Settings is one
+ * row: the settings dialog links to Controls itself.
+ *
+ * Every row is an ngx-ui `libGameBtn` (ghost), so hover, focus and disabled
+ * are the lib's. The CURSOR is not DOM focus (see below): it is the shared
+ * panel's `.selected` row, which this menu and the dungeon ground menu draw
+ * from `pmd-menu-panel.scss`.
  *
  * ## Escape opens it too, in town (`escapeOpens`)
  *
@@ -148,7 +165,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Zosma), Team is the party plus Rename and Logs is two, and all three are
+ * Skip), Team is the party plus three and Online is two, and all three are
  * left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -168,7 +185,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * - **The browse pages CLAMP where the fixed pages wrap.** Wrapping would
  *   teleport the window with no visual continuity and make "▲ is hidden" and
  *   "Up goes to the bottom" true at once (doc 29 §3.2). The main, Team and
- *   Logs pages have a handful of rows, no window, and no chevrons to
+ *   Online pages have a handful of rows, no window, and no chevrons to
  *   contradict, so they still wrap.
  * - **The nav blip comes from the directive**, so `navigate()` must not play
  *   one too — two sounds for one press is how a fix for silence overshoots.
@@ -186,6 +203,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         '(document:keydown)': 'onGlobalKeydown($event)',
     },
     imports: [
+        LibGameButtonDirective,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -196,7 +214,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
-        <div class="ground-menu">
+        <div class="ground-menu lib-game-focus-strong">
             @switch (menuState()) { @case ('main') {
             <div class="menu-title">
                 {{ teamName() }}
@@ -206,7 +224,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                     {{ rankName() }}
                 </small>
             </div>
-            <button type="button"
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('bag')"
                 (mouseenter)="selectIndex(row('bag'))"
@@ -214,7 +232,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [disabled]="bag().length === 0">
                 {{ t('story.hub_menu.bag') }}
             </button>
-            <button type="button"
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('moves')"
                 (mouseenter)="selectIndex(row('moves'))"
@@ -222,49 +240,33 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [disabled]="!canUseMoves()">
                 {{ t('story.hub_menu.moves') }}
             </button>
-            <!-- The party and the rename: a page of its own (see the class
-                 docblock). The Register is Chansey's, not a row here. -->
-            <button type="button"
+            <!-- The party, the team's records and the rename: a page of its
+                 own (see the class docblock). The Register is Chansey's. -->
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('team')"
                 (mouseenter)="selectIndex(row('team'))"
                 (click)="openTeamPage()">
                 {{ t('story.hub_menu.team') }}
             </button>
-            <!-- Co-op party status: teammates' HP, conditions and measured
-                 ping. Always offered — outside a party it says how to form
-                 one, rather than being a row that silently does nothing. -->
-            <button type="button"
+            <!-- Co-op Status and, with a world, Zosma. One action without
+                 one, so then the row opens Co-op Status itself. -->
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('coop')"
-                (mouseenter)="selectIndex(row('coop'))"
-                (click)="openPartyStatus()">
-                {{ t('story.party.status.open') }}
+                [class.selected]="selectedIndex() === row('online')"
+                (mouseenter)="selectIndex(row('online'))"
+                (click)="openOnline()">
+                {{ t('story.hub_menu.online') }}
             </button>
-            <!-- The world roster (doc 50 §7a.2), headed by the Zosma row, so
-                 joining and leaving are here too. Absent with no world. -->
-            @if (zosmaShown()) {
-            <button type="button"
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
-                [class.selected]="selectedIndex() === row('zosma')"
-                (mouseenter)="selectIndex(row('zosma'))"
-                (click)="openWorldRoster()">
-                {{ t('story.zosma.menu') }}
+                [class.selected]="selectedIndex() === row('wiki')"
+                (mouseenter)="selectIndex(row('wiki'))"
+                (click)="openWiki()">
+                {{ t('story.hub_menu.wiki') }}
             </button>
-            }
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === row('logs')"
-                (mouseenter)="selectIndex(row('logs'))"
-                (click)="openLogsPage()">
-                {{ t('story.hub_menu.logs') }}
-            </button>
-            <button type="button" class="menu-item"
-                [class.selected]="selectedIndex() === row('journal')"
-                (mouseenter)="selectIndex(row('journal'))"
-                (click)="openJournal()">{{ t('story.hub_menu.journal') }}</button>
             <!-- Audio, UI size and chat; the dialog links to Controls. -->
-            <button type="button"
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === row('settings')"
                 (mouseenter)="selectIndex(row('settings'))"
@@ -272,9 +274,14 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.hub_menu.settings') }}
             </button>
             @if (tutorialSkip.eligible()) {
-                <button type="button" class="menu-item" [class.selected]="selectedIndex() === row('skip')"
-                    [disabled]="tutorialSkip.busy()" (mouseenter)="selectIndex(row('skip'))"
-                    (click)="skipTutorial()">{{ t('story.tutorial.skip.label') }}</button>
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                [class.selected]="selectedIndex() === row('skip')"
+                [disabled]="tutorialSkip.busy()"
+                (mouseenter)="selectIndex(row('skip'))"
+                (click)="skipTutorial()">
+                {{ t('story.tutorial.skip.label') }}
+            </button>
             }
             } @case ('team') {
             <div class="menu-title">{{ t('story.hub_menu.team') }}</div>
@@ -283,7 +290,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                  wrong about (there are no stages, no speed and no weather in
                  town, so describeStatus simply has none to report). -->
             @for (member of party(); track member.id; let i = $index) {
-            <button type="button"
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
                 (mouseenter)="selectIndex(i)"
@@ -292,34 +299,56 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
             </button>
             }
-            <!-- Under the party, on the page titled by what it renames. -->
-            <button type="button"
+            <!-- Under the party: the team's records, then the rename, on the
+                 page titled by what they belong to. -->
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
-                [class.selected]="selectedIndex() === party().length"
-                (mouseenter)="selectIndex(party().length)"
-                (click)="openTeamName()">
-                {{ t('story.hub_menu.rename') }}
-            </button>
-            <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
-            } @case ('logs') {
-            <div class="menu-title">{{ t('story.hub_menu.logs') }}</div>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 0"
-                (mouseenter)="selectIndex(0)"
+                [class.selected]="selectedIndex() === teamRow('teamLog')"
+                (mouseenter)="selectIndex(teamRow('teamLog'))"
                 (click)="openTeamLog()">
                 {{ t('story.hub_menu.team_log') }}
             </button>
             <!-- The previous run's combat log, read back in town. Always
                  offered: with no run behind it the page says so, rather than
                  being a row that silently does nothing. -->
-            <button type="button"
+            <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
-                [class.selected]="selectedIndex() === 1"
-                (mouseenter)="selectIndex(1)"
+                [class.selected]="selectedIndex() === teamRow('lastLog')"
+                (mouseenter)="selectIndex(teamRow('lastLog'))"
                 (click)="openLastRunLog()">
                 {{ t('story.dungeon.lastLog.open') }}
             </button>
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                [class.selected]="selectedIndex() === teamRow('rename')"
+                (mouseenter)="selectIndex(teamRow('rename'))"
+                (click)="openTeamName()">
+                {{ t('story.hub_menu.rename') }}
+            </button>
+            <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
+            } @case ('online') {
+            <div class="menu-title">{{ t('story.hub_menu.online') }}</div>
+            <!-- Co-op party status: teammates' HP, conditions and measured
+                 ping. Always offered — outside a party it says how to form
+                 one, rather than being a row that silently does nothing. -->
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                [class.selected]="selectedIndex() === onlineRow('coop')"
+                (mouseenter)="selectIndex(onlineRow('coop'))"
+                (click)="openPartyStatus()">
+                {{ t('story.party.status.open') }}
+            </button>
+            <!-- The world roster (doc 50 §7a.2), headed by the Zosma row, so
+                 joining and leaving are here too. Absent with no world. -->
+            @if (zosmaShown()) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                [class.selected]="selectedIndex() === onlineRow('zosma')"
+                (mouseenter)="selectIndex(onlineRow('zosma'))"
+                (click)="openWorldRoster()">
+                {{ t('story.zosma.menu') }}
+            </button>
+            }
             } @case ('items') {
             <div class="menu-title">
                 {{ t('story.hub_menu.bag') }}
@@ -348,7 +377,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                     [ariaLabel]="menuState() === 'items' ? t('story.hub_menu.bag') : t('story.hub_menu.moves')">
                     @for (slot of list.window(); track slot.item.key) { @let entry = slot.item;
                     <li [appPmdCursorRow]="slot">
-                        <button type="button"
+                        <button type="button" libGameBtn variant="ghost"
                             class="menu-item item-entry"
                             [class.selected]="slot.active"
                             [attr.aria-current]="slot.active ? 'true' : null"
@@ -490,11 +519,23 @@ export class HubMenuComponent {
         return zosmaShown(true, this.injector.get(PartySessionService).worldState());
     });
     protected readonly mainRows = computed<readonly MainRow[]>(() =>
-        MAIN_ROWS.filter(key => (key !== 'zosma' || this.zosmaShown()) && (key !== 'skip' || this.tutorialSkip.eligible())),
+        MAIN_ROWS.filter(key => key !== 'skip' || this.tutorialSkip.eligible()),
+    );
+    protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
+        ONLINE_ROWS.filter(key => key !== 'zosma' || this.zosmaShown()),
     );
 
     protected row(key: MainRow): number {
         return this.mainRows().indexOf(key);
+    }
+
+    /** A Team page row's index: after the party, which comes first. */
+    protected teamRow(key: (typeof TEAM_ROWS)[number]): number {
+        return this.party().length + TEAM_ROWS.indexOf(key);
+    }
+
+    protected onlineRow(key: OnlineRow): number {
+        return this.onlineRows().indexOf(key);
     }
 
     protected readonly menuState = signal<MenuState>('closed');
@@ -813,16 +854,20 @@ export class HubMenuComponent {
         this.playSound('menuConfirm');
     }
 
-    /** The Team page: the party, then Rename. */
+    /** The Team page: the party, the Team Log, the last expedition, Rename. */
     protected openTeamPage(): void {
         this.menuState.set('team');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
     }
 
-    /** The Logs page: the Team Log, then the last expedition. */
-    protected openLogsPage(): void {
-        this.menuState.set('logs');
+    /**
+     * The Online page: Co-op Status, then Zosma. Without Zosma it would be a
+     * page of one row, so the row opens Co-op Status itself instead.
+     */
+    protected openOnline(): void {
+        if (this.onlineRows().length === 1) return this.openPartyStatus();
+        this.menuState.set('online');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
     }
@@ -872,7 +917,8 @@ export class HubMenuComponent {
         openLastRunLog(this.dialogService);
     }
 
-    protected openJournal(): void {
+    /** The handbook, in a dialog over the live scene (`JournalService`). */
+    protected openWiki(): void {
         this.closeMenu();
         void this.journal.openJournal().catch(() => undefined);
     }
@@ -904,7 +950,7 @@ export class HubMenuComponent {
      * The browse pages hand the move to the cursor list, which CLAMPS where
      * the fixed pages wrap — a wrap would teleport the window with no visual
      * continuity and make "▲ is hidden" and "Up goes to the bottom" true at
-     * the same time (doc 29 §3.2). The main, Team and Logs pages are a few
+     * the same time (doc 29 §3.2). The main, Team and Online pages are a few
      * rows with no window and no chevrons to contradict, so they wrap.
      *
      * No `playSound` on the list path: the directive plays the same nav blip
@@ -921,11 +967,11 @@ export class HubMenuComponent {
         this.playSound('menuSelect');
     }
 
-    /** How many rows the fixed page on screen has (main, Team, Logs). */
+    /** How many rows the fixed page on screen has (main, Team, Online). */
     private pageRowCount(): number {
         switch (this.menuState()) {
-            case 'team': return this.party().length + 1;
-            case 'logs': return LOG_ROWS.length;
+            case 'team': return this.party().length + TEAM_ROWS.length;
+            case 'online': return this.onlineRows().length;
             default: return this.mainRows().length;
         }
     }
@@ -960,10 +1006,8 @@ export class HubMenuComponent {
                 case 'bag': return this.openItems();
                 case 'moves': return this.openMoves();
                 case 'team': return this.openTeamPage();
-                case 'coop': return this.openPartyStatus();
-                case 'zosma': return this.openWorldRoster();
-                case 'logs': return this.openLogsPage();
-                case 'journal': return this.openJournal();
+                case 'online': return this.openOnline();
+                case 'wiki': return this.openWiki();
                 case 'skip': return this.skipTutorial();
                 case 'settings': return this.openAudioSettings();
             }
@@ -971,12 +1015,18 @@ export class HubMenuComponent {
         }
         if (this.menuState() === 'team') {
             const member = this.party()[this.selectedIndex()];
-            return member ? this.openMemberStatus(member) : this.openTeamName();
-        }
-        if (this.menuState() === 'logs') {
-            switch (LOG_ROWS[this.selectedIndex()]) {
+            if (member) return this.openMemberStatus(member);
+            switch (TEAM_ROWS[this.selectedIndex() - this.party().length]) {
                 case 'teamLog': return this.openTeamLog();
                 case 'lastLog': return this.openLastRunLog();
+                case 'rename': return this.openTeamName();
+            }
+            return;
+        }
+        if (this.menuState() === 'online') {
+            switch (this.onlineRows()[this.selectedIndex()]) {
+                case 'coop': return this.openPartyStatus();
+                case 'zosma': return this.openWorldRoster();
             }
             return;
         }

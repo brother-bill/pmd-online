@@ -50,6 +50,39 @@
         "outage_title": "Servicio en línea en mantenimiento",
         "outage_description": "Puedes seguir jugando tu aventura local. Las funciones en línea se recuperarán automáticamente cuando vuelva el servicio."
     },
+    "connection_health": {
+        "slow_title": "La conexión con los servidores del juego va lenta — reintentando",
+        "slow_description": "Tu aventura sigue en este dispositivo. Puede que todo tarde más de lo normal en cargar.",
+        "unreachable_title": "No se puede conectar con los servidores del juego — reintentando",
+        "unreachable_description": "Tu aventura en este dispositivo sigue funcionando. Las funciones en línea volverán por sí solas.",
+        "status_link": "¿Qué está pasando?",
+        "dialog": {
+            "title": "¿Qué está pasando?",
+            "slow": "Los archivos y las peticiones en línea tardan mucho más de lo normal en llegar a los servidores del juego. El juego sigue intentándolo, y este aviso desaparecerá solo cuando la conexión se recupere.",
+            "unreachable": "El juego no puede conectar con sus servidores ahora mismo. Sigue intentándolo, y este aviso desaparecerá solo cuando vuelvan a responder.",
+            "recovered": "La conexión ha vuelto a la normalidad.",
+            "saved": "Tu progreso está guardado en este dispositivo, así que no se pierde nada mientras esperas.",
+            "retrying": "Si dura, el problema suele estar en la red entre tú y nuestros servidores, no en el juego. Recargar la página puede ayudar cuando la conexión mejore.",
+            "more": "Más detalles y cómo comprobarlo:",
+            "ok": "Aceptar"
+        }
+    },
+    "boot_notice": {
+        "slow": "Sigue cargando — tu conexión con nuestros servidores va lenta",
+        "progress": "{{step}} {{percent}} %",
+        "stuck": "Esto está tardando mucho más de lo normal.",
+        "retry": "Reintentar",
+        "reload": "Recargar",
+        "status_link": "¿Qué está pasando?",
+        "step_download": "Descargando el juego…",
+        "step_start": "Iniciando…"
+    },
+    "app_update": {
+        "title": "Hay una nueva versión de PMD Online lista",
+        "description": "Recarga para jugarla. Tu progreso está guardado.",
+        "reload": "Recargar ahora",
+        "later": "Más tarde"
+    },
     "dungeon_select": {
         "level_range": "Nv. {{min}}–{{max}} · Jefe Nv. {{boss}}",
         "list": "Puerta de mazmorras, {{total}} entradas",
@@ -716,7 +749,7 @@
                     "oran": "Una Baya Aranja recupera salud. Úsala si estás herido, antes de que el siguiente golpe te pille desprevenido.",
                     "reviver": "Una Semilla Revivir puede levantarte si te debilitas. Guarda una en la bolsa por si un turno se complica.",
                     "coop": "Cuando jugamos con otros, solo quienes están al alcance de un combate esperan los turnos de los demás. El resto puede caminar libremente.",
-                    "journal": "El Diario explica cómo reclutar compañeros y detalles más avanzados, como el CI. Podemos consultarlo cuando necesitemos un recordatorio.",
+                    "journal": "La Wiki explica cómo reclutar compañeros y detalles más avanzados, como el CI. Podemos consultarlo cuando necesitemos un recordatorio.",
                     "enemy-near": "Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
                     "facing": {
                         "keyboard": "Mantén {{button}} para girar sin dar un paso: mirarás al enemigo más cercano, y con una tecla de dirección te orientas hacia donde quieras. Girar no gasta turno, así que encara al enemigo antes de atacar.",
@@ -753,7 +786,7 @@
                 },
                 "journal-choice": {
                     "keep-going": "Seguir adelante",
-                    "read": "Leer el Diario"
+                    "read": "Leer la Wiki"
                 }
             },
             "intro": {
@@ -2916,7 +2949,6 @@
                     "back": "Atrás",
                     "put-back": "Devolver",
                     "close": "Cerrar",
-                    "orbit": "Mirar",
                     "zoom": "Zoom",
                     "recentre": "Centrar"
                 },
@@ -3642,10 +3674,6 @@
                 "no-room": "No hay ninguna habitación que mostrar en 3D.",
                 "camera": {
                     "label": "Cámara",
-                    "orbit-left": "Mirar a la izquierda",
-                    "orbit-right": "Mirar a la derecha",
-                    "raise": "Vista de plano",
-                    "lower": "Vista de escenario",
                     "zoom-in": "Acercar",
                     "zoom-out": "Alejar"
                 },
@@ -5583,6 +5611,53 @@
                 }
             }
         },
+        "moveDetails": {
+            "label": {
+                "type": "Tipo",
+                "category": "Categoría",
+                "power": "Potencia",
+                "accuracy": "Precisión",
+                "pp": "PP",
+                "range": "Alcance",
+                "target": "Afecta a",
+                "effect": "Efecto"
+            },
+            "category": {
+                "Physical": "Física",
+                "Special": "Especial",
+                "Status": "Estado"
+            },
+            "power": {
+                "none": "—"
+            },
+            "accuracy": {
+                "value": "{{value}} %",
+                "sure": "Nunca falla"
+            },
+            "range": {
+                "front-1": "La casilla de enfrente",
+                "front-1-wide": "La casilla de enfrente y sus dos esquinas",
+                "front-2": "Hasta 2 casillas por delante",
+                "front-area": "Dos filas por delante, en abanico",
+                "front-10": "Una línea recta de hasta 10 casillas; se detiene en el primer Pokémon",
+                "front-10-piercing": "Una línea recta de hasta 10 casillas; atraviesa a los Pokémon",
+                "front-endlessly": "Una línea recta hasta chocar con una pared",
+                "around-1": "Las 8 casillas alrededor del usuario",
+                "around-2": "Todo a 2 casillas o menos",
+                "room": "Toda la sala",
+                "floor": "Todo el piso",
+                "self": "El usuario"
+            },
+            "target": {
+                "enemy": "Enemigos",
+                "ally": "Un compañero",
+                "party": "Todo el equipo, usuario incluido",
+                "allies-only": "Los compañeros, no el usuario",
+                "all": "Todos en el alcance menos el usuario",
+                "self": "El usuario"
+            },
+            "empty": "Elige un movimiento para ver qué hace."
+        },
         "status": {
             "title": "Estado",
             "open": "Estado",
@@ -6699,8 +6774,6 @@
                 "issueReport": "Enviar un informe",
                 "sprint": "Correr (mantener)",
                 "homeView3d": "Cambiar entre la vista 2D y la 3D",
-                "homeCameraLeft": "Cámara 3D: mirar a la izquierda",
-                "homeCameraRight": "Cámara 3D: mirar a la derecha",
                 "homeCameraZoomIn": "Cámara 3D: acercar",
                 "homeCameraZoomOut": "Cámara 3D: alejar",
                 "homeCameraRecentre": "Cámara 3D: centrar",
@@ -6747,13 +6820,11 @@
                 "dpadDown": "Cruceta abajo",
                 "dpadLeft": "Cruceta izquierda",
                 "dpadRight": "Cruceta derecha",
-                "other": "Botón {{n}}",
-                "rightStickLeft": "Toque del stick derecho a la izquierda",
-                "rightStickRight": "Toque del stick derecho a la derecha"
+                "other": "Botón {{n}}"
             },
             "intro": {
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
-                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Con el mando, da un toque al stick derecho a la izquierda o a la derecha para mirar hacia ese lado, o abajo y arriba para las vistas de plano y de escenario. Los botones de cámara de arriba a la izquierda hacen lo mismo."
+                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan."
             }
         },
         "partner_select": {
@@ -6789,13 +6860,13 @@
             "bag": "Bolsa",
             "moves": "Movimientos",
             "team": "Equipo",
-            "logs": "Diarios",
             "settings": "Ajustes",
             "rename": "Cambiar el nombre del equipo",
             "team_log": "Diario del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
-            "journal": "Diario"
+            "online": "En línea",
+            "wiki": "Wiki"
         },
         "zosma": {
             "menu": "Zosma",
@@ -7271,8 +7342,8 @@
             }
         },
         "journal": {
-            "title": "Diario",
-            "close": "Cerrar diario",
+            "title": "Wiki",
+            "close": "Cerrar la Wiki",
             "edition": "El manual está en inglés. Las reglas de turnos cooperativos se muestran en tu idioma. Contiene detalles de la historia.",
             "coop_title": "Turnos cooperativos",
             "coop_danger": "Una ronda espera solo a quienes estén a {{range}} casillas o menos de un enemigo en el estado compartido del piso, o hayan gastado una acción. Los demás caminan libremente. Atacar te involucra incluso desde más lejos.",

@@ -12,8 +12,8 @@ import {
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CLUB_WALK } from '../../../shared/config/rhythm.config';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { accessoryDepth } from '../../../shared/lib/dungeon/dungeon-player/pokemon-accessory-rig';
 import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../district/peer-ghosts';
 import { SHADOW_DEPTH_GAP } from '../district/district-plumbing';
@@ -278,23 +278,18 @@ describe('what the club says you are wearing', () => {
 // ─────────────────────────────── a hat belongs to ONE body, in a y-sorted room
 
 describe('where an accessory sorts on this floor', () => {
-    it('brackets its own body by less than the gap to its own shadow', () => {
+    it('stays between its own shadow and the next dancer', () => {
         // The club y-sorts every body into ~25.3–25.7 (`sortClubActor`), a
-        // hundredth of a depth per 16px row. The dungeon's 0.1 bracket — flat
-        // depths, mons at 10 — is a QUARTER of this whole room, so a hat
-        // wearing it sorts over every dancer between its wearer and the
-        // camera. See `BALANCE.accessoryDepthOffsetSorted`.
+        // hundredth of a depth per 16px row: a hat must never sort over a
+        // dancer between its wearer and the camera (owner 2026-09-22).
         const floor = { y: 700, depth: 0, setDepth(d: number) { floor.depth = d; return floor; } };
-        const front = { y: 900, depth: 0, setDepth(d: number) { front.depth = d; return front; } };
+        const front = { y: 701, depth: 0, setDepth(d: number) { front.depth = d; return front; } };
         sortClubActor(floor, undefined, CLUB_WALK.scale);
         sortClubActor(front, undefined, CLUB_WALK.scale);
 
-        const band = front.depth - floor.depth;
-        expect(BALANCE.accessoryDepthOffset).toBeGreaterThan(band / 4);
-        expect(BALANCE.accessoryDepthOffsetSorted).toBeLessThan(band / 100);
-        // Under the shadow gap, so a `behind` hat still draws over its own
-        // body's shadow and can never reach the next body.
-        expect(BALANCE.accessoryDepthOffsetSorted).toBeLessThan(SHADOW_DEPTH_GAP);
+        expect(accessoryDepth(floor.depth, 'front')).toBeLessThan(front.depth);
+        // A `behind` hat still draws over its own body's shadow.
+        expect(accessoryDepth(floor.depth, 'behind')).toBeGreaterThan(floor.depth - SHADOW_DEPTH_GAP);
     });
 });
 

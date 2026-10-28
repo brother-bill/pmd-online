@@ -49,10 +49,10 @@ const LIMIT = 1 - HOME_3D.frameMargin;
 
 describe('home3dFrameDistance — the room fills the framed area, and no more', () => {
     for (const [label, room] of [['a room', ROOM], ['the yard', YARD]] as const) {
-        it(`holds ${label} inside the margin at every pitch the editor can reach, and is tight at one`, () => {
+        it(`holds ${label} inside the margin at the camera's pitch, and is tight there`, () => {
             const shell = home3dShell(room);
             const aspect = 1.2;
-            const pitches = HOME_3D_STAGE.editor.pitchStops;
+            const pitches = [HOME_3D_STAGE.pitch];
             const dist = home3dFrameDistance(shell, { pitches, aspect, fitWidth: true });
             let tightest = 0;
             for (const polar of pitches) {
@@ -67,7 +67,7 @@ describe('home3dFrameDistance — the room fills the framed area, and no more', 
 
     it('pulls back for a narrower framed area — the docked palette\'s — and fits the depth alone when asked', () => {
         const shell = home3dShell(ROOM);
-        const pitches = [HOME_3D_STAGE.editor.startPitch];
+        const pitches = [HOME_3D_STAGE.pitch];
         const wide = home3dFrameDistance(shell, { pitches, aspect: 16 / 9, fitWidth: true });
         const narrow = home3dFrameDistance(shell, { pitches, aspect: (16 / 9) * 0.6, fitWidth: true });
         expect(narrow).toBeGreaterThan(wide);
@@ -78,13 +78,6 @@ describe('home3dFrameDistance — the room fills the framed area, and no more', 
         // A portrait walk: wider than the view, so the camera follows along x.
         expect(at.x).toBeGreaterThan(1);
     });
-
-    it('frames walk mode from its one pitch, never from the editor\'s Plan', () => {
-        const shell = home3dShell(ROOM);
-        const walk = home3dFrameDistance(shell, { pitches: HOME_3D_STAGE.walk.pitchStops, aspect: 0.6, fitWidth: false });
-        const at = reach(shell, HOME_3D_STAGE.walk.startPitch, 0.6, walk);
-        expect(at.y).toBeCloseTo(LIMIT, 4);
-    });
 });
 
 describe('home3dVisibleHalfWidth — how far either side of the pivot the view reaches', () => {
@@ -94,7 +87,7 @@ describe('home3dVisibleHalfWidth — how far either side of the pivot the view r
         const dist = 7;
         const camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, aspect, HOME_3D.cameraNear, HOME_3D.cameraFar);
         const pivot = new THREE.Vector3(shell.centre.x, shell.centre.y, shell.centre.z);
-        placeOrbitCamera(camera, pivot, { az: 0, polar: HOME_3D_STAGE.walk.startPitch, dist });
+        placeOrbitCamera(camera, pivot, { az: 0, polar: HOME_3D_STAGE.pitch, dist });
         camera.updateProjectionMatrix();
         const edge = pivot.clone().add(new THREE.Vector3(home3dVisibleHalfWidth(dist, aspect), 0, 0)).project(camera);
         expect(edge.x).toBeCloseTo(1, 9);

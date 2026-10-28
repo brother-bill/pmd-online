@@ -6,16 +6,16 @@ import { awaitStoryLine, lineState, storyTurnState, type EncounterEnd } from './
 import EN from '../../public/i18n/en.json';
 
 /**
- * The coach's Journal tip as the box renders it. Its replies (Keep going /
- * Read Journal) render only once the line has finished typing, and Enter on
+ * The coach's Wiki tip as the box renders it. Its replies (Keep going /
+ * Read the Wiki) render only once the line has finished typing, and Enter on
  * the box while they are showing PICKS the focused one, the first, which is
  * Keep going. So a reader never presses through this line: it waits for the
  * replies and chooses.
  */
 export const JOURNAL_TIP_TEXT = EN.story.act1.tutorial.tips.journal;
 
-/** The Journal tip's reply that opens the Journal. */
-const READ_JOURNAL = 'Read Journal';
+/** The Wiki tip's reply that opens the Wiki, as en.json words it. */
+const READ_JOURNAL = EN.story.act1.tutorial['journal-choice'].read;
 
 /**
  * How long one in-page wait for a story box runs before `advanceReadyLine`
@@ -166,7 +166,7 @@ export async function readUntilBeat(page: Page, beat: string, maxLines = 8): Pro
  *
  * A pass is ONE in-page wait (`storyTurnState`), from the next frame: a
  * VISIBLE box (its line captured for `advanceReadyLine`'s presses, or its
- * Read Journal reply showing), or quiet with no box visible. It was a
+ * Read the Wiki reply showing), or quiet with no box visible. It was a
  * `nextFrame`, a wait, an `expect.poll` and four locator reads a pass, each a
  * frame's round trip on a CI runner, once a turn for every walk that reads
  * through here (2026-10-21). Its bound is the two it replaces, the wait's and
@@ -209,7 +209,7 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
             await expect(journal.getByRole('heading', { name: 'Recruitment & IQ', exact: true })).toBeVisible();
             expect(page.url()).toBe(originalUrl);
             expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
-            await journal.getByRole('button', { name: 'Close Journal', exact: true }).click();
+            await journal.getByRole('button', { name: EN.story.journal.close, exact: true }).click();
             await expect(journal).toBeHidden();
             journalRead.value = true;
         }
