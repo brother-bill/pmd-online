@@ -62,7 +62,7 @@ import {
 } from './colosseum-presenter';
 import type { PresenterMoment } from './colosseum-presenter';
 import { ColosseumCrowd, CROWD_EMOTES, FANS_OF, type CrowdSheet } from './colosseum-crowd';
-import { CROWD_SPECIES, crowdCast, crowdSeats, crowdSeed, crowdSheetKey, type CrowdSheetNeed } from './colosseum-crowd-plan';
+import { CROWD_SPECIES, crowdCast, crowdSeats, crowdSeed, crowdSheetKey, type CrowdPlan, type CrowdSheetNeed } from './colosseum-crowd-plan';
 import { PMD_DIRECTIONS, deltaToDir } from '../../../shared/lib/dungeon/grid-util';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import {
@@ -358,6 +358,7 @@ export class ColosseumScene extends BaseScene {
         this.crowdSheetsFailed.clear();
         this.crowdBout = { id: null, finale: false };
         this.crowdCastSeq++;
+        this.seatedLayout = null;
         this.crowd?.destroy();
         this.crowd = null;
         this.hosts = [];
@@ -546,11 +547,16 @@ export class ColosseumScene extends BaseScene {
         );
     }
 
-    /** A bout is staged: its crowd (its shinies, its legends) takes the stands. */
+    /**
+     * A bout is staged: its crowd (its shinies, its legends) takes the
+     * stands. Called before `ensurePit`, so a new pit is seated for this
+     * bout from the start rather than for the pit and then again.
+     */
     private castCrowdFor(matchup: ColosseumMatchup): void {
         if (this.crowdBout.id === matchup.id) return;
         this.crowdBout = { id: matchup.id, finale: matchup.bout >= FINALE_BOUT };
-        this.stampCrowd();
+        const pit = this.layout?.pit;
+        if (pit && pit.w === matchup.pit.w && pit.h === matchup.pit.h) this.stampCrowd();
     }
 
     /**
@@ -569,9 +575,24 @@ export class ColosseumScene extends BaseScene {
         const visit = this.visitId;
         const P = BALANCE.colosseumPresenter;
         const plan = crowdCast(crowdSeats(layout, P.crowdSpacingPx), crowdSeed(this.crowdBout.id, layout.pit), { finale: this.crowdBout.finale });
+        const missing = plan.sheets.some(n => !this.crowdSheets.has(crowdSheetKey(n)) && !this.crowdSheetsFailed.has(crowdSheetKey(n)));
+        // A new pit seats at once with what is loaded (a guest still loading
+        // wears a fallback coat) rather than leave the old pit's seats
+        // standing in the new bowl; the guests take their seats on arrival.
+        if (!missing || this.seatedLayout !== layout) this.seatCrowd(plan, layout);
+        if (!missing) return;
         await this.loadCrowdSheets(plan.sheets);
         if (!this.visitActive(visit) || seq !== this.crowdCastSeq || this.layout !== layout) return;
+        this.seatCrowd(plan, layout);
+    }
+
+    /** The layout the stands were last seated for. */
+    private seatedLayout: ArenaLayout | null = null;
+
+    private seatCrowd(plan: CrowdPlan, layout: ArenaLayout): void {
         if (!CROWD_SPECIES.some(species => this.crowdSheets.has(crowdSheetKey({ species, shiny: false })))) return;
+        const P = BALANCE.colosseumPresenter;
+        this.seatedLayout = layout;
         this.crowd ??= new ColosseumCrowd(this, {
             reducedMotion: this.reducedMotion,
             depth: DEPTH.crowd,
@@ -872,8 +893,8 @@ export class ColosseumScene extends BaseScene {
 
     /** Both sides walk out to their gates for the scouting look. */
     private async reveal(matchup: ColosseumMatchup): Promise<void> {
-        this.ensurePit(matchup.pit);
         this.castCrowdFor(matchup);
+        this.ensurePit(matchup.pit);
         this.frameCamera(true);
         // Red fights from the west gate and Blue from the east, always: the
         // sides line up where they will fight.
@@ -1340,8 +1361,8 @@ export class ColosseumScene extends BaseScene {
         this.boutRunning = true;
         try {
             const bodies = staging.opening.length;
-            this.ensurePit(staging.matchup.pit);
             this.castCrowdFor(staging.matchup);
+            this.ensurePit(staging.matchup.pit);
             this.hud.setStage('watching');
             this.hud.startBout();
             this.logRoster = logRoster(staging.opening, staging.sides);

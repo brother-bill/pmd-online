@@ -1626,27 +1626,54 @@ not its draw call (doc 26 §10.4: "fifteen Pokémon for ten sheets"). So:
 - **Reduced motion** holds the crowd on Idle, stops the waves, and keeps
   the audio.
 - **As built (2026-10-27, `colosseum-crowd.ts`).**
-  - **Drawing.** Each stand is one Phaser 4 `SpriteGPULayer`, drawn into
-    that stand's texture, never straight to the screen. Every body's frames
-    are packed once into a single canvas texture. A body's idle loop and bob
-    are member animations on the layer's own clock, which runs every frame.
-    The textures are redrawn round-robin, one stand a frame and at most every
-    100 ms (`CROWD_BAKE_MS`). So the screen pays for four quads, as main's
-    four static stand textures did, plus a quarter of the bowl at most.
-    Drawn every frame, the layers cost a software-GPU Finale more than the
-    whole frame budget.
-  - **Calm tier.** When the frame budget drops the presenter to its `low`
-    tier, resting bodies hold still on their first idle frame and a stand is
-    redrawn only while one of its bodies is reacting. Cheers, gasps and
-    emotes still play.
-  - **Variance.** Each seat draws a temper from its seat pick (`crowdTraits`):
-    - 70% bob;
-    - 18% breathe in place;
-    - 7% stand tall;
-    - 5% sit low.
+  - **Half the seats (2026-10-28).** Owner, 2026-10-27: "we don't need so
+    many rows of a crowd … maybe halve the amount of audience members". Who
+    sits where is one pure plan, `colosseum-crowd-plan.ts`, which both the
+    2D crowd and the 3D stands draw. `crowdSeats` keeps half of the seats
+    `crowdSlots` packs (`CROWD_FILL`), stand by stand, front tiers first.
+    The tiers by the pit wall stay full, and the back thins to a seeded
+    scatter of stragglers: the opener seats 377 of 756, the Finale 633 of
+    1,270.
+  - **Drawing.** Each stand is one Phaser 4 `SpriteGPULayer`, drawn straight
+    to the screen every frame. Every frame a body shows is packed once into
+    a single canvas texture, cut down to its opaque pixels with a pivot that
+    keeps the body where its untrimmed frame stood. A PMD frame is mostly
+    empty margin, so the trim is most of the saving in fill. The old crowd
+    was drawn into each stand's texture one stand a frame, at most every
+    100 ms, so its bodies moved at 10 Hz or less. That was the choppiness
+    the owner saw ("they aren't animated that well (very choppy)").
+  - **Motion.** A body's `y` is a member animation on the layer's own clock
+    (`crowdTraits`, seeded by the seat):
+    - 50% bob, an eased sine;
+    - 22% hop, a parabola (the layer's `Quad.easeOut` and its yoyo);
+    - 14% breathe in place;
+    - 8% stand tall;
+    - 6% sit low.
 
-    Each seat also gets its own phase, period, amplitude and frame speed,
-    and now and then glances one facing either side.
+    Each body has its own period, height and phase. Most hold their Idle
+    loop's first frame; `CROWD_ANIMATED_SHARE` (14%) and every legend play
+    the loop. Now and then a body glances one facing either side (a held
+    body holds that side's first frame). A cheer is two parabolic hops a
+    body, 3 + 6 × the moment's share in height (`cheerHop`), rippling out
+    from the action as before.
+  - **Guests, seeded per bout** (`crowdCast`, seed `crowdSeed`: the
+    matchup's id). Three common species wear their shiny coat on about one
+    seat in six of theirs. 0–2 legends or mythicals (`CROWD_LEGENDS`, none
+    bigger than a Raikou; one more at the Finale) take a front seat of a
+    long stand, and the seats at their elbows stay empty. A seat's common
+    species is its own stable pick, so the stands do not reshuffle between
+    bouts; only the guests change. The scene loads each guest's Idle sheet
+    in its coat before seating, and a sheet that fails falls back to the
+    normal coat, then to a common.
+  - **Calm tier.** When the frame budget drops the presenter to its `low`
+    tier (and always under reduced motion), each stand is shown as its
+    texture again, resting bodies hold still and a stand is redrawn only
+    while one of its bodies is reacting. Cheers, gasps and emotes still
+    play.
+  - **The 3D stands** draw the same plan: one instanced batch a sheet, each
+    body's bob or hop, idle loop and cheer worked out in the vertex shader
+    from per-body attributes and each stand's cheer (`cheerWave`: when it
+    began, from where, how big). So a 3D body hops when its 2D twin does.
   - **Reactions** come from the presenter's moments as hits land
     (`onMoment`):
     - a super-effective hit draws a cheer that ripples out from the hit's
@@ -1665,12 +1692,12 @@ not its draw call (doc 26 §10.4: "fifteen Pokémon for ten sheets"). So:
     `getEmoteDef`), and only seats the player can see are picked, front row
     first: the scene passes an `onScreen` test so no bubble lands under the
     scoreboard or the side panel.
-  - **Drawing the stands.** Each stand bakes into its own render texture
-    through a view camera scrolled to the stand's corner
+  - **Baking a calm stand.** A calm stand bakes into its own render
+    texture through a view camera scrolled to the stand's corner
     (`camera.setScroll`). A draw offset is not enough: the SpriteGPULayer's
     shader reads only the drawing camera, so an offset left the east and
-    south stands blank (fixed 2026-10-27). A calm re-seat marks every stand
-    dirty, so each re-bakes once.
+    south stands blank (fixed 2026-10-27). Going calm re-bakes every stand
+    at once.
 - **With 60 fighters.** From 30 fighters the live front rows drop to 24
   bodies and reactions go band-level (§3.7), so the crowd costs the same
   few quads at 30v30 as at 2v1.

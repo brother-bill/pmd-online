@@ -365,15 +365,17 @@ export class ColosseumCrowd {
 
     /**
      * Copy every frame a body shows into one canvas texture (`CROWD_PACK`),
-     * a frame each (`atlas|frame`), at the frame's untrimmed size so a body
-     * stands exactly where its atlas frame would: a played loop's every
-     * frame, a held one's first. One plain image, a power of two tall and
-     * wide, as the layer wants.
+     * a frame each (`atlas|frame`): a played loop's every frame, a held
+     * one's first. Each is cut down to its opaque pixels (a PMD frame is
+     * mostly empty margin, and the layers draw every body every frame, so
+     * the margin was most of the crowd's fill), with a pivot that puts the
+     * body exactly where its untrimmed frame would. One plain image, a power
+     * of two tall and wide, as the layer wants.
      */
     private pack(loops: ReadonlyMap<string, Loop>): boolean {
         const textures = this.scene.textures;
         if (textures.exists(CROWD_PACK)) textures.remove(CROWD_PACK);
-        const cells: { key: string; frame: Phaser.Textures.Frame; w: number; h: number }[] = [];
+        const sources: { key: string; frame: Phaser.Textures.Frame; w: number; h: number }[] = [];
         const seen = new Set<string>();
         for (const loop of loops.values()) {
             for (const name of loop.played ? loop.frames : loop.frames.slice(0, 1)) {
@@ -381,25 +383,26 @@ export class ColosseumCrowd {
                 if (seen.has(key)) continue;
                 seen.add(key);
                 const frame = textures.getFrame(loop.atlas, name);
-                if (frame) cells.push({ key, frame, w: Math.ceil(frame.realWidth), h: Math.ceil(frame.realHeight) });
+                if (frame) sources.push({ key, frame, w: Math.ceil(frame.realWidth), h: Math.ceil(frame.realHeight) });
             }
         }
-        if (cells.length === 0) return false;
-        cells.sort((a, b) => b.h - a.h);
+        if (sources.length === 0) return false;
+        const cells = trimToOpaque(sources);
+        cells.sort((a, b) => b.box.h - a.box.h);
         const width = 1024;
         let x = 0;
         let y = 0;
         let shelf = 0;
         const placed: { cell: (typeof cells)[number]; x: number; y: number }[] = [];
         for (const cell of cells) {
-            if (x + cell.w > width) {
+            if (x + cell.box.w > width) {
                 x = 0;
                 y += shelf + 1;
                 shelf = 0;
             }
             placed.push({ cell, x, y });
-            x += cell.w + 1;
-            shelf = Math.max(shelf, cell.h);
+            x += cell.box.w + 1;
+            shelf = Math.max(shelf, cell.box.h);
         }
         const height = 2 ** Math.ceil(Math.log2(Math.max(2, y + shelf)));
         const canvas = textures.createCanvas(CROWD_PACK, width, height);
@@ -407,11 +410,19 @@ export class ColosseumCrowd {
         const ctx = canvas.getContext();
         ctx.imageSmoothingEnabled = false;
         for (const { cell, x: cx, y: cy } of placed) {
-            const f = cell.frame;
+            const { frame: f, box } = cell;
+            // The box is in the untrimmed frame's space; the atlas holds the
+            // frame's cut at (f.x, f.y) inside it.
             const image = f.source.image as CanvasImageSource;
-            ctx.drawImage(image, f.cutX, f.cutY, f.cutWidth, f.cutHeight, cx + f.x, cy + f.y, f.cutWidth, f.cutHeight);
+            ctx.drawImage(image, f.cutX + box.x - f.x, f.cutY + box.y - f.y, box.w, box.h, cx, cy, box.w, box.h);
         }
-        for (const { cell, x: cx, y: cy } of placed) canvas.add(cell.key, 0, cx, cy, cell.w, cell.h);
+        for (const { cell, x: cx, y: cy } of placed) {
+            const frame = canvas.add(cell.key, 0, cx, cy, cell.box.w, cell.box.h);
+            if (!frame) continue;
+            frame.customPivot = true;
+            frame.pivotX = (cell.w / 2 - cell.box.x) / cell.box.w;
+            frame.pivotY = (cell.h / 2 - cell.box.y) / cell.box.h;
+        }
         canvas.refresh();
         canvas.setFilter(Phaser.Textures.FilterMode.NEAREST);
         return true;
@@ -671,4 +682,41 @@ function restY(baseY: number, traits: CrowdTraits): CrowdMember['y'] {
         ease: traits.temper === 'hop' ? 'Quad.easeOut' : 'Sine.easeInOut',
         yoyo: true,
     };
+}
+
+/**
+ * Each frame's opaque box, in its untrimmed frame's space (x, y from the
+ * frame's top left): drawn once into a scratch canvas and read back. A frame
+ * with nothing opaque keeps a one-pixel box at its centre.
+ */
+function trimToOpaque<T extends { frame: Phaser.Textures.Frame; w: number; h: number }>(
+    sources: readonly T[],
+): (T & { box: { x: number; y: number; w: number; h: number } })[] {
+    const scratch = document.createElement('canvas');
+    scratch.width = Math.max(1, ...sources.map(s => s.w));
+    scratch.height = Math.max(1, ...sources.map(s => s.h));
+    const ctx = scratch.getContext('2d', { willReadFrequently: true });
+    return sources.map(source => {
+        const full = { x: 0, y: 0, w: source.w, h: source.h };
+        if (!ctx) return { ...source, box: full };
+        const f = source.frame;
+        ctx.clearRect(0, 0, source.w, source.h);
+        ctx.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, f.x, f.y, f.cutWidth, f.cutHeight);
+        const alpha = ctx.getImageData(0, 0, source.w, source.h).data;
+        let x0 = source.w;
+        let y0 = source.h;
+        let x1 = -1;
+        let y1 = -1;
+        for (let y = 0; y < source.h; y++) {
+            for (let x = 0; x < source.w; x++) {
+                if (alpha[(y * source.w + x) * 4 + 3] === 0) continue;
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+        }
+        const box = x1 < 0 ? { x: Math.floor(source.w / 2), y: Math.floor(source.h / 2), w: 1, h: 1 } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+        return { ...source, box };
+    });
 }
