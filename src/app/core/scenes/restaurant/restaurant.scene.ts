@@ -969,7 +969,7 @@ export class RestaurantScene extends DistrictScene {
                 paletteDungeon: this.palette.dungeonId,
                 pendingStart: setup,
             };
-            this.restartVisit(data);
+            this.scene.restart(data);
             return;
         }
         await this.startService(setup);
@@ -1048,7 +1048,7 @@ export class RestaurantScene extends DistrictScene {
                 paletteDungeon: start.palette,
                 pendingStart: setup,
             };
-            this.restartVisit(data);
+            this.scene.restart(data);
             return;
         }
         await this.startService(setup);
@@ -1186,7 +1186,7 @@ export class RestaurantScene extends DistrictScene {
         if (state.blueprintId !== this.blueprintId || paletteDungeon !== this.palette.dungeonId) {
             kitchen.stop();
             const data: RestaurantSceneData = { blueprintId: state.blueprintId, paletteDungeon, pendingWatch: runId };
-            this.restartVisit(data);
+            this.scene.restart(data);
             return;
         }
         // Nothing to restart or leave on: the run is somebody else's.

@@ -127,7 +127,7 @@ test.describe('doc 30 §1.7 presentation', () => {
         await holdFarsightSpecs(page);
         await enterDungeon(page);
 
-        const card = page.locator('app-scene-loading-curtain .curtain');
+        const card = page.locator('app-dungeon-floor-card .floor-card');
         // B1F's own card may still be on screen from the entry fade — wait
         // it out, so what the probe below records is the floor we ASK for.
         await expect(card).toBeHidden({ timeout: 30_000 });
@@ -140,7 +140,7 @@ test.describe('doc 30 §1.7 presentation', () => {
             const probe = { text: null as string | null, gone: false };
             (window as any).__cardProbe = probe;
             const tick = () => {
-                const el = document.querySelector('app-scene-loading-curtain .curtain');
+                const el = document.querySelector('app-dungeon-floor-card .floor-card');
                 if (el) probe.text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
                 else if (probe.text !== null) probe.gone = true;
                 requestAnimationFrame(tick);

@@ -1,15 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
 import { DungeonFloorEntryService } from './dungeon-floor-entry.service';
-import { CONNECTION_HEALTH } from './connection-health';
 import { BALANCE } from '../../../shared/config/balance.config';
-
-/** The card's floor, off the curtain's title. */
-const floorOf = (entry: DungeonFloorEntryService) => {
-    const detail = entry.card()?.title?.detail;
-    return detail && 'key' in detail ? detail.params?.['floor'] : undefined;
-};
 
 describe('DungeonFloorEntryService', () => {
     let entry: DungeonFloorEntryService;
@@ -17,10 +8,7 @@ describe('DungeonFloorEntryService', () => {
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
         vi.stubGlobal('matchMedia', () => ({ matches: false }));
-        TestBed.configureTestingModule({
-            providers: [{ provide: CONNECTION_HEALTH, useValue: signal('good') }],
-        });
-        entry = TestBed.inject(DungeonFloorEntryService);
+        entry = new DungeonFloorEntryService();
     });
 
     afterEach(() => {
@@ -32,11 +20,7 @@ describe('DungeonFloorEntryService', () => {
     it('retains a black title through slow loading, then reveals without another hold', async () => {
         entry.begin('Beach Cave', 3);
         await vi.advanceTimersByTimeAsync(BALANCE.floorCardHoldMs * 3);
-        expect(entry.card()).toMatchObject({
-            title: { place: { text: 'Beach Cave' }, detail: { key: 'story.dungeon.floorCard.floor' } },
-            revealing: false,
-        });
-        expect(floorOf(entry)).toBe(3);
+        expect(entry.card()).toMatchObject({ dungeonName: 'Beach Cave', floor: 3, revealing: false });
 
         const showFloor = vi.fn();
         const revealed = entry.reveal(showFloor);
@@ -97,7 +81,6 @@ describe('DungeonFloorEntryService', () => {
         entry.begin('Beach Cave', 2);
         expect(await revealed).toBe(false);
         await vi.advanceTimersByTimeAsync(BALANCE.floorEntryFadeInMs);
-        expect(entry.card()).toMatchObject({ revealing: false });
-        expect(floorOf(entry)).toBe(2);
+        expect(entry.card()).toMatchObject({ floor: 2, revealing: false });
     });
 });

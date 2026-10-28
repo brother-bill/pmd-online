@@ -240,8 +240,8 @@ export class ZoneScene extends DistrictScene {
     /** Back to the plot's sign — constructing it first if this visit never came through it. */
     protected override departTo(exit: DistrictExit): Promise<void> | void {
         if (!this.camp) return super.departTo(exit);
-        return this.transitionToLazy(Scenes.Plot,
-            () => import('../plot/plot.scene').then(m => m.PlotScene), { from: 'camp' });
+        return import('../plot/plot.scene').then(({ PlotScene }) =>
+            this.transitionTo(Scenes.Plot, PlotScene, { from: 'camp' }));
     }
 
     /** Native sheet/page adapters expose their sprite to the lighting bridge. */
