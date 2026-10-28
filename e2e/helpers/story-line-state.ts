@@ -147,7 +147,7 @@ export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = 
  * object, which the poller keeps across frames: the first check only counts,
  * so the answer always comes from a real rendered frame after the call.
  *
- * Answers 'quiet', 'journal' (its Read Journal reply is showing), or, with
+ * Answers 'quiet', 'journal' (its Read the Wiki reply is showing), or, with
  * the line captured as `awaitStoryLine` captures it, 'typing' / 'ready'.
  * Visibility is Playwright's own test (`isVisible`): visible by style and a
  * non-empty box. A box on the coach's Journal tip waits for its replies.
