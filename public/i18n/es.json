@@ -6708,6 +6708,7 @@
                 "colosseumKit": "Coliseo: panel del equipo",
                 "colosseumLog": "Coliseo: registro de combate",
                 "colosseumControl": "Coliseo: tomar o devolver el control",
+                "colosseumPause": "Coliseo: pausar o reanudar el combate",
                 "colosseumView3d": "Coliseo: vista 2D o 3D"
             },
             "key": {
@@ -7467,6 +7468,13 @@
                 "label": "Velocidad",
                 "x": "{{n}}×"
             },
+            "pause": {
+                "pause": "Pausa ({{key}})",
+                "resume": "Reanudar ({{key}})",
+                "title": "EN PAUSA",
+                "hint": "El combate te espera. El registro, el kit y el control siguen disponibles. Pulsa {{key}} para seguir.",
+                "resumeButton": "Reanudar"
+            },
             "standing": "{{n}}/{{total}} en pie",
             "hp": "Bando {{side}} al {{pct}} % de PS",
             "turn": "Turno {{n}}/{{limit}}",
@@ -7529,7 +7537,9 @@
                     "crit": "¡Crítico!",
                     "super": "Muy eficaz",
                     "weak": "Poco eficaz"
-                }
+                },
+                "newLines": "{{n}} nuevas abajo: ir a lo último",
+                "more": "Y {{n}} más en el registro."
             },
             "strength": {
                 "standing": "{{n}} de {{total}} en pie",

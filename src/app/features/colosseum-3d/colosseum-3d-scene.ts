@@ -238,7 +238,7 @@ export class Colosseum3dScene {
         const started = performance.now();
         const dt = Math.min(0.1, Math.max(0, (time - this.lastTime) / 1000));
         this.lastTime = time;
-        this.clock += dt;
+        if (!this.deps.source.paused?.()) this.clock += dt;
         this.frameNo++;
         const layout = this.deps.source.layout();
         if (!layout) return;

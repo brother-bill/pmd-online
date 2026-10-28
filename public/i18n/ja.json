@@ -6708,6 +6708,7 @@
                 "colosseumKit": "コロシアム：キット",
                 "colosseumLog": "コロシアム：バトルログ",
                 "colosseumControl": "コロシアム：操作する／AIに　もどす",
+                "colosseumPause": "コロシアム：試合を　一時停止／再開",
                 "colosseumView3d": "コロシアム：2D/3Dビュー切り替え"
             },
             "key": {
@@ -7467,6 +7468,13 @@
                 "label": "再生速度",
                 "x": "{{n}}×"
             },
+            "pause": {
+                "pause": "一時停止（{{key}}）",
+                "resume": "再開（{{key}}）",
+                "title": "一時停止中",
+                "hint": "試合は　止まっている。ログ・キット・操作は　そのまま　使える。{{key}}で　再開。",
+                "resumeButton": "再開"
+            },
             "standing": "残り {{n}}/{{total}}",
             "hp": "{{side}}陣営　HP {{pct}}%",
             "turn": "ターン {{n}}/{{limit}}",
@@ -7529,7 +7537,9 @@
                     "crit": "急所！",
                     "super": "効果は　ばつぐん",
                     "weak": "効果は　いまひとつ"
-                }
+                },
+                "newLines": "新しい　ログ　{{n}}件：いちばん下へ",
+                "more": "ほかに　{{n}}件。"
             },
             "strength": {
                 "standing": "{{total}}体中　{{n}}体　健在",

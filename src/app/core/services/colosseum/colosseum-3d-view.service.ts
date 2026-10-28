@@ -30,6 +30,12 @@ export interface Colosseum3dSource {
     aim(): { x: number; y: number } | null;
     /** How high a stand's crowd is hopping now (world px; 0 at rest). */
     cheer(stand: Stand): number;
+    /**
+     * The bout is paused: the 2D scene's sprites stand on their frames (the
+     * mirror reads them as they are), and the view's own clock (the crowd's
+     * bob, the torches' flicker, the marks' pulse) stops with them.
+     */
+    paused?(): boolean;
 }
 
 /**

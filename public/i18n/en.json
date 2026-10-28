@@ -7593,6 +7593,7 @@
                 "colosseumKit": "Colosseum: kit panel",
                 "colosseumLog": "Colosseum: battle log",
                 "colosseumControl": "Colosseum: take or hand back control",
+                "colosseumPause": "Colosseum: pause or resume the bout",
                 "colosseumView3d": "Colosseum: 2D or 3D view"
             },
             "key": {
@@ -8352,6 +8353,13 @@
                 "label": "Playback speed",
                 "x": "{{n}}×"
             },
+            "pause": {
+                "pause": "Pause ({{key}})",
+                "resume": "Resume ({{key}})",
+                "title": "PAUSED",
+                "hint": "The bout waits for you. The log, the kit and control still work. Press {{key}} to carry on.",
+                "resumeButton": "Resume"
+            },
             "standing": "{{n}}/{{total}} standing",
             "hp": "{{side}} side at {{pct}}% HP",
             "turn": "Turn {{n}}/{{limit}}",
@@ -8414,7 +8422,9 @@
                     "crit": "Critical!",
                     "super": "Super effective",
                     "weak": "Not very effective"
-                }
+                },
+                "newLines": "{{n}} new below: jump to the newest",
+                "more": "Also {{n}} more in the log."
             },
             "strength": {
                 "standing": "{{n}} of {{total}} standing",
