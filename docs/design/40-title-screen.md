@@ -98,6 +98,11 @@ Phaser had booted. Now:
   logo (`render.mjs v-town-final --logo town-final --dpr 4`). They are
   sampled LINEAR; the game's nearest-neighbour default would stair-step
   painted curves.
+  Every fallback above is silent to a player, so a missing CDN file is
+  caught by CI instead: `scripts/validate-boot-assets.ts` (in
+  `validate:content`) HEAD-checks both wordmarks, the frame and the rest of
+  the boot's files (2026-10-28: the wordmarks had 404'd on every load since
+  this section shipped).
 - **The bar** is a menu panel: the `#242424` fill at 0.9, the green
   `MenuBorder-0` ring nine-sliced over it at a whole 2x (16px corners), and
   a `--pmd-gold` fill (`PMD_GOLD`) with a cream top light. Without the

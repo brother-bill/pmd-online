@@ -139,9 +139,12 @@ with these.
 ## The boot wordmark
 
 The loading screen draws the film's wordmark on its own (doc 40 §1.1). It
-is cut from a 4x render of the same logo, so the 2x file is a downscale:
+is cut from a 4x render of the same logo, so the 2x file is a downscale.
+The mark is type alone, so it needs the fonts and none of the gameplay
+capture (a minute, not half an hour):
 
 ```bash
+node scripts/title-film/assets.mjs --fonts                                 # film-cache/fonts only
 node scripts/title-film/render.mjs v-town-final --logo town-final --dpr 4   # logo-town-final@4x.png
 bash scripts/export-boot-wordmark.sh   # local-assets/ui/wordmark{,@2x}.png + index.html's inline copy
 ```
@@ -154,9 +157,13 @@ aws s3 cp wordmark.png    s3://pmd-online-images/feature/ui/wordmark.png    --pr
 aws s3 cp wordmark@2x.png s3://pmd-online-images/feature/ui/wordmark@2x.png --profile r2-prod --content-type image/png --cache-control "$CC"
 ```
 
-Until they land, each 404s once per load and the splash's inline copy
-stands in. A re-cut bumps `BOOT_WORDMARK_VERSION` (`title-registry.ts`)
-and re-runs the export, which rewrites the inline copy too.
+The render is deterministic: the export leaves `index.html`'s inline copy
+byte-identical when the mark has not changed. A missing file is not
+quiet: the app falls back to that inline copy, but `pnpm run
+validate:boot-assets` (in `validate:content`, so every PR and deploy)
+fails until both are on the CDN at the current version. A re-cut bumps
+`BOOT_WORDMARK_VERSION` (`title-registry.ts`), re-runs the export (which
+rewrites the inline copy too), and uploads before the PR can go green.
 
 ## Round 3 (2026-10-02): `v-town-r3*`
 

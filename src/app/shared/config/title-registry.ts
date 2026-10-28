@@ -136,10 +136,11 @@ export function titleScreenPosterPath(): string {
  * The boot wordmark (doc 40 §1.1, 2026-10-13): the film's PMD Online mark on
  * its own, transparent, for the loading screen. Cut from the film's logo
  * render by `scripts/export-boot-wordmark.sh`, at 1x and 2x of its drawn
- * width; `feature/` is the hand-managed CDN prefix, so these 404 until the
- * owner uploads them, and that is an ordinary outcome: the splash's inline
- * copy (`index.html`, the 1x size as WebP) stands in, and with neither the
- * loading screen prints `title.game`.
+ * width; `feature/` is the hand-managed CDN prefix, uploaded by the owner.
+ * The loading screen survives a miss (the splash's inline copy, `index.html`,
+ * the 1x size as WebP, stands in, and with neither it prints `title.game`),
+ * but `scripts/validate-boot-assets.ts` fails CI on one: both 404'd on
+ * every load from 2026-10-13, and only the console said so until 2026-10-28.
  *
  * Same cache-busting rule as the films: bump the version with every upload.
  */
