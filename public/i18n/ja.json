@@ -5583,6 +5583,53 @@
                 }
             }
         },
+        "moveDetails": {
+            "label": {
+                "type": "タイプ",
+                "category": "分類",
+                "power": "威力",
+                "accuracy": "命中",
+                "pp": "PP",
+                "range": "範囲",
+                "target": "対象",
+                "effect": "効果"
+            },
+            "category": {
+                "Physical": "物理",
+                "Special": "特殊",
+                "Status": "変化"
+            },
+            "power": {
+                "none": "—"
+            },
+            "accuracy": {
+                "value": "{{value}}%",
+                "sure": "必ず命中"
+            },
+            "range": {
+                "front-1": "正面の1マス",
+                "front-1-wide": "正面と前方の斜め2マス",
+                "front-2": "前方2マスまで",
+                "front-area": "前方2列に扇状",
+                "front-10": "前方一直線に10マスまで（最初のポケモンで止まる）",
+                "front-10-piercing": "前方一直線に10マスまで（ポケモンを貫通）",
+                "front-endlessly": "壁に当たるまで前方一直線",
+                "around-1": "まわりの8マス",
+                "around-2": "2マス以内のすべて",
+                "room": "部屋全体",
+                "floor": "フロア全体",
+                "self": "自分"
+            },
+            "target": {
+                "enemy": "敵",
+                "ally": "味方1匹",
+                "party": "自分を含むチーム全員",
+                "allies-only": "自分以外の味方",
+                "all": "範囲内の自分以外の全員",
+                "self": "自分"
+            },
+            "empty": "わざを選ぶと効果が表示されます。"
+        },
         "status": {
             "title": "ステータス",
             "open": "ステータス",

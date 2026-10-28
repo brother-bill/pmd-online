@@ -47,6 +47,7 @@ import {
     QUEST_POOL,
 } from './shared/config/restaurant-quests.config';
 import { RHYTHM_LANES, type RhythmGrade } from './shared/config/rhythm.config';
+import type { MoveDetails, PMDMoveRange, PMDMoveTarget } from './shared/lib/pokemon-data';
 import { RPS_LINE_SUFFIXES, RPS_OPPONENTS } from './shared/config/rps-opponents';
 import { STORY_QUESTS } from './shared/config/story-quests';
 import { STARTER_HOME_THEMES } from './shared/config/starter-home.config';
@@ -284,6 +285,20 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     ),
     'story.dungeon.lastLog.outcome.*': one(
         members<LastRunOutcome>()(['defeat', 'clear', 'escape', 'left']),
+    ),
+    // The move-details panel (move-details.component.ts): a move's range,
+    // who it hits and its category, each from its union.
+    'story.moveDetails.range.*': one(
+        members<PMDMoveRange>()([
+            'front-1', 'front-1-wide', 'front-2', 'front-area', 'front-10',
+            'front-10-piercing', 'front-endlessly', 'around-1', 'around-2', 'room', 'floor', 'self',
+        ]),
+    ),
+    'story.moveDetails.target.*': one(
+        members<PMDMoveTarget>()(['enemy', 'ally', 'party', 'allies-only', 'all', 'self']),
+    ),
+    'story.moveDetails.category.*': one(
+        members<MoveDetails['category']>()(['Physical', 'Special', 'Status']),
     ),
 
     // ── the front door ──
