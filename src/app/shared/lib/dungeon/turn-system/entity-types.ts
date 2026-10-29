@@ -187,6 +187,13 @@ export type EntityActionType =
     | 'useItem'
     | 'throwItem'
     | 'giveItem'
+    /**
+     * Take a party member's held item back into the bag (ticket #3111), the
+     * mirror of giveItem. `targetId` is the holder; the engine reads its live
+     * `heldItem`, so `itemKey` is never what gets taken (a menu may set it to
+     * name the queued action, nothing more).
+     */
+    | 'takeItem'
     /** Lay a bag item on a Kecleon shop's carpet and take his offer (doc 30 §1.3). */
     | 'sellItem'
     | 'wait'
@@ -204,7 +211,8 @@ export interface EntityAction {
     chargedRelease?: boolean;
     /**
      * The party member this action lands on ('player' or an ally id):
-     * giveItem's receiver, and useItem's EATER for the items that take a
+     * giveItem's receiver, takeItem's HOLDER (whose held item comes back to
+     * the bag), and useItem's EATER for the items that take a
      * per-Pokémon target (`itemNeedsPartyTarget`). Absent on useItem means
      * the user, which is every flow that predates the bag's target picker.
      */
