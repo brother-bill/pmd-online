@@ -16,7 +16,7 @@ import {
  *
  * The two screens the PR describes, as the canvas reports them:
  * - 1280×720 desktop window: game 1920 wide in a 1280 CSS px canvas, DPR 1.
- * - 390×844 portrait phone: game 2338 wide (`deviceGameWidth`) in a 390 CSS
+ * - 390×844 portrait phone: game 2338 wide (`gameWidthForViewport`) in a 390 CSS
  *   px canvas, DPR 3 — so 1170 device px across.
  */
 const DESKTOP = { cssPerGame: 1280 / 1920, devicePerGame: 1280 / 1920 };

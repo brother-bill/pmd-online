@@ -21,7 +21,7 @@
  *
  * At the authored sizes (any desktop) every rule is slack, and every line is
  * exactly where it was placed before the floor existed. Design space: the
- * game is 1080 tall on every screen (`deviceGameWidth` only widens it).
+ * game is 1080 tall on every screen (`gameWidthForViewport` only widens it).
  */
 
 /** The authored size of each line, world px at zoom 1 (the 16px raster grid's height). */

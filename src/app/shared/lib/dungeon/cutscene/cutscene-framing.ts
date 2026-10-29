@@ -6,7 +6,7 @@
  *
  * - WORLD px — the cast's sprite bounds, the camera's centre.
  * - VIEW px — the camera's own viewport, which in this game is the game
- *   size (1920x1080, or wider on a touch device: `deviceGameWidth`). The
+ *   size (1080 tall, 1920 wide or wider: `gameWidthForViewport`). The
  *   covers (the HUD's top bar, the story box and its floating face) are
  *   measured in CSS px and converted here with `cssToViewRect`.
  *

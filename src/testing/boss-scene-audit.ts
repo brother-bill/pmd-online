@@ -20,7 +20,7 @@
  *   (`arenaSlotsAround`, the formation `settleBossFormation` warps the hero
  *   onto), framed by `frameSettled` for the hero on EACH slot in turn;
  * - the canvas's box on each screen — the rules in phaser-game.component
- *   (`deviceGameWidth`, the touch portrait/landscape containers, FIT).
+ *   (`gameWidthForViewport`, the touch portrait/landscape containers, FIT).
  *
  * What is MODELLED, because measuring it needs a browser: the story box's
  * height (a two-line box — `BALANCE.bossSceneCamera.storyBoxDesignPx`, or a
@@ -31,6 +31,7 @@
  * roster's median Idle frame.
  */
 
+import { GAME_HEIGHT, gameWidthForViewport } from '../app/core/components/phaser-game/game-aspect';
 import { BALANCE } from '../app/shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../app/shared/config/dungeon-registry';
 import { DungeonConfig, tileToWorld } from '../app/shared/config/dungeon.config';
@@ -68,7 +69,7 @@ export interface AuditScreen {
     name: string;
     width: number;
     height: number;
-    /** A touch device: the game's aspect follows the screen (phaser-game.component). */
+    /** A touch device: the game's aspect is the screen's long side over its short (game-aspect.ts). */
     touch: boolean;
 }
 
@@ -96,22 +97,15 @@ export const AUDIT_PARTY_SIZES: readonly number[] = [1, 5, BALANCE.partyMaxPlaye
 const HUD_TOP_LEFT_DESIGN = { x: 16, y: 16, width: 560, height: 240 };
 const HUD_TOP_RIGHT_DESIGN = { right: 16, y: 16, width: 170, height: 240 };
 
-const GAME_HEIGHT = 1080;
-
 /** The game's size and the canvas's on-page box on `screen`. */
 export function stageScreen(screen: AuditScreen): { gameWidth: number; canvas: CanvasBox } {
     const { width: vw, height: vh } = screen;
-    if (screen.touch) {
-        // deviceGameWidth: the long/short aspect, clamped to 16:9..22:9.
-        const aspect = Math.min(Math.max(Math.max(vw, vh) / Math.min(vw, vh), 16 / 9), 22 / 9);
-        const gameWidth = Math.round((GAME_HEIGHT * aspect) / 2) * 2;
-        if (vh > vw) {
-            // Portrait: the canvas is pinned to the top at full width.
-            return { gameWidth, canvas: { left: 0, top: 0, width: vw, height: (vw * GAME_HEIGHT) / gameWidth } };
-        }
-        return { gameWidth, canvas: fit(vw, vh, gameWidth) };
+    const gameWidth = gameWidthForViewport(vw, vh, screen.touch);
+    if (screen.touch && vh > vw) {
+        // Portrait: the canvas is pinned to the top at full width.
+        return { gameWidth, canvas: { left: 0, top: 0, width: vw, height: (vw * GAME_HEIGHT) / gameWidth } };
     }
-    return { gameWidth: 1920, canvas: fit(vw, vh, 1920) };
+    return { gameWidth, canvas: fit(vw, vh, gameWidth) };
 }
 
 /** Phaser FIT, centred in a `vw` x `vh` box. */

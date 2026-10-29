@@ -31,6 +31,7 @@ import { AssetService } from '../../services/asset.service';
 import { AudioSettingsService } from '../../services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
+import { GAME_HEIGHT, gameWidthForViewport } from './game-aspect';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
@@ -149,7 +150,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // never add zoom to this config. set it on camera in runtime
         scale: {
             width: 1920,
-            height: 1080,
+            height: GAME_HEIGHT,
             mode: Phaser.Scale.FIT,
         },
         physics: {
@@ -193,17 +194,17 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
         inject(TradePromptService);
-        // Touch devices: match the game's internal aspect to the VIEWPORT so
-        // FIT fills the screen edge-to-edge in landscape (no letterbox bands
-        // — the camera just shows more world horizontally). The DOM HUD keeps
-        // its 1920x1080 design space as a centered safe zone (base-ui-overlay
-        // min-scales + centers, so nothing crops). Viewport, not screen —
-        // browser chrome changes the usable aspect, and rotation re-runs the
-        // math via the resize listener below (setGameSize mid-session).
-        if (this.touchDevice.isTouchDevice()) {
-            (this.config.scale as Phaser.Types.Core.ScaleConfig).width =
-                this.deviceGameWidth();
-        }
+        // Match the game's internal aspect to the VIEWPORT so FIT fills the
+        // window edge-to-edge instead of pillarboxing it (no grey side bars
+        // — the camera just shows more world horizontally). The DOM HUD
+        // sizes its design box from the container (base-ui-overlay), so
+        // nothing crops. Viewport, not screen — browser chrome changes the
+        // usable aspect, and rotation or a window resize re-runs the math
+        // via the resize listener below (setGameSize mid-session). What each
+        // device gets, and where the bars come back, is game-aspect.ts.
+        const width = gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+        (this.config.scale as Phaser.Types.Core.ScaleConfig).width = width;
+        setGameAspect(width);
 
         // Every in-game one-shot routes through Phaser's global sound
         // manager — the user's master × sfx gain scales them all here.
@@ -248,27 +249,20 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         );
     }
 
-    /** Game width for the current viewport aspect (touch devices), also
-     *  mirrored into --pmd-game-aspect for the container CSS. Clamped to
-     *  sane phone aspects; landscape-long either orientation. */
-    private deviceGameWidth(): number {
-        const long = Math.max(window.innerWidth, window.innerHeight);
-        const short = Math.min(window.innerWidth, window.innerHeight);
-        const aspect = Math.min(Math.max(long / short, 16 / 9), 22 / 9);
-        const width = Math.round((1080 * aspect) / 2) * 2;
-        document.documentElement.style.setProperty('--pmd-game-aspect', String(width / 1080));
-        return width;
-    }
-
-    /** Rotation / browser-chrome show-hide changes the usable aspect —
-     *  re-fit the game world so landscape stays band-free. */
+    /** Rotation, browser-chrome show-hide and a desktop window resize
+     *  change the usable aspect — re-fit the game world so the canvas keeps
+     *  filling it. */
     private readonly onViewportResize = () => {
         clearTimeout(this.resizeDebounce);
         this.resizeDebounce = window.setTimeout(() => {
             if (!this.game) return;
-            const width = this.deviceGameWidth();
-            if (Math.abs(this.game.scale.gameSize.width - width) < 8) return;
-            this.game.scale.setGameSize(width, 1080);
+            const width = gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+            if (Math.abs(this.game.scale.gameSize.width - width) >= 8) {
+                this.game.scale.setGameSize(width, GAME_HEIGHT);
+            }
+            // The container mirrors the game's ACTUAL width, so a change
+            // under the 8px threshold cannot leave FIT a sliver of band.
+            setGameAspect(this.game.scale.gameSize.width);
         }, 150);
     };
     private resizeDebounce = 0;
@@ -305,9 +299,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     ngOnInit() {
-        if (this.touchDevice.isTouchDevice()) {
-            window.addEventListener('resize', this.onViewportResize);
-        }
+        window.addEventListener('resize', this.onViewportResize);
         // The front door, in the order it happens (doc 40): Boot → Preloader
         // → Intro → Title → MainMenu. Every one of them is DI-constructed so
         // its `inject()` calls resolve; the preloader registers the three it
@@ -365,4 +357,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         //     this.game?.destroy(true);
         // }, 30000);
     }
+}
+
+/** The game's aspect, for the container CSS (and the touch chat dock). */
+function setGameAspect(gameWidth: number): void {
+    document.documentElement.style.setProperty('--pmd-game-aspect', String(gameWidth / GAME_HEIGHT));
 }
