@@ -1,12 +1,15 @@
 # Dungeon HUD, two layouts (#3114) — option captures
 
+**Owner's call (2026-10-29): (B), one strip.** #3150 builds it from
+`b.patch`. A's captures stay here as the record of the comparison; A's
+patch was dropped.
+
 Owner playtest 2026-10-27: the dungeon HUD "is very old and doesn't look
 professional… combine the status and the B1F / health/belly HUD or make them
 feel more like they belong". Two layouts, built on throwaway edits of
 `src/app/shared/components/overlays/dungeon-hud-overlay/` and rendered in
-game. Neither merges: `a.patch` and `b.patch` (`git diff` against main,
-both `git apply --check` clean on origin/main 929aa0dd) seed the build
-tickets.
+game. Neither merged. `b.patch` (`git diff` against main, `git apply
+--check` clean on origin/main 513ce099) seeds the build ticket.
 
 Captured 2026-10-29 from the `e2e` build (headless Chromium, DPR 1) with
 `scripts/capture-dungeon-hud.cjs`. Every shot is the whole page, so the chat
@@ -21,7 +24,7 @@ button (bottom-right, outside the HUD overlay) is in each one.
 | `b-1920-bright.png`, `b-1920-dark.png`, `b-2560-bright.png`, `b-2560-dark.png` | **(B) one strip**: same states as A |
 | `b-party.png` | (B) the party state |
 | `b-phone.png` | (B) portrait phone |
-| `a.patch`, `b.patch` | the mockup code |
+| `b.patch` | the mockup code for (B), the layout chosen |
 
 ## How the shots are staged
 
@@ -31,8 +34,9 @@ npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent --proxy 
 node scripts/capture-dungeon-hud.cjs http://localhost:4374 docs/review/3114-dungeon-hud current   # or a / b
 ```
 
-Build `libs/pmd-capture` once in a fresh checkout. For A or B, `git apply`
-the patch first and build.
+Build `libs/pmd-capture` once in a fresh checkout. For B, `git apply
+b.patch` first and build. A's patch is gone; its shots were taken the same
+way, from the same script.
 
 - **Bright floor**: `frosty-forest` (Frosty Forest, snow), seed **3114**. B1F
   rolls Hail and puts a Capsakid next to the leader, so the rail reads
@@ -52,7 +56,8 @@ the patch first and build.
 
 ## What both layouts share
 
-Both patches carry the same panel family and the same rail:
+Both mockups carried the same panel family and the same rail, and `b.patch`
+still does:
 
 - **One set of dungeon-HUD tokens** (`--dhud-*`), declared once on
   `app-dungeon-hud-overlay`'s host and read by every panel under it: the
@@ -136,7 +141,7 @@ under them:
   `.floor-label`, `.weather-label`, `.ally-block`, `.status-badge`) are
   gone. `dungeon-status-panel.component.spec.ts` and
   `party-sidebar.component.spec.ts` query some of them, so the build ticket
-  rewrites those specs. The patches do not touch specs;
+  rewrites those specs. `b.patch` does not touch specs;
 - **B only**: the minimap moves from beside the status panel to below it
   (still inside `.top-bar`). The status panel's box becomes the strip,
   which is wider and shorter, so `measureHudCovers`' left cover changes
@@ -181,7 +186,7 @@ looks assembled rather than designed):
      teammates and two jobs) would meet it. The dock ticket should give
      the log a top limit tied to the rail.
 
-## Recommendation: B
+## Recommendation: B (chosen by the owner, 2026-10-29)
 
 - **It does what the owner asked, literally.** "Combine the status and the
   B1F / health/belly HUD": B puts floor, leader, level, HP, belly, sky and
