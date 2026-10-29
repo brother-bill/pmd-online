@@ -80,7 +80,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             <!-- A menu pick waiting for the next prompt (co-op ticket
                  2026-10-06): solo buffers too, while a turn plays out -->
             <app-buffered-action />
-            <ng-container [ngTemplateOutlet]="statusEntry" />
+            @if (statusEntryShown()) {
+            <div class="rail-actions">
+                <ng-container [ngTemplateOutlet]="statusEntry" />
+            </div>
+            }
         </aside>
         } @else if (session.isActive() && session.peers().length > 0) {
         <aside
@@ -188,20 +192,22 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 <span aria-hidden="true">👑</span> {{ t('story.party.you-host') }}
             </div>
             }
-            <!-- Readouts first, then the rail's buttons -->
-            <ng-container [ngTemplateOutlet]="statusEntry" />
-            <!-- Everyone's HP, conditions and measured ping in one place.
-                 The ground menu has the same entry for keyboard and pad. -->
-            <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openPartyStatus()">
-                {{ t('story.party.status.open') }}
-            </button>
-            @if (canForfeit()) {
-            <!-- Bowing out is never blocked (doc 25 §6) and it is the one
-                 way to end a match nobody has to wait for -->
-            <button type="button" libGameBtn variant="secondary" class="forfeit" (click)="forfeit()">
-                {{ t('story.dojo.match.forfeit') }}
-            </button>
-            }
+            <!-- Readouts first, then the rail's buttons, on one panel -->
+            <div class="rail-actions">
+                <ng-container [ngTemplateOutlet]="statusEntry" />
+                <!-- Everyone's HP, conditions and measured ping in one place.
+                     The ground menu has the same entry for keyboard and pad. -->
+                <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openPartyStatus()">
+                    {{ t('story.party.status.open') }}
+                </button>
+                @if (canForfeit()) {
+                <!-- Bowing out is never blocked (doc 25 §6) and it is the one
+                     way to end a match nobody has to wait for -->
+                <button type="button" libGameBtn variant="secondary" class="forfeit" (click)="forfeit()">
+                    {{ t('story.dojo.match.forfeit') }}
+                </button>
+                }
+            </div>
             @for (peer of session.peers(); track peer.peerId) {
             <div class="peer" [class.opponent]="isOpponent(peer.peerId)">
                 <!-- One line, always: the name gives way (ellipsis) to the
@@ -314,9 +320,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             two rails can never grow different entry points. Gated on a live
             dungeon because the party rail also shows in town, where the hub
             Tab menu is the way in.
+
+            Wherever it renders it sits in the rail's .rail-actions panel,
+            beside the banner rather than in it.
         -->
         <ng-template #statusEntry>
-            @if (store.dungeonActive() && store.playerEntity()) {
+            @if (statusEntryShown()) {
             <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openStatus()">
                 {{ t('story.status.open') }}
             </button>
@@ -639,6 +648,23 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
+            /* The rail's buttons, on one dark panel (owner playtest
+               2026-10-27: "the Status text is white and is hard to see on
+               some dungeon floors"). The secondary button is a translucent
+               white wash with white text, contrast-checked only over dark
+               backdrops, so loose over a bright tileset it read white on
+               near-white. Here every button's backdrop is the HUD panel.
+               The panel takes no clicks; the buttons re-enable their own. */
+            .rail-actions {
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
+                padding: 4px;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
             /* Same escape from the rail's pointer-events: none as .forfeit —
                the two controls on this rail both have to be clickable, and
                nothing else on it may eat a click meant for the world. */
@@ -798,6 +824,15 @@ export class PartySidebarComponent implements OnDestroy {
      * dungeon Tab menu uses, fed with the same leader and the same floor
      * weather, so the two entry points cannot show two different panels.
      */
+    /**
+     * Is there a leader to open the Status panel for? The solo rail renders
+     * its actions panel only then, so a floor still loading its leader never
+     * shows an empty panel.
+     */
+    protected statusEntryShown(): boolean {
+        return this.store.dungeonActive() && !!this.store.playerEntity();
+    }
+
     protected openStatus(): void {
         const leader = this.store.playerEntity();
         if (!leader) return;

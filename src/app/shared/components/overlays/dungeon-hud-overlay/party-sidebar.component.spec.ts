@@ -102,7 +102,10 @@ class FakeFloorSync {
     seats = () => [];
 }
 
-function render(session = new FakeSession()) {
+/** Just enough of a leader for the rail: the solo banner reads its tile. */
+const LEADER = { isPlayer: true, position: { x: 4, y: 4 }, stats: { hp: 30 } };
+
+function render(session = new FakeSession(), leader: object | null = null) {
     const floorSync = new FakeFloorSync();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -120,7 +123,7 @@ function render(session = new FakeSession()) {
                 provide: DungeonTurnStore,
                 useValue: {
                     dungeonActive: signal(true),
-                    playerEntity: signal(null),
+                    playerEntity: signal(leader),
                     entities: signal([]),
                 },
             },
@@ -320,6 +323,54 @@ describe('party sidebar sync chip (doc 39 §2.12)', () => {
     });
 });
 
+describe('party sidebar actions panel (owner playtest 2026-10-27)', () => {
+    /*
+     * The secondary button is white text on a translucent white wash, legible
+     * only over a dark backdrop. Loose in the rail it sat straight on the map,
+     * white on near-white over a bright floor; every rail button now sits on
+     * the .rail-actions panel, which is the HUD panel.
+     */
+    const button = (root: HTMLElement, label: string) =>
+        [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+            b => b.textContent!.trim() === label,
+        );
+    const STATUS = enText('story.status.open');
+    const COOP = enText('story.party.status.open');
+
+    it('solo: the Status button is on the panel, beside the live banner, never in it', () => {
+        const alone = new FakeSession();
+        alone.isActive.set(false);
+        const { root } = render(alone, LEADER);
+        const status = button(root, STATUS)!;
+        expect(status).toBeDefined();
+        expect(status.hasAttribute('libgamebtn')).toBe(true);
+        expect(status.getAttribute('variant')).toBe('secondary');
+        expect(status.closest('.rail-actions')).not.toBeNull();
+        expect(status.closest('[role="status"]')).toBeNull();
+    });
+
+    it('solo with no leader yet: no Status button and no empty panel', () => {
+        const alone = new FakeSession();
+        alone.isActive.set(false);
+        const { root } = render(alone, null);
+        expect(button(root, STATUS)).toBeUndefined();
+        expect(root.querySelector('.rail-actions')).toBeNull();
+    });
+
+    it('party: Status and Co-op Status share the one panel, outside the banner', () => {
+        const { root } = render(new FakeSession(), LEADER);
+        const panels = root.querySelectorAll('.rail-actions');
+        expect(panels).toHaveLength(1);
+        for (const label of [STATUS, COOP]) {
+            const el = button(root, label)!;
+            expect(el, label).toBeDefined();
+            expect(el.closest('.rail-actions')).toBe(panels[0]);
+            expect(el.closest('[role="status"]')).toBeNull();
+        }
+        expect(panels[0].querySelectorAll('button')).toHaveLength(2);
+    });
+});
+
 describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
     const SOURCE = readFileSync(
         join(
@@ -359,5 +410,15 @@ describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
         expect(chip).toMatch(/font-size: calc\(\d+px \* var\(--ui-font-scale, 1\)\)/);
         expect(chip).not.toMatch(/--ui-scale\b|\dv[hw]\b/);
         expect(chip).not.toContain('pointer-events: auto');
+    });
+
+    it('the actions panel is the HUD panel and takes no clicks; its buttons do', () => {
+        const panel = rule('.rail-actions');
+        expect(panel).toContain('background: var(--hud-panel-bg);');
+        expect(panel).toContain('border: var(--hud-panel-border);');
+        expect(panel).toContain('border-radius: 4px;');
+        expect(panel).not.toContain('pointer-events');
+        expect(rule('.status-btn')).toContain('pointer-events: auto');
+        expect(rule('.forfeit')).toContain('pointer-events: auto');
     });
 });
