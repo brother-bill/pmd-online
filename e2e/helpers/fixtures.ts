@@ -11,6 +11,7 @@ import {
     waitForHub,
 } from './boot';
 import { startTestClock, stopTestClock } from './test-clock';
+import { mirrorAssets, processAssetMirror } from './asset-mirror';
 
 /**
  * ONE boot per worker, reused by every test that worker runs.
@@ -58,10 +59,20 @@ import { startTestClock, stopTestClock } from './test-clock';
  * The quiz, the beach cold open and the first tutorial are what Play does on
  * a save that has never finished them, and the shared page is one that
  * always has. `game.freshSave(body)` is that save without a new context: it
- * wipes, reloads (the HTTP cache survives, which is most of a cold boot's
- * cost), runs `body` from the main menu, and reloads again at the end,
- * because `resetGame` can walk home from a run or a district but not from
- * the quiz or the beach.
+ * wipes, reloads (the CDN's files are replayed from the asset mirror, which
+ * is most of a cold boot's cost), runs `body` from the main menu, and reloads
+ * again at the end, because `resetGame` can walk home from a run or a
+ * district but not from the quiz or the beach.
+ *
+ * ── The asset CDN ───────────────────────────────────────────────────────
+ *
+ * Every context here, the shared one and Playwright's own `{ page }`, routes
+ * `assets.tahatime.com` through the runner's disk copy (`asset-mirror-core.ts`):
+ * the first request for a file in a worker goes to the CDN, every later one
+ * is replayed from disk, and a CDN that fails gets the disk copy instead of
+ * failing the boot. `test.use({ assetSource: 'live' })` gives a test the real
+ * CDN with nothing in between; `dungeon-run`'s @smoke test is the one that
+ * does, so the deploy tier still catches a CDN that is down or missing a file.
  */
 
 /** `devices['Desktop Chrome']`'s own viewport — the project default. */
@@ -168,7 +179,15 @@ export interface WorkerGame extends GameFixture {
     startBoot?: { reason: string; ms: number };
     /** When the served test's warm reset began: its clock was running from here. */
     warmStartedAt?: number;
+    /** Where the shared context's CDN requests go while the served test runs. */
+    assetSource: AssetSource;
 }
+
+/**
+ * `mirror`: the runner's disk copy of the CDN (`asset-mirror-core.ts`).
+ * `live`: the CDN itself, every request, as a player's browser fetches it.
+ */
+export type AssetSource = 'mirror' | 'live';
 
 /**
  * Put the world back where a fresh boot would leave it.
@@ -298,7 +317,7 @@ async function onFreshSave(page: Page, body: (page: Page) => Promise<void>): Pro
  * or fails short of cancellation, it leaves the boot to `game`.
  */
 export const test = base.extend<
-    { game: GameFixture; warmGame: WorkerGame; resetOptions: ResetOptions | undefined },
+    { game: GameFixture; warmGame: WorkerGame; resetOptions: ResetOptions | undefined; assetSource: AssetSource },
     { workerGame: WorkerGame }
 >({
     /**
@@ -309,6 +328,23 @@ export const test = base.extend<
      * the default and its own, ~8s each on a CI runner (2026-10-18).
      */
     resetOptions: [undefined, { option: true }],
+
+    /**
+     * Where this test's CDN requests go: the disk mirror, or with
+     * `test.use({ assetSource: 'live' })` the real CDN. A test option, not a
+     * worker one, so a live test shares its worker's boot rather than buying
+     * a worker of its own; the shared context asks before every request.
+     */
+    assetSource: ['mirror', { option: true }],
+
+    /**
+     * Playwright's own per-test context, for the COLD BOOT specs that take
+     * `{ page }` or `{ context }`: the same mirror as the shared page.
+     */
+    context: async ({ context, assetSource }, use) => {
+        if (assetSource === 'mirror') await mirrorAssets(context);
+        await use(context);
+    },
 
     workerGame: [
         async ({ browser }, use) => {
@@ -328,8 +364,14 @@ export const test = base.extend<
                 resetDiagnostics.get(page)?.clear();
                 return resetTo(page, opts, phase => fixtureProgress.set(page, phase));
             };
+            // The served test's `assetSource`, read by the route per request.
+            let assetSource: AssetSource = 'mirror';
             const lifecycle = new FixtureLifecycle({
-                createContext: () => browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } }),
+                createContext: async () => {
+                    const context = await browser.newContext({ viewport: { ...DEFAULT_VIEWPORT } });
+                    await mirrorAssets(context, () => assetSource === 'live');
+                    return context;
+                },
                 newPage: async context => {
                     const page = await context.newPage();
                     const diagnostics = new ResetDiagnostics();
@@ -375,6 +417,8 @@ export const test = base.extend<
                 game = {
                     lifecycle,
                     startBoot,
+                    get assetSource() { return assetSource; },
+                    set assetSource(source: AssetSource) { assetSource = source; },
                     get page() { return lifecycle.current.page; },
                     assetsOk,
                     async skipWithoutAssets(paths?: readonly string[]) {
@@ -397,13 +441,18 @@ export const test = base.extend<
                 };
                 await use(game);
             });
+            const mirror = processAssetMirror();
+            if (mirror) console.log(mirror.summary());
         },
         { scope: 'worker', timeout: BOOT_TIMEOUT_MS },
     ],
 
-    warmGame: async ({ workerGame, resetOptions }, use, testInfo) => {
+    warmGame: async ({ workerGame, resetOptions, assetSource }, use, testInfo) => {
         workerGame.testInfo = testInfo;
         workerGame.warmStartedAt = Date.now();
+        // Before the reset, so a recycle or recovery boot for this test is
+        // already on the source it asked for.
+        workerGame.assetSource = assetSource;
         try {
             // The viewport is per-test state like any other: a spec that measured
             // something at 1920×1080 must not hand the next one a page that is
@@ -416,6 +465,7 @@ export const test = base.extend<
             await use(workerGame);
         } finally {
             workerGame.testInfo = undefined;
+            workerGame.assetSource = 'mirror';
         }
     },
 

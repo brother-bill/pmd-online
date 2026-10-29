@@ -254,6 +254,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is missing a row fails with the reason and never skips. The
     nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
     keeps the loopback relay.
+  - **The suite reads the asset CDN through a disk mirror** (2026-10-29,
+    after a Cloudflare wobble failed 47 and 65 specs at boot in build-sites
+    runs 40656350368 and 40667441749). `e2e/helpers/asset-mirror-core.ts`:
+    the first request for a file in a worker goes to `assets.tahatime.com`
+    and is written to `~/.cache/pmd-online-e2e-assets`
+    (`PMD_E2E_ASSET_CACHE`). Every later request in that worker is replayed
+    from disk. A timeout, network error or 5xx gets the disk copy, and a 4xx
+    passes through as itself. Both fixture contexts (`{ game }` and
+    `{ page }`) carry it. A spec that calls `browser.newContext` adds
+    `await mirrorAssets(context)` itself (`dojo-seal`, `zosma-party`).
+    `dungeon-run`'s @smoke test is the one that reads the live CDN
+    (`test.use({ assetSource: 'live' })`), and `PMD_E2E_ASSETS=live` turns
+    the mirror off for a whole run. Unit spec:
+    `src/testing/asset-mirror.spec.ts`.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change

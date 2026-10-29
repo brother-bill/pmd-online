@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { expect } from '../helpers/fixtures';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
+import { mirrorAssets } from '../helpers/asset-mirror';
 import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import { registrySigner, type LeaderRow, type RegistrySigner } from '../helpers/registry-signer';
 import {
@@ -130,6 +131,7 @@ async function bootPlayer(
     relay: TurnRelay,
 ): Promise<Player | null> {
     const context = await browser.newContext({ viewport: { ...VIEWPORT } });
+    await mirrorAssets(context);
     // Every connection that sets a local description, for `selectedPairs`.
     await context.addInitScript(recordPeerConnections);
     await signalling.route(context);
