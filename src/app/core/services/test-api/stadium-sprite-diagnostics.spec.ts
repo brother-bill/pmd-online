@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { StadiumSpriteDiagnostics, stadiumSpriteProblem, evictStadiumTestSprites, type StadiumSpriteSnapshot } from './stadium-sprite-diagnostics';
+import { StadiumSpriteDiagnostics, stadiumSpriteProblem, evictStadiumTestSprites, stadiumSpeciesLoads, type StadiumSpriteSnapshot } from './stadium-sprite-diagnostics';
 
 const actor = (overrides: Partial<StadiumSpriteSnapshot> = {}): StadiumSpriteSnapshot => ({
     id: 1, visit: 1, name: 'club-peer', visible: true, rendered: true,
@@ -121,5 +121,51 @@ describe('Stadium rendered sprite diagnostics', () => {
         const unload = vi.fn();
         expect(() => evictStadiumTestSprites(h.game, unload)).toThrow('still has a display object');
         expect(unload).not.toHaveBeenCalled();
+    });
+
+    describe('one species\' loads, apart from the rest of the cast', () => {
+        const file = (type: string, key: string) => ({ type, key }) as Phaser.Loader.File;
+        const club = (files: { list?: Phaser.Loader.File[]; inflight?: Phaser.Loader.File[]; queue?: Phaser.Loader.File[] } = {}) => ({
+            debugLifecycleVisit: 3,
+            load: { list: new Set(files.list), inflight: new Set(files.inflight), queue: new Set(files.queue) },
+        });
+        const snapshot = (cacheKey: string, state: string, visit = 3) => ({ cacheKey, state, visit, phase: state === 'error' ? 'error' : 'variant wait' });
+
+        it('lists only this species\' files, wherever the loader holds them', () => {
+            const room = club({
+                list: [file('json', 'pokemon_0311_manifest'), file('image', 'Idle_Anim_0312_0000')],
+                inflight: [file('image', 'Dance_Anim_0311_0000'), file('json', 'Dance_Anim_0311_0000'), file('xml', 'animData_0025_0000')],
+                queue: [file('json', 'Idle_Offsets_0311_0000'), file('xml', 'animData_0311_0000'), file('image', 'Idle_Anim_3110_0000')],
+            });
+            expect(stadiumSpeciesLoads(room, [], '311').files).toEqual([
+                'json:pokemon_0311_manifest',
+                'image:Dance_Anim_0311_0000', 'json:Dance_Anim_0311_0000',
+                'json:Idle_Offsets_0311_0000', 'xml:animData_0311_0000',
+            ]);
+        });
+
+        it('reports a species settled while the cast queued behind it is still loading', () => {
+            // The flake: Plusle failed, Minun..Delcatty still loading.
+            const room = club({ inflight: [file('image', 'Idle_Anim_0312_0000')], list: [file('json', 'pokemon_0025_manifest')] });
+            const report = stadiumSpeciesLoads(room, [
+                snapshot('0311:anims:Dance,Idle,Rotate,Twirl', 'error'),
+                snapshot('0311:anims:Attack,Charge,Idle,Shoot,Walk', 'error'),
+                snapshot('0312:anims:Dance,Idle,Rotate,Twirl', 'loading'),
+            ], '0311');
+            expect(report.files).toEqual([]);
+            expect(report.loads.map(load => [load.cacheKey, load.state])).toEqual([
+                ['0311:anims:Dance,Idle,Rotate,Twirl', 'error'],
+                ['0311:anims:Attack,Charge,Idle,Shoot,Walk', 'error'],
+            ]);
+        });
+
+        it('shows a re-request as loading again, and ignores an earlier visit\'s settled entry', () => {
+            const report = stadiumSpeciesLoads(club({ list: [file('json', 'pokemon_0311_manifest')] }), [
+                snapshot('0311:shiny:anims:Idle', 'error', 2),
+                snapshot('0311:anims:Attack,Charge,Idle,Shoot,Walk', 'loading'),
+            ], '0311');
+            expect(report.loads).toEqual([{ cacheKey: '0311:anims:Attack,Charge,Idle,Shoot,Walk', state: 'loading', phase: 'variant wait' }]);
+            expect(report.files).toEqual(['json:pokemon_0311_manifest']);
+        });
     });
 });
