@@ -76,7 +76,6 @@ import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { HudDockItemDirective } from '../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -174,7 +173,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * Every camera gesture has a named button.
  */
 @Component({
-    imports: [LibGameButtonDirective, HudDockItemDirective],
+    imports: [LibGameButtonDirective],
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -206,13 +205,6 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
             <!-- The framed area: the stage less the docked palette's inset,
                  which the overlay publishes. Measured, never seen. -->
             <div #frameArea class="frame-area" aria-hidden="true"></div>
-            @if (walk()) {
-                <!-- In the HUD dock (#3112), beside the chat's corner item,
-                     instead of in the stage's own bottom-right corner. -->
-                <ng-template appHudDockItem [dockOrder]="10">
-                    <span class="walk-dock"><button type="button" libGameBtn variant="secondary" class="walk-toggle" (click)="close()">{{ t('story.home.view3d.to-2d') }}</button></span>
-                </ng-template>
-            }
             @if (walk() && promptChip(); as prompt) {
                 <!-- The 2D Phaser text has no live region. The canvas names
                      the prompt; this visual twin must not announce it again. -->
@@ -282,14 +274,6 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 4px 8px; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 6px; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
         .chat-chip .ink-shift { position: relative; }
-        /* In the HUD dock (hud-dock.component.ts): screen space off the
-           dock's one magnified font size, so em for the box and real px only
-           for the 2.5.8 floor. */
-        .walk-toggle { min-width: 44px; min-height: 44px; padding: 0.3em 0.7em; border-radius: 0.25em; line-height: 1.35; }
-        /* The stage-tools fill, at the same specificity so the hover wash
-           cannot replace it: the default translucent wash sits over the room
-           itself, which may be papered light. */
-        .walk-dock .walk-toggle { background: #101722; }
         .interrupted { position: absolute; inset: 0; z-index: 4; display: grid; place-content: center; gap: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); text-align: center; background: #17130f; }
         .interrupted p { margin: 0; line-height: 1.35; }
         .interrupted .lib-game-btn { min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
