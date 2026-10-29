@@ -1,0 +1,203 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { HudDockComponent, hudDockReach } from './hud-dock.component';
+import { HudDockItemDirective } from './hud-dock-item.directive';
+import { HUD_DOCK_BLOCK_SIZE_VAR, HudDockService } from './hud-dock.service';
+
+/**
+ * #3112: three things lived in the bottom-right corner, each placed on its
+ * own (the chat pill against the viewport, the house's Decorate/Residents in
+ * design space, the 3D walk view's "2D view" in its stage), and they
+ * overlapped. These pin the one dock they all render into now.
+ */
+
+// Specs are bundled for the browser but execute in Node (vitest/jsdom), so
+// reach `process` via globalThis (the note ui-scale.config.spec.ts carries).
+const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+const read = (relative: string) => readFileSync(join(appRoot, relative), 'utf8');
+
+/** Two components, each declaring a dock item where its logic lives. */
+@Component({
+    standalone: true,
+    imports: [HudDockComponent, HudDockItemDirective],
+    template: `
+        <app-hud-dock />
+        @if (house()) {
+        <ng-template appHudDockItem [dockOrder]="20"><span class="item house">house</span></ng-template>
+        }
+        @if (chat()) {
+        <ng-template appHudDockItem [dockOrder]="0"><span class="item chat">{{ chatText() }}</span></ng-template>
+        }
+        @if (walk()) {
+        <ng-template appHudDockItem [dockOrder]="order()"><span class="item walk">walk</span></ng-template>
+        }
+    `,
+})
+class DockHost {
+    readonly house = signal(true);
+    readonly chat = signal(true);
+    readonly walk = signal(true);
+    readonly chatText = signal('chat');
+    readonly order = signal(10);
+}
+
+function setup() {
+    TestBed.configureTestingModule({
+        imports: [DockHost],
+        providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+    });
+    const fixture = TestBed.createComponent(DockHost);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const dock = root.querySelector<HTMLElement>('app-hud-dock')!;
+    return {
+        fixture,
+        host: fixture.componentInstance,
+        dock,
+        service: TestBed.inject(HudDockService),
+        order: () => Array.from(dock.querySelectorAll('.item')).map(el => el.classList[1]),
+        detect: () => fixture.detectChanges(),
+    };
+}
+
+afterEach(() => TestBed.resetTestingModule());
+
+describe('HudDockComponent — one dock, every corner item in it', () => {
+    it('renders the corner item first and the rest in dockOrder', () => {
+        const ui = setup();
+        // Flex row-reverse puts the FIRST child in the corner.
+        expect(ui.order()).toEqual(['chat', 'walk', 'house']);
+        ui.host.order.set(30);
+        ui.detect();
+        expect(ui.order()).toEqual(['chat', 'house', 'walk']);
+    });
+
+    it('comes and goes with the item template’s own @if', () => {
+        const ui = setup();
+        ui.host.house.set(false);
+        ui.detect();
+        expect(ui.order()).toEqual(['chat', 'walk']);
+        ui.host.house.set(true);
+        ui.host.chat.set(false);
+        ui.detect();
+        expect(ui.order()).toEqual(['walk', 'house']);
+        expect(ui.service.items()).toHaveLength(2);
+    });
+
+    it('keeps an item bound to the component that declared it', () => {
+        const ui = setup();
+        ui.host.chatText.set('two unread');
+        ui.detect();
+        expect(ui.dock.querySelector('.chat')?.textContent).toBe('two unread');
+    });
+
+    it('is a named group only while it holds something', () => {
+        const ui = setup();
+        expect(ui.dock.getAttribute('role')).toBe('group');
+        expect(ui.dock.getAttribute('aria-label')).toBe('story.common.hudDock.label');
+        ui.host.house.set(false);
+        ui.host.chat.set(false);
+        ui.host.walk.set(false);
+        ui.detect();
+        expect(ui.service.items()).toHaveLength(0);
+        // An empty group is a stop that announces nothing.
+        expect(ui.dock.hasAttribute('role')).toBe(false);
+        expect(ui.dock.hasAttribute('aria-label')).toBe(false);
+    });
+
+    it('publishes how far it reaches into the game view on its container', async () => {
+        const ui = setup();
+        await ui.fixture.whenStable();
+        const box = ui.dock.parentElement!;
+        // jsdom lays nothing out: hand it a 1920x1080 canvas box and a dock
+        // 63px tall resting 12px off its bottom edge.
+        box.getBoundingClientRect = () => ({ top: 0, bottom: 1080 }) as DOMRect;
+        ui.dock.getBoundingClientRect = () => ({ top: 1005, bottom: 1068 }) as DOMRect;
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_BLOCK_SIZE_VAR)).toBe('75px');
+        expect(ui.service.blockSize()).toBe(75);
+
+        // Empty, it reserves nothing, wherever its box last measured.
+        ui.host.house.set(false);
+        ui.host.chat.set(false);
+        ui.host.walk.set(false);
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(box.style.getPropertyValue(HUD_DOCK_BLOCK_SIZE_VAR)).toBe('0px');
+
+        // Gone, it takes the property with it.
+        ui.fixture.destroy();
+        expect(box.style.getPropertyValue(HUD_DOCK_BLOCK_SIZE_VAR)).toBe('');
+        expect(ui.service.blockSize()).toBe(0);
+    });
+});
+
+describe('hudDockReach — the reserve a design-space panel takes', () => {
+    const box = { top: 0, bottom: 1080 };
+
+    it('is the inset plus the height from the bottom edge on a desktop', () => {
+        expect(hudDockReach({ top: 1005, bottom: 1068 }, box)).toBe(75);
+    });
+
+    it('is measured from the top when the dock is anchored there (touch landscape)', () => {
+        expect(hudDockReach({ top: 12, bottom: 75.2 }, box)).toBe(76);
+    });
+
+    it('is nothing when the dock sits outside the canvas (a portrait phone)', () => {
+        // The canvas strip is 390x219; the dock is under it, over the deck.
+        expect(hudDockReach({ top: 289, bottom: 352 }, { top: 0, bottom: 219 })).toBe(0);
+    });
+});
+
+describe('HudDockComponent — its sizing and its mount point', () => {
+    const source = read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
+    const styles = source.slice(source.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+
+    it('magnifies ONE font size off --ui-magnification, by the chat widget’s recipe', () => {
+        // The same expression as the chat's host, so the chat's em lengths
+        // mean the same in the dock as they did under its own host.
+        const host = /font-size:\s*max\(12px,\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)/;
+        expect(styles).toMatch(host);
+        expect(read('src/app/shared/components/overlays/chat/chat-widget.component.ts')).toMatch(host);
+        expect([...styles.matchAll(/font-size:/g)]).toHaveLength(1);
+        expect(styles).not.toMatch(/--ui-font-scale/);
+        // No pane mechanism: zoom would multiply the safe-area gutters.
+        expect(styles).not.toMatch(/^\s*zoom:/m);
+        expect(styles).toMatch(/env\(safe-area-inset/);
+    });
+
+    it('states the game font, which a libGameBtn outside a panel never inherited', () => {
+        expect(styles).toMatch(/font-family:\s*var\(--ui-font-family\);/);
+    });
+
+    it('carries no focus or hover styles of its own', () => {
+        expect(styles).not.toMatch(/:focus|:hover|outline:\s*none/);
+    });
+
+    it('is mounted once, inside the canvas box, after the HUD overlay', () => {
+        const html = read('src/app/core/components/phaser-game/phaser-game.component.html');
+        expect([...html.matchAll(/<app-hud-dock/g)]).toHaveLength(1);
+        const container = html.slice(html.indexOf('<div id="game-container">'), html.indexOf('</div>\n<!-- Virtual gamepad'));
+        expect(container).toContain('<app-hud-dock />');
+        expect(container.indexOf('<app-hud-dock')).toBeGreaterThan(container.indexOf('<app-ui-overlay'));
+        expect(container.indexOf('<app-hud-dock')).toBeGreaterThan(container.indexOf('<app-home-3d-walk-host'));
+    });
+
+    it('is where the three corner items render, with free orders', () => {
+        const orders = [
+            ['src/app/shared/components/overlays/chat/chat-widget.component.ts', 0],
+            ['src/app/features/home-3d/home-3d-view.component.ts', 10],
+            ['src/app/shared/components/overlays/home-editor/home-editor.component.ts', 20],
+        ] as const;
+        for (const [file, order] of orders) {
+            expect(read(file), file).toContain(`appHudDockItem [dockOrder]="${order}"`);
+        }
+        // None of them keeps a corner of its own any more.
+        expect(read(orders[1][0])).not.toMatch(/\.walk-toggle \{[^}]*position:\s*absolute/);
+        expect(read(orders[2][0])).not.toMatch(/\.house-dock \{[^}]*position:\s*absolute/);
+    });
+});

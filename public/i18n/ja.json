@@ -676,6 +676,9 @@
                 "actions": "{{item}} のアクション",
                 "hint": "{{primary}}：{{action}}・{{more}}：すべてのアクション",
                 "hintMore": "{{more}}：アクション"
+            },
+            "hudDock": {
+                "label": "クイックアクション"
             }
         },
         "hub": {

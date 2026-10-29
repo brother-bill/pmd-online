@@ -36,6 +36,7 @@ import {
 import type { InputAction } from '../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
 import type { PmdTab } from '../../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
@@ -157,10 +158,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        HudDockItemDirective,
     ],
     template: `
-        <!-- The single house action row for keyboard, pad and touch. -->
+        <!-- The single house action row for keyboard, pad and touch. It
+             renders in the HUD dock (#3112), beside the chat's corner item,
+             rather than in its own corner of the design box. -->
         @if (store.insideHouse() && !store.open() && !docked()) {
+        <ng-template appHudDockItem [dockOrder]="20">
         <div class="house-dock">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openEditor()">
                 {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
@@ -172,6 +177,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             </button>
             }
         </div>
+        </ng-template>
         }
         @if (store.reconciliationNotice()) {
         <p class="announce reconciliation-notice"
@@ -636,19 +642,21 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 container-name: pmd-editor-box;
             }
 
+            /* In the HUD dock (hud-dock.component.ts), so SCREEN space, not
+               the design space the rest of this file is in: the dock's one
+               font size is magnified off --ui-magnification, and every
+               length here is em off it. 44px is the 2.5.8 floor on the
+               RENDERED size, so it does not scale. */
             .house-dock {
-                position: absolute;
-                right: 16px;
-                bottom: 16px;
                 display: flex;
-                gap: 6px;
-                z-index: 40;
+                gap: 0.25em;
             }
 
             .dock-button {
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px 14px;
-                min-height: 28px;
+                padding: 0.3em 0.7em;
+                border-radius: 0.25em;
+                border-width: max(1px, 0.03em);
+                min-height: 44px;
             }
 
             /* Docked to one edge of the DESIGN box so the room stays visible
@@ -686,17 +694,21 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             .palette-frame {
                 position: absolute;
                 top: 16px;
-                /* 96px, not 16: app-chat-widget is a screen-space SIBLING
-                   of this overlay (phaser-game.component.html) and floats
-                   over whatever the palette puts in the bottom-right corner.
-                   Measured, its pill is 167 x 63 design px with a 12px gap
-                   below — constant in DESIGN px at every magnification,
-                   because the widget sizes itself off --ui-magnification and
-                   the design box is divided by the same number — and with
-                   the panel running to the bottom it sat squarely on Done
-                   and the second room button. A control you cannot press is
-                   a worse trade than a row. */
-                bottom: 96px;
+                /* Clear of the HUD dock (hud-dock.component.ts), which holds
+                   the chat pill and floats over the canvas's bottom-right,
+                   exactly where this panel's footer is (Done, the room
+                   buttons, 3D view). It used to be a measured 96px for the
+                   pill alone, dropped to 16 on a short box because the pill
+                   then docked below the canvas. The dock is inside the canvas
+                   box at every desktop shape now, so on a 390x844 window the
+                   pill sat on 3D view and ate its click (#1189). So the
+                   panel reserves what the dock says it reaches: screen px on
+                   #game-container, divided by --ui-scale into design px.
+                   0 when the dock is outside the canvas (a portrait phone),
+                   and a tall resting transcript shrinks the panel until the
+                   log fades (BALANCE.chatIdleFadeMs) rather than covering
+                   it. */
+                bottom: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                 right: 16px;
                 width: min(560px, calc(var(--ui-box-w, 1920px) - 32px));
                 max-width: calc(var(--ui-box-w, 1920px) - 32px);
@@ -762,30 +774,19 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 line-height: 1.3;
             }
 
-            /* SHORT_BOX. A portrait phone's game area is 16:9 inside a tall
-               screen, so the design box is about 505 design px tall — the
-               palette gets ~473 of it, and the chrome alone (title, room
-               line, tabs; announcement, hint, five buttons) is most of that.
-               Shrinking the explanation is not enough there: flex distributes
-               a NEGATIVE free space by basis, and the list's basis is 0, so
-               it absorbs none of the overflow and ends at zero rows while the
-               sentence keeps a few lines. Measured: 0 rows visible in a 12px
-               window.
-               So below the threshold the sentence goes entirely and the list
-               takes the body. The controls it describes are all still on
-               screen — the tab strip above, the named buttons below, and the
-               footer's key list — which is why this one is droppable and they
-               are not. Doc 29 §3.5 already records that a phone-sized box is
-               where this pattern is tightest; this is that limit handled
-               rather than hidden. */
-            @container pmd-editor-box (max-height: 700px) {
-                /* …and the chat pill's reserve comes back, because on a box
-                   this shape the pill is not in the design box at all: the
-                   game area is 16:9 inside a taller screen, so the widget
-                   docks BELOW it (measured on a 390x844 phone — wrapper
-                   390x219 at y 312, pill at y 780). Paying for a collision
-                   that cannot happen costs a row where rows are scarcest. */
+            /* SHORT_BOX (a design box under 700 design px, i.e. a portrait
+               phone's 16:9 strip) used to give the dock's reserve back here,
+               because the chat pill then docked below the canvas. It no
+               longer needs a rule of its own: the reserve above IS the
+               dock's reach, which is 0 whenever the dock sits outside the
+               canvas and the dock's real height whenever it sits inside. */
+            /* A touch landscape screen anchors the dock to the TOP right
+               instead (the virtual diamond owns the bottom-right), so the
+               reserve moves to this panel's top, and its reach is measured
+               from that edge. Same query as TOUCH_DEVICE_QUERY. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .palette-frame {
+                    top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                     bottom: 16px;
                 }
             }
