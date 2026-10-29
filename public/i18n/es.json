@@ -676,6 +676,9 @@
                 "actions": "Acciones para {{item}}",
                 "hint": "{{primary}}: {{action}} · {{more}}: todas las acciones",
                 "hintMore": "{{more}}: acciones"
+            },
+            "hudDock": {
+                "label": "Acciones rápidas"
             }
         },
         "hub": {

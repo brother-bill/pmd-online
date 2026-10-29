@@ -1561,6 +1561,9 @@
                 "actions": "Actions for {{item}}",
                 "hint": "{{primary}}: {{action}} · {{more}}: all actions",
                 "hintMore": "{{more}}: actions"
+            },
+            "hudDock": {
+                "label": "Quick actions"
             }
         },
         "hub": {

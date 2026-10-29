@@ -109,6 +109,15 @@ export function formatTownTime(instant: Date, lang: string): string {
                 color: var(--pmd-gold, #f8d030);
                 font-variant-numeric: tabular-nums;
             }
+            /* A touch landscape screen docks the HUD dock (the chat pill
+               first) in this same top-right corner (hud-dock.component.ts),
+               so the clock sits under it, by the reach the dock publishes.
+               That is screen px; over --ui-scale it is design px. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .hub-clock {
+                    top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
+                }
+            }
         `,
     ],
 })

@@ -14,6 +14,7 @@ import { FurnitureTransferRecovery } from '../../../../core/services/home/furnit
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
+import { HudDockComponent } from '../hud-dock/hud-dock.component';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
@@ -118,6 +119,13 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
 }
 
 /** The footer legend, one normalised "glyph label" string per entry. */
+/** The HUD dock beside the editor (#3112): the house action row renders in it. */
+function mountDock() {
+    const dock = TestBed.createComponent(HudDockComponent);
+    dock.detectChanges();
+    return { root: dock.nativeElement as HTMLElement, sync: () => dock.detectChanges() };
+}
+
 function legendOf(root: HTMLElement): string[] {
     return Array.from(root.querySelectorAll('.legend-entry')).map(entry =>
         (entry.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -411,10 +419,13 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
 
     it('offers one accessible house action row with current shortcuts and a pad route to Residents', async () => {
         const ui = await setup([], { open: false });
+        const dock = mountDock();
         ui.store.setInsideHouse(true);
         ui.fixture.detectChanges();
-        const root = ui.fixture.nativeElement as HTMLElement;
-        const buttons = () => Array.from(root.querySelectorAll<HTMLButtonElement>('.house-dock button'));
+        dock.sync();
+        // The row renders in the HUD dock (#3112), not in the editor's box.
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.house-dock')).toBeNull();
+        const buttons = () => Array.from(dock.root.querySelectorAll<HTMLButtonElement>('.house-dock button'));
         expect(buttons()).toHaveLength(2);
         expect(buttons()[0].textContent).toContain('F');
         expect(buttons()[1].textContent).toContain('G');
@@ -422,12 +433,14 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         const input = TestBed.inject(InputDeviceService);
         input.use('gamepad');
         ui.fixture.detectChanges();
+        dock.sync();
         expect(buttons()[0].textContent).toContain('Ⓨ');
         expect(buttons()[1].textContent).toContain('Ⓐ');
         ui.pad.press(LibGamepadButton.A);
         expect(TestBed.inject(DialogService).open).toHaveBeenCalledTimes(1);
         input.use('touch');
         ui.fixture.detectChanges();
+        dock.sync();
         expect(buttons()[0].textContent?.trim()).toBe('story.home.editor.action.decorate');
         expect(buttons()[1].textContent?.trim()).toBe('story.home.residents.title');
     });
@@ -2099,12 +2112,14 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
             ],
         });
         const root: HTMLElement = ui.fixture.nativeElement;
+        const hudDock = mountDock();
         await ui.store.loadForView();
         // The slot view hands over my deed and opens the door.
         ui.store.setPlotTarget({ host: 328, hostName: 'Team 328', slot: 1, mayDecorate: true });
         ui.store.setInsideHouse(true);
         ui.fixture.detectChanges();
-        const dock = Array.from(root.querySelectorAll('.dock-button')).map(button => button.textContent ?? '');
+        hudDock.sync();
+        const dock = Array.from(hudDock.root.querySelectorAll('.dock-button')).map(button => button.textContent ?? '');
         expect(dock.some(text => text.includes('story.home.editor.action.decorate'))).toBe(true);
         // Nobody lives on a lot.
         expect(dock.some(text => text.includes('story.home.residents.title'))).toBe(false);

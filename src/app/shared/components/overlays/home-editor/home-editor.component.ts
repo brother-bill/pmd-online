@@ -36,6 +36,7 @@ import {
 import type { InputAction } from '../../../config/input-bindings.config';
 import { PmdDialogFrameComponent } from '../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../../dialog/pmd-tab-strip/pmd-tab-strip.component';
+import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
 import type { PmdTab } from '../../dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
@@ -157,10 +158,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        HudDockItemDirective,
     ],
     template: `
-        <!-- The single house action row for keyboard, pad and touch. -->
+        <!-- The single house action row for keyboard, pad and touch. It
+             renders in the HUD dock (#3112), beside the chat's corner item,
+             rather than in its own corner of the design box. -->
         @if (store.insideHouse() && !store.open() && !docked()) {
+        <ng-template appHudDockItem [dockOrder]="20">
         <div class="house-dock">
             <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openEditor()">
                 {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
@@ -172,6 +177,7 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             </button>
             }
         </div>
+        </ng-template>
         }
         @if (store.reconciliationNotice()) {
         <p class="announce reconciliation-notice"
@@ -636,19 +642,21 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                 container-name: pmd-editor-box;
             }
 
+            /* In the HUD dock (hud-dock.component.ts), so SCREEN space, not
+               the design space the rest of this file is in: the dock's one
+               font size is magnified off --ui-magnification, and every
+               length here is em off it. 44px is the 2.5.8 floor on the
+               RENDERED size, so it does not scale. */
             .house-dock {
-                position: absolute;
-                right: 16px;
-                bottom: 16px;
                 display: flex;
-                gap: 6px;
-                z-index: 40;
+                gap: 0.25em;
             }
 
             .dock-button {
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                padding: 6px 14px;
-                min-height: 28px;
+                padding: 0.3em 0.7em;
+                border-radius: 0.25em;
+                border-width: max(1px, 0.03em);
+                min-height: 44px;
             }
 
             /* Docked to one edge of the DESIGN box so the room stays visible
@@ -695,7 +703,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                    the design box is divided by the same number — and with
                    the panel running to the bottom it sat squarely on Done
                    and the second room button. A control you cannot press is
-                   a worse trade than a row. */
+                   a worse trade than a row. The pill renders in the HUD
+                   dock now (#3112), which publishes its reach as
+                   --hud-dock-block-size; reserving that instead of 96px is
+                   the follow-up ticket. */
                 bottom: 96px;
                 right: 16px;
                 width: min(560px, calc(var(--ui-box-w, 1920px) - 32px));

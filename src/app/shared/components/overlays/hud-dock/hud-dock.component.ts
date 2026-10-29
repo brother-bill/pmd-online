@@ -1,0 +1,198 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    afterNextRender,
+    afterRenderEffect,
+    computed,
+    inject,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { HUD_DOCK_BLOCK_SIZE_VAR, HudDockService } from './hud-dock.service';
+
+/** The part of a DOMRect the reach arithmetic reads. */
+type Box = Pick<DOMRectReadOnly, 'top' | 'bottom'>;
+
+/**
+ * How far the dock reaches into the game view, in CSS px: its distance from
+ * the edge it is anchored to plus its own height. The anchored edge is the
+ * nearer one (bottom on a desktop, top on a touch landscape screen). A dock
+ * entirely outside the box (a portrait phone, where it sits under the canvas
+ * strip) reaches nothing, so a panel over the canvas reserves nothing for it.
+ */
+export function hudDockReach(dock: Box, box: Box): number {
+    const overlap = Math.min(dock.bottom, box.bottom) - Math.max(dock.top, box.top);
+    if (overlap <= 0) return 0;
+    return Math.ceil(Math.min(box.bottom - dock.top, dock.bottom - box.top));
+}
+
+/**
+ * The ONE bottom-right HUD dock (#3112), mounted once inside
+ * `#game-container` (phaser-game.component.html), after the HUD overlay and
+ * the 3D walk host so it stacks above both, and below every CDK pane.
+ *
+ * It is absolutely positioned at the CANVAS box's bottom-right, so it stays
+ * inside the game view whatever the window shape: the chat pill it replaces
+ * was `position: fixed` against the viewport and straddled a pillarbox bar.
+ * Items come from `HudDockService` (`<ng-template appHudDockItem>`); the
+ * lowest `dockOrder` is the corner, the rest sit in a row to its left and
+ * wrap upward, so nothing in it can overlap anything else in it.
+ *
+ * ── Sizing ─────────────────────────────────────────────────────────────
+ *
+ * Screen space, by the chat widget's recipe (ui-scale.config.ts header): ONE
+ * length is magnified, the host font size, off `--ui-magnification`; an item
+ * authors everything else in `em` off it. No `zoom` (it would multiply the
+ * `env(safe-area-inset-*)` gutters below) and no second scale.
+ *
+ * `font-family` is stated here, not inherited: `<html>` never gets ngx-ui's
+ * `look-retro` class and `<body>` sets no font, so a `libGameBtn` outside a
+ * panel otherwise drew in the browser's default face.
+ *
+ * ── Touch ──────────────────────────────────────────────────────────────
+ *
+ * The two touch layouts keep the chat's old positions, and the dock goes
+ * with it: under the canvas strip and the deck's shoulder row in portrait,
+ * top-right in landscape (the virtual diamond and R own the bottom-right).
+ * Anchored to the top, the row wraps DOWNWARD instead. In landscape the hub
+ * clock is in that corner too; it moves down by the published reach
+ * (`HUD_DOCK_BLOCK_SIZE_VAR`, hub-clock.component.ts).
+ *
+ * No focus or hover styles here (pmd/no-component-interaction-styles): every
+ * control in the dock is a `libGameBtn` and takes the app's one ring.
+ */
+@Component({
+    selector: 'app-hud-dock',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [NgTemplateOutlet],
+    host: {
+        '[attr.role]': "hasItems() ? 'group' : null",
+        '[attr.aria-label]': "hasItems() ? t('story.common.hudDock.label') : null",
+    },
+    template: `
+        @for (item of dock.items(); track item.id) {
+        <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                position: absolute;
+                /* Real px: a margin from the canvas edge, not a length that
+                   should grow with the text. */
+                right: 12px;
+                bottom: 12px;
+                left: 12px;
+                z-index: 45;
+                display: flex;
+                /* The first item (lowest dockOrder) is the corner; the rest
+                   run leftward from it, and a row that runs out of width
+                   starts a new one ABOVE. */
+                flex-direction: row-reverse;
+                flex-wrap: wrap-reverse;
+                justify-content: flex-start;
+                /* 'end', not 'flex-end': under wrap-reverse 'flex-end' is the
+                   TOP of a row. 'end' is the box's own block end, so items
+                   of different heights share a bottom line. */
+                align-items: end;
+                gap: 0.5em;
+                /* The dock spans the canvas width so a resting transcript has
+                   a measure to take a share of; the empty part of it must not
+                   eat a click meant for the game. */
+                pointer-events: none;
+                font-family: var(--ui-font-family);
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                /* Unitless and explicit (never 'normal', which re-rounds at
+                   every used size): the chat's chrome box, since its items
+                   carry glyphs the game font lacks. */
+                line-height: 1.25;
+                color: #fff;
+            }
+
+            /* No box of its own, so it cannot be hit; it only hands its
+               pointer-events down. An item that must let clicks through
+               (the resting transcript) says so itself. */
+            .hud-dock-item {
+                display: contents;
+                pointer-events: auto;
+            }
+
+            /* Same query as TOUCH_DEVICE_QUERY in touch-device.service.ts. */
+            @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+                :host {
+                    /* 100% is the canvas strip's height (#game-container is
+                       the containing block); --pmd-touch-shoulder-h is the
+                       deck's L / START / R band, which the dock must not
+                       cover. */
+                    top: calc(100% + var(--pmd-touch-shoulder-h, 62px) + 8px);
+                    right: 8px;
+                    bottom: auto;
+                    left: 8px;
+                    flex-wrap: wrap;
+                    align-items: start;
+                }
+            }
+
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                :host {
+                    top: calc(12px + env(safe-area-inset-top));
+                    right: calc(12px + env(safe-area-inset-right));
+                    bottom: auto;
+                    left: calc(12px + env(safe-area-inset-left));
+                    flex-wrap: wrap;
+                    align-items: start;
+                }
+            }
+        `,
+    ],
+})
+export class HudDockComponent {
+    protected readonly dock = inject(HudDockService);
+    private readonly trans = inject(TranslationService);
+    protected readonly hasItems = computed(() => this.dock.items().length > 0);
+
+    constructor() {
+        const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+        const destroyRef = inject(DestroyRef);
+        const publish = () => this.publish(host);
+
+        afterNextRender(() => {
+            const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+            observer?.observe(host);
+            if (host.parentElement) observer?.observe(host.parentElement);
+            window.addEventListener('resize', publish);
+            destroyRef.onDestroy(() => {
+                observer?.disconnect();
+                window.removeEventListener('resize', publish);
+                host.parentElement?.style.removeProperty(HUD_DOCK_BLOCK_SIZE_VAR);
+                this.dock.blockSize.set(0);
+            });
+        });
+
+        // An item arriving or leaving changes the host's size, which the
+        // observer reports; this covers the first render and a browser
+        // without ResizeObserver.
+        afterRenderEffect(() => {
+            this.dock.items();
+            publish();
+        });
+    }
+
+    private publish(host: HTMLElement): void {
+        const box = host.parentElement;
+        if (!box) return;
+        const reach = this.hasItems()
+            ? hudDockReach(host.getBoundingClientRect(), box.getBoundingClientRect())
+            : 0;
+        this.dock.blockSize.set(reach);
+        box.style.setProperty(HUD_DOCK_BLOCK_SIZE_VAR, `${reach}px`);
+    }
+
+    protected t(key: string): string {
+        return this.trans.instant(key) as string;
+    }
+}
