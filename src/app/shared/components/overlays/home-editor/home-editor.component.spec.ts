@@ -990,9 +990,9 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         const panel = rule('.palette-frame');
         expect(panel).toMatch(/position:\s*absolute/);
         expect(panel).toMatch(/top:\s*16px/);
-        // The value of `bottom` is the chat widget's business (below); that
-        // it is SET at all is what makes the height a used one.
-        expect(panel).toMatch(/bottom:\s*\d+px/);
+        // The value of `bottom` is the HUD dock's business (below); that it
+        // is SET at all, to a length, is what makes the height a used one.
+        expect(panel).toMatch(/bottom:\s*(\d+px|calc\()/);
     });
 
     it('lets the list take the space LEFT rather than a fixed share of the box', () => {
@@ -1074,29 +1074,33 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         ).toMatch(/flex:\s*0\s+0\s+auto/);
     });
 
-    it('asks the DESIGN box how tall it is, not the viewport', () => {
+    it('stays the design box\'s own size container', () => {
         // A media query would read the real viewport; dvh inside
         // .overlay-wrapper is measured and then scaled on top. A container
-        // query on .editor-root — which IS the design box — is the only way
-        // to ask the question in the units this subtree is authored in.
+        // query on .editor-root, which IS the design box, is the way to ask
+        // a size question in the units this subtree is authored in.
         expect(rule('.editor-root')).toMatch(/container-type:\s*size/);
         expect(rule('.editor-root')).toMatch(/container-name:\s*pmd-editor-box/);
-        const short = /@container pmd-editor-box \(max-height: 700px\) \{([\s\S]*?)\n {12}\}/.exec(
-            EDITOR_SOURCE,
-        );
-        expect(short, 'no short-box rule').not.toBeNull();
-        // What it gives up: the chat widget's reserve (the widget is outside
-        // the design box at that shape). The explanation and the key list it
-        // used to drop here are not on the surface at any size since
-        // 2026-10-07.
-        expect(short![1]).toMatch(/\.palette-frame\s*\{[^}]*bottom:\s*16px/);
     });
 
-    it('reserves the corner the chat widget docks in', () => {
-        // app-chat-widget is a screen-space SIBLING of this overlay, so it
-        // paints over the palette's bottom-right — measured at 167x63 design
-        // px, squarely on Done and the second room button.
-        expect(rule('.palette-frame')).toMatch(/bottom:\s*96px/);
+    it('reserves what the HUD dock says it reaches, not a measured guess', () => {
+        // #1189: the short-box rule handed the chat's 96px back on the
+        // grounds that the pill docked BELOW a 16:9 strip. The HUD dock is
+        // inside the canvas box at every desktop shape, so at 390x844 its
+        // Chat pill sat on "3D view" and took the click. The palette now
+        // reserves the dock's published reach, screen px over --ui-scale.
+        const reserve = /calc\(16px \+ var\(--hud-dock-block-size, 0px\) \/ var\(--ui-scale, 1\)\)/;
+        expect(rule('.palette-frame')).toMatch(new RegExp(`bottom:\\s*${reserve.source}`));
+        expect(EDITOR_SOURCE).not.toMatch(/bottom:\s*96px/);
+        expect(EDITOR_SOURCE).not.toMatch(/@container pmd-editor-box \(max-height: 700px\)/);
+        // A touch landscape screen anchors the dock top-right, so the
+        // reserve moves to the panel's top there.
+        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{\s*\.palette-frame \{([^}]*)\}/.exec(
+            EDITOR_SOURCE,
+        );
+        expect(landscape, 'no touch landscape rule').not.toBeNull();
+        expect(landscape![1]).toMatch(new RegExp(`top:\\s*${reserve.source}`));
+        expect(landscape![1]).toMatch(/bottom:\s*16px/);
     });
 
     it('keeps the rows pixel-uniform, which is the consumers half of auto sizing', () => {

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { openApp, playFromMenu } from '../helpers/boot';
+import { controlsUnderDock } from '../helpers/hud-dock';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
 
 /**
@@ -377,6 +378,17 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.open())).toBe(true);
     await editorTo2d(page);
     await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.room(1));
+    // #1189: the HUD dock floats over the canvas's bottom-right, above the
+    // editor's footer, and at 390x844 its Chat pill took "3D view"'s click.
+    // Nothing the editor draws may be under it, either way the phone is
+    // held; the turn back to portrait last, where the click below happens.
+    await expect(page.locator('app-hud-dock').getByRole('button').first(), 'the dock holds the Chat pill here').toBeVisible();
+    for (const viewport of [...YARD_VIEWPORTS].reverse()) {
+        await page.setViewportSize(viewport);
+        await expect.poll(() => controlsUnderDock(page), {
+            message: `nothing under the HUD dock at ${viewport.width}x${viewport.height}`,
+        }).toEqual([]);
+    }
     await page.getByRole('button', { name: '3D view', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Your home in 3D' });
     const canvas = dialog.getByRole('img', { name: /in three dimensions/ });
