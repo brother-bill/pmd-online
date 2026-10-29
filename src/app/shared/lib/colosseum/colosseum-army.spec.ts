@@ -127,6 +127,29 @@ describe('recruit offers (§1.3 R3)', () => {
         expect(offers[0]).toEqual({ species: 'Zapdos', count: 1, from: 'defeated' });
         expect(offers[1]).toEqual({ species: 'Geodude', count: recruitSquad(5, 2, 'Geodude'), from: 'defeated', shiny: true });
     });
+
+    it('never offer a squad the army has no free body for (addSquad would refuse it)', () => {
+        const seed = 77;
+        const card = cardSpecies(opponentsFor(seed));
+        const beaten = opponentsFor(seed)[0]!;
+        const bout = 1;
+        // Ones of draft species the beaten side lacks: a full army for the bout, under ten species.
+        const others = COLOSSEUM_DRAFT_POOL.filter(s => !beaten.fighters.some(f => f.species === s));
+        const full = others.slice(0, armyCapFor(bout)).map(s => squad(s));
+        expect(full.length).toBeLessThan(C.maxSpeciesPerSide);
+        expect(armyBodies(full)).toBe(armyCapFor(bout));
+        expect(recruitSquad(bout, armyBodies(full), 'Geodude')).toBe(0);
+        expect(recruitOffers(bank, seed, bout, full, card)).toEqual([]);
+        expect(defeatedOffers(beaten, bout, full, new Set())).toEqual([]);
+        // One body free, every offer is a squad addSquad takes.
+        const roomy = full.slice(1);
+        const offers = [...recruitOffers(bank, seed, bout, roomy, card), ...defeatedOffers(beaten, bout, roomy, new Set())];
+        expect(offers.length).toBeGreaterThan(0);
+        for (const o of offers) {
+            expect(o.count).toBeGreaterThan(0);
+            expect(addSquad(roomy, o, bout)).not.toBeNull();
+        }
+    });
 });
 
 describe('changing the army', () => {
