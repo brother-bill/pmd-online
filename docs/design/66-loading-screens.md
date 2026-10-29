@@ -181,3 +181,15 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
 - **A scene that does long work in its create lifts the curtain at its own
   ready point.** The Colosseum lifts at `hud.setStage('ready')`, before
   `sync()`.
+- **A failed build still clears.** Try again and Main menu are offered,
+  and the time limit stays armed behind them.
+- **Nothing opens under the curtain.** The square's entry flow (the
+  expedition board, gifts, story) waits on `whenClear` before it opens
+  anything. The board is `disableClose`, so one that came up while the
+  square was still behind the card held the walker's input before the
+  player had seen the square. In CI run 40824308230 the e2e step
+  zosma-party "A leaves the run and reappears in the square" timed out on
+  "the walker never got its input back". `scene-loading-paths.spec.ts`
+  drives leaving a run through each of its exits (arrival, time limit,
+  failure, Try again, a refused handoff, the party Follow) and asserts the
+  input comes back.

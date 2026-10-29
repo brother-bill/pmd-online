@@ -377,6 +377,102 @@ describe('BaseScene puts the curtain down and the target lifts it', () => {
         expect(loading.curtain()).toMatchObject({ target: Scenes.Restaurant });
     });
 
+    describe('leaving a run for the square (zosma-party, CI 40824308230)', () => {
+        /** What the square's entry flow waits on before it opens anything. */
+        const settled = () => {
+            let done = false;
+            void loading.whenClear(Scenes.HubWorld).then(() => { done = true; });
+            return () => done;
+        };
+        /** The walker's input as the e2e reads it: nothing over the square, nothing waiting. */
+        const inputRestored = () => loading.curtain() === null && loading.status() === null;
+
+        function leaveRun() {
+            const dungeon = scene(OwnCurtain, Scenes.Dungeon);
+            dungeon.init();
+            dungeon.go(Scenes.HubWorld, { from: 'dungeon' });
+            const square = scene(Room, Scenes.HubWorld);
+            square.init();
+            // The floor's own teardown comes after the square inits, as in
+            // a Phaser transition; it must not touch the square's curtain.
+            (dungeon as unknown as { handleShutdown(): void }).handleShutdown();
+            return square;
+        }
+
+        it('success: the square arrives, the curtain lifts, and only then does the entry flow go on', async () => {
+            const square = leaveRun();
+            const entry = settled();
+            expect(loading.curtain()).toMatchObject({ target: Scenes.HubWorld });
+            square.create();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.placeTitleHoldMs - 1);
+            expect(entry()).toBe(false);
+            await vi.advanceTimersByTimeAsync(1 + BALANCE.sceneLoading.fadeInMs);
+            expect(entry()).toBe(true);
+            expect(inputRestored()).toBe(true);
+        });
+
+        it('timeout: a square whose create never settles still gets its input at the time limit', async () => {
+            const square = leaveRun();
+            square.creation = new Promise(() => {});
+            const entry = settled();
+            square.create();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs + BALANCE.sceneLoading.fadeInMs);
+            expect(entry()).toBe(true);
+            expect(inputRestored()).toBe(true);
+        });
+
+        it('failure: a square that throws offers Try again, and the curtain still clears at the limit', async () => {
+            const square = leaveRun();
+            square.creation = Promise.reject(new Error('square map 404'));
+            const entry = settled();
+            square.create();
+            await expect((square as unknown as { debugCreation: Promise<void> }).debugCreation).rejects.toThrow();
+            expect(loading.status()).toBe('stalled');
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.timeLimitMs + BALANCE.sceneLoading.fadeInMs);
+            expect(entry()).toBe(true);
+            expect(inputRestored()).toBe(true);
+        });
+
+        it('retry: Try again restarts the square and its arrival clears the curtain', async () => {
+            const square = leaveRun();
+            square.creation = Promise.reject(new Error('square map 404'));
+            square.create();
+            await expect((square as unknown as { debugCreation: Promise<void> }).debugCreation).rejects.toThrow();
+            loading.retry();
+            expect(restarts).toEqual([{ key: Scenes.HubWorld, data: { from: 'dungeon' } }]);
+            square.creation = Promise.resolve();
+            square.init();
+            const entry = settled();
+            square.create();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.placeTitleHoldMs + BALANCE.sceneLoading.fadeInMs);
+            expect(entry()).toBe(true);
+            expect(inputRestored()).toBe(true);
+        });
+
+        it('a handoff Phaser refuses leaves nothing to wait on', () => {
+            const dungeon = scene(OwnCurtain, Scenes.Dungeon);
+            Object.assign(dungeon.scene, { transition: () => false, manager: { getScene: () => undefined } });
+            dungeon.go(Scenes.HubWorld, { from: 'dungeon' });
+            const entry = settled();
+            return Promise.resolve().then(() => {
+                expect(entry()).toBe(true);
+                expect(inputRestored()).toBe(true);
+            });
+        });
+
+        it('the party Follow (P2P or world) walks home by the same handoff, and clears the same way', async () => {
+            const stadium = scene(Room, Scenes.Club);
+            stadium.go(Scenes.HubWorld, { from: 'club' });
+            const square = scene(Room, Scenes.HubWorld);
+            square.init();
+            const entry = settled();
+            square.create();
+            await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.placeTitleHoldMs + BALANCE.sceneLoading.fadeInMs);
+            expect(entry()).toBe(true);
+            expect(inputRestored()).toBe(true);
+        });
+    });
+
     it('the title screen makes its own entrance', () => {
         expect(OWN_ENTRANCE.has(Scenes.Title)).toBe(true);
         scene(Room, Scenes.Intro).go(Scenes.Title, { fadeFrom: 'white' });

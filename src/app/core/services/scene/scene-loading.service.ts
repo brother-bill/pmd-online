@@ -123,7 +123,7 @@ export class SceneLoadingService {
     begin(target: string, options: BeginLoading = {}): number {
         const current = this.state();
         if (current && current.target === target && !current.revealing && !current.stalled) {
-            this.state.set({
+            this.write({
                 ...current,
                 title: options.title ?? current.title,
                 canRetry: current.canRetry || !!options.retry,
@@ -143,7 +143,7 @@ export class SceneLoadingService {
         this.loaded = 0;
         this.queued = 0;
         const reduced = prefersReducedMotion();
-        this.state.set({
+        this.write({
             visit,
             target,
             title: options.title ?? null,
@@ -191,7 +191,7 @@ export class SceneLoadingService {
         this.queued += change.queued ?? 0;
         this.loaded += change.loaded ?? 0;
         const progress = this.queued > 0 ? Math.min(1, this.loaded / this.queued) : null;
-        if (progress !== current.progress) this.state.set({ ...current, progress });
+        if (progress !== current.progress) this.write({ ...current, progress });
     }
 
     /**
@@ -209,10 +209,10 @@ export class SceneLoadingService {
         if (!held || held.visit !== visit) return false;
         this.clearTimers();
         show?.();
-        this.state.set({ ...held, revealing: true, stalled: false });
+        this.write({ ...held, revealing: true, stalled: false });
         await this.wait(held.fadeMs);
         if (this.state()?.visit !== visit) return false;
-        this.state.set(null);
+        this.write(null);
         this.mark(visit, 'arrived');
         return true;
     }
@@ -270,18 +270,51 @@ export class SceneLoadingService {
         if (current) this.mark(current.visit, 'cleared');
     }
 
+    /**
+     * Resolves once no curtain is down over `target`: at once when none is,
+     * otherwise when it has lifted, been taken away or given way to another
+     * scene's. Never later than the time limit, which always lifts it.
+     *
+     * What a scene opens on arrival waits on this (the square's entry flow:
+     * the expedition board, gifts, story), so a dialog never comes up under
+     * the loading card, and the player sees the place before being asked
+     * anything in it.
+     */
+    whenClear(target: string): Promise<void> {
+        if (!this.downFor(target)) return Promise.resolve();
+        return new Promise(resolve => this.clearWaiters.push({ target, resolve }));
+    }
+
+    private downFor(target: string): boolean {
+        const current = this.state();
+        return !!current && current.target === target;
+    }
+
+    private clearWaiters: { target: string; resolve: () => void }[] = [];
+
+    private write(next: LoadingCurtain | null): void {
+        this.state.set(next);
+        if (!this.clearWaiters.length) return;
+        const waiting = this.clearWaiters;
+        this.clearWaiters = [];
+        for (const waiter of waiting) {
+            if (this.downFor(waiter.target)) this.clearWaiters.push(waiter);
+            else waiter.resolve();
+        }
+    }
+
     private reset(): void {
         for (const release of this.coverWaiters.slice()) release();
         this.clearTimers();
         this.cancelWait?.();
-        this.state.set(null);
+        this.write(null);
     }
 
     private armTimers(visit: number): void {
         const at = (ms: number, apply: (curtain: LoadingCurtain) => LoadingCurtain) => {
             this.timers.push(setTimeout(() => {
                 const current = this.state();
-                if (current?.visit === visit && !current.revealing) this.state.set(apply(current));
+                if (current?.visit === visit && !current.revealing) this.write(apply(current));
             }, ms));
         };
         const limits = BALANCE.sceneLoading;
@@ -312,8 +345,10 @@ export class SceneLoadingService {
     private stall(visit: number): void {
         const current = this.state();
         if (current?.visit !== visit || current.revealing) return;
-        this.clearTimers();
-        this.state.set({ ...current, indicator: true, slow: true, stalled: true });
+        // The time limit stays armed: a failed build offers Try again and
+        // Main menu, and if the player takes neither the curtain still comes
+        // up at the limit (`expire`). Every exit clears.
+        this.write({ ...current, indicator: true, slow: true, stalled: true });
         this.mark(visit, 'stalled');
     }
 
