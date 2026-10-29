@@ -2636,9 +2636,9 @@ export const BALANCE = {
          * bodies before that (§1.3 R3).
          */
         recruitTierFrom: { mid: 1, giants: 3 },
-        /** Kit pieces in a v2 Spoils offer; the consumables child adds the pouch as the third choice (§4.1 S1). */
+        /** Kit pieces in a v2 Spoils offer; a pouch of seeds or orbs is the third choice (§4.1 S1). */
         spoilsPieces: 2,
-        /** Kit pieces on Kecleon's v2 stall (§4.1 S2); its consumable stacks come with the consumables child. */
+        /** Kit pieces on Kecleon's v2 stall (§4.1 S2), beside its `stallTokens` consumable stacks. */
         stallPieces: 2,
         /** A stall piece's price in Poké, from the purse (§4.4). No legendaries are for sale. */
         stallPrices: { common: 150, uncommon: 300, rare: 600 },
@@ -2684,6 +2684,14 @@ export const BALANCE = {
         stallTokens: 3,
         /** Tokens in one stall stack, by family: seeds come in twos (§4.4). */
         stackCount: { seed: 2, orb: 1 },
+        /**
+         * Stacks the run's pouch holds, each of one token (§4.3 S5). A
+         * token already in it adds to its stack; a fifth kind swaps one out,
+         * as a full kit swaps a piece.
+         */
+        pouchSlots: 4,
+        /** A stall stack's price in Poké, from the purse, by family (§4.4). */
+        stallStackPrices: { seed: 80, orb: 150 },
     },
 
     /**

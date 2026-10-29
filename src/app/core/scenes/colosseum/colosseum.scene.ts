@@ -17,7 +17,8 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../../../shared/lib/colosseum/colosseum-sim';
 import { openFormation, type FormationEdit } from '../../../shared/lib/colosseum/colosseum-formation';
 import { FINAL_BOUT, ladderRowFor } from '../../../shared/lib/colosseum/colosseum-opponents';
-import type { ColosseumMatchup, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
+import type { ColosseumMatchup, ColosseumSide, ConsumableId, ConsumableUse } from '../../../shared/lib/colosseum/colosseum-types';
+import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS, orbReach } from '../../../shared/lib/colosseum/colosseum-consumables';
 import { AssetService } from '../../services/asset.service';
 import { MusicService } from '../../services/music/music.service';
 import {
@@ -32,6 +33,9 @@ import {
     type HopFighterView,
     type HopOrderChoice,
     type HopPickChoice,
+    type ItemPouchChoice,
+    type ItemTargetChoice,
+    type ItemTargetView,
 } from '../../services/colosseum/colosseum-hud.store';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { LogWriter, logRoster, type LogFighter } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
@@ -41,6 +45,7 @@ import {
     hopFrontier,
     hopMoveChoices,
     hopPilot,
+    inputFrontier,
     orderFor,
     type HopMoveChoice,
     type HopOrder,
@@ -219,6 +224,16 @@ export class ColosseumScene extends BaseScene {
         choices: HopMoveChoice[];
         aim?: (move: number, dir: Direction8) => string[];
     } | null = null;
+    /** The item prompt the bout is paused on (doc 64 §4.3 S5), and the orb's centre per target. */
+    private itemWait: {
+        resolve: (choice: ItemPouchChoice | ItemTargetChoice) => void;
+        /** An orb's target: the tile its square centres on, by the fighter picked. */
+        squares?: ReadonlyMap<string, { x: number; y: number }>;
+    } | null = null;
+    /** A use asked for at the next turn boundary (the item key, the Items button, or the bell's toggle). */
+    private pendingItem = false;
+    /** The placement's "Use an item at the bell": the next sealed bout opens on the item panel. */
+    private itemAtBell = false;
     /** The placement phase's drawing: the area, then the cursor on top. */
     private placeGrid: Phaser.GameObjects.Graphics | null = null;
     private placeCursor: Phaser.GameObjects.Graphics | null = null;
@@ -250,6 +265,11 @@ export class ColosseumScene extends BaseScene {
         for (const key of keys) {
             if (!this.textures.exists(key)) this.load.image(key, this.assets.getAssetUrl(`objects/${key}.png`));
         }
+        // The seeds' and orbs' own icons, which rise over the pit when one is used (doc 64 §4.3 S7).
+        for (const id of CONSUMABLE_IDS) {
+            const icon = COLOSSEUM_CONSUMABLES[id].icon;
+            if (!this.textures.exists(icon)) this.load.image(icon, this.assets.getAssetUrl(`item/${icon}.png`));
+        }
     }
 
     private visitActive(visit: number): boolean {
@@ -272,6 +292,8 @@ export class ColosseumScene extends BaseScene {
             muster: adds => this.act(() => this.runService.muster(adds)),
             spoils: (pick, replace) => this.act(() => this.runService.spoils(pick, replace)),
             buyStall: (pick, replace) => this.act(() => this.runService.buyStall(pick, replace)),
+            spoilsPouch: replace => this.act(() => this.runService.spoilsPouchTake(replace)),
+            buyStallStack: (pick, replace) => this.act(() => this.runService.buyStallStack(pick, replace)),
             leaveStall: () => this.act(() => this.runService.leaveStall()),
             toSand: () => this.toSand(),
             cashOut: () => this.act(() => this.runService.cashOut()),
@@ -291,6 +313,10 @@ export class ColosseumScene extends BaseScene {
                 this.presenter?.setAim(aim ?? null);
             },
             hopAimHits: (move, dir) => this.hopWait?.aim?.(move, dir) ?? [],
+            itemToggle: () => this.toggleItem(),
+            itemPick: choice => this.answerItem(choice),
+            itemTarget: choice => this.answerItem(choice),
+            itemPreview: (marks, selected) => this.previewItem(marks, selected),
         });
         this.hud.setStage('loading');
         // The strikes' sounds, the dungeon's own (`emitStrikeSfx`).
@@ -402,6 +428,9 @@ export class ColosseumScene extends BaseScene {
         this.stagedKey = null;
         this.boutRunning = false;
         this.hopWait = null;
+        this.itemWait = null;
+        this.pendingItem = false;
+        this.itemAtBell = false;
         this.unbindHud?.();
         this.unbindHud = null;
     }
@@ -985,7 +1014,10 @@ export class ColosseumScene extends BaseScene {
         this.hud.setStage('placing');
         this.frameCamera(true);
         const labels = matchup.red.map(f => this.trans.instant('story.colosseum.place.fighter', { species: f.species, level: f.level }));
-        const outcome = await this.placement.open(edit, labels, { finalBet: this.runService.finalBet() });
+        const outcome = await this.placement.open(edit, labels, {
+            finalBet: this.runService.finalBet(),
+            items: this.runService.pouch().length > 0,
+        });
         this.restageDefault(ARMY, edit);
         if (!this.scene.isActive()) return false;
         if (!outcome) {
@@ -995,6 +1027,8 @@ export class ColosseumScene extends BaseScene {
         }
         const ok = await this.runService.startBout({ ...(outcome.tiles ? { formation: outcome.tiles } : {}), finalBet: outcome.finalBet });
         if (ok && outcome.tiles) this.showFormation(ARMY, outcome.tiles);
+        // An item at the bell: the sealed bout opens on the item panel, before turn 1.
+        this.itemAtBell = ok && !!outcome.useItem;
         this.hud.setStage('ready');
         if (ok) this.queueSync();
         else this.frameCamera(true);
@@ -1118,12 +1152,14 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * Play the open bout from its seal, then settle it (once). A bout whose
-     * hop-in bell rings plays LIVE (`openLiveBout`): each turn is simulated
-     * as it comes, so it can wait on the player's order first; any other
-     * bout plays its sealed plan. Both are the same `ColosseumSim` run from
-     * the same seed with the same saved orders, so the settle (which re-runs
-     * the plan) agrees with what was shown.
+     * Play the open bout from its seal, then settle it (once). A run's bout
+     * plays LIVE (`openLiveBout`): each turn is simulated as it comes, so it
+     * can wait on the player first, for a seed or an orb at any turn
+     * boundary and, once the hop-in bell rings, for an order. The sealed
+     * plan is the fallback when the live bout cannot be opened. Both are the
+     * same `ColosseumSim` run from the same seed with the same saved orders
+     * and uses, so the settle (which re-runs the plan) agrees with what was
+     * shown.
      */
     private async playSealedBout(): Promise<void> {
         const plan = this.runService.openBoutPlan();
@@ -1137,17 +1173,22 @@ export class ColosseumScene extends BaseScene {
             return;
         }
         const bell = this.runService.hopInBellTurn();
-        const live = bell !== null ? this.runService.openLiveBout() : null;
+        const live = this.runService.openLiveBout();
         const title = this.boutTitle(record.bout);
-        if (live && bell !== null) {
+        if (live) {
             this.liveBout = live;
+            this.pendingItem = this.itemAtBell;
+            this.itemAtBell = false;
             try {
                 await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, record.seed, bell), title, false);
             } finally {
                 this.liveBout = null;
                 this.controlBell = null;
                 this.pendingControl = null;
+                this.pendingItem = false;
                 this.hud.setControl(null);
+                this.hud.setItems(null);
+                this.presenter?.setSquare(null);
             }
         }
         else await this.playBout(plan, planSource(plan), title, false);
@@ -1164,21 +1205,42 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * A live bout's turns (doc 64 §3.6). From the bell on, before each turn
-     * it settles who acts for the player: a fighter under control waits for
-     * its order (saved first), a take or release the player asked for since
-     * the last turn is answered now, and a turn the AI plays is saved as
-     * played before it is shown. A reload finds all of it saved and replays
-     * it without asking again.
+     * A live bout's turns (doc 64 §3.6, §4.3 S5, S6). Before each turn not
+     * yet watched it settles what the player does at that boundary, in this
+     * order, each saved before the turn is simulated or shown:
+     *
+     * 1. a seed or an orb, when one was asked for (the item key, the Items
+     *    button, or the bell's toggle): the bout pauses on the item panel;
+     * 2. from the hop-in's bell on, who acts for the player: a fighter under
+     *    control waits for its order, and a take or release asked for since
+     *    the last turn is answered now;
+     * 3. a turn that took no input is saved as watched (`markTurnSeen`),
+     *    while the hop-in is open or a use is still possible, so a reload
+     *    cannot reach back into it.
+     *
+     * A reload finds all of it saved and replays it without asking again.
      */
-    private liveSource(live: LiveBout, seed: number, bell: number): TurnSource {
+    private liveSource(live: LiveBout, seed: number, bell: number | null): TurnSource {
         this.controlBell = bell;
         this.pendingControl = null;
         this.publishControl(live);
+        this.publishItems();
         return async () => {
             if (live.sim.result) return null;
             const turn = live.nextTurn();
-            if (turn >= bell) {
+            if (this.pendingItem) {
+                const record = this.runService.receipt()?.boutRecord;
+                // Before the first turn a use is the bell's (turn 0).
+                const useTurn = record && turn === 1 && inputFrontier(record) < 0 ? 0 : turn;
+                if (record && useTurn > inputFrontier(record)) {
+                    this.pendingItem = false;
+                    if (this.runService.usePossible()) await this.itemTurn(live, seed, useTurn);
+                    if (!this.boutRunning) return null;
+                    this.publishItems();
+                }
+            }
+            let ordered = false;
+            if (bell !== null && turn >= bell) {
                 let hop = this.runService.receipt()?.boutRecord?.hop;
                 if (!hop) {
                     await this.runService.openHopIn(seed);
@@ -1186,14 +1248,30 @@ export class ColosseumScene extends BaseScene {
                     if (hop) this.hud.appendLog([this.logWriter!.line(turn, 'hopBell')]);
                 }
                 if (hop && !hop.orders.some(o => o.turn === turn) && turn > hopFrontier(hop)) {
-                    const ordered = await this.controlTurn(live, seed, turn);
+                    ordered = await this.controlTurn(live, seed, turn);
                     if (!this.boutRunning) return null;
-                    if (!ordered) await this.runService.markHopSeen(seed, turn);
                 }
             }
+            if (!ordered) await this.markWatched(seed, turn);
             this.publishControl(live);
+            this.publishItems();
             return live.step();
         };
+    }
+
+    /**
+     * `turn` is about to be shown with no order saved for it: saved as
+     * watched first, when anything could still reach back into it (the
+     * hop-in is open, or a seed or an orb can still be used). A turn already
+     * past the frontier (a replay after a reload, or a use saved for it
+     * while no hop-in is open) needs nothing.
+     */
+    private async markWatched(seed: number, turn: number): Promise<void> {
+        const record = this.runService.receipt()?.boutRecord;
+        if (!record) return;
+        const hop = record.hop && turn >= record.hop.at ? record.hop : null;
+        const needed = hop ? turn > hopFrontier(hop) : turn > inputFrontier(record) && this.runService.usePossible();
+        if (needed) await this.runService.markTurnSeen(seed, turn);
     }
 
     /** The bell's turn of the bout playing live, or null. */
@@ -1387,6 +1465,117 @@ export class ColosseumScene extends BaseScene {
         });
     }
 
+    // ─── Seeds and orbs (doc 64 §4.3 S5) ─────────────────────────────────────
+
+    /** The item key (or the Items button): ask for the panel at the next turn boundary, or call it off. */
+    private toggleItem(): void {
+        if (!this.liveBout || !this.boutRunning || this.itemWait || this.hopWait) return;
+        if (!this.pendingItem && !this.runService.usePossible()) return;
+        this.pendingItem = !this.pendingItem;
+        this.publishItems();
+    }
+
+    private publishItems(): void {
+        const record = this.runService.receipt()?.boutRecord;
+        if (!this.liveBout || !record) {
+            this.hud.setItems(null);
+            return;
+        }
+        this.hud.setItems({
+            available: this.runService.usePossible(),
+            pending: this.pendingItem,
+            used: record.uses?.length ?? 0,
+            cap: BALANCE.colosseum.itemsPerBout,
+        });
+    }
+
+    /**
+     * One boundary's use: the pouch, then the target, then the save (the
+     * token leaves the pouch with it). Back from the target returns to the
+     * pouch; "Not now" from either leaves the turn without one.
+     */
+    private async itemTurn(live: LiveBout, seed: number, turn: number): Promise<boolean> {
+        for (;;) {
+            const item = await this.askItemPouch(turn);
+            if (!this.boutRunning || item === null) return false;
+            const target = await this.askItemTarget(live, turn, item);
+            if (!this.boutRunning || target === null) return false;
+            if (target === 'back') continue;
+            const use: ConsumableUse = { turn, item, target };
+            return this.runService.useItem(seed, use);
+        }
+    }
+
+    /** Pause: the pouch's stacks; wait for the token. */
+    private askItemPouch(turn: number): Promise<ItemPouchChoice> {
+        const stacks = this.runService.pouch();
+        const record = this.runService.receipt()?.boutRecord;
+        if (!record || stacks.length === 0) return Promise.resolve(null);
+        return new Promise(resolve => {
+            this.itemWait = {
+                resolve: v => resolve(typeof v === 'string' && stacks.some(s => s.item === v) ? (v as ConsumableId) : null),
+            };
+            this.hud.setItem({
+                phase: 'pouch',
+                turn,
+                stacks: stacks.map(s => ({ item: s.item, count: s.count })),
+                used: record.uses?.length ?? 0,
+                cap: BALANCE.colosseum.itemsPerBout,
+            });
+        });
+    }
+
+    /**
+     * Pause: where the token goes. A seed: a standing fighter of the side it
+     * reaches. An orb: its square centres on the tile of the fighter picked
+     * (each card says how many bodies it would reach), saved as that tile.
+     */
+    private askItemTarget(live: LiveBout, turn: number, item: ConsumableId): Promise<string | { x: number; y: number } | 'back' | null> {
+        const def = COLOSSEUM_CONSUMABLES[item];
+        const reaches: ColosseumSide = def.aim === 'foe' ? 'blue' : ARMY;
+        const bodies = live.sim.entities.filter(e => e.stats.hp > 0 && live.sides.get(e.id) === reaches);
+        const square = def.area === 'square';
+        const squares = new Map<string, { x: number; y: number }>();
+        const targets: ItemTargetView[] = bodies.map((e, i) => {
+            const view: ItemTargetView = this.fighterView(live, e.id, i + 1);
+            if (!square) return view;
+            squares.set(e.id, { x: e.position.x, y: e.position.y });
+            return { ...view, reach: orbReach(e.position, bodies).length };
+        });
+        return new Promise(resolve => {
+            this.itemWait = {
+                squares,
+                resolve: v => {
+                    if (v === 'back') return resolve('back');
+                    const picked = typeof v === 'string' && bodies.some(b => b.id === v) ? v : null;
+                    if (picked === null) return resolve(null);
+                    resolve(square ? { ...squares.get(picked)! } : picked);
+                },
+            };
+            this.hud.setItem({ phase: 'target', turn, item, targets });
+        });
+    }
+
+    /** The item panel's cursor: the targets marked on the field, and an orb's square round the one under it. */
+    private previewItem(marks: readonly { id: string; n?: number }[], selected: string | null): void {
+        const prompt = this.hud.item();
+        const foe = prompt?.phase === 'target' && COLOSSEUM_CONSUMABLES[prompt.item].aim === 'foe';
+        this.presenter?.setMarks(marks.map(m => ({ id: m.id, kind: foe ? 'hit' : 'pick', ...(m.n !== undefined ? { n: m.n } : {}) })), selected);
+        const centre = selected ? this.itemWait?.squares?.get(selected) : undefined;
+        this.presenter?.setSquare(centre ?? null, BALANCE.colosseum.orbRadius);
+    }
+
+    /** The HUD answered the item prompt the bout is waiting on. */
+    private answerItem(choice: ItemPouchChoice | ItemTargetChoice): void {
+        const wait = this.itemWait;
+        if (!wait) return;
+        this.itemWait = null;
+        this.hud.setItem(null);
+        this.presenter?.setMarks([], null);
+        this.presenter?.setSquare(null);
+        wait.resolve(choice);
+    }
+
     /** The HUD answered the hop-in prompt the bout is waiting on. */
     private answerHop(choice: HopOrderChoice | HopPickChoice): void {
         const wait = this.hopWait;
@@ -1494,6 +1683,7 @@ export class ColosseumScene extends BaseScene {
             this.setPaused(false);
             this.boutRunning = false;
             if (this.hopWait) this.answerHop(null);
+            if (this.itemWait) this.answerItem(null);
         }
     }
 
@@ -1573,13 +1763,22 @@ export class ColosseumScene extends BaseScene {
                       purse: r.run.purse,
                       army: r.run.army.map(s => ({ species: s.species, count: s.count, from: s.from })),
                       kit: r.run.kit.length,
+                      items: r.run.items ?? [],
                       pick: r.pick,
                       over: r.run.over,
                       endReason: r.run.endReason ?? null,
                       payout: r.run.payout ?? null,
                       paid: r.paid,
                       sealed: record
-                          ? { bout: record.bout, seed: record.seed, formation: !!record.formation, finalBet: record.finalBet?.stake ?? null, hop: !!record.hop }
+                          ? {
+                                bout: record.bout,
+                                seed: record.seed,
+                                formation: !!record.formation,
+                                finalBet: record.finalBet?.stake ?? null,
+                                hop: !!record.hop,
+                                uses: record.uses ?? [],
+                                seen: record.seen ?? null,
+                            }
                           : null,
                       last: r.last,
                   }

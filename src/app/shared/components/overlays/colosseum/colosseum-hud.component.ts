@@ -27,6 +27,7 @@ import type { ArmyRecruitChoice, ArmySettled } from '../../../lib/colosseum/colo
 import type { ColosseumFighterSpec, ColosseumSide } from '../../../lib/colosseum/colosseum-types';
 import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
+import { ColosseumItemPanelComponent } from './colosseum-item-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
@@ -65,6 +66,10 @@ const DEFEATED_ID = 'f:';
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
  *   shares, the momentum of the last few turns, and the speed.
  * - **Hop-in** (above the scoreboard, while the bout waits on it).
+ * - **Seeds and orbs** (doc 64 §4.3 S5): the top bar's Items button (U or
+ *   the pad's LB, both named on it) asks for the item panel at the next
+ *   turn boundary, and pressed again before then calls it off. The panel
+ *   takes the hop-in's place above the scoreboard while the bout waits.
  *
  * Input is the lib's (owner 2026-10-26: one focus fix for every screen):
  * every control is a lib button or range, the overlay claims the pad and the
@@ -83,6 +88,7 @@ const DEFEATED_ID = 'f:';
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
         ColosseumHopPanelComponent,
+        ColosseumItemPanelComponent,
         ColosseumArmyPickerComponent,
         // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
@@ -121,6 +127,19 @@ const DEFEATED_ID = 'f:';
                                 {{ t(c.pilot ? 'story.colosseum.control.release' : 'story.colosseum.control.take', { key: hotkeyName(controlAction) }) }}
                             </button>
                         }
+                    }
+                    @if (store.stage() === 'watching' && store.items(); as it) {
+                        <button type="button"
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-items-toggle"
+                            [attr.aria-pressed]="it.pending"
+                            [attr.aria-disabled]="(!it.available && !it.pending) || null"
+                            [disabled]="!!store.item() || store.hop() !== null"
+                            [attr.aria-describedby]="'colosseum-items-status'"
+                            (click)="toggleItem()">
+                            {{ t('story.colosseum.items.button', { keys: itemKeys() }) }}
+                        </button>
+                        <span id="colosseum-items-status" class="control" data-testid="colosseum-items-status" [attr.data-state]="it.pending ? 'pending' : 'open'">{{ itemsText() }}</span>
                     }
                     <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
                     <app-colosseum-view-toggle />
@@ -237,6 +256,10 @@ const DEFEATED_ID = 'f:';
                 @if (store.stage() === 'watching' && store.hop()) {
                     <div class="hop-wrap panel">
                         <app-colosseum-hop-panel />
+                    </div>
+                } @else if (store.stage() === 'watching' && store.item()) {
+                    <div class="hop-wrap panel">
+                        <app-colosseum-item-panel />
                     </div>
                 }
 
@@ -674,7 +697,8 @@ const DEFEATED_ID = 'f:';
                 flex-direction: column;
                 min-height: 0;
             }
-            .hop-wrap app-colosseum-hop-panel {
+            .hop-wrap app-colosseum-hop-panel,
+            .hop-wrap app-colosseum-item-panel {
                 flex: 1 1 auto;
                 min-height: 0;
             }
@@ -708,6 +732,7 @@ export class ColosseumHudComponent {
     protected readonly logAction = INPUT_ACTIONS.COLOSSEUM_LOG;
     protected readonly controlAction = INPUT_ACTIONS.COLOSSEUM_CONTROL;
     protected readonly pauseAction = INPUT_ACTIONS.COLOSSEUM_PAUSE;
+    protected readonly itemAction = INPUT_ACTIONS.COLOSSEUM_ITEM;
     protected readonly receipt = this.run.receipt;
     protected readonly rules = BALANCE.colosseum;
 
@@ -838,6 +863,8 @@ export class ColosseumHudComponent {
         const s = this.store.settled();
         if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
         const hop = this.store.hop();
+        const item = this.store.item();
+        if (item) return this.t('story.colosseum.items.title');
         if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
         if (this.store.stage() === 'watching' && this.store.paused()) return this.t('story.colosseum.pause.title');
@@ -869,6 +896,27 @@ export class ColosseumHudComponent {
 
     protected toggleControl(): void {
         this.store.act()?.hopToggle();
+    }
+
+    /** The item key, named for the keyboard AND the pad ("U / LB"), so the prompt reads right on either. */
+    protected itemKeys(): string {
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        const key = this.bindings.keysFor(this.itemAction)[0];
+        const button = this.bindings.buttonsFor(this.itemAction)[0];
+        return [key ? keyName(key, t) : '', button === undefined ? '' : padButtonName(button, t)].filter(Boolean).join(' / ');
+    }
+
+    /** What the item strip says: a use asked for, how many are left this bout, or none. */
+    protected itemsText(): string {
+        const it = this.store.items();
+        if (!it) return '';
+        if (it.pending) return this.t('story.colosseum.items.pending');
+        if (!it.available) return this.t(it.used >= it.cap ? 'story.colosseum.items.capped' : 'story.colosseum.items.empty');
+        return this.t('story.colosseum.items.left', { n: it.cap - it.used });
+    }
+
+    protected toggleItem(): void {
+        this.store.act()?.itemToggle();
     }
 
     /** Where focus was when a panel opened, to hand it back when it closes. */
@@ -916,6 +964,7 @@ export class ColosseumHudComponent {
                 if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT && this.store.hop()?.phase !== 'order') this.toggle('kit');
                 else if (event.action === INPUT_ACTIONS.COLOSSEUM_LOG) this.toggle('log');
                 else if (event.action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_ITEM) this.toggleItem();
                 else if (event.action === INPUT_ACTIONS.COLOSSEUM_PAUSE) this.togglePause();
             });
 
@@ -957,7 +1006,7 @@ export class ColosseumHudComponent {
             const root = this.root()?.nativeElement;
             const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
             if (paused) {
-                const busy = this.store.panel() !== null || this.store.hop() !== null;
+                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null;
                 if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
             } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
                 this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
@@ -1008,6 +1057,12 @@ export class ColosseumHudComponent {
             this.toggle(panel);
             return true;
         }
+        const item = this.store.item();
+        if (item) {
+            if (item.phase === 'target') this.store.act()?.itemTarget('back');
+            else this.store.act()?.itemPick(null);
+            return true;
+        }
         const hop = this.store.hop();
         if (hop?.phase === 'pick') {
             this.store.act()?.hopPick(null);
@@ -1041,6 +1096,7 @@ export class ColosseumHudComponent {
         if (!action) return;
         event.preventDefault();
         if (action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+        else if (action === INPUT_ACTIONS.COLOSSEUM_ITEM) this.toggleItem();
         else if (action === INPUT_ACTIONS.COLOSSEUM_PAUSE) this.togglePause();
         else this.toggle(action === INPUT_ACTIONS.COLOSSEUM_KIT ? 'kit' : 'log');
     }
