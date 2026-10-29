@@ -11,7 +11,7 @@ import type { Scene } from 'phaser';
 import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
-import { StadiumSpriteDiagnostics, evictStadiumTestSprites } from './stadium-sprite-diagnostics';
+import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
 import { liveZoneWaterTextures, observeZoneWater } from './zone-water-observation';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { ResetLifecycleOwner } from './reset-lifecycle-diagnostics';
@@ -878,6 +878,14 @@ export class TestApiService {
                 if (!game) throw new Error('No Phaser game');
                 const loader = this.injector.get(PokemonLoaderService);
                 return evictStadiumTestSprites(game, id => loader.unloadPokemon(id));
+            },
+            /** One species' loads in the Stadium this visit (`stadiumSpeciesLoads`); null outside it. */
+            stadiumSpeciesLoads: (dexNo: string) => {
+                if (!isDevMode() && !environment.debugHooks) return null;
+                const club = this.scenes.getCurrentScene()?.game.scene.getScenes(true)
+                    .find(scene => scene.scene.key === 'ClubScene') as (Scene & { debugLifecycleVisit?: number }) | undefined;
+                if (!club) return null;
+                return stadiumSpeciesLoads(club, this.injector.get(PokemonLoaderService).debugLoadSnapshots(club), dexNo);
             },
             // ─── read: live dungeon state ───
             bossArenaAmbience: () => {

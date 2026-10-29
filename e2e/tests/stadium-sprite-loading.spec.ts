@@ -2,7 +2,8 @@ import { test, expect } from '../helpers/fixtures';
 import type { APIResponse, Page, Route } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
 import { nextFrame } from '../helpers/walk';
-import type { StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
+import type { StadiumSpeciesLoads, StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
+import { CLUB_DANCER_ANIMATIONS, CLUB_PLAYER_ANIMATIONS } from '../../src/app/shared/config/rhythm.config';
 
 interface Report { frames: number; actors: StadiumSpriteSnapshot[]; violations: StadiumSpriteViolation[] }
 // The peer shares Plusle's cold atlases with the cast. Phaser's scene loader
@@ -74,6 +75,18 @@ class AtlasBarrier {
 
 const report = (page: Page): Promise<Report> => page.evaluate(() => (window as any).__pmdTestApi.stadiumSprites());
 
+/** Plusle's loads this visit, apart from the rest of the room's (`stadiumSpeciesLoads`). */
+const plusleLoads = (page: Page): Promise<StadiumSpeciesLoads | null> =>
+    page.evaluate(() => (window as any).__pmdTestApi.stadiumSpeciesLoads('0311'));
+
+/** The two things in the room that load Plusle: the cast's dancer, and the peer's ghost. */
+const PLUSLE_LOADS = [CLUB_DANCER_ANIMATIONS, CLUB_PLAYER_ANIMATIONS].map(set => `:anims:${[...set].sort().join(',')}`);
+
+/** Both asked, both gave up, and none of Plusle's files is left in the room's loader. */
+const plusleGaveUp = (loads: StadiumSpeciesLoads | null): boolean => !!loads && loads.files.length === 0 &&
+    loads.loads.every(load => load.state === 'error') &&
+    PLUSLE_LOADS.every(suffix => loads.loads.some(load => load.cacheKey.endsWith(suffix)));
+
 /**
  * Every readiness wait in this file goes through here, so a condition that
  * never holds fails as itself, by name, with the frame count and the actors
@@ -86,8 +99,9 @@ async function until(page: Page, condition: string, holds: () => Promise<boolean
     } catch (error) {
         const state = await report(page).catch(() => null);
         const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene()).catch(() => null);
+        const plusle = await plusleLoads(page).catch(() => null);
         await test.info().attach(`never held: ${condition}`, {
-            body: JSON.stringify({ scene, frames: state?.frames, actors: state?.actors, violations: state?.violations }, null, 2),
+            body: JSON.stringify({ scene, frames: state?.frames, plusle, actors: state?.actors, violations: state?.violations }, null, 2),
             contentType: 'application/json',
         }).catch(() => undefined);
         throw error;
@@ -255,12 +269,25 @@ test.describe('Stadium sprite loading at rendered frames', () => {
                 await enter(page);
                 await heldFrames(page, barrier);
                 await barrier.finish('fail');
+                // Plusle's loads, not the room's. The cast is built one member
+                // at a time (`ClubScene.buildCast` awaits each), and Plusle is
+                // the first of the crowd, so the scene loader stays busy until
+                // the eleven sheets queued behind it land: from the CDN, since
+                // the cast is freed on every departure and `page.route` turns
+                // the HTTP cache off. Waiting for the whole loader to go idle
+                // waited on that, and ran out its 10 s on CI (nightly
+                // 40720561966, build-sites 40783052053).
+                await until(page, 'the cast\'s and the peer\'s Plusle loads gave up after the failed atlases',
+                    async () => plusleGaveUp(await plusleLoads(page)));
                 // A failed sheet is not asked for again (`PeerGhostLayer.failed`):
-                // the peer's retry used to re-queue it every presence tick, so
-                // this never held and the test died at 90 s.
-                await until(page, 'the ClubScene loader went idle after the failed atlases',
-                    () => page.evaluate(() => !(window as any).__pmdTestApi.loadersBusy().some((loader: { scene: string }) => loader.scene === 'ClubScene')));
-                await nextFrame(page);
+                // the peer's retry used to re-queue it every presence tick, and
+                // the test died at 90 s. Twelve frames on, a retry would be a
+                // loading entry or a new request at the barrier.
+                const asked = barrier.requests.length;
+                await framesAfter(page, (await report(page)).frames, 'Plusle gave up');
+                const settled = await plusleLoads(page);
+                expect(plusleGaveUp(settled), JSON.stringify(settled)).toBe(true);
+                expect(barrier.requests.slice(asked)).toEqual([]);
                 expect((await report(page)).actors.filter(actor => actor.name === 'club-peer' || actor.name === 'club-actor-Plusle').every(actor => !actor.visible && !actor.rendered)).toBe(true);
                 await leave(page);
                 expect((await report(page)).violations).toEqual([]);
