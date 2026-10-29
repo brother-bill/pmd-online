@@ -109,6 +109,38 @@ export class StadiumSpriteDiagnostics {
     }
 }
 
+/** One species' sprite loads in the Stadium, this visit only. */
+export interface StadiumSpeciesLoads {
+    /** The loader service's requests for it, by cache key (`<id>[coat]:anims:<set>`). */
+    loads: { cacheKey: string; state: string; phase: string }[];
+    /** Its files the room's Phaser loader still holds: queued, in flight or processing. */
+    files: string[];
+}
+
+/**
+ * Where ONE species' loads stand in the Stadium, apart from the rest of the
+ * room's. The cast is built one member at a time (`ClubScene.buildCast`
+ * awaits each spawn), so the scene loader as a whole stays busy until the
+ * last barfly's sheet lands. A wait on "the loader is idle" after one
+ * species fails is therefore a wait on every species queued behind it.
+ */
+export function stadiumSpeciesLoads(
+    club: { debugLifecycleVisit?: number; load: Pick<Phaser.Loader.LoaderPlugin, 'list' | 'inflight' | 'queue'> },
+    snapshots: readonly { cacheKey: string; visit?: number; state: string; phase: string }[],
+    dexNo: string,
+): StadiumSpeciesLoads {
+    const id = dexNo.padStart(4, '0');
+    // Every key a sprite manager queues carries the id between underscores
+    // (`Idle_Anim_0311_0000`, `animData_0311_0000`, `pokemon_0311_manifest`).
+    const ofSpecies = new RegExp(`_${id}(?:_|$)`);
+    const files = [club.load.list, club.load.inflight, club.load.queue]
+        .flatMap(set => [...set].filter(file => ofSpecies.test(file.key)).map(file => `${file.type}:${file.key}`));
+    const loads = snapshots
+        .filter(entry => entry.visit === club.debugLifecycleVisit && entry.cacheKey.split(':')[0] === id)
+        .map(({ cacheKey, state, phase }) => ({ cacheKey, state, phase }));
+    return { loads, files };
+}
+
 /** Only the regression species; refuse to evict a texture still used by a display object. */
 export function evictStadiumTestSprites(game: Phaser.Game, unload: (id: string) => void): string[] {
     const selected = (key: string) => /_(?:Anim|Shadow)_0311_/.test(key);

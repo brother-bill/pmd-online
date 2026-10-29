@@ -6,7 +6,8 @@ import { mixSeed } from '../dungeon/rng';
 import { RangeResolver } from '../dungeon/turn-system/range-resolver';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from '../dungeon/turn-system/entity-types';
 import { getPMDMove } from '../pokemon-data';
-import type { ColosseumDay, ColosseumReceipt, ColosseumStepResult } from './colosseum-receipt';
+import type { ColosseumBet, ColosseumDay, ColosseumReceipt, ColosseumStepResult } from './colosseum-receipt';
+import type { ColosseumSide } from './colosseum-types';
 
 /**
  * Hop-in, solo (doc 64 §3.6): once the bell rings the player may take
@@ -131,10 +132,42 @@ export function hopInsLeft(r: Pick<ColosseumReceipt, 'hopIns'>): number {
  */
 export function hopInOffer(r: ColosseumReceipt): number | null {
     const bet = r.bet;
-    if (!bet) return null;
-    const bell = hopInBell(bet.seed, bet.bout);
+    return bet ? boutHopOffer(bet, v1Context(r, bet)) : null;
+}
+
+/**
+ * The open bout a hop-in is saved on: v1's sealed bet and v2's bout record
+ * (`colosseum-army-receipt.ts`) are both one. The seed is the key every
+ * step is checked against, so a stale bout can never take an order.
+ */
+export interface HopBoutRecord {
+    /** The sealed bout seed: `crypto.getRandomValues` when the bout was sealed. */
+    seed: number;
+    hop?: ColosseumHop;
+}
+
+/** What hop-in needs from the run around a bout record. */
+export interface HopRunContext {
+    /** The side whose fighters the player may take (v1: the side backed; v2: the army, red). */
+    side: ColosseumSide;
+    /** The ladder row the bout is fought on: the bell's chance is that row's. */
+    row: number;
+    /** Hop-ins spent this run so far. */
+    hopIns: number;
+}
+
+export type HopRefusal = 'phase' | 'mismatch' | 'stale';
+
+/** A hop step on a bout record: the record to save, and whether it spent the run's hop-in. */
+export type HopStep<B extends HopBoutRecord> = { ok: true; record: B; spent: boolean } | { ok: false; reason: HopRefusal };
+
+const v1Context = (r: ColosseumReceipt, bet: ColosseumBet): HopRunContext => ({ side: bet.side, row: bet.bout, hopIns: r.hopIns ?? 0 });
+
+/** Is a hop-in offered on this bout record? (`hopInOffer`'s rule, on any record.) */
+export function boutHopOffer(record: HopBoutRecord, ctx: HopRunContext): number | null {
+    const bell = hopInBell(record.seed, ctx.row);
     if (bell === null) return null;
-    return bet.hop || hopInsLeft(r) > 0 ? bell : null;
+    return record.hop || ctx.hopIns < C.hopInPerRun ? bell : null;
 }
 
 // ─── Orders → the sim's actions ────────────────────────────────────────────
@@ -285,9 +318,81 @@ function stepToward(entity: DungeonEntity, goal: GridPosition, context: TurnEngi
     return null;
 }
 
-// ─── The receipt's steps ───────────────────────────────────────────────────
+// ─── The bout record's steps (v1's bet and v2's bout record) ──────────────
 
-const refuse = (reason: 'phase' | 'mismatch' | 'stale'): ColosseumStepResult => ({ ok: false, reason });
+const refuseHop = <B extends HopBoutRecord>(reason: HopRefusal): HopStep<B> => ({ ok: false, reason });
+
+/**
+ * The bell rang: open control on this bout record (nothing is spent until
+ * the player takes a fighter). Keyed by the record's seed, once.
+ */
+export function openBoutHop<B extends HopBoutRecord>(
+    record: B,
+    ctx: HopRunContext,
+    sealedSeed: number,
+    /** A test's bell (`ColosseumRunService.useTestHopBell`); the run's hop-ins still count. */
+    testBell?: number,
+): HopStep<B> {
+    if (record.seed !== sealedSeed) return refuseHop('mismatch');
+    if (record.hop) return refuseHop('stale');
+    const at = testBell !== undefined && ctx.hopIns < C.hopInPerRun ? testBell : boutHopOffer(record, ctx);
+    if (at === null) return refuseHop('phase');
+    return { ok: true, record: { ...record, hop: { at, id: null, orders: [], seen: at - 1 } }, spent: false };
+}
+
+/** The AI is about to play `turn`: saved on the record before it is shown. */
+export function markBoutHopSeen<B extends HopBoutRecord>(record: B, sealedSeed: number, turn: number): HopStep<B> {
+    if (record.seed !== sealedSeed) return refuseHop('mismatch');
+    const hop = record.hop;
+    if (!hop || !isNat(turn) || turn < hop.at || turn > MAX_ORDERS + 1) return refuseHop('phase');
+    if (turn <= hopFrontier(hop)) return refuseHop('stale');
+    return { ok: true, record: { ...record, hop: { ...hop, seen: turn } }, spent: false };
+}
+
+/**
+ * Save the order for one turn on the record (turns only go forward, past
+ * anything the AI already played). The first fighter taken on a record
+ * spends the run's hop-in (`spent`); a release hands control back.
+ */
+export function recordBoutHopOrder<B extends HopBoutRecord>(
+    record: B,
+    ctx: HopRunContext,
+    sealedSeed: number,
+    order: HopOrder,
+): HopStep<B> {
+    if (record.seed !== sealedSeed) return refuseHop('mismatch');
+    const hop = record.hop;
+    if (!hop || order.turn < hop.at) return refuseHop('phase');
+    if (order.turn <= hopFrontier(hop)) return refuseHop('stale');
+    if (!isOrder(order) || hop.orders.length >= MAX_ORDERS) return refuseHop('phase');
+    const pilot = hopPilot(hop);
+    if (order.release) {
+        if (!pilot) return refuseHop('phase');
+        return { ok: true, record: { ...record, hop: { ...hop, orders: [...hop.orders, order] } }, spent: false };
+    }
+    const id = order.id ?? pilot;
+    if (!id || !id.startsWith(ctx.side === 'red' ? 'r' : 'b')) return refuseHop('phase');
+    const first = hop.id === null;
+    if (first && ctx.hopIns >= C.hopInPerRun) return refuseHop('phase');
+    return { ok: true, record: { ...record, hop: { ...hop, id: hop.id ?? id, orders: [...hop.orders, { ...order, id }] } }, spent: first };
+}
+
+// ─── v1's receipt steps (the bet is the bout record) ───────────────────────
+
+const refuse = (reason: 'phase'): ColosseumStepResult => ({ ok: false, reason });
+
+/** A hop step on v1's open bet, as a receipt step. */
+function v1Step(r: ColosseumReceipt, day: ColosseumDay, step: HopStep<ColosseumBet>): ColosseumStepResult {
+    if (!step.ok) return step;
+    return {
+        ok: true,
+        step: {
+            receipt: { ...r, rev: r.rev + 1, bet: step.record, ...(step.spent ? { hopIns: (r.hopIns ?? 0) + 1 } : {}) },
+            moneyDelta: 0,
+            day,
+        },
+    };
+}
 
 /**
  * The bell rang: open control for this bet (nothing is spent until the
@@ -302,12 +407,7 @@ export function openHopIn(
 ): ColosseumStepResult {
     const bet = r.bet;
     if (!bet || r.run.over) return refuse('phase');
-    if (bet.seed !== sealedSeed) return refuse('mismatch');
-    if (bet.hop) return refuse('stale');
-    const at = testBell !== undefined && hopInsLeft(r) > 0 ? testBell : hopInOffer(r);
-    if (at === null) return refuse('phase');
-    const hop: ColosseumHop = { at, id: null, orders: [], seen: at - 1 };
-    return { ok: true, step: { receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop } }, moneyDelta: 0, day } };
+    return v1Step(r, day, openBoutHop(bet, v1Context(r, bet), sealedSeed, testBell));
 }
 
 /**
@@ -317,11 +417,7 @@ export function openHopIn(
 export function markHopSeen(r: ColosseumReceipt, sealedSeed: number, turn: number, day: ColosseumDay): ColosseumStepResult {
     const bet = r.bet;
     if (!bet || r.run.over) return refuse('phase');
-    if (bet.seed !== sealedSeed) return refuse('mismatch');
-    const hop = bet.hop;
-    if (!hop || !isNat(turn) || turn < hop.at || turn > MAX_ORDERS + 1) return refuse('phase');
-    if (turn <= hopFrontier(hop)) return refuse('stale');
-    return { ok: true, step: { receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop: { ...hop, seen: turn } } }, moneyDelta: 0, day } };
+    return v1Step(r, day, markBoutHopSeen(bet, sealedSeed, turn));
 }
 
 /**
@@ -337,33 +433,7 @@ export function recordHopOrder(
 ): ColosseumStepResult {
     const bet = r.bet;
     if (!bet || r.run.over) return refuse('phase');
-    if (bet.seed !== sealedSeed) return refuse('mismatch');
-    const hop = bet.hop;
-    if (!hop || order.turn < hop.at) return refuse('phase');
-    if (order.turn <= hopFrontier(hop)) return refuse('stale');
-    if (!isOrder(order) || hop.orders.length >= MAX_ORDERS) return refuse('phase');
-    const pilot = hopPilot(hop);
-    if (order.release) {
-        if (!pilot) return refuse('phase');
-        return { ok: true, step: { receipt: { ...r, rev: r.rev + 1, bet: { ...bet, hop: { ...hop, orders: [...hop.orders, order] } } }, moneyDelta: 0, day } };
-    }
-    const id = order.id ?? pilot;
-    if (!id || !id.startsWith(bet.side === 'red' ? 'r' : 'b')) return refuse('phase');
-    const first = hop.id === null;
-    if (first && hopInsLeft(r) <= 0) return refuse('phase');
-    return {
-        ok: true,
-        step: {
-            receipt: {
-                ...r,
-                rev: r.rev + 1,
-                bet: { ...bet, hop: { ...hop, id: hop.id ?? id, orders: [...hop.orders, { ...order, id }] } },
-                ...(first ? { hopIns: (r.hopIns ?? 0) + 1 } : {}),
-            },
-            moneyDelta: 0,
-            day,
-        },
-    };
+    return v1Step(r, day, recordBoutHopOrder(bet, v1Context(r, bet), sealedSeed, order));
 }
 
 // ─── Parse (the receipt reads these fail-closed) ───────────────────────────

@@ -2582,6 +2582,66 @@ export const BALANCE = {
         hopInBellTurns: [3, 8],
         /** Bouts a player may hop into per run. */
         hopInPerRun: 2,
+
+        // ─── v2: the army run (doc 64 v2 §1, §5, §6) ───
+        // Read by the v2 run core (`colosseum-army*.ts`, `colosseum-opponents.ts`)
+        // only; the v1 run and receipt above keep their own keys until the
+        // cutover deletes them (§13.1).
+        /** Bouts in a v2 run, the Final included (owner (d), 2026-10-28). */
+        bouts: 8,
+        /**
+         * The ladder row each v2 bout is fought on: rows 1 and 3–9, so the
+         * second 16 × 10 opener is the one dropped (§1.1). Run core only:
+         * recalibration makes the ladder 8 rows and deletes this (§3.3).
+         */
+        cardRows: [0, 2, 3, 4, 5, 6, 7, 8],
+        /**
+         * The prize for each won bout before the Final, into the purse
+         * (owner (c): no entry fee). Back-loaded so playing on always earns
+         * more per minute than winning bout 1 and starting again (§5.1 E1).
+         */
+        prizes: [50, 100, 200, 350, 500, 650, 850],
+        /** The Final's bonus, paid on a win, bet or no bet. */
+        finalPrize: 1_500,
+        /**
+         * The Final bet (owner (a)): the whole purse at this fixed multiple,
+         * stake included. Never priced from odds (§6.2 B2).
+         */
+        finalBetMultiple: 2,
+        /** Share of the purse kept when the last heart goes without a bet, rounded down (§1.4 R9a). */
+        bustKeepShare: 0.5,
+        /** Hearts a run starts with; a lost bout costs one, a draw none (owner (b)). */
+        hearts: 3,
+        /**
+         * The most fighters the army fields, per bout: the draft's 3 up to
+         * `maxPerSide` in the Final (§1.1). A growth of 3–5 a bout is what
+         * makes recruiting matter.
+         */
+        armyCap: [3, 6, 9, 13, 17, 21, 25, 30],
+        /**
+         * The level the whole army fights at, per bout: the midpoint of the
+         * bout's ladder `levels`, rounded down. The opponent keeps the
+         * bank's own levels.
+         */
+        armyLevel: [11, 16, 20, 23, 26, 30, 33, 36],
+        /** The draft: pick `draftPicks` of `draftOffers` species, the offers covering at least `draftMinTypes` primary types (§1.2 R1). */
+        draftOffers: 6,
+        draftPicks: 3,
+        draftMinTypes: 4,
+        /** Species offered as a recruit after each bout, besides the foes just beaten (§1.3 R3). */
+        recruitOffers: 3,
+        /**
+         * The bout (0-based, the bout the recruit joins for) from which the
+         * recruit offers come from the mid pool, then the giants: small
+         * bodies before that (§1.3 R3).
+         */
+        recruitTierFrom: { mid: 1, giants: 3 },
+        /** Kit pieces in a v2 Spoils offer; the consumables child adds the pouch as the third choice (§4.1 S1). */
+        spoilsPieces: 2,
+        /** Kit pieces on Kecleon's v2 stall (§4.1 S2); its consumable stacks come with the consumables child. */
+        stallPieces: 2,
+        /** A stall piece's price in Poké, from the purse (§4.4). No legendaries are for sale. */
+        stallPrices: { common: 150, uncommon: 300, rare: 600 },
     },
 
     /**
