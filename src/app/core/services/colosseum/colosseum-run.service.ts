@@ -36,7 +36,6 @@ import {
     closeArmyStall,
     draftArmy,
     grantArmyItems,
-    markArmyHopSeen,
     markArmyTurnSeen,
     musterArmy,
     openArmyHopIn,
@@ -449,11 +448,6 @@ export class ColosseumRunService {
     async openHopIn(seed: number): Promise<boolean> {
         const bell = this.testBell ?? undefined;
         return this.step((profile, day) => openArmyHopIn(this.mustRead(profile), seed, day, bell));
-    }
-
-    /** The AI plays `turn` after the bell: saved before it is shown. */
-    async markHopSeen(seed: number, turn: number): Promise<boolean> {
-        return this.step((profile, day) => markArmyHopSeen(this.mustRead(profile), seed, turn, day));
     }
 
     /** Save an order (a fighter's action, or a release) for one turn, before that turn plays. */
