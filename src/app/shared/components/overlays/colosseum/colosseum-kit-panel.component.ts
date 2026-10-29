@@ -14,10 +14,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * spoils/upgrades that are being applied?"). Always one press away: the
  * top bar's Kit button, K, or the pad's Y (`INPUT_ACTIONS.COLOSSEUM_KIT`).
  *
- * Every piece held, in plain words, with whom it reaches when a side is
- * known (picked on the bet, or backed in the bout playing); then the total
- * (resolved on that side, after the caps, or the plain sum before one is
- * picked), and the caps when the kit reaches one.
+ * Every piece held, in plain words, with whom it reaches in the army once
+ * there is one (the next bout's, or the one playing); then the total
+ * (resolved on the army, after the caps, or the plain sum before the
+ * draft), and the caps when the kit reaches one.
  */
 @Component({
     selector: 'app-colosseum-kit-panel',
@@ -162,9 +162,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class ColosseumKitPanelComponent {
-    /** The bout the kit would fight in (the bet's, or the one playing). */
+    /** The bout the kit would fight in (the next one, or the one playing). */
     readonly matchup = input<ColosseumMatchup | null>(null);
-    /** The side it goes on: the bet's pick, or the side backed. */
+    /** The side it goes on: the army's (Red), once there is an army. */
     readonly side = input<ColosseumSide | null>(null);
     /** The key or pad button that toggles the panel, for its Close label. */
     readonly hotkey = input('K');
