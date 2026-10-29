@@ -292,7 +292,10 @@ export function crowdSlots(strip: StandStrip, spacingPx: number): CrowdSlot[] {
 /**
  * The camera for a world rectangle inside a screen rectangle of a
  * `canvas`-sized game: the largest zoom step that fits, and the world point
- * the camera centres on so the rectangle lands centred in the view. Steps
+ * the camera centres on so the rectangle lands centred in the view. The
+ * canvas is the LIVE game size (1920 wide at 16:9, wider on a wider screen),
+ * so it has no default: a guessed 1920 frames the pit in the left 1920 px of
+ * a wider canvas. Steps
  * keep pixel art on clean multiples where they can (doc 64 §3.7: 3× opener,
  * 2× mid-card, 1.5× late).
  */
@@ -300,7 +303,7 @@ export function fitCamera(
     world: { x: number; y: number; w: number; h: number },
     view: { x: number; y: number; w: number; h: number },
     steps: readonly number[],
-    canvas: { w: number; h: number } = { w: 1920, h: 1080 },
+    canvas: { w: number; h: number },
 ): { zoom: number; centerX: number; centerY: number } {
     const fit = Math.min(view.w / world.w, view.h / world.h);
     const zoom = steps.find(s => s <= fit + 1e-9) ?? fit;
