@@ -247,6 +247,15 @@ const HOME_LOAN_TIERS = HOME_TIERS.filter(def => def.loanPoke > 0).map(def => de
 const STATUS_WEATHERS = members<StatusWeather>()([
     'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
 ]);
+const STATUS_TYPES = members<StatusType>()([
+    'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
+    'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'protect',
+    'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
+    'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
+    'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
+    'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
+    'counter', 'mirrorCoat', 'metalBurst',
+]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
     'pass', 'hatch', 'bell', 'plate', 'table',
@@ -266,17 +275,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // dungeon.scene's WEATHER_FLAVOR_KEYS — the floor weathers, which are the panel's.
     'dungeon.log.weather.flavor.*': one(STATUS_WEATHERS),
     'story.status.weather.*': one(STATUS_WEATHERS),
-    'story.status.state.*': one(
-        members<StatusType>()([
-            'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
-            'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'protect',
-            'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
-            'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
-            'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
-            'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
-            'counter', 'mirrorCoat', 'metalBurst',
-        ]),
-    ),
+    'story.status.state.*': one(STATUS_TYPES),
+    // status-name.ts's statusNameKey: the HUD chip's name.
+    'dungeon.status.name.*': one(STATUS_TYPES),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
     'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled'])),
     'story.party.tactics.*.label': one(ALLY_TACTICS),
