@@ -7837,6 +7837,29 @@
                 "interrupted": "グラフィックデバイスがリセットされたため3Dビューを停止しました。試合は2Dで続きます。",
                 "dismiss": "OK",
                 "canvas": "3Dのアリーナ。試合、HUD、操作はすべて2Dと同じです。"
+            },
+            "picker": {
+                "army": "きみの軍団",
+                "armyEmpty": "まだ仲間がいない。",
+                "opponent": "次の相手",
+                "offers": {
+                    "draft": "軍団をえらぼう",
+                    "recruit": "部隊をスカウト"
+                },
+                "pickCount": "{{count}}体えらぶ",
+                "picked": "{{limit}}体中{{picked}}体えらんだ",
+                "busy": "少し待ってね…",
+                "confirm": "決定",
+                "level": "Lv {{level}}",
+                "count": "×{{count}}",
+                "shiny": "色違い",
+                "moves": "{{species}}の技",
+                "source": {
+                    "draft": "ドラフト",
+                    "recruit": "スカウト",
+                    "defeated": "倒した相手",
+                    "opponent": "相手"
+                }
             }
         },
         "loading": {
