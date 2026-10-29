@@ -314,12 +314,16 @@ function isFormation(v: unknown): v is GridPosition[] {
     );
 }
 
-function isBoutRecord(v: unknown, run: ArmyRun): v is ArmyBoutRecord {
+function isBoutRecord(v: unknown, run: ArmyRun, hopIns: number): v is ArmyBoutRecord {
     if (!isObj(v) || v['bout'] !== run.bout || run.over || !isInt(v['seed']) || !isStr(v['matchupId'])) return false;
-    if (v['formation'] !== undefined && !isFormation(v['formation'])) return false;
+    // One tile per fighter: the pit's bounds need the bank, so the seal checks those (`validFormation`).
+    const formation = v['formation'];
+    if (formation !== undefined && !(isFormation(formation) && formation.length === armyBodies(run.army))) return false;
     const hop = v['hop'];
     // The army is Red: no order is ever for the other side.
     if (hop !== undefined && !(isHop(hop) && (hop.id === null || hop.id.startsWith('r')))) return false;
+    // A hop with a pilot spent a hop-in (`recordBoutHopOrder`), so the run counts one.
+    if (hop !== undefined && hop.id !== null && hopIns === 0) return false;
     const bet = v['finalBet'];
     if (bet === undefined) return true;
     return isObj(bet) && Object.keys(bet).length === 1 && bet['stake'] === finalBetStake(run);
@@ -350,14 +354,15 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     const bought = v['stallBought'];
     if (!Array.isArray(bought) || !bought.every(i => isNat(i) && i < C.stallPieces) || new Set(bought).size !== bought.length) return false;
     if (bought.length > 0 && pick !== 'stall') return false;
+    const hopIns = v['hopIns'] === undefined ? 0 : v['hopIns'];
+    if (!isNat(hopIns) || hopIns > C.hopInPerRun) return false;
     const record = v['boutRecord'];
-    if (record !== null && (pick !== null || !isBoutRecord(record, run))) return false;
+    if (record !== null && (pick !== null || !isBoutRecord(record, run, hopIns))) return false;
     const last = v['last'];
     if (last !== null && (!isSettled(last) || last.bout >= run.bout)) return false;
     // A pick between bouts follows a settled bout, and the Spoils only a won one.
     if ((pick === 'recruit' || pick === 'muster' || pick === 'spoils') && last === null) return false;
-    if (pick === 'spoils' && (last as ArmySettled).outcome !== 'win') return false;
-    return v['hopIns'] === undefined || (isNat(v['hopIns']) && v['hopIns'] <= C.hopInPerRun);
+    return pick !== 'spoils' || (last as ArmySettled).outcome === 'win';
 }
 
 /**

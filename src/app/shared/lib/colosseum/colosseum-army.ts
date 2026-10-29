@@ -212,7 +212,8 @@ export function recruitSquad(bout: number, bodies: number, species: string): num
  * The recruit offers for bout `bout` (the bout the recruit joins for):
  * `recruitOffers` distinct species from the bout's tier, none on the card
  * (`exclude`) or already in the army, each a squad of `recruitSquad`.
- * Deterministic in (run seed, bout).
+ * None when the army has no free body (`addSquad` would refuse a squad of
+ * 0). Deterministic in (run seed, bout).
  */
 export function recruitOffers(
     bank: ColosseumBank,
@@ -229,14 +230,16 @@ export function recruitOffers(
     const bodies = armyBodies(army);
     return shuffled(pool, rng)
         .slice(0, C.recruitOffers)
-        .map(species => ({ species, count: recruitSquad(bout, bodies, species), from: 'recruit' as const }));
+        .map(species => ({ species, count: recruitSquad(bout, bodies, species), from: 'recruit' as const }))
+        .filter(o => o.count > 0);
 }
 
 /**
  * The foes just beaten, as recruits for bout `bout` (§1.3 R3, §7 V2): each
  * species of the beaten side the army lacks, as a plain species (a mega
  * joins as itself unmega'd), a legend as one body. A species the card
- * fields again later (`later`) is left out, so the army never meets itself.
+ * fields again later (`later`) is left out, so the army never meets itself,
+ * and so is one with no free body to join with (`addSquad` would refuse it).
  */
 export function defeatedOffers(
     beaten: ArmyOpponent,
@@ -249,8 +252,10 @@ export function defeatedOffers(
     const out: ArmyOffer[] = [];
     for (const f of beaten.fighters) {
         if (have.has(f.species) || later.has(f.species) || out.some(o => o.species === f.species)) continue;
+        const count = recruitSquad(bout, bodies, f.species);
+        if (count <= 0) continue;
         const shiny = beaten.fighters.some(g => g.species === f.species && g.shiny);
-        out.push({ species: f.species, count: recruitSquad(bout, bodies, f.species), from: 'defeated', ...(shiny ? { shiny: true as const } : {}) });
+        out.push({ species: f.species, count, from: 'defeated', ...(shiny ? { shiny: true as const } : {}) });
     }
     return out;
 }
