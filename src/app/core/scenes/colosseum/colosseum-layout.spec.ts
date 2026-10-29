@@ -8,6 +8,7 @@ import {
     TILE,
     arenaLayout,
     crowdSlots,
+    fitCamera,
     inTunnel,
     ringOf,
     type ArenaLayout,
@@ -100,5 +101,89 @@ describe('crowdSlots: the packed stands', () => {
     it('seats the same crowd every build', () => {
         const strip = layout.strips[0]!;
         expect(crowdSlots(strip, spacing)).toEqual(crowdSlots(strip, spacing));
+    });
+});
+
+describe('fitCamera: the pit centred in the room the HUD leaves, on the live canvas', () => {
+    const steps = BALANCE.colosseumPresenter.zoomSteps;
+    const RING_AT = 11; // `RING`: the pit's first tile.
+    // ColosseumScene's reserves, in design px (equal to canvas px at 1080
+    // tall): the top bar 72, the side panel 656, the placement panel 440,
+    // the scoreboard 132, and a 16 px foot when no scoreboard shows.
+    const stages = {
+        ready: { margin: APRON + 1, side: 656, bottom: 16 },
+        watching: { margin: APRON, side: 0, bottom: 132 },
+        placing: { margin: APRON, side: 440, bottom: 16 },
+    } as const;
+    type Stage = keyof typeof stages;
+
+    /** `ColosseumScene.cameraFit` for a pit, a stage and a canvas width. */
+    function frame(pit: { w: number; h: number }, stage: Stage, width: number) {
+        const { margin, side, bottom } = stages[stage];
+        const canvas = { w: width, h: 1080 };
+        const world = {
+            x: (RING_AT - margin) * TILE,
+            y: (RING_AT - margin) * TILE,
+            w: (pit.w + margin * 2) * TILE,
+            h: (pit.h + margin * 2) * TILE,
+        };
+        const view = { x: 0, y: 72, w: width - side, h: 1080 - 72 - bottom };
+        return { world, view, canvas, fit: fitCamera(world, view, steps, canvas) };
+    }
+
+    /** Where a world point lands on the canvas under a fit. */
+    const onScreen = (fit: ReturnType<typeof fitCamera>, canvas: { w: number; h: number }, x: number, y: number) => ({
+        x: (x - fit.centerX) * fit.zoom + canvas.w / 2,
+        y: (y - fit.centerY) * fit.zoom + canvas.h / 2,
+    });
+
+    it('16:9 golden numbers: the first and the last pit on the card, every stage', () => {
+        const first = { w: 16, h: 10 };
+        const last = { w: 34, h: 20 };
+        expect(arenaLayout(first.w, first.h).pit.x).toBe(RING_AT);
+        expect(frame(first, 'ready', 1920).fit).toEqual({ zoom: 2.5, centerX: 587.2, centerY: 372.8 });
+        expect(frame(first, 'watching', 1920).fit).toEqual({ zoom: 3, centerX: 456, centerY: 394 });
+        const placing = frame(first, 'placing', 1920).fit;
+        expect(placing.zoom).toBe(3);
+        expect(placing.centerX).toBeCloseTo(529.3333, 4);
+        expect(placing.centerY).toBeCloseTo(374.6667, 4);
+        const lastReady = frame(last, 'ready', 1920).fit;
+        expect(lastReady.zoom).toBe(1.25);
+        expect(lastReady.centerX).toBeCloseTo(934.4, 6);
+        expect(lastReady.centerY).toBeCloseTo(481.6, 6);
+        expect(frame(last, 'watching', 1920).fit).toEqual({ zoom: 1.5, centerX: 672, centerY: 524 });
+    });
+
+    it.each(['ready', 'watching', 'placing'] as const)('2400 wide, %s: every pit lands centred in the free area, wholly inside it', stage => {
+        for (const pit of PITS) {
+            const { world, view, canvas, fit } = frame(pit, stage, 2400);
+            const mid = onScreen(fit, canvas, world.x + world.w / 2, world.y + world.h / 2);
+            expect(mid.x).toBeCloseTo(view.x + view.w / 2, 6);
+            expect(mid.y).toBeCloseTo(view.y + view.h / 2, 6);
+            const topLeft = onScreen(fit, canvas, world.x, world.y);
+            const bottomRight = onScreen(fit, canvas, world.x + world.w, world.y + world.h);
+            expect(topLeft.x).toBeGreaterThanOrEqual(view.x - 1e-6);
+            expect(topLeft.y).toBeGreaterThanOrEqual(view.y - 1e-6);
+            expect(bottomRight.x).toBeLessThanOrEqual(view.x + view.w + 1e-6);
+            expect(bottomRight.y).toBeLessThanOrEqual(view.y + view.h + 1e-6);
+            // Never a smaller zoom than the same pit gets at 16:9: the extra width is room.
+            expect(fit.zoom).toBeGreaterThanOrEqual(frame(pit, stage, 1920).fit.zoom);
+        }
+    });
+
+    it('2400 wide: the last pit between bouts takes the extra room as a closer zoom', () => {
+        const { world, view, canvas, fit } = frame({ w: 34, h: 20 }, 'ready', 2400);
+        expect(fit.zoom).toBe(1.5);
+        expect(onScreen(fit, canvas, world.x + world.w / 2, 0).x).toBeCloseTo((2400 - 656) / 2, 6);
+        expect(view.w).toBe(1744);
+    });
+
+    it('a 1920 canvas assumed on a 2400 game frames the pit in the left 1920 px (the bug this pins)', () => {
+        const { world, view, fit: right } = frame({ w: 16, h: 10 }, 'ready', 2400);
+        const wrong = fitCamera(world, view, steps, { w: 1920, h: 1080 });
+        const live = { w: 2400, h: 1080 };
+        const midX = world.x + world.w / 2;
+        expect(onScreen(right, live, midX, 0).x).toBeCloseTo(view.w / 2, 6);
+        expect(onScreen(wrong, live, midX, 0).x).toBeCloseTo(view.w / 2 + (2400 - 1920) / 2, 6);
     });
 });
