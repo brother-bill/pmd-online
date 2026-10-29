@@ -2,17 +2,19 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { Home3dWalkHintService } from '../../../../core/services/home/home-3d-walk-hint.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Home3dWalkService } from '../../../../core/services/home/home-3d-walk.service';
 import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.component';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
 
 /** In-place renderer below the HUD, without a modal gate or a pad claim. */
 @Component({
     selector: 'app-home-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, Home3dViewComponent],
+    imports: [LibGameButtonDirective, HudDockItemDirective, Home3dViewComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
@@ -23,6 +25,18 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 <p role="alert">{{ t('story.home.view3d.load-failed') }}</p>
                 <button libGameBtn variant="secondary" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
             }
+            <!-- In the HUD dock (#3112), beside the chat's corner item, rather
+                 than in the stage's own bottom-right corner where the chat
+                 and the house's Decorate sat too. Declared here, outside the
+                 view's lazy chunk, so it is there while three.js loads.
+                 Named "2D view" alone; the key or pad button in front of it
+                 is a hint, and aria-keyshortcuts says the key. -->
+            <ng-template appHudDockItem [dockOrder]="10">
+                <span class="walk-dock"><button type="button" libGameBtn variant="secondary" class="walk-toggle"
+                    [attr.aria-label]="t('story.home.view3d.to-2d')"
+                    [attr.aria-keyshortcuts]="to2dShortcut()"
+                    (click)="walk.to2d()">{{ to2dPrompt() }}</button></span>
+            </ng-template>
         }
         @if (walk.isOpen() && hint.visible()) {
             <aside class="walk-hint">
@@ -48,17 +62,34 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         .walk-hint { position: absolute; left: 12px; bottom: 12px; max-width: min(420px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--hud-panel-bg); color: var(--pmd-gold); pointer-events: auto; line-height: 1.35; }
         .walk-hint p { margin: 0; }
         button { min-width: 44px; min-height: 44px; }
+        /* In the HUD dock (hud-dock.component.ts): screen space off the
+           dock's one magnified font size, so em for the box and real px only
+           for the 2.5.8 floor (the rule above). */
+        .walk-toggle { padding: 0.3em 0.7em; border-radius: 0.25em; line-height: 1.35; }
+        /* The view's stage-tools fill, at a specificity the lib's hover wash
+           cannot beat: the translucent default sits over the room itself,
+           which may be papered light. */
+        .walk-dock .walk-toggle { background: #101722; }
     `],
 })
 export class Home3dWalkHostComponent {
     protected readonly walk = inject(Home3dWalkService);
     protected readonly hint = inject(Home3dWalkHintService);
     private readonly input = inject(InputDeviceService);
+    private readonly bindings = inject(InputBindingsService);
     protected readonly hintText = computed(() => {
         const binding = this.input.binding(INPUT_ACTIONS.HOME_VIEW_3D);
         return binding
             ? this.t('story.home.view3d.walk-hint-binding', { binding })
             : this.t('story.home.view3d.walk-hint-chip');
+    });
+    /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
+    protected readonly to2dPrompt = computed(() =>
+        this.input.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),
+    );
+    protected readonly to2dShortcut = computed(() => {
+        const key = this.bindings.keysFor(INPUT_ACTIONS.HOME_VIEW_3D)[0];
+        return key ? key.toUpperCase() : null;
     });
     private readonly trans = inject(TranslationService);
 

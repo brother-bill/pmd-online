@@ -158,6 +158,7 @@ describe('game button text contrast', () => {
         source('app/shared/components/overlays/full-view/full-view.component.ts'),
     )?.[1];
     const VIEW = source('app/features/home-3d/home-3d-view.component.ts');
+    const WALK_HOST = source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts');
     const stageFill = /\.stage-tools \.lib-game-btn \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
@@ -191,18 +192,21 @@ describe('game button text contrast', () => {
         }
     });
 
-    it('holds 4.5:1 on the 3D stage tools, and the 2D chip wears the same fill', () => {
+    it('holds 4.5:1 on the 3D stage tools, and the walk dock\'s "2D view" wears the same fill', () => {
         expect(stageFill, 'home-3d-view still fills .stage-tools buttons solid').toBeDefined();
         expect(contrast(TEXT, rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
-        // The chip sits over the room, not over a tool tray: no wash there.
-        const chip = /\.walk-dock \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
-        expect(chip?.toLowerCase()).toBe(stageFill!.toLowerCase());
+        // The walk host's dock button (#3112) sits over the room, not over a
+        // tool tray: a solid fill, never the translucent wash, and its own.
+        const chip = /\.walk-dock \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(WALK_HOST)?.[1];
+        expect(chip, 'the walk host fills its dock button solid').toBeDefined();
+        expect(contrast(TEXT, rgb(chip!))).toBeGreaterThanOrEqual(4.5);
+        expect(chip!.toLowerCase()).toBe(stageFill!.toLowerCase());
+        // The view keeps no 2D button of its own.
+        expect(VIEW).not.toMatch(/walk-toggle/);
     });
 
     it('gives the walk host a text colour of its own', () => {
-        const host = /:host \{([^}]*)\}/.exec(
-            source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts'),
-        )?.[1];
+        const host = /:host \{([^}]*)\}/.exec(WALK_HOST)?.[1];
         const colour = /(?:^|[;\s])color:\s*(#[0-9a-f]{3,6})\s*;/i.exec(host ?? '')?.[1];
         expect(colour, 'the walk host :host declares color').toBeDefined();
         expect(contrast(rgb(colour!), rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
