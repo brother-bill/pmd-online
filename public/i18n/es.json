@@ -4095,9 +4095,13 @@
             "done": "listo",
             "menu": {
                 "title": "Equipo",
-                "empty": "Ahora mismo no te acompaña nadie.",
+                "you": "{{name}} (tú)",
+                "holds_nothing": "no lleva nada",
                 "tactics": "Tácticas",
-                "hint": "Decide cómo lucha un compañero, o cédele el mando."
+                "take": "Quitar el {{item}}",
+                "take_none": "Quitar un objeto",
+                "take_hint": "De vuelta a la mochila.",
+                "hint": "Decide cómo lucha un compañero, cédele el mando o recupera un objeto equipado."
             },
             "tactics": {
                 "title": "Tácticas",
