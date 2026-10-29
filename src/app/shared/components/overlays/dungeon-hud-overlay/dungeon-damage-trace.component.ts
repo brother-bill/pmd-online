@@ -39,9 +39,11 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
                 pointer-events: none;
             }
 
+            /* Above the HUD dock's reach (hud-dock.service.ts), like every
+               other panel in the HUD: the dock owns the bottom-right. */
             .trace-panel {
                 position: absolute;
-                bottom: 16px;
+                bottom: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                 right: 16px;
                 max-width: 420px;
                 background: rgba(0, 0, 0, 0.8);

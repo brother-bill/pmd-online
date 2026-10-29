@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance.config';
 import { UI_PHONE_STORY_BOX_FRACTION } from '../../../config/ui-scale.config';
-import { estimateStoryBoxCovers, topmost } from './scene-covers';
+import { estimateStoryBoxCovers, measureHudCovers, topmost } from './scene-covers';
 
 /**
  * The camera's guess at the story box before one has opened. A phone's box
@@ -28,5 +28,40 @@ describe('estimateStoryBoxCovers', () => {
     it('never estimates the compact box past its cap', () => {
         const [box] = estimateStoryBoxCovers(480, 320, 1.3, { compact: true, boxDesignHeight: 400 });
         expect(box.height).toBe(320 * UI_PHONE_STORY_BOX_FRACTION);
+    });
+});
+
+/**
+ * The boss camera frames around the HUD's pieces element by element, not
+ * around the regions the overlay wraps them in (layout B of #3114): a
+ * region is as wide as its grid area, the piece only as wide as itself.
+ */
+describe('measureHudCovers', () => {
+    afterEach(() => document.body.replaceChildren());
+
+    function place(tag: string, rect: { left: number; top: number; width: number; height: number }): void {
+        const region = document.createElement('div');
+        region.className = 'hud-region';
+        const el = document.createElement(tag);
+        el.getBoundingClientRect = () => DOMRect.fromRect({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+        region.append(el);
+        document.body.append(region);
+    }
+
+    it('measures the status panel, the minimap and the party rail inside their regions', () => {
+        place('app-dungeon-status-panel', { left: 16, top: 16, width: 300, height: 64 });
+        place('app-dungeon-minimap', { left: 16, top: 88, width: 336, height: 192 });
+        place('app-party-sidebar', { left: 1644, top: 16, width: 260, height: 120 });
+        expect(measureHudCovers(document)).toEqual([
+            { left: 16, top: 16, width: 300, height: 64 },
+            { left: 16, top: 88, width: 336, height: 192 },
+            { left: 1644, top: 16, width: 260, height: 120 },
+        ]);
+    });
+
+    it('skips a piece with no box (not rendered yet, or display: none)', () => {
+        place('app-dungeon-status-panel', { left: 16, top: 16, width: 300, height: 64 });
+        place('app-dungeon-minimap', { left: 0, top: 0, width: 0, height: 0 });
+        expect(measureHudCovers(document)).toHaveLength(1);
     });
 });

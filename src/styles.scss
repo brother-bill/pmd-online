@@ -91,6 +91,36 @@
     --hud-panel-bg: rgba(0, 0, 0, 0.8);
     --hud-panel-border: 2px solid rgba(255, 255, 255, 0.28);
     --hud-text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85);
+    // The dungeon HUD's own panel family (layout B of #3114, owner
+    // 2026-10-29): the leader strip, the ally pills, the map plate, the rail's
+    // cards, the job tracker and the floor banner are one frame. Colours
+    // only; the geometry (frame width, radius, drop) and the mixins that put
+    // these together are dungeon-hud-overlay/_dungeon-hud-chrome.scss. Kept
+    // apart from --hud-panel-* above, which ~29 other overlays read.
+    // Every text pair is held to AA over a PURE WHITE floor, the worst one,
+    // in ui-colours.config.spec.ts: the panel composites to #262b41 there.
+    --dhud-panel-bg: rgba(14, 20, 44, 0.9);
+    // The minimap's plate: lighter, so the floor shows under the walls.
+    --dhud-plate-bg: rgba(14, 20, 44, 0.7);
+    --dhud-frame: rgba(168, 192, 255, 0.55);
+    // A header strip (the floor plate, a card's title row) is a wash of
+    // white over the panel, not a second fill.
+    --dhud-header-bg: rgba(255, 255, 255, 0.08);
+    --dhud-header-text: var(--pmd-gold);
+    --dhud-text: #ffffff;
+    // Secondary text: a level, a meter's key, a teammate's whereabouts.
+    --dhud-text-dim: #c6d0e8;
+    // Meters (SC 1.4.11: every fill is 3:1 or better against its track).
+    --dhud-track: rgba(0, 0, 0, 0.6);
+    --dhud-track-edge: rgba(255, 255, 255, 0.3);
+    --dhud-hp-ok: #4fd16b;
+    --dhud-hp-warn: #ffb733;
+    --dhud-hp-low: #ff5b4f;
+    --dhud-belly: #52aaff;
+    // A condition chip (Poison, Reflect, the floor's weather).
+    --dhud-chip-bg: rgba(255, 255, 255, 0.1);
+    --dhud-chip-edge: rgba(255, 255, 255, 0.35);
+    --dhud-chip-text: #ffffff;
     // The Tab menus' panel (hub + dungeon ground menu, pmd-menu-panel.scss):
     // the dialog frame's navy, translucent so the floor shows through.
     // 0.9 is the floor for AA: composited over pure white it is still dark
