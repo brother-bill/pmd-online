@@ -61,6 +61,23 @@ describe('the battle log', () => {
         ]);
     });
 
+    it('writes a seed or an orb with the turn\'s header, then the HP it moved', () => {
+        const writer = new LogWriter(logRoster(OPENING, SIDES));
+        const cued = writer.turnCued([
+            { k: 'item', item: 'blast_seed', side: 'red', at: { x: 9, y: 4 }, targets: ['b0'], effects: [{ id: 'b0', dmg: 9 }] },
+            { k: 'item', item: 'heal_seed', side: 'red', at: { x: 4, y: 4 }, targets: ['r1'], effects: [{ id: 'r1', healed: 5, cured: ['poison'] }] },
+            { k: 'item', item: 'slumber_orb', side: 'red', at: { x: 9, y: 4 }, targets: ['b0'], effects: [{ id: 'b0', status: 'sleep' }] },
+            { k: 'turn', n: 1, hash: 0 },
+        ]);
+        expect(cued.slice(1).map(c => [c.line.kind, c.line.params, c.line.side, c.cue])).toEqual([
+            ['item', { side: 'red', item: 'blast_seed' }, 'red', 'start'],
+            ['itemHit', { who: 'Onix', dmg: 9 }, 'blue', 'start'],
+            ['item', { side: 'red', item: 'heal_seed' }, 'red', 'start'],
+            ['healed', { who: 'Machop #2', n: 5 }, 'red', 'start'],
+            ['item', { side: 'red', item: 'slumber_orb' }, 'red', 'start'],
+        ]);
+    });
+
     it('drops a turn where nothing landed', () => {
         const writer = new LogWriter(logRoster(OPENING, SIDES));
         expect(writer.turn([{ k: 'turn', n: 1, hash: 0 }, { k: 'step', id: 'r0', to: { x: 1, y: 1 }, dir: 'right' }])).toEqual([]);

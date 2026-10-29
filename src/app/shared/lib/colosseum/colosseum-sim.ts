@@ -18,6 +18,7 @@ import type {
 import { getPMDMove } from '../pokemon-data';
 import { PPTracker } from '../dungeon/turn-system/pp-tracker';
 import {
+    STATUS_META,
     StatusEngine,
     disabledMove,
     encoredMove,
@@ -25,16 +26,31 @@ import {
     terrifiedBlocksMove,
     tormentBlocksMove,
 } from '../dungeon/turn-system/status-engine';
+import {
+    COLOSSEUM_CONSUMABLES,
+    aimFits,
+    isConsumableId,
+    orbReach,
+    useCapRefusal,
+    useTurnOpen,
+    type ConsumableEffect,
+    type ConsumableRefusal,
+} from './colosseum-consumables';
 import { applyKitToFighter, kitEffects, kitTotals } from './colosseum-kit';
 import { kittedMatchup, teraTypeFor } from './colosseum-kit-effects';
+import { otherSide } from './colosseum-types';
 import type {
     ColosseumEvent,
     ColosseumFighterSpec,
     ColosseumHit,
+    ColosseumItemEffect,
     ColosseumKits,
     ColosseumMatchup,
     ColosseumResult,
     ColosseumSide,
+    ConsumableId,
+    ConsumableTarget,
+    ConsumableUse,
     KitEffectKind,
 } from './colosseum-types';
 
@@ -98,6 +114,8 @@ interface Fighter {
     locked?: string;
     /** Revived once already (a revive never fires twice on one body). */
     revived?: true;
+    /** A Reviver Seed it holds (doc 64 §4.3): gets up once at this % HP. */
+    reviverSeed?: number;
 }
 
 /** What a side's kit does beyond numbers, resolved once at the bell. */
@@ -257,6 +275,15 @@ function boardHash(fighters: readonly Fighter[], turn: number): number {
 
 /** `mixSeed` salt for the kit's rounding stream. */
 const KIT_STREAM = 0x6b17;
+/** `mixSeed` salt for the seeds and orbs' stream (doc 64 §4.3 S7). */
+const ITEM_STREAM = 0x17e5;
+
+/** A use accepted for a later turn, and the side that made it. */
+interface QueuedUse {
+    side: ColosseumSide;
+    use: ConsumableUse;
+    resolved?: true;
+}
 
 export class ColosseumSim {
     readonly matchup: ColosseumMatchup;
@@ -281,6 +308,15 @@ export class ColosseumSim {
     /** The weather a kit set at the bell (null: clear skies, the bank's bout). */
     private readonly weather: string | null;
     private readonly anySash: boolean;
+    private readonly seed: number;
+    /** Seeds and orbs accepted, resolved and not: the cap counts both. */
+    private readonly uses: QueuedUse[] = [];
+    /**
+     * The tokens' own stream and status engine, made on the first use: the
+     * battle's stream never sees a token, so a bout with no uses plays
+     * exactly the draws it played before they existed.
+     */
+    private items: { stream: () => number; status: StatusEngine } | null = null;
 
     constructor(base: ColosseumMatchup, options: ColosseumSimOptions) {
         // The kit can change who fights (an evolution, a tutor, a
@@ -288,7 +324,8 @@ export class ColosseumSim {
         // matchup, so the presenter draws the fighters that are there.
         const matchup = kittedMatchup(base, options.kits);
         this.matchup = matchup;
-        this.stream = mulberry32(options.seed | 0);
+        this.seed = options.seed | 0;
+        this.stream = mulberry32(this.seed);
         this.status = new StatusEngine(() => this.stream());
         this.record = options.record ?? false;
         const bodies = matchup.red.length + matchup.blue.length;
@@ -396,6 +433,37 @@ export class ColosseumSim {
         if (this.byId.has(id)) this.orders.set(id, action);
     }
 
+    /**
+     * A seed or an orb (doc 64 §4.3), used by `side` for `turn`: 0 is the
+     * bell, n the boundary before turn n. It resolves at the start of that
+     * turn, before anyone decides, on the tokens' own stream. A seed is aimed
+     * at a fighter's id (a foe, or an ally for a Heal, Violent or Reviver
+     * Seed), an orb at a tile in the pit (its square).
+     *
+     * Like a hop-in order, a use is a player's saved input: a replay that
+     * gives the same uses for the same turns plays the same bout. Returns
+     * null when it is accepted, else why not; a refused use changes nothing.
+     * A seed whose target is down by its turn is spent on nothing.
+     */
+    useConsumable(turn: number, item: ConsumableId, target: ConsumableTarget, side: ColosseumSide = 'red'): ConsumableRefusal | null {
+        if (this.outcome) return 'over';
+        if (!isConsumableId(item)) return 'unknown';
+        if (!useTurnOpen(turn, this.turnNumber)) return 'past';
+        if (!this.aimOk(item, target, side)) return 'target';
+        const capped = useCapRefusal(this.uses.filter(q => q.side === side).map(q => q.use), turn);
+        if (capped) return capped;
+        const aim = typeof target === 'string' ? target : { x: target.x, y: target.y };
+        this.uses.push({ side, use: { turn, item, target: aim } });
+        return null;
+    }
+
+    private aimOk(item: ConsumableId, target: ConsumableTarget, side: ColosseumSide): boolean {
+        if (!aimFits(item, target)) return false;
+        if (typeof target !== 'string') return this.inPit(target);
+        const def = COLOSSEUM_CONSUMABLES[item];
+        return this.byId.get(target)?.side === (def.aim === 'foe' ? otherSide(side) : side);
+    }
+
     /** Will fighter `id` decide anything next turn (standing, and not on a half-speed rest)? */
     actsNextTurn(id: string): boolean {
         const fighter = this.byId.get(id);
@@ -413,6 +481,7 @@ export class ColosseumSim {
 
     private playTurn(): void {
         this.turnNumber++;
+        if (this.uses.length > 0 && this.resolveUses()) return;
         const acting = this.initiativeOrder();
 
         // Speed sub-rounds: a fast fighter gets extra MOVEMENT-only steps
@@ -644,14 +713,26 @@ export class ColosseumSim {
         return held;
     }
 
-    /** Reviver Seed / Sacred Ash: a fainting body of a side with revives left gets back up, once. */
+    /**
+     * A fainting body gets back up: on the Reviver Seed it holds (the token,
+     * spent, and the side's kit revives kept for another body), else on the
+     * kit's Reviver Seed or Sacred Ash while the side has revives left, once
+     * a body.
+     */
     private revive(fighter: Fighter): boolean {
         const kit = this.sideKit[fighter.side];
-        if (kit.revives <= 0 || fighter.revived) return false;
-        kit.revives--;
-        fighter.revived = true;
+        let hpPct: number;
+        if (fighter.reviverSeed !== undefined) {
+            hpPct = fighter.reviverSeed;
+            fighter.reviverSeed = undefined;
+        } else {
+            if (kit.revives <= 0 || fighter.revived) return false;
+            kit.revives--;
+            fighter.revived = true;
+            hpPct = kit.reviveHpPct;
+        }
         const entity = fighter.entity;
-        const hp = Math.max(1, Math.round((entity.stats.maxHp * kit.reviveHpPct) / 100));
+        const hp = Math.max(1, Math.round((entity.stats.maxHp * hpPct) / 100));
         entity.stats.hp = hp;
         entity.statuses = [];
         entity.stats.charging = undefined;
@@ -697,6 +778,123 @@ export class ColosseumSim {
         };
         this.outcome = { winner, reason, turns: this.turnNumber, hpShare, survivors, strikes: this.strikeCount };
         if (this.record) this.log.push({ k: 'end', winner, reason });
+    }
+
+    /** Every status the pit lays goes through here: a move's on the battle's engine, a token's on its own. */
+    private applyStatus(
+        engine: StatusEngine,
+        target: DungeonEntity,
+        status: StatusType,
+        source?: DungeonEntity,
+        data?: Parameters<StatusEngine['apply']>[4],
+    ): boolean {
+        if (status === 'terrified') return false;
+        // Lum Berry: the majors never take hold on that side.
+        const side = this.byId.get(target.id)?.side;
+        if (side && this.sideKit[side].immune && LUM_STATUSES.has(status)) return false;
+        return engine.apply(target, status, NO_MESSAGE, source, data);
+    }
+
+    // ─── Seeds and orbs (doc 64 §4.3) ──────────────────────────────────────
+
+    /**
+     * Resolve the uses due this turn (the bell's with turn 1), red's before
+     * blue's, then take the fallen off the board. True when that ended the
+     * bout.
+     */
+    private resolveUses(): boolean {
+        const due = this.uses
+            .filter(q => !q.resolved && q.use.turn <= this.turnNumber)
+            .sort((a, b) => a.use.turn - b.use.turn || (a.side === b.side ? 0 : a.side === 'red' ? -1 : 1));
+        if (due.length === 0) return false;
+        this.items ??= this.itemEngine();
+        const items = this.items;
+        withGameplayRng(items.stream, () => {
+            for (const q of due) {
+                q.resolved = true;
+                this.resolveUse(q.side, q.use, items.status);
+            }
+        });
+        this.sweepFaints();
+        return this.checkEnd();
+    }
+
+    private itemEngine(): { stream: () => number; status: StatusEngine } {
+        const stream = mulberry32(mixSeed(this.seed, ITEM_STREAM));
+        return { stream, status: new StatusEngine(() => stream()) };
+    }
+
+    private resolveUse(side: ColosseumSide, use: ConsumableUse, engine: StatusEngine): void {
+        const def = COLOSSEUM_CONSUMABLES[use.item];
+        const reachSide = def.aim === 'foe' ? otherSide(side) : side;
+        let at: GridPosition;
+        let reached: Fighter[];
+        if (typeof use.target === 'string') {
+            const one = this.byId.get(use.target);
+            at = one ? { ...one.entity.position } : { x: 0, y: 0 };
+            reached = one && this.alive(one) && one.side === reachSide ? [one] : [];
+        } else {
+            at = { x: use.target.x, y: use.target.y };
+            const bodies = this.fighters.filter(f => f.side === reachSide && this.alive(f)).map(f => ({ f, position: f.entity.position }));
+            reached = orbReach(at, bodies).map(b => b.f);
+        }
+        const effects: ColosseumItemEffect[] = [];
+        for (const fighter of reached) {
+            const effect = this.applyToken(def.effect, fighter, engine);
+            if (effect) effects.push(effect);
+        }
+        if (this.record) {
+            this.log.push({ k: 'item', item: use.item, side, at, targets: reached.map(f => f.entity.id), effects });
+        }
+    }
+
+    /** One token's effect on one body: what it did, or null when nothing took. */
+    private applyToken(
+        effect: ConsumableEffect,
+        fighter: Fighter,
+        engine: StatusEngine,
+    ): ColosseumItemEffect | null {
+        const entity = fighter.entity;
+        const id = entity.id;
+        switch (effect.kind) {
+            case 'damage': {
+                const dmg = Math.min(entity.stats.hp, Math.max(1, Math.round((entity.stats.maxHp * effect.pct) / 100)));
+                entity.stats.hp -= dmg;
+                // A blow like any other: it may wake a sleeper, and breaks petrification.
+                if (entity.stats.hp > 0) engine.onDamaged(entity, NO_MESSAGE);
+                return { id, dmg };
+            }
+            case 'status': {
+                if (!this.applyStatus(engine, entity, effect.status)) return null;
+                if (effect.turns !== undefined) {
+                    const laid = entity.statuses?.find(s => s.type === effect.status);
+                    if (laid) laid.turnsLeft = effect.turns;
+                }
+                return { id, status: effect.status };
+            }
+            case 'cure': {
+                // Every affliction; a Protect or a Reflect is the body's own, and stays.
+                const cured = (entity.statuses ?? []).map(s => s.type).filter(t => !STATUS_META[t].beneficial);
+                for (const type of cured) engine.cure(entity, type, NO_MESSAGE);
+                const healed = Math.min(entity.stats.maxHp - entity.stats.hp, Math.round((entity.stats.maxHp * effect.pct) / 100));
+                entity.stats.hp += healed;
+                if (cured.length === 0 && healed <= 0) return null;
+                return { id, ...(cured.length ? { cured } : {}), ...(healed > 0 ? { healed } : {}) };
+            }
+            case 'stages': {
+                const stages = CombatResolver.applyStatStageDeltas(
+                    entity,
+                    Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
+                    [],
+                );
+                return Object.keys(stages).length > 0 ? { id, stages } : null;
+            }
+            case 'reviver': {
+                if (fighter.reviverSeed !== undefined) return null;
+                fighter.reviverSeed = effect.hpPct;
+                return { id, held: true };
+            }
+        }
     }
 
     // ─── The engine's small rules, mirrored ────────────────────────────────
@@ -820,13 +1018,7 @@ export class ColosseumSim {
             // fighter backing off across the pit for the rest of the bout:
             // a flight, not a reposition, and the pit has no stairs to run
             // to (owner, 2026-10-26). The ability stays a dungeon rule.
-            applyStatusToEntity: (target, status: StatusType, source, data) => {
-                if (status === 'terrified') return false;
-                // Lum Berry: the majors never take hold on that side.
-                const side = this.byId.get(target.id)?.side;
-                if (side && this.sideKit[side].immune && LUM_STATUSES.has(status)) return false;
-                return this.status.apply(target, status, NO_MESSAGE, source, data);
-            },
+            applyStatusToEntity: (target, status: StatusType, source, data) => this.applyStatus(this.status, target, status, source, data),
             notifyEntityDamaged: (target, moveType) => this.status.onDamaged(target, NO_MESSAGE, moveType),
             spendExtraPp: (entity, moveName, amount) => {
                 for (let i = 0; i < amount; i++) if (!this.pp.deductPP(entity.id, moveName)) break;
