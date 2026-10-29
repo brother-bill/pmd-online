@@ -161,23 +161,22 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
         HudDockItemDirective,
     ],
     template: `
-        <!-- The single house action row for keyboard, pad and touch. It
-             renders in the HUD dock (#3112), beside the chat's corner item,
-             rather than in its own corner of the design box. -->
+        <!-- The house's two actions, for keyboard, pad and touch. Each is an
+             item of the HUD dock (#3112), after the chat's corner and the 3D
+             walk view's "2D view", rather than a row in its own corner of
+             the design box: Decorate nearer the corner, Residents beyond it,
+             which is also their focus order. The label names the real key
+             or pad button, bare on touch (boundPrompt). -->
         @if (store.insideHouse() && !store.open() && !docked()) {
         <ng-template appHudDockItem [dockOrder]="20">
-        <div class="house-dock">
-            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openEditor()">
-                {{ inputDevice.binding(actions.HOME_EDITOR) }} {{ t('story.home.editor.action.decorate') }}
-            </button>
-            <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
-            @if (!store.plotTarget()) {
-            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">
-                {{ inputDevice.binding(actions.HOME_RESIDENTS) }} {{ t('story.home.residents.title') }}
-            </button>
-            }
-        </div>
+            <button #decorateButton type="button" libGameBtn variant="secondary" class="dock-button" (click)="openEditor()">{{ inputDevice.boundPrompt(t('story.home.editor.action.decorate'), actions.HOME_EDITOR) }}</button>
         </ng-template>
+        <!-- A friend plot (doc 22 §6.4) has a lot, not a house: nobody lives there. -->
+        @if (!store.plotTarget()) {
+        <ng-template appHudDockItem [dockOrder]="21">
+            <button type="button" libGameBtn variant="secondary" class="dock-button" (click)="openResidents()">{{ inputDevice.boundPrompt(t('story.home.residents.title'), actions.HOME_RESIDENTS) }}</button>
+        </ng-template>
+        }
         }
         @if (store.reconciliationNotice()) {
         <p class="announce reconciliation-notice"
@@ -645,13 +644,11 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             /* In the HUD dock (hud-dock.component.ts), so SCREEN space, not
                the design space the rest of this file is in: the dock's one
                font size is magnified off --ui-magnification, and every
-               length here is em off it. 44px is the 2.5.8 floor on the
-               RENDERED size, so it does not scale. */
-            .house-dock {
-                display: flex;
-                gap: 0.25em;
-            }
-
+               length here is em off it. No font-size or font-family of its
+               own: both come from the dock root, which is what puts the
+               label in the game font (owner playtest 2026-10-27). 44px is
+               the 2.5.8 floor on the RENDERED size, so it does not scale.
+               The dock spaces its items, so there is no row box here. */
             .dock-button {
                 padding: 0.3em 0.7em;
                 border-radius: 0.25em;
@@ -1273,6 +1270,13 @@ export class HomeEditorComponent {
     private readonly list = viewChild(PmdCursorListDirective);
     /** Where focus goes on the cursor pane, which has no rows to hold it. */
     private readonly cursorPane = viewChild<ElementRef<HTMLElement>>('cursorPane');
+    /** The dock's Decorate button: rendered by the HUD dock, still this view's. */
+    private readonly decorateButton = viewChild<ElementRef<HTMLButtonElement>>('decorateButton');
+    /**
+     * Decorate had focus when the editor opened. The open destroyed it, so
+     * the close gives focus to the one that comes back (see `openEditor`).
+     */
+    private returnFocusToDecorate = false;
     /** For the one afterNextRender this component needs (see showPane). */
     private readonly injector = inject(Injector);
 
@@ -1588,6 +1592,24 @@ export class HomeEditorComponent {
                 if (this.home3d.isOpen()) void this.home3d.close();
             });
         });
+        // Back to Decorate after the editor that destroyed it closes, once
+        // the dock has drawn the new one, and only if nothing else took
+        // focus in between (a dialog, a click on the page).
+        effect(() => {
+            if (this.store.open()) return;
+            untracked(() => {
+                if (!this.returnFocusToDecorate) return;
+                this.returnFocusToDecorate = false;
+                afterNextRender(
+                    () => {
+                        const active = document.activeElement;
+                        if (active !== null && active !== document.body) return;
+                        this.decorateButton()?.nativeElement.focus();
+                    },
+                    { injector: this.injector },
+                );
+            });
+        });
         // A friend plot has no Swatches tab; a pane left there at home opens
         // on the palette instead of on a tab the strip no longer shows.
         effect(() => {
@@ -1830,7 +1852,15 @@ export class HomeEditorComponent {
         openControlsDialog(this.dialogService, this.docked() ? 'home3d' : 'homeEditor');
     }
 
+    /**
+     * Opening the editor destroys the dock button that had focus (the row
+     * leaves the dock while the editor is up), so a keyboard or pad player
+     * who opened it from Decorate would otherwise come back to <body>. The
+     * close puts focus on the new Decorate button instead (WCAG 2.4.3), the
+     * way a dialog returns it to its opener.
+     */
     protected openEditor(): void {
+        this.returnFocusToDecorate = document.activeElement === this.decorateButton()?.nativeElement;
         void this.store.openEditor();
     }
 

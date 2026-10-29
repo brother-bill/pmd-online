@@ -118,14 +118,14 @@ async function setup(stocked: { itemId: string; qty: number }[] = [], options: S
     };
 }
 
-/** The footer legend, one normalised "glyph label" string per entry. */
-/** The HUD dock beside the editor (#3112): the house action row renders in it. */
+/** The HUD dock beside the editor (#3112): the house's Decorate and Residents render in it. */
 function mountDock() {
     const dock = TestBed.createComponent(HudDockComponent);
     dock.detectChanges();
     return { root: dock.nativeElement as HTMLElement, sync: () => dock.detectChanges() };
 }
 
+/** The footer legend, one normalised "glyph label" string per entry. */
 function legendOf(root: HTMLElement): string[] {
     return Array.from(root.querySelectorAll('.legend-entry')).map(entry =>
         (entry.textContent ?? '').replace(/\s+/g, ' ').trim(),
@@ -423,26 +423,72 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         ui.store.setInsideHouse(true);
         ui.fixture.detectChanges();
         dock.sync();
-        // The row renders in the HUD dock (#3112), not in the editor's box.
-        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.house-dock')).toBeNull();
-        const buttons = () => Array.from(dock.root.querySelectorAll<HTMLButtonElement>('.house-dock button'));
+        // Two items of the HUD dock (#3112), one per button, not a row in
+        // the editor's own box.
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.dock-button')).toBeNull();
+        const items = () => Array.from(dock.root.querySelectorAll('.hud-dock-item'));
+        expect(items().map(item => item.querySelectorAll('button').length)).toEqual([1, 1]);
+        const buttons = () => Array.from(dock.root.querySelectorAll<HTMLButtonElement>('.dock-button'));
+        const labels = () => buttons().map(button => button.textContent?.trim());
         expect(buttons()).toHaveLength(2);
-        expect(buttons()[0].textContent).toContain('F');
-        expect(buttons()[1].textContent).toContain('G');
+        // The house idiom (boundPrompt): the real key in brackets, then the
+        // label; Decorate nearer the corner, so first in the dock's order.
+        expect(labels()).toEqual(['[F] story.home.editor.action.decorate', '[G] story.home.residents.title']);
         expect(buttons().every(button => button.tabIndex === 0 && !button.disabled)).toBe(true);
         const input = TestBed.inject(InputDeviceService);
         input.use('gamepad');
         ui.fixture.detectChanges();
         dock.sync();
-        expect(buttons()[0].textContent).toContain('Ⓨ');
-        expect(buttons()[1].textContent).toContain('Ⓐ');
+        expect(labels()).toEqual(['[Ⓨ] story.home.editor.action.decorate', '[Ⓐ] story.home.residents.title']);
         ui.pad.press(LibGamepadButton.A);
         expect(TestBed.inject(DialogService).open).toHaveBeenCalledTimes(1);
         input.use('touch');
         ui.fixture.detectChanges();
         dock.sync();
-        expect(buttons()[0].textContent?.trim()).toBe('story.home.editor.action.decorate');
-        expect(buttons()[1].textContent?.trim()).toBe('story.home.residents.title');
+        expect(labels()).toEqual(['story.home.editor.action.decorate', 'story.home.residents.title']);
+    });
+
+    it('gives focus back to Decorate when the editor its open destroyed closes', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        dock.sync();
+        const decorate = () => dock.root.querySelector<HTMLButtonElement>('.dock-button');
+        const opener = decorate()!;
+        opener.focus();
+        opener.click();
+        await vi.waitFor(() => expect(ui.store.open()).toBe(true));
+        ui.fixture.detectChanges();
+        dock.sync();
+        // The open took the button away, and focus with it.
+        expect(decorate()).toBeNull();
+        expect(opener.isConnected).toBe(false);
+        ui.store.close();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(decorate()).not.toBe(opener);
+        expect(document.activeElement).toBe(decorate());
+    });
+
+    it('leaves focus alone after a close the Decorate button did not open', async () => {
+        const ui = await setup([], { open: false });
+        const dock = mountDock();
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        dock.sync();
+        // The F key with focus on the page, not on the button.
+        (document.activeElement as HTMLElement | null)?.blur();
+        ui.press('f');
+        await vi.waitFor(() => expect(ui.store.open()).toBe(true));
+        ui.fixture.detectChanges();
+        ui.store.close();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(dock.root.querySelector('.dock-button')).not.toBeNull();
+        expect(document.activeElement).toBe(document.body);
     });
 
     /**
@@ -1101,6 +1147,15 @@ describe('HomeEditorComponent — the palette pane layout contract (doc 29)', ()
         expect(landscape, 'no touch landscape rule').not.toBeNull();
         expect(landscape![1]).toMatch(new RegExp(`top:\\s*${reserve.source}`));
         expect(landscape![1]).toMatch(/bottom:\s*16px/);
+    });
+
+    it('lets the dock buttons take the dock root\'s font (owner playtest 2026-10-27)', () => {
+        // Screen space in the HUD dock: a design-space font-size (11px times
+        // --ui-font-scale) drew them small and off the game face.
+        const button = rule('.dock-button');
+        expect(button).not.toMatch(/font-size|font-family|--ui-font-scale/);
+        expect(button).toMatch(/min-height:\s*44px/);
+        expect(EDITOR_SOURCE).not.toContain('.house-dock');
     });
 
     it('keeps the rows pixel-uniform, which is the consumers half of auto sizing', () => {
@@ -2123,10 +2178,10 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
         ui.store.setInsideHouse(true);
         ui.fixture.detectChanges();
         hudDock.sync();
-        const dock = Array.from(hudDock.root.querySelectorAll('.dock-button')).map(button => button.textContent ?? '');
-        expect(dock.some(text => text.includes('story.home.editor.action.decorate'))).toBe(true);
-        // Nobody lives on a lot.
-        expect(dock.some(text => text.includes('story.home.residents.title'))).toBe(false);
+        const dock = Array.from(hudDock.root.querySelectorAll('.dock-button')).map(button => button.textContent?.trim());
+        // Nobody lives on a lot: Decorate is the house's one dock item.
+        expect(dock).toEqual(['[F] story.home.editor.action.decorate']);
+        expect(hudDock.root.querySelectorAll('.hud-dock-item')).toHaveLength(1);
 
         ui.press(ui.bindings.keysFor(INPUT_ACTIONS.HOME_EDITOR)[0]);
         await vi.waitFor(() => expect(ui.store.open()).toBe(true));
