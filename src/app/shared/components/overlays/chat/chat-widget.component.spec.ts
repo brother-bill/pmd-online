@@ -1,7 +1,7 @@
 import { onTestFinished } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { computed, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, NEVER } from 'rxjs';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -25,6 +25,7 @@ import {
     readChatPanelPosition,
 } from '../../../lib/chat/chat-panel-position';
 import { ChatWidgetComponent } from './chat-widget.component';
+import { HudDockComponent } from '../hud-dock/hud-dock.component';
 // The widget imports this dialog lazily (it drags the spar lobby in). Loading
 // it while the file is collected keeps the cold load out of any test's 5 s
 // budget: awaited inside the test, it took over 5 s when the full suite kept
@@ -166,6 +167,18 @@ class FakePad {
     }
 }
 
+/**
+ * The widget as it is mounted: beside the HUD dock (#3112), which is where
+ * its resting pill and transcript render. Queries on the fixture's root see
+ * both, so a test reads the pill wherever it lives.
+ */
+@Component({
+    standalone: true,
+    imports: [ChatWidgetComponent, HudDockComponent],
+    template: '<app-hud-dock /><app-chat-widget />',
+})
+class ChatWithDockHost {}
+
 async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } = {}) {
     const session = new FakeSession();
     const save = new FakeSave();
@@ -179,7 +192,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
     const modalOpen = signal(false);
 
     TestBed.configureTestingModule({
-        imports: [ChatWidgetComponent],
+        imports: [ChatWithDockHost],
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: SaveService, useValue: save },
@@ -212,7 +225,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
     // Let the service's lazy EventBus import land INSIDE the test, or vitest
     // tears the environment down under it (see ChatService.busReady).
     await chat.busReady;
-    const fixture = TestBed.createComponent(ChatWidgetComponent);
+    const fixture = TestBed.createComponent(ChatWithDockHost);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
     root.append(canvas);
@@ -753,7 +766,13 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         expect(ui.root.querySelector('[role="status"]')?.textContent).toBe('');
         ui.press('Escape');
         expect(ui.input()).toBeNull();
-        expect(ui.panel()).toBe(panel);
+        // Back to the resting transcript, not the pill: it renders in the
+        // HUD dock now (#3112), so it is a new element with the same log.
+        expect(ui.panel()).not.toBe(panel);
+        expect(ui.panel()?.classList).toContain('resting');
+        expect(ui.panel()?.classList).toContain('in-dock');
+        expect(ui.panel()?.closest('app-hud-dock')).not.toBeNull();
+        expect(ui.panel()?.textContent).toContain('The foe fainted.');
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
@@ -1746,5 +1765,68 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
             Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
             Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
         }
+    });
+});
+
+/**
+ * #3112: the pill used to be `position: fixed` against the VIEWPORT, so on a
+ * window wider than the game it straddled the pillarbox bar, and the house's
+ * Decorate dock and the 3D walk view's "2D view" sat on top of it in the
+ * same corner. Its resting form is now the HUD dock's corner item; the open
+ * composer, and a log the player parked somewhere, stay where they were.
+ */
+describe('ChatWidgetComponent — the HUD dock is where it rests', () => {
+    const inDock = (el: Element | null | undefined) => !!el?.closest('app-hud-dock');
+    const inWidget = (el: Element | null | undefined) => !!el?.closest('app-chat-widget');
+
+    it('renders the hub pill in the dock, as a lib game button', async () => {
+        const ui = await setup();
+        const pill = ui.pill();
+        expect(inDock(pill)).toBe(true);
+        expect(pill?.classList).toContain('lib-game-btn');
+        expect(pill?.classList).toContain('in-dock');
+        // The live region is the widget's, not the dock's: it must outlive
+        // the pill leaving the dock when the composer opens.
+        expect(inWidget(ui.root.querySelector('[role="status"]'))).toBe(true);
+        expect(ui.root.querySelector('app-hud-dock')?.getAttribute('role')).toBe('group');
+    });
+
+    it('opens the composer in its own screen-space place and docks again on close', async () => {
+        const ui = await setup();
+        ui.pill()?.click();
+        ui.detect();
+        expect(inWidget(ui.panel())).toBe(true);
+        expect(ui.panel()?.classList).not.toContain('in-dock');
+        expect(ui.pill()).toBeNull();
+        // Nothing is left in the dock while the composer is up.
+        expect(ui.root.querySelector('app-hud-dock')?.children).toHaveLength(0);
+
+        ui.press('Escape');
+        expect(inDock(ui.pill())).toBe(true);
+    });
+
+    it('rests the transcript in the dock once a line exists', async () => {
+        const ui = await setup();
+        expect(ui.chat.sendTeamTalk('hello there')).toBe(true);
+        ui.detect();
+        const panel = ui.panel();
+        expect(panel?.classList).toContain('resting');
+        expect(inDock(panel)).toBe(true);
+        expect(panel?.classList).not.toContain('placed');
+    });
+
+    it('leaves a parked transcript where the player put it, but the pill still docks', async () => {
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
+        const ui = await setup();
+        // Nothing said yet: the pill has no parked spot of its own.
+        expect(inDock(ui.pill())).toBe(true);
+
+        expect(ui.chat.sendTeamTalk('hello there')).toBe(true);
+        ui.detect();
+        const panel = ui.panel()!;
+        expect(inWidget(panel)).toBe(true);
+        expect(panel.classList).toContain('resting');
+        expect(panel.classList).toContain('placed');
+        expect(panel.style.left).toBe('220px');
     });
 });

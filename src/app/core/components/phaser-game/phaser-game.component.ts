@@ -35,6 +35,7 @@ import { GAME_HEIGHT, gameWidthForViewport } from './game-aspect';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
+import { HudDockComponent } from '../../../shared/components/overlays/hud-dock/hud-dock.component';
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
@@ -78,6 +79,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         TouchControlsComponent,
         DungeonMoveWheelComponent,
         ChatWidgetComponent,
+        HudDockComponent,
         EmoteWheelComponent,
         PartyRejoinBannerComponent,
         TransferNoticeBannerComponent,

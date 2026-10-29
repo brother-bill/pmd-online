@@ -195,7 +195,7 @@ describe('game button text contrast', () => {
         expect(stageFill, 'home-3d-view still fills .stage-tools buttons solid').toBeDefined();
         expect(contrast(TEXT, rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
         // The chip sits over the room, not over a tool tray: no wash there.
-        const chip = /\.stage \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
+        const chip = /\.walk-dock \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
         expect(chip?.toLowerCase()).toBe(stageFill!.toLowerCase());
     });
 

@@ -41,6 +41,8 @@ export function annotateTurn(events: readonly ColosseumEvent[], before: Readonly
             for (const h of e.hits) if (!h.miss) run.set(h.id, clamp(h.id, (run.get(h.id) ?? 0) - h.dmg + (h.healed ?? 0)));
         } else if (e.k === 'tick') {
             run.set(e.id, clamp(e.id, (run.get(e.id) ?? 0) - e.dmg + (e.healed ?? 0)));
+        } else if (e.k === 'item') {
+            for (const fx of e.effects) run.set(fx.id, clamp(fx.id, (run.get(fx.id) ?? 0) - (fx.dmg ?? 0) + (fx.healed ?? 0)));
         }
     });
     const residual = new Map<string, number>();
@@ -75,6 +77,11 @@ export function annotateTurn(events: readonly ColosseumEvent[], before: Readonly
         }
         if (e.k === 'tick') {
             hp.set(e.id, clamp(e.id, (hp.get(e.id) ?? 0) - e.dmg + (e.healed ?? 0)));
+            return e;
+        }
+        if (e.k === 'item') {
+            // A seed or an orb moves HP itself (no tick beside it).
+            for (const fx of e.effects) hp.set(fx.id, clamp(fx.id, (hp.get(fx.id) ?? 0) - (fx.dmg ?? 0) + (fx.healed ?? 0)));
             return e;
         }
         if (e.k === 'turn') {

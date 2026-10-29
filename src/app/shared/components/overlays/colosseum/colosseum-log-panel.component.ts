@@ -15,6 +15,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { BALANCE } from '../../../config/balance.config';
+import { COLOSSEUM_CONSUMABLES, isConsumableId } from '../../../lib/colosseum/colosseum-consumables';
 import { LogAnnouncer, composeAnnouncement } from './colosseum-log-announcer';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -338,6 +339,7 @@ export class ColosseumLogPanelComponent {
         const params = { ...line.params };
         if (typeof params['side'] === 'string') params['side'] = this.t(`story.colosseum.side.${params['side']}`);
         if (line.kind === 'kitEvent') return this.t(`story.colosseum.kitEvent.${String(params['effect'])}`, params);
+        if (line.kind === 'item' && isConsumableId(params['item'])) params['item'] = this.t(COLOSSEUM_CONSUMABLES[params['item']].name);
         return this.t(`story.colosseum.log.${line.kind}`, params);
     }
 }

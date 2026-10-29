@@ -11,6 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import {
@@ -59,6 +60,7 @@ import {
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../config/scene-registry';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -165,21 +167,35 @@ const LOG_STICK_EPSILON_PX = 24;
     selector: 'app-chat-widget',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameMenuComponent, ChatKeyboardComponent, RankBadgeComponent],
+    imports: [
+        LibGameButtonDirective,
+        LibGameMenuComponent,
+        ChatKeyboardComponent,
+        RankBadgeComponent,
+        NgTemplateOutlet,
+        HudDockItemDirective,
+    ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
         '(window:resize)': 'onViewportResize()',
     },
     template: `
+        <!-- The widget's one surface, written once and rendered in one of two
+             places (#3112). At rest it is the HUD dock's corner item
+             (app-hud-dock, inside the canvas box); open, or parked where the
+             player dragged it, it renders here, in screen space against the
+             viewport, as it always has. inDock says which. -->
+        <ng-template #surface let-inDock>
         <!-- The bare pill is only for a hub or district with nothing said
              yet. Once a line exists it rests as the transcript, exactly as
              the dungeon does, so a party standing in the square can read
              each other without opening anything (owner 2026-09-29). -->
-        @if (visible()) { @if (!chat.panelOpen() && !store.dungeonActive() && transcript().length === 0) {
+        @if (showPill()) {
         <button
             #pillButton
             type="button"
-            class="chat-pill"
+            libGameBtn variant="secondary" class="chat-pill"
+            [class.in-dock]="inDock"
             [class.has-unread]="chat.unread() > 0"
             (click)="openPanel()"
             [attr.aria-keyshortcuts]="shortcutLabel()"
@@ -202,6 +218,7 @@ const LOG_STICK_EPSILON_PX = 24;
         <section
             #panelBox
             class="chat-panel"
+            [class.in-dock]="inDock"
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
             [class.placed]="!!position()"
@@ -409,6 +426,16 @@ const LOG_STICK_EPSILON_PX = 24;
             } }
         </section>
         }
+        </ng-template>
+
+        @if (visible()) {
+        @if (docked()) {
+        <ng-template appHudDockItem [dockOrder]="0">
+            <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: true }" />
+        </ng-template>
+        } @else {
+        <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: false }" />
+        }
 
         <!-- Combat stays quiet. One latest peer line is announced politely. -->
         <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
@@ -507,9 +534,10 @@ const LOG_STICK_EPSILON_PX = 24;
                    shorthand (13.3333px in Blink) that overrides inheritance,
                    so leaving this out pins the pill — and the .pill-text and
                    badge that inherit from it — at the UA size while the panel
-                   around it magnifies. Measured exactly that at 1440p.
-                   (The panel's buttons escape it through .lib-game-btn's
-                   'font: inherit'; this one is not a .lib-game-btn.) */
+                   around it magnifies. Measured exactly that at 1440p. It is
+                   a .lib-game-btn now (#3112), whose font size is a lib
+                   token; this keeps it the host's 1em whatever that token
+                   says. */
                 font-size: 1em;
                 cursor: pointer;
             }
@@ -1111,6 +1139,29 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
             }
 
+            /*
+             * In the HUD dock (#3112). The dock (hud-dock.component.ts) places
+             * its items, so the pill and the resting log give up their own
+             * fixed corner, in every layout including the two touch ones
+             * above (the dock carries those positions now). Last in the
+             * sheet so it outranks them at equal weight. The dock's host
+             * font is this widget's own ONE magnified size, so every em
+             * here still means what it means under :host.
+             */
+            .chat-pill.in-dock,
+            .chat-panel.in-dock {
+                position: relative;
+                inset: auto;
+                z-index: auto;
+            }
+
+            /* The reading measure, taken from the dock's width (the canvas
+               box) rather than the viewport's. */
+            .chat-panel.in-dock {
+                width: min(30em, 100%);
+                max-width: 100%;
+            }
+
             @media (prefers-reduced-motion: no-preference) {
                 .chat-panel {
                     animation: chat-panel-in 140ms ease-out;
@@ -1244,6 +1295,22 @@ export class ChatWidgetComponent {
             this.chat.chatEnabled() &&
             WORLD_SCENES.includes(this.sceneKey() ?? '') &&
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
+    );
+
+    /** Shut, off a dungeon floor, and nothing said yet: the bare pill. */
+    protected readonly showPill = computed(
+        () => !this.chat.panelOpen() && !this.store.dungeonActive() && this.transcript().length === 0,
+    );
+
+    /**
+     * The resting form is the HUD dock's corner item (#3112). Two things keep
+     * it here instead: the panel is open (the composer is untouched by the
+     * dock), or the player dragged the panel somewhere (`position`), in which
+     * case the resting log stays where they put it, as it did before the
+     * dock. The pill has no parked spot, so it always docks.
+     */
+    protected readonly docked = computed(
+        () => !this.chat.panelOpen() && (this.showPill() || !this.position()),
     );
 
     /**
@@ -1405,6 +1472,9 @@ export class ChatWidgetComponent {
     /** Only the latest peer line is spoken, never the combat transcript. */
     protected readonly announcement = signal('');
     private followLatest = true;
+    /** The log element last rendered, and where it was scrolled to. */
+    private logShown: HTMLElement | null = null;
+    private logScrollTop = 0;
 
     /**
      * True when the panel is shut and nothing new has arrived for
@@ -1517,7 +1587,13 @@ export class ChatWidgetComponent {
             // max-height: 0 while hidden, so its scrollHeight was meaningless.
             this.logIdle();
             const box = this.logBox()?.nativeElement;
-            if (box && this.followLatest) box.scrollTop = box.scrollHeight;
+            if (!box) return;
+            if (this.followLatest) box.scrollTop = box.scrollHeight;
+            // Opening or closing swaps the log for a new element (the
+            // resting one renders in the HUD dock, the open one here), so a
+            // read position the player scrolled to is carried across.
+            else if (box !== this.logShown) box.scrollTop = this.logScrollTop;
+            this.logShown = box;
         });
 
         // A remembered spot is never trusted as written. The window it was
@@ -1737,6 +1813,7 @@ export class ChatWidgetComponent {
 
     protected onLogScroll(event: Event): void {
         const box = event.target as HTMLElement;
+        this.logScrollTop = box.scrollTop;
         this.followLatest =
             box.scrollTop + box.clientHeight >= box.scrollHeight - LOG_STICK_EPSILON_PX;
     }
