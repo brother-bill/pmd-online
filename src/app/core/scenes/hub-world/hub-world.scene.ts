@@ -2468,6 +2468,18 @@ export class HubWorldScene extends DistrictScene {
         if (this.mapPreview.active()) return;
         const visitId = this.hubVisitId;
         const alive = () => visitId === this.hubVisitId && this.scene.isActive();
+        // Nothing in this sequence opens under the loading card (doc 66 §6):
+        // the expedition board is `disableClose`, so one that came up while
+        // the square was still behind the curtain held the walker's input
+        // from a player who had not yet seen where they were (zosma-party's
+        // "A leaves the run and reappears in the square", CI 40824308230).
+        // Only when one is down: with none, the flow starts in this tick as it
+        // always has.
+        const loading = this.sceneLoading;
+        if (loading && loading.curtain()?.target === this.scene.key) {
+            await loading.whenClear(this.scene.key);
+            if (!alive()) return;
+        }
         // Walked here to follow the party (doc 50 §7a.5): that comes first,
         // before anything else in this sequence can own the screen. A follow
         // that sits out (SOS, parked run kept, another raid week) leaves the

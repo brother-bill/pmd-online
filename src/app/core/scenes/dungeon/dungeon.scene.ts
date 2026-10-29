@@ -593,6 +593,8 @@ export class DungeonScene extends BaseScene {
      */
     private openingFloor = true;
     private readonly floorEntry = inject(DungeonFloorEntryService);
+    /** Each floor lifts the loading curtain once it is staged (`revealFloor`), not `create`. */
+    protected override readonly liftsOwnCurtain = true;
     private lastReportedPos = { x: -1, y: -1 };
     /** Revives already sent / fallen-teammate hints shown (per floor). */
     private revivesSent = new Set<string>();
@@ -10927,9 +10929,10 @@ export class DungeonScene extends BaseScene {
      *
      * Two curtains can be down here: the camera's alpha (zeroed in
      * `onCreate`) and the camera's fade effect, which `advanceFloor` leaves
-     * holding black (`fadeToBlack`). A floor with a title card clears both
-     * when the card lifts. A floor without one (a dojo bout, the tutorial)
-     * has to lift the fade itself: the tutorial's memory room once restored
+     * holding black (`fadeToBlack`). A floor under the loading curtain (its
+     * title card, or the plain curtain a dojo bout or the tutorial walked in
+     * under) clears both when the curtain lifts. A floor without one (a
+     * dojo bout's or the tutorial's next floor) has to lift the fade itself: the tutorial's memory room once restored
      * only the alpha, so it was built, walkable and drawn on the minimap,
      * under a black screen (owner playtest, 2026-10-17).
      */

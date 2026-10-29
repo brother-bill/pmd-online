@@ -7,6 +7,9 @@ import { InjectableService } from '../../services/injectable/injectable.service'
 import { Scenes } from '../../../shared/enums/scenes';
 import { LoggerService } from '../../services/logger/logger.service';
 import { CrashReportService } from '../../services/crash-report/crash-report.service';
+import { SceneLoadingService } from '../../services/scene/scene-loading.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { loadingTitleFor, OWN_ENTRANCE } from '../../../shared/config/loading-titles';
 import { EventBus } from '../../../shared/events';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import type { EventMap } from '../../../shared/events';
@@ -22,6 +25,18 @@ export class BaseScene extends Scene {
     protected readonly logger = inject(LoggerService);
     /** Where a caught failure goes: `.catch(this.crashReports.reportRejection('<where>'))`. */
     protected readonly crashReports = inject(CrashReportService);
+    /**
+     * The loading curtain every handoff puts down and every arrival lifts
+     * (doc 66). Optional only for the specs that build a scene on a bare
+     * `Injector.create`, which has no root scope; the game always has one.
+     */
+    protected readonly sceneLoading = inject(SceneLoadingService, { optional: true });
+    /**
+     * This scene lifts the curtain itself rather than when `onCreate`
+     * settles: the dungeon, whose create resolves before its first floor is
+     * staged, and which reveals each floor behind its own title card.
+     */
+    protected readonly liftsOwnCurtain: boolean = false;
 
     /** EventBus subscriptions this scene made via onBus (auto-cleaned). */
     private busSubscriptions: {
@@ -67,6 +82,10 @@ export class BaseScene extends Scene {
         this.sceneService.setCurrentScene(this);
         this.events.on(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
         this.events.on(Phaser.Scenes.Events.DESTROY, this.handleDestroy, this);
+        this.watchLoaderForCurtain();
+        this.awaitingArrival = true;
+        const curtain = this.sceneLoading?.curtain();
+        this.arrivalVisit = curtain && curtain.target === this.scene?.key ? curtain.visit : undefined;
         try { this.onInit(data); }
         catch (error) {
             this.debugVisitReady?.reject(error);
@@ -148,6 +167,7 @@ export class BaseScene extends Scene {
         // cost", which is a per-entry question, so re-entering opens a new
         // one rather than adding to the old.
         spriteLoadMeter.beginScope(this.scene.key);
+        this.sceneLoading?.markCreated(this.scene.key);
         const ready = this.debugVisitReady;
         this.debugVisitReady = undefined;
         let creation: void | Promise<void>;
@@ -158,12 +178,21 @@ export class BaseScene extends Scene {
             throw error;
         }
         this.debugCreation = this.trackDebugLifecycle(Promise.resolve(creation).then(
-            () => ready?.resolve(),
+            () => {
+                ready?.resolve();
+                if (!this.liftsOwnCurtain) {
+                    this.awaitingArrival = false;
+                    void this.liftCurtain();
+                }
+            },
             error => {
                 // A stopped visit has no arrival to publish, but its owner must
                 // settle before reset. Real creation failures still reject.
+                this.awaitingArrival = false;
                 if (error instanceof SceneLoadCancelled) { ready?.resolve(); return; }
                 ready?.reject(error);
+                // Never a dead screen: the curtain offers Retry at once.
+                this.sceneLoading?.fail(this.scene.key);
                 throw error;
             },
         ), false, 'create');
@@ -205,6 +234,16 @@ export class BaseScene extends Scene {
         // teardown below it never ran, and the orphaned Angular effect
         // outlived the scene to flush against dead physics on the next visit.
         for (const release of this.canvasTouchHolds?.splice(0) ?? []) release();
+        this.unwatchLoader?.();
+        this.unwatchLoader = undefined;
+        // Left before arriving (by anything, a bare `scene.start` included):
+        // its curtain must not outlive it. A restart under `restartVisit`
+        // has already put down the curtain the next visit will lift.
+        if (this.awaitingArrival && !this.restartingVisit && this.arrivalVisit !== undefined) {
+            this.sceneLoading?.abandonVisit(this.arrivalVisit);
+        }
+        this.restartingVisit = false;
+        this.awaitingArrival = false;
         this.onShutdown();
         this.cleanupScene();
         // Hand-maintained cleanup lists drift as listeners get added (the
@@ -265,6 +304,52 @@ export class BaseScene extends Scene {
                 const target = await visit.wait(this.addInjectableSceneIfNotExists(key, SceneClass));
                 visit.check();
                 this.transitionToKey(target, data);
+            } catch (error) {
+                if (!(error instanceof SceneLoadCancelled)) throw error;
+            } finally { visit.close(); }
+        };
+        return this.trackDebugLifecycle(transition(), false, 'transition');
+    }
+
+    /**
+     * `transitionTo` for a scene whose code is a lazy chunk: the curtain goes
+     * down BEFORE the chunk is fetched, since on a slow connection that fetch
+     * is the wait (doc 66 §1). A chunk that fails to arrive offers Retry at
+     * once, and Retry fetches it again from here: this scene is still the
+     * live one, because the handoff never happened.
+     */
+    transitionToLazy<T extends Phaser.Scene>(
+        key: Scenes,
+        load: () => Promise<new (...args: any[]) => T>,
+        data?: object,
+    ): Promise<void> {
+        const title = loadingTitleFor(key, data);
+        const loading = this.sceneLoading;
+        const curtain = loading?.begin(key, {
+            title,
+            holdMs: title ? BALANCE.sceneLoading.placeTitleHoldMs : 0,
+            // A door: the room fades out under the curtain (concept A).
+            cover: true,
+            retry: () => void this.transitionToLazy(key, load, data)
+                .catch(this.crashReports.reportRejection('scene/lazy-retry')),
+            exit: () => this.leaveFromCurtain(),
+        });
+        const visit = new SceneLoadVisit(this);
+        const transition = async () => {
+            try {
+                // The chunk downloads while the curtain fades on.
+                const [SceneClass] = await Promise.all([
+                    visit.wait(load()).catch((error: unknown) => {
+                        if (!(error instanceof SceneLoadCancelled)) loading?.fail(key);
+                        throw error;
+                    }),
+                    visit.wait(loading?.covered() ?? Promise.resolve()),
+                ]);
+                visit.check();
+                // Main menu from the stalled card, or another handoff, took
+                // the curtain while the chunk was on its way: this one is off.
+                if (loading && loading.curtain()?.visit !== curtain) return;
+                await this.transitionTo(key, SceneClass, data);
             } catch (error) {
                 if (!(error instanceof SceneLoadCancelled)) throw error;
             } finally { visit.close(); }
@@ -354,9 +439,14 @@ export class BaseScene extends Scene {
         await this.debugCreation;
     }
 
-    /** Transition to an already-registered scene key. */
+    /**
+     * Transition to an already-registered scene key, under the loading
+     * curtain: it goes down here, titled from the scene registry, and the
+     * target lifts it once its `onCreate` has settled (`liftCurtain`).
+     */
     protected transitionToKey(target: string, data?: object): void {
-        this.scene.transition({
+        this.beginCurtain(target, data);
+        const started = this.scene.transition({
             target,
             duration: 0,
             moveAbove: true,
@@ -364,6 +454,95 @@ export class BaseScene extends Scene {
             remove: false,
             data,
         });
+        // Phaser refuses a handoff to a scene already running or mid-way in,
+        // and to anywhere while this one is already leaving. A target still
+        // building will lift the curtain itself; anything else never would,
+        // so the curtain comes back up rather than waiting out its clock.
+        if (started === false) {
+            const live = this.scene.manager?.getScene(target);
+            if (!(live instanceof BaseScene && live.awaitingArrival)) this.sceneLoading?.abandon(target);
+        }
+    }
+
+    /**
+     * Restart THIS scene under the curtain (a room rebuilt for a new layout,
+     * a plot re-entered for a moved house): the in-place counterpart of
+     * `transitionToKey`. Use it instead of a bare `scene.restart`.
+     */
+    protected restartVisit(data?: object): void {
+        // A plain curtain: the room is the one the player is already in.
+        this.beginCurtain(this.scene.key, data, null);
+        this.restartingVisit = true;
+        this.scene.restart(data);
+    }
+
+    /**
+     * Put the curtain down for `target` (not for a scene that makes its own
+     * entrance, `OWN_ENTRANCE`).
+     */
+    private beginCurtain(target: string, data?: object, title = loadingTitleFor(target, data)): void {
+        if (OWN_ENTRANCE.has(target)) return;
+        const manager = this.game?.scene;
+        this.sceneLoading?.begin(target, {
+            title,
+            holdMs: title ? BALANCE.sceneLoading.placeTitleHoldMs : 0,
+            // Retry starts the scene that was asked for again, with the same
+            // data, the way a fresh walk through the door would. Not the
+            // dungeon: its create starts a run, and a second start is not a
+            // retry. Its way out is the main menu, where Play resumes the run.
+            retry: manager && target !== Scenes.Dungeon
+                ? () => manager.getScene(target)?.scene.restart(data)
+                : undefined,
+            exit: target !== Scenes.MainMenu ? () => this.leaveFromCurtain() : undefined,
+        });
+    }
+
+    /**
+     * The curtain's way out: whichever scene is live (the stuck target once
+     * it has begun, or this one if it never did) goes to the main menu, the
+     * same recovery the tutorial-skip failure uses.
+     */
+    private leaveFromCurtain(): void {
+        const live = this.sceneService.getCurrentScene();
+        const owner = live instanceof BaseScene ? live : this;
+        if (owner.scene.manager.getScene(Scenes.MainMenu)) owner.transitionToKey(Scenes.MainMenu);
+    }
+
+    /** This scene is ready: lift the curtain (a no-op when none is down for it). */
+    protected liftCurtain(show?: () => void): Promise<boolean> {
+        return this.sceneLoading?.arrive(this.scene.key, show) ?? Promise.resolve(false);
+    }
+
+    private unwatchLoader?: () => void;
+    /** Between `init` and the end of this visit's `onCreate` (or, for a scene that lifts its own curtain, its shutdown). */
+    private awaitingArrival = false;
+    /** The curtain visit this scene was started under, if any. */
+    private arrivalVisit?: number;
+    /** `restartVisit` is restarting this scene: its shutdown keeps the new curtain. */
+    private restartingVisit = false;
+
+    /**
+     * Feed this visit's loader traffic to the curtain's progress line. Every
+     * batch a visit starts counts (a map, then its sprites), so the line
+     * moves forward across them instead of restarting at each `load.start`.
+     * The event names are Phaser's public `Loader.Events` values, written out
+     * because a spec's Phaser stub does not carry them.
+     */
+    private watchLoaderForCurtain(): void {
+        const load = this.load as Phaser.Loader.LoaderPlugin | undefined;
+        const loading = this.sceneLoading;
+        if (!load?.on || !loading) return;
+        const key = this.scene.key;
+        const queued = () => loading.reportFiles(key, { queued: 1 });
+        const loaded = () => loading.reportFiles(key, { loaded: 1 });
+        load.on('addfile', queued);
+        load.on('load', loaded);
+        load.on('loaderror', loaded);
+        this.unwatchLoader = () => {
+            load.off('addfile', queued);
+            load.off('load', loaded);
+            load.off('loaderror', loaded);
+        };
     }
 
     protected addInjectableSceneIfNotExists<T extends Phaser.Scene>(
