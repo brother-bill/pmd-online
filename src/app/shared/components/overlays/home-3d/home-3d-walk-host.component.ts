@@ -64,8 +64,10 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
         button { min-width: 44px; min-height: 44px; }
         /* In the HUD dock (hud-dock.component.ts): screen space off the
            dock's one magnified font size, so em for the box and real px only
-           for the 2.5.8 floor (the rule above). */
-        .walk-toggle { padding: 0.3em 0.7em; border-radius: 0.25em; line-height: 1.35; }
+           for the 2.5.8 floor (the rule above). The house's Decorate beside
+           it (home-editor .dock-button) is the same box, so the row is one
+           height; the line height is the dock's own. */
+        .walk-toggle { padding: 0.3em 0.7em; border-radius: 0.25em; border-width: max(1px, 0.03em); }
         /* The view's stage-tools fill, at a specificity the lib's hover wash
            cannot beat: the translucent default sits over the room itself,
            which may be papered light. */
