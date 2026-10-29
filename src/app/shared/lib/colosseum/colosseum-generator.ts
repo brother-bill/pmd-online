@@ -17,6 +17,7 @@ import { getDefaultMoveset } from '../dungeon/turn-system/entity-stats-factory';
 import { filterImplementedMoves } from '../dungeon/turn-system/move-support';
 import { getPMDMove, pmdDefaultMoveset, pmdGenerations } from '../pokemon-data';
 import { mulberry32 } from '@singularity/pmd-contracts';
+import { copiesCap } from './colosseum-army';
 import { estimateOdds, favouriteShare, priceIsHonest, type ColosseumOdds } from './colosseum-book';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './colosseum-types';
 
@@ -92,10 +93,9 @@ function pickArchetype(bout: number, rng: () => number): ColosseumArchetype {
     return COLOSSEUM_ARCHETYPES[0]!;
 }
 
-/** The most copies of one species a side of `count` fighters may field. */
-export function copiesCap(count: number): number {
-    return Math.max(C.speciesCopies.min, Math.ceil(count / C.speciesCopies.perBodies));
-}
+// `copiesCap` lives with the army, which the app imports; this offline
+// module re-exports it for the bank's builder and specs.
+export { copiesCap };
 
 /**
  * Distinct species a side of `count` bodies fields (sheet requests, §2.3):

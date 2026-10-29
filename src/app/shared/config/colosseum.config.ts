@@ -214,3 +214,22 @@ export const COLOSSEUM_TYPE_CLASHES: readonly (readonly [elite: string, horde: s
     ['Rock', 'Water'], ['Psychic', 'Dark'], ['Psychic', 'Bug'], ['Dragon', 'Ice'], ['Ghost', 'Dark'],
     ['Poison', 'Ground'], ['Bug', 'Fire'], ['Steel', 'Fire'], ['Ice', 'Fighting'], ['Grass', 'Flying'],
 ];
+
+// ─── v2: the army's pools (doc 64 v2 §1.2, §1.3) ───────────────────────────
+
+/**
+ * The draft pool: the small bodies plus the base stage of every line pair
+ * (so a few mid stages, Ivysaur and the like, can open a run). Legends and
+ * megas are never drafted. The run core narrows it further to species the
+ * bank holds a moveset for and leaves out the run's opponents (§7 V2).
+ */
+export const COLOSSEUM_DRAFT_POOL: readonly string[] = [...new Set<string>([...COLOSSEUM_SMALL, ...COLOSSEUM_LINES.map(([base]) => base)])];
+
+/** The recruit tiers, smallest first: which pool a recruit offer draws from (`BALANCE.colosseum.recruitTierFrom`). */
+export type ColosseumRecruitTier = 'small' | 'mid' | 'giants';
+
+export const COLOSSEUM_RECRUIT_POOLS: Readonly<Record<ColosseumRecruitTier, readonly string[]>> = {
+    small: COLOSSEUM_SMALL,
+    mid: COLOSSEUM_MID,
+    giants: COLOSSEUM_GIANTS,
+};

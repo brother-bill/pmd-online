@@ -1012,6 +1012,39 @@ The answers, once for all children:
   the payout and `paid` in one transaction); offer exclusion; a reload that
   replays a sealed bout, the Final bet included.
 
+**As built (2026-10-28).** Run core landed as new modules BESIDE v1, so
+the app and the harness keep importing v1 until the cutover:
+`colosseum-army.ts` (squads, offers, muster, `armyMoves`, `armyMatchup`;
+`copiesCap` moved here from the offline generator, which re-exports it),
+`colosseum-opponents.ts` (the card), `colosseum-army-run.ts` (the
+reducer) and `colosseum-army-receipt.ts` (`colosseum.run.v2`). The
+hop-in reducers now work on any bout record (`openBoutHop`,
+`markBoutHopSeen`, `recordBoutHopOrder`), and v1's receipt functions wrap
+them. `drawCard`'s draw is `drawDistinctRows`, shared with the v2 card.
+`colosseum-odds.ts` was not part of this lane and is still to do. What
+run core settled that the sections above leave open:
+
+- **The card counts only the opponent's side** for "no species twice",
+  and the offers leave out only the opponents' species. The unused side of
+  a row never fights, so it neither blocks a row nor shrinks the pools.
+  On the shipped bank, 0 of 3,000 cards repeat an opponent species.
+- **A stored card must be its seed's deal.** `armyCard` re-deals and
+  compares, so an edited card is called off like a changed bank (R12).
+- **Recruit tiers replace each other** (small, then mid from bout 2, then
+  giants from bout 4: `recruitTierFrom`), rather than adding up.
+- **Muster places every slot a squad has room for.** The even spread is
+  the default, and a short allocation is refused.
+- **Spoils are 2 pieces and the stall 2 pieces** (`spoilsPieces`,
+  `stallPieces`). The consumables child adds the pouch and the stacks. The
+  stall's offer ignores the kit so a purchase cannot reshuffle it, and a
+  duplicate unique piece is refused at the till instead.
+- **The parser checks the money.** The purse is at most the prizes the
+  bouts played could pay, a payout must follow from its end reason, and a
+  Final bet must stake exactly the purse.
+- **The hop-in knobs are unchanged.** `hopInChance` is read at the bout's
+  ladder row, so the v2 bell rings as v1's does until the cutover sets C3's
+  values.
+
 ### §10.2 Army picker
 
 The draft, recruit, muster and release screens, built from the lib:
