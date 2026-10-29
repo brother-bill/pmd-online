@@ -11,9 +11,9 @@ import { kitTotals, type KitTotals } from '../../../lib/colosseum/colosseum-kit'
 import { getPMDSpecies } from '../../../lib/pokemon-data/pmd-species-adapter';
 
 /**
- * What the Colosseum overlay shows, derived (doc 64 §1.2): the scouting
- * groups, the kit's lines, the stake control's positions and the strength
- * readout. Pure, so the copy the player bets on is tested.
+ * What the Colosseum overlay shows, derived (doc 64 v2): the scouting
+ * groups, the kit's lines and the strength readout. Pure, so the copy the
+ * player reads is tested.
  */
 
 export interface ScoutGroup {
@@ -234,54 +234,6 @@ export function affixReach(affix: KitAffix, matchup: ColosseumMatchup, side: Col
 /** The species in a matchup, both sides (the title card's names). */
 export function titleSpecies(matchup: ColosseumMatchup): { red: ScoutGroup[]; blue: ScoutGroup[] } {
     return { red: scoutSide(matchup.red), blue: scoutSide(matchup.blue) };
-}
-
-/** Quick buy-ins offered (clamped to what the player carries). */
-export function quickBuyIns(carried: number, min: number, max: number, step: number): number[] {
-    const top = Math.floor(Math.min(max, carried) / step) * step;
-    if (top < min) return [];
-    const picks = [min, 1000, 2500, 5000, top].filter(v => v >= min && v <= top);
-    return [...new Set(picks)].sort((a, b) => a - b);
-}
-
-// ─── The stake control ─────────────────────────────────────────────────────
-
-/**
- * The stakes the control offers, lowest first: the ante, then every stake
- * on the casino's grain (`BALANCE.casino.betStep`) above it, up to the
- * highest one at or under the table limit.
- *
- * Doc 64 §1.2 bets "with the casino's stake control", and the casino's top
- * is the cap snapped DOWN to the grain (`betCap`, doc 34 §Limits), so this
- * does the same: with a table limit of 501 P the top is 500 P, and the
- * slider, the readout and Max all stop there. The ante is the one stake off
- * the grain (it is a share of the buy-in, 66 P on a 1,100 buy-in), because
- * it is the floor the rules require. A slider position is an index into
- * this list, so no stake it can reach is one the buttons cannot, and the
- * other way round (owner 2026-10-26: the slider stopped at 500 while Max set
- * 501). The Finale's single stake (the purse, up to 10,000) is a list of one.
- */
-export function stakeLadder(min: number, max: number, step: number): number[] {
-    if (!(max > min) || !(step > 0)) return [Math.max(0, Math.floor(min))];
-    const top = Math.max(min, max - (max % step));
-    const out = [min];
-    for (let v = (Math.floor(min / step) + 1) * step; v <= top; v += step) out.push(v);
-    return out;
-}
-
-/** The ladder position nearest `stake` (ties go to the lower stake). */
-export function stakeIndex(ladder: readonly number[], stake: number): number {
-    if (ladder.length === 0) return 0;
-    let best = 0;
-    for (let i = 1; i < ladder.length; i++) {
-        if (Math.abs(ladder[i]! - stake) < Math.abs(ladder[best]! - stake)) best = i;
-    }
-    return best;
-}
-
-/** Any requested stake, made one the control offers. */
-export function snapStake(ladder: readonly number[], stake: number): number {
-    return ladder[stakeIndex(ladder, stake)] ?? 0;
 }
 
 // ─── The strength readout (owner 2026-10-26: "hard to tell who's winning") ─

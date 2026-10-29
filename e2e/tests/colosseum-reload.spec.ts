@@ -4,19 +4,20 @@ import { enterNorth, openApp, playFromMenu } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
 
 /**
- * A reload mid-bout settles the SAME bout, once (doc 64 §6.2, the sealed
- * seed).
+ * A reload mid-bout settles the SAME bout, once (doc 64 v2 §1.5 R11, the
+ * sealed seed).
  *
- * The bet seals a seed into the receipt before the first frame plays, and
- * the payout is the run service's own re-run of that seed, never what the
- * screen showed. `colosseum-receipt.spec` proves the reducer settles a seed
- * once and refuses the second; what only a browser has is the rest of the
- * loop: a real page load over the same IndexedDB in the middle of the
- * bout, the arena re-entered, the sealed bout replayed from its seed, and
- * the purse moved exactly once.
+ * Start seals a seed into the run's receipt (`colosseum.run.v2`'s bout
+ * record) before the first frame plays, and the settle is the run service's
+ * own re-run of that seed, never what the screen showed.
+ * `colosseum-army-receipt.spec` proves the reducer settles a seed once and
+ * refuses the second; what only a browser has is the rest of the loop: a
+ * real page load over the same IndexedDB in the middle of the bout, the
+ * arena re-entered, the sealed bout replayed from its seed, and the run
+ * moved on exactly once.
  *
  * A reload, not a cold context (this app's CLAUDE.md): `openApp` is a new
- * Angular, RxDB and Phaser boot over the save the bet was written to.
+ * Angular, RxDB and Phaser boot over the save the bout was sealed in.
  */
 
 interface ColosseumView {
@@ -26,14 +27,13 @@ interface ColosseumView {
         id: number;
         rev: number;
         bout: number;
+        hearts: number;
         purse: number;
-        bet: { side: string; stake: number; seed: number } | null;
-        last: { winner: string | null; outcome: string; delta: number } | null;
+        sealed: { bout: number; seed: number } | null;
+        last: { bout: number; winner: string | null; outcome: string; prize: number } | null;
     } | null;
     sealedWinner: string | null;
 }
-
-const BUY_IN = 1000;
 
 const colosseum = (page: Page): Promise<ColosseumView | null> =>
     page.evaluate(() => (window as any).__pmdTestApi.colosseumState());
@@ -55,8 +55,8 @@ async function enterArena(page: Page): Promise<void> {
     await waitForScene(page, 'ColosseumScene');
 }
 
-test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
-    test('the sealed bout replays from its seed after a reload and pays once', async ({ game }) => {
+test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => {
+    test('the sealed bout replays from its seed after a reload and settles once', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
         await page.evaluate(async () => {
@@ -65,7 +65,6 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
                 await api.markStoryBeat('act1.awakening');
                 await api.markStoryBeat('act1.lugia');
                 await api.markStoryBeat('square.dojo');
-                await api.earnMoney(5000);
             });
             // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
             api.colosseumGate(true);
@@ -73,12 +72,14 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
 
         await enterArena(page);
         const panel = page.getByTestId('colosseum-panel');
-        await expect(panel).toHaveAttribute('data-phase', 'buyIn', { timeout: 30_000 });
-        await page.getByTestId(`colosseum-buyin-${BUY_IN}`).click();
-        await page.getByTestId('colosseum-buyin').click();
-        await expect(panel).toHaveAttribute('data-phase', 'bet');
-        await page.getByTestId('colosseum-side-blue').click();
-        await page.getByTestId('colosseum-lock').click();
+        await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
+        await page.getByTestId('colosseum-start').click();
+        const picker = page.getByTestId('colosseum-picker');
+        await expect(picker).toHaveAttribute('data-phase', 'draft');
+        for (const i of [0, 1, 2]) await picker.getByTestId(`army-picker-offer-d${i}`).click();
+        await picker.getByTestId('army-picker-confirm').click();
+        await expect(panel).toHaveAttribute('data-phase', 'place');
+        await page.getByTestId('colosseum-to-sand').click();
         // Placement: the default line-up.
         const placement = page.getByTestId('colosseum-placement');
         await placement.getByRole('button', { name: 'Start the bout' }).click();
@@ -88,9 +89,9 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
         await expect(page.getByTestId('colosseum-turn')).toHaveText(/Turn ([2-9]|\d\d)\//);
         const before = (await colosseum(page))!;
         expect(before.phase).toBe('bout');
-        expect(before.run!.bet).not.toBeNull();
+        expect(before.run!.sealed).not.toBeNull();
         const { id, rev } = before.run!;
-        const seed = before.run!.bet!.seed;
+        const seed = before.run!.sealed!.seed;
 
         // ── the reload ──
         await openApp(page);
@@ -103,17 +104,19 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 §6.2)", () => {
         // settles on the winner the receipt sealed.
         await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
         const replay = (await colosseum(page))!;
-        expect(replay.run).toMatchObject({ id, rev, bet: { seed } });
+        expect(replay.run).toMatchObject({ id, rev, sealed: { seed } });
         expect(replay.sealedWinner).toBe(before.sealedWinner);
         await page.getByTestId('colosseum-speed-3').click();
         await expect(page.getByTestId('colosseum-result')).toBeVisible({ timeout: 60_000 });
 
         const after = (await colosseum(page))!;
-        // One settle: one revision past the bet, the bout counter moved by one.
-        expect(after.run).toMatchObject({ id, rev: rev + 1, bout: before.run!.bout + 1, bet: null });
-        expect(after.run!.last!.winner).toBe(before.sealedWinner);
-        expect(after.run!.purse).toBe(BUY_IN + after.run!.last!.delta);
-        // The carried Poké only ever lost the buy-in.
+        // One settle: one revision past the seal (bout 1's bell never rings),
+        // the bout counter moved by one.
+        expect(after.run).toMatchObject({ id, rev: rev + 1, bout: before.run!.bout + 1, sealed: null });
+        expect(after.run!.last).toMatchObject({ bout: 0, winner: before.sealedWinner });
+        expect(after.run!.purse).toBe(after.run!.last!.prize);
+        expect(after.run!.hearts).toBe(before.run!.hearts - (after.run!.last!.outcome === 'lose' ? 1 : 0));
+        // Carried Poké never moves mid-run: the run is free, and pays only at its end.
         expect(after.money).toBe(before.money);
     });
 });

@@ -1,33 +1,35 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ColosseumPlacementStore } from '../../../../core/services/colosseum/colosseum-placement.store';
 import { openFormation } from '../../../lib/colosseum/colosseum-formation';
 import { frontColumn } from '../../../lib/colosseum/colosseum-sim';
 import { ColosseumPlacementComponent } from './colosseum-placement.component';
 
 /**
- * The placement overlay's input (doc 64 §1.6): the menu is a column of the
+ * The placement overlay's input (doc 64 v2 §2.1): the menu is a column of the
  * lib's `libGameBtn` buttons in its strong focus scope, and Move fighters
- * hands the arrows to the arena's grid
- * until Escape gives them back. The formation logic is
- * `colosseum-formation.spec.ts`; the outcome, the store's spec.
+ * hands the arrows to the arena's grid until Escape gives them back. Start
+ * seals unpriced. On the Final the menu offers the bet, behind a confirm.
+ * The formation logic is `colosseum-formation.spec.ts`; the outcome, the
+ * store's spec.
  */
 
 const pit = { w: 18, h: 12 };
 const mounted: HTMLElement[] = [];
 
-async function setup() {
+async function setup(opts: { finalBet?: number; confirm?: boolean } = {}) {
     await TestBed.configureTestingModule({
         imports: [ColosseumPlacementComponent],
         providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
     }).compileComponents();
+    const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(opts.confirm ?? true);
     const store = TestBed.inject(ColosseumPlacementStore);
     const fixture = TestBed.createComponent(ColosseumPlacementComponent);
     document.body.appendChild(fixture.nativeElement);
     mounted.push(fixture.nativeElement);
     const outcome = store.open(openFormation('red', 3, pit), ['Rattata Lv10', 'Pidgey Lv10', 'Zubat Lv10'], {
-        line: 1.9,
-        price: () => Promise.resolve({ multiple: 2.35 }),
+        finalBet: opts.finalBet ?? null,
     });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -39,7 +41,7 @@ async function setup() {
         target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
         target.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true }));
     };
-    return { store, fixture, el, items, key, outcome };
+    return { store, fixture, el, items, key, outcome, confirm };
 }
 
 describe('ColosseumPlacementComponent', () => {
@@ -66,7 +68,7 @@ describe('ColosseumPlacementComponent', () => {
     it('Start resolves the default layout', async () => {
         const { items, outcome } = await setup();
         items()[0]!.click();
-        await expect(outcome).resolves.toEqual({ tiles: undefined });
+        await expect(outcome).resolves.toEqual({ tiles: undefined, finalBet: false });
     });
 
     it('Move hands the arrows to the grid, Enter moves a fighter, Escape returns to the menu', async () => {
@@ -84,31 +86,56 @@ describe('ColosseumPlacementComponent', () => {
         fixture.detectChanges();
         expect(store.mode()).toBe('menu');
         store.confirm();
-        await fixture.whenStable();
-        store.accept();
         expect((await outcome)?.tiles?.[0]).toEqual({ x: frontColumn(pit, 'red') - 2, y: start.y });
     });
 
-    it('Start on a moved formation shows the book\'s price, and the menu becomes Bet, Keep placing, Back', async () => {
-        const { items, store, fixture, el, outcome } = await setup();
+    it('Start on a moved formation seals it at once: no price, no quote', async () => {
+        const { items, store, el, outcome } = await setup();
         store.click(store.edit()!.tiles[0]!);
         store.click({ x: frontColumn(pit, 'red') - 1, y: 0 });
         items()[0]!.click();
+        expect((await outcome)?.tiles?.[0]).toEqual({ x: frontColumn(pit, 'red') - 1, y: 0 });
+        expect(el.querySelector('[data-testid="colosseum-placement-bet"]')).toBeNull();
+    });
+
+    it('offers no bet before the Final', async () => {
+        const { items } = await setup();
+        expect(items().some(b => b.dataset['testid'] === 'colosseum-place-bet')).toBe(false);
+    });
+
+    it('on the Final the bet is a toggle behind a confirm, and Start seals it', async () => {
+        const { items, store, fixture, el, outcome, confirm } = await setup({ finalBet: 2700 });
+        const bet = () => items().find(b => b.dataset['testid'] === 'colosseum-place-bet')!;
+        expect(items().map(b => b.dataset['testid'])).toEqual([
+            'colosseum-place-start',
+            'colosseum-place-move',
+            'colosseum-place-reset',
+            'colosseum-place-bet',
+            'colosseum-place-back',
+        ]);
+        expect(bet().getAttribute('aria-pressed')).toBe('false');
+        expect(el.querySelector('[data-testid="colosseum-placement-bet"]')?.textContent).toContain('story.colosseum.finalBet.lede');
+        bet().click();
         await fixture.whenStable();
         fixture.detectChanges();
-        expect(store.quote()).toEqual({ state: 'priced', multiple: 2.35, line: 1.9 });
-        const quote = el.querySelector('[data-testid="colosseum-placement-quote"]');
-        expect(quote?.textContent).toContain('story.colosseum.place.priced');
-        // The quote is announced from its own live region; the tile readout steps aside.
-        expect(quote?.getAttribute('role')).toBe('status');
-        expect(el.querySelector('[data-testid="colosseum-placement-status"]')?.textContent?.trim()).toBe('');
-        expect(items().map(b => b.textContent?.trim())).toEqual([
-            'story.colosseum.place.accept',
-            'story.colosseum.place.keep',
-            'story.colosseum.place.back',
-        ]);
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(store.betTaken()).toBe(true);
+        expect(bet().getAttribute('aria-pressed')).toBe('true');
+        expect(bet().textContent?.trim()).toBe('story.colosseum.finalBet.drop');
         items()[0]!.click();
-        expect((await outcome)?.tiles?.[0]).toEqual({ x: frontColumn(pit, 'red') - 1, y: 0 });
+        await expect(outcome).resolves.toEqual({ tiles: undefined, finalBet: true });
+    });
+
+    it('a declined confirm leaves the bet off, and leaving a taken bet asks nothing', async () => {
+        const declined = await setup({ finalBet: 2700, confirm: false });
+        declined.items().find(b => b.dataset['testid'] === 'colosseum-place-bet')!.click();
+        await declined.fixture.whenStable();
+        expect(declined.store.betTaken()).toBe(false);
+        declined.store.setBet(true);
+        declined.fixture.detectChanges();
+        declined.items().find(b => b.dataset['testid'] === 'colosseum-place-bet')!.click();
+        expect(declined.store.betTaken()).toBe(false);
+        expect(declined.confirm).toHaveBeenCalledTimes(1);
     });
 
     it('Escape on the menu is Back', async () => {

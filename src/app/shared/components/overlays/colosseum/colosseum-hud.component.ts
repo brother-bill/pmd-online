@@ -7,7 +7,6 @@ import {
     computed,
     effect,
     inject,
-    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -21,24 +20,34 @@ import { InputBindingsService } from '../../../../core/services/input/input-bind
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../config/input-bindings.config';
 import { acceptsTypedText } from '../../../lib/input/typed-text';
-import { FINALE_BOUT } from '../../../lib/colosseum/colosseum-run';
-import type { ColosseumSide } from '../../../lib/colosseum/colosseum-types';
-import type { ColosseumSettled } from '../../../lib/colosseum/colosseum-receipt';
+import { BALANCE } from '../../../config/balance.config';
+import { FINAL_BOUT } from '../../../lib/colosseum/colosseum-opponents';
+import type { ArmyOffer } from '../../../lib/colosseum/colosseum-army';
+import type { ArmyRecruitChoice, ArmySettled } from '../../../lib/colosseum/colosseum-army-receipt';
+import type { ColosseumFighterSpec, ColosseumSide } from '../../../lib/colosseum/colosseum-types';
 import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 import { ColosseumKitPanelComponent } from './colosseum-kit-panel.component';
 import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
 import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
+import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
+import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
+/** The picker's card id for a draft offer, a recruit offer, and a defeated foe. */
+const DRAFT_ID = 'd';
+const OFFER_ID = 'o';
+const DEFEATED_ID = 'f:';
+
 /**
- * Marowak's Colosseum overlay (doc 64 §1.2): DOM over the arena, in DESIGN
+ * Marowak's Colosseum overlay (doc 64 v2): DOM over the arena, in DESIGN
  * space (inside `.overlay-wrapper`: raw 1920×1080 px, font sizes times
  * `--ui-font-scale`).
  *
- * - **Top bar**: the venue and the bout, the purse, carried Poké, and the
- *   Kit (K / Y) and Log (L / X) buttons, which are always there, and Leave.
+ * - **Top bar**: the venue and the bout, the hearts (an icon AND the words,
+ *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
+ *   buttons, which are always there, and Leave.
  *   While a bout plays, Pause (P / START, or Escape with nothing to close).
  * - **Paused** (owner 2026-10-27): a card over the field while the bout
  *   waits, with Resume. The log, the kit and the hop-in all still work.
@@ -46,6 +55,11 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
  *   (`ColosseumPhasePanelComponent`), after one the result; over either,
  *   the kit or the log when opened. The camera keeps the fight left of it
  *   (`ColosseumScene.view`).
+ * - **The army picker** (`ColosseumArmyPickerComponent`), centred in the
+ *   column's place, for the draft and each recruit: your army, the offers
+ *   (and after a win the foes just beaten), and the next opponent (§1.2,
+ *   §1.3). A recruit may be skipped, every free slot then going to
+ *   reinforcements.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
@@ -69,6 +83,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
         ColosseumHopPanelComponent,
+        ColosseumArmyPickerComponent,
         // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
     ],
@@ -111,6 +126,10 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                     <app-colosseum-view-toggle />
                     @if (receipt(); as r) {
                         @if (!r.paid) {
+                            <span class="hearts" data-testid="colosseum-hearts">
+                                <span class="heart-icons" aria-hidden="true">{{ heartIcons(r.run.hearts) }}</span>
+                                {{ t('story.colosseum.hearts', { n: r.run.hearts, max: rules.hearts }) }}
+                            </span>
                             <span class="money" data-testid="colosseum-purse">
                                 {{ t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}
                             </span>
@@ -150,25 +169,20 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                              panel, so a stake, a pick and the focus survive it. -->
                         @if (store.stage() === 'settled' && store.settled(); as s) {
                             <section class="result" [class.away]="store.panel() !== null" data-testid="colosseum-result" [attr.aria-label]="t('story.colosseum.result.label')">
-                                <h2 class="result-title">
-                                    {{ s.winner ? t('story.colosseum.result.winner', { side: sideName(s.winner) }) : t('story.colosseum.result.tie') }}
-                                </h2>
+                                <h2 class="result-title">{{ resultHeading(s) }}</h2>
                                 <p data-testid="colosseum-result-line">{{ resultLine(s) }}</p>
+                                @if (s.prize > 0) {
+                                    <p data-testid="colosseum-result-prize">{{ t('story.colosseum.result.prize', { amount: fmt(s.prize) }) }}</p>
+                                }
                                 @if (receipt(); as r) {
-                                    <p>
-                                        {{
-                                            r.paid
-                                                ? t('story.colosseum.result.paid', { amount: fmt(r.run.purse), net: signed(r.run.purse - r.run.buyIn) })
-                                                : t('story.colosseum.purse', { amount: fmt(r.run.purse) })
-                                        }}
-                                    </p>
+                                    <p data-testid="colosseum-result-purse">{{ r.paid ? endLine() : t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}</p>
                                 }
                                 <button type="button" #continue libGameBtn data-testid="colosseum-continue" (click)="continueOn()">
                                     {{ t('story.colosseum.continue') }}
                                 </button>
                             </section>
-                        } @else if (store.stage() === 'ready') {
-                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [(betSide)]="betSide" />
+                        } @else if (store.stage() === 'ready' && !picker()) {
+                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" />
                         }
                         @switch (store.panel()) {
                             @case ('kit') {
@@ -184,6 +198,30 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                             }
                         }
                     </aside>
+                }
+
+                @if (picker(); as p) {
+                    <div class="picker-wrap" [class.away]="store.panel() !== null" data-testid="colosseum-picker" [attr.data-phase]="p.view.mode">
+                        <app-colosseum-army-picker
+                            [view]="p.view"
+                            [army]="pickerArmy()"
+                            [picks]="p.picks"
+                            [busy]="store.busy()"
+                            (chosen)="choose($event)" />
+                        @if (p.view.mode === 'recruit') {
+                            <div class="picker-extra strip">
+                                @if (p.note) {
+                                    <p class="note" data-testid="colosseum-recruit-note">{{ p.note }}</p>
+                                }
+                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-recruit-skip" [disabled]="store.busy()" (click)="skipRecruit()">
+                                    {{ t('story.colosseum.recruit.skip') }}
+                                </button>
+                            </div>
+                        }
+                        @if (refusalText(); as refusal) {
+                            <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
+                        }
+                    </div>
                 }
 
                 @if (store.stage() === 'watching' && store.paused()) {
@@ -209,7 +247,7 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                                 <div class="team-head">
                                     <span class="badge" [class]="'badge ' + side">{{ sideName(side) }}</span>
                                     @if (w.backed === side) {
-                                        <span class="backed" [attr.aria-label]="t('story.colosseum.strength.backed', { side: sideName(side) })">★</span>
+                                        <span class="backed" role="img" [attr.aria-label]="t('story.colosseum.strength.backed')">★</span>
                                     }
                                     <span class="standing" [attr.data-testid]="'colosseum-standing-' + side">
                                         {{ t('story.colosseum.strength.standing', { n: w[side].standing, total: w[side].total }) }}
@@ -324,6 +362,55 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
             }
             .money.carried {
                 color: var(--pmd-gold, #f8d030);
+            }
+            .hearts {
+                flex: none;
+                white-space: nowrap;
+            }
+            .heart-icons {
+                color: #ff6b5e;
+                margin-right: 6px;
+                letter-spacing: 2px;
+            }
+            /* The draft and the recruit: centred under the top bar, in the
+               column's place (the picker draws its own panel). */
+            .picker-wrap {
+                position: absolute;
+                top: 80px;
+                left: 50%;
+                transform: translateX(-50%);
+                max-height: calc(100% - 92px);
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+                pointer-events: auto;
+            }
+            .picker-wrap.away {
+                display: none;
+            }
+            .picker-extra {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 8px 12px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+            }
+            .picker-extra .note {
+                margin: 0;
+                color: var(--pmd-info, #9fd3ff);
+            }
+            .picker-extra .lib-game-btn {
+                line-height: 1.15;
+                padding: 8px 14px;
+            }
+            .picker-wrap .refusal {
+                margin: 0;
+                padding: 8px 12px;
+                color: var(--pmd-warn, #ffb347);
             }
             .control {
                 flex: 0 1 auto;
@@ -622,8 +709,7 @@ export class ColosseumHudComponent {
     protected readonly controlAction = INPUT_ACTIONS.COLOSSEUM_CONTROL;
     protected readonly pauseAction = INPUT_ACTIONS.COLOSSEUM_PAUSE;
     protected readonly receipt = this.run.receipt;
-    /** The side picked on the bet card, before it is locked (the kit panel reads it). */
-    protected readonly betSide = signal<ColosseumSide | null>(null);
+    protected readonly rules = BALANCE.colosseum;
 
     private readonly root = viewChild<ElementRef<HTMLElement>>('root');
     private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
@@ -634,11 +720,102 @@ export class ColosseumHudComponent {
 
     protected readonly columnOpen = computed(() => {
         const stage = this.store.stage();
-        return this.store.panel() !== null || stage === 'ready' || stage === 'settled';
+        return this.store.panel() !== null || (stage === 'ready' && !this.picker()) || stage === 'settled';
     });
 
-    protected readonly kitMatchup = computed(() => (this.receipt(), this.run.currentRow()?.matchup ?? null));
-    protected readonly kitSide = computed(() => this.receipt()?.bet?.side ?? this.store.watch()?.backed ?? this.betSide());
+    /** The kit goes on the army (Red) in the next bout, or the one playing. */
+    protected readonly kitMatchup = computed(() => this.run.nextMatchup());
+    protected readonly kitSide = computed<ColosseumSide | null>(() => (this.kitMatchup() ? 'red' : null));
+
+    // ─── The army picker (draft and recruit) ──────────────────────────────
+
+    /** The picker's screen, its cards and how many to pick, while the run waits on a draft or a recruit. */
+    protected readonly picker = computed<{ view: ArmyPickerView; picks: number; note: string } | null>(() => {
+        if (this.store.stage() !== 'ready' || this.run.book() !== 'open' || this.run.refusal() === 'corrupt') return null;
+        const phase = this.run.phase();
+        const r = this.receipt();
+        if (!r || (phase !== 'draft' && phase !== 'recruit')) return null;
+        const bout = r.run.bout;
+        const opponent = this.opponentCards();
+        if (phase === 'draft') {
+            const offers = this.run.draftOffer().map((o, i) => this.offerCard(`${DRAFT_ID}${i}`, o, bout));
+            return { view: { mode: 'draft', offers, ...(opponent ? { opponent } : {}) }, picks: this.rules.draftPicks, note: '' };
+        }
+        // A full roster of species would need a release first, which the
+        // run never reaches in eight bouts: offer the skip alone.
+        const full = r.run.army.length >= this.rules.maxSpeciesPerSide;
+        const { offers, defeated } = this.run.recruitOffer();
+        const cards = full
+            ? []
+            : [
+                  ...offers.map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout)),
+                  ...defeated.map(o => this.offerCard(`${DEFEATED_ID}${o.species}`, o, bout)),
+              ];
+        const note = full
+            ? this.t('story.colosseum.recruit.full', { max: this.rules.maxSpeciesPerSide })
+            : cards.length === 0
+              ? this.t('story.colosseum.recruit.none')
+              : '';
+        return { view: { mode: 'recruit', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1, note };
+    });
+
+    /** The army as it stands, one card a squad, at the next bout's level. */
+    protected readonly pickerArmy = computed<readonly ArmyPickerCard[]>(() => {
+        const r = this.receipt();
+        if (!r) return [];
+        return r.run.army.map(s => ({
+            id: `army:${s.species}`,
+            fighter: this.run.armyFighter(s.species, r.run.bout, !!s.shiny),
+            count: s.count,
+            source: s.from,
+        }));
+    });
+
+    /** The next opponent, one card a species (its first fighter speaks for its coat). */
+    private readonly opponentCards = computed<readonly ArmyPickerCard[] | null>(() => {
+        const opponent = this.run.nextOpponent();
+        if (!opponent) return null;
+        const bySpecies = new Map<string, { fighter: ColosseumFighterSpec; count: number }>();
+        for (const f of opponent.fighters) {
+            const seen = bySpecies.get(f.species);
+            if (seen) seen.count++;
+            else bySpecies.set(f.species, { fighter: f, count: 1 });
+        }
+        return [...bySpecies.values()].map(({ fighter, count }) => ({
+            id: `foe:${fighter.species}`,
+            fighter,
+            count,
+            source: 'opponent' as const,
+        }));
+    });
+
+    private offerCard(id: string, offer: ArmyOffer, bout: number): ArmyPickerCard {
+        return { id, fighter: this.run.armyFighter(offer.species, bout, !!offer.shiny), count: offer.count, source: offer.from };
+    }
+
+    protected async choose(cards: readonly ArmyPickerCard[]): Promise<void> {
+        const mode = this.picker()?.view.mode;
+        if (mode === 'draft') {
+            const picks = cards.map(c => Number(c.id.slice(DRAFT_ID.length)));
+            await this.store.run(a => a.draft(picks));
+            return;
+        }
+        const card = cards[0];
+        if (mode !== 'recruit' || !card) return;
+        const choice: ArmyRecruitChoice = card.id.startsWith(DEFEATED_ID)
+            ? { kind: 'defeated', species: card.id.slice(DEFEATED_ID.length) }
+            : { kind: 'offer', index: Number(card.id.slice(OFFER_ID.length)) };
+        await this.store.run(a => a.recruit(choice));
+    }
+
+    protected async skipRecruit(): Promise<void> {
+        await this.store.run(a => a.recruit({ kind: 'skip' }));
+    }
+
+    protected readonly refusalText = computed(() => {
+        const reason = this.run.refusal();
+        return reason ? this.t(`story.colosseum.refusal.${reason}`) : '';
+    });
 
     protected readonly mo = computed(() => momentum(this.store.samples()));
     /** The west (screen-left) side's share of the tug, so the bar fills from its end. */
@@ -651,17 +828,15 @@ export class ColosseumHudComponent {
     protected readonly boutLabel = computed(() => {
         const r = this.receipt();
         if (!r || r.paid) return null;
-        const bout = Math.min(r.run.bout, FINALE_BOUT);
-        return bout >= FINALE_BOUT
+        const bout = Math.min(r.run.bout, FINAL_BOUT);
+        return bout >= FINAL_BOUT
             ? this.t('story.colosseum.title.finale')
-            : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINALE_BOUT + 1 });
+            : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINAL_BOUT + 1 });
     });
 
     protected readonly announce = computed(() => {
         const s = this.store.settled();
-        if (this.store.stage() === 'settled' && s) {
-            return s.winner ? this.t('story.colosseum.result.winner', { side: this.sideName(s.winner) }) : this.t('story.colosseum.result.tie');
-        }
+        if (this.store.stage() === 'settled' && s) return this.resultHeading(s);
         const hop = this.store.hop();
         if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
@@ -745,7 +920,7 @@ export class ColosseumHudComponent {
             });
 
         // The result's Continue takes focus when it appears.
-        let lastSettled: ColosseumSettled | null = null;
+        let lastSettled: ArmySettled | null = null;
         afterRenderEffect(() => {
             const s = this.store.settled();
             const el = this.continueButton()?.nativeElement;
@@ -787,6 +962,18 @@ export class ColosseumHudComponent {
             } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
                 this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
             }
+        });
+
+        // A new draft or recruit puts focus on its first offer (keyboard and
+        // pad players land on what the picker is asking for).
+        let lastPick = '';
+        afterRenderEffect(() => {
+            const p = this.picker();
+            const key = p ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
+            if (key === lastPick) return;
+            lastPick = key;
+            const first = this.root()?.nativeElement.querySelector<HTMLElement>('[data-testid^="army-picker-offer-"], [data-testid="colosseum-recruit-skip"]');
+            first?.focus({ preventScroll: true });
         });
 
         destroyRef.onDestroy(() => {
@@ -862,8 +1049,11 @@ export class ColosseumHudComponent {
         return Math.round(n).toLocaleString('en-US');
     }
 
-    protected signed(n: number): string {
-        return `${n >= 0 ? '+' : '−'}${this.fmt(Math.abs(n))}`;
+    /** One filled heart a heart left, then the spent ones hollow (the words beside them carry the count). */
+    protected heartIcons(hearts: number): string {
+        const max = this.rules.hearts;
+        const n = Math.max(0, Math.min(max, hearts));
+        return '♥'.repeat(n) + '♡'.repeat(max - n);
     }
 
     protected round(n: number): number {
@@ -874,13 +1064,18 @@ export class ColosseumHudComponent {
         return this.t(`story.colosseum.side.${side}`);
     }
 
-    protected resultLine(s: ColosseumSettled): string {
-        return this.t(`story.colosseum.result.${s.outcome}`, {
-            side: this.sideName(s.side),
-            stake: this.fmt(s.stake),
-            multiple: s.multiple.toFixed(2),
-            delta: this.fmt(Math.abs(s.delta)),
-        });
+    protected resultHeading(s: ArmySettled): string {
+        return this.t(`story.colosseum.result.heading.${s.outcome}`);
+    }
+
+    protected resultLine(s: ArmySettled): string {
+        return this.t(`story.colosseum.result.${s.outcome}`, { hearts: this.receipt()?.run.hearts ?? 0, max: this.rules.hearts });
+    }
+
+    /** How the run ended and what it paid (set once it has). */
+    protected endLine(): string {
+        const run = this.receipt()?.run;
+        return run?.endReason ? this.t(`story.colosseum.end.${run.endReason}`, { amount: this.fmt(run.payout ?? 0) }) : '';
     }
 
     protected share(hp: number, max: number): number {

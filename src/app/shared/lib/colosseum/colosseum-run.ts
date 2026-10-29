@@ -1,5 +1,11 @@
 import { BALANCE } from '../../config/balance.config';
+import { armyGateOpen, type BoutOutcome } from './colosseum-army-run';
 import type { KitPiece, KitRarity } from './colosseum-types';
+
+// v2 owns the outcome and the daily guard now (the app imports nothing from
+// v1); v1 re-exports them for the harness until recalibration deletes it.
+export type { BoutOutcome };
+export const gateOpenToday = armyGateOpen;
 
 /**
  * A Colosseum run in Poké (doc 64 §1.4, owner 2026-10-26: real Poké
@@ -31,8 +37,6 @@ export interface ColosseumRun {
     /** Spent at the stall, for the receipt. */
     stallSpent: number;
 }
-
-export type BoutOutcome = 'win' | 'lose' | 'draw';
 
 /** Is this a buy-in Marowak accepts? */
 export function validBuyIn(buyIn: number, carried: number): boolean {
@@ -122,14 +126,4 @@ export function buyPiece(run: ColosseumRun, piece: KitPiece, replace?: number): 
     const taken = takePiece(run, piece, replace);
     if (taken === run) return run;
     return { ...taken, purse: taken.purse - price, stallSpent: taken.stallSpent + price };
-}
-
-/**
- * The daily guard (doc 64 §1.4): once a player's net Colosseum winnings
- * today reach the cap, the gate closes until the next UTC day. A run in
- * progress finishes; the bound on what one day can mint is the cap plus
- * one run's best case.
- */
-export function gateOpenToday(netWonToday: number): boolean {
-    return netWonToday < C.dailyNetWinCap;
 }

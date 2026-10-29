@@ -15,10 +15,10 @@ import {
     startArmyRun,
     takeArmyPiece,
     type ArmyRun,
+    type BoutOutcome,
 } from './colosseum-army-run';
 import { rollKitPiece } from './colosseum-kit';
 import { FINAL_BOUT } from './colosseum-opponents';
-import type { BoutOutcome } from './colosseum-run';
 
 const C = BALANCE.colosseum;
 

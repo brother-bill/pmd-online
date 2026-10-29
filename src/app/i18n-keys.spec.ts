@@ -28,9 +28,9 @@ import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.conf
 import { AFFIX_ORDER } from './shared/components/overlays/colosseum/colosseum-hud.model';
 import { LOG_KINDS, LOG_TAGS } from './shared/components/overlays/colosseum/colosseum-log.model';
 import type { HopReach } from './shared/lib/colosseum/colosseum-hop-in';
-import type { PlacementChoice } from './shared/components/overlays/colosseum-placement/colosseum-placement.component';
-import type { ColosseumRefusal } from './shared/lib/colosseum/colosseum-receipt';
-import type { BoutOutcome } from './shared/lib/colosseum/colosseum-run';
+import type { PlacementMenuItem } from './shared/components/overlays/colosseum-placement/colosseum-placement.component';
+import type { ArmyRefusal } from './shared/lib/colosseum/colosseum-army-receipt';
+import type { ArmyEndReason, BoutOutcome } from './shared/lib/colosseum/colosseum-army-run';
 import type { ColosseumSide, KitRarity } from './shared/lib/colosseum/colosseum-types';
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './shared/lib/colosseum/colosseum-kit';
 import { CONSUMABLE_IDS } from './shared/lib/colosseum/colosseum-consumables';
@@ -357,7 +357,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.hop.reach.*': one(members<HopReach>()(['hit', 'step', 'blocked'])),
     'story.colosseum.hop.reachShort.*': one(members<HopReach>()(['hit', 'step', 'blocked'])),
     'story.colosseum.side.*': one(members<ColosseumSide>()(['red', 'blue'])),
-    'story.colosseum.place.*': one(members<PlacementChoice>()(['start', 'move', 'reset', 'back', 'accept', 'keep', 'stop'])),
+    'story.colosseum.place.*': one(members<PlacementMenuItem>()(['start', 'move', 'reset', 'back'])),
     'story.colosseum.rarity.*': one(members<KitRarity>()(['common', 'uncommon', 'rare', 'legendary'])),
     'story.colosseum.piece.*.name': one(KIT_TEMPLATES.filter(t => t.id !== 'typeBoost').map(t => t.id)),
     'story.colosseum.piece.*.text': one(KIT_TEMPLATES.map(t => t.id)),
@@ -366,9 +366,14 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.consumable.*.text': one(CONSUMABLE_IDS),
     'story.colosseum.kitEvent.*': one(KIT_EVENT_EFFECTS),
     'story.colosseum.result.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
+    'story.colosseum.result.heading.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
+    'story.colosseum.end.*': one(
+        members<ArmyEndReason>()(['champion', 'cashOut', 'finalDrawn', 'betLost', 'finalLost', 'hearts', 'calledOff']),
+    ),
     'story.colosseum.refusal.*': one(
-        members<ColosseumRefusal | 'corrupt'>()([
-            'liveRun', 'gateClosed', 'buyIn', 'stale', 'phase', 'stake', 'piece', 'price', 'mismatch', 'corrupt',
+        members<ArmyRefusal | 'corrupt'>()([
+            'liveRun', 'gateClosed', 'card', 'stale', 'phase', 'pick', 'seed', 'formation', 'bet', 'piece', 'price',
+            'mismatch', 'corrupt',
         ]),
     ),
     'story.dojo.lobby.blocked-*': one(

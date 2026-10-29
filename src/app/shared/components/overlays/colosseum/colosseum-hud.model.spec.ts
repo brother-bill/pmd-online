@@ -1,46 +1,7 @@
 import { BALANCE } from '../../../config/balance.config';
-import { kitLineParams, momentum, pct, scoutSide, snapStake, stakeIndex, stakeLadder, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
+import { kitLineParams, momentum, pct, scoutSide, tugShare, type SideStrength, type StrengthSample } from './colosseum-hud.model';
 
 const side = (standing: number, total: number, hp: number, maxHp: number): SideStrength => ({ standing, total, hp, maxHp });
-
-describe('the stake ladder (owner 2026-10-26: the slider stopped at 500 while Max set 501)', () => {
-    it('ends on the grain below an off-grain max, so slider, input and Max agree', () => {
-        const ladder = stakeLadder(50, 501, 10);
-        expect(ladder[0]).toBe(50);
-        expect(ladder[ladder.length - 1]).toBe(500);
-        expect(ladder).not.toContain(501);
-        expect(snapStake(ladder, 501)).toBe(500);
-        expect(stakeIndex(ladder, 501)).toBe(ladder.length - 1);
-    });
-
-    it('keeps an off-grain ante as the floor, then climbs on the grain', () => {
-        const ladder = stakeLadder(66, 200, 50);
-        expect(ladder).toEqual([66, 100, 150, 200]);
-        expect(snapStake(ladder, 0)).toBe(66);
-        expect(snapStake(ladder, 80)).toBe(66);
-        expect(snapStake(ladder, 84)).toBe(100);
-    });
-
-    it('is one stake when min and max meet (the Finale), or when max is below min', () => {
-        expect(stakeLadder(10_000, 10_000, 50)).toEqual([10_000]);
-        expect(stakeLadder(250, 100, 50)).toEqual([250]);
-        expect(stakeLadder(250, 2500, 0)).toEqual([250]);
-    });
-
-    it('lands every index on a stake the buttons can also reach', () => {
-        const ladder = stakeLadder(250, 2500, 50);
-        for (let i = 0; i < ladder.length; i++) {
-            expect(snapStake(ladder, ladder[i]!)).toBe(ladder[i]);
-            expect(stakeIndex(ladder, ladder[i]!)).toBe(i);
-        }
-        expect(ladder[ladder.length - 1]).toBe(2500);
-    });
-
-    it('breaks a tie toward the lower stake', () => {
-        expect(snapStake([100, 150], 125)).toBe(100);
-        expect(stakeIndex([], 5)).toBe(0);
-    });
-});
 
 describe('kit copy params come from BALANCE, never the strings', () => {
     it('gives swarm its head count and titan its ratio', () => {

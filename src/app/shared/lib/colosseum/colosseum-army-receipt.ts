@@ -32,6 +32,7 @@ import {
     takeArmyPiece,
     type ArmyEndReason,
     type ArmyRun,
+    type BoutOutcome,
 } from './colosseum-army-run';
 import type { ColosseumBank } from './colosseum-bank';
 import {
@@ -56,8 +57,6 @@ import {
     type ArmyCardEntry,
     type ArmyOpponent,
 } from './colosseum-opponents';
-import type { BoutOutcome } from './colosseum-run';
-import type { ColosseumDay } from './colosseum-receipt';
 import { validFormation } from './colosseum-sim';
 import { KIT_RARITIES, type ColosseumSide, type KitPiece, type KitRarity } from './colosseum-types';
 
@@ -85,6 +84,20 @@ import { KIT_RARITIES, type ColosseumSide, type KitPiece, type KitRarity } from 
  */
 
 export const COLOSSEUM_ARMY_RUN_KEY = 'colosseum.run.v2';
+
+/** The daily guard, `{ dayKey, net }`: today's payouts (doc 64 §1.5 R11, kept from v1 as it was). */
+export const COLOSSEUM_DAY_KEY = 'colosseum.day.v1';
+
+/**
+ * v1's run receipt. No player ever held one (`playerOpen` was off), so the
+ * cutover drops it on its first write, with no refund (doc 64 v2 §9.3).
+ */
+export const COLOSSEUM_DISCARDED_RUN_KEY = 'colosseum.run.v1';
+
+export interface ColosseumDay {
+    dayKey: string;
+    net: number;
+}
 
 const C = BALANCE.colosseum;
 
@@ -387,6 +400,23 @@ export function readArmyReceipt(settings: Record<string, unknown> | undefined): 
 /** The receipt as `profile.settings[COLOSSEUM_ARMY_RUN_KEY]` stores it. */
 export function writeArmyReceipt(r: ArmyReceipt): string {
     return JSON.stringify(r);
+}
+
+/** The daily counter for `dayKey`: another day's (or a corrupt one) reads as zero. */
+export function readColosseumDay(settings: Record<string, unknown> | undefined, dayKey: string): ColosseumDay {
+    const value = settings?.[COLOSSEUM_DAY_KEY];
+    if (typeof value === 'string') {
+        try {
+            const parsed: unknown = JSON.parse(value);
+            if (isObj(parsed) && parsed['dayKey'] === dayKey && isInt(parsed['net'])) {
+                return { dayKey, net: parsed['net'] };
+            }
+        } catch {
+            // A corrupt counter reads as a fresh day: it only ever closes the
+            // gate, so failing open costs at most one day's cap.
+        }
+    }
+    return { dayKey, net: 0 };
 }
 
 // ─── Steps ─────────────────────────────────────────────────────────────────

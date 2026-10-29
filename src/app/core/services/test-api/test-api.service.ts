@@ -2783,10 +2783,14 @@ export class TestApiService {
             },
 
             /**
-             * Marowak's Colosseum (doc 64 phase 1), when it is the live scene:
-             * the HUD stage, whether a bout is playing, the speed, the
-             * presenter's degrade tier, the pit, the crowd, the camera zoom,
-             * each side's standing/HP and the last bout's frame report
+             * Marowak's Colosseum (doc 64 v2, the army run), when it is the
+             * live scene: carried Poké, the run's phase and its receipt (bout,
+             * hearts, purse, the army's squads, the pick it waits on, the
+             * sealed bout's seed, how it ended and what it paid, the last
+             * settle), the sealed bout's winner as the service replays it, the
+             * HUD stage, whether a bout is playing, the speed, the presenter's
+             * degrade tier, the pit, the crowd, the camera zoom, each side's
+             * standing/HP and the last bout's frame report
              * (`PresenterFrameStats`). Null elsewhere.
              */
             colosseumState: () => {
@@ -2797,7 +2801,7 @@ export class TestApiService {
             },
 
             /**
-             * Play bout `bout` (0-based; 8 is the 30v30 Finale) of the card
+             * Play ladder row `bout` (0-based; 8 is the 30v30 Final) of the card
              * `seed` draws as an EXHIBITION: no Poké, no receipt. Resolves
              * with the presenter's frame report once the bout ends, or null
              * when a real bout is up or this is not the arena.

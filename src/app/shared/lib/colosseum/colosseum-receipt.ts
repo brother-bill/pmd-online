@@ -21,6 +21,11 @@ import {
 import type { GridPosition } from '../dungeon/turn-system/entity-types';
 import { KIT_RARITIES, type ColosseumSide, type KitAffixKind, type KitPiece, type KitRarity } from './colosseum-types';
 import { isHop, type ColosseumHop } from './colosseum-hop-in';
+import { COLOSSEUM_DAY_KEY, readColosseumDay, type ColosseumDay } from './colosseum-army-receipt';
+
+// The daily guard is v2's now (`colosseum-army-receipt.ts`); re-exported for
+// the harness until recalibration deletes this module.
+export { COLOSSEUM_DAY_KEY, readColosseumDay, type ColosseumDay };
 
 /**
  * The Colosseum's save receipts (doc 64 §1.4). Pure: `ColosseumRunService`
@@ -41,7 +46,6 @@ import { isHop, type ColosseumHop } from './colosseum-hop-in';
  */
 
 export const COLOSSEUM_RUN_KEY = 'colosseum.run.v1';
-export const COLOSSEUM_DAY_KEY = 'colosseum.day.v1';
 
 const C = BALANCE.colosseum;
 
@@ -106,11 +110,6 @@ export interface ColosseumReceipt {
     paid: boolean;
     /** Bouts hopped into this run (`hopInPerRun`); absent is none. */
     hopIns?: number;
-}
-
-export interface ColosseumDay {
-    dayKey: string;
-    net: number;
 }
 
 /** What the HUD shows next, derived — never stored, so it cannot disagree. */
@@ -321,23 +320,6 @@ export function readColosseumReceipt(settings: Record<string, unknown> | undefin
         spoils: parsed.spoils ? readPieces(parsed.spoils) : null,
         stall: parsed.stall ? readPieces(parsed.stall) : null,
     };
-}
-
-/** The daily counter for `dayKey`: another day's (or a corrupt one) reads as zero. */
-export function readColosseumDay(settings: Record<string, unknown> | undefined, dayKey: string): ColosseumDay {
-    const value = settings?.[COLOSSEUM_DAY_KEY];
-    if (typeof value === 'string') {
-        try {
-            const parsed: unknown = JSON.parse(value);
-            if (isObj(parsed) && parsed['dayKey'] === dayKey && isInt(parsed['net'])) {
-                return { dayKey, net: parsed['net'] };
-            }
-        } catch {
-            // A corrupt counter reads as a fresh day: it only ever closes the
-            // gate, so failing open costs at most one day's cap.
-        }
-    }
-    return { dayKey, net: 0 };
 }
 
 // ─── Steps ─────────────────────────────────────────────────────────────────
