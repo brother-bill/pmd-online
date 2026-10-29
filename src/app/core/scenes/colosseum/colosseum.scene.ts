@@ -729,7 +729,17 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * The screen the camera may use, in design px: under the top bar, above
+     * The live canvas: 1080 tall always, 1920 wide at 16:9 and wider on a
+     * wider screen (`deviceGameWidth`). The HUD reserves below are design px,
+     * which equal canvas px at that one height, so they subtract from it.
+     */
+    private canvasSize(): { w: number; h: number } {
+        const size = this.scale.gameSize;
+        return { w: size.width, h: size.height };
+    }
+
+    /**
+     * The screen the camera may use, in canvas px: under the top bar, above
      * the scoreboard while a bout plays (and above the hop-in's order panel
      * while the bout waits on it), and left of the right-hand panel whenever
      * one is up (the phase panel between bouts, the kit or the log).
@@ -738,17 +748,19 @@ export class ColosseumScene extends BaseScene {
         const watching = stage === 'watching';
         const side = !watching || this.hud.panel() !== null ? HUD_SIDE_PANEL_PX : 0;
         const bottom = watching ? HUD_SCOREBOARD_PX + (this.hud.hop() ? HUD_HOP_PANEL_PX : 0) : 16;
-        return { x: 0, y: HUD_TOP_PX, w: 1920 - side, h: 1080 - HUD_TOP_PX - bottom };
+        const canvas = this.canvasSize();
+        return { x: 0, y: HUD_TOP_PX, w: canvas.w - side, h: canvas.h - HUD_TOP_PX - bottom };
     }
 
-    /** A world point shows on screen, in the room the HUD leaves (design px as fractions of the box). */
+    /** A world point shows on screen, in the room the HUD leaves (canvas px as fractions of the canvas). */
     private onFreeScreen(x: number, y: number): boolean {
         const wv = this.cameras.main.worldView;
         if (wv.width <= 0 || wv.height <= 0) return false;
         const v = this.view(this.hud.stage() === 'watching' ? 'watching' : 'ready');
         const fx = (x - wv.x) / wv.width;
         const fy = (y - wv.y) / wv.height;
-        return fx >= v.x / 1920 && fx <= (v.x + v.w) / 1920 && fy >= v.y / 1080 && fy <= (v.y + v.h) / 1080;
+        const { w, h } = this.canvasSize();
+        return fx >= v.x / w && fx <= (v.x + v.w) / w && fy >= v.y / h && fy <= (v.y + v.h) / h;
     }
 
     private watchView(): { x: number; y: number; w: number; h: number } {
@@ -780,11 +792,12 @@ export class ColosseumScene extends BaseScene {
             w: (layout.pit.w + margin * 2) * TILE,
             h: (layout.pit.h + margin * 2) * TILE,
         };
+        const canvas = this.canvasSize();
         const view =
             stage === 'placing'
-                ? { x: 0, y: HUD_TOP_PX, w: 1920 - PLACEMENT_PANEL_PX, h: 1080 - HUD_TOP_PX - 16 }
+                ? { x: 0, y: HUD_TOP_PX, w: canvas.w - PLACEMENT_PANEL_PX, h: canvas.h - HUD_TOP_PX - 16 }
                 : this.view(stage);
-        return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps);
+        return fitCamera(world, view, BALANCE.colosseumPresenter.zoomSteps, canvas);
     }
 
     /**
@@ -817,8 +830,9 @@ export class ColosseumScene extends BaseScene {
         // camera well back from a fight that has drawn in (a late Finale).
         const withHosts = frame(Math.min(hostsTop, box.y0 - padY));
         const actionOnly = frame(Math.max(pitPx.y0 - TILE, box.y0 - padY));
-        const hostsFit = fitCamera(withHosts, this.watchView(), P.zoomSteps);
-        const actionFit = fitCamera(actionOnly, this.watchView(), P.zoomSteps);
+        const canvas = this.canvasSize();
+        const hostsFit = fitCamera(withHosts, this.watchView(), P.zoomSteps, canvas);
+        const actionFit = fitCamera(actionOnly, this.watchView(), P.zoomSteps, canvas);
         const keepHosts = hostsFit.zoom >= actionFit.zoom * P.actionHostsMinShare;
         const rect = keepHosts ? withHosts : actionOnly;
         const base = this.cameraFit('watching');
@@ -831,7 +845,7 @@ export class ColosseumScene extends BaseScene {
             this.actionZoomAt = time;
             cam.zoomTo(want, 450, 'Sine.easeInOut', true);
         }
-        const target = fitCamera(rect, this.watchView(), [this.actionZoom]);
+        const target = fitCamera(rect, this.watchView(), [this.actionZoom], canvas);
         const k = Math.min(1, delta / 260);
         cam.centerOn(cam.midPoint.x + (target.centerX - cam.midPoint.x) * k, cam.midPoint.y + (target.centerY - cam.midPoint.y) * k);
     }
