@@ -113,7 +113,7 @@ export const LIB_ALLOWLIST = {
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
         'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts': {
-            count: 24,
+            count: 23,
             reason: 'Ground/Tab menus with their own .selected cursor (pmd-menu-panel.scss); migrate onto app-pmd-row-menu.',
         },
         'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts': {

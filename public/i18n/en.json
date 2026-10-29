@@ -4980,9 +4980,13 @@
             "done": "done",
             "menu": {
                 "title": "Party",
-                "empty": "Nobody is with you right now.",
+                "you": "{{name}} (you)",
+                "holds_nothing": "holding nothing",
                 "tactics": "Tactics",
-                "hint": "Set how a teammate fights, or hand them the lead."
+                "take": "Take the {{item}}",
+                "take_none": "Take a held item",
+                "take_hint": "Back into the bag.",
+                "hint": "Set how a teammate fights, hand them the lead, or take back a held item."
             },
             "tactics": {
                 "title": "Tactics",
