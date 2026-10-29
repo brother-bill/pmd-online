@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../helpers/fixtures';
 import { assetsReachable, openApp, playFromMenu } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
 

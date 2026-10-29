@@ -36,6 +36,13 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  *
  * Requires the game asset CDN (tilesets/sprites); skips itself when the
  * assets are unreachable (e.g. CI without the asset host).
+ *
+ * THE LIVE CDN, deliberately (`assetSource: 'live'`). Every other spec
+ * reads the CDN through the runner's disk mirror (`helpers/asset-mirror-core.ts`),
+ * so one CDN wobble cannot fail a deploy. This @smoke test is the one that
+ * does not: its reload refetches the boot, the menus, the square and Tiny
+ * Woods from `assets.tahatime.com` itself, with no copy to fall back on, so
+ * the deploy tier still sees a CDN that is down or a file it does not have.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -73,6 +80,8 @@ async function openStep(page: Page): Promise<string | null> {
         return null;
     });
 }
+
+test.use({ assetSource: 'live' });
 
 test.describe('dungeon run through the real scenes', () => {
     test('main menu → hub → Tiny Woods, then three turns on floor 1', { tag: '@smoke' }, async ({ game }) => {
