@@ -1,3 +1,199 @@
-# Dungeon HUD, two layouts (#3114) — work in progress
+# Dungeon HUD, two layouts (#3114) — option captures
 
-The baseline shots are in; the layout patches and the full write-up follow.
+Owner playtest 2026-10-27: the dungeon HUD "is very old and doesn't look
+professional… combine the status and the B1F / health/belly HUD or make them
+feel more like they belong". Two layouts, built on throwaway edits of
+`src/app/shared/components/overlays/dungeon-hud-overlay/` and rendered in
+game. Neither merges: `a.patch` and `b.patch` (`git diff` against main,
+both `git apply --check` clean on origin/main 929aa0dd) seed the build
+tickets.
+
+Captured 2026-10-29 from the `e2e` build (headless Chromium, DPR 1) with
+`scripts/capture-dungeon-hud.cjs`. Every shot is the whole page, so the chat
+button (bottom-right, outside the HUD overlay) is in each one.
+
+| file | what |
+|---|---|
+| `current-1920-bright.png`, `current-2560-bright.png` | **baseline**: the shipped HUD, bright floor, 1920x1080 and 2560x1440 |
+| `a-1920-bright.png`, `a-1920-dark.png`, `a-2560-bright.png`, `a-2560-dark.png` | **(A) card column**: solo, Poison, the floor's own weather |
+| `a-party.png` | (A) 1920x1080, bright floor: Snorunt as AI ally, Poison + Confusion + Reflect, Hail, two staged teammates (Mika 31/44, Jo 9/40), one job in this dungeon |
+| `a-phone.png` | (A) portrait phone 390x844 (`isMobile`, `hasTouch`): the canvas is the 390x180 strip at the top |
+| `b-1920-bright.png`, `b-1920-dark.png`, `b-2560-bright.png`, `b-2560-dark.png` | **(B) one strip**: same states as A |
+| `b-party.png` | (B) the party state |
+| `b-phone.png` | (B) portrait phone |
+| `a.patch`, `b.patch` | the mockup code |
+
+## How the shots are staged
+
+```bash
+pnpm run e2e:build                             # debugHooks: __pmdTestApi
+npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent --proxy 'http://localhost:4374?' &
+node scripts/capture-dungeon-hud.cjs http://localhost:4374 docs/review/3114-dungeon-hud current   # or a / b
+```
+
+Build `libs/pmd-capture` once in a fresh checkout. For A or B, `git apply`
+the patch first and build.
+
+- **Bright floor**: `frosty-forest` (Frosty Forest, snow), seed **3114**. B1F
+  rolls Hail and puts a Capsakid next to the leader, so the rail reads
+  "in combat".
+- **Dark floor**: `dark-crater` (Dark Crater, a lava-crater cave), seed
+  **3114**. B1F rolls Sandstorm.
+- Every floor: `applyStatusToPlayer('poison')`, then two waiting turns
+  (Space), so HP is off full and a status chip shows.
+- Party shot, on a fresh page: `recruitPartner('Snorunt')` (the AI ally),
+  `acceptMission` (a find-item job here), then on the floor
+  `applyStatusToPlayer('confusion')` and `('reflect')`, `setWeather('hail')`
+  and `stagePeer` twice with the new card fields (`hp`, `maxHp`, `floor`,
+  `rankTier`, `location: 'dungeon'`).
+- The script spends the e2e suite's entry beats (`e2e/helpers/boot.ts`).
+  The library's default still spends `square.chat`, a beat nothing reads,
+  which leaves chat's Charter row shut and the dungeon without a chat button.
+
+## What both layouts share
+
+Both patches carry the same panel family and the same rail:
+
+- **One set of dungeon-HUD tokens** (`--dhud-*`), declared once on
+  `app-dungeon-hud-overlay`'s host and read by every panel under it: the
+  status panel, the team cards or pills, the map plate, the rail's banner,
+  actions and teammate cards, the job tracker, the floor-clock banner and the
+  buffered-action chip. Panel `rgba(14, 20, 44, 0.9)`, a 2px
+  `rgba(168, 192, 255, 0.55)` frame, 6px radius, one drop shadow. No text
+  sits on the map: every label is on one of these panels.
+- **One meter component**, `app-dungeon-hud-meter` (new file
+  `dungeon-hud-meter.component.ts`): key, bar, number in three columns.
+  The number is never on the coloured fill. The leader's HP and belly, every
+  AI ally's HP and every teammate's HP in the rail are this component, which
+  is what makes the two team-bar looks one. It is `role="img"` with one
+  label ("HP 14 of 19").
+- **Status chips**: frame-0 icon plus the word, on a chip of the family.
+  Weather is a chip as well, the word alone (Hail, Sandstorm).
+- **The map plate**: the minimap sits on `rgba(14, 20, 44, 0.7)` with the
+  family frame. Walls are unchanged.
+- **The rail's Status buttons** stay `libGameBtn variant="secondary"` on the
+  existing `.rail-actions` panel. Each now sets the game font: the shipped
+  button renders in the browser's serif (see `current-1920-bright.png`),
+  because a `<button>` does not inherit `font-family`. No focus or hover
+  CSS was added anywhere.
+- Design space throughout: raw 1920x1080 px, font sizes times
+  `--ui-font-scale`, no `vh`/`vw`.
+
+## Contrast (WCAG 2.2 AA), composited over pure white
+
+The worst floor is pure white, where the panel composites to `#262b41`
+(`rgb(38, 43, 65)`). A card header and a chip each lay 8–10% white over
+that (`#373c50`, `#3c4154`). The shipped `--hud-panel-bg` (black at 0.8)
+composites to `#333333`.
+
+| text colour | on panel | on header | on chip |
+|---|---|---|---|
+| `--dhud-text` `#ffffff` (names, numbers, chips) | 13.9:1 | 10.8:1 | 10.2:1 |
+| `--dhud-text-dim` `#c6d0e8` (Lv, HP/Belly keys, peer detail, weather chip) | 9.0:1 | 7.0:1 | 6.6:1 |
+| `--dhud-accent` = `--pmd-gold` `#ffd76a` (floor plate) | 10.0:1 | 7.8:1 | 7.3:1 |
+| `--pmd-gold-bright` `#ffd54f` (your-move banner, wait line) | 9.8:1 | 7.7:1 | 7.2:1 |
+| `--pmd-info` `#80d8ff` (combat banner, Jobs title) | 8.7:1 | 6.8:1 | 6.4:1 |
+| `--pmd-ok` `#a5d6a7` (exploring banner, a done job) | 8.4:1 | 6.6:1 | 6.2:1 |
+| `--pmd-warn` `#ffcc80` (poor ping, reconnecting) | 9.4:1 | 7.3:1 | 6.9:1 |
+
+The lowest pair is 6.2:1. Non-text (1.4.11, 3:1): HP fill `#4fd16b` 9.5:1
+against its track, mid `#ffb733` 10.8:1, low `#ff5b4f` 6.1:1, belly
+`#52aaff` 7.6:1. Map walls are 4.7:1 against the plate over white (the
+plate composites to `#565b6b`). Today's HP number, white on `#4caf50`, is
+2.78:1. In both layouts it moves beside its bar.
+
+## How each layout folds on a phone
+
+The phone's design box is about 1000x460 design px over a 390x180 canvas
+strip. Both layouts read `PhoneLayoutService.phone` as a `.phone` class on
+`.top-bar` and `.right-rail`, and the children compact themselves through
+`:host-context(.phone)`. `hudFolded` (scripted scenes) is unchanged: both
+corners still fade out.
+
+- **A**: the leader card drops its species row (the level moves up into
+  the header beside the floor), each ally folds to ONE row (name, then
+  meter), and the map shows at 180px wide. The rail narrows to 200px and a
+  teammate card drops its where/seal/ping line (the Party status dialog
+  has it). In `a-phone.png` the leader card is about 85 of the strip's 180
+  px, nearly half the strip's height.
+- **B**: the strip drops the species name and keeps floor, level, both
+  meters, weather and statuses on one line, wrapping to a second only when
+  the chips need it. Ally pills narrow to 200px, the rail narrows to 200px
+  and loses the same detail line. In `b-phone.png` the strip is about 30
+  of the 180 px (one sixth) and the map plate sits under it.
+
+## Element names
+
+Neither layout renames or removes an element. `app-dungeon-status-panel`,
+`app-dungeon-minimap` and `app-party-sidebar` all stay, so
+`measureHudCovers` (`shared/lib/dungeon/cutscene/scene-covers.ts`) and
+`e2e/tests/ui-scale-probe.spec.ts` keep working without edits. What changes
+under them:
+
+- one new element, `app-dungeon-hud-meter`, inside the status panel and the
+  teammate cards;
+- the status panel's inner classes (`.bar-fill`, `.bar-text`,
+  `.floor-label`, `.weather-label`, `.ally-block`, `.status-badge`) are
+  gone. `dungeon-status-panel.component.spec.ts` and
+  `party-sidebar.component.spec.ts` query some of them, so the build ticket
+  rewrites those specs. The patches do not touch specs;
+- **B only**: the minimap moves from beside the status panel to below it
+  (still inside `.top-bar`). The status panel's box becomes the strip,
+  which is wider and shorter, so `measureHudCovers`' left cover changes
+  shape. The boss camera reads it live, so nothing needs a new number.
+
+## Self-review log
+
+Three passes over the shots (clipping, overlap, alignment, anything that
+looks assembled rather than designed):
+
+1. **Pass 1** (first A and B captures)
+   - A, found: the weather chip read "Sky Hail", like a name. Fixed: the
+     word alone.
+   - A, found: the HP and Belly bars were about 80px, squeezed by a 3.4em key
+     column and a 290px card. Fixed: key column 2.6em, card 320px.
+   - Script, found: the party step died on a third floor in one page
+     ("Target page, context or browser has been closed"). Fixed: the party
+     shot gets its own page, and a renderer crash is logged.
+   - B, found: in the strip the meter's key column left a dead gap and a
+     short bar. Fixed: the strip's meters take an auto key column at 260px.
+2. **Pass 2**
+   - A, found: on the phone the leader card took more than half of the 180px
+     canvas strip. Fixed: the species row folds into the header (level
+     beside the floor).
+   - Both, found: a teammate's detail line wrapped to three lines in the
+     230/240px rail. Fixed in part: the rail is 260px in both, and the
+     detail is flex rows instead of a float. It still takes three lines,
+     because the ping chip's 8ch minimum plus the seal's word do not share
+     one line at this font size. Left for the build ticket: move the ping
+     to the name row, or give the seal a glyph-only mode with a label.
+3. **Pass 3** (final captures). No new defects in the HUD. Found, not
+   fixed, because the mockups are not where they belong:
+   - Both: early in a floor the map plate is mostly empty, since the canvas
+     is the whole floor's size (336x192 here) and only one room is
+     explored. A build ticket could fit the plate to the explored bounds.
+   - Both: on Frosty Forest the chat pill (`.dungeon-chat-open`, outside
+     this overlay) is a bare 💬 glyph on a white wash over snow. Nothing
+     covers it in any shot. Its legibility belongs to the sibling dock
+     ticket.
+   - The message log (the chat widget's resting transcript) ends about 30px
+     under the job tracker in the party shots. A longer rail (three
+     teammates and two jobs) would meet it. The dock ticket should give
+     the log a top limit tied to the rail.
+
+## Recommendation: B
+
+- **It does what the owner asked, literally.** "Combine the status and the
+  B1F / health/belly HUD": B puts floor, leader, level, HP, belly, sky and
+  statuses in ONE frame, read left to right in the order a player checks
+  them. A makes the parts belong together, but it is still a stack of
+  cards.
+- **It costs the least map.** The strip is 64px tall and runs along the top
+  edge, where the map is mostly wall anyway. A's column is about 260px tall
+  before any ally, in the corner beside the leader.
+- **It folds best on a phone**: one sixth of the canvas strip against
+  nearly half for A, with nothing dropped but the species name.
+- **What B costs**: the strip grows sideways with statuses and wraps when
+  there are many, and the allies sit in a tray under the strip rather than
+  inside it. A is the safer choice if the owner wants allies and leader to
+  read as one roster first, at the price of the phone.

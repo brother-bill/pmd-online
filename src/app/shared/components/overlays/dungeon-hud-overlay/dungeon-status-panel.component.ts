@@ -3,222 +3,245 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
 import type { StatusType } from '../../../lib/dungeon/turn-system';
-import { DungeonHudMeterComponent } from './dungeon-hud-meter.component';
 
 @Component({
     selector: 'app-dungeon-status-panel',
     standalone: true,
-    imports: [DungeonHudMeterComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <!-- Layout A (#3114 concept): one card family down the left edge.
-             The leader card leads with the floor plate, then the vitals;
-             every ally is a smaller card of the SAME frame under it. No
-             number sits on a coloured fill: HP and belly read beside their
-             bars, white on the panel. -->
-        <section class="card leader-card">
-            <header class="card-head">
-                <span class="floor-plate">B{{ store.floorNumber() }}F</span>
-                @if (store.currentWeather(); as weather) {
-                <span class="chip weather-chip"><span class="chip-key">Sky</span> {{ weather }}</span>
-                }
-            </header>
-            <div class="who">
-                <span class="name">{{ player()?.speciesName }}</span>
-                @if (player()?.megaForme) {<span class="tag mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span>}
-                @if (player()?.stats?.levelCap !== undefined) {<span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>}
-                <span class="level">Lv {{ player()?.stats?.level }}</span>
+        <div class="status-panel">
+            <div class="floor-label">B{{ store.floorNumber() }}F</div>
+            <div class="species-name">
+                {{ player()?.speciesName }}
+                @if (player()?.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
+                <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
+                @if (player()?.stats?.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
             </div>
-            <app-dungeon-hud-meter
-                key="HP"
-                [value]="player()?.stats?.hp ?? 0"
-                [max]="player()?.stats?.maxHp ?? 0"
-                [label]="'HP ' + (player()?.stats?.hp ?? 0) + ' of ' + (player()?.stats?.maxHp ?? 0)" />
-            <app-dungeon-hud-meter
-                key="Belly"
-                kind="belly"
-                [value]="store.belly()"
-                [max]="store.maxBelly()"
-                [label]="'Belly ' + store.belly() + ' of ' + store.maxBelly()" />
-            @if (playerStatuses().length > 0) {
-            <ul class="chips" [attr.aria-label]="'Status conditions'">
+            <div class="hp-bar">
+                <div
+                    class="bar-fill hp"
+                    [class.yellow]="hpPercent() <= 50 && hpPercent() > 25"
+                    [class.red]="hpPercent() <= 25"
+                    [style.width.%]="hpPercent()"></div>
+                <span class="bar-text"
+                    >{{ player()?.stats?.hp }} / {{ player()?.stats?.maxHp }}</span
+                >
+            </div>
+            <div class="belly-bar">
+                <div class="bar-fill belly" [style.width.%]="store.bellyPercent()"></div>
+                <span class="bar-text">Belly {{ store.belly() }}/{{ store.maxBelly() }}</span>
+            </div>
+            @for (ally of store.allyEntities(); track ally.id) {
+            <div class="ally-block">
+                <div class="species-name ally-name">
+                    @if (ally.isShiny) {<span [title]="t('dungeon.hud.shiny')">✨</span> }{{ ally.speciesName }}
+                    @if (ally.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
+                    <span class="level-tag">Lv {{ ally.stats.level }}</span>
+                    @if (ally.stats.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
+                </div>
+                <div
+                    class="hp-bar ally-hp"
+                    role="img"
+                    [attr.aria-label]="
+                        ally.speciesName + ': ' + ally.stats.hp + ' of ' + ally.stats.maxHp + ' HP'
+                    ">
+                    <div
+                        class="bar-fill hp"
+                        [class.yellow]="allyHpPercent(ally) <= 50 && allyHpPercent(ally) > 25"
+                        [class.red]="allyHpPercent(ally) <= 25"
+                        [style.width.%]="allyHpPercent(ally)"></div>
+                    <span class="bar-text">{{ ally.stats.hp }} / {{ ally.stats.maxHp }}</span>
+                </div>
+            </div>
+            } @if (store.currentWeather(); as weather) {
+            <div class="weather-label">{{ weather }}</div>
+            } @if (playerStatuses().length > 0) {
+            <div class="status-effects">
                 @for (status of playerStatuses(); track status.type) {
-                <li class="chip status-chip">
-                    <span class="status-icon"><img [src]="statusIconUrl(status.type)" alt="" /></span>
-                    {{ statusLabel(status.type) }}
-                </li>
+                <span class="status-badge"
+                    ><span class="status-icon"
+                        ><img [src]="statusIconUrl(status.type)" alt="" /></span
+                    >{{ statusLabel(status.type) }}</span
+                >
                 }
-            </ul>
-            }
-        </section>
-        @for (ally of store.allyEntities(); track ally.id) {
-        <section class="card team-card">
-            <div class="who">
-                @if (ally.isShiny) {<span [title]="t('dungeon.hud.shiny')">✨</span>}
-                <span class="name">{{ ally.speciesName }}</span>
-                @if (ally.megaForme) {<span class="tag mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span>}
-                @if (ally.stats.levelCap !== undefined) {<span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>}
-                <span class="level">Lv {{ ally.stats.level }}</span>
             </div>
-            <app-dungeon-hud-meter
-                key="HP"
-                [value]="ally.stats.hp"
-                [max]="ally.stats.maxHp"
-                [label]="ally.speciesName + ': ' + ally.stats.hp + ' of ' + ally.stats.maxHp + ' HP'" />
-        </section>
-        }
+            }
+        </div>
     `,
     styles: [
         `
-            /* Design space: raw 1920x1080 px, fonts x --ui-font-scale. The
-               --dhud-* tokens are declared once on app-dungeon-hud-overlay
-               and every HUD panel reads them, so the family is one frame. */
             :host {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                width: 290px;
+                display: block;
                 pointer-events: none;
+            }
+
+            .status-panel {
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
+                padding: 8px 12px;
+                min-width: 200px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: var(--dhud-text);
+                color: white;
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 image-rendering: pixelated;
                 -webkit-font-smoothing: none;
             }
 
-            .card {
-                background: var(--dhud-bg);
-                border: var(--dhud-frame);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
-                padding: 8px 12px 10px;
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
+            .floor-label {
+                font-size: calc(18px * var(--ui-font-scale, 1));
+                margin-bottom: 4px;
             }
 
-            .card-head {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-                margin: -8px -12px 2px;
-                padding: 6px 12px;
-                background: var(--dhud-head);
-                border-bottom: 1px solid var(--dhud-edge);
-                border-radius: var(--dhud-radius) var(--dhud-radius) 0 0;
+            .species-name {
+                margin-bottom: 6px;
+                opacity: 0.9;
             }
 
-            .floor-plate {
-                font-size: calc(20px * var(--ui-font-scale, 1));
-                line-height: 1;
-                color: var(--dhud-accent);
-                letter-spacing: 1px;
-            }
-
-            .who {
-                display: flex;
-                align-items: baseline;
-                gap: 6px;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1;
-                white-space: nowrap;
-            }
-
-            .team-card .who {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            .name {
-                min-width: 0;
+            .hp-bar,
+            .belly-bar {
+                position: relative;
+                height: calc(12px * var(--ui-font-scale, 1));
+                background: rgba(255, 255, 255, 0.15);
+                border-radius: 2px;
+                margin-bottom: 4px;
                 overflow: hidden;
-                text-overflow: ellipsis;
             }
 
-            .level {
-                margin-left: auto;
-                color: var(--dhud-text-dim);
+            .bar-fill {
+                position: absolute;
+                top: 0;
+                left: 0;
+                height: 100%;
+                border-radius: 2px;
+                transition: width 0.3s ease;
+            }
+
+            .bar-fill.hp {
+                background: #4caf50;
+            }
+
+            .bar-fill.hp.yellow {
+                background: #ff9800;
+            }
+
+            .bar-fill.hp.red {
+                background: #f44336;
+            }
+
+            .bar-fill.belly {
+                background: #2196f3;
+            }
+
+            .bar-text {
+                position: relative;
+                z-index: 1;
+                display: block;
+                text-align: center;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: calc(12px * var(--ui-font-scale, 1));
+                text-shadow: var(--hud-text-shadow);
+            }
+
+            .level-tag {
+                opacity: 0.75;
                 font-size: calc(11px * var(--ui-font-scale, 1));
+                margin-left: 4px;
             }
 
-            .tag {
+            /* First-clear level cap (doc 02 §3.1): the WORD says it, so the
+               tag reads the same with no colour at all (WCAG 1.4.1). The
+               outline keeps it apart from the level number beside it. */
+            .cap-tag {
+                margin-left: 4px;
                 padding: 0 4px;
+                border: 1px solid currentColor;
                 border-radius: 3px;
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 letter-spacing: 0.5px;
-                align-self: center;
-            }
-
-            .cap-tag {
-                border: 1px solid currentColor;
+                vertical-align: middle;
             }
 
             .mega-tag {
-                background: #7b1fa2;
+                margin-left: 4px;
+                padding: 0 4px;
+                border-radius: 3px;
+                background: linear-gradient(90deg, #7b1fa2, #e040fb);
+                color: #fff;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                letter-spacing: 0.5px;
+                vertical-align: middle;
             }
 
-            .chips {
+            .ally-block {
+                margin-top: 6px;
+            }
+
+            .ally-block .ally-name {
+                margin-bottom: 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .ally-block .level-tag {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+            }
+
+            .ally-block .hp-bar {
+                height: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            .ally-block .bar-text {
+                line-height: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            .weather-label {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: var(--pmd-info);
+                text-transform: capitalize;
+                margin-bottom: 4px;
+            }
+
+            .status-effects {
                 display: flex;
-                flex-wrap: wrap;
                 gap: 4px;
-                margin: 2px 0 0;
-                padding: 0;
-                list-style: none;
+                flex-wrap: wrap;
+                margin-top: 4px;
             }
 
-            .chip {
+            .status-badge {
                 display: inline-flex;
                 align-items: center;
                 gap: 4px;
-                padding: 2px 6px;
-                background: var(--dhud-chip-bg);
-                border: 1px solid var(--dhud-chip-edge);
-                border-radius: 4px;
+                background: rgba(128, 0, 128, 0.7);
+                border-radius: 2px;
+                padding: 1px 6px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: 1;
                 text-transform: capitalize;
-                white-space: nowrap;
             }
 
-            .weather-chip .chip-key {
-                color: var(--dhud-text-dim);
-            }
-
-            /* Phone: the leader card keeps every row (they are what the
-               player is reading); each ally folds to ONE row, name then
-               meter, so two allies cost two lines instead of two cards */
-            :host-context(.phone) {
-                width: 250px;
-                gap: 4px;
-            }
-
-            :host-context(.phone) .team-card {
-                flex-direction: row;
-                align-items: center;
-                gap: 8px;
-                padding: 4px 10px;
-            }
-
-            :host-context(.phone) .team-card .who {
-                flex: 0 1 40%;
-                min-width: 0;
-            }
-
-            :host-context(.phone) .team-card .level {
-                display: none;
-            }
-
-            :host-context(.phone) .team-card app-dungeon-hud-meter {
-                flex: 1 1 auto;
-                --dhud-meter-key: 1.6em;
-            }
-
-            /* Frame 0 of the status's icon strip (see the shipped panel's
-               note): a square window over the strip's left edge */
+            /*
+             * Frame 0 of the same icon/ strip the badge above the sprite
+             * plays (doc 30 §3.1) — the chip is the still of the animation,
+             * not a second piece of art.
+             *
+             * Cropping, not a background-position table: every icon sheet is
+             * ONE row of SQUARE frames (locked by status-badge-icons.spec),
+             * so scaling the strip to the chip's height makes each frame a
+             * box of exactly that height, and a square window over the left
+             * edge is frame 0 whatever the strip's length. Nothing here needs
+             * the manifest's geometry, which the HUD has no way to read.
+             *
+             * The panel is in DESIGN space (see ui-scale.config): raw 1920×
+             * 1080 px, --ui-magnification already applied by the wrapper's
+             * transform. The chip tracks its own text rather than the
+             * viewport, which is why the box is sized off --ui-font-scale
+             * like the bars above it.
+             */
             .status-icon {
                 display: block;
                 flex: none;
-                width: calc(11px * var(--ui-font-scale, 1));
-                height: calc(11px * var(--ui-font-scale, 1));
+                width: calc(12px * var(--ui-font-scale, 1));
+                height: calc(12px * var(--ui-font-scale, 1));
                 overflow: hidden;
             }
 
@@ -242,7 +265,18 @@ export class DungeonStatusPanelComponent {
 
     protected readonly player = this.store.playerEntity;
 
+    protected readonly hpPercent = computed(() => {
+        const p = this.player();
+        if (!p?.stats) return 100;
+        return Math.round((p.stats.hp / p.stats.maxHp) * 100);
+    });
+
     protected readonly playerStatuses = computed(() => this.player()?.statuses ?? []);
+
+    protected allyHpPercent(ally: { stats: { hp: number; maxHp: number } }): number {
+        if (!ally.stats.maxHp) return 0;
+        return Math.round((ally.stats.hp / ally.stats.maxHp) * 100);
+    }
 
     /**
      * The chip's icon strip on the CDN. `alt=""` on the image and a text

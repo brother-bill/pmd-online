@@ -32,7 +32,6 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
-import { DungeonHudMeterComponent } from './dungeon-hud-meter.component';
 import { BALANCE } from '../../../config/balance.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -66,7 +65,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent, DungeonHudMeterComponent],
+    imports: [LibGameButtonDirective, NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -295,12 +294,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         <span class="sr-only">{{ pingSentence(link) }}</span>
                     </span>
                 </div>
-                <!-- #3114: the same meter as the leader's and an AI ally's -->
-                <app-dungeon-hud-meter
-                    key="HP"
-                    [value]="peer.hp"
-                    [max]="peer.maxHp"
-                    [label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })" />
+                <div
+                    class="hp-bar"
+                    role="img"
+                    [attr.aria-label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })">
+                    <div
+                        class="hp-fill"
+                        [class.low]="peer.maxHp > 0 && peer.hp / peer.maxHp <= 0.25"
+                        [style.width.%]="peer.maxHp > 0 ? (peer.hp / peer.maxHp) * 100 : 0"></div>
+                </div>
             </div>
             }
         </aside>
@@ -346,10 +348,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .turn-banner {
-                background: var(--dhud-bg);
+                background: var(--hud-panel-bg);
                 border: 2px solid var(--pmd-info);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
+                border-radius: 4px;
                 padding: 5px 8px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-info);
@@ -391,7 +392,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 top: 0;
                 right: 6px;
                 transform: translateY(-50%);
-                background: var(--dhud-bg);
+                background: var(--hud-panel-bg);
                 border: 1px solid var(--pmd-info);
                 border-radius: 4px;
                 padding: 0 4px;
@@ -425,10 +426,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                removed when there is no clock — so it never moves the cards
                below it when it comes, ticks or goes. */
             .wait-line {
-                background: var(--dhud-bg);
-                border: var(--dhud-frame);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
                 padding: 4px 8px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-gold-bright);
@@ -528,17 +528,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .peer {
-                background: var(--dhud-bg);
-                border: var(--dhud-frame);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
-                padding: 8px 12px 10px;
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
+                padding: 6px 8px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: var(--dhud-text);
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                color: white;
+                font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
             .mute-btn {
@@ -557,7 +553,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .peer-detail {
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                color: var(--dhud-text-dim);
+                margin: 2px 0 4px;
             }
 
             /* Only the flavor half of the line is muted: the seal is
@@ -565,7 +561,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                inherited compositing — a child cannot undo a parent's, hence
                the muting living on the text span instead of the row.) */
             .peer-where {
-                color: var(--dhud-text-dim);
+                opacity: 0.7;
             }
 
             .peer-detail .seal {
@@ -597,15 +593,31 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .host-self {
-                background: var(--dhud-bg);
-                border: var(--dhud-frame);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
                 padding: 3px 8px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 text-align: center;
+            }
+
+            .hp-bar {
+                height: 6px;
+                background: rgba(255, 255, 255, 0.15);
+                border-radius: 2px;
+                overflow: hidden;
+            }
+
+            .hp-fill {
+                height: 100%;
+                background: #4caf50;
+                transition: width 0.3s ease;
+            }
+
+            .hp-fill.low {
+                background: #f44336;
             }
 
             /* Sparring: the opponent's card is marked by a dashed edge as
@@ -644,10 +656,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                near-white. Here every button's backdrop is the HUD panel.
                The panel takes no clicks; the buttons re-enable their own. */
             .rail-actions {
-                background: var(--dhud-bg);
-                border: var(--dhud-frame);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
                 padding: 4px;
                 display: flex;
                 flex-direction: column;
@@ -659,19 +670,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                nothing else on it may eat a click meant for the world. */
             .status-btn {
                 pointer-events: auto;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-            }
-
-            /* Phone: a teammate card keeps its name row and HP, and drops
-               the where/seal/ping line (the Party status dialog has it) */
-            :host-context(.phone) .peer-detail {
-                display: none;
-            }
-
-            :host-context(.phone) .peer {
-                padding: 4px 10px 6px;
-                gap: 4px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
             .sr-only {

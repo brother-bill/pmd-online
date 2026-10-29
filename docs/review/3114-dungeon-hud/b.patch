@@ -1,0 +1,992 @@
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/buffered-action-indicator.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/buffered-action-indicator.component.ts
+index 39fe8df7..61cc3c82 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/buffered-action-indicator.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/buffered-action-indicator.component.ts
+@@ -66,7 +66,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                 width: 100%;
+                 min-height: 24px;
+                 box-sizing: border-box;
+-                background: var(--hud-panel-bg);
++                background: var(--dhud-bg);
+                 border: 2px dashed var(--pmd-gold-bright);
+                 border-radius: 4px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-floor-banner.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-floor-banner.component.ts
+index c125c4e8..2d950bd3 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-floor-banner.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-floor-banner.component.ts
+@@ -55,7 +55,7 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
+             :host {
+                 display: block;
+                 position: absolute;
+-                top: 16px;
++                top: var(--dhud-banner-top, 16px);
+                 left: 0;
+                 right: 0;
+                 pointer-events: none;
+@@ -64,9 +64,10 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
+ 
+             .floor-banner {
+                 display: inline-block;
+-                background: var(--hud-panel-bg);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+                 padding: 8px 20px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                 /* Screen-space line-height rules don't bind in design space
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-meter.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-meter.component.ts
+new file mode 100644
+index 00000000..211575e9
+--- /dev/null
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-meter.component.ts
+@@ -0,0 +1,105 @@
++import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
++
++/**
++ * One HUD meter (#3114): key, bar, number, in three columns, so the number is
++ * never painted ON the coloured fill (white on #4caf50 was 2.8:1) and every
++ * bar in the family starts at the same x. The leader's HP and belly, each AI
++ * ally's HP and each teammate's HP in the rail are all this, which is what
++ * makes the two team-bar looks one.
++ *
++ * The bar is decoration for the eye; the element is `role="img"` named by
++ * `label`, so a screen reader hears "HP 14 of 19" once instead of three
++ * fragments. Design space: fonts x `--ui-font-scale`, colours from the
++ * overlay's `--dhud-*` tokens.
++ */
++@Component({
++    selector: 'app-dungeon-hud-meter',
++    standalone: true,
++    changeDetection: ChangeDetectionStrategy.OnPush,
++    host: { role: 'img', '[attr.aria-label]': 'label()' },
++    template: `
++        <span class="key" aria-hidden="true">{{ key() }}</span>
++        <span class="track" aria-hidden="true"
++            ><span
++                class="fill"
++                [class.belly]="kind() === 'belly'"
++                [class.mid]="kind() === 'hp' && percent() <= 50 && percent() > 25"
++                [class.low]="kind() === 'hp' && percent() <= 25"
++                [style.width.%]="percent()"></span
++        ></span>
++        <span class="value" aria-hidden="true">{{ value() }}/{{ max() }}</span>
++    `,
++    styles: [
++        `
++            :host {
++                display: grid;
++                grid-template-columns: var(--dhud-meter-key, 2.6em) 1fr auto;
++                align-items: center;
++                gap: 8px;
++                font-size: calc(10px * var(--ui-font-scale, 1));
++                line-height: 1;
++            }
++
++            .key {
++                color: var(--dhud-text-dim);
++                white-space: nowrap;
++            }
++
++            .value {
++                min-width: 5ch;
++                text-align: right;
++                font-variant-numeric: tabular-nums;
++                font-size: calc(11px * var(--ui-font-scale, 1));
++                color: var(--dhud-text);
++                white-space: nowrap;
++            }
++
++            .track {
++                position: relative;
++                display: block;
++                height: calc(var(--dhud-meter-height, 5px) * var(--ui-font-scale, 1));
++                background: var(--dhud-track);
++                border: 1px solid var(--dhud-track-edge);
++                border-radius: 3px;
++                overflow: hidden;
++            }
++
++            .fill {
++                position: absolute;
++                inset: 0 auto 0 0;
++                background: var(--dhud-hp);
++                transition: width 0.3s ease;
++            }
++
++            .fill.mid {
++                background: var(--dhud-hp-mid);
++            }
++
++            .fill.low {
++                background: var(--dhud-hp-low);
++            }
++
++            .fill.belly {
++                background: var(--dhud-belly);
++            }
++
++            @media (prefers-reduced-motion: reduce) {
++                .fill {
++                    transition: none;
++                }
++            }
++        `,
++    ],
++})
++export class DungeonHudMeterComponent {
++    readonly key = input.required<string>();
++    readonly value = input.required<number>();
++    readonly max = input.required<number>();
++    readonly kind = input<'hp' | 'belly'>('hp');
++    readonly label = input.required<string>();
++
++    protected readonly percent = computed(() => {
++        const max = this.max();
++        return max > 0 ? Math.max(0, Math.min(100, Math.round((this.value() / max) * 100))) : 0;
++    });
++}
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts
+index 31b59a7b..753c870f 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts
+@@ -30,7 +30,7 @@ import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone
+         @if (store.dungeonActive()) {
+         <!-- On a phone, a scripted scene folds the two corners away
+              (PhoneLayoutService.hudFolded): they are half the canvas there. -->
+-        <div class="top-bar" [class.folded]="layout.hudFolded()">
++        <div class="top-bar" [class.folded]="layout.hudFolded()" [class.phone]="layout.phone()">
+             <app-dungeon-status-panel />
+             <app-dungeon-minimap />
+         </div>
+@@ -41,7 +41,7 @@ import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone
+         <app-dungeon-damage-trace />
+         <!-- Right rail: round/roam banner + party, then the job tracker
+              stacks BELOW them (it used to sit top-left over the status bar) -->
+-        <div class="right-rail" [class.folded]="layout.hudFolded()">
++        <div class="right-rail" [class.folded]="layout.hudFolded()" [class.phone]="layout.phone()">
+             <app-party-sidebar />
+             <app-dungeon-mission-tracker />
+         </div>
+@@ -62,13 +62,45 @@ import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone
+                 right: 0;
+                 bottom: 0;
+                 pointer-events: none;
++
++                /* The dungeon HUD's panel family (#3114). Every panel here
++                   and in the children reads these, never a literal, so the
++                   status card, the team cards, the map plate, the rail and
++                   the job tracker are one frame. Contrast is measured over
++                   PURE WHITE (the worst floor): the panel composites to
++                   #242a3e there. */
++                --dhud-bg: rgba(14, 20, 44, 0.9);
++                --dhud-head: rgba(255, 255, 255, 0.08);
++                --dhud-plate: rgba(14, 20, 44, 0.7);
++                --dhud-edge: rgba(168, 192, 255, 0.55);
++                --dhud-frame: 2px solid var(--dhud-edge);
++                --dhud-radius: 6px;
++                --dhud-drop: 0 2px 0 rgba(0, 0, 0, 0.35);
++                --dhud-text: #ffffff;
++                --dhud-text-dim: #c6d0e8;
++                --dhud-accent: var(--pmd-gold);
++                --dhud-track: rgba(0, 0, 0, 0.6);
++                --dhud-track-edge: rgba(255, 255, 255, 0.3);
++                --dhud-hp: #4fd16b;
++                --dhud-hp-mid: #ffb733;
++                --dhud-hp-low: #ff5b4f;
++                --dhud-belly: #52aaff;
++                --dhud-chip-bg: rgba(255, 255, 255, 0.1);
++                --dhud-chip-edge: rgba(255, 255, 255, 0.35);
+             }
+ 
++            /* Layout B: ONE strip across the top for everything about the
++               leader and the floor (floor, name, level, HP, belly, sky,
++               statuses), the allies as a tray of pills under it, and the
++               map on its plate below that. The strip stops short of the
++               right rail, so the two never overlap however long it grows. */
+             .top-bar {
+                 position: absolute;
+                 top: 16px;
+                 left: 16px;
++                right: calc(16px + 260px + 10px);
+                 display: flex;
++                flex-direction: column;
+                 align-items: flex-start;
+                 gap: 8px;
+             }
+@@ -77,12 +109,33 @@ import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone
+                 position: absolute;
+                 top: 16px;
+                 right: 16px;
+-                width: 170px;
++                width: 260px;
+                 display: flex;
+                 flex-direction: column;
+                 gap: 6px;
+             }
+ 
++            /* The floor-clock banner hangs under the strip, not over it */
++            app-dungeon-floor-banner {
++                --dhud-banner-top: 104px;
++            }
++
++            /* Phone (390x844 upright: a ~1000x460 design box): the strip
++               wraps to two rows and drops the species name, the tray and
++               rail narrow, and the map halves (children read .phone) */
++            .top-bar.phone {
++                top: 8px;
++                left: 8px;
++                right: calc(8px + 200px + 8px);
++                gap: 6px;
++            }
++
++            .right-rail.phone {
++                top: 8px;
++                right: 8px;
++                width: 200px;
++            }
++
+             /* Hidden, not removed: the panels keep their state, and the
+                camera already frames as if they were gone (it reads the same
+                signal), so the fade is only for the eye. A fade, not a
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-minimap.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-minimap.component.ts
+index 7e12e5f4..cae3c73d 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-minimap.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-minimap.component.ts
+@@ -121,16 +121,35 @@ interface WallLayer {
+     `,
+     styles: [
+         `
++            /* #3114: the map sits on a plate of the HUD family, so its
++               white walls read over a snow floor as well as a cave */
+             :host {
+                 display: block;
+                 pointer-events: none;
++                background: var(--dhud-plate);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
++                padding: 6px;
+             }
+ 
+             .minimap-canvas {
++                display: block;
+                 background: transparent;
+                 image-rendering: pixelated;
+             }
+ 
++            /* Phone: the same map at about half size, so the plate never
++               takes more of the strip than the leader card beside it */
++            :host-context(.phone) {
++                padding: 4px;
++            }
++
++            :host-context(.phone) .minimap-canvas {
++                width: 180px;
++                height: auto;
++            }
++
+             /* Design space (inside .overlay-wrapper): raw 1920x1080 px, and
+                only the font size takes --ui-font-scale — ui-scale.config.ts */
+             .xray-tag {
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-mission-tracker.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-mission-tracker.component.ts
+index c7b04063..f0930126 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-mission-tracker.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-mission-tracker.component.ts
+@@ -44,9 +44,10 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+             /* Flows inside the HUD's right rail, under the round/roam banner
+                (the old absolute top-left spot covered the status panel) */
+             .tracker {
+-                background: rgba(0, 0, 0, 0.6);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+                 padding: 6px 10px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                 color: white;
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts
+index 510639ca..a6c7347a 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts
+@@ -3,245 +3,260 @@ import { TranslationService } from '@singularity/ngx-utils';
+ import { AssetService } from '../../../../core/services/asset.service';
+ import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
+ import type { StatusType } from '../../../lib/dungeon/turn-system';
++import { DungeonHudMeterComponent } from './dungeon-hud-meter.component';
+ 
+ @Component({
+     selector: 'app-dungeon-status-panel',
+     standalone: true,
++    imports: [DungeonHudMeterComponent],
+     changeDetection: ChangeDetectionStrategy.OnPush,
+     template: `
+-        <div class="status-panel">
+-            <div class="floor-label">B{{ store.floorNumber() }}F</div>
+-            <div class="species-name">
+-                {{ player()?.speciesName }}
+-                @if (player()?.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
+-                <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
+-                @if (player()?.stats?.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
+-            </div>
+-            <div class="hp-bar">
+-                <div
+-                    class="bar-fill hp"
+-                    [class.yellow]="hpPercent() <= 50 && hpPercent() > 25"
+-                    [class.red]="hpPercent() <= 25"
+-                    [style.width.%]="hpPercent()"></div>
+-                <span class="bar-text"
+-                    >{{ player()?.stats?.hp }} / {{ player()?.stats?.maxHp }}</span
+-                >
+-            </div>
+-            <div class="belly-bar">
+-                <div class="bar-fill belly" [style.width.%]="store.bellyPercent()"></div>
+-                <span class="bar-text">Belly {{ store.belly() }}/{{ store.maxBelly() }}</span>
+-            </div>
+-            @for (ally of store.allyEntities(); track ally.id) {
+-            <div class="ally-block">
+-                <div class="species-name ally-name">
+-                    @if (ally.isShiny) {<span [title]="t('dungeon.hud.shiny')">✨</span> }{{ ally.speciesName }}
+-                    @if (ally.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
+-                    <span class="level-tag">Lv {{ ally.stats.level }}</span>
+-                    @if (ally.stats.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
+-                </div>
+-                <div
+-                    class="hp-bar ally-hp"
+-                    role="img"
+-                    [attr.aria-label]="
+-                        ally.speciesName + ': ' + ally.stats.hp + ' of ' + ally.stats.maxHp + ' HP'
+-                    ">
+-                    <div
+-                        class="bar-fill hp"
+-                        [class.yellow]="allyHpPercent(ally) <= 50 && allyHpPercent(ally) > 25"
+-                        [class.red]="allyHpPercent(ally) <= 25"
+-                        [style.width.%]="allyHpPercent(ally)"></div>
+-                    <span class="bar-text">{{ ally.stats.hp }} / {{ ally.stats.maxHp }}</span>
+-                </div>
+-            </div>
+-            } @if (store.currentWeather(); as weather) {
+-            <div class="weather-label">{{ weather }}</div>
+-            } @if (playerStatuses().length > 0) {
+-            <div class="status-effects">
++        <!-- Layout B (#3114 concept): one strip. Floor, leader, the two
++             meters and every chip sit in segments of ONE frame, read left to
++             right in the order a player checks them; the allies hang under
++             it as a tray of pills of the same frame. No number sits on a
++             coloured fill: each meter's number is beside its bar. -->
++        <section class="strip">
++            <span class="seg floor-plate">B{{ store.floorNumber() }}F</span>
++            <span class="seg who">
++                <span class="name">{{ player()?.speciesName }}</span>
++                @if (player()?.megaForme) {<span class="tag mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span>}
++                @if (player()?.stats?.levelCap !== undefined) {<span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>}
++                <span class="level">Lv {{ player()?.stats?.level }}</span>
++            </span>
++            <app-dungeon-hud-meter
++                class="seg meter"
++                key="HP"
++                [value]="player()?.stats?.hp ?? 0"
++                [max]="player()?.stats?.maxHp ?? 0"
++                [label]="'HP ' + (player()?.stats?.hp ?? 0) + ' of ' + (player()?.stats?.maxHp ?? 0)" />
++            <app-dungeon-hud-meter
++                class="seg meter"
++                key="Belly"
++                kind="belly"
++                [value]="store.belly()"
++                [max]="store.maxBelly()"
++                [label]="'Belly ' + store.belly() + ' of ' + store.maxBelly()" />
++            @if (store.currentWeather() || playerStatuses().length > 0) {
++            <ul class="seg chips" [attr.aria-label]="'Weather and status conditions'">
++                @if (store.currentWeather(); as weather) {
++                <li class="chip weather-chip">{{ weather }}</li>
++                }
+                 @for (status of playerStatuses(); track status.type) {
+-                <span class="status-badge"
+-                    ><span class="status-icon"
+-                        ><img [src]="statusIconUrl(status.type)" alt="" /></span
+-                    >{{ statusLabel(status.type) }}</span
+-                >
++                <li class="chip status-chip">
++                    <span class="status-icon"><img [src]="statusIconUrl(status.type)" alt="" /></span>
++                    {{ statusLabel(status.type) }}
++                </li>
+                 }
+-            </div>
++            </ul>
++            }
++        </section>
++        @if (store.allyEntities().length > 0) {
++        <div class="tray">
++            @for (ally of store.allyEntities(); track ally.id) {
++            <section class="pill">
++                <span class="who">
++                    @if (ally.isShiny) {<span [title]="t('dungeon.hud.shiny')">✨</span>}
++                    <span class="name">{{ ally.speciesName }}</span>
++                    @if (ally.megaForme) {<span class="tag mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span>}
++                    @if (ally.stats.levelCap !== undefined) {<span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>}
++                    <span class="level">Lv {{ ally.stats.level }}</span>
++                </span>
++                <app-dungeon-hud-meter
++                    key="HP"
++                    [value]="ally.stats.hp"
++                    [max]="ally.stats.maxHp"
++                    [label]="ally.speciesName + ': ' + ally.stats.hp + ' of ' + ally.stats.maxHp + ' HP'" />
++            </section>
+             }
+         </div>
++        }
+     `,
+     styles: [
+         `
++            /* Design space: raw 1920x1080 px, fonts x --ui-font-scale. The
++               --dhud-* tokens are declared once on app-dungeon-hud-overlay
++               and every HUD panel reads them, so the family is one frame. */
+             :host {
+-                display: block;
++                display: flex;
++                flex-direction: column;
++                align-items: flex-start;
++                gap: 6px;
++                max-width: 100%;
+                 pointer-events: none;
+-            }
+-
+-            .status-panel {
+-                background: var(--hud-panel-bg);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
+-                padding: 8px 12px;
+-                min-width: 200px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+-                color: white;
+-                font-size: calc(14px * var(--ui-font-scale, 1));
++                color: var(--dhud-text);
+                 image-rendering: pixelated;
+                 -webkit-font-smoothing: none;
+             }
+ 
+-            .floor-label {
+-                font-size: calc(18px * var(--ui-font-scale, 1));
+-                margin-bottom: 4px;
++            .strip {
++                display: flex;
++                align-items: stretch;
++                flex-wrap: wrap;
++                max-width: 100%;
++                min-height: 64px;
++                box-sizing: border-box;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+             }
+ 
+-            .species-name {
+-                margin-bottom: 6px;
+-                opacity: 0.9;
++            /* Each fact is a segment; a hairline of the frame's own colour
++               divides them, so the strip reads as one panel of cells */
++            .seg {
++                display: flex;
++                align-items: center;
++                padding: 0 14px;
++                border-left: 1px solid var(--dhud-edge);
+             }
+ 
+-            .hp-bar,
+-            .belly-bar {
+-                position: relative;
+-                height: calc(12px * var(--ui-font-scale, 1));
+-                background: rgba(255, 255, 255, 0.15);
+-                border-radius: 2px;
+-                margin-bottom: 4px;
+-                overflow: hidden;
++            .seg:first-child {
++                border-left: none;
+             }
+ 
+-            .bar-fill {
+-                position: absolute;
+-                top: 0;
+-                left: 0;
+-                height: 100%;
+-                border-radius: 2px;
+-                transition: width 0.3s ease;
++            .floor-plate {
++                background: var(--dhud-head);
++                border-radius: var(--dhud-radius) 0 0 var(--dhud-radius);
++                font-size: calc(20px * var(--ui-font-scale, 1));
++                line-height: 1;
++                color: var(--dhud-accent);
++                letter-spacing: 1px;
+             }
+ 
+-            .bar-fill.hp {
+-                background: #4caf50;
++            .who {
++                gap: 6px;
++                font-size: calc(14px * var(--ui-font-scale, 1));
++                line-height: 1;
++                white-space: nowrap;
+             }
+ 
+-            .bar-fill.hp.yellow {
+-                background: #ff9800;
++            .level {
++                color: var(--dhud-text-dim);
++                font-size: calc(11px * var(--ui-font-scale, 1));
+             }
+ 
+-            .bar-fill.hp.red {
+-                background: #f44336;
++            /* In the strip the key is a label beside its own bar, not a
++               column aligned with a stack: auto, so the bar gets the room */
++            .strip .meter {
++                display: grid;
++                width: 260px;
++                --dhud-meter-key: auto;
+             }
+ 
+-            .bar-fill.belly {
+-                background: #2196f3;
++            .tag {
++                padding: 0 4px;
++                border-radius: 3px;
++                font-size: calc(9px * var(--ui-font-scale, 1));
++                letter-spacing: 0.5px;
+             }
+ 
+-            .bar-text {
+-                position: relative;
+-                z-index: 1;
+-                display: block;
+-                text-align: center;
+-                font-size: calc(10px * var(--ui-font-scale, 1));
+-                line-height: calc(12px * var(--ui-font-scale, 1));
+-                text-shadow: var(--hud-text-shadow);
++            .cap-tag {
++                border: 1px solid currentColor;
+             }
+ 
+-            .level-tag {
+-                opacity: 0.75;
+-                font-size: calc(11px * var(--ui-font-scale, 1));
+-                margin-left: 4px;
++            .mega-tag {
++                background: #7b1fa2;
+             }
+ 
+-            /* First-clear level cap (doc 02 §3.1): the WORD says it, so the
+-               tag reads the same with no colour at all (WCAG 1.4.1). The
+-               outline keeps it apart from the level number beside it. */
+-            .cap-tag {
+-                margin-left: 4px;
+-                padding: 0 4px;
+-                border: 1px solid currentColor;
+-                border-radius: 3px;
+-                font-size: calc(9px * var(--ui-font-scale, 1));
+-                letter-spacing: 0.5px;
+-                vertical-align: middle;
++            .chips {
++                flex-wrap: wrap;
++                gap: 4px;
++                margin: 0;
++                padding: 6px 12px;
++                list-style: none;
+             }
+ 
+-            .mega-tag {
+-                margin-left: 4px;
+-                padding: 0 4px;
+-                border-radius: 3px;
+-                background: linear-gradient(90deg, #7b1fa2, #e040fb);
+-                color: #fff;
+-                font-size: calc(9px * var(--ui-font-scale, 1));
+-                letter-spacing: 0.5px;
+-                vertical-align: middle;
++            .chip {
++                display: inline-flex;
++                align-items: center;
++                gap: 4px;
++                padding: 2px 6px;
++                background: var(--dhud-chip-bg);
++                border: 1px solid var(--dhud-chip-edge);
++                border-radius: 4px;
++                font-size: calc(10px * var(--ui-font-scale, 1));
++                line-height: 1;
++                text-transform: capitalize;
++                white-space: nowrap;
++            }
++
++            /* The sky is a fact about the floor, not the leader: the same
++               chip, told apart by its dashed edge as well as its word */
++            .weather-chip {
++                border-style: dashed;
++                color: var(--dhud-text-dim);
+             }
+ 
+-            .ally-block {
+-                margin-top: 6px;
++            .tray {
++                display: flex;
++                flex-wrap: wrap;
++                gap: 6px;
+             }
+ 
+-            .ally-block .ally-name {
+-                margin-bottom: 4px;
++            /* An ally is a pill of the strip's frame: name and level over
++               its meter, the same pill a teammate is in the rail */
++            .pill {
++                display: flex;
++                flex-direction: column;
++                gap: 6px;
++                width: 240px;
++                box-sizing: border-box;
++                padding: 6px 12px 8px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
++            }
++
++            .pill .who {
++                display: flex;
++                align-items: baseline;
+                 font-size: calc(12px * var(--ui-font-scale, 1));
+             }
+ 
+-            .ally-block .level-tag {
+-                font-size: calc(10px * var(--ui-font-scale, 1));
++            .pill .level {
++                margin-left: auto;
+             }
+ 
+-            .ally-block .hp-bar {
+-                height: calc(11px * var(--ui-font-scale, 1));
++            .name {
++                min-width: 0;
++                overflow: hidden;
++                text-overflow: ellipsis;
+             }
+ 
+-            .ally-block .bar-text {
+-                line-height: calc(11px * var(--ui-font-scale, 1));
++            /* Phone: the strip wraps (floor and meters first) and the
++               species name goes; the level stays beside the floor */
++            :host-context(.phone) .strip {
++                min-height: 0;
+             }
+ 
+-            .weather-label {
+-                font-size: calc(12px * var(--ui-font-scale, 1));
+-                color: var(--pmd-info);
+-                text-transform: capitalize;
+-                margin-bottom: 4px;
++            :host-context(.phone) .seg {
++                padding: 4px 10px;
+             }
+ 
+-            .status-effects {
+-                display: flex;
+-                gap: 4px;
+-                flex-wrap: wrap;
+-                margin-top: 4px;
++            :host-context(.phone) .who .name {
++                display: none;
+             }
+ 
+-            .status-badge {
+-                display: inline-flex;
+-                align-items: center;
++            :host-context(.phone) .strip .meter {
++                width: 230px;
++            }
++
++            :host-context(.phone) .pill {
++                width: 200px;
++                padding: 4px 10px 6px;
+                 gap: 4px;
+-                background: rgba(128, 0, 128, 0.7);
+-                border-radius: 2px;
+-                padding: 1px 6px;
+-                font-size: calc(10px * var(--ui-font-scale, 1));
+-                text-transform: capitalize;
+             }
+ 
+-            /*
+-             * Frame 0 of the same icon/ strip the badge above the sprite
+-             * plays (doc 30 §3.1) — the chip is the still of the animation,
+-             * not a second piece of art.
+-             *
+-             * Cropping, not a background-position table: every icon sheet is
+-             * ONE row of SQUARE frames (locked by status-badge-icons.spec),
+-             * so scaling the strip to the chip's height makes each frame a
+-             * box of exactly that height, and a square window over the left
+-             * edge is frame 0 whatever the strip's length. Nothing here needs
+-             * the manifest's geometry, which the HUD has no way to read.
+-             *
+-             * The panel is in DESIGN space (see ui-scale.config): raw 1920×
+-             * 1080 px, --ui-magnification already applied by the wrapper's
+-             * transform. The chip tracks its own text rather than the
+-             * viewport, which is why the box is sized off --ui-font-scale
+-             * like the bars above it.
+-             */
++            /* Frame 0 of the status's icon strip (see the shipped panel's
++               note): a square window over the strip's left edge */
+             .status-icon {
+                 display: block;
+                 flex: none;
+-                width: calc(12px * var(--ui-font-scale, 1));
+-                height: calc(12px * var(--ui-font-scale, 1));
++                width: calc(11px * var(--ui-font-scale, 1));
++                height: calc(11px * var(--ui-font-scale, 1));
+                 overflow: hidden;
+             }
+ 
+@@ -265,19 +280,8 @@ export class DungeonStatusPanelComponent {
+ 
+     protected readonly player = this.store.playerEntity;
+ 
+-    protected readonly hpPercent = computed(() => {
+-        const p = this.player();
+-        if (!p?.stats) return 100;
+-        return Math.round((p.stats.hp / p.stats.maxHp) * 100);
+-    });
+-
+     protected readonly playerStatuses = computed(() => this.player()?.statuses ?? []);
+ 
+-    protected allyHpPercent(ally: { stats: { hp: number; maxHp: number } }): number {
+-        if (!ally.stats.maxHp) return 0;
+-        return Math.round((ally.stats.hp / ally.stats.maxHp) * 100);
+-    }
+-
+     /**
+      * The chip's icon strip on the CDN. `alt=""` on the image and a text
+      * label beside it, always — the icon is decoration on a named chip
+diff --git a/src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts b/src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts
+index 08b5ae9b..762a733e 100644
+--- a/src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts
++++ b/src/app/shared/components/overlays/dungeon-hud-overlay/party-sidebar.component.ts
+@@ -32,6 +32,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
+ import { rankBadgeView } from '../../../config/rank.config';
+ import { locationKeyFor } from '../../../config/scene-registry';
+ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
++import { DungeonHudMeterComponent } from './dungeon-hud-meter.component';
+ import { BALANCE } from '../../../config/balance.config';
+ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+ 
+@@ -65,7 +66,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+     selector: 'app-party-sidebar',
+     standalone: true,
+     changeDetection: ChangeDetectionStrategy.OnPush,
+-    imports: [LibGameButtonDirective, NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent],
++    imports: [LibGameButtonDirective, NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent, DungeonHudMeterComponent],
+     template: `
+         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
+         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
+@@ -294,15 +295,12 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                         <span class="sr-only">{{ pingSentence(link) }}</span>
+                     </span>
+                 </div>
+-                <div
+-                    class="hp-bar"
+-                    role="img"
+-                    [attr.aria-label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })">
+-                    <div
+-                        class="hp-fill"
+-                        [class.low]="peer.maxHp > 0 && peer.hp / peer.maxHp <= 0.25"
+-                        [style.width.%]="peer.maxHp > 0 ? (peer.hp / peer.maxHp) * 100 : 0"></div>
+-                </div>
++                <!-- #3114: the same meter as the leader's and an AI ally's -->
++                <app-dungeon-hud-meter
++                    key="HP"
++                    [value]="peer.hp"
++                    [max]="peer.maxHp"
++                    [label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })" />
+             </div>
+             }
+         </aside>
+@@ -348,9 +346,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+             }
+ 
+             .turn-banner {
+-                background: var(--hud-panel-bg);
++                background: var(--dhud-bg);
+                 border: 2px solid var(--pmd-info);
+-                border-radius: 4px;
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+                 padding: 5px 8px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                 color: var(--pmd-info);
+@@ -392,7 +391,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                 top: 0;
+                 right: 6px;
+                 transform: translateY(-50%);
+-                background: var(--hud-panel-bg);
++                background: var(--dhud-bg);
+                 border: 1px solid var(--pmd-info);
+                 border-radius: 4px;
+                 padding: 0 4px;
+@@ -426,9 +425,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                removed when there is no clock — so it never moves the cards
+                below it when it comes, ticks or goes. */
+             .wait-line {
+-                background: var(--hud-panel-bg);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+                 padding: 4px 8px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                 color: var(--pmd-gold-bright);
+@@ -528,13 +528,17 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+             }
+ 
+             .peer {
+-                background: var(--hud-panel-bg);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
+-                padding: 6px 8px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
++                padding: 8px 12px 10px;
++                display: flex;
++                flex-direction: column;
++                gap: 6px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+-                color: white;
+-                font-size: calc(11px * var(--ui-font-scale, 1));
++                color: var(--dhud-text);
++                font-size: calc(12px * var(--ui-font-scale, 1));
+             }
+ 
+             .mute-btn {
+@@ -551,9 +555,20 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                 opacity: 1;
+             }
+ 
++            /* Where they are on its own line, then seal and ping on one
++               line under it: three wrapped fragments read as clutter */
+             .peer-detail {
++                display: flex;
++                flex-wrap: wrap;
++                align-items: center;
++                column-gap: 6px;
++                row-gap: 4px;
+                 font-size: calc(10px * var(--ui-font-scale, 1));
+-                margin: 2px 0 4px;
++                color: var(--dhud-text-dim);
++            }
++
++            .peer-detail .peer-where {
++                flex: 1 0 100%;
+             }
+ 
+             /* Only the flavor half of the line is muted: the seal is
+@@ -561,19 +576,18 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                inherited compositing — a child cannot undo a parent's, hence
+                the muting living on the text span instead of the row.) */
+             .peer-where {
+-                opacity: 0.7;
++                color: var(--dhud-text-dim);
+             }
+ 
+             .peer-detail .seal {
+-                margin-left: 4px;
++                margin-left: 0;
+             }
+ 
+             /* A fixed minimum width and same-width digits: the round trip
+                is re-measured every few seconds, and 48ms becoming 112ms
+                must not re-wrap the line beside it and grow the card */
+             .ping-chip {
+-                float: right;
+-                margin-left: 4px;
++                margin-left: auto;
+                 min-width: 8ch;
+                 text-align: right;
+                 font-variant-numeric: tabular-nums;
+@@ -593,9 +607,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+             }
+ 
+             .host-self {
+-                background: var(--hud-panel-bg);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+                 padding: 3px 8px;
+                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                 color: var(--pmd-gold-bright);
+@@ -603,23 +618,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                 text-align: center;
+             }
+ 
+-            .hp-bar {
+-                height: 6px;
+-                background: rgba(255, 255, 255, 0.15);
+-                border-radius: 2px;
+-                overflow: hidden;
+-            }
+-
+-            .hp-fill {
+-                height: 100%;
+-                background: #4caf50;
+-                transition: width 0.3s ease;
+-            }
+-
+-            .hp-fill.low {
+-                background: #f44336;
+-            }
+-
+             /* Sparring: the opponent's card is marked by a dashed edge as
+                well as its team glyph — a second non-colour cue, so the two
+                sides stay apart in greyscale (WCAG 2.2 AA) */
+@@ -656,9 +654,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                near-white. Here every button's backdrop is the HUD panel.
+                The panel takes no clicks; the buttons re-enable their own. */
+             .rail-actions {
+-                background: var(--hud-panel-bg);
+-                border: var(--hud-panel-border);
+-                border-radius: 4px;
++                background: var(--dhud-bg);
++                border: var(--dhud-frame);
++                border-radius: var(--dhud-radius);
++                box-shadow: var(--dhud-drop);
+                 padding: 4px;
+                 display: flex;
+                 flex-direction: column;
+@@ -670,7 +669,19 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
+                nothing else on it may eat a click meant for the world. */
+             .status-btn {
+                 pointer-events: auto;
+-                font-size: calc(10px * var(--ui-font-scale, 1));
++                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
++                font-size: calc(11px * var(--ui-font-scale, 1));
++            }
++
++            /* Phone: a teammate card keeps its name row and HP, and drops
++               the where/seal/ping line (the Party status dialog has it) */
++            :host-context(.phone) .peer-detail {
++                display: none;
++            }
++
++            :host-context(.phone) .peer {
++                padding: 4px 10px 6px;
++                gap: 4px;
+             }
+ 
+             .sr-only {

@@ -142,6 +142,7 @@ async function newPage(browser, viewport, extra = {}) {
     const context = await browser.newContext({ baseURL: BASE, viewport, ...extra });
     const page = await context.newPage();
     page.on('pageerror', error => console.warn('[pageerror]', error.message));
+    page.on('crash', () => console.warn('[crash] the renderer died'));
     await bootToHub(page, { beats: BEATS });
     await page.waitForTimeout(2500); // COMMAND: the square's fade-in.
     return page;
@@ -164,11 +165,15 @@ async function newPage(browser, viewport, extra = {}) {
         await page.setViewportSize(DESKTOP);
         await shoot(page, '1920-dark');
 
-        await backToSquare(page);
-        await page.evaluate(() => window.__pmdTestApi.recruitPartner('Snorunt'));
-        await enterFloor(page, FLOORS.bright, { party: true });
-        await shoot(page, 'party');
         await page.context().close();
+
+        // Its own page: a third floor on one page took the renderer down
+        // ("Target page, context or browser has been closed") twice.
+        const party = await newPage(browser, DESKTOP);
+        await party.evaluate(() => window.__pmdTestApi.recruitPartner('Snorunt'));
+        await enterFloor(party, FLOORS.bright, { party: true });
+        await shoot(party, 'party');
+        await party.context().close();
 
         // Cold: isMobile and hasTouch are context options (ui-scale-probe).
         const phone = await newPage(browser, PHONE, { isMobile: true, hasTouch: true });

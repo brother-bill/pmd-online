@@ -64,10 +64,9 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
 
             .floor-banner {
                 display: inline-block;
-                background: var(--dhud-bg);
-                border: var(--dhud-frame);
-                border-radius: var(--dhud-radius);
-                box-shadow: var(--dhud-drop);
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
                 padding: 8px 20px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 /* Screen-space line-height rules don't bind in design space

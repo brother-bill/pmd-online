@@ -66,7 +66,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 width: 100%;
                 min-height: 24px;
                 box-sizing: border-box;
-                background: var(--dhud-bg);
+                background: var(--hud-panel-bg);
                 border: 2px dashed var(--pmd-gold-bright);
                 border-radius: 4px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
