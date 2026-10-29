@@ -35,6 +35,7 @@ import {
 } from '../../services/colosseum/colosseum-hud.store';
 import { BattleSfxService } from '../../services/battle-sfx/battle-sfx.service';
 import { LogWriter, logRoster, type LogFighter } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
+import { LogPacer } from '../../../shared/components/overlays/colosseum/colosseum-log-pacer';
 import {
     hopAimHits,
     hopFrontier,
@@ -45,7 +46,6 @@ import {
     type HopMoveChoice,
     type HopOrder,
 } from '../../../shared/lib/colosseum/colosseum-hop-in';
-import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
 import type { EntityAction } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { ColosseumPlacementStore } from '../../services/colosseum/colosseum-placement.store';
 import { Colosseum3dViewService } from '../../services/colosseum/colosseum-3d-view.service';
@@ -77,6 +77,7 @@ import {
 } from './colosseum-layout';
 import { ARENA_DARK, paintArena } from './colosseum-arena-paint';
 import type { DegradeTier } from './colosseum-degrade';
+import { freezeSceneClock } from './colosseum-pause';
 
 /**
  * Marowak's Colosseum, phase 1 (doc 64 §10): a solo run over a pit.
@@ -207,6 +208,13 @@ export class ColosseumScene extends BaseScene {
     private drawnEdit: FormationEdit | null = null;
     /** The staged line-up: fighter ids per side, in matchup order. */
     private stagedIds: Record<ColosseumSide, string[]> = { red: [], blue: [] };
+    /** The bout's playback is paused (`setPaused`), and the thaw for what it froze. */
+    private paused = false;
+    private thaw: (() => void) | null = null;
+    /** The tab went hidden: pause a bout, so it waits for the player's return. */
+    private readonly onVisibility = (): void => {
+        if (document.hidden) this.setPaused(true);
+    };
 
     constructor() {
         super(Scenes.Colosseum);
@@ -254,6 +262,7 @@ export class ColosseumScene extends BaseScene {
                 this.queueSync();
             },
             setSpeed: speed => this.setSpeed(speed),
+            setPaused: paused => this.setPaused(paused),
             leave: () => this.leave(),
             hopPick: choice => this.answerHop(choice),
             hopOrder: choice => this.answerHop(choice),
@@ -304,6 +313,7 @@ export class ColosseumScene extends BaseScene {
             this.sys.setVisible(false);
         });
         this.music.play(COLOSSEUM_BGM, { loop: true, fadeInMs: 600 });
+        document.addEventListener('visibilitychange', this.onVisibility);
 
         await this.runService.enter();
         if (!this.visitActive(visit)) return;
@@ -319,6 +329,7 @@ export class ColosseumScene extends BaseScene {
             aim: () => this.presenter?.aimTileAt() ?? null,
             cheer: stand => this.crowd?.cheerWave(stand) ?? null,
             crowd: () => this.crowd?.plan ?? null,
+            paused: () => this.paused,
         });
         void this.spawnCrowd(visit);
         this.hud.setStage('ready');
@@ -332,7 +343,8 @@ export class ColosseumScene extends BaseScene {
     protected override onUpdate(time: number, delta: number): void {
         this.presenter?.update(time, delta);
         this.crowd?.setCalm(this.presenter?.tier === 'low');
-        this.crowd?.update(time);
+        // Paused, the stands hold still with the sand.
+        if (!this.paused) this.crowd?.update(time);
         // A 30v30 lands a hit most frames: the scoreboard (DOM) redraws at
         // most every `SCORE_FLUSH_MS`, which is still the frame its hit
         // lands to the eye, and never a turn late.
@@ -346,6 +358,8 @@ export class ColosseumScene extends BaseScene {
     }
 
     protected override onShutdown(): void {
+        document.removeEventListener('visibilitychange', this.onVisibility);
+        this.setPaused(false);
         this.detach3d?.();
         this.detach3d = null;
         this.placement.close(null);
@@ -1385,6 +1399,8 @@ export class ColosseumScene extends BaseScene {
             this.hud.startBout();
             this.logRoster = logRoster(staging.opening, staging.sides);
             this.logWriter = new LogWriter(this.logRoster);
+            // Each line goes out as its blow lands on the sand (`LogPacer`).
+            const pacer = new LogPacer(lines => this.hud.appendLog(lines));
             this.frameCamera(true);
             this.startLinesFor(staging);
             await this.presenter!.stage(staging);
@@ -1423,23 +1439,27 @@ export class ColosseumScene extends BaseScene {
                 publish(lastTurn);
             };
             const result = await this.presenter!.play(source, {
-                onTurn: turn => {
+                onTurn: (turn, events) => {
                     // The sim's last step ends the bout before it writes the
                     // turn's marker, so that batch carries no number: it is
                     // the turn after the one before.
                     lastTurn = turn > 0 ? turn : lastTurn + 1;
                     publish(lastTurn);
+                    pacer.begin(events, this.logWriter!.turnCued(events, lastTurn));
                 },
+                onShown: (event, hit) => pacer.shown(event, hit),
                 onChange: () => {
                     this.scoreDirty = true;
                 },
                 onMoment: m => this.onMoment(m),
-                onTurnPlayed: (events: readonly ColosseumEvent[]) => {
+                onTurnPlayed: () => {
                     const s = publish(lastTurn);
                     this.hud.pushSample({ turn: lastTurn, red: s.red, blue: s.blue });
-                    this.hud.appendLog(this.logWriter!.turn(events, lastTurn));
+                    pacer.end();
                 },
             });
+            // Stopped mid-turn: the lines it had left still belong in the log.
+            pacer.end();
             this.scoreDirty = false;
             this.flushScore = () => {
                 this.scoreDirty = false;
@@ -1452,6 +1472,7 @@ export class ColosseumScene extends BaseScene {
             this.lastFrameStats = this.presenter!.frameStats();
             return this.lastFrameStats;
         } finally {
+            this.setPaused(false);
             this.boutRunning = false;
             if (this.hopWait) this.answerHop(null);
         }
@@ -1460,6 +1481,27 @@ export class ColosseumScene extends BaseScene {
     private boutTitle(matchup: ColosseumMatchup): string {
         if (matchup.bout >= FINALE_BOUT) return this.trans.instant('story.colosseum.title.finale');
         return this.trans.instant('story.colosseum.title.bout', { n: matchup.bout + 1 });
+    }
+
+    /**
+     * Pause or resume the bout on the sand (owner 2026-10-27). The sim has
+     * settled the result already, so this only holds the screen: the
+     * presenter's turn clock waits (`ColosseumPresenter.setPaused`) and what
+     * is in flight freezes on its frame (`freezeSceneClock`: timers, tweens,
+     * sprite animations), the stands with it. The camera, the marks and the
+     * HUD stay live, so the log, the kit and the hop-in still work.
+     */
+    private setPaused(paused: boolean): void {
+        if (paused === this.paused) return;
+        if (paused && (!this.boutRunning || !this.presenter || this.hud.stage() !== 'watching')) return;
+        this.paused = paused;
+        this.presenter?.setPaused(paused);
+        if (paused) this.thaw = freezeSceneClock(this);
+        else {
+            this.thaw?.();
+            this.thaw = null;
+        }
+        this.hud.setPaused(paused);
     }
 
     private setSpeed(speed: ColosseumSpeed): void {
@@ -1515,6 +1557,7 @@ export class ColosseumScene extends BaseScene {
             sealedWinner: sealed ? sealed.result.winner : null,
             stage: this.hud.stage(),
             boutRunning: this.boutRunning,
+            paused: this.paused,
             speed: this.speed,
             tier: this.presenter?.tier ?? null,
             pit: this.layout ? { w: this.layout.pit.w, h: this.layout.pit.h } : null,

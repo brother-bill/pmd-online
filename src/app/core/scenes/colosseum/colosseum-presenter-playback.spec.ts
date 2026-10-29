@@ -1,0 +1,344 @@
+import type Phaser from 'phaser';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { impactDelayMs } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
+import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
+import { LogWriter, logRoster, type ColosseumLogLine } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
+import { LogPacer } from '../../../shared/components/overlays/colosseum/colosseum-log-pacer';
+import type { ShownEvent } from '../../services/colosseum/colosseum-shown';
+import { ColosseumPresenter, planSource, type BoutStaging, type ColosseumSpeed } from './colosseum-presenter';
+import { freezeSceneClock } from './colosseum-pause';
+
+/**
+ * The presenter on a hand-cranked clock: the battle log's timing (owner
+ * 2026-10-27, "should be animating in": a line lands when its hit plays, at
+ * every speed) and a paused bout (playback waits and resumes exactly where
+ * it stopped). The scene double is the slice the presenter touches: a
+ * clock whose timers advance by frame delta, as Phaser's does, a tween
+ * manager on the same frames, and display objects that answer every setter.
+ * Fighters load no sheets (the loader refuses), so each strike times off the
+ * wave's beat and no sprite animation is involved.
+ */
+
+const FRAME_MS = 10;
+
+/**
+ * A display object that answers every method (returning itself, so setters
+ * chain) and every property (another such object), and keeps what is
+ * assigned to it plus position, alpha and visibility.
+ */
+function stubObject(parent?: unknown): unknown {
+    const state: Record<string, unknown> = { x: 0, y: 0, alpha: 1, visible: true };
+    const proxy: unknown = new Proxy(function () {}, {
+        apply: () => parent ?? proxy,
+        set(_t, key, value) {
+            state[String(key)] = value;
+            return true;
+        },
+        get(_t, key) {
+            if (typeof key === 'symbol' || key === 'then') return undefined;
+            if (key in state) return state[key];
+            if (key === 'setPosition') {
+                return (x: number, y: number) => {
+                    state['x'] = x;
+                    state['y'] = y;
+                    return proxy;
+                };
+            }
+            if (key === 'setAlpha') {
+                return (a: number) => {
+                    state['alpha'] = a;
+                    return proxy;
+                };
+            }
+            if (key === 'setVisible') {
+                return (v: boolean) => {
+                    state['visible'] = v;
+                    return proxy;
+                };
+            }
+            const child = stubObject(proxy);
+            state[key] = child;
+            return child;
+        },
+    });
+    return proxy;
+}
+
+interface Pending {
+    left: number;
+    run: () => void;
+}
+
+interface TweenConfig {
+    targets: object | object[];
+    duration?: number;
+    delay?: number;
+    onUpdate?: () => void;
+    onComplete?: () => void;
+    [prop: string]: unknown;
+}
+
+const TWEEN_KEYS = new Set(['targets', 'duration', 'delay', 'ease', 'onUpdate', 'onComplete', 'yoyo', 'repeat']);
+
+function fakeScene() {
+    let timers: Pending[] = [];
+    let tweens: Pending[] = [];
+    const time = {
+        now: 0,
+        paused: false,
+        delayedCall(ms: number, run: () => void) {
+            timers.push({ left: ms, run });
+        },
+    };
+    const tweenManager = {
+        paused: false,
+        pauseAll() {
+            tweenManager.paused = true;
+        },
+        resumeAll() {
+            tweenManager.paused = false;
+        },
+        add(config: TweenConfig) {
+            const entry: Pending = {
+                left: (config.duration ?? 0) + (config.delay ?? 0),
+                run: () => {
+                    const targets = Array.isArray(config.targets) ? config.targets : [config.targets];
+                    for (const t of targets) {
+                        for (const [k, v] of Object.entries(config)) {
+                            if (!TWEEN_KEYS.has(k) && typeof v === 'number') (t as Record<string, unknown>)[k] = v;
+                        }
+                    }
+                    config.onUpdate?.();
+                    config.onComplete?.();
+                },
+            };
+            tweens.push(entry);
+            return {
+                stop: () => {
+                    tweens = tweens.filter(e => e !== entry);
+                },
+            };
+        },
+    };
+    const scene = {
+        time,
+        tweens: tweenManager,
+        add: { graphics: () => stubObject(), image: () => stubObject(), text: () => stubObject(), sprite: () => stubObject() },
+        make: { graphics: () => stubObject() },
+        textures: { exists: () => true },
+        cameras: { main: { zoom: 3 } },
+        children: { list: [] as unknown[] },
+        events: { on() {}, off() {}, once() {} },
+    };
+    /** One frame: the clock moves; unpaused timers and tweens advance by its delta. */
+    const step = () => {
+        time.now += FRAME_MS;
+        const due: Pending[] = [];
+        if (!time.paused) {
+            for (const t of timers) t.left -= FRAME_MS;
+            due.push(...timers.filter(t => t.left <= 0));
+            timers = timers.filter(t => t.left > 0);
+        }
+        if (!tweenManager.paused) {
+            for (const t of tweens) t.left -= FRAME_MS;
+            due.push(...tweens.filter(t => t.left <= 0));
+            tweens = tweens.filter(t => t.left > 0);
+        }
+        for (const d of due) d.run();
+    };
+    return { scene, time, step };
+}
+
+/** Let every promise continuation the last frame queued run. */
+const settle = () => new Promise<void>(resolve => setImmediate(resolve));
+
+const fighter = (id: string, species: string, x: number, direction: 'left' | 'right', hp: number) => ({
+    id,
+    speciesName: species,
+    position: { x, y: 2 },
+    direction,
+    moves: ['Ember', 'Tackle'],
+    stats: { hp, maxHp: hp },
+    statuses: [],
+});
+
+const STAGING: BoutStaging = {
+    opening: [fighter('r0', 'Charmander', 1, 'right', 20), fighter('b0', 'Bulbasaur', 5, 'left', 20)] as unknown as BoutStaging['opening'],
+    sides: new Map([
+        ['r0', 'red'],
+        ['b0', 'blue'],
+    ]),
+    backed: 'red',
+};
+
+/** Turn 1: Ember hits (a projectile, four tiles), Tackle misses. Turn 2: the knock-out. */
+const TURNS: ShownEvent[][] = [
+    [
+        { k: 'turn', n: 1, hash: 0, hp: { r0: 20, b0: 14 } },
+        { k: 'strike', id: 'r0', move: 'Ember', dir: 'right', hits: [{ id: 'b0', dmg: 6, hp: 14 }] },
+        { k: 'strike', id: 'b0', move: 'Tackle', dir: 'left', hits: [{ id: 'r0', dmg: 0, miss: true }] },
+    ],
+    [
+        { k: 'turn', n: 2, hash: 0, hp: { r0: 20 } },
+        { k: 'strike', id: 'r0', move: 'Ember', dir: 'right', hits: [{ id: 'b0', dmg: 14, hp: 0 }] },
+        { k: 'faint', id: 'b0', by: 'r0' },
+        { k: 'end', winner: 'red', reason: 'ko' },
+    ],
+];
+
+const FLIGHT_MS = impactDelayMs('projectile', { x: 1, y: 2 }, { x: 5, y: 2 });
+
+interface Landed {
+    kind: ColosseumLogLine['kind'];
+    /** Playback ms since the bout began (the clock less any pause). */
+    at: number;
+}
+
+/**
+ * Stage the bout and play it to its end, frame by frame, with the scene's
+ * own wiring (`ColosseumScene.playBout`): a LogPacer fed by the presenter's
+ * turn and per-hit hooks. `onFrame` may pause; paused frames are not
+ * counted in `at`.
+ */
+async function playBout(speed: ColosseumSpeed, onFrame?: (ctx: { presenter: ColosseumPresenter; t: number; landed: Landed[] }) => void) {
+    const { scene, time, step } = fakeScene();
+    const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
+    const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+        offset: { x: 0, y: 0 },
+        speed,
+        reducedMotion: true,
+        gates: { westX: 0, eastX: 7, midY: 2 },
+    });
+    const staged = presenter.stage(STAGING);
+    while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
+
+    const landed: Landed[] = [];
+    const turnsPlayed: number[] = [];
+    let pausedMs = 0;
+    const start = time.now;
+    const playback = () => time.now - start - pausedMs;
+    const writer = new LogWriter(logRoster(STAGING.opening, STAGING.sides));
+    const pacer = new LogPacer(lines => landed.push(...lines.map(l => ({ kind: l.kind, at: playback() }))));
+    let done = false;
+    const played = presenter
+        .play(planSource({ turns: TURNS }), {
+            onTurn: (n, events) => pacer.begin(events, writer.turnCued(events, n)),
+            onShown: (event, hit) => pacer.shown(event, hit),
+            onTurnPlayed: () => {
+                turnsPlayed.push(playback());
+                pacer.end();
+            },
+        })
+        .then(end => {
+            done = true;
+            return end;
+        });
+    for (let frames = 0; !done && frames < 5000; frames++) {
+        await settle();
+        onFrame?.({ presenter, t: playback(), landed });
+        // A frame stepped while paused is not playback time.
+        const pausedFrame = presenter.paused;
+        step();
+        if (pausedFrame) pausedMs += FRAME_MS;
+    }
+    const end = await played;
+    return { landed, turnsPlayed, end, presenter, scene };
+}
+
+const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2 * FRAME_MS);
+
+describe('the battle log keeps pace with the field', () => {
+    for (const speed of [1, 2, 3] as const) {
+        it(`at ${speed}x, a hit's line lands with its blow, not when the turn ends`, async () => {
+            const { landed, turnsPlayed, end } = await playBout(speed);
+            expect(end?.winner).toBe('red');
+            expect(landed.map(l => l.kind)).toEqual(['turn', 'hit', 'miss', 'turn', 'hit', 'ko', 'endWin']);
+            const beats = BALANCE.colosseumPresenter.speeds[speed];
+            // No sheet: the hit frame is 35% of the wave's beat, then the ember's flight.
+            const hitFrame = beats.waveMs * 0.35;
+            near(landed[0]!.at, 0);
+            near(landed[1]!.at, hitFrame + FLIGHT_MS);
+            // Long before the turn is over, and the miss with its own (second) wave.
+            expect(landed[1]!.at).toBeLessThan(landed[2]!.at);
+            expect(landed[2]!.at).toBeLessThanOrEqual(turnsPlayed[0]!);
+            expect(landed[1]!.at).toBeLessThan(turnsPlayed[0]! - beats.waveMs / 2);
+            // The knock-out (and the end with it) when the body falls, after the hit's flash.
+            expect(landed[5]!.at).toBeGreaterThan(landed[4]!.at);
+            expect(landed[6]!.at).toBe(landed[5]!.at);
+            expect(landed[5]!.at).toBeLessThanOrEqual(turnsPlayed[1]!);
+        });
+    }
+
+    it('lands lines sooner at 3x than at 1x, in the same order', async () => {
+        const slow = await playBout(1);
+        const fast = await playBout(3);
+        expect(fast.landed.map(l => l.kind)).toEqual(slow.landed.map(l => l.kind));
+        expect(fast.landed[1]!.at).toBeLessThan(slow.landed[1]!.at);
+        expect(fast.turnsPlayed[1]!).toBeLessThan(slow.turnsPlayed[1]!);
+    });
+});
+
+describe('a paused bout', () => {
+    const PAUSE_MS = 4000;
+
+    /** Pause at `when` (playback ms) for PAUSE_MS of frames, the scene's way: the gate and the freeze. */
+    function pauseAt(when: (ctx: { t: number; landed: Landed[] }) => boolean) {
+        let thaw: (() => void) | null = null;
+        let pausedFor = 0;
+        let used = false;
+        const seen: { landed: number; hp: number | undefined }[] = [];
+        return {
+            seen,
+            onFrame: (ctx: { presenter: ColosseumPresenter; t: number; landed: Landed[] }) => {
+                const p = ctx.presenter;
+                if (!used && when(ctx)) {
+                    used = true;
+                    p.setPaused(true);
+                    thaw = freezeSceneClock((p as unknown as { scene: Parameters<typeof freezeSceneClock>[0] }).scene);
+                }
+                if (p.paused) {
+                    seen.push({ landed: ctx.landed.length, hp: p.fighterView('b0')?.hp });
+                    pausedFor += FRAME_MS;
+                    if (pausedFor >= PAUSE_MS) {
+                        p.setPaused(false);
+                        thaw?.();
+                    }
+                }
+            },
+        };
+    }
+
+    const beats = BALANCE.colosseumPresenter.speeds[1];
+    const PAUSES = [
+        // Mid-swing: the hit frame is still to come, and the flight after it.
+        ['before the hit frame', beats.waveMs * 0.35 * 0.5],
+        // Mid-flight: the ember has left, its number and line not yet landed.
+        ['between the hit frame and the landing', beats.waveMs * 0.35 + FLIGHT_MS / 2],
+    ] as const;
+    for (const [moment, at] of PAUSES) {
+        it(`holds the field ${moment}, and plays on from there on resume`, async () => {
+            const plain = await playBout(1);
+            const pause = pauseAt(({ t }) => t >= at);
+            const paused = await playBout(1, pause.onFrame);
+            expect(pause.seen.length).toBeGreaterThanOrEqual(PAUSE_MS / FRAME_MS);
+            // Nothing new landed and no HP moved while paused.
+            expect(new Set(pause.seen.map(s => s.landed))).toEqual(new Set([1]));
+            expect(new Set(pause.seen.map(s => s.hp))).toEqual(new Set([20]));
+            // And the bout plays out exactly as it would have, in playback
+            // time: the ember still flies its flight after its hit frame.
+            expect(paused.landed).toEqual(plain.landed);
+            expect(paused.turnsPlayed).toEqual(plain.turnsPlayed);
+            expect(paused.end).toEqual(plain.end);
+        });
+    }
+
+    it('holds the rest of the turn and the next one until resumed, with the sim\'s result unchanged', async () => {
+        const plain = await playBout(2);
+        const pause = pauseAt(({ landed }) => landed.length === 3);
+        const paused = await playBout(2, pause.onFrame);
+        // The second turn's header waited out the pause.
+        expect(new Set(pause.seen.map(s => s.landed))).toEqual(new Set([3]));
+        expect(paused.landed).toEqual(plain.landed);
+        expect(paused.end).toEqual(plain.end);
+    });
+});

@@ -1,15 +1,21 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    type ElementRef,
+    DestroyRef,
+    ElementRef,
     afterRenderEffect,
     inject,
     input,
     output,
+    signal,
     viewChild,
 } from '@angular/core';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { BALANCE } from '../../../config/balance.config';
+import { LogAnnouncer, composeAnnouncement } from './colosseum-log-announcer';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { colosseumT } from './colosseum-hud.model';
@@ -24,8 +30,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * the top bar's Log button, L, or the pad's X.
  *
  * Lines are keys and params (`colosseum-log.model.ts`), resolved here, so a
- * language switch re-reads the scrollback. While the reader is at the
- * bottom the newest line stays in view; scrolled up, it is left alone.
+ * language switch re-reads the scrollback.
+ *
+ * Lines arrive as their blows land (`LogPacer`, owner 2026-10-27), and each
+ * one that arrives while the panel is open slides in, the newest lit
+ * briefly; under reduced motion it is simply there, the newest marked. While
+ * the reader is at the bottom the newest line stays in view; scrolled up,
+ * the list is left alone and a button under it counts the lines below and
+ * jumps to them. A screen reader hears new lines through the CDK's polite
+ * region, throttled (`LogAnnouncer`), for as long as the panel is open.
  */
 @Component({
     selector: 'app-colosseum-log-panel',
@@ -45,9 +58,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 @if (store.log().length === 0) {
                     <p class="empty">{{ t('story.colosseum.log.empty') }}</p>
                 }
-                <ol class="lines" aria-live="off">
-                    @for (line of store.log(); track line.seq) {
-                        <li class="line" [class]="'line ' + line.kind" [attr.data-side]="line.side ?? null">
+                <ol class="lines" aria-live="off" [class.still]="ui.reduceMotion()">
+                    @for (line of store.log(); track line.seq; let last = $last) {
+                        <li class="line"
+                            [class]="'line ' + line.kind"
+                            [class.enter]="!before.has(line)"
+                            [class.newest]="last"
+                            [attr.data-side]="line.side ?? null">
                             @if (line.kind === 'turn') {
                                 <span class="turn">{{ text(line) }}</span>
                             } @else {
@@ -64,6 +81,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 </ol>
             </div>
         </app-pmd-scroll-shell>
+        @if (unseen() > 0) {
+            <button type="button" libGameBtn variant="secondary" class="jump" data-testid="colosseum-log-jump" (click)="jumpToNewest($event)">
+                {{ t('story.colosseum.log.newLines', { n: unseen() }) }}
+            </button>
+        }
     `,
     styles: [
         `
@@ -117,6 +139,54 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 flex-wrap: wrap;
                 align-items: baseline;
                 gap: 6px;
+                padding: 1px 4px;
+                border-radius: 3px;
+            }
+            /* A line that lands while the panel is open: a short rise and
+               fade, and a gold wash that ebbs, so the newest reads at a
+               glance. Reduced motion (the game's setting or the OS's): no
+               animation, the newest line keeps a still wash instead. */
+            .line.enter {
+                animation:
+                    colosseum-log-in 200ms ease-out both,
+                    colosseum-log-lit 1400ms ease-out;
+            }
+            .still .line.enter {
+                animation: none;
+            }
+            .still .line.newest {
+                background-color: rgba(248, 208, 48, 0.16);
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .line.enter {
+                    animation: none;
+                }
+                .line.newest {
+                    background-color: rgba(248, 208, 48, 0.16);
+                }
+            }
+            @keyframes colosseum-log-in {
+                from {
+                    opacity: 0;
+                    transform: translateY(calc(8px * var(--ui-motion-shift, 1)));
+                }
+                to {
+                    opacity: 1;
+                    transform: none;
+                }
+            }
+            @keyframes colosseum-log-lit {
+                from {
+                    background-color: rgba(248, 208, 48, 0.3);
+                }
+                to {
+                    background-color: rgba(248, 208, 48, 0);
+                }
+            }
+            .jump {
+                flex: none;
+                align-self: center;
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
             .line.turn {
                 margin-top: 8px;
@@ -184,22 +254,49 @@ export class ColosseumLogPanelComponent {
     readonly closed = output<void>();
 
     protected readonly store = inject(ColosseumHudStore);
+    protected readonly ui = inject(UiSettingsService);
     private readonly trans = inject(TranslationService);
     protected readonly t = colosseumT(this.trans);
     private readonly body = viewChild<ElementRef<HTMLElement>>('body');
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    /** The lines already in the log when the panel opened: they do not animate. */
+    protected readonly before: ReadonlySet<ColosseumLogLine> = new Set(this.store.log());
+    /** Lines that arrived below while the reader was scrolled up. */
+    protected readonly unseen = signal(0);
 
     constructor() {
+        const live = inject(LiveAnnouncer);
+        const P = BALANCE.colosseumPresenter;
+        const announcer = new LogAnnouncer(
+            message => void live.announce(message, 'polite'),
+            texts => composeAnnouncement(texts, P.logAnnounceLines, n => this.t('story.colosseum.log.more', { n })),
+            P.logAnnounceMs,
+        );
+        inject(DestroyRef).onDestroy(() => announcer.dispose());
+
         // Follow the newest line while the reader is at (or near) the
         // bottom; `pinned` is read off the reader's own scrolling, before
-        // the new lines grow the list.
-        let lastCount = -1;
+        // the new lines grow the list. Arrivals are counted from the last
+        // line seen, not the length, which stops growing at the store's cap.
+        let lastLine: ColosseumLogLine | undefined;
+        let first = true;
         afterRenderEffect(() => {
-            const count = this.store.log().length;
+            const lines = this.store.log();
             const el = this.body()?.nativeElement;
-            if (!el || count === lastCount) return;
-            const first = lastCount < 0;
-            lastCount = count;
-            if (this.pinned || first) el.scrollTop = el.scrollHeight;
+            const newest = lines[lines.length - 1];
+            if (!el || newest === lastLine) return;
+            const from = lastLine ? lines.lastIndexOf(lastLine) + 1 : 0;
+            const added = lines.slice(first ? lines.length : from);
+            lastLine = newest;
+            if (this.pinned || first) {
+                el.scrollTop = el.scrollHeight;
+                this.unseen.set(0);
+            } else {
+                this.unseen.update(n => n + added.length);
+            }
+            first = false;
+            announcer.push(added.filter(line => line.kind !== 'turn').map(line => this.spoken(line)));
         });
     }
 
@@ -207,6 +304,26 @@ export class ColosseumLogPanelComponent {
 
     protected onScroll(el: HTMLElement): void {
         this.pinned = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        if (this.pinned) this.unseen.set(0);
+    }
+
+    /** The "new lines" button: down to the newest, and follow again. */
+    protected jumpToNewest(event: Event): void {
+        const el = this.body()?.nativeElement;
+        if (el) el.scrollTop = el.scrollHeight;
+        this.pinned = true;
+        this.unseen.set(0);
+        // The button goes with its count: its focus moves to the log's
+        // scrollbar (the list's keyboard stop), or Close when it has none.
+        if (event.currentTarget !== this.host.nativeElement.ownerDocument.activeElement) return;
+        const host = this.host.nativeElement;
+        const next = host.querySelector<HTMLElement>('[data-pmd-scrollbar-control]') ?? host.querySelector<HTMLElement>('[data-testid="colosseum-log-close"]');
+        next?.focus({ preventScroll: true });
+    }
+
+    /** A line as a screen reader hears it: its text, then its tags. */
+    private spoken(line: ColosseumLogLine): string {
+        return [this.text(line), ...(line.tags ?? []).map(tag => this.tagLabel(tag))].join(' ');
     }
 
     protected tagLabel(tag: NonNullable<ColosseumLogLine['tags']>[number]): string {

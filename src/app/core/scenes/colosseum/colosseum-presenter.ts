@@ -19,7 +19,8 @@ import { playHitBlink } from '../../../shared/lib/dungeon/hit-flash';
 import { createDamageNumber, floatDamageNumber, styleDamageNumber } from '../../../shared/lib/dungeon/damage-number';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { DIRECTION_OFFSETS } from '../../../shared/lib/dungeon/grid-util';
-import { groupTurn, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
+import { groupTurn, type FaintEvent, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
+import { PlaybackGate } from './colosseum-pause';
 import { DegradeMonitor, tierBudget, type DegradeTier, type TierBudget } from './colosseum-degrade';
 import { TILE } from './colosseum-layout';
 
@@ -46,6 +47,13 @@ import { TILE } from './colosseum-layout';
  * Turns arrive through a `TurnSource`: a sealed plan's turns one after
  * another, or (hop-in) a live bout that waits for the player's order before
  * it steps.
+ *
+ * A bout can be paused (`setPaused`, owner 2026-10-27): each turn and each
+ * wave waits at a gate (`PlaybackGate`) before it starts, and the attack
+ * timeline runs on a playback clock that stands still while paused, so a
+ * hit scheduled before the pause still lands its flight's length after its
+ * hit frame. The scene freezes what is already in flight
+ * (`freezeSceneClock`). The result is the sim's either way.
  */
 
 const P = BALANCE.colosseumPresenter;
@@ -185,10 +193,19 @@ export interface PresenterFrameStats {
 
 /** Hooks the scene listens on while a bout plays. */
 export interface PlayHooks {
-    /** A turn is about to play (the HUD's counter). */
-    onTurn?: (n: number) => void;
-    /** A turn has finished playing: its events (the battle log reads them here). */
+    /** A turn is about to play: its number (the HUD's counter) and its events (the log's lines). */
+    onTurn?: (n: number, events: readonly ColosseumEvent[]) => void;
+    /** A turn has finished playing: its events (the momentum sample reads them here). */
     onTurnPlayed?: (events: readonly ColosseumEvent[]) => void;
+    /**
+     * A piece of the turn is on screen now: a strike at its hit frame
+     * (`hit` undefined), one of its hits as it lands (its index in the
+     * strike's `hits`, a miss included), a faint as the body falls, a tick
+     * as the world phase applies it. The battle log lets each line out here
+     * (`LogPacer`), so it keeps pace with the field at every speed. A faint
+     * may be reported twice (its blow, then the wave's sweep).
+     */
+    onShown?: (event: ColosseumEvent, hit?: number) => void;
     /**
      * Something the scoreboard shows just changed on the sand (a hit's HP
      * landed, a body fell): called at that moment, possibly several times a
@@ -253,6 +270,11 @@ export class ColosseumPresenter {
     private frameTimes: number[] = [];
     private destroyed = false;
     private stopRequested = false;
+    /** Paused playback: turns and waves wait here. */
+    private readonly gate = new PlaybackGate();
+    /** `scene.time.now` when the pause began, and all paused time before it. */
+    private pausedAt = 0;
+    private pausedMs = 0;
     /** The dungeon's attack timeline (doc 51 §2) on this scene's clock. */
     private readonly timeline: AttackTimeline;
     private hooks: PlayHooks = {};
@@ -278,7 +300,9 @@ export class ColosseumPresenter {
     ) {
         this.speed = opts.speed;
         this.timeline = new AttackTimeline(
-            { now: () => scene.time.now, after: (ms, run) => void scene.time.delayedCall(ms, run) },
+            // The playback clock: its absolute times (a strike's hit frame,
+            // read again when the hit lands) must not count a pause.
+            { now: () => this.playClock(), after: (ms, run) => void scene.time.delayedCall(ms, run) },
             P.speeds[1].waveMs * 4,
         );
         this.monitor = new DegradeMonitor('high', opts.forcedTier ?? null, opts.reducedMotion);
@@ -380,6 +404,29 @@ export class ColosseumPresenter {
     /** Stop after the beat in flight (leaving the scene). */
     stop(): void {
         this.stopRequested = true;
+        this.gate.open();
+    }
+
+    /**
+     * Pause or resume playback. Nothing new starts while paused (a turn, a
+     * wave); what is in flight is the scene's to freeze. Resuming picks up
+     * where it stopped: the playback clock skips the paused time.
+     */
+    setPaused(paused: boolean): void {
+        if (paused === this.gate.paused) return;
+        const now = this.scene.time.now;
+        if (paused) this.pausedAt = now;
+        else this.pausedMs += now - this.pausedAt;
+        this.gate.set(paused);
+    }
+
+    get paused(): boolean {
+        return this.gate.paused;
+    }
+
+    /** The scene's clock less every pause: what the attack timeline schedules on. */
+    private playClock(): number {
+        return (this.gate.paused ? this.pausedAt : this.scene.time.now) - this.pausedMs;
     }
 
     // ─── Staging ───────────────────────────────────────────────────────────
@@ -557,8 +604,12 @@ export class ColosseumPresenter {
             if (this.stopRequested || this.destroyed || !this.deps.isActive()) break;
             const events = await next();
             if (!events || this.stopRequested || this.destroyed) break;
+            // Paused at the turn's edge: the next turn waits (a live bout's
+            // order may already be in; the sim has stepped, the screen waits).
+            await this.gate.wait();
+            if (this.stopRequested || this.destroyed) break;
             const turn = groupTurn(events, P.maxPerWave);
-            hooks.onTurn?.(turn.n);
+            hooks.onTurn?.(turn.n, events);
             await this.playTurn(turn);
             hooks.onTurnPlayed?.(events);
             if (turn.end) {
@@ -581,19 +632,23 @@ export class ColosseumPresenter {
             this.moving = false;
         }
         for (const wave of turn.waves) {
+            await this.gate.wait();
             if (this.stopRequested || this.destroyed) return;
             await this.playWave(wave, beats);
         }
         if (turn.ticks.length > 0 || turn.tickFaints.length > 0) {
+            await this.gate.wait();
+            if (this.stopRequested || this.destroyed) return;
             const ticked = new Map<string, number>();
             for (const tick of turn.ticks) {
                 const f = this.fighters.get(tick.id);
                 if (!f) continue;
                 this.setHp(f, f.hp - tick.dmg + (tick.healed ?? 0));
                 if (tick.dmg > 0) ticked.set(tick.id, (ticked.get(tick.id) ?? 0) + tick.dmg);
+                this.hooks.onShown?.(tick);
             }
             for (const [id, dmg] of ticked) this.showNumber(id, dmg, false, false);
-            this.faint(turn.tickFaints.map(f => f.id));
+            this.faint(turn.tickFaints);
             await this.wait(beats.waveMs / 2);
         }
         // The turn's end, where the dungeon expires and cures statuses too:
@@ -714,7 +769,7 @@ export class ColosseumPresenter {
             const vfx = this.vfxHits(strike, move);
             let ended!: () => void;
             done.push(new Promise<void>(resolve => (ended = resolve)));
-            const falls = new Set((wave.strikeFaints[i] ?? []).map(fa => fa.id));
+            const falls = new Map((wave.strikeFaints[i] ?? []).map(fa => [fa.id, fa] as const));
             let hitDone!: (landed: Promise<void>) => void;
             const hitLanded = new Promise<void>(resolve => (hitDone = landed => void landed.then(resolve)));
             this.timeline.strike(
@@ -728,6 +783,7 @@ export class ColosseumPresenter {
                         if (f.shadow) f.shadow.anims.timeScale = scale;
                     },
                     hit: () => {
+                        this.hooks.onShown?.(strike);
                         this.emitVfx(vfx, strike.dir, move);
                         if (withSound) emitStrikeSfx(this.strikeSfx(strike, move), strike.move);
                         if (strike.self !== undefined) this.setHp(f, strike.self);
@@ -753,7 +809,7 @@ export class ColosseumPresenter {
         });
         await Promise.all(done);
         // Anything the sim swept that no blow above claimed (a recoil KO).
-        this.faint(wave.faints.map(fa => fa.id));
+        this.faint(wave.faints);
     }
 
     /**
@@ -761,14 +817,15 @@ export class ColosseumPresenter {
      * flight from the hit frame (the timeline's `outcomeDelayMs`, asked at
      * the hit frame, so it is the flight alone).
      */
-    private async landHits(strike: StrikeEvent, koIds: ReadonlySet<string>, falls: ReadonlySet<string>): Promise<void> {
+    private async landHits(strike: StrikeEvent, koIds: ReadonlySet<string>, falls: ReadonlyMap<string, FaintEvent>): Promise<void> {
         const outcomes: Promise<void>[] = [];
-        for (const hit of strike.hits) {
+        strike.hits.forEach((hit, j) => {
             const f = this.fighters.get(hit.id);
-            if (!f) continue;
+            if (!f) return;
             const inMs = this.timeline.outcomeDelayMs(strike.id, { x: f.tx + this.opts.offset.x, y: f.ty + this.opts.offset.y });
             outcomes.push(
                 this.wait(inMs).then(async () => {
+                    this.hooks.onShown?.(strike, j);
                     if (hit.miss) return;
                     this.setHp(f, hit.hp ?? f.hp - hit.dmg + (hit.healed ?? 0));
                     if (hit.status?.length) this.statusApplied(f, hit.status);
@@ -778,10 +835,11 @@ export class ColosseumPresenter {
                         this.hooks.onMoment?.({ kind, x: f.sprite?.x ?? f.ring.x, side: f.side });
                         await this.flash(f);
                     }
-                    if (falls.has(f.id)) this.faint([f.id]);
+                    const fall = falls.get(f.id);
+                    if (fall) this.faint([fall]);
                 }),
             );
-        }
+        });
         await Promise.all(outcomes);
     }
 
@@ -859,10 +917,11 @@ export class ColosseumPresenter {
         this.vfxPeak = Math.max(this.vfxPeak, this.vfxLive.length);
     }
 
-    private faint(ids: readonly string[]): void {
+    private faint(faints: readonly FaintEvent[]): void {
         let fell = false;
-        for (const id of ids) {
-            const f = this.fighters.get(id);
+        for (const event of faints) {
+            this.hooks.onShown?.(event);
+            const f = this.fighters.get(event.id);
             if (!f || !f.alive) continue;
             f.alive = false;
             f.hp = 0;
@@ -1041,7 +1100,8 @@ export class ColosseumPresenter {
     /** Called from the scene's update: frame accounting, the HP bars, the marks. */
     update(time: number, delta: number): void {
         if (this.destroyed) return;
-        if (this.fighters.size > 0) {
+        // A paused frame draws nothing new: it says nothing about the budget.
+        if (this.fighters.size > 0 && !this.gate.paused) {
             this.frameTimes.push(delta);
             if (this.frameTimes.length > 20_000) this.frameTimes.shift();
             const before = this.monitor.tier;
@@ -1375,6 +1435,7 @@ export class ColosseumPresenter {
 
     destroy(): void {
         this.destroyed = true;
+        this.gate.open();
         this.clearFighters();
         this.bars.destroy();
         for (const l of this.pool) {

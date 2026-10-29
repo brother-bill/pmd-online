@@ -37,6 +37,12 @@ export interface Colosseum3dSource {
     cheer(stand: Stand): CrowdCheerWave | null;
     /** Who sits where in the stands, in which coat, and how each moves (the 2D crowd's plan). */
     crowd(): CrowdPlan | null;
+    /**
+     * The bout is paused: the 2D scene's sprites stand on their frames (the
+     * mirror reads them as they are), and the view's own clock (the crowd's
+     * bob, the torches' flicker, the marks' pulse) stops with them.
+     */
+    paused?(): boolean;
 }
 
 /**

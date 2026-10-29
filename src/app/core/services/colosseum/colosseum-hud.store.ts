@@ -145,6 +145,11 @@ export interface ColosseumHudActions {
     cashOut(): Promise<boolean>;
     continueAfterSettle(): void;
     setSpeed(speed: 1 | 2 | 3): void;
+    /**
+     * Pause or resume the bout playing (owner 2026-10-27). Only while one
+     * plays; the panels, the hop-in and control stay live while paused.
+     */
+    setPaused(paused: boolean): void;
     leave(): void;
     /** Hop-in: take (or switch to) fighter `id`, hand back, or back out. */
     hopPick(choice: HopPickChoice): void;
@@ -178,6 +183,7 @@ export class ColosseumHudStore {
     private readonly _control = signal<ColosseumControl | null>(null);
     private readonly _panel = signal<ColosseumPanel | null>(null);
     private readonly _west = signal<ColosseumSide>('red');
+    private readonly _paused = signal(false);
     private actions: ColosseumHudActions | null = null;
 
     readonly active = this._active.asReadonly();
@@ -194,6 +200,8 @@ export class ColosseumHudStore {
     readonly control = this._control.asReadonly();
     /** The open side panel (kit or log), which the camera keeps clear of. */
     readonly panel = this._panel.asReadonly();
+    /** The bout's playback is paused (the scene's word: it freezes the field). */
+    readonly paused = this._paused.asReadonly();
     /**
      * The side standing at the WEST gate (screen left), as the presenter
      * staged it (`westSideOf`). The scoreboard and the bet's side cards lay
@@ -223,6 +231,7 @@ export class ColosseumHudStore {
             this._control.set(null);
             this._panel.set(null);
             this._west.set('red');
+            this._paused.set(false);
         };
     }
 
@@ -257,6 +266,10 @@ export class ColosseumHudStore {
 
     setWest(side: ColosseumSide): void {
         this._west.set(side);
+    }
+
+    setPaused(paused: boolean): void {
+        this._paused.set(paused);
     }
 
     setStage(stage: ColosseumStage): void {

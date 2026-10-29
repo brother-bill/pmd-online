@@ -116,6 +116,8 @@ export const INPUT_ACTIONS = {
      * to the AI (hop-in, doc 64 §3.6).
      */
     COLOSSEUM_CONTROL: 'colosseum.control',
+    /** Colosseum: pause the bout playing, or resume it (owner 2026-10-27). */
+    COLOSSEUM_PAUSE: 'colosseum.pause',
     /**
      * Anywhere: open "Send a report" (`IssueReportShortcutComponent`, mounted
      * once in the game shell). Live beside every surface, so it is checked
@@ -234,6 +236,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // H for "hop in"; the right shoulder, which nothing in the arena holds
     // (the dialogs' tab paging owns it only inside a tabbed dialog).
     [INPUT_ACTIONS.COLOSSEUM_CONTROL]: { keys: ['h'], buttons: [LibGamepadButton.RB] },
+    // P for "pause", and START, the pad's pause everywhere. The arena has
+    // no Tab menu (`scene-registry.ts`), so START is free there. Escape
+    // pauses too when it has nothing to close (`ColosseumHudComponent`).
+    [INPUT_ACTIONS.COLOSSEUM_PAUSE]: { keys: ['p'], buttons: [LibGamepadButton.START] },
     // The home's 2D/3D toggle keys (J, L3), so one pair means "the other
     // view" wherever a 3D view exists.
     [INPUT_ACTIONS.COLOSSEUM_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
@@ -321,7 +327,12 @@ export const FISHING_ACTIONS: readonly InputAction[] = [
 ];
 
 /** The Colosseum overlay's panels. */
-export const COLOSSEUM_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_KIT, INPUT_ACTIONS.COLOSSEUM_LOG, INPUT_ACTIONS.COLOSSEUM_CONTROL];
+export const COLOSSEUM_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.COLOSSEUM_KIT,
+    INPUT_ACTIONS.COLOSSEUM_LOG,
+    INPUT_ACTIONS.COLOSSEUM_CONTROL,
+    INPUT_ACTIONS.COLOSSEUM_PAUSE,
+];
 
 /** The arena's view toggle: live beside the panels, handled by its own button. */
 export const COLOSSEUM_VIEW_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_VIEW_3D];

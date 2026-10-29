@@ -66,3 +66,57 @@ describe('the battle log', () => {
         expect(writer.turn([{ k: 'turn', n: 1, hash: 0 }, { k: 'step', id: 'r0', to: { x: 1, y: 1 }, dir: 'right' }])).toEqual([]);
     });
 });
+
+describe('the battle log: each line\'s moment on the field', () => {
+    it('cues a hit by its target, a used move by its hit frame, a faint and a tick by their events', () => {
+        const writer = new LogWriter(logRoster(OPENING, SIDES));
+        const cued = writer.turnCued([
+            { k: 'turn', n: 2, hash: 0 },
+            { k: 'strike', id: 'r0', move: 'Karate Chop', dir: 'right', hits: [{ id: 'b0', dmg: 12 }] },
+            { k: 'strike', id: 'r1', move: 'Focus Energy', dir: 'right', hits: [{ id: 'r1', dmg: 0 }] },
+            { k: 'strike', id: 'b0', move: 'Rock Slide', dir: 'left', hits: [{ id: 'r0', dmg: 4 }, { id: 'r1', dmg: 0, miss: true }] },
+            { k: 'tick', id: 'r0', dmg: 2, healed: 1 },
+            { k: 'faint', id: 'r0' },
+        ]);
+        expect(cued.map(c => [c.line.kind, c.cue])).toEqual([
+            ['turn', 'start'],
+            ['hit', '1:0'],
+            ['used', '2'],
+            ['hit', '3:0'],
+            ['miss', '3:1'],
+            ['regen', '4'],
+            ['tick', '4'],
+            ['faint', '5'],
+        ]);
+    });
+
+    it('lands a heal, a kit effect and the end with the line before them', () => {
+        const writer = new LogWriter(logRoster(OPENING, SIDES));
+        const cued = writer.turnCued([
+            { k: 'turn', n: 1, hash: 0 },
+            { k: 'kit', id: 'r1', effect: 'reinforce' },
+            { k: 'strike', id: 'r0', move: 'Drain Punch', dir: 'right', hits: [{ id: 'b0', dmg: 9, healed: 3 }] },
+            { k: 'kit', id: 'b0', effect: 'sash' },
+            { k: 'faint', id: 'b0', by: 'r0' },
+            { k: 'end', winner: 'red', reason: 'ko' },
+        ]);
+        expect(cued.map(c => [c.line.kind, c.cue])).toEqual([
+            ['turn', 'start'],
+            ['kitEvent', 'start'],
+            ['hit', '2:0'],
+            ['healed', '2:0'],
+            ['kitEvent', '2:0'],
+            ['ko', '4'],
+            ['endWin', '4'],
+        ]);
+        // The plain lines are the cued ones, number for number.
+        const plain = new LogWriter(logRoster(OPENING, SIDES)).turn([
+            { k: 'turn', n: 1, hash: 0 },
+            { k: 'kit', id: 'r1', effect: 'reinforce' },
+        ]);
+        expect(plain.map(l => [l.kind, l.seq])).toEqual([
+            ['turn', 0],
+            ['kitEvent', 1],
+        ]);
+    });
+});

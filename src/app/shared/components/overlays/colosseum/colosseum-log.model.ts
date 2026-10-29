@@ -83,6 +83,30 @@ export function logRoster(
     return out;
 }
 
+/**
+ * The moment a line lands on the field (owner 2026-10-27: "the battle log
+ * isn't updating all that quickly in real time"): the turn's start, an
+ * event of the turn (a strike's hit frame, a faint, a tick), or one hit of
+ * a strike (`<event>:<hit>`, when that target's number shows). Indices are
+ * into the turn's events as `annotateTurn` hands them to the presenter, so
+ * the presenter's own per-hit timeline (`PlayHooks.onShown`) releases each
+ * line as its blow lands, at every speed (`LogPacer`).
+ */
+export type LogCue = string;
+
+/** The cue every turn's header line carries: the turn starting to play. */
+export const TURN_START_CUE: LogCue = 'start';
+
+/** The cue for event `ev` of a turn, or for hit `hit` of that strike. */
+export function logCue(ev: number, hit?: number): LogCue {
+    return hit === undefined ? String(ev) : `${ev}:${hit}`;
+}
+
+export interface CuedLogLine {
+    line: ColosseumLogLine;
+    cue: LogCue;
+}
+
 /** A line builder that numbers lines for the bout. */
 export class LogWriter {
     private seq = 0;
@@ -101,72 +125,83 @@ export class LogWriter {
         return { seq: this.seq++, turn, kind, params, ...(side ? { side } : {}), ...(tags?.length ? { tags } : {}) };
     }
 
-    /**
-     * One turn's lines. Strikes read "who used what on whom: damage", one
-     * line per target; a strike that touches no foe ("used") still says what
-     * was used. Kit regen and condition damage are their own lines; a
-     * knock-out names who did it when the sim knows.
-     */
+    /** One turn's lines (`turnCued` without the moments). */
     turn(events: readonly ColosseumEvent[], turnNumber?: number): ColosseumLogLine[] {
+        return this.turnCued(events, turnNumber).map(c => c.line);
+    }
+
+    /**
+     * One turn's lines, each with the moment it lands on the field (`LogCue`).
+     * Strikes read "who used what on whom: damage", one line per target; a
+     * strike that touches no foe ("used") still says what was used. Kit
+     * regen and condition damage are their own lines; a knock-out names who
+     * did it when the sim knows.
+     */
+    turnCued(events: readonly ColosseumEvent[], turnNumber?: number): CuedLogLine[] {
         const turnEvent = events.find(e => e.k === 'turn');
         const n = turnEvent && turnEvent.k === 'turn' ? turnEvent.n : (turnNumber ?? 0);
-        const out: ColosseumLogLine[] = [this.line(n, 'turn', { n })];
-        for (const e of events) {
+        const out: CuedLogLine[] = [{ line: this.line(n, 'turn', { n }), cue: TURN_START_CUE }];
+        // A line with no moment of its own (a heal, a kit effect, the end)
+        // lands with the line written before it.
+        const push = (line: ColosseumLogLine, cue?: LogCue) => out.push({ line, cue: cue ?? out[out.length - 1]!.cue });
+        events.forEach((e, ev) => {
             switch (e.k) {
                 case 'strike': {
                     const who = this.name(e.id);
                     const side = this.sideOf(e.id);
                     const struck = e.hits.filter(h => h.id !== e.id || h.dmg > 0);
                     if (struck.length === 0) {
-                        out.push(this.line(n, 'used', { who, move: e.move }, side));
+                        push(this.line(n, 'used', { who, move: e.move }, side), logCue(ev));
                         for (const h of e.hits) {
-                            if (h.healed) out.push(this.line(n, 'healed', { who: this.name(h.id), n: h.healed }, this.sideOf(h.id)));
+                            if (h.healed) push(this.line(n, 'healed', { who: this.name(h.id), n: h.healed }, this.sideOf(h.id)));
                         }
                         break;
                     }
                     for (const h of struck) {
                         const target = this.name(h.id);
+                        const cue = logCue(ev, e.hits.indexOf(h));
                         if (h.miss) {
-                            out.push(this.line(n, 'miss', { who, move: e.move, target }, side));
+                            push(this.line(n, 'miss', { who, move: e.move, target }, side), cue);
                             continue;
                         }
                         if (h.dmg <= 0) {
                             // A status move (Leer, Growl): it landed, and did no damage.
-                            out.push(this.line(n, 'status', { who, move: e.move, target }, side));
-                            if (h.healed) out.push(this.line(n, 'healed', { who: target, n: h.healed }, this.sideOf(h.id)));
+                            push(this.line(n, 'status', { who, move: e.move, target }, side), cue);
+                            if (h.healed) push(this.line(n, 'healed', { who: target, n: h.healed }, this.sideOf(h.id)));
                             continue;
                         }
                         const tags: LogTag[] = [];
                         if (h.crit) tags.push('crit');
                         if (h.eff !== undefined && h.eff > 1) tags.push('super');
                         if (h.eff !== undefined && h.eff < 1) tags.push('weak');
-                        out.push(this.line(n, 'hit', { who, move: e.move, target, dmg: h.dmg }, side, tags));
-                        if (h.healed) out.push(this.line(n, 'healed', { who: target, n: h.healed }, this.sideOf(h.id)));
+                        push(this.line(n, 'hit', { who, move: e.move, target, dmg: h.dmg }, side, tags), cue);
+                        if (h.healed) push(this.line(n, 'healed', { who: target, n: h.healed }, this.sideOf(h.id)));
                     }
                     break;
                 }
                 case 'tick':
-                    if (e.healed) out.push(this.line(n, 'regen', { who: this.name(e.id), n: e.healed }, this.sideOf(e.id)));
-                    if (e.dmg > 0) out.push(this.line(n, 'tick', { who: this.name(e.id), dmg: e.dmg }, this.sideOf(e.id)));
+                    if (e.healed) push(this.line(n, 'regen', { who: this.name(e.id), n: e.healed }, this.sideOf(e.id)), logCue(ev));
+                    if (e.dmg > 0) push(this.line(n, 'tick', { who: this.name(e.id), dmg: e.dmg }, this.sideOf(e.id)), logCue(ev));
                     break;
                 case 'faint':
-                    out.push(
+                    push(
                         e.by
                             ? this.line(n, 'ko', { who: this.name(e.id), by: this.name(e.by) }, this.sideOf(e.id))
                             : this.line(n, 'faint', { who: this.name(e.id) }, this.sideOf(e.id)),
+                        logCue(ev),
                     );
                     break;
                 case 'kit':
-                    out.push(this.line(n, 'kitEvent', { who: this.name(e.id), effect: e.effect }, this.sideOf(e.id)));
+                    push(this.line(n, 'kitEvent', { who: this.name(e.id), effect: e.effect }, this.sideOf(e.id)));
                     break;
                 case 'end':
-                    if (e.winner) out.push(this.line(n, 'endWin', { side: e.winner }, e.winner));
-                    else out.push(this.line(n, e.reason === 'turnLimit' ? 'endLimit' : 'endDraw'));
+                    if (e.winner) push(this.line(n, 'endWin', { side: e.winner }, e.winner));
+                    else push(this.line(n, e.reason === 'turnLimit' ? 'endLimit' : 'endDraw'));
                     break;
                 default:
                     break;
             }
-        }
+        });
         // A turn where nothing landed (everyone stepped) is only its header.
         return out.length > 1 ? out : [];
     }
