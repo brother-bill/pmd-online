@@ -109,19 +109,50 @@ const CARD_TRIES = 8;
  */
 export function drawCard(bank: ColosseumBank, runSeed: number): (ColosseumBankRow | null)[] {
     const bouts = BALANCE.colosseum.ladder.length;
-    const byBout = Array.from({ length: bouts }, (_, b) => bankRowsFor(bank, b));
-    const order = byBout
-        .map((rows, bout) => ({ bout, n: rows.length }))
+    return drawDistinctRows(bank, runSeed, {
+        salt: CARD_SALT,
+        bouts: Array.from({ length: bouts }, (_, b) => b),
+        species: rowSpecies,
+    }).card;
+}
+
+/** What `drawDistinctRows` draws: which bouts, and what a row's species are. */
+export interface DistinctDraw {
+    /** `mixSeed` salt for the shuffles (each caller its own stream). */
+    salt: number;
+    /** The ladder rows to draw a bank row for; the others stay null. */
+    bouts: readonly number[];
+    /** The species a row brings to the card (both sides for v1; the opponent's side for v2). */
+    species: (row: ColosseumBankRow) => Iterable<string>;
+}
+
+/**
+ * `drawCard`'s draw, for any set of ladder rows and any reading of a row's
+ * species: the most constrained bouts first, a seeded shuffle each, the
+ * first row sharing no species with the bouts already drawn (else the one
+ * repeating the fewest), and the best of `CARD_TRIES` cards. Indexed by
+ * ladder row; `repeats` counts species already on the card when a row was
+ * taken.
+ */
+export function drawDistinctRows(
+    bank: ColosseumBank,
+    runSeed: number,
+    draw: DistinctDraw,
+): { card: (ColosseumBankRow | null)[]; repeats: number } {
+    const bouts = BALANCE.colosseum.ladder.length;
+    const byBout = Array.from({ length: bouts }, (_, b) => (draw.bouts.includes(b) ? bankRowsFor(bank, b) : []));
+    const order = draw.bouts
+        .map(bout => ({ bout, n: byBout[bout]?.length ?? 0 }))
         .sort((a, b) => a.n - b.n || b.bout - a.bout)
         .map(o => o.bout);
     let best: { card: (ColosseumBankRow | null)[]; repeats: number } | null = null;
     for (let attempt = 0; attempt < CARD_TRIES; attempt++) {
-        const rng = mulberry32(mixSeed(mixSeed(runSeed, CARD_SALT), attempt));
+        const rng = mulberry32(mixSeed(mixSeed(runSeed, draw.salt), attempt));
         const used = new Set<string>();
         const card: (ColosseumBankRow | null)[] = Array.from({ length: bouts }, () => null);
         let repeats = 0;
         for (const bout of order) {
-            const rows = [...byBout[bout]!];
+            const rows = [...(byBout[bout] ?? [])];
             // Fisher–Yates on the run's stream.
             for (let i = rows.length - 1; i > 0; i--) {
                 const j = Math.floor(rng() * (i + 1));
@@ -131,7 +162,7 @@ export function drawCard(bank: ColosseumBank, runSeed: number): (ColosseumBankRo
             let pickOverlap = Infinity;
             for (const row of rows) {
                 let overlap = 0;
-                for (const sp of rowSpecies(row)) if (used.has(sp)) overlap++;
+                for (const sp of draw.species(row)) if (used.has(sp)) overlap++;
                 if (overlap < pickOverlap) {
                     pick = row;
                     pickOverlap = overlap;
@@ -141,12 +172,12 @@ export function drawCard(bank: ColosseumBank, runSeed: number): (ColosseumBankRo
             if (!pick) continue;
             card[bout] = pick;
             repeats += pickOverlap;
-            for (const sp of rowSpecies(pick)) used.add(sp);
+            for (const sp of draw.species(pick)) used.add(sp);
         }
         if (!best || repeats < best.repeats) best = { card, repeats };
         if (repeats === 0) break;
     }
-    return best!.card;
+    return best!;
 }
 
 /** Species fielded in more than one bout of a card (the harness's and the spec's measure). */
