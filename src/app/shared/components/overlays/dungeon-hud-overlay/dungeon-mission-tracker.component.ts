@@ -44,9 +44,10 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
             /* Flows inside the HUD's right rail, under the round/roam banner
                (the old absolute top-left spot covered the status panel) */
             .tracker {
-                background: rgba(0, 0, 0, 0.6);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
+                background: var(--dhud-bg);
+                border: var(--dhud-frame);
+                border-radius: var(--dhud-radius);
+                box-shadow: var(--dhud-drop);
                 padding: 6px 10px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;

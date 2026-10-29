@@ -121,14 +121,33 @@ interface WallLayer {
     `,
     styles: [
         `
+            /* #3114: the map sits on a plate of the HUD family, so its
+               white walls read over a snow floor as well as a cave */
             :host {
                 display: block;
                 pointer-events: none;
+                background: var(--dhud-plate);
+                border: var(--dhud-frame);
+                border-radius: var(--dhud-radius);
+                box-shadow: var(--dhud-drop);
+                padding: 6px;
             }
 
             .minimap-canvas {
+                display: block;
                 background: transparent;
                 image-rendering: pixelated;
+            }
+
+            /* Phone: the same map at about half size, so the plate never
+               takes more of the strip than the leader card beside it */
+            :host-context(.phone) {
+                padding: 4px;
+            }
+
+            :host-context(.phone) .minimap-canvas {
+                width: 180px;
+                height: auto;
             }
 
             /* Design space (inside .overlay-wrapper): raw 1920x1080 px, and
