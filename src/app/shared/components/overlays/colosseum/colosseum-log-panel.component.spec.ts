@@ -63,6 +63,19 @@ describe('ColosseumLogPanelComponent — lines as they land', () => {
         TestBed.resetTestingModule();
     });
 
+    it('names a seed or an orb in the reader\'s language', () => {
+        const { fixture, store, writer, root } = mount();
+        store.appendLog([
+            writer.line(2, 'item', { side: 'red', item: 'blast_seed' }, 'red'),
+            writer.line(2, 'itemHit', { who: 'Onix', dmg: 9 }, 'blue'),
+        ]);
+        fixture.detectChanges();
+        expect(rows(root).slice(-2).map(r => r.textContent)).toEqual([
+            expect.stringContaining('Red used the Blast Seed.'),
+            expect.stringContaining('Onix took 9 damage.'),
+        ]);
+    });
+
     it('slides in only lines that arrive while it is open, and marks the newest', () => {
         const { fixture, store, root, hit } = mount();
         expect(rows(root).map(r => r.classList.contains('enter'))).toEqual([false, false]);

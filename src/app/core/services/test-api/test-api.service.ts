@@ -3519,6 +3519,13 @@ export class TestApiService {
              * real clients instead, because the wire is its subject.
              *
              *   __pmdTestApi.stagePeer({ name: 'Eevee', species: 'Eevee', x: 900, y: 700 })
+             *
+             * The party rail's card reads the rest: `hp`/`maxHp` fill its HP
+             * bar, `floor` its "B3F" with `location: 'dungeon'`, and
+             * `rankTier` (or a bare `badge` glyph, an older build's) its rank
+             * badge. Each defaults to what a standing ghost needs and no
+             * more (1/1, floor 0, no rank), so a caller that only wants the
+             * ghost passes none of them (the dungeon HUD captures, #3114).
              */
             stagePeer: (peer: {
                 name: string;
@@ -3528,16 +3535,22 @@ export class TestApiService {
                 dir?: string;
                 location?: PresenceLocation;
                 peerId?: string;
+                hp?: number;
+                maxHp?: number;
+                floor?: number;
+                rankTier?: number;
+                badge?: string;
             }) =>
                 this.session.stagePeer({
                     peerId: peer.peerId ?? `staged-${peer.name}`,
                     name: peer.name,
                     species: peer.species,
-                    badge: '',
+                    badge: peer.badge ?? '',
+                    ...(peer.rankTier === undefined ? {} : { rankTier: peer.rankTier }),
                     location: peer.location ?? 'hub',
-                    floor: 0,
-                    hp: 1,
-                    maxHp: 1,
+                    floor: peer.floor ?? 0,
+                    hp: peer.hp ?? 1,
+                    maxHp: peer.maxHp ?? 1,
                     x: peer.x,
                     y: peer.y,
                     dir: peer.dir ?? 'down',

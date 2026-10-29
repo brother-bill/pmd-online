@@ -49,6 +49,20 @@ describe('annotateTurn (what the screen shows, beside the sim)', () => {
         expect(strike.self).toBe(37);
     });
 
+    it('counts a seed or an orb\'s HP before the blows that follow it', () => {
+        const events: ColosseumEvent[] = [
+            { k: 'item', item: 'blast_seed', side: 'red', at: { x: 9, y: 4 }, targets: ['b0'], effects: [{ id: 'b0', dmg: 12 }] },
+            { k: 'item', item: 'heal_seed', side: 'blue', at: { x: 9, y: 5 }, targets: ['b1'], effects: [{ id: 'b1', healed: 6 }] },
+            { k: 'strike', id: 'r0', move: 'Tackle', dir: 'right', hits: [{ id: 'b0', dmg: 5 }] },
+            { k: 'turn', n: 1, hash: 0 },
+        ];
+        const out = annotateTurn(events, new Map([['r0', 40], ['b0', 30], ['b1', 20]]), [body('r0', 40), body('b0', 13), body('b1', 26)]);
+        const strike = out[2] as Extract<ShownEvent, { k: 'strike' }>;
+        expect(strike.hits[0]!.hp).toBe(13);
+        // No residual: the seed explained the drop, so nothing rides on r0.
+        expect(strike.self).toBeUndefined();
+    });
+
     it('gives a multi-hit\'s HP only on the target\'s last hit, and skips misses', () => {
         const events: ColosseumEvent[] = [
             { k: 'strike', id: 'r0', move: 'Double Kick', dir: 'right', hits: [{ id: 'b0', dmg: 4 }, { id: 'b0', dmg: 5 }, { id: 'b1', dmg: 0, miss: true }] },

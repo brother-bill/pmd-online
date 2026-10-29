@@ -1,5 +1,5 @@
 import type { Direction8 } from '../dungeon/dungeon-player/pmd-animation-driver';
-import type { GridPosition } from '../dungeon/turn-system/entity-types';
+import type { GridPosition, StatusType } from '../dungeon/turn-system/entity-types';
 
 /**
  * The Colosseum's data shapes (doc 64). Pure data: a matchup and a kit are
@@ -128,6 +128,53 @@ export interface ColosseumKits {
     blue?: readonly KitPiece[];
 }
 
+// ─── Seeds and orbs (doc 64 §4.3): one-bout consumables ────────────────────
+
+/**
+ * A Colosseum token, named by its `item-registry.ts` id. Never a bag item:
+ * it lives in the run's pouch and is gone when the run ends.
+ */
+export type ConsumableId =
+    | 'blast_seed'
+    | 'sleep_seed'
+    | 'stun_seed'
+    | 'heal_seed'
+    | 'violent_seed'
+    | 'reviver_seed'
+    | 'slumber_orb'
+    | 'petrify_orb'
+    | 'totter_orb'
+    | 'all_protect_orb';
+
+/** What a token is aimed at: one fighter by id (a seed), or a tile (an orb's square, by its centre). */
+export type ConsumableTarget = string | GridPosition;
+
+/**
+ * One saved use: the turn it governs (0 is the bell, n the boundary before
+ * turn n), the token and its aim. Pure data, like a hop-in order, so a
+ * replay that gives the same uses plays the same bout.
+ */
+export interface ConsumableUse {
+    turn: number;
+    item: ConsumableId;
+    target: ConsumableTarget;
+}
+
+/** What a token did to one fighter. A target with no entry was unaffected. */
+export interface ColosseumItemEffect {
+    id: string;
+    dmg?: number;
+    healed?: number;
+    /** The status that took hold. */
+    status?: StatusType;
+    /** Statuses a Heal Seed took off. */
+    cured?: StatusType[];
+    /** Stages actually moved, by stat (a Violent Seed). */
+    stages?: Record<string, number>;
+    /** A Reviver Seed, now held. */
+    held?: true;
+}
+
 // ─── The event log (doc 64 §3.3) ───────────────────────────────────────────
 
 export interface ColosseumHit {
@@ -149,11 +196,20 @@ export type ColosseumEvent =
     | { k: 'faint'; id: string; by?: string }
     /**
      * A kit effect fired on fighter `id` (a sash held, a revive, a
-     * reinforcement at the bell): for the HUD's label. Any HP it moves is
-     * also in the hit or `tick` beside it, so a presenter that ignores this
-     * event still shows the right bars.
+     * reinforcement at the bell; a held Reviver Seed is a `revive` too): for
+     * the HUD's label. Any HP it moves is also in the hit or `tick` beside
+     * it, so a presenter that ignores this event still shows the right bars.
      */
     | { k: 'kit'; id: string; effect: KitEffectKind }
+    /**
+     * A seed or an orb used by `side` at the start of a turn (doc 64 §4.3),
+     * before anyone decides. `at` is where it lands: the target's tile for a
+     * seed, the square's centre for an orb. `targets` is every body it
+     * reached and `effects` what it did to each. This event carries the HP
+     * it moves (no `tick` beside it). A held Reviver Seed firing later is a
+     * `kit` event with `revive`, as Sacred Ash's is.
+     */
+    | { k: 'item'; item: ConsumableId; side: ColosseumSide; at: GridPosition; targets: string[]; effects: ColosseumItemEffect[] }
     | { k: 'end'; winner: ColosseumSide | null; reason: 'ko' | 'turnLimit' | 'double' };
 
 export interface ColosseumResult {

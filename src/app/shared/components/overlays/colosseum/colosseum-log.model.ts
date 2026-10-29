@@ -22,6 +22,8 @@ export const LOG_KINDS = [
     'faint',
     'ko',
     'kit',
+    'item',
+    'itemHit',
     'hopBell',
     'hopClaim',
     'hopRelease',
@@ -193,6 +195,15 @@ export class LogWriter {
                     break;
                 case 'kit':
                     push(this.line(n, 'kitEvent', { who: this.name(e.id), effect: e.effect }, this.sideOf(e.id)));
+                    break;
+                case 'item':
+                    // A seed or an orb lands before anyone moves: with the
+                    // turn's header. `item` is the token id; the panel names it.
+                    push(this.line(n, 'item', { side: e.side, item: e.item }, e.side), TURN_START_CUE);
+                    for (const fx of e.effects) {
+                        if (fx.dmg) push(this.line(n, 'itemHit', { who: this.name(fx.id), dmg: fx.dmg }, this.sideOf(fx.id)));
+                        if (fx.healed) push(this.line(n, 'healed', { who: this.name(fx.id), n: fx.healed }, this.sideOf(fx.id)));
+                    }
                     break;
                 case 'end':
                     if (e.winner) push(this.line(n, 'endWin', { side: e.winner }, e.winner));
