@@ -1,5 +1,6 @@
 import { getItemDef } from '../../../config/item-registry';
 import type { EntityAction } from './entity-types';
+import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { logLine, type LogLine } from './log-line';
 
 /**
@@ -32,6 +33,12 @@ export function bufferedActionLabel(action: EntityAction): LogLine {
             return logLine('dungeon.hud.buffer.kind.throw', { item: itemName(action.itemKey) });
         case 'giveItem':
             return logLine('dungeon.hud.buffer.kind.give', { item: itemName(action.itemKey) });
+        case 'takeItem':
+            // The engine takes whatever is held when the turn runs; a menu's
+            // itemKey only names it here, and without one the chip says Action.
+            return action.itemKey
+                ? logLine('dungeon.hud.buffer.kind.take', { item: itemName(action.itemKey) })
+                : logLine('dungeon.hud.buffer.kind.other');
         case 'sellItem':
             return logLine('dungeon.hud.buffer.kind.sell', { item: itemName(action.itemKey) });
         case 'wait':
@@ -58,6 +65,12 @@ export interface BufferedActionWorld {
     memberStanding(id: string): boolean;
     /** Is the leader already in a mega forme? */
     leaderIsMega(): boolean;
+    /** What party member `id` holds right now, or null when there is no such member. */
+    heldBy(id: string): { heldItem: string | null; sticky: boolean; name: string } | null;
+    /** `DungeonTurnStore.hasRoomFor`: would one more `itemKey` fit in the bag? */
+    hasRoomFor(itemKey: string): boolean;
+    /** Bag slots in use and the cap, for the full-bag line. */
+    bagSlots(): { used: number; max: number };
 }
 
 /**
@@ -88,6 +101,24 @@ export function bufferedActionDropLine(action: EntityAction, world: BufferedActi
                 return logLine('dungeon.log.buffer.dropped-target', { action: label });
             }
             return null;
+        case 'takeItem': {
+            // Since the pick, the holder went down, the item came off (a Trip
+            // Trap), got stuck, or the bag filled. The line is the one the
+            // engine would refuse with, from the same rule.
+            if (!action.targetId || !world.memberStanding(action.targetId)) {
+                return logLine('dungeon.log.buffer.dropped-target', { action: label });
+            }
+            const holder = world.heldBy(action.targetId);
+            if (!holder) return logLine('dungeon.log.buffer.dropped-target', { action: label });
+            const refusal = heldTakeRefusal({
+                heldItem: holder.heldItem,
+                sticky: holder.sticky,
+                bagHasRoom: !!holder.heldItem && world.hasRoomFor(holder.heldItem),
+            });
+            return refusal
+                ? heldTakeRefusalLogLine(refusal, { name: holder.name, heldItem: holder.heldItem, ...world.bagSlots() })
+                : null;
+        }
         case 'megaEvolve':
             return world.leaderIsMega() ? logLine('dungeon.log.buffer.dropped-invalid', { action: label }) : null;
         default:

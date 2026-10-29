@@ -14,6 +14,7 @@ import { TrapType } from '../../../config/trap-table';
 import { createEntityStats } from './entity-stats-factory';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { ItemUseHandler } from './item-use-handler';
+import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { StatusEngine } from './status-engine';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { setGameplayRng } from '../rng';
@@ -195,6 +196,19 @@ describe('sticky held items (doc 30 §1.4)', () => {
             expect(result.droppedItemKey).toBeUndefined();
             expect(ally.heldItem).toBe('power_band');
             expect(messages.join(' ')).toMatch(/tripped!/);
+        });
+
+        it('refuses a Take, through the same rule the engine and menu use (ticket #3111)', () => {
+            const ally = member({ heldItem: 'power_band', heldItemSticky: true });
+            const refusal = heldTakeRefusal({
+                heldItem: ally.heldItem,
+                sticky: ally.heldItemSticky,
+                bagHasRoom: store.hasRoomFor('power_band'),
+            });
+            expect(refusal).toBe('stuck');
+            expect(
+                heldTakeRefusalLogLine(refusal!, { name: ally.speciesName, heldItem: ally.heldItem, used: 0, max: 16 }),
+            ).toEqual({ key: 'dungeon.log.item.stuck-held', params: { item: 'Power Band', name: 'Bulbasaur' } });
         });
 
         it('a clean held item still drops to a Trip Trap (the guard is narrow)', () => {

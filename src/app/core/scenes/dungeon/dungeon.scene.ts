@@ -1509,6 +1509,14 @@ export class DungeonScene extends BaseScene {
         } else if (action.type === 'useItem' || action.type === 'giveItem') {
             // Items consume the turn — represent them as a wait on the wire
             this.floorSync.submitIntent({ kind: 'wait', spd });
+        } else if (action.type === 'takeItem') {
+            // A take spends the turn the same way, and goes out as the same
+            // plain wait — deliberately NOT a new `peerCue` (ticket #3111).
+            // Cue intents are numbered and retried, and an older host's
+            // `parseIntentEnvelope` drops a cue it does not know without
+            // acking it, which would stall every later action of ours.
+            // Teammates see the emptied held slot through the combat sheet.
+            this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'move' && action.targetPosition) {
             // Per committed STEP — the presence tick (100ms, latest-pos only)
             // used to swallow held movement into one intent, so 3 fast steps
@@ -4904,6 +4912,26 @@ export class DungeonScene extends BaseScene {
                     heldItem: data.itemKey,
                     heldItemSticky: false,
                 });
+            }
+        });
+
+        // A take empties the held slot (ticket #3111), persisted at once like
+        // the equip above. Load-bearing: the item is in the bag now, and a
+        // roster entry still naming it would hand it out again on every
+        // floor rebuild and collapse. Nothing goes on the wire here (see
+        // `mirrorActionToParty`).
+        this.onBus(AppEvents.ITEM_TAKEN, data => {
+            const emptied = { heldItem: null, heldItemSticky: false };
+            if (data.targetId === 'player') {
+                if (this.leaderEntry) {
+                    // RxDB docs are frozen — clone, never mutate in place
+                    this.leaderEntry = { ...this.leaderEntry, ...emptied };
+                    void this.saveService.updateRosterEntry(this.leaderEntry.id, emptied);
+                }
+                return;
+            }
+            if (this.allyRoster.has(data.targetId)) {
+                void this.saveService.updateRosterEntry(data.targetId, emptied);
             }
         });
 

@@ -1,6 +1,7 @@
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
+import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import type { DamageSource, FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../config/trap-table';
@@ -1175,6 +1176,14 @@ export class TurnEngine implements TurnEngineContext {
                         ? this.playerAdapter.stats.hp > 0
                         : this.entityGrid.getAllAllies().some(ally => ally.id === id && ally.stats.hp > 0),
                 leaderIsMega: () => !!this.playerAdapter.megaForme,
+                heldBy: id => {
+                    const holder = this.partyMember(id);
+                    return holder
+                        ? { heldItem: holder.heldItem ?? null, sticky: !!holder.heldItemSticky, name: holder.speciesName }
+                        : null;
+                },
+                hasRoomFor: itemKey => this.store.hasRoomFor(itemKey),
+                bagSlots: () => ({ used: this.store.inventorySlots(), max: this.store.bagCap() }),
             }),
         );
 
@@ -1393,6 +1402,10 @@ export class TurnEngine implements TurnEngineContext {
                 this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
+            } else if (playerAction.type === 'takeItem' && playerAction.targetId) {
+                this.takeHeldItem(playerAction.targetId);
+                this.store.syncEntities(this.snapshotEntities());
+                // Taking back consumes the turn, like equipping
             } else if (playerAction.type === 'sellItem' && playerAction.itemKey) {
                 // Laying a ware on the carpet is the sale offer (doc 30 §1.3);
                 // like using an item, it costs the turn whether or not the
@@ -1799,10 +1812,7 @@ export class TurnEngine implements TurnEngineContext {
      * zero, so the bag cap can't reject it.
      */
     private giveHeldItem(itemKey: string, targetId: string): void {
-        const target =
-            targetId === this.playerAdapter.id
-                ? this.playerAdapter
-                : this.entityGrid.getAllAllies().find(a => a.id === targetId);
+        const target = this.partyMember(targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
         // A sticky pile can't be handed over either (doc 30 §1.4) — only a
@@ -1859,6 +1869,57 @@ export class TurnEngine implements TurnEngineContext {
             itemKey,
             returnedItemKey: returned,
         });
+    }
+
+    /** The leader ('player') or an ally, by the id a give or take names. */
+    private partyMember(id: string): DungeonEntity | undefined {
+        return id === this.playerAdapter.id
+            ? this.playerAdapter
+            : this.entityGrid.getAllAllies().find(a => a.id === id);
+    }
+
+    /**
+     * Take a party member's held item back into the bag (ticket #3111), the
+     * mirror of `giveHeldItem`. Refused through `heldTakeRefusal`, the rule
+     * the menu and the queued-action check share, and refused BEFORE
+     * anything moves: a refusal leaves the bag, the holder, its stats and
+     * the save exactly as they were, and costs only the message.
+     */
+    private takeHeldItem(targetId: string): void {
+        const target = this.partyMember(targetId);
+        if (!target) return;
+        const held = target.heldItem ?? null;
+        const refusal = heldTakeRefusal({
+            heldItem: held,
+            sticky: target.heldItemSticky,
+            bagHasRoom: !!held && this.store.hasRoomFor(held),
+        });
+        if (refusal || !held) {
+            this.addMessage(
+                heldTakeRefusalLogLine(refusal ?? 'nothing-held', {
+                    name: target.speciesName,
+                    heldItem: held,
+                    used: this.store.inventorySlots(),
+                    max: this.store.bagCap(),
+                }),
+            );
+            return;
+        }
+
+        this.applyHeldStatBonuses(target, held, -1);
+        this.store.addToInventory(held, 1);
+        target.heldItem = null;
+        target.heldItemSticky = false;
+        if (target.isPlayer) {
+            // An empty-handed leader carries no recruit bonus (doc 03).
+            this.recruitMods = { ...this.recruitMods, itemBonus: 0 };
+        }
+        this.addMessage('dungeon.log.item.took-held', {
+            item: getItemDef(held)?.name ?? held,
+            name: target.speciesName,
+        });
+        // The scene persists the empty slot to the roster doc
+        EventBus.emit(AppEvents.ITEM_TAKEN, { targetId, itemKey: held });
     }
 
     private applyHeldStatBonuses(entity: DungeonEntity, itemKey: string, sign: 1 | -1): void {
