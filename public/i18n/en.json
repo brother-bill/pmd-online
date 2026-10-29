@@ -8487,8 +8487,6 @@
                 "faint": "{{who}} fainted.",
                 "ko": "{{who}} was knocked out by {{by}}.",
                 "kit": "Your kit is on {{side}}: {{n}} pieces.",
-                "item": "{{side}} used the {{item}}.",
-                "itemHit": "{{who}} took {{dmg}} damage.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
                 "hopBell": "The hop-in bell! You can take control of a fighter on your side.",
@@ -8501,7 +8499,9 @@
                     "weak": "Not very effective"
                 },
                 "newLines": "{{n}} new below: jump to the newest",
-                "more": "Also {{n}} more in the log."
+                "more": "Also {{n}} more in the log.",
+                "item": "{{side}} used the {{item}}.",
+                "itemHit": "{{who}} took {{dmg}} damage."
             },
             "strength": {
                 "standing": "{{n}} of {{total}} standing",
@@ -8724,6 +8724,29 @@
                 "interrupted": "The 3D view stopped because the graphics device was reset. The bout carries on in 2D.",
                 "dismiss": "OK",
                 "canvas": "The arena in 3D. The bout, the HUD and every control are the same as in 2D."
+            },
+            "picker": {
+                "army": "Your army",
+                "armyEmpty": "No fighters yet.",
+                "opponent": "Next opponent",
+                "offers": {
+                    "draft": "Draft your army",
+                    "recruit": "Recruit a squad"
+                },
+                "pickCount": "Pick {{count}}",
+                "picked": "Picked {{picked}} of {{limit}}",
+                "busy": "One moment…",
+                "confirm": "Confirm",
+                "level": "Lv {{level}}",
+                "count": "×{{count}}",
+                "shiny": "Shiny",
+                "moves": "Moves of {{species}}",
+                "source": {
+                    "draft": "Draft",
+                    "recruit": "Recruit",
+                    "defeated": "Defeated foe",
+                    "opponent": "Opponent"
+                }
             },
             "consumable": {
                 "blast_seed": {

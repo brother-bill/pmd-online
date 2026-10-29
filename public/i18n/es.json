@@ -7602,8 +7602,6 @@
                 "faint": "{{who}} se debilitó.",
                 "ko": "{{by}} dejó fuera de combate a {{who}}.",
                 "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
-                "item": "{{side}} usó: {{item}}.",
-                "itemHit": "{{who}} recibió {{dmg}} de daño.",
                 "hopClaim": "Tomaste el control de {{who}}.",
                 "hopRelease": "Devolviste a {{who}} a la IA.",
                 "hopBell": "¡Suena la campana! Puedes controlar a un luchador de tu bando.",
@@ -7616,7 +7614,9 @@
                     "weak": "Poco eficaz"
                 },
                 "newLines": "{{n}} nuevas abajo: ir a lo último",
-                "more": "Y {{n}} más en el registro."
+                "more": "Y {{n}} más en el registro.",
+                "item": "{{side}} usó: {{item}}.",
+                "itemHit": "{{who}} recibió {{dmg}} de daño."
             },
             "strength": {
                 "standing": "{{n}} de {{total}} en pie",
@@ -7839,6 +7839,29 @@
                 "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico. El combate sigue en 2D.",
                 "dismiss": "Aceptar",
                 "canvas": "La arena en 3D. El combate, el HUD y todos los controles son los mismos que en 2D."
+            },
+            "picker": {
+                "army": "Tu ejército",
+                "armyEmpty": "Aún no hay luchadores.",
+                "opponent": "Próximo rival",
+                "offers": {
+                    "draft": "Elige tu ejército",
+                    "recruit": "Recluta un escuadrón"
+                },
+                "pickCount": "Elige {{count}}",
+                "picked": "Elegidos {{picked}} de {{limit}}",
+                "busy": "Un momento…",
+                "confirm": "Confirmar",
+                "level": "Nv {{level}}",
+                "count": "×{{count}}",
+                "shiny": "Variocolor",
+                "moves": "Movimientos de {{species}}",
+                "source": {
+                    "draft": "Selección",
+                    "recruit": "Recluta",
+                    "defeated": "Rival vencido",
+                    "opponent": "Rival"
+                }
             },
             "consumable": {
                 "blast_seed": {

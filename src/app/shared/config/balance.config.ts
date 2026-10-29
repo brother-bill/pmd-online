@@ -3074,7 +3074,9 @@ export const BALANCE = {
         /**
          * Fill and drain per second. FriendSlop's fill (0.30 × (1 - 0.45 D));
          * drain is steeper than its 0.13 × (0.7 + 0.7 D), so a band left on
-         * the bottom never lands an easy fish by itself.
+         * the bottom loses an easy fish quickly. (It could still land one on
+         * a lucky run of low darts, so the meter does not fill at all before
+         * the player's first hold: `ReelSim.reeled`.)
          */
         fillRate: 0.3,
         fillPerDiff: 0.45,
