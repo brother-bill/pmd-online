@@ -15,6 +15,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HomeEditorComponent } from './home-editor.component';
 import { HudDockComponent } from '../hud-dock/hud-dock.component';
+import { HudDockService } from '../hud-dock/hud-dock.service';
 import { getFurnitureDef } from '../../../config/furniture-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { HOME_3D_DEVICE, type Home3dDeviceBlock } from '../../../../core/services/home/home-3d-capability';
@@ -446,6 +447,44 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         ui.fixture.detectChanges();
         dock.sync();
         expect(labels()).toEqual(['story.home.editor.action.decorate', 'story.home.residents.title']);
+    });
+
+    it('boots the dock with no scene, and registers each house item once across a remount and a reload', async () => {
+        // No scene: the editor is mounted (the overlay's switch) but nobody
+        // is inside a house yet, so the dock is empty and says nothing.
+        let ui = await setup([], { open: false });
+        let dock = mountDock();
+        const hud = () => TestBed.inject(HudDockService);
+        expect(hud().items()).toHaveLength(0);
+        expect(dock.root.querySelectorAll('.hud-dock-item')).toHaveLength(0);
+        expect(dock.root.getAttribute('role')).toBeNull();
+
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(hud().items().map(item => item.order())).toEqual([20, 21]);
+
+        // A scene change remounts the overlay: the old copy takes its items
+        // with it and the new one adds them once, not beside the old pair.
+        ui.fixture.destroy();
+        dock.sync();
+        expect(hud().items()).toHaveLength(0);
+        const again = TestBed.createComponent(HomeEditorComponent);
+        again.detectChanges();
+        dock.sync();
+        expect(hud().items().map(item => item.order())).toEqual([20, 21]);
+        expect(dock.root.querySelectorAll('.dock-button')).toHaveLength(2);
+
+        // A reload: every service and component built again from nothing.
+        TestBed.resetTestingModule();
+        ui = await setup([], { open: false });
+        dock = mountDock();
+        expect(hud().items()).toHaveLength(0);
+        ui.store.setInsideHouse(true);
+        ui.fixture.detectChanges();
+        dock.sync();
+        expect(Array.from(dock.root.querySelectorAll('.dock-button')).map(button => button.textContent?.trim()))
+            .toEqual(['[F] story.home.editor.action.decorate', '[G] story.home.residents.title']);
     });
 
     it('gives focus back to Decorate when the editor its open destroyed closes', async () => {
