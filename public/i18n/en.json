@@ -8487,6 +8487,8 @@
                 "faint": "{{who}} fainted.",
                 "ko": "{{who}} was knocked out by {{by}}.",
                 "kit": "Your kit is on {{side}}: {{n}} pieces.",
+                "item": "{{side}} used the {{item}}.",
+                "itemHit": "{{who}} took {{dmg}} damage.",
                 "hopClaim": "You took control of {{who}}.",
                 "hopRelease": "You handed {{who}} back to the AI.",
                 "hopBell": "The hop-in bell! You can take control of a fighter on your side.",
@@ -8722,6 +8724,48 @@
                 "interrupted": "The 3D view stopped because the graphics device was reset. The bout carries on in 2D.",
                 "dismiss": "OK",
                 "canvas": "The arena in 3D. The bout, the HUD and every control are the same as in 2D."
+            },
+            "consumable": {
+                "blast_seed": {
+                    "name": "Blast Seed",
+                    "text": "Hits one foe for {{pct}}% of its max HP."
+                },
+                "sleep_seed": {
+                    "name": "Sleep Seed",
+                    "text": "Puts one foe to sleep. A hit may wake it."
+                },
+                "stun_seed": {
+                    "name": "Stun Seed",
+                    "text": "Paralyses one foe."
+                },
+                "heal_seed": {
+                    "name": "Heal Seed",
+                    "text": "Cures one of your fighters of its conditions, and heals {{pct}}% of its max HP."
+                },
+                "violent_seed": {
+                    "name": "Violent Seed",
+                    "text": "Raises one of your fighters' Attack and Sp. Atk by {{stages}} stages for the bout."
+                },
+                "reviver_seed": {
+                    "name": "Reviver Seed",
+                    "text": "One of your fighters holds it: if it faints this bout, it gets back up once with {{hpPct}}% HP."
+                },
+                "slumber_orb": {
+                    "name": "Slumber Orb",
+                    "text": "Puts the foes in a {{size}} × {{size}} square to sleep, up to {{max}} of them."
+                },
+                "petrify_orb": {
+                    "name": "Petrify Orb",
+                    "text": "Petrifies the foes in a {{size}} × {{size}} square, up to {{max}} of them, until each is hit."
+                },
+                "totter_orb": {
+                    "name": "Totter Orb",
+                    "text": "Confuses the foes in a {{size}} × {{size}} square, up to {{max}} of them."
+                },
+                "all_protect_orb": {
+                    "name": "All-Protect Orb",
+                    "text": "Protects your fighters in a {{size}} × {{size}} square, up to {{max}} of them, from every attack this turn."
+                }
             }
         },
         "loading": {

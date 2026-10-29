@@ -7602,6 +7602,8 @@
                 "faint": "{{who}} se debilitó.",
                 "ko": "{{by}} dejó fuera de combate a {{who}}.",
                 "kit": "Tu equipo está en {{side}}: {{n}} piezas.",
+                "item": "{{side}} usó: {{item}}.",
+                "itemHit": "{{who}} recibió {{dmg}} de daño.",
                 "hopClaim": "Tomaste el control de {{who}}.",
                 "hopRelease": "Devolviste a {{who}} a la IA.",
                 "hopBell": "¡Suena la campana! Puedes controlar a un luchador de tu bando.",
@@ -7837,6 +7839,48 @@
                 "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico. El combate sigue en 2D.",
                 "dismiss": "Aceptar",
                 "canvas": "La arena en 3D. El combate, el HUD y todos los controles son los mismos que en 2D."
+            },
+            "consumable": {
+                "blast_seed": {
+                    "name": "Semilla Explosiva",
+                    "text": "Golpea a un rival con el {{pct}}% de sus PS máximos."
+                },
+                "sleep_seed": {
+                    "name": "Semilla Sueño",
+                    "text": "Duerme a un rival. Un golpe puede despertarlo."
+                },
+                "stun_seed": {
+                    "name": "Semilla Aturdidora",
+                    "text": "Paraliza a un rival."
+                },
+                "heal_seed": {
+                    "name": "Semilla Cura",
+                    "text": "Cura los estados de uno de tus luchadores y le devuelve el {{pct}}% de sus PS máximos."
+                },
+                "violent_seed": {
+                    "name": "Semilla Violenta",
+                    "text": "Sube {{stages}} niveles el Ataque y el At. Esp. de uno de tus luchadores durante el combate."
+                },
+                "reviver_seed": {
+                    "name": "Semilla Revivir",
+                    "text": "La lleva uno de tus luchadores: si se debilita en este combate, se levanta una vez con {{hpPct}}% de PS."
+                },
+                "slumber_orb": {
+                    "name": "Orbe Sueño",
+                    "text": "Duerme a los rivales de un cuadro de {{size}} × {{size}}, hasta {{max}}."
+                },
+                "petrify_orb": {
+                    "name": "Orbe Petrificar",
+                    "text": "Petrifica a los rivales de un cuadro de {{size}} × {{size}}, hasta {{max}}, hasta que reciban un golpe."
+                },
+                "totter_orb": {
+                    "name": "Orbe Tambaleo",
+                    "text": "Confunde a los rivales de un cuadro de {{size}} × {{size}}, hasta {{max}}."
+                },
+                "all_protect_orb": {
+                    "name": "Orbe Protección Total",
+                    "text": "Protege de todo ataque, este turno, a tus luchadores de un cuadro de {{size}} × {{size}}, hasta {{max}}."
+                }
             }
         },
         "loading": {

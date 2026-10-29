@@ -2642,6 +2642,48 @@ export const BALANCE = {
         stallPieces: 2,
         /** A stall piece's price in Poké, from the purse (§4.4). No legendaries are for sale. */
         stallPrices: { common: 150, uncommon: 300, rare: 600 },
+
+        // ─── v2: seeds and orbs (doc 64 §4.3), `colosseum-consumables.ts` ───
+        // Resolved on the sim's item stream, so none of these moves a bout
+        // that uses no token (or `simVersion`).
+        /** Tokens a side may use in one bout; at most one a turn besides. */
+        itemsPerBout: 2,
+        /** An orb's "room": the square of this radius round its centre tile (2: 5 × 5). */
+        orbRadius: 2,
+        /** The most bodies one orb touches, nearest the centre first. A whole-pit orb would decide a 30v30. */
+        orbMaxTargets: 8,
+        /** Blast Seed: this % of the target's max HP, as damage. */
+        blastSeedPct: 25,
+        /** Heal Seed: cures every affliction, and heals this % of max HP. */
+        healSeedPct: 20,
+        /** Violent Seed: Attack and Sp. Atk up this many stages (the dungeon seed's own 3). */
+        violentSeedStages: 3,
+        /** Reviver Seed (held): the ally gets up once, at this % of max HP. */
+        reviverSeedHpPct: 50,
+        /**
+         * All-Protect Orb: Protect for this many turns, the turn it is used
+         * included. Its text says "this turn": a longer one needs new words.
+         */
+        allProtectTurns: 1,
+        /** How often each token rolls in a Spoils pouch or a stall stack. */
+        consumableWeights: {
+            blast_seed: 3,
+            sleep_seed: 3,
+            stun_seed: 3,
+            heal_seed: 2,
+            violent_seed: 2,
+            reviver_seed: 1,
+            slumber_orb: 1,
+            petrify_orb: 1,
+            totter_orb: 1,
+            all_protect_orb: 1,
+        },
+        /** A Spoils pouch: this many of one token (§4.1 S1). */
+        pouchCount: 2,
+        /** Consumable stacks on Kecleon's stall, all different (§4.1 S2). */
+        stallTokens: 3,
+        /** Tokens in one stall stack, by family: seeds come in twos (§4.4). */
+        stackCount: { seed: 2, orb: 1 },
     },
 
     /**
