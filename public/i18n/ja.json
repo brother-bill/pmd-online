@@ -9028,6 +9028,9 @@
                 "stuck-held": "{{item}}が {{name}}に くっついている！ はずれない。",
                 "traded-held": "{{name}}は {{returned}}と {{item}}を もちかえた！",
                 "gave-held": "{{name}}に {{item}}を もたせた。",
+                "took-held": "{{name}}から {{item}}を かえしてもらった。",
+                "take-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は {{name}}が もったままだ。 バッグの どうぐを {{name}}に わたせば いれかえられる。",
+                "take-nothing": "{{name}}は なにも もっていない。",
                 "revived": "{{item}}が はつどうした！ {{name}}は ふっかつした！",
                 "target-gone": "その ポケモンは ここに いない！"
             },
@@ -9431,6 +9434,7 @@
                     "use": "{{item}}を つかう",
                     "throw": "{{item}}を なげる",
                     "give": "{{item}}を わたす",
+                    "take": "{{item}}を とりもどす",
                     "sell": "{{item}}を うる",
                     "wait": "その場で まつ",
                     "mega": "メガシンカ",

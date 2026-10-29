@@ -9030,6 +9030,9 @@
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
                 "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
                 "gave-held": "Gave the {{item}} to {{name}}.",
+                "took-held": "Took the {{item}} back from {{name}}.",
+                "take-bag-full": "The bag is full ({{used}}/{{max}}), so the {{item}} stays with {{name}}. Give {{name}} an item from the bag to swap it out instead.",
+                "take-nothing": "{{name}} isn't holding anything.",
                 "revived": "The {{item}} activated! {{name}} was revived!",
                 "target-gone": "That Pokémon isn't here to use it on!"
             },
@@ -9433,6 +9436,7 @@
                     "use": "Use {{item}}",
                     "throw": "Throw {{item}}",
                     "give": "Give {{item}}",
+                    "take": "Take {{item}}",
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",
