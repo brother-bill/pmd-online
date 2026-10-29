@@ -27,17 +27,39 @@ describe('the reel sim (FriendSlop FReelSim port)', () => {
         }
     });
 
-    it('with no input the fish always gets away, and quickly', () => {
-        for (const tier of TIERS) {
-            for (const seed of SEEDS) {
-                const sim = play(reelFor(tier, seed), () => false);
-                expect(sim.outcome, `${tier} seed ${seed}`).toBe('escaped');
-                // The free second, then a steady drain: well under ten seconds.
-                expect(sim.stepN, `${tier} seed ${seed}`).toBeLessThan(60 * 10);
-                // The band never left the bottom.
-                expect(sim.zonePos).toBe(0);
+    it('with no input the fish always gets away, and quickly, on every rod and with Easy reel', () => {
+        // Wide on purpose: an untouched band used to land about 1 reel in 170
+        // on an Old Rod and 1 in 5 with Easy reel, which 40 seeds never met.
+        const seeds = Array.from({ length: 500 }, (_, i) => 1 + i * 104_729);
+        for (const rod of ['old', 'good', 'super'] as const) {
+            for (const assist of [false, true]) {
+                for (const tier of TIERS) {
+                    for (const seed of seeds) {
+                        const sim = new ReelSim(reelParamsFor({ tier, seed, species: 'Magikarp', rod, assist }));
+                        play(sim, () => false);
+                        const label = `${tier} ${rod}${assist ? ' easy' : ''} seed ${seed}`;
+                        expect(sim.outcome, label).toBe('escaped');
+                        // The free second, then a steady drain: well under ten seconds.
+                        expect(sim.stepN, label).toBeLessThan(60 * 10);
+                        // The band never left the bottom.
+                        expect(sim.zonePos, label).toBe(0);
+                    }
+                }
             }
         }
+    });
+
+    it('a band left on the bottom lands nothing, even when the fish darts into it', () => {
+        // Seed 674966233 is one whose darts sit low enough that, before
+        // `reeled`, the untouched band filled the meter and landed it.
+        const sim = reelFor('common', 674_966_233);
+        let metFish = false;
+        while (!sim.outcome && sim.stepN < MAX_STEPS) {
+            sim.step(false);
+            if (sim.inZone) metFish = true;
+        }
+        expect(metFish).toBe(true);
+        expect(sim.outcome).toBe('escaped');
     });
 
     it('holding without letting go pins the band to the top and loses the fish too', () => {
