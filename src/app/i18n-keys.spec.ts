@@ -33,6 +33,7 @@ import type { ColosseumRefusal } from './shared/lib/colosseum/colosseum-receipt'
 import type { BoutOutcome } from './shared/lib/colosseum/colosseum-run';
 import type { ColosseumSide, KitRarity } from './shared/lib/colosseum/colosseum-types';
 import { KIT_EVENT_EFFECTS, KIT_TEMPLATES, KIT_TYPE_ITEMS } from './shared/lib/colosseum/colosseum-kit';
+import { CONSUMABLE_IDS } from './shared/lib/colosseum/colosseum-consumables';
 import { EMOTE_REGISTRY, type EmoteKind } from './shared/config/emote-registry';
 import { FLOWER_COLOURS, FLOWER_SPECIES } from './shared/config/flower-genetics';
 import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-registry';
@@ -247,6 +248,15 @@ const HOME_LOAN_TIERS = HOME_TIERS.filter(def => def.loanPoke > 0).map(def => de
 const STATUS_WEATHERS = members<StatusWeather>()([
     'sunny', 'rain', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog',
 ]);
+const STATUS_TYPES = members<StatusType>()([
+    'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
+    'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'protect',
+    'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
+    'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
+    'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
+    'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
+    'counter', 'mirrorCoat', 'metalBurst',
+]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
     'pass', 'hatch', 'bell', 'plate', 'table',
@@ -266,17 +276,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // dungeon.scene's WEATHER_FLAVOR_KEYS — the floor weathers, which are the panel's.
     'dungeon.log.weather.flavor.*': one(STATUS_WEATHERS),
     'story.status.weather.*': one(STATUS_WEATHERS),
-    'story.status.state.*': one(
-        members<StatusType>()([
-            'sleep', 'poison', 'badPoison', 'burn', 'paralysis', 'freeze', 'confusion',
-            'yawn', 'cringe', 'recharging', 'petrified', 'immobilized', 'protect',
-            'reflect', 'lightScreen', 'safeguard', 'mist', 'leechSeed', 'curse', 'taunt',
-            'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
-            'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
-            'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
-            'counter', 'mirrorCoat', 'metalBurst',
-        ]),
-    ),
+    'story.status.state.*': one(STATUS_TYPES),
+    // status-name.ts's statusNameKey: the HUD chip's name.
+    'dungeon.status.name.*': one(STATUS_TYPES),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
     'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled'])),
     'story.party.tactics.*.label': one(ALLY_TACTICS),
@@ -360,6 +362,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.piece.*.name': one(KIT_TEMPLATES.filter(t => t.id !== 'typeBoost').map(t => t.id)),
     'story.colosseum.piece.*.text': one(KIT_TEMPLATES.map(t => t.id)),
     'story.colosseum.piece.typeBoost.items.*': one(Object.values(KIT_TYPE_ITEMS)),
+    'story.colosseum.consumable.*.name': one(CONSUMABLE_IDS),
+    'story.colosseum.consumable.*.text': one(CONSUMABLE_IDS),
     'story.colosseum.kitEvent.*': one(KIT_EVENT_EFFECTS),
     'story.colosseum.result.*': one(members<BoutOutcome>()(['win', 'lose', 'draw'])),
     'story.colosseum.refusal.*': one(

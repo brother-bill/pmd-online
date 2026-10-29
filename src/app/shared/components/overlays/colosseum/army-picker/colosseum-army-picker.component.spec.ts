@@ -1,0 +1,289 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PortraitLoaderService } from '../../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import type { PortraitManifest } from '../../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component';
+import {
+    ARMY_PICKER_CARD_COLUMNS,
+    ARMY_PICKER_COLUMN_PX,
+    armyPickerGrid,
+    pickLimit,
+    togglePick,
+    type ArmyPickerCard,
+    type ArmyPickerView,
+} from './colosseum-army-picker.model';
+
+/**
+ * The army picker (doc 64 v2 §1.2 to §1.3) as the player meets it: a move's
+ * details by focus and by pointer, the portrait or its "?", the picks held to
+ * the input, and the columns on a fixed grid. Rendered against the English
+ * pack, so the words asserted are the words shipped.
+ */
+
+const EN = JSON.parse(
+    readFileSync(
+        ['public/i18n', 'apps/pmd-online/public/i18n']
+            .map(base => join(process.cwd(), base, 'en.json'))
+            .find(existsSync)!,
+        'utf8',
+    ),
+) as Record<string, unknown>;
+
+/** Pikachu (0025) has a portrait; every other dex number has no manifest. */
+const PIKACHU_MANIFEST: PortraitManifest = {
+    id: '0025',
+    default_variant: '0000',
+    variants: { '0000': { id: '0000', path: '0000', traits: ['Normal'] } },
+};
+
+const portraits = {
+    getManifest: vi.fn(async (id: string) => (id === '0025' ? PIKACHU_MANIFEST : null)),
+    preloadTraits: vi.fn(async () => undefined),
+    buildImageUrl: vi.fn((id: string) => `blob:portrait-${id}`),
+};
+
+function card(id: string, species: string, moves: string[], extra: Partial<ArmyPickerCard> = {}): ArmyPickerCard {
+    return { id, fighter: { species, level: 12, moves }, source: 'draft', ...extra };
+}
+
+const OFFERS: ArmyPickerCard[] = [
+    card('o0', 'Pikachu', ['Thunder Shock', 'Quick Attack', 'Growl', 'Tail Whip']),
+    card('o1', 'Charmander', ['Ember', 'Scratch', 'Growl', 'Smokescreen']),
+    card('o2', 'Squirtle', ['Water Gun', 'Tackle', 'Tail Whip', 'Withdraw']),
+    card('o3', 'Bulbasaur', ['Vine Whip', 'Tackle', 'Growl', 'Leech Seed']),
+    card('o4', 'Machop', ['Karate Chop', 'Low Kick', 'Leer', 'Focus Energy']),
+    card('o5', 'Abra', ['Teleport']),
+];
+
+const OPPONENT: ArmyPickerCard[] = [
+    card('b0', 'Rattata', ['Tackle', 'Quick Attack'], { count: 9, source: 'opponent' }),
+    card('b1', 'Charizard', ['Flamethrower', 'Dragon Claw'], { count: 1, source: 'opponent', fighter: { species: 'Charizard', level: 30, moves: ['Flamethrower', 'Dragon Claw'], mega: 'Mega-X' } }),
+];
+
+const DRAFT: ArmyPickerView = { mode: 'draft', offers: OFFERS, opponent: OPPONENT };
+
+const mounted: HTMLElement[] = [];
+
+async function setup(view: ArmyPickerView = DRAFT, opts: { picks?: number; busy?: boolean; army?: ArmyPickerCard[] } = {}) {
+    TestBed.configureTestingModule({
+        imports: [ColosseumArmyPickerComponent, TranslateModule.forRoot()],
+        providers: [{ provide: PortraitLoaderService, useValue: portraits }],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', EN);
+    translate.use('en');
+    const fixture: ComponentFixture<ColosseumArmyPickerComponent> = TestBed.createComponent(ColosseumArmyPickerComponent);
+    fixture.componentRef.setInput('view', view);
+    fixture.componentRef.setInput('picks', opts.picks ?? 3);
+    fixture.componentRef.setInput('busy', opts.busy ?? false);
+    if (opts.army) fixture.componentRef.setInput('army', opts.army);
+    const chosen: (readonly ArmyPickerCard[])[] = [];
+    fixture.componentInstance.chosen.subscribe(cards => chosen.push(cards));
+    document.body.appendChild(fixture.nativeElement);
+    mounted.push(fixture.nativeElement);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const offer = (id: string) => el.querySelector<HTMLButtonElement>(`[data-testid="army-picker-offer-${id}"]`)!;
+    const confirm = () => el.querySelector<HTMLButtonElement>('[data-testid="army-picker-confirm"]')!;
+    const details = () => el.querySelector<HTMLElement>('app-move-details')!;
+    const moveButton = (cardId: string, move: string) =>
+        el.querySelector<HTMLButtonElement>(`[data-card="${cardId}"] button[data-move="${move}"]`)!;
+    const click = (button: HTMLButtonElement) => {
+        button.click();
+        fixture.detectChanges();
+    };
+    return { fixture, el, offer, confirm, details, moveButton, click, chosen };
+}
+
+describe('ColosseumArmyPickerComponent', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        for (const el of mounted.splice(0)) el.remove();
+    });
+
+    it('is built from lib buttons in the strong focus scope: offers are card buttons, moves are game buttons', async () => {
+        const { el, offer } = await setup();
+        expect(el.querySelector('[data-testid="colosseum-army-picker"]')!.classList).toContain('lib-game-focus-strong');
+        expect(offer('o0').classList).toContain('lib-game-btn');
+        expect(offer('o0').getAttribute('data-variant')).toBe('card');
+        expect(offer('o0').getAttribute('aria-pressed')).toBe('false');
+        const moves = [...el.querySelectorAll<HTMLButtonElement>('button.move')];
+        expect(moves.length).toBeGreaterThan(0);
+        expect(moves.every(b => b.classList.contains('lib-game-btn'))).toBe(true);
+        // No move button sits inside a card button: a button never nests in a button.
+        expect(el.querySelector('button button')).toBeNull();
+    });
+
+    describe('a move shows its details', () => {
+        it('on keyboard or pad focus, and the button is described by the details pane', async () => {
+            const { fixture, details, moveButton } = await setup();
+            const button = moveButton('o1', 'Ember');
+            expect(details().getAttribute('data-move')).toBeNull();
+            button.focus();
+            fixture.detectChanges();
+            expect(document.activeElement).toBe(button);
+            expect(details().getAttribute('data-move')).toBe('Ember');
+            expect(details().querySelector('[data-field="name"]')!.textContent!.trim()).toBe('Ember');
+            const id = details().id;
+            expect(id).toMatch(/details$/);
+            expect(button.getAttribute('aria-describedby')).toBe(id);
+            expect(document.getElementById(id)).toBe(details());
+        });
+
+        it('on pointerenter, the same pane and the same description', async () => {
+            const { fixture, details, moveButton } = await setup();
+            const button = moveButton('b1', 'Flamethrower');
+            button.dispatchEvent(new PointerEvent('pointerenter'));
+            fixture.detectChanges();
+            expect(details().getAttribute('data-move')).toBe('Flamethrower');
+            expect(details().querySelector('[data-field="power"] dd')!.textContent!.trim()).toBe('90');
+            expect(button.getAttribute('aria-describedby')).toBe(details().id);
+        });
+
+        it('every move button in every column points at the one pane, which is never hover-only', async () => {
+            const { el, details } = await setup(DRAFT, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'recruit', count: 2 })] });
+            const moves = [...el.querySelectorAll<HTMLButtonElement>('button.move')];
+            expect(new Set(moves.map(b => b.getAttribute('aria-describedby')))).toEqual(new Set([details().id]));
+            for (const column of ['army', 'offers', 'opponent']) {
+                expect(el.querySelector(`[data-column="${column}"] button.move`)).not.toBeNull();
+            }
+            // With nothing active the pane is still in the layout, saying to pick a move.
+            expect(details().querySelector('.empty')!.textContent!.trim()).toBe(
+                (EN as { story: { moveDetails: { empty: string } } }).story.moveDetails.empty,
+            );
+        });
+    });
+
+    describe('portraits', () => {
+        it('shows the portrait found by dex number, and "?" where there is none', async () => {
+            const { el, fixture } = await setup();
+            const portraitOf = (id: string) => el.querySelector(`[data-card="${id}"] [data-testid="army-picker-portrait"]`)!;
+            // The lookups land after the first paint, as they do over the network.
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(portraitOf('o0').querySelector('img')).not.toBeNull();
+            });
+            expect(portraitOf('o0').querySelector('img')!.getAttribute('src')).toBe('blob:portrait-0025');
+            expect(portraitOf('o1').querySelector('img')).toBeNull();
+            expect(portraitOf('o1').textContent!.trim()).toBe('?');
+            expect(portraitOf('o1').getAttribute('aria-hidden')).toBe('true');
+            expect(portraits.getManifest).toHaveBeenCalledWith('0004');
+        });
+    });
+
+    it('labels each card with its types as chips, the level, the squad size and the source', async () => {
+        const { el } = await setup();
+        const mega = el.querySelector('[data-card="b1"]')!;
+        const types = mega.querySelector('[data-testid="army-picker-types"]')!;
+        expect(types.getAttribute('role')).toBe('img');
+        expect(types.getAttribute('aria-label')).toBe('Type: Fire / Dragon');
+        expect(types.querySelectorAll('app-type-chip').length).toBe(2);
+        expect(mega.querySelector('[data-testid="army-picker-level"]')!.textContent!.trim()).toBe('Lv 30');
+        expect(mega.querySelector('[data-testid="army-picker-count"]')!.textContent!.trim()).toBe('×1');
+        expect(mega.querySelector('[data-testid="army-picker-source"]')!.textContent!.trim()).toBe('Opponent');
+        const rattata = el.querySelector('[data-card="b0"]')!;
+        expect(rattata.querySelector('[data-testid="army-picker-count"]')!.textContent!.trim()).toBe('×9');
+    });
+
+    describe('picks are bounded by the input', () => {
+        it('the draft takes 3 of 6: a fourth is refused until one is unpicked', async () => {
+            const { offer, click, confirm, chosen, el } = await setup();
+            click(offer('o0'));
+            click(offer('o2'));
+            expect(confirm().getAttribute('aria-disabled')).toBe('true');
+            click(offer('o4'));
+            expect(['o0', 'o2', 'o4'].map(id => offer(id).getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true']);
+            expect(offer('o1').getAttribute('aria-disabled')).toBe('true');
+            click(offer('o1'));
+            expect(offer('o1').getAttribute('aria-pressed')).toBe('false');
+            expect(el.querySelector('[data-testid="army-picker-status"]')!.textContent!.trim()).toBe('Picked 3 of 3');
+
+            click(offer('o2'));
+            click(offer('o1'));
+            expect(confirm().getAttribute('aria-disabled')).toBeNull();
+            click(confirm());
+            expect(chosen).toEqual([[OFFERS[0], OFFERS[1], OFFERS[4]]]);
+        });
+
+        it('one pick allowed is a radio set: a new card replaces the old', async () => {
+            const view: ArmyPickerView = { mode: 'recruit', offers: OFFERS.slice(0, 3) };
+            const { offer, click, confirm, chosen } = await setup(view, { picks: 1 });
+            click(offer('o0'));
+            click(offer('o2'));
+            expect(offer('o0').getAttribute('aria-pressed')).toBe('false');
+            expect(offer('o2').getAttribute('aria-pressed')).toBe('true');
+            expect(offer('o1').getAttribute('aria-disabled')).toBeNull();
+            click(confirm());
+            expect(chosen).toEqual([[OFFERS[2]]]);
+        });
+
+        it('confirm emits nothing before the picks are made, and nothing at all while busy', async () => {
+            const { offer, click, confirm, chosen, fixture } = await setup(DRAFT, { picks: 2 });
+            click(confirm());
+            expect(chosen).toEqual([]);
+            click(offer('o0'));
+            click(offer('o1'));
+            fixture.componentRef.setInput('busy', true);
+            fixture.detectChanges();
+            expect(confirm().getAttribute('aria-disabled')).toBe('true');
+            expect(offer('o3').getAttribute('aria-disabled')).toBe('true');
+            click(confirm());
+            click(offer('o0'));
+            expect(chosen).toEqual([]);
+            expect(offer('o0').getAttribute('aria-pressed')).toBe('true');
+        });
+
+        it('a new view starts the picks over', async () => {
+            const { offer, click, fixture } = await setup(DRAFT, { picks: 1 });
+            click(offer('o0'));
+            fixture.componentRef.setInput('view', { mode: 'recruit', offers: OFFERS.slice(0, 3) });
+            fixture.detectChanges();
+            expect(offer('o0').getAttribute('aria-pressed')).toBe('false');
+        });
+
+        it('pickLimit floors the input and never passes the offers; togglePick never passes the limit', () => {
+            expect(pickLimit(3, 6)).toBe(3);
+            expect(pickLimit(9, 2)).toBe(2);
+            expect(pickLimit(2.7, 6)).toBe(2);
+            expect(pickLimit(-1, 6)).toBe(0);
+            expect(pickLimit(Number.NaN, 6)).toBe(0);
+            expect(togglePick(['a', 'b'], 'c', 2)).toEqual(['a', 'b']);
+            expect(togglePick(['a'], 'b', 1)).toEqual(['b']);
+            expect(togglePick(['a', 'b'], 'a', 2)).toEqual(['b']);
+            expect(togglePick([], 'a', 0)).toEqual([]);
+        });
+    });
+
+    describe('the columns use a fixed grid', () => {
+        it('army, offers and opponent sit in fixed-width columns that cannot wrap', async () => {
+            const { el } = await setup();
+            const grid = el.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
+            expect(grid.style.gridTemplateColumns).toBe(`repeat(3, ${ARMY_PICKER_COLUMN_PX}px)`);
+            expect(grid.style.gridTemplateColumns).not.toMatch(/fr|auto|minmax/);
+            expect([...grid.children].map(c => c.getAttribute('data-column'))).toEqual(['army', 'offers', 'opponent']);
+            // Wider than the 640px side column the phase panel lives in.
+            expect(2 * ARMY_PICKER_COLUMN_PX).toBeGreaterThan(640);
+        });
+
+        it('two columns when the opponent is not revealed', async () => {
+            const { el } = await setup({ mode: 'recruit', offers: OFFERS });
+            const grid = el.querySelector<HTMLElement>('[data-testid="army-picker-columns"]')!;
+            expect(grid.style.gridTemplateColumns).toBe(armyPickerGrid(2));
+            expect(el.querySelector('[data-column="opponent"]')).toBeNull();
+        });
+
+        it('every card, in every column, lays its numbers in the same fixed-width tracks', async () => {
+            const { el } = await setup(DRAFT, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'recruit', count: 2 })] });
+            const heads = [...el.querySelectorAll<HTMLElement>('.card > .head')];
+            expect(heads.length).toBe(1 + OFFERS.length + OPPONENT.length);
+            const expected = ARMY_PICKER_CARD_COLUMNS.replace(/\s+/g, ' ');
+            expect(new Set(heads.map(h => h.style.gridTemplateColumns.replace(/\s+/g, ' ')))).toEqual(new Set([expected]));
+            // The two numeric tracks are fixed widths, not content-sized.
+            expect(ARMY_PICKER_CARD_COLUMNS.split(' ').slice(-2)).toEqual(['6ch', '4ch']);
+        });
+    });
+});

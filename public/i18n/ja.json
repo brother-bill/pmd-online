@@ -7617,7 +7617,9 @@
                     "weak": "効果は　いまひとつ"
                 },
                 "newLines": "新しい　ログ　{{n}}件：いちばん下へ",
-                "more": "ほかに　{{n}}件。"
+                "more": "ほかに　{{n}}件。",
+                "item": "{{side}}は {{item}}を つかった!",
+                "itemHit": "{{who}}に {{dmg}}の ダメージ。"
             },
             "strength": {
                 "standing": "{{total}}体中　{{n}}体　健在",
@@ -7840,6 +7842,71 @@
                 "interrupted": "グラフィックデバイスがリセットされたため3Dビューを停止しました。試合は2Dで続きます。",
                 "dismiss": "OK",
                 "canvas": "3Dのアリーナ。試合、HUD、操作はすべて2Dと同じです。"
+            },
+            "picker": {
+                "army": "きみの軍団",
+                "armyEmpty": "まだ仲間がいない。",
+                "opponent": "次の相手",
+                "offers": {
+                    "draft": "軍団をえらぼう",
+                    "recruit": "部隊をスカウト"
+                },
+                "pickCount": "{{count}}体えらぶ",
+                "picked": "{{limit}}体中{{picked}}体えらんだ",
+                "busy": "少し待ってね…",
+                "confirm": "決定",
+                "level": "Lv {{level}}",
+                "count": "×{{count}}",
+                "shiny": "色違い",
+                "moves": "{{species}}の技",
+                "source": {
+                    "draft": "ドラフト",
+                    "recruit": "スカウト",
+                    "defeated": "倒した相手",
+                    "opponent": "相手"
+                }
+            },
+            "consumable": {
+                "blast_seed": {
+                    "name": "ばくれつのタネ",
+                    "text": "あいて1体に さいだいHPの{{pct}}%の ダメージ。"
+                },
+                "sleep_seed": {
+                    "name": "ねむりのタネ",
+                    "text": "あいて1体を ねむらせる。こうげきを うけると おきることも。"
+                },
+                "stun_seed": {
+                    "name": "しばりのタネ",
+                    "text": "あいて1体を まひさせる。"
+                },
+                "heal_seed": {
+                    "name": "なおしのタネ",
+                    "text": "みかた1体の じょうたいいじょうを なおし、さいだいHPの{{pct}}%を かいふく。"
+                },
+                "violent_seed": {
+                    "name": "ぼうそうのタネ",
+                    "text": "みかた1体の こうげきと とくこうが この しあいの あいだ {{stages}}だんかい あがる。"
+                },
+                "reviver_seed": {
+                    "name": "ふっかつのタネ",
+                    "text": "みかた1体に もたせる。この しあいで たおれたら、いちどだけ HP{{hpPct}}%で ふっかつ。"
+                },
+                "slumber_orb": {
+                    "name": "ねむりだま",
+                    "text": "{{size}}×{{size}}の はんいの あいてを ねむらせる(さいだい{{max}}体)。"
+                },
+                "petrify_orb": {
+                    "name": "かなしばりだま",
+                    "text": "{{size}}×{{size}}の はんいの あいてを かなしばりに する(さいだい{{max}}体)。こうげきを うけると とける。"
+                },
+                "totter_orb": {
+                    "name": "ふらふらだま",
+                    "text": "{{size}}×{{size}}の はんいの あいてを こんらんさせる(さいだい{{max}}体)。"
+                },
+                "all_protect_orb": {
+                    "name": "みんなまもりだま",
+                    "text": "{{size}}×{{size}}の はんいの みかたを この ターン すべての こうげきから まもる(さいだい{{max}}体)。"
+                }
             }
         },
         "loading": {
@@ -9479,6 +9546,50 @@
             "ariaLabel": "{{name}}を {{item}}と とりかえる",
             "label": "どうぐばこが いっぱい",
             "swap": "{{name}}と とりかえる"
+        },
+        "status": {
+            "name": {
+                "sleep": "ねむり",
+                "poison": "どく",
+                "badPoison": "もうどく",
+                "burn": "やけど",
+                "paralysis": "まひ",
+                "freeze": "こおり",
+                "confusion": "こんらん",
+                "yawn": "ねむけ",
+                "cringe": "ひるみ",
+                "recharging": "はんどう",
+                "petrified": "こうちょく",
+                "immobilized": "そくばく",
+                "protect": "まもる",
+                "reflect": "リフレクター",
+                "lightScreen": "ひかりのかべ",
+                "safeguard": "しんぴのまもり",
+                "mist": "しろいきり",
+                "leechSeed": "やどりぎのタネ",
+                "curse": "のろい",
+                "taunt": "ちょうはつ",
+                "encore": "アンコール",
+                "infatuation": "メロメロ",
+                "ingrain": "ねをはる",
+                "perishSong": "ほろびのうた",
+                "torment": "いちゃもん",
+                "disable": "かなしばり",
+                "napping": "うたたね",
+                "nightmare": "あくむ",
+                "blinker": "めかくし",
+                "terrified": "おびえ",
+                "muzzled": "くちふうじ",
+                "exposed": "みやぶり",
+                "invisible": "とうめい",
+                "magnetRise": "でんじふゆう",
+                "whiffer": "からぶり",
+                "sleepless": "ふみん",
+                "embargo": "さしおさえ",
+                "counter": "カウンター",
+                "mirrorCoat": "ミラーコート",
+                "metalBurst": "メタルバースト"
+            }
         }
     },
     "title": {

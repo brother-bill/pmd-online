@@ -128,6 +128,13 @@ export class ReelSim {
     nextGoalAt = 0;
     /** The hold the last step ran with. */
     holding = false;
+    /**
+     * The player has held at least once this reel. Until then the meter
+     * cannot fill: the fish's darts are seeded, and a band left on the
+     * bottom met a low-darting fish often enough to land it with no input
+     * at all (about 1 reel in 170 on an Old Rod, 1 in 5 with Easy reel).
+     */
+    reeled = false;
 
     constructor(readonly params: ReelParams) {}
 
@@ -149,6 +156,7 @@ export class ReelSim {
     step(hold: boolean): void {
         if (this.outcome) return;
         this.holding = hold;
+        if (hold) this.reeled = true;
         const p = this.params;
         const z = this.zoneSize;
         // The band: holding lifts it, letting go it sinks; it bumps off the bottom.
@@ -178,9 +186,10 @@ export class ReelSim {
         this.fish = clamp01(this.fish + this.fishVel * REEL_DT);
         // The meter: fills on the fish, drains off it; a hard fish fills
         // slower and drains faster, but one dart never loses it outright.
+        // Nothing fills before the first hold (`reeled`).
         const fill = R.fillRate * (1 - R.fillPerDiff * d) * p.fill;
         const drain = this.stepN < R.graceSteps ? 0 : R.drainRate * (1 + R.drainPerDiff * d) * p.drain;
-        this.progress = clamp01(this.progress + (this.inZone ? fill : -drain) * REEL_DT);
+        this.progress = clamp01(this.progress + (this.inZone && this.reeled ? fill : -drain) * REEL_DT);
         this.stepN++;
     }
 
