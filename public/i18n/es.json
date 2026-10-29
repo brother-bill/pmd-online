@@ -7837,6 +7837,29 @@
                 "interrupted": "La vista 3D se detuvo porque se reinició el dispositivo gráfico. El combate sigue en 2D.",
                 "dismiss": "Aceptar",
                 "canvas": "La arena en 3D. El combate, el HUD y todos los controles son los mismos que en 2D."
+            },
+            "picker": {
+                "army": "Tu ejército",
+                "armyEmpty": "Aún no hay luchadores.",
+                "opponent": "Próximo rival",
+                "offers": {
+                    "draft": "Elige tu ejército",
+                    "recruit": "Recluta un escuadrón"
+                },
+                "pickCount": "Elige {{count}}",
+                "picked": "Elegidos {{picked}} de {{limit}}",
+                "busy": "Un momento…",
+                "confirm": "Confirmar",
+                "level": "Nv {{level}}",
+                "count": "×{{count}}",
+                "shiny": "Variocolor",
+                "moves": "Movimientos de {{species}}",
+                "source": {
+                    "draft": "Selección",
+                    "recruit": "Recluta",
+                    "defeated": "Rival vencido",
+                    "opponent": "Rival"
+                }
             }
         },
         "loading": {

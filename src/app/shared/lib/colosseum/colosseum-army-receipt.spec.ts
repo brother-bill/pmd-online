@@ -469,7 +469,13 @@ describe('parsing the receipt (fail closed)', () => {
         const placed = toPlacement(drafted());
         const sealed = ok(sealArmyBout(placed, expectOf(placed), { seed: 3 }, bank, TODAY)).receipt;
         const hopped = ok(openArmyHopIn(sealed, 3, TODAY, 2)).receipt;
+        const piloted = ok(recordArmyHopOrder(hopped, 3, { turn: 2, id: 'r0', type: 'wait' }, TODAY)).receipt;
+        const tiles = spawnTiles(armyBodies(placed.run.army), armyMatchup(bank, placed.run.army, armyNextOpponent(placed, bank)!).pit, 'red');
+        const formed = ok(sealArmyBout(placed, expectOf(placed), { seed: 3, formation: tiles }, bank, TODAY)).receipt;
         const over = playRun(W(8)).r;
+        // The honest ones read back: forging is what fails.
+        expect(reload(piloted)).toEqual(piloted);
+        expect(reload(formed)).toEqual(formed);
         const forged: [string, ArmyReceipt][] = [
             ['a purse no prizes could pay', { ...won, run: { ...won.run, purse: 51 } }],
             ['a purse at the Final above every prize', { ...final, run: { ...final.run, purse: 2_701 } }],
@@ -489,6 +495,10 @@ describe('parsing the receipt (fail closed)', () => {
             ['a Final bet before the Final', { ...sealed, boutRecord: { ...sealed.boutRecord!, finalBet: { stake: 0 } } }],
             ['a Final bet staking more than the purse', { ...sealedFinal, boutRecord: { ...sealedFinal.boutRecord!, finalBet: { stake: 5_000 } } }],
             ['an order for the opponent', { ...hopped, boutRecord: { ...hopped.boutRecord!, hop: { at: 2, id: 'b0', orders: [{ turn: 2, id: 'b0', type: 'wait' }], seen: 1 } } }],
+            ['a pilot with no hop-in spent', { ...piloted, hopIns: 0 }],
+            ['a pilot with no hop-in count at all', { ...piloted, hopIns: undefined }],
+            ['a formation a tile short of the army', { ...formed, boutRecord: { ...formed.boutRecord!, formation: tiles.slice(1) } }],
+            ['a formation a tile past the army', { ...formed, boutRecord: { ...formed.boutRecord!, formation: [...tiles, { x: 0, y: 0 }] } }],
             ['paid while the run goes on', { ...won, paid: true }],
             ['a champion paid past the ceiling', { ...over, paid: false, run: { ...over.run, payout: 9_999 } }],
             ['a payout its end does not pay', { ...over, run: { ...over.run, endReason: 'cashOut' } }],
