@@ -113,9 +113,12 @@
  *   exactly that requirement stated as a magnification.
  *
  * Note what did NOT change: the fit scale is still the SMALLER of the two
- * axes. It looks width-driven on a desktop only because the canvas container
- * is locked to 16:9; a short, wide window (1920x400) still follows its
- * height, which is why the HUD does not overflow one.
+ * axes. The canvas container is the game's own box, 1080 tall at an aspect
+ * between 16:9 and 22:9 (`game-aspect.ts`: a window wider than 16:9 widens
+ * the game rather than showing grey side bars), so on a desktop the fit
+ * scale is the container's HEIGHT over 1080 and the extra width goes into
+ * design-box area; a short, wide window (1920x400) follows its height the
+ * same way, which is why the HUD does not overflow one.
  *
  * ## What the bounds do NOT do: rescue a layout that will not fit
  *

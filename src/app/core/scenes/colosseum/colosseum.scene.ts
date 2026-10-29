@@ -748,7 +748,7 @@ export class ColosseumScene extends BaseScene {
 
     /**
      * The live canvas: 1080 tall always, 1920 wide at 16:9 and wider on a
-     * wider screen (`deviceGameWidth`). The HUD reserves below are design px,
+     * wider screen (`gameWidthForViewport`). The HUD reserves below are design px,
      * which equal canvas px at that one height, so they subtract from it.
      */
     private canvasSize(): { w: number; h: number } {

@@ -33,7 +33,7 @@ import {
  */
 interface Screen {
     name: string;
-    /** The game's width: 1920, or a touch device's aspect (`deviceGameWidth`). */
+    /** The game's width: 1920, or wider: the viewport's aspect (`gameWidthForViewport`). */
     gameWidth: number;
     /** The canvas's CSS width, as FIT sizes it. */
     cssWidth: number;
