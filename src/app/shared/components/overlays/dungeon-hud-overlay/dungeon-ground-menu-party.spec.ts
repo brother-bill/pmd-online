@@ -15,6 +15,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { enNode } from '../../../../../testing/en-pack';
+import { AppEvents, EventBus } from '../../../events';
 
 /**
  * The ground menu's Party page, as far as the order goes (doc 30 §1.5):
@@ -106,8 +107,54 @@ function render() {
         [...host().querySelectorAll<HTMLElement>('[role="option"]')].find(o =>
             name.test(o.textContent ?? ''),
         );
-    return { store, fixture, host, key, click, listbox, option };
+    const rowLabels = () =>
+        [...host().querySelectorAll<HTMLElement>('.menu-item')].map(b =>
+            (b.querySelector('.item-name') ?? b).textContent?.trim(),
+        );
+    return { store, fixture, host, key, click, listbox, option, rowLabels };
 }
+
+describe('ground menu — Party rows after the leader joined the list (#3111)', () => {
+    it('lists the leader first, then the ally', () => {
+        const view = render();
+        view.key('Tab');
+        view.click('Party');
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
+    });
+
+    it('an ally still has Tactics and Switch (then Take); the leader has neither', () => {
+        const view = render();
+        view.key('Tab');
+        view.click('Party');
+        view.click('Charmander');
+        expect(view.rowLabels()).toEqual(['Tactics', 'Switch to Charmander', 'Take a held item']);
+
+        view.key('Backspace');
+        view.click('Squirtle (you)');
+        expect(view.rowLabels()).toEqual(['Take a held item']);
+    });
+
+    it('Enter on the second row is still Switch for an ally', () => {
+        const view = render();
+        const emit = vi.spyOn(EventBus, 'emit');
+        view.key('Tab');
+        view.click('Party');
+        view.click('Charmander');
+        view.key('ArrowDown');
+        view.key('Enter');
+        // Either the swap was asked for, or refused with its reason logged:
+        // both prove row 1 is Switch, never Take.
+        const asked = emit.mock.calls.some(([event]) => event === AppEvents.SWITCH_DUNGEON_LEADER);
+        const refused = view.store
+            .messages()
+            .some(m => m.key.startsWith('story.party.switch.refuse.'));
+        expect(asked || refused).toBe(true);
+        expect(view.store.messages().some(m => m.key.startsWith('dungeon.log.item.take'))).toBe(
+            false,
+        );
+        emit.mockRestore();
+    });
+});
 
 describe('ground menu — Party → Tactics writes the order the AI reads', () => {
     it('"Wait there!" chosen in the listbox is the order the store now holds', async () => {

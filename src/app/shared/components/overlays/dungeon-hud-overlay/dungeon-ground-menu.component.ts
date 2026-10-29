@@ -22,12 +22,19 @@ import {
     allyTacticHintKey,
     allyTacticLabelKey,
     DungeonTurnStore,
+    heldTakeRefusal,
+    heldTakeRefusalLogLine,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     logLine,
     translateLine,
 } from '../../../lib/dungeon/turn-system';
-import type { AllyTactic, InventoryItem, LogLine } from '../../../lib/dungeon/turn-system';
+import type {
+    AllyTactic,
+    HeldTakeRefusal,
+    InventoryItem,
+    LogLine,
+} from '../../../lib/dungeon/turn-system';
 import {
     downedTargetRows,
     itemNeedsPartyTarget,
@@ -104,9 +111,9 @@ type MenuState =
      * slot, so there is nothing to choose.
      */
     | 'restore-move'
-    /** Party roster: one row per ally, showing its standing order. */
+    /** Party roster: the leader (what they hold), then one row per ally (its standing order). */
     | 'party'
-    /** One ally: Tactics / Switch to them (doc 30 §1.5). */
+    /** One member: Tactics / Switch to them (doc 30 §1.5) / Take the held item (#3111); the leader gets Take alone. */
     | 'party-member'
     /** The seven orders, as a single-select listbox. */
     | 'tactics'
@@ -135,6 +142,9 @@ const PAD_ACTIONS = {
     CONFIRM: 'dungeonGroundMenuConfirm',
     BACK: 'dungeonGroundMenuBack',
 } as const;
+
+/** A row of the party-member submenu (`memberActions`). */
+type MemberAction = 'tactics' | 'switch' | 'take';
 
 /** One step of the cursor, from whichever of the four inputs sent it. */
 type MenuDirection = 'up' | 'down' | 'left' | 'right';
@@ -261,40 +271,39 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
             }
             } @case ('party') {
             <div class="menu-title">{{ t('story.party.menu.title') }}</div>
+            <!-- The leader is row 0, so a solo run still has a row: their
+                 held item (or a dash) where an ally shows its order. -->
             @for (member of partyMembers(); track member.id; let i = $index) {
             <button type="button"
                 class="menu-item item-entry"
                 [class.selected]="selectedIndex() === i"
+                [attr.aria-label]="member.aria"
                 (mouseenter)="selectIndex(i)"
                 (click)="openMember(member.id)">
-                <span class="item-name">{{ member.name }}</span>
-                <span class="item-count">{{ member.tactic }}</span>
+                <span class="item-name">{{ member.label }}</span>
+                <span class="item-count">{{ member.fact }}</span>
             </button>
-            } @empty {
-            <div class="menu-info">{{ t('story.party.menu.empty') }}</div>
             } } @case ('party-member') {
             <div class="menu-title">{{ selectedMemberName() }}</div>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 0"
-                (mouseenter)="selectIndex(0)"
-                (click)="openTactics()">
-                {{ t('story.party.menu.tactics') }}
-            </button>
-            <!-- aria-disabled, never the disabled attribute: the reason a
-                 swap is refused (a foe is next to you) is exactly what the
+            <!-- ONE row model (memberActions): Tactics / Switch / Take for an
+                 ally, Take alone for the leader. A refused row is
+                 aria-disabled, never the disabled attribute: the reason (a
+                 foe is next to you, the bag is full) is exactly what the
                  player needs to read, and a disabled button hides the row
                  from the screen reader that would have announced it
                  (doc 29 §3.2, same call). -->
+            @for (action of memberActions(); track action.id; let i = $index) {
             <button type="button"
                 class="menu-item"
-                [class.selected]="selectedIndex() === 1"
-                [class.refused]="!!switchRefusal()"
-                [attr.aria-disabled]="!!switchRefusal()"
-                (mouseenter)="selectIndex(1)"
-                (click)="doSwitchLeader()">
-                {{ t('story.party.switch.action', { name: selectedMemberName() }) }}
+                [class.selected]="selectedIndex() === i"
+                [class.refused]="action.refused"
+                [attr.aria-disabled]="action.refused ? 'true' : null"
+                [attr.aria-label]="action.aria"
+                (mouseenter)="selectIndex(i)"
+                (click)="selectMemberAction(action.id)">
+                {{ action.label }}
             </button>
+            }
             } @case ('tactics') {
             <div class="menu-title">{{ t('story.party.tactics.title') }}</div>
             <!-- @angular/aria Listbox: roving tabindex (ONE tab stop), arrows
@@ -548,8 +557,9 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 background: rgba(255, 255, 255, 0.15);
             }
 
-            /* A refused Switch stays focusable and readable (aria-disabled,
-               never disabled) — the info line says why. */
+            /* A refused row (Switch, Take, a link) stays focusable and
+               readable (aria-disabled, never disabled) — the info line says
+               why. */
             .menu-item.refused {
                 opacity: 0.55;
             }
@@ -745,8 +755,10 @@ export class DungeonGroundMenuComponent {
             return this.t(allyTacticHintKey(this.tacticValues()[0]));
         }
         if (state === 'party-member') {
+            const action = this.memberActions()[idx]?.id;
             const refusal = this.switchRefusal();
-            if (idx === 1 && refusal) return this.t(leaderSwitchRefusalKey(refusal));
+            if (action === 'switch' && refusal) return this.t(leaderSwitchRefusalKey(refusal));
+            if (action === 'take') return this.takeInfo();
             return this.t('story.party.menu.hint');
         }
         if (state === 'party') {
@@ -1443,21 +1455,152 @@ export class DungeonGroundMenuComponent {
 
     // ─── Party: standing orders + the leader switch (doc 30 §1.5) ───
 
-    /** The ally whose submenu is open ('' outside the party branch). */
+    /** The member whose submenu is open ('' outside the party branch). */
     private readonly pendingMemberId = signal('');
 
-    /** Living party allies, with the order each is currently under. */
-    protected readonly partyMembers = computed(() =>
-        this.store.allyEntities().map(ally => ({
-            id: ally.id,
-            name: ally.speciesName,
-            tactic: this.t(allyTacticLabelKey(this.store.allyTacticFor(ally.id))),
-        })),
-    );
+    /**
+     * The leader first, then the living allies (ticket #3111). An ally's
+     * right column is the order it is under; the leader takes no orders, so
+     * theirs is the item they hold, which is what their submenu (Take) acts
+     * on. The leader's name is keyed ("{{name}} (you)"), never a suffix
+     * glued on in English.
+     */
+    protected readonly partyMembers = computed(() => {
+        const leader = this.store.playerEntity();
+        const rows: { id: string; name: string; label: string; fact: string; aria: string | null }[] =
+            [];
+        if (leader) {
+            const label = this.t('story.party.menu.you', { name: leader.speciesName });
+            const held = leader.heldItem;
+            const heldName = held ? this.getItemName(held) : null;
+            rows.push({
+                id: leader.id,
+                name: leader.speciesName,
+                label,
+                fact: heldName
+                    ? `${heldName}${leader.heldItemSticky ? ` 🔒 ${this.stickyMark()}` : ''}`
+                    : '—',
+                // The dash is a picture of "nothing"; a reader gets the words.
+                aria: `${label}, ${heldName ?? this.t('story.party.menu.holds_nothing')}`,
+            });
+        }
+        for (const ally of this.store.allyEntities()) {
+            rows.push({
+                id: ally.id,
+                name: ally.speciesName,
+                label: ally.speciesName,
+                fact: this.t(allyTacticLabelKey(this.store.allyTacticFor(ally.id))),
+                aria: null,
+            });
+        }
+        return rows;
+    });
 
     protected readonly selectedMemberName = computed(
         () => this.partyMembers().find(m => m.id === this.pendingMemberId())?.name ?? '',
     );
+
+    /** The open submenu's member, live (null outside the party branch). */
+    private readonly selectedMember = computed(() => {
+        const id = this.pendingMemberId();
+        const leader = this.store.playerEntity();
+        if (leader && leader.id === id) return leader;
+        return this.store.allyEntities().find(ally => ally.id === id) ?? null;
+    });
+
+    /**
+     * Why Take is refused right now, or null. The engine's own rule
+     * (`heldTakeRefusal`) over the same store reads, so the greyed row, the
+     * line it logs and the engine's refusal can never disagree.
+     */
+    protected readonly takeRefusal = computed((): HeldTakeRefusal | null => {
+        const member = this.selectedMember();
+        const held = member?.heldItem ?? null;
+        return heldTakeRefusal({
+            heldItem: held,
+            sticky: member?.heldItemSticky,
+            bagHasRoom: !!held && this.store.hasRoomFor(held),
+        });
+    });
+
+    /**
+     * The open member's rows, as ONE model the template walks: Take alone
+     * for the leader (no orders, no lead to hand themselves), Tactics /
+     * Switch / Take for an ally. Index-based input (Enter, pad A, the row
+     * count) all read this list, so a row moving can't strand a handler.
+     */
+    protected readonly memberActions = computed(() => {
+        const member = this.selectedMember();
+        if (!member) return [];
+        const rows: { id: MemberAction; label: string; refused: boolean; aria: string | null }[] =
+            [];
+        if (!member.isPlayer) {
+            const switchRefusal = this.switchRefusal();
+            const switchLabel = this.t('story.party.switch.action', {
+                name: member.speciesName,
+            });
+            rows.push(
+                {
+                    id: 'tactics',
+                    label: this.t('story.party.menu.tactics'),
+                    refused: false,
+                    aria: null,
+                },
+                {
+                    id: 'switch',
+                    label: switchLabel,
+                    refused: !!switchRefusal,
+                    aria: switchRefusal
+                        ? `${switchLabel}, ${this.t(leaderSwitchRefusalKey(switchRefusal))}`
+                        : null,
+                },
+            );
+        }
+        const held = member.heldItem;
+        const takeLabel = held
+            ? this.t('story.party.menu.take', { item: this.getItemName(held) })
+            : this.t('story.party.menu.take_none');
+        const takeRefusal = this.takeRefusal();
+        rows.push({
+            id: 'take',
+            label: takeLabel,
+            refused: !!takeRefusal,
+            aria: takeRefusal
+                ? `${takeLabel}, ${this.translate(this.takeRefusalLine(takeRefusal))}`
+                : null,
+        });
+        return rows;
+    });
+
+    /** The info line under Take: what the item does, or why it stays put. */
+    private takeInfo(): string {
+        const refusal = this.takeRefusal();
+        if (refusal) return this.translate(this.takeRefusalLine(refusal));
+        const held = this.selectedMember()?.heldItem;
+        if (!held) return '';
+        return `${describeItem(held)} ${this.t('story.party.menu.take_hint')}`;
+    }
+
+    /**
+     * The line a refused Take logs. A stuck item says what Give says about
+     * one (`stuckHeldRefusal`), so the menu's two verbs speak with one voice;
+     * the other two are the engine's own lines.
+     */
+    private takeRefusalLine(refusal: HeldTakeRefusal): LogLine {
+        const member = this.selectedMember();
+        const name = member?.speciesName ?? '';
+        if (refusal === 'stuck') return this.stuckHeldRefusal(name, member?.heldItem ?? '');
+        return heldTakeRefusalLogLine(refusal, {
+            name,
+            heldItem: member?.heldItem,
+            used: this.store.inventorySlots(),
+            max: this.store.bagCap(),
+        });
+    }
+
+    private translate(line: LogLine): string {
+        return translateLine(line, (key, params) => this.t(key, params));
+    }
 
     /**
      * The listbox's single-select value, mirrored from the store so a
@@ -1537,6 +1680,32 @@ export class DungeonGroundMenuComponent {
             return;
         }
         EventBus.emit(AppEvents.SWITCH_DUNGEON_LEADER, { allyId: this.pendingMemberId() });
+        this.closeMenu();
+    }
+
+    protected selectMemberAction(action: MemberAction): void {
+        switch (action) {
+            case 'tactics': this.openTactics(); break;
+            case 'switch': this.doSwitchLeader(); break;
+            case 'take': this.doTakeHeld(); break;
+        }
+    }
+
+    /**
+     * Take the held item back into the bag (ticket #3111). A refusal is
+     * answered here, in the log, and costs no turn; otherwise the engine
+     * re-checks the same rule and spends the turn, like Give.
+     */
+    protected doTakeHeld(): void {
+        const member = this.selectedMember();
+        if (!member) return;
+        const refusal = this.takeRefusal();
+        if (refusal) {
+            this.store.addMessage(this.takeRefusalLine(refusal));
+            this.playSound('menuCancel');
+            return;
+        }
+        this.actionService.submitAction({ type: 'takeItem', targetId: member.id });
         this.closeMenu();
     }
 
@@ -1949,10 +2118,11 @@ export class DungeonGroundMenuComponent {
                 if (member) this.openMember(member.id);
                 break;
             }
-            case 'party-member':
-                if (idx === 0) this.openTactics();
-                else if (idx === 1) this.doSwitchLeader();
+            case 'party-member': {
+                const action = this.memberActions()[idx];
+                if (action) this.selectMemberAction(action.id);
                 break;
+            }
             case 'tactics':
                 // The listbox's own Enter/Space already committed the order
                 // (selection follows focus) — confirming means "done here".
@@ -2032,7 +2202,7 @@ export class DungeonGroundMenuComponent {
             case 'party':
                 return this.partyMembers().length;
             case 'party-member':
-                return 2;
+                return this.memberActions().length;
             // The ngListbox owns its own cursor — the menu's walk is parked
             // while it is open, so it has no row count of its own.
             case 'tactics':
