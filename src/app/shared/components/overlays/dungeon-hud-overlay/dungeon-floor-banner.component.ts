@@ -52,12 +52,10 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
     `,
     styles: [
         `
+            /* Placed by the HUD's banner slot (dungeon-hud-overlay): under
+               the leader strip, between the map and the rail. */
             :host {
                 display: block;
-                position: absolute;
-                top: 16px;
-                left: 0;
-                right: 0;
                 pointer-events: none;
                 text-align: center;
             }

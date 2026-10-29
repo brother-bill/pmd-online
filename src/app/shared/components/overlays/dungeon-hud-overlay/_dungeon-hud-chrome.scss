@@ -1,0 +1,132 @@
+// The dungeon HUD's panel chrome (layout B of #3114, chosen by the owner on
+// 2026-10-29; docs/review/3114-dungeon-hud/README.md).
+//
+// Every panel in the dungeon HUD (the leader strip and its ally pills, the
+// map plate, the rail's banner, cards and actions, the job tracker, the
+// floor banner) is drawn from these mixins, so they read as one frame
+// rather than a collection of boxes. A component takes them with
+//
+//     @use './dungeon-hud-chrome' as chrome;
+//     .card { @include chrome.panel-frame; }
+//
+// in its inline styles (angular.json's inlineStyleLanguage is scss, and
+// the path is relative to the component's own file).
+//
+// Colours are the --dhud-* tokens in src/styles.scss, never a literal here:
+// ui-colours.config.spec.ts holds each text pair to AA over a pure white
+// floor, and that only means something if every panel paints from them.
+// Geometry lives here, because it is the same everywhere and a token would
+// only invite a component to override it.
+//
+// Design space (inside .overlay-wrapper): raw 1920x1080 px, font sizes
+// times --ui-font-scale, never vh/vw, and an explicit unitless line-height
+// wherever a mixin sets a font size. No focus, hover or selected styles:
+// those are ngx-ui's (pmd/no-component-interaction-styles).
+
+@use 'sass:map';
+
+$frame-width: 2px;
+$radius: 6px;
+// One drop under every panel: a hard pixel shadow, not a blur.
+$drop: 0 2px 0 rgba(0, 0, 0, 0.35);
+// The game font's box for single-line HUD text. Design space is immune to
+// the screen-space line-box rounding (ui-scale.config.ts), but an explicit
+// value keeps a panel the same height in every language.
+$line-height: 1.2;
+
+// What a meter's fill can say. HP steps ok -> warn -> low; belly is its own.
+$fill-tones: (
+    ok: var(--dhud-hp-ok),
+    warn: var(--dhud-hp-warn),
+    low: var(--dhud-hp-low),
+    belly: var(--dhud-belly),
+);
+
+// A panel of the family: the fill, the frame, the radius and the drop, and
+// the text colour and face that go with them. `plate` is the map's lighter
+// fill, so the floor reads through between the walls.
+@mixin panel-frame($fill: panel) {
+    box-sizing: border-box;
+    @if $fill == plate {
+        background: var(--dhud-plate-bg);
+    } @else if $fill == panel {
+        background: var(--dhud-panel-bg);
+    } @else {
+        @error 'panel-frame: $fill is panel or plate, not "#{$fill}"';
+    }
+    border: $frame-width solid var(--dhud-frame);
+    border-radius: $radius;
+    box-shadow: $drop;
+    color: var(--dhud-text);
+    font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+    image-rendering: pixelated;
+    -webkit-font-smoothing: none;
+}
+
+// A panel's header strip (the floor plate, a card's title row): a wash over
+// the panel in the header's own text colour. `$edge` rounds the corners it
+// shares with its panel (`top` for a title row, `left` for a strip's first
+// cell, `none` for a strip in the middle).
+@mixin header-strip($font-px: 14px, $edge: top) {
+    background: var(--dhud-header-bg);
+    color: var(--dhud-header-text);
+    font-size: calc(#{$font-px} * var(--ui-font-scale, 1));
+    line-height: $line-height;
+    @if $edge == top {
+        border-radius: ($radius - $frame-width) ($radius - $frame-width) 0 0;
+    } @else if $edge == left {
+        border-radius: ($radius - $frame-width) 0 0 ($radius - $frame-width);
+    }
+}
+
+// A meter's track. The fill sits inside it (`bar-fill`), and the number is
+// never painted on the fill: it goes beside the bar, where it is plain text
+// on the panel (white on the old #4caf50 fill was 2.8:1).
+@mixin bar-track($height-px: 6px) {
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    height: calc(#{$height-px} * var(--ui-font-scale, 1));
+    background: var(--dhud-track);
+    border: 1px solid var(--dhud-track-edge);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+// The fill of a track, in one of `$fill-tones`. A component switches tone
+// with a modifier class carrying `bar-tone`, so the width transition and
+// the reduced-motion rule are written once, here.
+@mixin bar-fill($tone: ok) {
+    position: absolute;
+    inset: 0 auto 0 0;
+    @include bar-tone($tone);
+    transition: width 0.3s ease;
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+
+@mixin bar-tone($tone) {
+    @if not map.has-key($fill-tones, $tone) {
+        @error 'bar-tone: "#{$tone}" is not one of #{map.keys($fill-tones)}';
+    }
+    background: map.get($fill-tones, $tone);
+}
+
+// A condition chip: Poison, Reflect, the floor's weather. The word always
+// says it (WCAG 1.4.1); an icon, where there is one, is decoration beside it.
+@mixin condition-chip($font-px: 10px) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    box-sizing: border-box;
+    padding: 2px 6px;
+    background: var(--dhud-chip-bg);
+    border: 1px solid var(--dhud-chip-edge);
+    border-radius: 4px;
+    color: var(--dhud-chip-text);
+    font-size: calc(#{$font-px} * var(--ui-font-scale, 1));
+    line-height: $line-height;
+    white-space: nowrap;
+}

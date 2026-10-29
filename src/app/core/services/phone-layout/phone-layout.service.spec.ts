@@ -49,7 +49,7 @@ describe('PhoneLayoutService', () => {
         expect(layout.hudFolded()).toBe(false);
     });
 
-    it('is what the HUD overlay folds its two corners on', () => {
+    it('is what the HUD overlay folds its leader, map and rail on', () => {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
             set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
@@ -59,15 +59,17 @@ describe('PhoneLayoutService', () => {
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
         const folded = () =>
-            ['.top-bar', '.right-rail'].map(sel => host.querySelector(sel)!.classList.contains('folded'));
-        expect(folded()).toEqual([false, false]);
+            ['.leader-region', '.map-slot', '.rail-region'].map(sel =>
+                host.querySelector(sel)!.classList.contains('folded'),
+            );
+        expect(folded()).toEqual([false, false, false]);
 
         store.setCutsceneActive(true);
         fixture.detectChanges();
-        expect(folded()).toEqual([true, true]);
+        expect(folded()).toEqual([true, true, true]);
 
         store.setCutsceneActive(false);
         fixture.detectChanges();
-        expect(folded()).toEqual([false, false]);
+        expect(folded()).toEqual([false, false, false]);
     });
 });

@@ -202,3 +202,51 @@ looks assembled rather than designed):
   there are many, and the allies sit in a tray under the strip rather than
   inside it. A is the safer choice if the owner wants allies and leader to
   read as one roster first, at the price of the phone.
+
+## The shell (built 2026-10-29)
+
+The first build ticket of B is the skeleton the leader, rail, minimap and
+banner tickets build inside. `after-shell/` holds its shots, taken the same
+way (`node scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-shell shell`).
+Only the placement changes in them: the map now sits under the leader card,
+the rail is 260px wide, and the corner where the chat's resting log and
+button sit is clear. No panel is restyled yet.
+
+- **Regions** (`dungeon-hud-overlay.component.ts`): one grid inside a 16px
+  gutter (8px on a phone), `leader leader rail / map banner rail`.
+  `.leader-region` runs to the rail, so the strip wraps rather than
+  meeting it. `.map-slot` is as wide as the map. `.banner-slot` holds the
+  floor banner between the map and the rail; the banner's host no longer
+  places itself. `.rail-region` is 260px (200px on a phone). The frame stops
+  above the HUD dock's reach (`--hud-dock-block-size` over `--ui-scale`),
+  and the rail clips at that edge: the job tracker gives way first, then the
+  party's last cards. On a touch screen held sideways the dock sits
+  top-right, so the rail starts under its reach. `.phone` sits on
+  `.hud-frame` for `:host-context(.phone)`. `hudFolded` fades the leader,
+  map and rail, never the banner. No element was renamed, so
+  `measureHudCovers` still reads the three pieces, not their regions.
+- **Chrome** (`dungeon-hud-overlay/_dungeon-hud-chrome.scss`, taken with
+  `@use './dungeon-hud-chrome' as chrome;`): `panel-frame($fill: panel | plate)`,
+  `header-strip($font-px, $edge: top | left | none)`, `bar-track($height-px)`,
+  `bar-fill($tone)` with `bar-tone($tone)` for a modifier class (tones `ok`,
+  `warn`, `low`, `belly`), and `condition-chip($font-px)`.
+- **Tokens** are in `styles.scss`, not on the overlay's host, and some names
+  differ from `b.patch`:
+
+  | `b.patch` | now |
+  |---|---|
+  | `--dhud-bg` | `--dhud-panel-bg` |
+  | `--dhud-plate` | `--dhud-plate-bg` |
+  | `--dhud-edge` (colour) | `--dhud-frame` (colour; the border is the mixin's) |
+  | `--dhud-frame` (shorthand), `--dhud-radius`, `--dhud-drop` | `chrome.panel-frame` |
+  | `--dhud-head` | `--dhud-header-bg` |
+  | `--dhud-accent` | `--dhud-header-text` |
+  | `--dhud-hp`, `--dhud-hp-mid`, `--dhud-hp-low` | `--dhud-hp-ok`, `--dhud-hp-warn`, `--dhud-hp-low` |
+  | (white) | `--dhud-chip-text` |
+
+  `--dhud-text`, `--dhud-text-dim`, `--dhud-track`, `--dhud-track-edge`,
+  `--dhud-belly`, `--dhud-chip-bg` and `--dhud-chip-edge` keep their names.
+  `ui-colours.config.spec.ts` holds every text pair to 4.5:1 over pure
+  white, and every fill to 3:1 against its track.
+- **Labels**: B needs no new visible label outside the leader panel, so no
+  locale file changed.
