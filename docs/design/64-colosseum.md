@@ -618,6 +618,10 @@ simulated or shown**.
 **S7 — The sim side.** *Recommend:* a pure resolver,
 `colosseum-items.ts`, called by a new `ColosseumSim.use(side, item, target)`
 at the **start** of the turn it is saved for, before decisions.
+*Built (2026-10-29) as* `colosseum-consumables.ts` *and*
+`ColosseumSim.useConsumable(turn, item, target, side = 'red')`, which
+queues the use for its turn and returns a `ConsumableRefusal` or null; the
+stream's salt is `ITEM_STREAM`.
 
 - It draws from **its own stream**, `mixSeed(seed, ITEM_SALT)`: the battle's
   stream never sees an item, so a bout with no uses plays exactly the draws
@@ -913,7 +917,7 @@ Paths are under `src/app/` unless noted.
 | `shared/lib/colosseum/colosseum-run.ts` | **rewritten** | the v2 reducer: draft, recruit, muster, hearts, purse, cash out, the Final bet, end (§1, §5, §6) |
 | `shared/lib/colosseum/colosseum-receipt.ts` | **rewritten** | `colosseum.run.v2` (§1.5); `readColosseumDay` and `COLOSSEUM_DAY_KEY` kept |
 | new `shared/lib/colosseum/colosseum-army.ts` | **new** | squads, `armyMoves`, `armyMatchup(run, card)`, offer draws (§1.2–§1.6, §7) |
-| new `shared/lib/colosseum/colosseum-items.ts` | **new** | the token resolver (§4.3) |
+| new `shared/lib/colosseum/colosseum-consumables.ts` | **new** (built) | the token table, the orb's square, the cap and the offer rolls (§4.3); the sim resolves |
 | `shared/config/colosseum.config.ts` | **kept** | + the draft and recruit pool selectors |
 | `shared/config/balance.config.ts` `colosseum` | **edited** | §13.1 lists every key added and removed |
 | `shared/config/input-bindings.config.ts` | **edited** | + `COLOSSEUM_ITEM` |
@@ -1081,6 +1085,11 @@ keys in en, es and ja. Remembered formation (C2).
 
 `colosseum-items.ts`, `ColosseumSim.use`, the item stream, the `item`
 event, the 5 × 5 square and target cap, and the tokens table in BALANCE.
+**Built 2026-10-29** as `colosseum-consumables.ts` and
+`ColosseumSim.useConsumable` (§4.3 S7), with the pouch and stall rolls
+(`rollPouch`, `rollStallStacks`) for child 5 to wire. The battle log
+already writes an `item` line; the item MOMENT (icon over the pit, the
+particle) is still child 5's.
 
 Specs:
 
