@@ -1,7 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import type { ArmySquad } from './colosseum-army';
 import { FINAL_BOUT } from './colosseum-opponents';
-import { gateOpenToday, type BoutOutcome } from './colosseum-run';
 import type { KitPiece, KitRarity } from './colosseum-types';
 
 /**
@@ -34,6 +33,9 @@ import type { KitPiece, KitRarity } from './colosseum-types';
  */
 
 const C = BALANCE.colosseum;
+
+/** How a bout ended for the army (the army is Red). */
+export type BoutOutcome = 'win' | 'lose' | 'draw';
 
 export type ArmyEndReason = 'champion' | 'cashOut' | 'finalDrawn' | 'betLost' | 'finalLost' | 'hearts' | 'calledOff';
 
@@ -132,7 +134,7 @@ export function callOffArmy(run: ArmyRun): ArmyRun {
  * mints at most the cap plus one run's ceiling.
  */
 export function armyGateOpen(paidToday: number): boolean {
-    return gateOpenToday(paidToday);
+    return paidToday < C.dailyNetWinCap;
 }
 
 // ─── The kit: Spoils and Kecleon's stall ───────────────────────────────────

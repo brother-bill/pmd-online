@@ -1077,6 +1077,33 @@ keys in en, es and ja. Remembered formation (C2).
   merges with it.
 - `pnpm exec eslint . --no-cache` (exported types change).
 
+**As built (2026-10-29).** The playable arena runs the army run. The
+app imports nothing from v1's run, receipt, book or kit pricing any more;
+those modules stay for the harness until recalibration deletes them (the
+cutover ticket narrowed this lane's deletes to the UI's).
+
+- `BoutOutcome` and the daily guard (`armyGateOpen`) live in
+  `colosseum-army-run.ts`, and `COLOSSEUM_DAY_KEY`, `ColosseumDay` and
+  `readColosseumDay` in `colosseum-army-receipt.ts`. v1 re-exports them.
+- `ColosseumRunService` drives `colosseum.run.v2`, one `mutateProfile` and
+  one `markDirty` a step. Its first write drops `colosseum.run.v1`
+  (`COLOSSEUM_DISCARDED_RUN_KEY`, §9.3). A run whose card the bank in hand
+  cannot replay is called off on entry (R12). The offers, the next opponent
+  and the next matchup are signals over the receipt and the bank.
+- The flow: the start panel (free) → the army picker (draft, beside bout
+  1's opponent) → the next bout's panel (both sides scouted, the prize, the
+  kit on the army, To the sand or Cash out) → the reveal and the placement
+  → the bout → the result → the picker again (recruit, or Skip) → the
+  muster's − and + (the even spread by default) → Spoils → the stall.
+- The placement is unpriced: Start seals what stands. On the Final, with a
+  purse above 0, its menu has the Final bet as a toggle (`aria-pressed`)
+  behind `DialogService.confirm`. Start seals it with the seed.
+- Not in this lane: the release swap for an eleventh species (an 8-bout
+  run reaches 10 species at most, so the screen offers Skip alone if the
+  army is ever full), the remembered formation (C2: every bout starts on
+  the default line-up), and C3's hop-in knobs (still v1's, so bout 1's bell
+  never rings).
+
 ### §10.4 Consumables sim
 
 `colosseum-items.ts`, `ColosseumSim.use`, the item stream, the `item`

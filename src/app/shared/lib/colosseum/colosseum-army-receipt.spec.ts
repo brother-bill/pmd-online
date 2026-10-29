@@ -3,6 +3,7 @@ import { shippedBank } from '../../../../testing/colosseum/shipped-bank';
 import { armyBodies, armyMatchup, draftOffers } from './colosseum-army';
 import {
     COLOSSEUM_ARMY_RUN_KEY,
+    COLOSSEUM_DISCARDED_RUN_KEY,
     armyCard,
     armyDraftOffer,
     armyHopInOffer,
@@ -31,9 +32,9 @@ import {
     type ArmySeal,
     type ArmyStep,
     type ArmyStepResult,
+    type ColosseumDay,
 } from './colosseum-army-receipt';
 import { cardSpecies, drawOpponents } from './colosseum-opponents';
-import { COLOSSEUM_RUN_KEY, type ColosseumDay } from './colosseum-receipt';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumSide } from './colosseum-types';
 
@@ -143,7 +144,7 @@ describe('starting a v2 run (doc 64 v2 §1.5, §5)', () => {
         expect(r.card).toEqual(drawOpponents(bank, RUN_SEED));
         expect(armyPhase(r)).toBe('draft');
         expect(COLOSSEUM_ARMY_RUN_KEY).toBe('colosseum.run.v2');
-        expect(COLOSSEUM_ARMY_RUN_KEY).not.toBe(COLOSSEUM_RUN_KEY);
+        expect(COLOSSEUM_ARMY_RUN_KEY).not.toBe(COLOSSEUM_DISCARDED_RUN_KEY);
     });
 
     it('is refused while the last run is unpaid, and numbers the next one', () => {

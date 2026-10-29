@@ -8329,7 +8329,7 @@
             },
             "title": {
                 "bout": "Bout {{n}}",
-                "finale": "The Finale"
+                "finale": "The Final"
             },
             "bout": {
                 "of": "Bout {{n}} of {{total}}"
@@ -8344,33 +8344,19 @@
                 "loading": "Marowak is opening the book…",
                 "closed": "The book is closed right now. Come back after the next update."
             },
-            "buyin": {
-                "title": "Buy in",
-                "lede": "Your buy-in becomes the purse you bet with. From {{min}} to {{max}} P, carried Poké only.",
-                "short": "You need at least {{min}} P carried to buy in.",
-                "amount": "Buy-in amount",
-                "go": "Buy in for {{amount}} P",
-                "last": "Last run paid {{amount}} P ({{net}})."
-            },
             "side": {
                 "red": "Red",
                 "blue": "Blue"
             },
             "scout": {
                 "group": "{{species}} ×{{count}} · Lv {{level}}",
-                "types": "Type: {{types}}"
-            },
-            "bet": {
-                "stake": "Stake ({{min}}–{{max}} P)",
-                "ante": "Ante",
-                "max": "Max",
-                "pick": "Pick a side",
-                "lock": "Back {{side}} for {{stake}} P",
+                "types": "Type: {{types}}",
+                "opponent": "Opponent",
+                "army": "Your army",
                 "fighters": "{{n}} fighters",
                 "fighterOne": "1 fighter"
             },
             "kit": {
-                "on": "Your kit on {{side}}:",
                 "replace": "Replace which kit slot?",
                 "slot": "Slot {{n}}",
                 "held": "Kit:",
@@ -8378,8 +8364,8 @@
                 "open": "Kit",
                 "close": "Close",
                 "hotkey": "Kit ({{key}})",
-                "empty": "No kit pieces yet. You win one after each bout you back (Spoils), and Kecleon's stall sells them.",
-                "lede": "Kit pieces add to the side you back, every bout of this run. Up to {{slots}} pieces.",
+                "empty": "No kit pieces yet. You win one after each bout you win (Spoils), and Kecleon's stall sells them.",
+                "lede": "Kit pieces add to your whole army, every bout of this run. Up to {{slots}} pieces.",
                 "piece": "Piece {{n}}",
                 "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
                 "noEffect": "On {{side}}: no effect this bout.",
@@ -8387,7 +8373,8 @@
                 "total": "Total",
                 "totalOn": "Total on {{side}}",
                 "swarmResolved": "With {{count}} fighters: +{{value}}% Attack and Sp. Atk each.",
-                "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted."
+                "cap": "Each stat's kit total stops at +{{cap}}%, and healing at {{regenCap}}% a turn. Anything past that is wasted.",
+                "onArmy": "Your kit on your army:"
             },
             "affix": {
                 "atkPct": "Attack +{{value}}%",
@@ -8416,13 +8403,8 @@
                 "title": "Kecleon's stall",
                 "lede": "Kecleon sells kit pieces out of your purse.",
                 "price": "{{amount}} P",
-                "done": "Back to the stands"
-            },
-            "finale": {
-                "title": "The Finale",
-                "offer": "Thirty a side. {{amount}} P of your purse rides on it, paying between ×{{min}} and ×{{max}}.",
-                "accept": "Ride the Finale",
-                "walk": "Walk away with {{amount}} P"
+                "done": "Back to the stands",
+                "bought": "Bought"
             },
             "speed": {
                 "label": "Playback speed",
@@ -8440,35 +8422,41 @@
             "turn": "Turn {{n}}/{{limit}}",
             "result": {
                 "label": "Bout result",
-                "winner": "{{side}} wins!",
-                "draw": "A draw: your {{stake}} P stake comes back.",
-                "win": "You backed {{side}} at ×{{multiple}}: +{{delta}} P to the purse.",
-                "lose": "You backed {{side}}: the {{stake}} P stake is gone.",
-                "paid": "The run is over: {{amount}} P paid out ({{net}}).",
-                "tie": "A draw!"
+                "draw": "Neither side wins: no prize, and no heart lost.",
+                "win": "Your army wins the bout.",
+                "lose": "Your army falls. Hearts left: {{hearts}} of {{max}}.",
+                "heading": {
+                    "win": "Victory!",
+                    "lose": "Defeat",
+                    "draw": "A draw!"
+                },
+                "prize": "+{{amount}} P to the purse."
             },
             "refusal": {
                 "liveRun": "You already have a run going.",
                 "gateClosed": "The gate is closed for today.",
-                "buyIn": "Marowak won't take that buy-in.",
                 "stale": "That ticket was out of date; try again.",
                 "phase": "That isn't open right now.",
-                "stake": "That stake is outside the limits.",
                 "piece": "That piece isn't on offer.",
                 "price": "The purse can't cover that piece.",
                 "mismatch": "The bout didn't match the ticket; nothing changed.",
-                "corrupt": "Marowak can't read your ticket."
+                "corrupt": "Marowak can't read your ticket.",
+                "card": "Marowak can't deal that card right now.",
+                "pick": "That pick isn't on offer.",
+                "seed": "The bout couldn't be sealed; try again.",
+                "formation": "That formation doesn't fit the pit.",
+                "bet": "The Final bet isn't on offer."
             },
             "affixDetail": {
-                "atkPct": "Every fighter on the side you back, for the whole bout.",
-                "spAtkPct": "Every fighter on the side you back, for the whole bout.",
-                "defPct": "Every fighter on the side you back, for the whole bout.",
-                "spDefPct": "Every fighter on the side you back, for the whole bout.",
-                "hpPct": "Every fighter on the side you back, from the bell.",
-                "regenPct": "Every fighter on the side you back, at the end of each turn it is still standing.",
-                "swarmPct": "Every fighter on the side you back, for the whole bout: +{{value}}% for each fighter your side fields past the first {{from}}.",
-                "titanPct": "Every fighter on the side you back, from the bell, but only when the other side fields at least {{ratio}}× as many fighters.",
-                "typePct": "Only {{type}}-type fighters on the side you back, for the whole bout."
+                "atkPct": "Every fighter in your army, for the whole bout.",
+                "spAtkPct": "Every fighter in your army, for the whole bout.",
+                "defPct": "Every fighter in your army, for the whole bout.",
+                "spDefPct": "Every fighter in your army, for the whole bout.",
+                "hpPct": "Every fighter in your army, from the bell.",
+                "regenPct": "Every fighter in your army, at the end of each turn it is still standing.",
+                "swarmPct": "Every fighter in your army, for the whole bout: +{{value}}% for each fighter your side fields past the first {{from}}.",
+                "titanPct": "Every fighter in your army, from the bell, but only when the other side fields at least {{ratio}}× as many fighters.",
+                "typePct": "Only {{type}}-type fighters in your army, for the whole bout."
             },
             "log": {
                 "title": "Battle log",
@@ -8509,7 +8497,7 @@
                 "momentumSide": "{{side}} pressing",
                 "momentumEven": "Even",
                 "tug": "Red {{red}}% against Blue {{blue}}%",
-                "backed": "You backed {{side}}"
+                "backed": "Your army"
             },
             "hop": {
                 "bell": "Hop-in! Take control of a fighter on {{side}}.",
@@ -8568,11 +8556,11 @@
             },
             "place": {
                 "title": "Place your fighters",
-                "intro": "Arrange {{side}} inside the lit area: the front line and the {{depth}} lines just behind it.",
+                "intro": "Arrange your army inside the lit area: the front line and the {{depth}} lines just behind it.",
                 "start": "Start the bout",
                 "move": "Move fighters",
                 "reset": "Reset to default",
-                "back": "Back to the bet",
+                "back": "Back",
                 "menuLabel": "Placement",
                 "gridKeys": "Arrows move the cursor. Enter picks a fighter up or puts it down. Esc returns to the menu.",
                 "gridPad": "D-pad moves the cursor. Ⓐ picks a fighter up or puts it down. Ⓑ returns to the menu.",
@@ -8581,13 +8569,9 @@
                 "empty": "empty",
                 "holding": "Holding {{who}}.",
                 "fighter": "{{species}} Lv{{level}}",
-                "pricing": "Marowak is pricing your formation... {{percent}}%",
-                "priced": "Your formation pays ×{{multiple}}. The line-up's line was ×{{line}}.",
-                "refused": "Marowak won't take that formation: it won nearly every one of his trial bouts, so even ×1.01 would pay out more than it risks. Move a fighter, or bet the line-up at ×{{line}}.",
-                "pricingNote": "Moved fighters change the odds, so Marowak prices a moved formation before you bet on it.",
-                "accept": "Bet at ×{{multiple}}",
-                "keep": "Keep placing",
-                "stop": "Stop pricing"
+                "toSand": "To the sand",
+                "prize": "A win pays {{amount}} P into the purse.",
+                "prizeFinal": "Win the Final for a {{amount}} P bonus."
             },
             "piece": {
                 "muscleBand": {
@@ -8745,6 +8729,49 @@
                     "defeated": "Defeated foe",
                     "opponent": "Opponent"
                 }
+            },
+            "hearts": "Hearts {{n}} of {{max}}",
+            "cashoutAmount": "Cash out {{amount}} P",
+            "start": {
+                "title": "The army run",
+                "lede": "Entry is free. Draft {{picks}} of {{offers}} Pokémon, then climb {{bouts}} bouts, recruiting as you go. Every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts.",
+                "go": "Draft your army",
+                "last": "Last run:"
+            },
+            "end": {
+                "champion": "Champion! {{amount}} P paid out.",
+                "cashOut": "Cashed out: {{amount}} P paid out.",
+                "finalDrawn": "The Final was a draw: {{amount}} P paid out.",
+                "betLost": "The Final was lost, and the bet took the purse.",
+                "finalLost": "The Final was lost: {{amount}} P paid out.",
+                "hearts": "Out of hearts: Marowak pays half the purse, {{amount}} P.",
+                "calledOff": "Marowak called the card off: {{amount}} P paid out."
+            },
+            "muster": {
+                "title": "Muster",
+                "lede": "{{n}} more fighters join for the next bout. Choose which squads grow: a squad holds up to {{per}}.",
+                "squad": "{{species}} ×{{count}}",
+                "more": "One more {{species}}",
+                "less": "One fewer {{species}}",
+                "left": "{{n}} still to place.",
+                "ready": "Every reinforcement has a squad.",
+                "even": "Spread evenly",
+                "done": "Continue"
+            },
+            "recruit": {
+                "skip": "Skip: every free slot to reinforcements",
+                "full": "Your army has {{max}} species, so there is no room for another. Skip, and the free slots go to reinforcements.",
+                "none": "No squad can join this time: your army is at its cap."
+            },
+            "finalBet": {
+                "offer": "Double or nothing: stake your {{amount}} P on the Final",
+                "drop": "Take the bet back",
+                "lede": "Marowak offers to raise the stakes: your whole {{amount}} P purse, double or nothing.",
+                "taken": "The bet is on. Win the Final and the purse pays {{win}} P, plus the Final's prize. Lose it and the purse is gone.",
+                "title": "Raise the stakes?",
+                "body": "Stake your whole {{amount}} P purse on the Final. Win, and it pays {{win}} P plus the Final's prize. Lose, and the purse is gone, whatever your hearts. A draw gives it back. Once the bout starts, the bet can't be taken back.",
+                "confirm": "Stake it",
+                "cancel": "Not this time"
             }
         },
         "loading": {

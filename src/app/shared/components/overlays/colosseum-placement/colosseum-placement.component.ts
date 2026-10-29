@@ -8,7 +8,13 @@ import { ColosseumPlacementStore } from '../../../../core/services/colosseum/col
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { fighterAt } from '../../../lib/colosseum/colosseum-formation';
 
-export type PlacementChoice = 'start' | 'move' | 'reset' | 'back' | 'accept' | 'keep' | 'stop';
+const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');
+
+/** The menu's plain items, each labelled `story.colosseum.place.<item>`. */
+export type PlacementMenuItem = 'start' | 'move' | 'reset' | 'back';
+
+/** Every menu item: the plain ones, and the Final bet's toggle (labelled by its state). */
+export type PlacementChoice = PlacementMenuItem | 'bet';
 
 /** Grid-mode actions, through `LibGamepadService` (the Angular input world). */
 const GRID_ACTIONS = {
@@ -21,8 +27,8 @@ const GRID_PICK = { name: 'colosseumPlacePick', keyboard: ['enter', ' '], button
 const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'], buttons: [LibGamepadButton.B] };
 
 /**
- * The Colosseum's placement phase (doc 64 §1.6): before a bout is sealed,
- * the player arranges the side they backed inside its formation area.
+ * The Colosseum's placement phase (doc 64 v2 §2.1): before a bout is
+ * sealed, the player arranges their army inside its formation area.
  *
  * Two input modes, so the arrows never mean two things at once:
  *
@@ -38,11 +44,14 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
  *   down (on another fighter, the two swap); Escape or Ⓑ puts a held
  *   fighter back, then returns to the menu, which takes focus again.
  *
- * Start on the default line-up seals the bet on the bank's line. Start on a
- * moved formation asks the book for its own price first (doc 64 §1.6):
- * the menu becomes Stop pricing while the sims run, then Bet at ×N, Keep
- * placing and Back, or only Keep placing and Back when the book refuses
- * that placement.
+ * Start seals the bout on whatever stands, the default line-up or a moved
+ * one: placement is unpriced, and nothing is refused (§2.1 C1).
+ *
+ * On the Final, with a purse above 0, the menu also offers the Final bet
+ * (§6.2 B3): double or nothing on the whole purse. Taking it asks first
+ * (`DialogService.confirm`, saying what a loss takes); the toggle shows it
+ * taken (`aria-pressed`), and Start seals it with the bout. No odds are
+ * shown, because none are computed.
  *
  * The pointer works in both: a click on a fighter, then on a tile, moves it
  * (the scene's pointer handlers), and every menu item is clickable. The
@@ -64,7 +73,6 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                 (focusin)="onFocusIn()">
                 <h2 class="title">{{ t('story.colosseum.place.title') }}</h2>
                 <p class="intro">{{ intro() }}</p>
-                <p class="keys">{{ t('story.colosseum.place.pricingNote') }}</p>
                 <div class="placement-menu" role="group" [attr.aria-label]="t('story.colosseum.place.menuLabel')">
                     @for (option of options(); track option.value; let first = $first) {
                         <button
@@ -72,6 +80,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                             type="button"
                             libGameBtn
                             [variant]="first ? 'primary' : 'secondary'"
+                            [attr.aria-pressed]="option.value === 'bet' ? store.betTaken() : null"
                             [attr.data-testid]="'colosseum-place-' + option.value"
                             (click)="onSelected(option.value)"
                             (keydown.escape)="onEscape($event)">
@@ -79,8 +88,8 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                         </button>
                     }
                 </div>
-                @if (quoteText(); as text) {
-                    <p class="quote" role="status" aria-live="polite" data-testid="colosseum-placement-quote">{{ text }}</p>
+                @if (betText(); as text) {
+                    <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-bet">{{ text }}</p>
                 }
                 @if (store.mode() === 'grid') {
                     <p class="keys" data-testid="colosseum-placement-keys">{{ gridHelp() }}</p>
@@ -139,7 +148,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
             .status {
                 color: var(--pmd-gold, #f8d030);
             }
-            .quote {
+            .bet {
                 margin: 10px 0 0;
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1;
@@ -160,52 +169,33 @@ export class ColosseumPlacementComponent {
     private readonly trans = inject(TranslationService);
     private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('choice');
     private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+    private readonly dialogs = inject(DialogService);
 
-    /** The menu: placing, then whatever the book's quote allows. */
     /** Set for the rest of the press that took the grid back to the menu. */
     private gridBackPress = false;
 
-    private readonly choices = computed<readonly PlacementChoice[]>(() => {
-        switch (this.store.quote()?.state) {
-            case 'pricing':
-                return ['stop'];
-            case 'priced':
-                return ['accept', 'keep', 'back'];
-            case 'refused':
-                return ['keep', 'back'];
-            default:
-                return ['start', 'move', 'reset', 'back'];
-        }
-    });
+    /** The menu: Start first (the default line-up is one press away), the Final bet when offered, Back last. */
+    private readonly choices = computed<readonly PlacementChoice[]>(() =>
+        this.store.finalBet() === null ? ['start', 'move', 'reset', 'back'] : ['start', 'move', 'reset', 'bet', 'back'],
+    );
 
-    protected readonly options = computed<{ label: string; value: PlacementChoice }[]>(() => {
-        const quote = this.store.quote();
-        const multiple = quote?.state === 'priced' ? quote.multiple.toFixed(2) : '';
-        return this.choices().map(choice => ({ label: this.t(`story.colosseum.place.${choice}`, { multiple }), value: choice }));
-    });
+    protected readonly options = computed<{ label: string; value: PlacementChoice }[]>(() =>
+        this.choices().map(choice => ({ label: this.label(choice), value: choice })),
+    );
 
-    /** The book's answer on a moved formation, read out politely with it. */
-    protected readonly quoteText = computed(() => {
-        const quote = this.store.quote();
-        switch (quote?.state) {
-            case 'pricing':
-                return this.t('story.colosseum.place.pricing', { percent: Math.floor(quote.done * 100) });
-            case 'priced':
-                return this.t('story.colosseum.place.priced', { multiple: quote.multiple.toFixed(2), line: quote.line.toFixed(2) });
-            case 'refused':
-                return this.t('story.colosseum.place.refused', { line: quote.line.toFixed(2) });
-            default:
-                return '';
-        }
+    /** The bet's state, read out politely as it changes. */
+    protected readonly betText = computed(() => {
+        const stake = this.store.finalBet();
+        if (stake === null) return '';
+        return this.store.betTaken()
+            ? this.t('story.colosseum.finalBet.taken', { amount: fmt(stake), win: fmt(stake * BALANCE.colosseum.finalBetMultiple) })
+            : this.t('story.colosseum.finalBet.lede', { amount: fmt(stake) });
     });
 
     protected readonly intro = computed(() => {
         const edit = this.store.edit();
         if (!edit) return '';
-        return this.t('story.colosseum.place.intro', {
-            side: this.t(`story.colosseum.side.${edit.side}`),
-            depth: BALANCE.colosseum.formationDepth - 1,
-        });
+        return this.t('story.colosseum.place.intro', { depth: BALANCE.colosseum.formationDepth - 1 });
     });
 
     protected readonly gridHelp = computed(() =>
@@ -218,8 +208,6 @@ export class ColosseumPlacementComponent {
     protected readonly status = computed(() => {
         const edit = this.store.edit();
         if (!edit) return '';
-        // While a quote stands, the quote's own live region is the news.
-        if (this.store.quote()) return '';
         const labels = this.store.labels();
         const here = fighterAt(edit, edit.cursor);
         const front = edit.side === 'red' ? edit.area.x1 : edit.area.x0;
@@ -234,7 +222,7 @@ export class ColosseumPlacementComponent {
 
     constructor() {
         const destroyRef = inject(DestroyRef);
-        const dialogs = inject(DialogService);
+        const dialogs = this.dialogs;
 
         // The HUD under this panel claims the dialog bridge's arrows and pad
         // for its own surface, so an arrow here would walk focus out into the
@@ -281,7 +269,7 @@ export class ColosseumPlacementComponent {
             });
         // Back to the menu (Escape or Ⓑ in the grid): the first button takes
         // focus again, so the focus ring is never left on nothing. So does a
-        // new menu (a quote arriving or leaving swaps the buttons).
+        // new placement opening.
         effect(() => {
             this.choices();
             if (this.store.mode() === 'menu' && this.store.edit()) {
@@ -307,21 +295,50 @@ export class ColosseumPlacementComponent {
         this.onBack();
     }
 
-    /** Escape or Ⓑ on the menu: out of a quote back to placing, else back to the bet. */
+    /** Escape or Ⓑ on the menu: back to the run's panel, nothing sealed. */
     protected onBack(): void {
         if (this.gridBackPress) return;
-        if (this.store.quote()) this.store.keepPlacing();
-        else this.store.cancel();
+        this.store.cancel();
+    }
+
+    private label(choice: PlacementChoice): string {
+        if (choice !== 'bet') return this.t(`story.colosseum.place.${choice}`);
+        const stake = this.store.finalBet() ?? 0;
+        return this.store.betTaken()
+            ? this.t('story.colosseum.finalBet.drop')
+            : this.t('story.colosseum.finalBet.offer', { amount: fmt(stake) });
+    }
+
+    /**
+     * The Final bet's toggle. Taking it asks first, saying what a loss takes
+     * (§6.2 B3, B5: Marowak raising the stakes, never a casino); leaving it
+     * does not.
+     */
+    private async toggleBet(): Promise<void> {
+        const stake = this.store.finalBet();
+        if (stake === null) return;
+        if (this.store.betTaken()) {
+            this.store.setBet(false);
+            return;
+        }
+        const yes = await this.dialogs.confirm({
+            title: this.t('story.colosseum.finalBet.title'),
+            body: this.t('story.colosseum.finalBet.body', {
+                amount: fmt(stake),
+                win: fmt(stake * BALANCE.colosseum.finalBetMultiple),
+            }),
+            confirmLabel: this.t('story.colosseum.finalBet.confirm'),
+            cancelLabel: this.t('story.colosseum.finalBet.cancel'),
+            defaultTo: 'cancel',
+        });
+        // The placement may have closed while the question was up.
+        if (yes && this.store.finalBet() === stake) this.store.setBet(true);
     }
 
     protected onSelected(choice: PlacementChoice): void {
         switch (choice) {
-            case 'accept':
-                this.store.accept();
-                return;
-            case 'keep':
-            case 'stop':
-                this.store.keepPlacing();
+            case 'bet':
+                void this.toggleBet();
                 return;
             case 'start':
                 this.store.confirm();

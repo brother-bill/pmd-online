@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
-import { BALANCE } from '../../../shared/config/balance.config';
 import { bankFileName } from '../../../shared/lib/colosseum/colosseum-bank';
 import { colosseumSimVersion } from '../../../shared/lib/colosseum/colosseum-fingerprint';
 import { openFormation } from '../../../shared/lib/colosseum/colosseum-formation';
-import { anteFor } from '../../../shared/lib/colosseum/colosseum-run';
+import {
+    COLOSSEUM_ARMY_RUN_KEY,
+    COLOSSEUM_DISCARDED_RUN_KEY,
+    readArmyReceipt,
+} from '../../../shared/lib/colosseum/colosseum-army-receipt';
 import { frontColumn } from '../../../shared/lib/colosseum/colosseum-sim';
-import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
-import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { ServerClock } from '../clock/server-clock.service';
 import type { PmdProfile } from '../database/database.service';
 import { SaveService } from '../save/save.service';
@@ -16,30 +17,32 @@ import { SyncService } from '../sync/sync.service';
 import { ColosseumRunService } from './colosseum-run.service';
 
 /**
- * The run service's placed-formation price (doc 64 §1.6), on the shipped
- * bank: a moved formation is sealed only at the price the book quoted for
- * exactly that placement, and the default line-up keeps the bank's line.
+ * The run service over the v2 receipt (doc 64 v2), on the shipped bank:
+ * every step is one save transaction and one `markDirty`, a run starts free
+ * and drops v1's receipt, a sealed bout settles once on the service's own
+ * replay of its seed, a placed formation seals unpriced, a cash out pays the
+ * purse into carried Poké once, and a card the bank cannot replay is called
+ * off (R12). The reducer's every rule is `colosseum-army-receipt.spec.ts`'s;
+ * this is the seam around it.
  */
-describe('ColosseumRunService: a placed formation', () => {
-    const C = BALANCE.colosseum;
+describe('ColosseumRunService (doc 64 v2)', () => {
+    const CARRIED = 1234;
     let profile: PmdProfile;
-
-    // A few dozen sims, not the shipped few hundred: the price's rules are the
-    // subject here, and its sampling is `colosseum-book.spec.ts`'s.
-    const knob = C as unknown as { formationPriceSims: readonly number[] };
-    const shipped = knob.formationPriceSims;
+    let writes: number;
+    let dirty: number;
 
     beforeEach(() => {
-        knob.formationPriceSims = shipped.map(() => 40);
         console.debug = () => undefined;
         const bank = readFileSync(join(process.cwd(), 'public/colosseum', bankFileName(colosseumSimVersion())), 'utf8');
         vi.stubGlobal('fetch', () => Promise.resolve(new Response(bank, { status: 200 })));
-        // Sealed seeds from the CSPRNG, pinned: the run (and so the bout) is the same every time.
+        // Seeds from the CSPRNG, pinned: the run (and so its card and bouts) is the same every time.
         vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
             if (array instanceof Int32Array) array.fill(20261026);
             return array;
         });
-        profile = { money: C.minBuyIn, settings: {} } as unknown as PmdProfile;
+        profile = { money: CARRIED, settings: { [COLOSSEUM_DISCARDED_RUN_KEY]: '{"id":1}' } } as unknown as PmdProfile;
+        writes = 0;
+        dirty = 0;
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -47,71 +50,143 @@ describe('ColosseumRunService: a placed formation', () => {
                     useValue: {
                         mutateProfile: (fn: (p: PmdProfile) => { patch: Partial<PmdProfile>; result: unknown }) => {
                             const out = fn(profile);
+                            if (Object.keys(out.patch).length > 0) writes++;
                             profile = { ...profile, ...out.patch };
                             return Promise.resolve(out.result);
                         },
                     },
                 },
-                { provide: SyncService, useValue: { markDirty: () => undefined } },
-                { provide: ServerClock, useValue: { gameDay: () => '2026-10-26' } },
+                { provide: SyncService, useValue: { markDirty: () => dirty++ } },
+                { provide: ServerClock, useValue: { gameDay: () => '2026-10-29' } },
             ],
         });
     });
 
     afterEach(() => {
-        knob.formationPriceSims = shipped;
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
 
-    async function openRun(): Promise<ColosseumRunService> {
+    async function opened(): Promise<ColosseumRunService> {
         const service = TestBed.inject(ColosseumRunService);
         await service.enter();
         expect(service.book()).toBe('open');
-        expect(await service.buyIn(C.minBuyIn)).toBe(true);
         return service;
     }
 
-    /**
-     * The underdog (the longer line: a favourite's moved formation can be too
-     * sure a thing to price) with its first fighter one column back.
-     */
-    function moved(service: ColosseumRunService): { side: ColosseumSide; tiles: GridPosition[] } {
-        const line = service.currentLine()!;
-        const side: ColosseumSide = line.red >= line.blue ? 'red' : 'blue';
-        const { pit } = line.row.matchup;
-        const tiles = openFormation(side, line.row.matchup[side].length, pit).tiles.map(t => ({ ...t }));
-        tiles[0] = { x: frontColumn(pit, side) + (side === 'red' ? -1 : 1), y: tiles[0]!.y };
-        return { side, tiles };
+    async function drafted(): Promise<ColosseumRunService> {
+        const service = await opened();
+        expect(await service.start()).toBe(true);
+        expect(await service.draft([0, 1, 2])).toBe(true);
+        expect(service.phase()).toBe('place');
+        return service;
     }
 
-    it('refuses a placed formation it has not priced', async () => {
-        const service = await openRun();
-        const { side, tiles } = moved(service);
-        expect(await service.placeBet(side, anteFor(service.receipt()!.run), tiles)).toBe(false);
-        expect(service.refusal()).toBe('price');
-        expect(service.receipt()!.bet).toBeNull();
+    /** Take every pick between bouts the plain way (skip, the even spread, pass, shut) until the next placement. */
+    async function toPlacement(service: ColosseumRunService): Promise<void> {
+        for (let guard = 0; guard < 6 && service.phase() !== 'place'; guard++) {
+            const phase = service.phase();
+            if (phase === 'recruit') expect(await service.recruit({ kind: 'skip' })).toBe(true);
+            else if (phase === 'muster') expect(await service.muster()).toBe(true);
+            else if (phase === 'spoils') expect(await service.spoils(-1)).toBe(true);
+            else if (phase === 'stall') expect(await service.leaveStall()).toBe(true);
+            else break;
+        }
+    }
+
+    it('starts a run free, drops the v1 receipt, and deals the draft beside bout 1', async () => {
+        const service = await opened();
+        expect(service.phase()).toBeNull();
+        expect(service.gateOpen()).toBe(true);
+        expect(await service.start()).toBe(true);
+        expect(service.money()).toBe(CARRIED);
+        expect(profile.settings?.[COLOSSEUM_DISCARDED_RUN_KEY]).toBeUndefined();
+        expect(readArmyReceipt(profile.settings)).toEqual(service.receipt());
+        expect(service.phase()).toBe('draft');
+        expect(service.draftOffer()).toHaveLength(6);
+        expect(service.nextOpponent()?.bout).toBe(0);
+        // No army yet, so no matchup to stage.
+        expect(service.nextMatchup()).toBeNull();
+        expect(writes).toBe(1);
+        expect(dirty).toBe(1);
+        // A second start is refused while the run is live, and writes nothing.
+        expect(await service.start()).toBe(false);
+        expect(service.refusal()).toBe('liveRun');
+        expect(writes).toBe(1);
     });
 
-    it('seals a placed formation at its own quoted price, the same every time it is asked', async () => {
-        const service = await openRun();
-        const { side, tiles } = moved(service);
-        const progress: number[] = [];
-        const quote = await service.priceFormation(side, tiles, { onProgress: done => progress.push(done) });
-        expect(quote).not.toBe('cancelled');
-        expect(progress.at(-1)).toBe(1);
-        expect(await service.priceFormation(side, tiles)).toEqual(quote);
-        const multiple = (quote as { multiple: number | null }).multiple;
-        expect(multiple).not.toBeNull();
-        expect(await service.placeBet(side, anteFor(service.receipt()!.run), tiles)).toBe(true);
-        expect(service.receipt()!.bet).toMatchObject({ multiple, formation: tiles });
+    it('drafts an army that fights as Red at the bout\'s level, with its frozen moves', async () => {
+        const service = await drafted();
+        const r = service.receipt()!;
+        expect(r.run.army.map(s => s.count)).toEqual([1, 1, 1]);
+        const matchup = service.nextMatchup()!;
+        expect(matchup.red.map(f => f.species)).toEqual(r.run.army.map(s => s.species));
+        expect(matchup.blue).toEqual(service.nextOpponent()!.fighters);
+        const fighter = service.armyFighter(r.run.army[0]!.species, 0);
+        expect(matchup.red[0]).toEqual(fighter);
+        expect(fighter.moves.length).toBeGreaterThan(0);
     });
 
-    it('stops a pricing the caller cancelled, and keeps no quote from it', async () => {
-        const service = await openRun();
-        const { side, tiles } = moved(service);
-        expect(await service.priceFormation(side, tiles, { cancelled: () => true })).toBe('cancelled');
-        expect(await service.placeBet(side, anteFor(service.receipt()!.run), tiles)).toBe(false);
-        expect(service.refusal()).toBe('price');
+    it('seals a bout and settles it once, on its own replay of the seed', async () => {
+        const service = await drafted();
+        expect(service.finalBet()).toBeNull();
+        expect(await service.startBout()).toBe(true);
+        expect(service.phase()).toBe('bout');
+        const record = service.receipt()!.boutRecord!;
+        expect(record).toMatchObject({ bout: 0, seed: 20261026 });
+        expect(record.formation).toBeUndefined();
+        const plan = service.openBoutPlan()!;
+        expect(plan.backed).toBe('red');
+        expect(await service.settle(record.seed)).toBe(true);
+        const after = service.receipt()!;
+        expect(after.last).toMatchObject({ bout: 0, winner: plan.result.winner });
+        expect(after.run.bout).toBe(1);
+        // Carried Poké never moves mid-run: only the payout does.
+        expect(service.money()).toBe(CARRIED);
+        // The second settle finds no open bout.
+        expect(await service.settle(record.seed)).toBe(false);
+        expect(service.refusal()).toBe('mismatch');
+        expect(service.receipt()!.rev).toBe(after.rev);
+    });
+
+    it('seals a placed formation as it stands, unpriced (§2.1 C1)', async () => {
+        const service = await drafted();
+        const { pit, red } = service.nextMatchup()!;
+        const tiles = openFormation('red', red.length, pit).tiles.map(t => ({ ...t }));
+        tiles[0] = { x: frontColumn(pit, 'red') - 1, y: tiles[0]!.y };
+        expect(await service.startBout({ formation: tiles })).toBe(true);
+        expect(service.receipt()!.boutRecord!.formation).toEqual(tiles);
+        const plan = service.openBoutPlan()!;
+        const first = plan.opening.find(e => plan.sides.get(e.id) === 'red')!;
+        expect(first.position).toEqual(tiles[0]);
+    });
+
+    it('cashes out between bouts: the purse into carried Poké, once', async () => {
+        const service = await drafted();
+        expect(await service.startBout()).toBe(true);
+        expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+        await toPlacement(service);
+        const purse = service.receipt()!.run.purse;
+        expect(await service.cashOut()).toBe(true);
+        const r = service.receipt()!;
+        expect(r.paid).toBe(true);
+        expect(r.run).toMatchObject({ over: true, endReason: 'cashOut', payout: purse });
+        expect(service.money()).toBe(CARRIED + purse);
+        expect(service.phase()).toBe('over');
+        expect(await service.cashOut()).toBe(false);
+        expect(service.money()).toBe(CARRIED + purse);
+    });
+
+    it('calls off a run whose card this bank cannot replay, on entry (R12)', async () => {
+        const service = await drafted();
+        const r = service.receipt()!;
+        profile = {
+            ...profile,
+            settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: JSON.stringify({ ...r, simVersion: 'another-build' }) },
+        };
+        await service.refresh();
+        expect(service.receipt()).toMatchObject({ paid: true, run: { over: true, endReason: 'calledOff', payout: 0 } });
+        expect(service.money()).toBe(CARRIED);
+        expect(service.phase()).toBe('over');
     });
 });

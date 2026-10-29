@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
-import type { ColosseumSettled } from '../../../shared/lib/colosseum/colosseum-receipt';
+import type { ArmyRecruitChoice, ArmySettled } from '../../../shared/lib/colosseum/colosseum-army-receipt';
 import type { HopReach } from '../../../shared/lib/colosseum/colosseum-hop-in';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { ColosseumLogLine } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
@@ -17,11 +17,11 @@ import type { StrengthSample } from '../../../shared/components/overlays/colosse
 export type ColosseumStage =
     /** The scene is building the arena or loading the book. */
     | 'loading'
-    /** Panels follow the run's phase (buy-in, bet, spoils, stall, Finale offer). */
+    /** Panels follow the run's phase (start, draft, recruit, muster, Spoils, stall, the next bout). */
     | 'ready'
     /**
-     * The player is placing the side they backed (doc 64 §1.6); the
-     * placement overlay has the controls and the HUD's panels stand down.
+     * The player is placing their army (doc 64 v2 §2.1); the placement
+     * overlay has the controls and the HUD's panels stand down.
      */
     | 'placing'
     /** A bout is playing; only the speed control and the scoreboard show. */
@@ -79,14 +79,14 @@ export interface HopMoveView {
 
 /**
  * What the hop-in asks of the player right now (doc 64 §3.6): which of the
- * backed side's fighters to take (or switch to), or the pilot's order for
+ * army's fighters to take (or switch to), or the pilot's order for
  * this turn. The bout is paused on it until the HUD answers.
  */
 export type ColosseumHopPrompt =
     | {
           phase: 'pick';
           turn: number;
-          /** Hop-ins left this run (taking the first fighter of a bet spends one). */
+          /** Hop-ins left this run (taking the first fighter of a bout spends one). */
           left: number;
           fighters: HopFighterView[];
           /** The fighter under control now (a switch), or null. */
@@ -136,12 +136,22 @@ export interface ColosseumControl {
 export type ColosseumPanel = 'kit' | 'log';
 
 export interface ColosseumHudActions {
-    buyIn(amount: number): Promise<boolean>;
-    bet(side: ColosseumSide, stake: number): Promise<boolean>;
+    /** Start a run (free). */
+    start(): Promise<boolean>;
+    /** Draft the offered species at these indices. */
+    draft(picks: readonly number[]): Promise<boolean>;
+    recruit(choice: ArmyRecruitChoice): Promise<boolean>;
+    /** Place the reinforcements; omitted is the even spread. */
+    muster(adds?: readonly number[]): Promise<boolean>;
     spoils(pick: number, replace?: number): Promise<boolean>;
     buyStall(pick: number, replace?: number): Promise<boolean>;
     leaveStall(): Promise<boolean>;
-    acceptFinale(): Promise<boolean>;
+    /**
+     * To the sand: the army walks out, the placement opens, and its Start
+     * seals the bout (and on the Final, the bet). False when the player
+     * stepped back, or the seal was refused.
+     */
+    toSand(): Promise<boolean>;
     cashOut(): Promise<boolean>;
     continueAfterSettle(): void;
     setSpeed(speed: 1 | 2 | 3): void;
@@ -175,7 +185,7 @@ export class ColosseumHudStore {
     private readonly _active = signal(false);
     private readonly _stage = signal<ColosseumStage>('loading');
     private readonly _watch = signal<ColosseumWatch | null>(null);
-    private readonly _settled = signal<ColosseumSettled | null>(null);
+    private readonly _settled = signal<ArmySettled | null>(null);
     private readonly _busy = signal(false);
     private readonly _log = signal<readonly ColosseumLogLine[]>([]);
     private readonly _samples = signal<readonly StrengthSample[]>([]);
@@ -204,8 +214,8 @@ export class ColosseumHudStore {
     readonly paused = this._paused.asReadonly();
     /**
      * The side standing at the WEST gate (screen left), as the presenter
-     * staged it (`westSideOf`). The scoreboard and the bet's side cards lay
-     * themselves out by it, so they always match the field.
+     * staged it (`westSideOf`). The scoreboard lays itself out by it, so it
+     * always matches the field.
      */
     readonly west = this._west.asReadonly();
     /** [screen left, screen right]. */
@@ -280,7 +290,7 @@ export class ColosseumHudStore {
         this._watch.set(watch);
     }
 
-    setSettled(settled: ColosseumSettled | null): void {
+    setSettled(settled: ArmySettled | null): void {
         this._settled.set(settled);
     }
 

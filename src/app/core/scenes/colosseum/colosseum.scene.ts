@@ -16,7 +16,7 @@ import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-par
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../../../shared/lib/colosseum/colosseum-sim';
 import { openFormation, type FormationEdit } from '../../../shared/lib/colosseum/colosseum-formation';
-import { FINALE_BOUT } from '../../../shared/lib/colosseum/colosseum-run';
+import { FINAL_BOUT, ladderRowFor } from '../../../shared/lib/colosseum/colosseum-opponents';
 import type { ColosseumMatchup, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import { AssetService } from '../../services/asset.service';
 import { MusicService } from '../../services/music/music.service';
@@ -39,7 +39,6 @@ import { LogPacer } from '../../../shared/components/overlays/colosseum/colosseu
 import {
     hopAimHits,
     hopFrontier,
-    hopInsLeft,
     hopMoveChoices,
     hopPilot,
     orderFor,
@@ -79,8 +78,22 @@ import { ARENA_DARK, paintArena } from './colosseum-arena-paint';
 import type { DegradeTier } from './colosseum-degrade';
 import { freezeSceneClock } from './colosseum-pause';
 
+/** The ladder row the Final is fought on: the presentation's "big night" (crowd, cheer, title). */
+const FINAL_ROW = ladderRowFor(FINAL_BOUT);
+
+/** The army's side: Red, always at the west gate (doc 64 v2 §0). */
+const ARMY = 'red' as const satisfies ColosseumSide;
+
 /**
- * Marowak's Colosseum, phase 1 (doc 64 §10): a solo run over a pit.
+ * What the sand shows between bouts, as a key: the opponent's row and the
+ * army as it now stands, so a recruit or a muster re-stages the line-up.
+ */
+function stagedKey(matchup: ColosseumMatchup): string {
+    return `${matchup.id}|${matchup.red.map(f => `${f.species}:${f.level}`).join(',')}`;
+}
+
+/**
+ * Marowak's Colosseum (doc 64 v2): a solo army run over a pit.
  *
  * The arena is placeholder art built from SHIPPED pieces, never boxes: the
  * ground is painted (`colosseum-arena-paint.ts`: a packed-earth pit with
@@ -93,9 +106,12 @@ import { freezeSceneClock } from './colosseum-pause';
  * replaces the walls, the paint and the props; the presenter and the HUD
  * seam stay.
  *
- * Every Poké step goes through `ColosseumRunService` (one save transaction
+ * Every step goes through `ColosseumRunService` (one save transaction
  * each); this scene keeps the sand in step with the receipt and plays the
- * sealed bout through `ColosseumPresenter`.
+ * sealed bout through `ColosseumPresenter`. Between bouts the HUD owns the
+ * picks (start, draft, recruit, muster, Spoils, stall); the scene's own
+ * part is the next bout: the reveal, the placement and the bout itself.
+ * The army is Red and always stands west.
  */
 
 export interface ColosseumSceneData {
@@ -189,7 +205,8 @@ export class ColosseumScene extends BaseScene {
     private actionZoom = 0;
     private actionZoomAt = 0;
     private presenter: ColosseumPresenter | null = null;
-    private stagedMatchupId: string | null = null;
+    /** What the sand shows between bouts: the army against the next opponent (`stagedKey`). */
+    private stagedKey: string | null = null;
     private boutRunning = false;
     private speed: ColosseumSpeed = BALANCE.colosseumPresenter.soloSpeed as ColosseumSpeed;
     private forcedTier: DegradeTier | null = null;
@@ -249,12 +266,14 @@ export class ColosseumScene extends BaseScene {
         provideBadgeSheets(this, this.sheetLoader);
         this.cameras.main.setBackgroundColor(DARK_HEX);
         this.unbindHud = this.hud.bind({
-            buyIn: amount => this.act(() => this.runService.buyIn(amount)),
-            bet: (side, stake) => this.bet(side, stake),
+            start: () => this.act(() => this.runService.start()),
+            draft: picks => this.act(() => this.runService.draft(picks)),
+            recruit: choice => this.act(() => this.runService.recruit(choice)),
+            muster: adds => this.act(() => this.runService.muster(adds)),
             spoils: (pick, replace) => this.act(() => this.runService.spoils(pick, replace)),
             buyStall: (pick, replace) => this.act(() => this.runService.buyStall(pick, replace)),
             leaveStall: () => this.act(() => this.runService.leaveStall()),
-            acceptFinale: () => this.act(() => this.runService.acceptFinale()),
+            toSand: () => this.toSand(),
             cashOut: () => this.act(() => this.runService.cashOut()),
             continueAfterSettle: () => {
                 this.hud.setSettled(null);
@@ -317,8 +336,7 @@ export class ColosseumScene extends BaseScene {
 
         await this.runService.enter();
         if (!this.visitActive(visit)) return;
-        const r = this.runService.receipt();
-        const pit = this.pitFor(r && !r.paid ? this.runService.currentRow()?.matchup ?? null : null);
+        const pit = this.pitFor(this.runService.nextMatchup() ?? this.runService.nextOpponent()?.row.matchup ?? null);
         this.buildArena(pit.w, pit.h);
         this.presenter = this.makePresenter();
         // colo3d lane: offer this scene to the 2D/3D toggle.
@@ -381,7 +399,7 @@ export class ColosseumScene extends BaseScene {
         this.crowd = null;
         this.hosts = [];
         this.layout = null;
-        this.stagedMatchupId = null;
+        this.stagedKey = null;
         this.boutRunning = false;
         this.hopWait = null;
         this.unbindHud?.();
@@ -390,7 +408,7 @@ export class ColosseumScene extends BaseScene {
 
     // ─── The arena ─────────────────────────────────────────────────────────
 
-    private pitFor(matchup: ColosseumMatchup | null): { w: number; h: number } {
+    private pitFor(matchup: Pick<ColosseumMatchup, 'pit'> | null): { w: number; h: number } {
         if (matchup) return matchup.pit;
         const [w, h] = BALANCE.colosseum.ladder[0]!.pit;
         return { w, h };
@@ -572,7 +590,7 @@ export class ColosseumScene extends BaseScene {
      */
     private castCrowdFor(matchup: ColosseumMatchup): void {
         if (this.crowdBout.id === matchup.id) return;
-        this.crowdBout = { id: matchup.id, finale: matchup.bout >= FINALE_BOUT };
+        this.crowdBout = { id: matchup.id, finale: matchup.bout >= FINAL_ROW };
         const pit = this.layout?.pit;
         if (pit && pit.w === matchup.pit.w && pit.h === matchup.pit.h) this.stampCrowd();
     }
@@ -727,7 +745,7 @@ export class ColosseumScene extends BaseScene {
 
     /**
      * Fit the camera: between bouts the pit, the apron and the front tiers
-     * above the betting panel; while a bout plays the pit and its apron under
+     * beside the run's panel; while a bout plays the pit and its apron under
      * the scoreboard (and from there the action camera closes in).
      */
     private frameCamera(animate: boolean): void {
@@ -893,7 +911,7 @@ export class ColosseumScene extends BaseScene {
             this.presenter?.destroy();
             this.buildArena(pit.w, pit.h);
             this.presenter = this.makePresenter();
-            this.stagedMatchupId = null;
+            this.stagedKey = null;
         }
     }
 
@@ -908,7 +926,7 @@ export class ColosseumScene extends BaseScene {
         this.syncing = this.syncing.then(() => this.sync()).catch(this.crashReports.reportRejection('colosseum.sync'));
     }
 
-    /** Bring the sand in line with the receipt: reveal, replay, or rest. */
+    /** Bring the sand in line with the receipt: reveal the next bout, replay a sealed one, or rest. */
     private async sync(): Promise<void> {
         if (this.boutRunning || this.hud.stage() === 'settled' || !this.presenter) return;
         const phase = this.runService.phase();
@@ -916,20 +934,20 @@ export class ColosseumScene extends BaseScene {
             await this.playSealedBout();
             return;
         }
-        if (phase === 'bet') {
-            const row = this.runService.currentRow();
-            if (row && row.matchup.id !== this.stagedMatchupId) await this.reveal(row.matchup);
+        if (phase === 'place') {
+            const matchup = this.runService.nextMatchup();
+            if (matchup && stagedKey(matchup) !== this.stagedKey) await this.reveal(matchup);
         }
         this.frameCamera(true);
     }
 
-    /** Both sides walk out to their gates for the scouting look. */
+    /** The army and the next opponent walk out to their gates for the scouting look. */
     private async reveal(matchup: ColosseumMatchup): Promise<void> {
         this.castCrowdFor(matchup);
         this.ensurePit(matchup.pit);
         this.frameCamera(true);
-        // Red fights from the west gate and Blue from the east, always: the
-        // sides line up where they will fight.
+        // The army (Red) fights from the west gate and the opponent (Blue)
+        // from the east, always: the sides line up where they will fight.
         const sim = new ColosseumSim(matchup, { seed: 0 });
         const opening = sim.entities.map(e => ({ ...e, position: { ...e.position } }));
         const plan: ColosseumBoutPlan = {
@@ -941,7 +959,7 @@ export class ColosseumScene extends BaseScene {
             turns: [],
             result: { winner: null, reason: 'ko', turns: 0, hpShare: { red: 1, blue: 1 }, survivors: { red: 0, blue: 0 }, strikes: 0 },
         };
-        this.stagedMatchupId = matchup.id;
+        this.stagedKey = stagedKey(matchup);
         this.stagedIds = {
             red: opening.filter(e => plan.sides.get(e.id) === 'red').map(e => e.id),
             blue: opening.filter(e => plan.sides.get(e.id) === 'blue').map(e => e.id),
@@ -952,38 +970,31 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * Lock a bet: first the placement phase (doc 64 §1.6), where the player
-     * arranges the side they backed, then the sealed bet with that
-     * formation. Back from the placement returns to the bet panel with
-     * nothing staked.
+     * To the sand: the placement phase (doc 64 v2 §2.1), where the player
+     * arranges the army, then the sealed bout with that formation (and on
+     * the Final, the bet, §6.2). Back from the placement returns to the
+     * run's panel with nothing sealed.
      */
-    private async bet(side: ColosseumSide, stake: number): Promise<boolean> {
-        const row = this.runService.currentRow();
-        if (!row || !this.presenter) return false;
+    private async toSand(): Promise<boolean> {
         await this.syncing;
-        if (this.stagedMatchupId !== row.matchup.id) await this.reveal(row.matchup);
+        const matchup = this.runService.nextMatchup();
+        if (!matchup || !this.presenter || this.runService.phase() !== 'place') return false;
+        if (this.stagedKey !== stagedKey(matchup)) await this.reveal(matchup);
         if (!this.scene.isActive()) return false;
-        const edit = openFormation(side, row.matchup[side].length, row.matchup.pit);
+        const edit = openFormation(ARMY, matchup.red.length, matchup.pit);
         this.hud.setStage('placing');
         this.frameCamera(true);
-        const labels = row.matchup[side].map(f =>
-            this.trans.instant('story.colosseum.place.fighter', { species: f.species, level: f.level }),
-        );
-        const line = this.runService.currentLine();
-        const outcome = await this.placement.open(edit, labels, {
-            line: line ? line[side] : 0,
-            price: (tiles, opts) =>
-                this.runService.priceFormation(side, tiles, { ...opts, cancelled: () => opts.cancelled() || !this.scene.isActive() }),
-        });
-        this.restageDefault(side, edit);
+        const labels = matchup.red.map(f => this.trans.instant('story.colosseum.place.fighter', { species: f.species, level: f.level }));
+        const outcome = await this.placement.open(edit, labels, { finalBet: this.runService.finalBet() });
+        this.restageDefault(ARMY, edit);
         if (!this.scene.isActive()) return false;
         if (!outcome) {
             this.hud.setStage('ready');
             this.frameCamera(true);
             return false;
         }
-        const ok = await this.runService.placeBet(side, stake, outcome.tiles);
-        if (ok && outcome.tiles) this.showFormation(side, outcome.tiles);
+        const ok = await this.runService.startBout({ ...(outcome.tiles ? { formation: outcome.tiles } : {}), finalBet: outcome.finalBet });
+        if (ok && outcome.tiles) this.showFormation(ARMY, outcome.tiles);
         this.hud.setStage('ready');
         if (ok) this.queueSync();
         else this.frameCamera(true);
@@ -1001,7 +1012,7 @@ export class ColosseumScene extends BaseScene {
         return { x, y };
     }
 
-    /** Stand the backed side on `tiles` (the sealed bout re-stages from its plan anyway). */
+    /** Stand a side on `tiles` (the sealed bout re-stages from its plan anyway). */
     private showFormation(side: ColosseumSide, tiles: readonly { x: number; y: number }[]): void {
         this.stagedIds[side].forEach((id, i) => {
             const t = tiles[i];
@@ -1107,7 +1118,7 @@ export class ColosseumScene extends BaseScene {
     }
 
     /**
-     * Play the open bet's sealed bout, then settle it (once). A bout whose
+     * Play the open bout from its seal, then settle it (once). A bout whose
      * hop-in bell rings plays LIVE (`openLiveBout`): each turn is simulated
      * as it comes, so it can wait on the player's order first; any other
      * bout plays its sealed plan. Both are the same `ColosseumSim` run from
@@ -1116,18 +1127,22 @@ export class ColosseumScene extends BaseScene {
      */
     private async playSealedBout(): Promise<void> {
         const plan = this.runService.openBoutPlan();
-        const bet = this.runService.receipt()?.bet;
-        if (!plan || !bet) {
-            // The row left the bank (a new build mid-run): settle as a push.
-            if (bet) await this.runService.settle(bet.seed);
+        const record = this.runService.receipt()?.boutRecord;
+        if (!record) return;
+        if (!plan) {
+            // The bout cannot be replayed on this bank (a new build mid-run):
+            // Marowak calls the card off and pays the purse (R12).
+            await this.runService.callOff();
+            this.frameCamera(true);
             return;
         }
         const bell = this.runService.hopInBellTurn();
         const live = bell !== null ? this.runService.openLiveBout() : null;
+        const title = this.boutTitle(record.bout);
         if (live && bell !== null) {
             this.liveBout = live;
             try {
-                await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, bet.seed, bell), false);
+                await this.playBout({ matchup: plan.matchup, opening: live.opening, sides: live.sides, backed: plan.backed }, this.liveSource(live, record.seed, bell), title, false);
             } finally {
                 this.liveBout = null;
                 this.controlBell = null;
@@ -1135,8 +1150,8 @@ export class ColosseumScene extends BaseScene {
                 this.hud.setControl(null);
             }
         }
-        else await this.playBout(plan, planSource(plan), false);
-        const settled = await this.runService.settle(bet.seed);
+        else await this.playBout(plan, planSource(plan), title, false);
+        const settled = await this.runService.settle(record.seed);
         if (settled) {
             const last = this.runService.receipt()?.last ?? null;
             this.hud.setSettled(last);
@@ -1164,10 +1179,10 @@ export class ColosseumScene extends BaseScene {
             if (live.sim.result) return null;
             const turn = live.nextTurn();
             if (turn >= bell) {
-                let hop = this.runService.receipt()?.bet?.hop;
+                let hop = this.runService.receipt()?.boutRecord?.hop;
                 if (!hop) {
                     await this.runService.openHopIn(seed);
-                    hop = this.runService.receipt()?.bet?.hop;
+                    hop = this.runService.receipt()?.boutRecord?.hop;
                     if (hop) this.hud.appendLog([this.logWriter!.line(turn, 'hopBell')]);
                 }
                 if (hop && !hop.orders.some(o => o.turn === turn) && turn > hopFrontier(hop)) {
@@ -1200,32 +1215,32 @@ export class ColosseumScene extends BaseScene {
             this.answerHop(hop?.phase === 'order' || (hop?.phase === 'pick' && hop.current) ? 'release' : null);
             return;
         }
-        const pilot = hopPilot(this.runService.receipt()?.bet?.hop);
+        const pilot = hopPilot(this.runService.receipt()?.boutRecord?.hop);
         const want = pilot ? 'release' : 'take';
         this.pendingControl = this.pendingControl === want ? null : want;
         if (want === 'take' && this.pendingControl && !this.canTakeControl()) this.pendingControl = null;
         this.publishControl(live);
     }
 
-    /** The bet has spent its hop-in already, or the run has one left. */
+    /** The bout has spent its hop-in already, or the run has one left. */
     private canTakeControl(): boolean {
-        const r = this.runService.receipt();
-        return !!r?.bet && (r.bet.hop?.id != null || hopInsLeft(r) > 0);
+        const record = this.runService.receipt()?.boutRecord;
+        return !!record && (record.hop?.id != null || this.runService.hopInsLeft() > 0);
     }
 
     private publishControl(live: LiveBout): void {
-        const bet = this.runService.receipt()?.bet;
+        const record = this.runService.receipt()?.boutRecord;
         const bell = this.controlBell;
-        if (!bet || bell === null) {
+        if (!record || bell === null) {
             this.hud.setControl(null);
             return;
         }
-        const pilot = hopPilot(bet.hop);
+        const pilot = hopPilot(record.hop);
         const standing = pilot && live.sim.entities.some(e => e.id === pilot && e.stats.hp > 0);
         this.presenter?.setPilot(standing ? pilot : null);
         this.hud.setControl({
             bell,
-            open: !!bet.hop && (pilot !== null || this.canTakeControl()),
+            open: !!record.hop && (pilot !== null || this.canTakeControl()),
             pilot: pilot ? this.fighterView(live, pilot) : null,
             pending: this.pendingControl,
         });
@@ -1236,7 +1251,7 @@ export class ColosseumScene extends BaseScene {
      * whether an order was saved (else the AI plays it, saved as seen).
      */
     private async controlTurn(live: LiveBout, seed: number, turn: number): Promise<boolean> {
-        const hop = this.runService.receipt()?.bet?.hop;
+        const hop = this.runService.receipt()?.boutRecord?.hop;
         if (!hop) return false;
         const saved = hopPilot(hop);
         const pending = this.pendingControl;
@@ -1277,7 +1292,7 @@ export class ColosseumScene extends BaseScene {
     }
 
     private async saveOrder(seed: number, live: LiveBout, turn: number, pilot: string, order: HopOrder): Promise<boolean> {
-        const before = hopPilot(this.runService.receipt()?.bet?.hop);
+        const before = hopPilot(this.runService.receipt()?.boutRecord?.hop);
         const ok = await this.runService.saveHopOrder(seed, { ...order, id: pilot });
         if (ok && before !== pilot) {
             this.hud.appendLog([this.logWriter!.line(turn, 'hopClaim', { who: this.logRoster.get(pilot)?.label ?? pilot }, live.sides.get(pilot))]);
@@ -1305,20 +1320,19 @@ export class ColosseumScene extends BaseScene {
         };
     }
 
-    /** Pause: the backed side's standing fighters, numbered on the field; wait for the pick. */
+    /** Pause: the army's standing fighters, numbered on the field; wait for the pick. */
     private askPick(live: LiveBout, turn: number, current: string | null): Promise<HopPickChoice> {
         const r = this.runService.receipt();
-        const backed = r?.bet?.side;
         const fighters = live.sim.entities
-            .filter(e => e.stats.hp > 0 && live.sides.get(e.id) === backed)
+            .filter(e => e.stats.hp > 0 && live.sides.get(e.id) === ARMY)
             .map((e, i) => this.fighterView(live, e.id, i + 1));
-        if (!r || fighters.length === 0) return Promise.resolve(current ? 'release' : null);
+        if (!r?.boutRecord || fighters.length === 0) return Promise.resolve(current ? 'release' : null);
         return new Promise(resolve => {
             this.hopWait = {
                 choices: [],
                 resolve: v => resolve(v === 'release' ? 'release' : typeof v === 'string' && fighters.some(f => f.id === v) ? v : null),
             };
-            this.hud.setHop({ phase: 'pick', turn, left: hopInsLeft(r), fighters, current });
+            this.hud.setHop({ phase: 'pick', turn, left: this.runService.hopInsLeft(), fighters, current });
         });
     }
 
@@ -1387,7 +1401,12 @@ export class ColosseumScene extends BaseScene {
     private logWriter: LogWriter | null = null;
     private logRoster: ReadonlyMap<string, LogFighter> = new Map();
 
-    private async playBout(staging: BoutStaging & Pick<ColosseumBoutPlan, 'matchup'>, source: TurnSource, exhibition: boolean): Promise<PresenterFrameStats | null> {
+    private async playBout(
+        staging: BoutStaging & Pick<ColosseumBoutPlan, 'matchup'>,
+        source: TurnSource,
+        title: string,
+        exhibition: boolean,
+    ): Promise<PresenterFrameStats | null> {
         const presenter = this.presenter;
         if (!presenter) return null;
         this.boutRunning = true;
@@ -1405,11 +1424,11 @@ export class ColosseumScene extends BaseScene {
             this.startLinesFor(staging);
             await this.presenter!.stage(staging);
             this.presenter!.resetFrameStats();
-            this.presenter!.setPilot(exhibition ? null : hopPilot(this.runService.receipt()?.bet?.hop));
+            this.presenter!.setPilot(exhibition ? null : hopPilot(this.runService.receipt()?.boutRecord?.hop));
             const turnLimit = colosseumTurnLimit(bodies);
-            const title = this.boutTitle(staging.matchup);
-            const kitSides = exhibition ? [] : (['red', 'blue'] as const).filter(side => side === staging.backed && (this.runService.receipt()?.run.kit.length ?? 0) > 0);
-            this.hud.appendLog(kitSides.map(side => this.logWriter!.line(0, 'kit', { n: this.runService.receipt()?.run.kit.length ?? 0, side }, side)));
+            // The run's kit goes on the army (Red), and the log says so at the bell.
+            const kitN = exhibition ? 0 : (this.runService.receipt()?.run.kit.length ?? 0);
+            if (kitN > 0) this.hud.appendLog([this.logWriter!.line(0, 'kit', { n: kitN, side: ARMY }, ARMY)]);
             const publish = (turn: number) => {
                 const summary = this.presenter!.sideSummary();
                 const watch: ColosseumWatch = {
@@ -1426,9 +1445,9 @@ export class ColosseumScene extends BaseScene {
             };
             const first = publish(0);
             this.hud.pushSample({ turn: 0, red: first.red, blue: first.blue });
-            this.cheer(staging.matchup.bout >= FINALE_BOUT ? 1 : 0.6);
-            // The Finale opens to the whole house on its feet.
-            if (staging.matchup.bout >= FINALE_BOUT) this.crowd?.emote(CROWD_EMOTES.comeback, this.cameras.main.midPoint.x);
+            this.cheer(staging.matchup.bout >= FINAL_ROW ? 1 : 0.6);
+            // The Final opens to the whole house on its feet.
+            if (staging.matchup.bout >= FINAL_ROW) this.crowd?.emote(CROWD_EMOTES.comeback, this.cameras.main.midPoint.x);
             this.worstDeficit = { red: 0, blue: 0 };
             this.comebackShown = false;
             let lastTurn = 0;
@@ -1478,9 +1497,10 @@ export class ColosseumScene extends BaseScene {
         }
     }
 
-    private boutTitle(matchup: ColosseumMatchup): string {
-        if (matchup.bout >= FINALE_BOUT) return this.trans.instant('story.colosseum.title.finale');
-        return this.trans.instant('story.colosseum.title.bout', { n: matchup.bout + 1 });
+    /** The scoreboard's title for the run's bout `bout` (0-based): "Bout 3", or the Final. */
+    private boutTitle(bout: number): string {
+        if (bout >= FINAL_BOUT) return this.trans.instant('story.colosseum.title.finale');
+        return this.trans.instant('story.colosseum.title.bout', { n: bout + 1 });
     }
 
     /**
@@ -1519,8 +1539,8 @@ export class ColosseumScene extends BaseScene {
     // ─── Test API ──────────────────────────────────────────────────────────
 
     /**
-     * Play bout `bout` of the card drawn by `seed` as an exhibition: no
-     * Poké, no receipt (`__pmdTestApi.colosseumExhibition`, the Finale
+     * Play ladder row `bout` of the card drawn by `seed` as an exhibition:
+     * no Poké, no receipt (`__pmdTestApi.colosseumExhibition`, the Final
      * showcase). Resolves with the presenter's frame report.
      */
     async debugColosseumExhibition(bout: number, seed: number): Promise<PresenterFrameStats | null> {
@@ -1528,8 +1548,9 @@ export class ColosseumScene extends BaseScene {
         const row = this.runService.previewRow(bout, seed);
         if (!row) return null;
         const plan = planBout(row.matchup, seed, {});
-        const stats = await this.playBout(plan, planSource(plan), true);
-        this.stagedMatchupId = null;
+        const title = row.matchup.bout >= FINAL_ROW ? this.boutTitle(FINAL_BOUT) : this.trans.instant('story.colosseum.title.bout', { n: row.matchup.bout + 1 });
+        const stats = await this.playBout(plan, planSource(plan), title, true);
+        this.stagedKey = null;
         this.hud.setWatch(null);
         this.hud.setStage('ready');
         this.frameCamera(true);
@@ -1539,6 +1560,7 @@ export class ColosseumScene extends BaseScene {
     debugColosseumState() {
         const r = this.runService.receipt();
         const sealed = this.runService.phase() === 'bout' ? this.runService.openBoutPlan() : null;
+        const record = r?.boutRecord ?? null;
         return {
             money: this.runService.money(),
             phase: this.runService.phase(),
@@ -1547,9 +1569,18 @@ export class ColosseumScene extends BaseScene {
                       id: r.id,
                       rev: r.rev,
                       bout: r.run.bout,
+                      hearts: r.run.hearts,
                       purse: r.run.purse,
+                      army: r.run.army.map(s => ({ species: s.species, count: s.count, from: s.from })),
+                      kit: r.run.kit.length,
+                      pick: r.pick,
+                      over: r.run.over,
+                      endReason: r.run.endReason ?? null,
+                      payout: r.run.payout ?? null,
                       paid: r.paid,
-                      bet: r.bet ? { side: r.bet.side, stake: r.bet.stake, seed: r.bet.seed } : null,
+                      sealed: record
+                          ? { bout: record.bout, seed: record.seed, formation: !!record.formation, finalBet: record.finalBet?.stake ?? null, hop: !!record.hop }
+                          : null,
                       last: r.last,
                   }
                 : null,

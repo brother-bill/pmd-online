@@ -7444,7 +7444,7 @@
             },
             "title": {
                 "bout": "Combate {{n}}",
-                "finale": "La Gran Final"
+                "finale": "La Final"
             },
             "bout": {
                 "of": "Combate {{n}} de {{total}}"
@@ -7459,33 +7459,19 @@
                 "loading": "Marowak está abriendo el libro…",
                 "closed": "El libro está cerrado ahora mismo. Vuelve tras la próxima actualización."
             },
-            "buyin": {
-                "title": "Entrada",
-                "lede": "Tu entrada se convierte en la bolsa con la que apuestas. De {{min}} a {{max}} P, solo Poké que lleves.",
-                "short": "Necesitas llevar al menos {{min}} P para entrar.",
-                "amount": "Importe de la entrada",
-                "go": "Entrar por {{amount}} P",
-                "last": "La última partida pagó {{amount}} P ({{net}})."
-            },
             "side": {
                 "red": "Rojo",
                 "blue": "Azul"
             },
             "scout": {
                 "group": "{{species}} ×{{count}} · Nv {{level}}",
-                "types": "Tipo: {{types}}"
-            },
-            "bet": {
-                "stake": "Apuesta ({{min}}–{{max}} P)",
-                "ante": "Mínima",
-                "max": "Máx.",
-                "pick": "Elige un bando",
-                "lock": "Apostar {{stake}} P por {{side}}",
+                "types": "Tipo: {{types}}",
+                "opponent": "Rival",
+                "army": "Tu ejército",
                 "fighters": "{{n}} luchadores",
                 "fighterOne": "1 luchador"
             },
             "kit": {
-                "on": "Tu equipo en {{side}}:",
                 "replace": "¿Qué ranura del equipo reemplazas?",
                 "slot": "Ranura {{n}}",
                 "held": "Equipo:",
@@ -7493,8 +7479,8 @@
                 "open": "Equipo",
                 "close": "Cerrar",
                 "hotkey": "Equipo ({{key}})",
-                "empty": "Aún no tienes piezas. Ganas una tras cada combate en el que apuestas (Botín), y la tienda de Kecleon las vende.",
-                "lede": "Las piezas del equipo refuerzan al bando por el que apuestas, en cada combate de esta racha. Hasta {{slots}} piezas.",
+                "empty": "Aún no tienes piezas. Ganas una tras cada combate que ganas (Botín), y la tienda de Kecleon las vende.",
+                "lede": "Las piezas del equipo refuerzan a todo tu ejército, en cada combate de esta campaña. Hasta {{slots}} piezas.",
                 "piece": "Pieza {{n}}",
                 "applies": "En {{side}}: {{n}} de {{total}} luchadores ({{groups}}).",
                 "noEffect": "En {{side}}: sin efecto este combate.",
@@ -7502,7 +7488,8 @@
                 "total": "Total",
                 "totalOn": "Total en {{side}}",
                 "swarmResolved": "Con {{count}} luchadores: +{{value}} % de Ataque y At. Esp. cada uno.",
-                "cap": "El total del equipo para cada estadística se detiene en +{{cap}} %, y la curación en {{regenCap}} % por turno. Lo que pase de ahí se pierde."
+                "cap": "El total del equipo para cada estadística se detiene en +{{cap}} %, y la curación en {{regenCap}} % por turno. Lo que pase de ahí se pierde.",
+                "onArmy": "Tu equipo en tu ejército:"
             },
             "affix": {
                 "atkPct": "Ataque +{{value}} %",
@@ -7531,13 +7518,8 @@
                 "title": "Puesto de Kecleon",
                 "lede": "Kecleon vende piezas de equipo con cargo a tu bolsa.",
                 "price": "{{amount}} P",
-                "done": "Volver a las gradas"
-            },
-            "finale": {
-                "title": "La Gran Final",
-                "offer": "Treinta por bando. Te juegas {{amount}} P de tu bolsa, con un pago de entre ×{{min}} y ×{{max}}.",
-                "accept": "Jugar la Final",
-                "walk": "Retirarse con {{amount}} P"
+                "done": "Volver a las gradas",
+                "bought": "Comprado"
             },
             "speed": {
                 "label": "Velocidad",
@@ -7555,35 +7537,41 @@
             "turn": "Turno {{n}}/{{limit}}",
             "result": {
                 "label": "Resultado del combate",
-                "winner": "¡Gana {{side}}!",
-                "draw": "Empate: recuperas los {{stake}} P apostados.",
-                "win": "Apostaste por {{side}} a ×{{multiple}}: +{{delta}} P a la bolsa.",
-                "lose": "Apostaste por {{side}}: pierdes los {{stake}} P apostados.",
-                "paid": "Fin de la partida: se pagan {{amount}} P ({{net}}).",
-                "tie": "¡Empate!"
+                "draw": "Nadie gana: sin premio, y no pierdes corazón.",
+                "win": "Tu ejército gana el combate.",
+                "lose": "Tu ejército cae. Corazones: {{hearts}} de {{max}}.",
+                "heading": {
+                    "win": "¡Victoria!",
+                    "lose": "Derrota",
+                    "draw": "¡Empate!"
+                },
+                "prize": "+{{amount}} P a la bolsa."
             },
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
                 "gateClosed": "La puerta está cerrada por hoy.",
-                "buyIn": "Marowak no acepta esa entrada.",
                 "stale": "Ese boleto estaba desfasado; inténtalo de nuevo.",
                 "phase": "Eso no está disponible ahora.",
-                "stake": "Esa apuesta está fuera de los límites.",
                 "piece": "Esa pieza no está a la venta.",
                 "price": "La bolsa no cubre esa pieza.",
                 "mismatch": "El combate no coincidía con el boleto; no ha cambiado nada.",
-                "corrupt": "Marowak no puede leer tu boleto."
+                "corrupt": "Marowak no puede leer tu boleto.",
+                "card": "Marowak no puede repartir ese cartel ahora.",
+                "pick": "Esa elección no está disponible.",
+                "seed": "No se pudo sellar el combate; inténtalo de nuevo.",
+                "formation": "Esa formación no cabe en la arena.",
+                "bet": "La apuesta de la Final no está disponible."
             },
             "affixDetail": {
-                "atkPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
-                "spAtkPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
-                "defPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
-                "spDefPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate.",
-                "hpPct": "Todos los luchadores del bando por el que apuestas, desde la campana.",
-                "regenPct": "Todos los luchadores del bando por el que apuestas, al final de cada turno que sigan en pie.",
-                "swarmPct": "Todos los luchadores del bando por el que apuestas, durante todo el combate: +{{value}} % por cada luchador de tu bando más allá de los primeros {{from}}.",
-                "titanPct": "Todos los luchadores del bando por el que apuestas, desde la campana, pero solo si el otro bando tiene al menos {{ratio}}× luchadores.",
-                "typePct": "Solo los luchadores de tipo {{type}} del bando por el que apuestas, durante todo el combate."
+                "atkPct": "Todos los luchadores de tu ejército, durante todo el combate.",
+                "spAtkPct": "Todos los luchadores de tu ejército, durante todo el combate.",
+                "defPct": "Todos los luchadores de tu ejército, durante todo el combate.",
+                "spDefPct": "Todos los luchadores de tu ejército, durante todo el combate.",
+                "hpPct": "Todos los luchadores de tu ejército, desde la campana.",
+                "regenPct": "Todos los luchadores de tu ejército, al final de cada turno que sigan en pie.",
+                "swarmPct": "Todos los luchadores de tu ejército, durante todo el combate: +{{value}} % por cada luchador de tu bando más allá de los primeros {{from}}.",
+                "titanPct": "Todos los luchadores de tu ejército, desde la campana, pero solo si el otro bando tiene al menos {{ratio}}× luchadores.",
+                "typePct": "Solo los luchadores de tipo {{type}} de tu ejército, durante todo el combate."
             },
             "log": {
                 "title": "Registro del combate",
@@ -7624,7 +7612,7 @@
                 "momentumSide": "{{side}} presiona",
                 "momentumEven": "Igualado",
                 "tug": "Rojo {{red}} % contra Azul {{blue}} %",
-                "backed": "Apostaste por {{side}}"
+                "backed": "Tu ejército"
             },
             "hop": {
                 "bell": "¡Entra en acción! Controla a un luchador de {{side}}.",
@@ -7683,11 +7671,11 @@
             },
             "place": {
                 "title": "Coloca a tus luchadores",
-                "intro": "Ordena al equipo {{side}} dentro de la zona iluminada: la primera línea y las {{depth}} líneas justo detrás.",
+                "intro": "Ordena a tu ejército dentro de la zona iluminada: la primera línea y las {{depth}} líneas justo detrás.",
                 "start": "Empezar el combate",
                 "move": "Mover luchadores",
                 "reset": "Restablecer",
-                "back": "Volver a la apuesta",
+                "back": "Volver",
                 "menuLabel": "Colocación",
                 "gridKeys": "Las flechas mueven el cursor. Intro coge o deja a un luchador. Esc vuelve al menú.",
                 "gridPad": "La cruceta mueve el cursor. Ⓐ coge o deja a un luchador. Ⓑ vuelve al menú.",
@@ -7696,13 +7684,9 @@
                 "empty": "vacía",
                 "holding": "Llevas a {{who}}.",
                 "fighter": "{{species}} Nv{{level}}",
-                "pricing": "Marowak está calculando tu formación... {{percent}}%",
-                "priced": "Tu formación paga ×{{multiple}}. La línea de la alineación era ×{{line}}.",
-                "refused": "Marowak no acepta esa formación: ganó casi todos sus combates de prueba, así que incluso ×1,01 pagaría más de lo que arriesga. Mueve a un luchador o apuesta con la alineación a ×{{line}}.",
-                "pricingNote": "Mover luchadores cambia las cuotas, así que Marowak calcula el precio de una formación movida antes de que apuestes.",
-                "accept": "Apostar a ×{{multiple}}",
-                "keep": "Seguir colocando",
-                "stop": "Dejar de calcular"
+                "toSand": "A la arena",
+                "prize": "Una victoria suma {{amount}} P a la bolsa.",
+                "prizeFinal": "Gana la Final y llévate {{amount}} P extra."
             },
             "piece": {
                 "muscleBand": {
@@ -7860,6 +7844,49 @@
                     "defeated": "Rival vencido",
                     "opponent": "Rival"
                 }
+            },
+            "hearts": "Corazones: {{n}} de {{max}}",
+            "cashoutAmount": "Cobrar {{amount}} P",
+            "start": {
+                "title": "La campaña del ejército",
+                "lede": "La entrada es gratis. Elige {{picks}} de {{offers}} Pokémon y supera {{bouts}} combates, reclutando por el camino. Cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones.",
+                "go": "Elegir tu ejército",
+                "last": "Última campaña:"
+            },
+            "end": {
+                "champion": "¡Campeón! Se pagan {{amount}} P.",
+                "cashOut": "Cobrado: se pagan {{amount}} P.",
+                "finalDrawn": "La Final acabó en empate: se pagan {{amount}} P.",
+                "betLost": "Se perdió la Final, y la apuesta se llevó la bolsa.",
+                "finalLost": "Se perdió la Final: se pagan {{amount}} P.",
+                "hearts": "Sin corazones: Marowak paga la mitad de la bolsa, {{amount}} P.",
+                "calledOff": "Marowak canceló el cartel: se pagan {{amount}} P."
+            },
+            "muster": {
+                "title": "Refuerzos",
+                "lede": "{{n}} luchadores más se unen para el próximo combate. Elige qué escuadras crecen: cada una admite hasta {{per}}.",
+                "squad": "{{species}} ×{{count}}",
+                "more": "Un {{species}} más",
+                "less": "Un {{species}} menos",
+                "left": "Quedan {{n}} por asignar.",
+                "ready": "Cada refuerzo tiene escuadra.",
+                "even": "Repartir por igual",
+                "done": "Continuar"
+            },
+            "recruit": {
+                "skip": "Saltar: todas las plazas libres a refuerzos",
+                "full": "Tu ejército tiene {{max}} especies, así que no cabe otra. Salta, y las plazas libres irán a refuerzos.",
+                "none": "Esta vez no puede unirse ninguna escuadra: tu ejército está al máximo."
+            },
+            "finalBet": {
+                "offer": "Doble o nada: juégate tus {{amount}} P en la Final",
+                "drop": "Retirar la apuesta",
+                "lede": "Marowak te ofrece subir la apuesta: toda tu bolsa de {{amount}} P, doble o nada.",
+                "taken": "La apuesta está hecha. Gana la Final y la bolsa paga {{win}} P, más el premio de la Final. Piérdela y la bolsa se va.",
+                "title": "¿Subir la apuesta?",
+                "body": "Juégate toda tu bolsa de {{amount}} P en la Final. Si ganas, paga {{win}} P más el premio de la Final. Si pierdes, la bolsa se va, te queden los corazones que te queden. Un empate te la devuelve. Cuando empiece el combate, la apuesta ya no se puede retirar.",
+                "confirm": "Apostar",
+                "cancel": "Esta vez no"
             }
         },
         "loading": {

@@ -23,7 +23,10 @@ function mount(): { fixture: ComponentFixture<ColosseumHudComponent>; store: Col
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
             { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly() } },
-            { provide: ColosseumRunService, useValue: { receipt: signal(null), money: signal(500), currentRow: () => null } },
+            {
+                provide: ColosseumRunService,
+                useValue: { receipt: signal(null), money: signal(500), nextMatchup: () => null, phase: () => null, book: () => 'open', refusal: () => null },
+            },
         ],
     });
     const store = TestBed.inject(ColosseumHudStore);

@@ -5,7 +5,7 @@ import {
     afterRenderEffect,
     computed,
     inject,
-    model,
+    linkedSignal,
     signal,
     viewChild,
 } from '@angular/core';
@@ -14,46 +14,39 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
-import { gateOpenToday, piecePrice, stakeLimits } from '../../../lib/colosseum/colosseum-run';
-import type { ColosseumSide, KitPiece } from '../../../lib/colosseum/colosseum-types';
+import { armyCapFor, copiesCap, defaultMuster, musterRoom } from '../../../lib/colosseum/colosseum-army';
+import { prizeFor, stallPrice } from '../../../lib/colosseum/colosseum-army-run';
+import { FINAL_BOUT } from '../../../lib/colosseum/colosseum-opponents';
+import type { KitPiece } from '../../../lib/colosseum/colosseum-types';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { TypeChipComponent } from '../../type-chip/type-chip.component';
-import {
-    affixLines,
-    colosseumT,
-    kitHitsCap,
-    kitLineParams,
-    kitTotalLines,
-    pct,
-    quickBuyIns,
-    scoutSide,
-    stakeIndex,
-    stakeLadder,
-} from './colosseum-hud.model';
-import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-ui';
+import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, scoutSide } from './colosseum-hud.model';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
- * 64 §1.2): the buy-in, the bet (both sides scouted, the opening multiples,
- * the stake, what the kit adds on the side picked), the Spoils, Kecleon's
- * stall, the Finale's offer.
+ * 64 v2 §1): the start (free), the next bout (both sides scouted, the prize,
+ * what the kit adds, To the sand or Cash out), the muster, the Spoils and
+ * Kecleon's stall. The draft and the recruit are the army picker's
+ * (`ColosseumArmyPickerComponent`), which the HUD mounts in this panel's
+ * place. There is no stake and no line: bouts 1 to 7 are fought for prizes,
+ * and the Final's one bet is on its placement screen (§6).
  *
- * Built from the lib only: every choice is `libGameBtn` (a side, a piece:
- * `libGameBtn variant="card"`), chosen ones bind `aria-pressed`, the stake is
- * `libGameRange`, and the body is a lib scroll region (`app-pmd-scroll-shell`
- * + `appPmdDialogScroll`), so a 30-a-side scouting report scrolls by wheel,
- * touch, and the arrow keys or d-pad on its bar, and never runs off the
- * screen. The step's primary action sits in the footer, outside the scroll,
- * where it is always reachable.
+ * Built from the lib only: every choice is `libGameBtn` (a piece:
+ * `libGameBtn variant="card"`), chosen ones bind `aria-pressed`, and the body
+ * is a lib scroll region (`app-pmd-scroll-shell` + `appPmdDialogScroll`), so
+ * a 30-a-side scouting report scrolls by wheel, touch, and the arrow keys or
+ * d-pad on its bar, and never runs off the screen. The step's primary action
+ * sits in the footer, outside the scroll, where it is always reachable.
  */
 @Component({
     selector: 'app-colosseum-phase-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[attr.data-phase]': 'phaseKey()' },
-    imports: [NgTemplateOutlet, TypeChipComponent, LibGameButtonDirective, LibGameRangeDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
+    imports: [NgTemplateOutlet, TypeChipComponent, LibGameButtonDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
     template: `
         <app-pmd-scroll-shell class="body-shell">
             <div class="body" appPmdDialogScroll [attr.aria-label]="bodyLabel()" data-testid="colosseum-panel-body">
@@ -67,77 +60,72 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                     @case ('corrupt') {
                         <p class="lede">{{ t('story.colosseum.corrupt') }}</p>
                     }
-                    @case ('buyIn') {
-                        <h2 class="panel-title">{{ t('story.colosseum.buyin.title') }}</h2>
+                    @case ('start') {
+                        <h2 class="panel-title">{{ t('story.colosseum.start.title') }}</h2>
                         @if (lastRun(); as last) {
-                            <p class="note" data-testid="colosseum-last-run">
-                                {{ t('story.colosseum.buyin.last', { amount: fmt(last.purse), net: signed(last.net) }) }}
+                            <p class="note" data-testid="colosseum-last-run">{{ t('story.colosseum.start.last') }} {{ last }}</p>
+                        }
+                        @if (!run.gateOpen()) {
+                            <p class="lede">{{ t('story.colosseum.gate.cap') }}</p>
+                        } @else {
+                            <p class="lede">
+                                {{ t('story.colosseum.start.lede', { picks: rules.draftPicks, offers: rules.draftOffers, bouts: rules.bouts, hearts: rules.hearts }) }}
                             </p>
                         }
-                        @if (!gateOpen()) {
-                            <p class="lede">{{ t('story.colosseum.gate.cap') }}</p>
-                        } @else if (buyInChoices().length === 0) {
-                            <p class="lede">{{ t('story.colosseum.buyin.short', { min: fmt(rules.minBuyIn) }) }}</p>
-                        } @else {
-                            <p class="lede">{{ t('story.colosseum.buyin.lede', { min: fmt(rules.minBuyIn), max: fmt(rules.maxBuyIn) }) }}</p>
-                            <div class="amounts" role="group" [attr.aria-label]="t('story.colosseum.buyin.amount')">
-                                @for (amount of buyInChoices(); track amount) {
-                                    <button type="button"
-                                        libGameBtn variant="secondary"
-                                        [attr.aria-pressed]="buyInAmount() === amount"
-                                        [attr.data-testid]="'colosseum-buyin-' + amount"
-                                        (click)="buyInAmount.set(amount)">
-                                        {{ fmt(amount) }}
-                                    </button>
-                                }
-                            </div>
-                        }
                     }
-                    @case ('bet') {
-                        @if (line(); as l) {
-                            <div class="sides" role="group" [attr.aria-label]="t('story.colosseum.bet.pick')">
-                                @for (side of store.screenSides(); track side) {
-                                    <button type="button"
-                                        #primary
-                                        libGameBtn variant="card"
-                                        class="side-card"
-                                        [attr.aria-pressed]="betSide() === side"
-                                        [attr.data-testid]="'colosseum-side-' + side"
-                                        (click)="betSide.set(side)">
-                                        <span class="card-head">
-                                            <span class="badge" [class]="'badge ' + side">{{ sideName(side) }}</span>
-                                            <span class="count">{{ fighters(side === 'red' ? scout().redCount : scout().blueCount) }}</span>
-                                            <span class="multiple">×{{ (side === 'red' ? l.red : l.blue).toFixed(2) }}</span>
-                                        </span>
-                                        @for (g of side === 'red' ? scout().red : scout().blue; track g.species) {
-                                            <span class="group">
-                                                <span>{{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}</span>
-                                                @if (g.types.length > 0) {
-                                                    <span class="types"
-                                                        role="img"
-                                                        [attr.aria-label]="t('story.colosseum.scout.types', { types: g.types.join(' / ') })"
-                                                        [attr.data-testid]="'colosseum-types-' + side">
-                                                        @for (type of g.types; track type) {
-                                                            <app-type-chip [type]="type" />
-                                                        }
-                                                    </span>
-                                                }
-                                                <small>{{ g.moves.join(' · ') }}</small>
-                                            </span>
-                                        }
-                                    </button>
-                                }
-                            </div>
+                    @case ('place') {
+                        <h2 class="panel-title">{{ boutName() }}</h2>
+                        <p class="note" data-testid="colosseum-prize">{{ prizeLine() }}</p>
+                        @if (scout(); as s) {
+                            <ng-container [ngTemplateOutlet]="sideTpl" [ngTemplateOutletContext]="{ title: t('story.colosseum.scout.opponent'), groups: s.opponent, count: s.opponentCount, side: 'blue' }" />
+                            <ng-container [ngTemplateOutlet]="sideTpl" [ngTemplateOutletContext]="{ title: t('story.colosseum.scout.army'), groups: s.army, count: s.armyCount, side: 'red' }" />
                         } @else {
                             <p class="lede">{{ t('story.colosseum.book.closed') }}</p>
                         }
+                        @if (kitTotals().length > 0) {
+                            <p class="note kit-line" data-testid="colosseum-kit-totals">
+                                {{ t('story.colosseum.kit.onArmy') }} {{ kitTotals().join(', ') }}
+                                @if (kitCapped()) {
+                                    <span class="cap">({{ capNote }})</span>
+                                }
+                            </p>
+                        }
+                    }
+                    @case ('muster') {
+                        <h2 class="panel-title">{{ t('story.colosseum.muster.title') }}</h2>
+                        <p class="lede">{{ t('story.colosseum.muster.lede', { n: muster().room, per: muster().per }) }}</p>
+                        <ul class="squads" [attr.aria-label]="t('story.colosseum.muster.title')">
+                            @for (row of muster().rows; track row.species; let i = $index) {
+                                <li class="squad" [attr.data-testid]="'colosseum-muster-' + i">
+                                    <span class="squad-name">{{ t('story.colosseum.muster.squad', { species: row.species, count: row.count + row.add }) }}</span>
+                                    @if (row.add > 0) {
+                                        <span class="add">+{{ row.add }}</span>
+                                    }
+                                    <button type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.aria-label]="t('story.colosseum.muster.less', { species: row.species })"
+                                        [attr.aria-disabled]="row.add === 0 || null"
+                                        [attr.data-testid]="'colosseum-muster-less-' + i"
+                                        (click)="adjust(i, -1)">−</button>
+                                    <button type="button"
+                                        libGameBtn variant="secondary"
+                                        [attr.aria-label]="t('story.colosseum.muster.more', { species: row.species })"
+                                        [attr.aria-disabled]="!row.canAdd || null"
+                                        [attr.data-testid]="'colosseum-muster-more-' + i"
+                                        (click)="adjust(i, 1)">+</button>
+                                </li>
+                            }
+                        </ul>
+                        <p class="note" role="status" data-testid="colosseum-muster-left">
+                            {{ muster().left > 0 ? t('story.colosseum.muster.left', { n: muster().left }) : t('story.colosseum.muster.ready') }}
+                        </p>
                     }
                     @case ('spoils') {
                         <h2 class="panel-title">{{ t('story.colosseum.spoils.title') }}</h2>
                         <p class="lede">{{ kitFull() ? t('story.colosseum.spoils.full') : t('story.colosseum.spoils.lede') }}</p>
                         <ng-container [ngTemplateOutlet]="slotsTpl" />
                         <div class="pieces">
-                            @for (piece of receipt()?.spoils ?? []; track piece.id; let i = $index) {
+                            @for (piece of run.spoilsOffer(); track piece.id; let i = $index) {
                                 <button type="button"
                                     #primary
                                     libGameBtn variant="card"
@@ -155,25 +143,22 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                         <p class="lede">{{ t('story.colosseum.stall.lede') }}</p>
                         <ng-container [ngTemplateOutlet]="slotsTpl" />
                         <div class="pieces">
-                            @for (piece of receipt()?.stall ?? []; track piece.id; let i = $index) {
+                            @for (piece of run.stallOffer(); track piece.id; let i = $index) {
                                 <button type="button"
                                     libGameBtn variant="card"
-                                    [attr.aria-disabled]="blockedPick() || null"
+                                    [attr.aria-disabled]="blockedPick() || bought(i) || null"
+                                    [attr.aria-pressed]="bought(i)"
                                     [attr.data-testid]="'colosseum-stall-' + i"
                                     [disabled]="store.busy()"
                                     (click)="buyStall(i)">
                                     <app-colosseum-piece [piece]="piece">
-                                        <span class="price">{{ t('story.colosseum.stall.price', { amount: fmt(price(piece)) }) }}</span>
+                                        <span class="price">
+                                            {{ bought(i) ? t('story.colosseum.stall.bought') : t('story.colosseum.stall.price', { amount: fmt(price(piece)) }) }}
+                                        </span>
                                     </app-colosseum-piece>
                                 </button>
                             }
                         </div>
-                    }
-                    @case ('finaleOffer') {
-                        <h2 class="panel-title">{{ t('story.colosseum.finale.title') }}</h2>
-                        <p class="lede">
-                            {{ t('story.colosseum.finale.offer', { amount: fmt(finaleStake()), min: rules.finaleMultipleMin, max: rules.finaleMultipleMax }) }}
-                        </p>
                     }
                 }
                 @if (refusalText(); as refusal) {
@@ -181,6 +166,31 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 }
             </div>
         </app-pmd-scroll-shell>
+
+        <ng-template #sideTpl let-title="title" let-groups="groups" let-count="count" let-side="side">
+            <section class="side" [attr.data-testid]="'colosseum-scout-' + side">
+                <h3 class="side-head">
+                    <span class="badge" [class]="'badge ' + side">{{ title }}</span>
+                    <span class="count">{{ fighters(count) }}</span>
+                </h3>
+                @for (g of groups; track g.species) {
+                    <span class="group">
+                        <span>{{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}</span>
+                        @if (g.types.length > 0) {
+                            <span class="types"
+                                role="img"
+                                [attr.aria-label]="t('story.colosseum.scout.types', { types: g.types.join(' / ') })"
+                                [attr.data-testid]="'colosseum-types-' + side">
+                                @for (type of g.types; track type) {
+                                    <app-type-chip [type]="type" />
+                                }
+                            </span>
+                        }
+                        <small lang="en">{{ g.moves.join(' · ') }}</small>
+                    </span>
+                }
+            </section>
+        </ng-template>
 
         <ng-template #slotsTpl>
             @if (kitFull()) {
@@ -201,63 +211,50 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
 
         <div class="foot">
             @switch (phaseKey()) {
-                @case ('buyIn') {
-                    @if (gateOpen() && buyInChoices().length > 0) {
+                @case ('start') {
+                    @if (run.gateOpen()) {
                         <button type="button"
                             #primary
                             libGameBtn
-                            data-testid="colosseum-buyin"
-                            [disabled]="store.busy() || !buyInAmount()"
-                            (click)="buyIn()">
-                            {{ t('story.colosseum.buyin.go', { amount: fmt(buyInAmount() ?? 0) }) }}
+                            data-testid="colosseum-start"
+                            [disabled]="store.busy()"
+                            (click)="start()">
+                            {{ t('story.colosseum.start.go') }}
                         </button>
                     }
                 }
-                @case ('bet') {
-                    @if (line()) {
-                        <div class="stake-row">
-                            <label class="stake-label" for="colosseum-stake">
-                                {{ t('story.colosseum.bet.stake', { min: fmt(ladder()[0]), max: fmt(ladderTop()) }) }}
-                            </label>
-                            <div class="stake-controls">
-                                <input
-                                    id="colosseum-stake"
-                                    type="range"
-                                    libGameRange
-                                    data-testid="colosseum-stake"
-                                    min="0"
-                                    step="1"
-                                    [max]="ladder().length - 1"
-                                    [value]="stakeAt()"
-                                    [disabled]="ladder().length < 2"
-                                    [attr.aria-valuetext]="fmt(stake()) + ' P'"
-                                    (input)="setStakeIndex($any($event.target).valueAsNumber)" />
-                                <span class="stake-value" data-testid="colosseum-stake-value">{{ fmt(stake()) }} P</span>
-                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-stake-ante" (click)="setStakeIndex(0)">{{ t('story.colosseum.bet.ante') }}</button>
-                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-stake-max" (click)="setStakeIndex(ladder().length - 1)">{{ t('story.colosseum.bet.max') }}</button>
-                            </div>
-                        </div>
-                        @if (kitTotals().length > 0) {
-                            <p class="note kit-line" data-testid="colosseum-kit-totals">
-                                {{ t('story.colosseum.kit.on', { side: sideName(betSide() ?? 'red') }) }} {{ kitTotals().join(', ') }}
-                                @if (kitCapped()) {
-                                    <span class="cap">({{ capNote }})</span>
-                                }
-                            </p>
-                        }
+                @case ('place') {
+                    @if (scout()) {
                         <div class="actions">
                             <button type="button"
+                                #primary
                                 libGameBtn
-                                data-testid="colosseum-lock"
-                                [disabled]="store.busy() || !betSide()"
-                                (click)="lockBet()">
-                                {{ betSide() ? t('story.colosseum.bet.lock', { side: sideName(betSide()!), stake: fmt(stake()) }) : t('story.colosseum.bet.pick') }}
+                                data-testid="colosseum-to-sand"
+                                [disabled]="store.busy()"
+                                (click)="toSand()">
+                                {{ t('story.colosseum.place.toSand') }}
                             </button>
                             <button type="button" libGameBtn variant="secondary" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
-                                {{ t('story.colosseum.cashout') }}
+                                {{ t('story.colosseum.cashoutAmount', { amount: fmt(receipt()?.run?.purse ?? 0) }) }}
                             </button>
                         </div>
                     }
+                }
+                @case ('muster') {
+                    <div class="actions">
+                        <button type="button"
+                            #primary
+                            libGameBtn
+                            data-testid="colosseum-muster-done"
+                            [attr.aria-disabled]="muster().left > 0 || null"
+                            [disabled]="store.busy()"
+                            (click)="confirmMuster()">
+                            {{ t('story.colosseum.muster.done') }}
+                        </button>
+                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-muster-even" [disabled]="store.busy()" (click)="musterChoice.set(null)">
+                            {{ t('story.colosseum.muster.even') }}
+                        </button>
+                    </div>
                 }
                 @case ('spoils') {
                     <button type="button" libGameBtn variant="secondary" data-testid="colosseum-spoils-pass" [disabled]="store.busy()" (click)="passSpoils()">
@@ -268,16 +265,6 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                     <button type="button" #primary libGameBtn data-testid="colosseum-stall-done" [disabled]="store.busy()" (click)="leaveStall()">
                         {{ t('story.colosseum.stall.done') }}
                     </button>
-                }
-                @case ('finaleOffer') {
-                    <div class="actions">
-                        <button type="button" #primary libGameBtn data-testid="colosseum-finale-accept" [disabled]="store.busy()" (click)="acceptFinale()">
-                            {{ t('story.colosseum.finale.accept') }}
-                        </button>
-                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-cashout" [disabled]="store.busy()" (click)="cashOut()">
-                            {{ t('story.colosseum.finale.walk', { amount: fmt(receipt()?.run?.purse ?? 0) }) }}
-                        </button>
-                    </div>
                 }
             }
         </div>
@@ -324,7 +311,6 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
             .refusal {
                 color: var(--pmd-warn, #ffb347);
             }
-            .amounts,
             .slots,
             .actions {
                 display: flex;
@@ -336,19 +322,22 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 flex-direction: column;
                 gap: 12px;
             }
-            /* Side by side, in the order they stand on the field (the store's
-               screenSides): the left card is the side at the left gate. */
-            .sides {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                align-items: stretch;
-                gap: 12px;
+            .side {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                padding: 8px 10px;
+                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
+                border-radius: 6px;
             }
-            .card-head {
+            .side-head {
+                margin: 0;
                 display: flex;
                 align-items: center;
                 gap: 12px;
+                font-weight: normal;
                 font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.25;
             }
             .badge {
                 padding: 3px 10px;
@@ -365,9 +354,6 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 flex: 1;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #c9d4e8;
-            }
-            .multiple {
-                color: var(--pmd-gold, #f8d030);
             }
             .group {
                 display: flex;
@@ -386,6 +372,26 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
                 color: #c9d4e8;
                 line-height: 1.25;
             }
+            .squads {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .squad {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
+            .squad-name {
+                flex: 1;
+                min-width: 0;
+            }
+            .add {
+                color: var(--pmd-ok, #8fe388);
+            }
             .price {
                 color: var(--pmd-gold, #f8d030);
             }
@@ -400,28 +406,6 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
             .foot:empty {
                 display: none;
             }
-            .stake-row {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-            }
-            .stake-label {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-            .stake-controls {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-            .stake-controls input {
-                flex: 1;
-                min-width: 0;
-            }
-            .stake-value {
-                min-width: 5.5em;
-                text-align: right;
-                color: var(--pmd-gold, #f8d030);
-            }
             .kit-line {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
@@ -432,9 +416,6 @@ import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-
     ],
 })
 export class ColosseumPhasePanelComponent {
-    /** The side picked on the bet card (the HUD's, shared with the kit panel). */
-    readonly betSide = model<ColosseumSide | null>(null);
-
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
     private readonly trans = inject(TranslationService);
@@ -442,69 +423,108 @@ export class ColosseumPhasePanelComponent {
 
     protected readonly rules = BALANCE.colosseum;
     protected readonly receipt = this.run.receipt;
-    protected readonly buyInAmount = signal<number | null>(null);
-    private readonly stakeChoice = signal<number | null>(null);
     protected readonly replaceSlot = signal<number | null>(null);
     private readonly primary = viewChild<ElementRef<HTMLElement>>('primary');
 
     protected readonly phaseKey = computed(() => {
         if (this.run.refusal() === 'corrupt') return 'corrupt';
         const book = this.run.book();
-        const phase = this.run.phase();
-        if (phase && phase !== 'over' && phase !== 'bout') return phase;
         if (book === 'loading') return 'loading';
         if (book === 'closed') return 'closed';
-        return 'buyIn';
+        const phase = this.run.phase();
+        // A sealed bout shows its scouting until the scene takes the stage
+        // for it, so the start panel never flashes between Start and the bell.
+        if (phase === 'place' || phase === 'bout') return 'place';
+        if (phase === 'muster' || phase === 'spoils' || phase === 'stall') return phase;
+        return 'start';
     });
 
     protected readonly bodyLabel = computed(() => {
         switch (this.phaseKey()) {
-            case 'bet':
+            case 'place':
                 return this.t('story.colosseum.panel.scrollSides');
+            case 'muster':
+                return this.t('story.colosseum.muster.title');
             case 'spoils':
                 return this.t('story.colosseum.spoils.title');
             case 'stall':
                 return this.t('story.colosseum.stall.title');
-            case 'finaleOffer':
-                return this.t('story.colosseum.finale.title');
             default:
-                return this.t('story.colosseum.buyin.title');
+                return this.t('story.colosseum.start.title');
         }
     });
 
-    protected readonly line = computed(() => (this.receipt(), this.run.currentLine()));
+    /** "Bout 3 of 8", or the Final. */
+    protected readonly boutName = computed(() => {
+        const bout = this.receipt()?.run.bout ?? 0;
+        return bout >= FINAL_BOUT
+            ? this.t('story.colosseum.title.finale')
+            : this.t('story.colosseum.bout.of', { n: bout + 1, total: FINAL_BOUT + 1 });
+    });
+
+    protected readonly prizeLine = computed(() => {
+        const bout = this.receipt()?.run.bout ?? 0;
+        const amount = this.fmt(prizeFor(bout));
+        return bout >= FINAL_BOUT ? this.t('story.colosseum.place.prizeFinal', { amount }) : this.t('story.colosseum.place.prize', { amount });
+    });
+
     protected readonly scout = computed(() => {
-        const l = this.line();
-        const m = l?.row.matchup;
-        return {
-            red: m ? scoutSide(m.red) : [],
-            blue: m ? scoutSide(m.blue) : [],
-            redCount: m?.red.length ?? 0,
-            blueCount: m?.blue.length ?? 0,
-        };
+        const m = this.run.nextMatchup();
+        if (!m) return null;
+        return { army: scoutSide(m.red), opponent: scoutSide(m.blue), armyCount: m.red.length, opponentCount: m.blue.length };
     });
-    private readonly limits = computed(() => {
+
+    // ─── The muster (§1.3 R5) ─────────────────────────────────────────────
+
+    /** The player's reinforcements, by squad; null is the even spread (and a new muster starts there). */
+    protected readonly musterChoice = linkedSignal<number, number[] | null>({
+        source: () => this.receipt()?.rev ?? -1,
+        computation: () => null,
+    });
+
+    protected readonly muster = computed(() => {
         const r = this.receipt();
-        return r ? stakeLimits(r.run) : { min: 0, max: 0 };
+        const army = r?.run.army ?? [];
+        const bout = r?.run.bout ?? 0;
+        const room = musterRoom(army, bout);
+        const per = copiesCap(armyCapFor(bout));
+        const adds = this.musterChoice() ?? defaultMuster(army, bout);
+        const placed = adds.reduce((n, a) => n + a, 0);
+        const left = Math.max(0, room - placed);
+        const rows = army.map((s, i) => ({
+            species: s.species,
+            count: s.count,
+            add: adds[i] ?? 0,
+            canAdd: left > 0 && s.count + (adds[i] ?? 0) < per,
+        }));
+        return { room, per, adds, left, rows };
     });
-    /** Every stake the control offers (`stakeLadder`): slider, readout, Ante and Max agree. */
-    protected readonly ladder = computed(() => {
-        const { min, max } = this.limits();
-        return stakeLadder(min, max, BALANCE.casino.betStep);
-    });
-    protected readonly ladderTop = computed(() => this.ladder()[this.ladder().length - 1] ?? 0);
-    protected readonly stakeAt = computed(() => stakeIndex(this.ladder(), this.stakeChoice() ?? this.ladder()[0] ?? 0));
-    protected readonly stake = computed(() => this.ladder()[this.stakeAt()] ?? 0);
+
+    protected adjust(i: number, delta: 1 | -1): void {
+        if (this.store.busy()) return;
+        const m = this.muster();
+        const row = m.rows[i];
+        if (!row || (delta > 0 && !row.canAdd) || (delta < 0 && row.add === 0)) return;
+        const adds = [...m.adds];
+        adds[i] = (adds[i] ?? 0) + delta;
+        this.musterChoice.set(adds);
+    }
+
+    protected async confirmMuster(): Promise<void> {
+        if (this.muster().left > 0) return;
+        const choice = this.musterChoice();
+        await this.store.run(a => a.muster(choice ?? undefined));
+    }
+
+    // ─── The kit ──────────────────────────────────────────────────────────
 
     protected readonly kitFull = computed(() => (this.receipt()?.run.kit.length ?? 0) >= this.rules.kitSlots);
     /** A full kit needs a slot to replace before a piece can be taken. */
     protected readonly blockedPick = computed(() => this.kitFull() && this.replaceSlot() === null);
     private readonly kitLines = computed(() => {
         const r = this.receipt();
-        const l = this.line();
-        const side = this.betSide();
-        if (!r || !l || !side) return [];
-        return kitTotalLines(r.run.kit, l.row.matchup, side);
+        const m = this.run.nextMatchup();
+        return r && m ? kitTotalLines(r.run.kit, m, 'red') : [];
     });
     protected readonly kitTotals = computed(() =>
         this.kitLines().map(line => this.t(`story.colosseum.affix.${line.key}`, kitLineParams(line))),
@@ -514,15 +534,14 @@ export class ColosseumPhasePanelComponent {
         cap: pct(BALANCE.colosseum.kitStatCapPct),
         regenCap: pct(BALANCE.colosseum.kitRegenCapPct),
     });
-    protected readonly gateOpen = computed(() => gateOpenToday(this.run.day().net));
-    protected readonly buyInChoices = computed(() =>
-        quickBuyIns(this.run.money(), this.rules.minBuyIn, this.rules.maxBuyIn, this.rules.buyInStep),
-    );
+
+    /** How the last run ended and what it paid, once it has paid out. */
     protected readonly lastRun = computed(() => {
         const r = this.receipt();
-        return r?.paid ? { purse: r.run.purse, net: r.run.purse - r.run.buyIn } : null;
+        if (!r?.paid || !r.run.endReason) return null;
+        return this.t(`story.colosseum.end.${r.run.endReason}`, { amount: this.fmt(r.run.payout ?? 0) });
     });
-    protected readonly finaleStake = computed(() => Math.min(this.receipt()?.run.purse ?? 0, this.rules.maxStake));
+
     protected readonly refusalText = computed(() => {
         const reason = this.run.refusal();
         return reason ? this.t(`story.colosseum.refusal.${reason}`) : '';
@@ -545,16 +564,8 @@ export class ColosseumPhasePanelComponent {
         return Math.round(n).toLocaleString('en-US');
     }
 
-    protected signed(n: number): string {
-        return `${n >= 0 ? '+' : '−'}${this.fmt(Math.abs(n))}`;
-    }
-
     protected fighters(n: number): string {
-        return n === 1 ? this.t('story.colosseum.bet.fighterOne') : this.t('story.colosseum.bet.fighters', { n });
-    }
-
-    protected sideName(side: ColosseumSide): string {
-        return this.t(`story.colosseum.side.${side}`);
+        return n === 1 ? this.t('story.colosseum.scout.fighterOne') : this.t('story.colosseum.scout.fighters', { n });
     }
 
     protected pieceSummary(piece: KitPiece): string {
@@ -566,32 +577,19 @@ export class ColosseumPhasePanelComponent {
     }
 
     protected price(piece: KitPiece): number {
-        const r = this.receipt();
-        return r ? piecePrice(r.run, piece.rarity) : 0;
+        return stallPrice(piece.rarity) ?? 0;
     }
 
-    protected setStakeIndex(i: number): void {
-        if (!Number.isFinite(i)) return;
-        const ladder = this.ladder();
-        this.stakeChoice.set(ladder[Math.max(0, Math.min(ladder.length - 1, Math.round(i)))] ?? null);
+    protected bought(i: number): boolean {
+        return this.receipt()?.stallBought.includes(i) ?? false;
     }
 
-    protected async buyIn(): Promise<void> {
-        const amount = this.buyInAmount();
-        if (!amount) return;
-        await this.store.run(a => a.buyIn(amount));
-        this.betSide.set(null);
-        this.stakeChoice.set(null);
+    protected async start(): Promise<void> {
+        await this.store.run(a => a.start());
     }
 
-    protected async lockBet(): Promise<void> {
-        const side = this.betSide();
-        if (!side) return;
-        const ok = await this.store.run(a => a.bet(side, this.stake()));
-        if (ok) {
-            this.betSide.set(null);
-            this.stakeChoice.set(null);
-        }
+    protected async toSand(): Promise<void> {
+        await this.store.run(a => a.toSand());
     }
 
     protected async takeSpoils(i: number): Promise<void> {
@@ -607,7 +605,7 @@ export class ColosseumPhasePanelComponent {
     }
 
     protected async buyStall(i: number): Promise<void> {
-        if (this.blockedPick()) return;
+        if (this.blockedPick() || this.bought(i)) return;
         const replace = this.kitFull() ? (this.replaceSlot() ?? undefined) : undefined;
         await this.store.run(a => a.buyStall(i, replace));
         this.replaceSlot.set(null);
@@ -615,10 +613,6 @@ export class ColosseumPhasePanelComponent {
 
     protected async leaveStall(): Promise<void> {
         await this.store.run(a => a.leaveStall());
-    }
-
-    protected async acceptFinale(): Promise<void> {
-        await this.store.run(a => a.acceptFinale());
     }
 
     protected async cashOut(): Promise<void> {
