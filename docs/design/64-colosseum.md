@@ -1137,6 +1137,59 @@ leaves `simVersion` alone.
 - Spoils pouches and stall stacks; the presenter's item moment.
 - Specs: frontier refusals; a reload replays a use; the item cap.
 
+**As built (2026-10-29).**
+
+- **The pouch** is `run.items` on the v2 receipt (absent is empty), at most
+  `pouchSlots` (4) stacks of distinct tokens. A token already in it adds to
+  its stack. A fifth kind goes in only in place of a stack, the way a full
+  kit swaps a piece (`addToPouch`).
+- **Supply.** The Spoils' third choice is `armySpoilsPouch`, and the stall
+  sells `armyStallStacks` beside its pieces at `stallStackPrices` (80 a
+  seed stack, 150 an orb) from the purse. A bought stack is recorded in
+  `stallBought` as `stallPieces + i`. Both have salts of their own, so the
+  piece offers deal exactly as they did.
+- **A use** is `useArmyConsumable`: it is appended to `boutRecord.uses` and
+  the token leaves the pouch in one save, before its turn plays. It is
+  keyed by the bout's seed. It is refused (`stale`) at or before
+  `inputFrontier` (`colosseum-hop-in.ts`: the last use, the last hop order,
+  `hop.seen` and the record's own `seen`), and refused (`cap`) past
+  `itemsPerBout` or a second time in one turn. A use before turn 1 is the
+  bell's (turn 0). `isUse` reads each saved use fail-closed against the
+  bout's ladder pit.
+- **The watermark.** `markArmyTurnSeen` saves a turn as watched before it
+  is shown. It moves the record's `seen` and, once the hop-in's bell has
+  rung, `hop.seen` too. The scene writes it only while something could
+  still reach back into that turn: the hop-in is open, or a use is still
+  possible. A bout with an empty pouch and no bell writes nothing between
+  its seal and its settle, as before. At one boundary the use is saved
+  first and the order second, so a hop order never comes before a use of
+  the same turn.
+- **The scene** plays every run bout live (`openLiveBout`), with the uses
+  fed to the sim just before the step that resolves them (`openBout`). The
+  sealed plan is only the fallback.
+- **Input.** `INPUT_ACTIONS.COLOSSEUM_ITEM` is **U** and the pad's **LB**.
+  The top bar's Items button names both. A press asks for the item panel at
+  the next turn boundary, and a second press before then calls it off. The
+  placement's "Use an item at the bell" toggle opens the panel before turn 1.
+  The panel shows the pouch, then the targets, every choice a `libGameBtn`.
+- **An orb is aimed by a fighter.** Its square centres on the tile of the
+  fighter picked, and each card says how many bodies the square would reach
+  from there. This replaces the free tile cursor S5 describes: one list of
+  numbered cards, the hop-in pick's, serves keyboard, pad and pointer alike.
+  The field shows the square round the card under the cursor. What is saved
+  is still the tile.
+- **The item moment.** The presenter gives the turn's items a beat of their
+  own before the movement beat (`groupTurn`'s `items` and `itemFaints`). In
+  that beat the token's icon rises over where it landed, its particle plays
+  on each body it reached, and the HP, damage number, badges and any
+  knock-out land on each. The log's `item` line was already there.
+- **Tests.** `__pmdTestApi.colosseumGrantItems(item, count)` (dev or
+  `debugHooks` only) puts tokens in the pouch between bouts. It is refused
+  mid-bout, because the watermark is only written while a use is possible.
+- **Not in this lane:** the e2e (`colosseum-reload` with an item use, child
+  8), the manual's seeds-and-orbs topic (child 6), and the fingerprint's
+  item probe (recalibration, child 7).
+
 ### §10.6 Manual
 
 A `colosseum` entry in `WIKI_SECTIONS` (`features/wiki/wiki.content.ts`,

@@ -176,6 +176,23 @@ describe('ControlsDialogComponent', () => {
         expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
     });
 
+    it('lists the Colosseum item key under the arena, with its key and its pad button (doc 64 §4.3 S5)', () => {
+        h = render();
+        const row = h.row('Colosseum: use a seed or orb next turn');
+        expect(row.textContent).toContain('Keyboard: U');
+        expect(row.textContent).toContain('Controller: Left bumper (LB)');
+        const colosseum = INPUT_ACTION_GROUPS.find(group => group.id === 'colosseum')!;
+        expect(colosseum.actions).toContain(INPUT_ACTIONS.COLOSSEUM_ITEM);
+        // Live beside the arena's other keys, and taking none of their routes.
+        for (const action of colosseum.actions) {
+            if (action === INPUT_ACTIONS.COLOSSEUM_ITEM) continue;
+            expect(DEFAULT_INPUT_BINDINGS[action].keys).not.toContain('u');
+            expect(DEFAULT_INPUT_BINDINGS[action].buttons).not.toContain(LibGamepadButton.LB);
+        }
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.COLOSSEUM_ITEM, { key: 'u' })).toBeNull();
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.COLOSSEUM_ITEM, { button: LibGamepadButton.LB })).toBeNull();
+    });
+
     it('puts every action the service knows into some group', () => {
         for (const action of ALL_INPUT_ACTIONS) {
             expect(

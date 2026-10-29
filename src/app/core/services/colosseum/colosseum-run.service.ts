@@ -25,13 +25,18 @@ import {
     armyPhase,
     armyRecruitOffer,
     armySpoilsOffer,
+    armySpoilsPouch,
     armyStallOffer,
+    armyStallStacks,
+    armyUsePossible,
     buyArmyStallPiece,
+    buyArmyStallStack,
     callOffArmyRun,
     cashOutArmyRun,
     closeArmyStall,
     draftArmy,
-    markArmyHopSeen,
+    grantArmyItems,
+    markArmyTurnSeen,
     musterArmy,
     openArmyHopIn,
     readArmyReceipt,
@@ -42,6 +47,8 @@ import {
     settleArmyBout,
     startArmyRunReceipt,
     takeArmySpoils,
+    takeArmySpoilsPouch,
+    useArmyConsumable,
     writeArmyReceipt,
     type ArmyExpect,
     type ArmyPhase,
@@ -53,6 +60,7 @@ import {
     type ColosseumDay,
 } from '../../../shared/lib/colosseum/colosseum-army-receipt';
 import type { ArmyOpponent } from '../../../shared/lib/colosseum/colosseum-opponents';
+import type { ConsumableStack } from '../../../shared/lib/colosseum/colosseum-consumables';
 import { ColosseumSim } from '../../../shared/lib/colosseum/colosseum-sim';
 import { annotateTurn, type ShownEvent } from './colosseum-shown';
 import { orderAction, orderFighter, type ColosseumHop, type HopOrder } from '../../../shared/lib/colosseum/colosseum-hop-in';
@@ -63,6 +71,7 @@ import type {
     ColosseumMatchup,
     ColosseumResult,
     ColosseumSide,
+    ConsumableUse,
     KitPiece,
 } from '../../../shared/lib/colosseum/colosseum-types';
 import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/entity-types';
@@ -116,7 +125,8 @@ function sealedSeed(): number {
 /**
  * Simulate a bout and keep its log: synchronous, ~0.1 s at 30v30. With a
  * hop-in, each saved order moves its fighter on its turn (a turn
- * with no saved order is the AI's), so the presenter's replay, a reload and
+ * with no saved order is the AI's), and each saved seed or orb lands at the
+ * start of its turn (doc 64 §4.3), so the presenter's replay, a reload and
  * the settle all play the same bout. `formation` stands the backed side
  * where the player placed it (doc 64 §2.1).
  */
@@ -127,8 +137,9 @@ export function planBout(
     backed?: ColosseumSide,
     hop?: ColosseumHop,
     formation?: readonly GridPosition[],
+    uses?: readonly ConsumableUse[],
 ): ColosseumBoutPlan {
-    const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined);
+    const live = openBout(matchup, seed, kits, () => hop, backed && formation ? { [backed]: formation } : undefined, () => uses);
     const turns: ShownEvent[][] = [];
     while (!live.sim.result) turns.push(live.step());
     // The kitted matchup: an evolution, a tutor or a reinforcement changes
@@ -151,8 +162,10 @@ export interface LiveBout {
 }
 
 /**
- * `hop` is read at every step, so an order saved while the bout plays
- * reaches the turn it was saved for.
+ * `hop` and `uses` are read at every step, so an order or a use saved while
+ * the bout plays reaches the turn it was saved for. The uses are the army's
+ * (Red's), in turn order; each goes to the sim just before the step that
+ * resolves it (the bell's, turn 0, with turn 1).
  */
 export function openBout(
     matchup: ColosseumMatchup,
@@ -160,10 +173,12 @@ export function openBout(
     kits: ColosseumKits,
     hop: () => ColosseumHop | undefined,
     formation?: Partial<Record<ColosseumSide, readonly GridPosition[]>>,
+    uses?: () => readonly ConsumableUse[] | undefined,
 ): LiveBout {
     const sim = new ColosseumSim(matchup, { seed, kits, record: true, ...(formation ? { formation } : {}) });
     const opening = sim.entities.map(e => ({ ...e, position: { ...e.position }, stats: { ...e.stats } }));
     const sides = new Map(opening.map(e => [e.id, sim.sideOf(e.id)!] as const));
+    let fed = 0;
     return {
         sim,
         opening,
@@ -171,6 +186,11 @@ export function openBout(
         nextTurn: () => sim.turns + 1,
         step: () => {
             const turn = sim.turns + 1;
+            const saved = uses?.() ?? [];
+            for (; fed < saved.length && saved[fed]!.turn <= turn; fed++) {
+                const u = saved[fed]!;
+                sim.useConsumable(u.turn, u.item, u.target, 'red');
+            }
             const h = hop();
             if (h && turn >= h.at) {
                 const order = h.orders.find(o => o.turn === turn);
@@ -258,6 +278,24 @@ export class ColosseumRunService {
     readonly stallOffer = computed<KitPiece[]>(() => {
         const r = this._receipt();
         return r && this.phase() === 'stall' ? armyStallOffer(r) : [];
+    });
+
+    /** The Spoils' third choice: a pouch of one seed or orb (§4.1 S1). */
+    readonly spoilsPouch = computed<ConsumableStack | null>(() => {
+        const r = this._receipt();
+        return r && this.phase() === 'spoils' ? armySpoilsPouch(r) : null;
+    });
+
+    /** Kecleon's seeds and orbs, beside the pieces (§4.1 S2). */
+    readonly stallStacks = computed<ConsumableStack[]>(() => {
+        const r = this._receipt();
+        return r && this.phase() === 'stall' ? armyStallStacks(r) : [];
+    });
+
+    /** The run's pouch of seeds and orbs (empty with no live run). */
+    readonly pouch = computed<readonly ConsumableStack[]>(() => {
+        const r = this._receipt();
+        return r && !r.paid ? (r.run.items ?? []) : [];
     });
 
     /** The Final bet's stake when it is on offer (the Final, a purse above 0), else null. */
@@ -349,11 +387,11 @@ export class ColosseumRunService {
         const r = this._receipt();
         const record = r?.boutRecord;
         if (!r || !record) return null;
-        const key = `${r.id}:${record.seed}:${JSON.stringify(record.hop ?? null)}`;
+        const key = `${r.id}:${record.seed}:${JSON.stringify(record.hop ?? null)}:${JSON.stringify(record.uses ?? null)}`;
         if (this.planCache?.key === key) return this.planCache.plan;
         const matchup = this.sealedMatchup(r);
         if (!matchup) return null;
-        const plan = planBout(matchup, record.seed, { [ARMY]: r.run.kit }, ARMY, record.hop, record.formation);
+        const plan = planBout(matchup, record.seed, { [ARMY]: r.run.kit }, ARMY, record.hop, record.formation, record.uses);
         this.planCache = { key, plan };
         return plan;
     }
@@ -368,14 +406,15 @@ export class ColosseumRunService {
         const record = r?.boutRecord;
         const matchup = r ? this.sealedMatchup(r) : null;
         if (!r || !record || !matchup) return null;
-        // The orders are read from the receipt at each step, so an order
-        // saved mid-bout reaches the turn it was saved for.
+        // The orders and uses are read from the receipt at each step, so
+        // one saved mid-bout reaches the turn it was saved for.
         return openBout(
             matchup,
             record.seed,
             { [ARMY]: r.run.kit },
             () => this._receipt()?.boutRecord?.hop,
             record.formation ? { [ARMY]: record.formation } : undefined,
+            () => this._receipt()?.boutRecord?.uses,
         );
     }
 
@@ -411,14 +450,38 @@ export class ColosseumRunService {
         return this.step((profile, day) => openArmyHopIn(this.mustRead(profile), seed, day, bell));
     }
 
-    /** The AI plays `turn` after the bell: saved before it is shown. */
-    async markHopSeen(seed: number, turn: number): Promise<boolean> {
-        return this.step((profile, day) => markArmyHopSeen(this.mustRead(profile), seed, turn, day));
-    }
-
     /** Save an order (a fighter's action, or a release) for one turn, before that turn plays. */
     async saveHopOrder(seed: number, order: HopOrder): Promise<boolean> {
         return this.step((profile, day) => recordArmyHopOrder(this.mustRead(profile), seed, order, day));
+    }
+
+    /**
+     * The turn about to be shown has no input saved for it: saved as watched
+     * first (the bout's watermark, and the hop's once its bell has rung).
+     */
+    async markTurnSeen(seed: number, turn: number): Promise<boolean> {
+        return this.step((profile, day) => markArmyTurnSeen(this.mustRead(profile), seed, turn, day));
+    }
+
+    /** Use a seed or an orb on the open bout: saved, and taken from the pouch, before its turn plays. */
+    async useItem(seed: number, use: ConsumableUse): Promise<boolean> {
+        const bank = this._bank();
+        if (!bank) return this.refuse('card');
+        return this.step((profile, day) => useArmyConsumable(this.mustRead(profile), seed, use, bank, day));
+    }
+
+    /** The open bout can still take a use: a token in the pouch, and the cap not reached. */
+    usePossible(): boolean {
+        const r = this._receipt();
+        return !!r && armyUsePossible(r);
+    }
+
+    /**
+     * Tests only (`__pmdTestApi.colosseumGrantItems`): put stacks of seeds
+     * and orbs in the run's pouch between bouts, as the Spoils would.
+     */
+    async grantTestItems(stacks: readonly ConsumableStack[]): Promise<boolean> {
+        return this.step((profile, day) => grantArmyItems(this.mustRead(profile), stacks, day));
     }
 
     /** Hop-ins this run has left. */
@@ -458,6 +521,16 @@ export class ColosseumRunService {
 
     async buyStall(pick: number, replace?: number): Promise<boolean> {
         return this.expectStep((r, expect, day) => buyArmyStallPiece(r, expect, pick, replace, day));
+    }
+
+    /** Take the Spoils pouch into the run's pouch (replacing stack `replace` when it is full). */
+    async spoilsPouchTake(replace?: number): Promise<boolean> {
+        return this.expectStep((r, expect, day) => takeArmySpoilsPouch(r, expect, replace, day));
+    }
+
+    /** Buy stall stack `pick` from the purse (replacing stack `replace` when the pouch is full). */
+    async buyStallStack(pick: number, replace?: number): Promise<boolean> {
+        return this.expectStep((r, expect, day) => buyArmyStallStack(r, expect, pick, replace, day));
     }
 
     async leaveStall(): Promise<boolean> {

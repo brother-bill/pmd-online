@@ -57,6 +57,21 @@ describe('presenter wave grouping', () => {
         expect(turn.waves[0]!.strikeFaints.map(fs => fs.map(f => f.id))).toEqual([['b0'], []]);
     });
 
+    it('plays the seeds and orbs as a first beat, with the bodies they knocked out (doc 64 §4.3 S7)', () => {
+        const item: ColosseumEvent = { k: 'item', item: 'blast_seed', side: 'red', at: { x: 3, y: 2 }, targets: ['b0'], effects: [{ id: 'b0', dmg: 9 }] };
+        const turn = groupTurn([item, { k: 'faint', id: 'b0' }, step('r0'), strike('r1', 'b1'), { k: 'faint', id: 'b1', by: 'r1' }]);
+        expect(turn.items).toEqual([item]);
+        expect(turn.itemFaints?.map(f => f.id)).toEqual(['b0']);
+        expect(turn.tickFaints).toEqual([]);
+        expect(turn.steps.map(s => s.id)).toEqual(['r0']);
+        expect(turn.waves[0]!.faints.map(f => f.id)).toEqual(['b1']);
+        // A turn with none has no item beat, and takes no longer.
+        const plain = groupTurn([step('r0')]);
+        expect(plain.items).toBeUndefined();
+        const beats = { moveMs: 100, waveMs: 200 };
+        expect(turnDurationMs(turn, beats) - turnDurationMs({ ...turn, items: undefined }, beats)).toBe(200);
+    });
+
     it('carries the turn marker\'s status snapshot (the detail log) for the presenter to reconcile', () => {
         const turn = groupTurn([strike('r0', 'b0'), { k: 'turn', n: 3, hash: 1, st: { b0: ['Poisoned'] } }]);
         expect(turn.statuses).toEqual({ b0: ['Poisoned'] });

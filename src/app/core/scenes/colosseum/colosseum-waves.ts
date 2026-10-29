@@ -6,7 +6,9 @@ import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colo
  * consecutive strikes whose attackers and targets are all distinct, at most
  * `maxPerWave` of them; they play at the same time. A faint belongs to the
  * strike that caused it and plays when that blow lands. Status ticks and regen (the world phase)
- * are one last beat of their own.
+ * are one last beat of their own. A seed or an orb (doc 64 §4.3) lands
+ * before anyone moves, so the turn's items are a first beat of their own,
+ * with the bodies they knocked out.
  *
  * Pure: the grouping is the presenter's whole pacing, so it is unit-tested
  * here and the Phaser half only plays what this hands it.
@@ -17,6 +19,7 @@ export type StrikeEvent = Extract<ColosseumEvent, { k: 'strike' }>;
 export type TickEvent = Extract<ColosseumEvent, { k: 'tick' }>;
 export type FaintEvent = Extract<ColosseumEvent, { k: 'faint' }>;
 export type EndEvent = Extract<ColosseumEvent, { k: 'end' }>;
+export type ItemEvent = Extract<ColosseumEvent, { k: 'item' }>;
 
 export interface PresenterWave {
     strikes: StrikeEvent[];
@@ -33,6 +36,10 @@ export interface PresenterWave {
 
 export interface PresenterTurn {
     n: number;
+    /** The item beat: the seeds and orbs used at the turn's start (absent with none). */
+    items?: ItemEvent[];
+    /** The bodies those items knocked out, which fall at the item beat. */
+    itemFaints?: FaintEvent[];
     /** The movement beat: every step before the first strike. */
     steps: StepEvent[];
     waves: PresenterWave[];
@@ -54,8 +61,15 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
     let wave: PresenterWave | null = null;
     let busy = new Set<string>();
     let inTicks = false;
+    /** The items' sweep: faints after an item and before any step or strike are the items'. */
+    let afterItems = false;
     for (const event of events) {
+        if (event.k === 'step' || event.k === 'strike' || event.k === 'tick') afterItems = false;
         switch (event.k) {
+            case 'item':
+                (turn.items ??= []).push(event);
+                afterItems = true;
+                break;
             case 'turn':
                 turn.n = event.n;
                 if (event.st) turn.statuses = event.st;
@@ -88,7 +102,8 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
                 turn.ticks.push(event);
                 break;
             case 'faint':
-                if (inTicks || !wave) turn.tickFaints.push(event);
+                if (afterItems && !wave) (turn.itemFaints ??= []).push(event);
+                else if (inTicks || !wave) turn.tickFaints.push(event);
                 else {
                     wave.faints.push(event);
                     wave.strikeFaints[wave.strikeFaints.length - 1]?.push(event);
@@ -106,5 +121,6 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
 export function turnDurationMs(turn: PresenterTurn, beats: { moveMs: number; waveMs: number }): number {
     const move = turn.steps.length > 0 ? beats.moveMs : 0;
     const ticks = turn.ticks.length > 0 || turn.tickFaints.length > 0 ? beats.waveMs / 2 : 0;
-    return move + turn.waves.length * beats.waveMs + ticks;
+    const items = (turn.items?.length ?? 0) * beats.waveMs;
+    return items + move + turn.waves.length * beats.waveMs + ticks;
 }

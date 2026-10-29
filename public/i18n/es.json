@@ -6789,7 +6789,8 @@
                 "colosseumLog": "Coliseo: registro de combate",
                 "colosseumControl": "Coliseo: tomar o devolver el control",
                 "colosseumPause": "Coliseo: pausar o reanudar el combate",
-                "colosseumView3d": "Coliseo: vista 2D o 3D"
+                "colosseumView3d": "Coliseo: vista 2D o 3D",
+                "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -7513,16 +7514,18 @@
             },
             "spoils": {
                 "title": "Botín",
-                "lede": "Toma una pieza para tu equipo, gratis.",
+                "lede": "Toma una, gratis: una pieza para tu equipo o una bolsa de semillas u orbes.",
                 "full": "Tu equipo está lleno: elige una ranura que reemplazar y luego una pieza.",
-                "pass": "Pasar"
+                "pass": "Pasar",
+                "pouch": "Bolsa: {{item}} ×{{n}}"
             },
             "stall": {
                 "title": "Puesto de Kecleon",
-                "lede": "Kecleon vende piezas de equipo con cargo a tu bolsa.",
+                "lede": "Kecleon vende piezas de equipo, semillas y orbes con cargo a tu bolsa.",
                 "price": "{{amount}} P",
                 "done": "Volver a las gradas",
-                "bought": "Comprado"
+                "bought": "Comprado",
+                "stack": "{{item}} ×{{n}}"
             },
             "speed": {
                 "label": "Velocidad",
@@ -7563,7 +7566,9 @@
                 "pick": "Esa elección no está disponible.",
                 "seed": "No se pudo sellar el combate; inténtalo de nuevo.",
                 "formation": "Esa formación no cabe en la arena.",
-                "bet": "La apuesta de la Final no está disponible."
+                "bet": "La apuesta de la Final no está disponible.",
+                "item": "Ese objeto no está en tu bolsa ni a la venta.",
+                "cap": "No quedan objetos en este combate."
             },
             "affixDetail": {
                 "atkPct": "Todos los luchadores de tu ejército, durante todo el combate.",
@@ -7934,6 +7939,35 @@
                     "name": "Orbe Protección Total",
                     "text": "Protege de todo ataque, este turno, a tus luchadores de un cuadro de {{size}} × {{size}}, hasta {{max}}."
                 }
+            },
+            "items": {
+                "title": "Usar un objeto",
+                "used": "{{n}} de {{cap}} usados en este combate",
+                "atBell": "Al sonar la campana",
+                "atTurn": "Antes del turno {{n}}",
+                "count": "×{{n}}",
+                "cancel": "Ahora no",
+                "back": "Volver",
+                "aimSeed": "{{item}}: elige un luchador",
+                "aimOrb": "{{item}}: elige dónde se centra su cuadrado",
+                "noTargets": "No queda en pie nadie a quien pueda alcanzar.",
+                "reach": "alcanza a {{n}}",
+                "keysPouch": "{{move}}: elegir · {{confirm}}: usar · {{back}}: ahora no · {{item}} vuelve a preguntar el próximo turno",
+                "keysTarget": "{{move}}: elegir · {{confirm}}: usarlo ahí · {{back}}: volver a la bolsa",
+                "tapPouch": "Toca una semilla u orbe para usarlo, o Ahora no.",
+                "tapTarget": "Toca dónde va, o Volver.",
+                "button": "Objetos ({{keys}})",
+                "pending": "Objeto el próximo turno",
+                "left": "Te quedan {{n}} usos de objeto en este combate",
+                "capped": "No quedan objetos en este combate",
+                "empty": "Bolsa vacía",
+                "replace": "Tu bolsa está llena: elige un montón que reemplazar.",
+                "stackLine": "{{item}} ×{{n}}",
+                "pouch": "Bolsa ({{n}} de {{slots}}): {{list}}",
+                "pouchEmpty": "Bolsa: vacía ({{slots}} huecos)",
+                "bellOffer": "Usar un objeto al sonar la campana",
+                "bellDrop": "Ningún objeto al sonar la campana",
+                "bellTaken": "El panel de objetos se abre al sonar la campana."
             }
         },
         "loading": {

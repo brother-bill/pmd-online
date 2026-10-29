@@ -105,6 +105,7 @@ import { WorldConfigService } from '../world/world-config.service';
 import { SquarePaintingService } from '../square-painting/square-painting.service';
 import { ColosseumGateService } from '../colosseum/colosseum-gate.service';
 import { ColosseumRunService } from '../colosseum/colosseum-run.service';
+import { isConsumableId } from '../../../shared/lib/colosseum/colosseum-consumables';
 import type { SquareTestChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
 import { SavePushedEvents } from '../sync/save-pushed';
@@ -2841,6 +2842,22 @@ export class TestApiService {
             colosseumHopBell: (turn: number | null) => {
                 this.colosseumRun.useTestHopBell(turn);
                 return true;
+            },
+
+            /**
+             * Put `count` of a Colosseum seed or orb (`blast_seed`,
+             * `slumber_orb`, … doc 64 §4.3) in the live run's pouch, as the
+             * Spoils would, so a test reaches the item panel without winning
+             * a bout first. Between bouts only: refused mid-bout, and with no
+             * live run. Resolves true once the receipt is saved.
+             *
+             * Dev and e2e builds only: production admin hooks (`?debug`) do
+             * not open this gate, so no player's pouch can be filled.
+             */
+            colosseumGrantItems: async (item: string, count = 1) => {
+                if (!isDevMode() && !environment.debugHooks) return false;
+                if (!isConsumableId(item) || !Number.isSafeInteger(count) || count < 1) return false;
+                return this.colosseumRun.grantTestItems([{ item, count }]);
             },
 
             /**
