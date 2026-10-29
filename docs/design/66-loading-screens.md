@@ -76,11 +76,13 @@ overlay, so it covers the incoming scene's HUD too).
 ## §3 Connection health
 
 `CONNECTION_HEALTH` (`core/services/scene/connection-health.ts`) is a token
-for `Signal<'good' | 'slow' | 'offline'>`. Its default reads what a browser
-volunteers: `navigator.onLine` and the Network Information API's
-`effectiveType` (`slow-2g` and `2g` count as slow). The connection-health
-ticket provides the real signal (party RTT, CDN timings) by replacing the
-provider. The curtain does not change.
+for `Signal<'good' | 'slow' | 'offline'>`. Its default follows ngx-ui's
+`ConnectionHealthService`, the connection-health work that landed on
+2026-10-28 (the same measured signal as the connection banner: `slow` is
+slow, `unreachable` is offline). It joins that with what the browser
+volunteers, `navigator.onLine` and the Network Information API's
+`effectiveType` (`slow-2g` and `2g` count as slow), and whichever is worse
+wins. A spec hands the curtain any health it likes through the token.
 
 ## §4 Every path (the PR's list)
 

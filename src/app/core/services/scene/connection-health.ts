@@ -1,23 +1,41 @@
-import { InjectionToken, signal, type Signal } from '@angular/core';
+import { computed, inject, InjectionToken, signal, type Signal } from '@angular/core';
+import { ConnectionHealthService, type ConnectionHealthState } from '@singularity/ngx-ui';
 
 /**
  * How the player's connection looks right now, as the loading curtain asks
  * it (doc 66 §3): `good`, `slow` (it is getting there, but slowly) or
  * `offline` (the browser says there is no network at all).
  *
- * A token rather than a service, because the real signal belongs to the
- * connection-health work (the party link's RTT and loss, the CDN's own
- * timings), and that work replaces the provider without the curtain
- * changing. Until then the default reads the only two things a browser
- * volunteers: `navigator.onLine` and the Network Information API's
- * `effectiveType`, where Chromium has one.
+ * The default is ngx-ui's `ConnectionHealthService` (the connection-health
+ * work, 2026-10-28: the CDN's and the API's own timings, the same signal the
+ * connection banner shows), with `unreachable` read as offline, joined to
+ * what the browser volunteers itself: `navigator.onLine` (which that service
+ * leaves to `ApiAvailabilityService`) and the Network Information API's
+ * `effectiveType`. Whichever is worse wins. A token rather than a direct
+ * read, so a spec can hand the curtain any health it likes.
  */
 export type ConnectionHealth = 'good' | 'slow' | 'offline';
 
 export const CONNECTION_HEALTH = new InjectionToken<Signal<ConnectionHealth>>('CONNECTION_HEALTH', {
     providedIn: 'root',
-    factory: () => browserConnectionHealth(typeof window === 'undefined' ? undefined : window),
+    factory: () => {
+        const browser = browserConnectionHealth(typeof window === 'undefined' ? undefined : window);
+        const measured = inject(ConnectionHealthService).state;
+        return computed(() => worseHealth(browser(), fromMeasured(measured())));
+    },
 });
+
+const RANK: Readonly<Record<ConnectionHealth, number>> = { good: 0, slow: 1, offline: 2 };
+
+/** The worse of two readings. */
+export function worseHealth(a: ConnectionHealth, b: ConnectionHealth): ConnectionHealth {
+    return RANK[a] >= RANK[b] ? a : b;
+}
+
+/** ngx-ui's measured state in the curtain's terms: nothing answering is offline to a player. */
+export function fromMeasured(state: ConnectionHealthState): ConnectionHealth {
+    return state === 'unreachable' ? 'offline' : state === 'slow' ? 'slow' : 'good';
+}
 
 interface NetworkInformationLike extends EventTarget {
     readonly effectiveType?: string;

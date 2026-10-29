@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ConnectionHealthService } from '@singularity/ngx-ui';
 import { SceneLoadingService } from './scene-loading.service';
-import { CONNECTION_HEALTH, browserConnectionHealth, type ConnectionHealth } from './connection-health';
+import { CONNECTION_HEALTH, browserConnectionHealth, fromMeasured, worseHealth, type ConnectionHealth } from './connection-health';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 const LIMITS = BALANCE.sceneLoading;
@@ -219,6 +220,30 @@ describe('browserConnectionHealth — the default health signal', () => {
         expect(health()).toBe('slow');
         win.navigator.onLine = false;
         win.dispatchEvent(new Event('offline'));
+        expect(health()).toBe('offline');
+    });
+});
+
+describe('the curtain reads the connection-health service', () => {
+    it('maps the measured state, and the worse of measured and browser wins', () => {
+        expect(fromMeasured('ok')).toBe('good');
+        expect(fromMeasured('slow')).toBe('slow');
+        expect(fromMeasured('unreachable')).toBe('offline');
+        expect(worseHealth('good', 'slow')).toBe('slow');
+        expect(worseHealth('offline', 'slow')).toBe('offline');
+        expect(worseHealth('good', 'good')).toBe('good');
+    });
+
+    it('by default follows ngx-ui ConnectionHealthService', () => {
+        const measured = signal<'ok' | 'slow' | 'unreachable'>('ok');
+        TestBed.configureTestingModule({
+            providers: [{ provide: ConnectionHealthService, useValue: { state: measured } }],
+        });
+        const health = TestBed.inject(CONNECTION_HEALTH);
+        expect(health()).toBe('good');
+        measured.set('slow');
+        expect(health()).toBe('slow');
+        measured.set('unreachable');
         expect(health()).toBe('offline');
     });
 });
