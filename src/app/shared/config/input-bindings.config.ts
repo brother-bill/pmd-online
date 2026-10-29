@@ -119,6 +119,11 @@ export const INPUT_ACTIONS = {
     /** Colosseum: pause the bout playing, or resume it (owner 2026-10-27). */
     COLOSSEUM_PAUSE: 'colosseum.pause',
     /**
+     * Colosseum: use a seed or an orb at the next turn boundary, or call the
+     * request off before it comes (doc 64 §4.3 S5).
+     */
+    COLOSSEUM_ITEM: 'colosseum.item',
+    /**
      * Anywhere: open "Send a report" (`IssueReportShortcutComponent`, mounted
      * once in the game shell). Live beside every surface, so it is checked
      * against every group — see `GLOBAL_ACTIONS`.
@@ -240,6 +245,10 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // no Tab menu (`scene-registry.ts`), so START is free there. Escape
     // pauses too when it has nothing to close (`ColosseumHudComponent`).
     [INPUT_ACTIONS.COLOSSEUM_PAUSE]: { keys: ['p'], buttons: [LibGamepadButton.START] },
+    // U for "use", and the left shoulder, RB's pair for control's pair. The
+    // arena is not a world scene, so the emote wheel's LB hold is not live
+    // there, and the dialogs' tab paging owns LB only inside a tabbed dialog.
+    [INPUT_ACTIONS.COLOSSEUM_ITEM]: { keys: ['u'], buttons: [LibGamepadButton.LB] },
     // The home's 2D/3D toggle keys (J, L3), so one pair means "the other
     // view" wherever a 3D view exists.
     [INPUT_ACTIONS.COLOSSEUM_VIEW_3D]: { keys: ['j'], buttons: [LibGamepadButton.L3] },
@@ -332,6 +341,7 @@ export const COLOSSEUM_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.COLOSSEUM_LOG,
     INPUT_ACTIONS.COLOSSEUM_CONTROL,
     INPUT_ACTIONS.COLOSSEUM_PAUSE,
+    INPUT_ACTIONS.COLOSSEUM_ITEM,
 ];
 
 /** The arena's view toggle: live beside the panels, handled by its own button. */

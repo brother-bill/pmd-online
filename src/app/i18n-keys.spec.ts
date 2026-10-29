@@ -373,7 +373,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.colosseum.refusal.*': one(
         members<ArmyRefusal | 'corrupt'>()([
             'liveRun', 'gateClosed', 'card', 'stale', 'phase', 'pick', 'seed', 'formation', 'bet', 'piece', 'price',
-            'mismatch', 'corrupt',
+            'mismatch', 'item', 'cap', 'corrupt',
         ]),
     ),
     'story.dojo.lobby.blocked-*': one(

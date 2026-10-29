@@ -7,7 +7,7 @@ import { RangeResolver } from '../dungeon/turn-system/range-resolver';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from '../dungeon/turn-system/entity-types';
 import { getPMDMove } from '../pokemon-data';
 import type { ColosseumBet, ColosseumDay, ColosseumReceipt, ColosseumStepResult } from './colosseum-receipt';
-import type { ColosseumSide } from './colosseum-types';
+import type { ColosseumSide, ConsumableUse } from './colosseum-types';
 
 /**
  * Hop-in, solo (doc 64 §3.6): once the bell rings the player may take
@@ -105,6 +105,29 @@ export function orderFighter(hop: ColosseumHop, order: HopOrder | undefined): st
 export function hopFrontier(hop: ColosseumHop): number {
     const last = hop.orders[hop.orders.length - 1]?.turn ?? -1;
     return Math.max(last, hop.seen ?? hop.at - 1);
+}
+
+/**
+ * A bout record that also takes seeds and orbs (doc 64 §4.3 S6): the uses
+ * saved so far, and the last turn the player watched with no input saved
+ * for it (`seen`, the bout's own watermark, kept from the bell on as
+ * `hop.seen` is from the hop-in's bell).
+ */
+export interface InputBoutRecord extends HopBoutRecord {
+    uses?: readonly ConsumableUse[];
+    seen?: number;
+}
+
+/**
+ * `hopFrontier` generalised to every saved input: the last turn the player
+ * can no longer use an item on. A use is accepted only for a later turn
+ * than the last hop-in order, the last use and every turn already watched,
+ * so a reload cannot reach back into a turn whose outcome was on screen.
+ * Nothing saved and nothing watched is -1: the bell (turn 0) is open.
+ */
+export function inputFrontier(record: InputBoutRecord): number {
+    const lastUse = record.uses?.[record.uses.length - 1]?.turn ?? -1;
+    return Math.max(lastUse, record.seen ?? -1, record.hop ? hopFrontier(record.hop) : -1);
 }
 
 /**
@@ -440,6 +463,9 @@ export function recordHopOrder(
 
 /** No bout runs longer than its turn limit; nothing saves more orders than that. */
 const MAX_ORDERS = Math.max(C.turnLimit, C.turnLimitLarge);
+
+/** The latest turn any saved input may govern: one past the longest bout. */
+export const MAX_INPUT_TURN = MAX_ORDERS + 1;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNat = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;

@@ -91,11 +91,14 @@ export const AUDIT_SCREENS: readonly AuditScreen[] = [
 export const AUDIT_PARTY_SIZES: readonly number[] = [1, 5, BALANCE.partyMaxPlayers];
 
 /**
- * The HUD's top-left block (status panel + minimap, `.top-bar`) and the
- * right rail (party sidebar), design px. Approximations — see the header.
+ * The HUD's top-left block (the leader region with the map slot under it,
+ * dungeon-hud-overlay's layout B) and the right rail (260 design px wide),
+ * design px. Approximations — see the header. The left block is the status
+ * card stacked over a ~336x192 map; when the leader becomes B's wide strip,
+ * this is the number to revisit.
  */
-const HUD_TOP_LEFT_DESIGN = { x: 16, y: 16, width: 560, height: 240 };
-const HUD_TOP_RIGHT_DESIGN = { right: 16, y: 16, width: 170, height: 240 };
+const HUD_TOP_LEFT_DESIGN = { x: 16, y: 16, width: 360, height: 340 };
+const HUD_TOP_RIGHT_DESIGN = { right: 16, y: 16, width: 260, height: 240 };
 
 /** The game's size and the canvas's on-page box on `screen`. */
 export function stageScreen(screen: AuditScreen): { gameWidth: number; canvas: CanvasBox } {

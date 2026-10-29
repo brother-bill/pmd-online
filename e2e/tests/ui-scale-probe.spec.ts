@@ -272,6 +272,50 @@ const PAD_STEP = () => {
 /** styles.scss: --pmd-gold. */
 const GOLD = 'rgb(255, 215, 106)';
 
+/**
+ * The dungeon HUD keeps the chat's corner clear (layout B of #3114): no HUD
+ * box, a region of the overlay or one of the pieces in it, overlaps the
+ * button that opens the chat. Since #3112 that button rests in the HUD dock
+ * (app-hud-dock), and inside app-chat-widget only when the player parked
+ * the log somewhere, so both places are read. Polled until the floor's HUD
+ * and the button have both laid out, then held to no overlap at all.
+ */
+async function expectHudClearOfChat(page: Page, where: string): Promise<void> {
+    await expect
+        .poll(
+            () =>
+                page.evaluate(() => {
+                    const box = (el: Element | null) => {
+                        const r = el?.getBoundingClientRect();
+                        return r && r.width > 0 && r.height > 0 ? r : null;
+                    };
+                    const chat = box(
+                        document.querySelector('app-hud-dock .dungeon-chat-open, app-chat-widget .dungeon-chat-open'),
+                    );
+                    if (!chat) return 'no chat button on the floor';
+                    const pieces = ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'];
+                    const missing = pieces.filter(sel => !box(document.querySelector(sel)));
+                    if (missing.length > 0) return `HUD not laid out: ${missing.join(', ')}`;
+                    const hud = [
+                        ...Array.from(document.querySelectorAll('app-dungeon-hud-overlay .hud-region')),
+                        ...pieces.map(sel => document.querySelector(sel)!),
+                        document.querySelector('app-dungeon-mission-tracker'),
+                    ];
+                    const overlaps = hud.flatMap(el => {
+                        const r = box(el);
+                        if (!r) return [];
+                        // One CSS px of slack: boxes that only share an edge do not overlap.
+                        const x = Math.min(r.right, chat.right) - Math.max(r.left, chat.left);
+                        const y = Math.min(r.bottom, chat.bottom) - Math.max(r.top, chat.top);
+                        return x > 1 && y > 1 ? [`${el!.tagName.toLowerCase()}.${el!.className || ''}`.trim()] : [];
+                    });
+                    return overlaps.length > 0 ? `over the chat button: ${overlaps.join(', ')}` : 'clear';
+                }),
+            { message: `${where}: the dungeon HUD and the chat button`, timeout: 15_000 },
+        )
+        .toBe('clear');
+}
+
 test.describe('desktop, 2560x1440', () => {
     const VIEWPORT = { width: 2560, height: 1440 };
 
@@ -326,6 +370,16 @@ test.describe('desktop, 2560x1440', () => {
             seen.add(ring!.label);
         }
         expect(seen.size, 'the cursor never moved').toBeGreaterThan(1);
+    });
+
+    // Not @smoke: the tier's desktop probe above stays one boot and no floor.
+    test('the dungeon HUD keeps the chat button clear', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const { page } = game;
+        await page.setViewportSize(VIEWPORT);
+        await settledLayout(page, VIEWPORT);
+        await enterDungeon(page);
+        await expectHudClearOfChat(page, 'desktop 2560x1440');
     });
 });
 
@@ -671,10 +725,11 @@ test.describe('portrait phone, 390x844', () => {
             const box = panel as Exclude<typeof panel, { missing: true }>;
             expect(box.w, `${box.sel} too narrow to read`).toBeGreaterThan(60);
             expect(box.h, `${box.sel} too short to read`).toBeGreaterThan(18);
-            // Left, top and right only: the old probe never held the bottom,
-            // and the rail may scroll below the fold by design.
+            // Left, top and right only: the old probe never held the bottom.
+            // What the bottom must keep clear is the chat's corner, below.
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
+        await expectHudClearOfChat(page, 'portrait phone');
 
         // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x
         // nearest-neighbour DOWNscale of every glyph. The backing store is the

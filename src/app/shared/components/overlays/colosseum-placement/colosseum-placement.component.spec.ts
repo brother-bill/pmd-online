@@ -18,7 +18,7 @@ import { ColosseumPlacementComponent } from './colosseum-placement.component';
 const pit = { w: 18, h: 12 };
 const mounted: HTMLElement[] = [];
 
-async function setup(opts: { finalBet?: number; confirm?: boolean } = {}) {
+async function setup(opts: { finalBet?: number; confirm?: boolean; items?: boolean } = {}) {
     await TestBed.configureTestingModule({
         imports: [ColosseumPlacementComponent],
         providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
@@ -30,6 +30,7 @@ async function setup(opts: { finalBet?: number; confirm?: boolean } = {}) {
     mounted.push(fixture.nativeElement);
     const outcome = store.open(openFormation('red', 3, pit), ['Rattata Lv10', 'Pidgey Lv10', 'Zubat Lv10'], {
         finalBet: opts.finalBet ?? null,
+        ...(opts.items ? { items: true } : {}),
     });
     fixture.detectChanges();
     await fixture.whenStable();
@@ -63,6 +64,32 @@ describe('ColosseumPlacementComponent', () => {
             'story.colosseum.place.back',
         ]);
         expect(el.querySelector('[role="status"]')?.textContent).toContain('story.colosseum.place.tile');
+    });
+
+    it('with a seed or an orb in the pouch, offers one at the bell as a toggle that Start seals (doc 64 §4.3 S5)', async () => {
+        const { items, el, fixture, outcome } = await setup({ items: true });
+        const item = () => items().find(b => b.dataset['testid'] === 'colosseum-place-item')!;
+        expect(items().map(b => b.dataset['testid'])).toEqual([
+            'colosseum-place-start',
+            'colosseum-place-move',
+            'colosseum-place-reset',
+            'colosseum-place-item',
+            'colosseum-place-back',
+        ]);
+        expect(item().textContent?.trim()).toBe('story.colosseum.items.bellOffer');
+        expect(item().getAttribute('aria-pressed')).toBe('false');
+        item().click();
+        fixture.detectChanges();
+        expect(item().getAttribute('aria-pressed')).toBe('true');
+        expect(item().textContent?.trim()).toBe('story.colosseum.items.bellDrop');
+        expect(el.querySelector('[data-testid="colosseum-placement-item"]')?.textContent).toContain('story.colosseum.items.bellTaken');
+        items()[0]!.click();
+        await expect(outcome).resolves.toEqual({ tiles: undefined, finalBet: false, useItem: true });
+    });
+
+    it('offers no item at the bell with an empty pouch', async () => {
+        const { items } = await setup();
+        expect(items().some(b => b.dataset['testid'] === 'colosseum-place-item')).toBe(false);
     });
 
     it('Start resolves the default layout', async () => {

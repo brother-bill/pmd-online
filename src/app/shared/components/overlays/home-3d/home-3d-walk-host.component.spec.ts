@@ -5,9 +5,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 import { HOME_3D_WALK_HINT_KEY, Home3dWalkHintService } from '../../../../core/services/home/home-3d-walk-hint.service';
 import { Home3dWalkService } from '../../../../core/services/home/home-3d-walk.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { skipDeferredMetadata } from '../../../../../testing/deferred-metadata';
+import { HudDockComponent } from '../hud-dock/hud-dock.component';
 import { Home3dWalkHostComponent } from './home-3d-walk-host.component';
 
 async function render() {
@@ -15,13 +17,15 @@ async function render() {
     const binding = signal('Shift+H');
     const detach = vi.fn();
     const input = vi.fn(() => binding());
+    const boundPrompt = vi.fn((label: string) => (binding() ? `[${binding()}] ${label}` : label));
     const walk = { isOpen: open, interrupted: signal(false), attach: () => detach, to2d: vi.fn(), contextLost: vi.fn(), dismissInterruption: vi.fn() };
     TestBed.configureTestingModule({
         imports: [Home3dWalkHostComponent],
         deferBlockBehavior: DeferBlockBehavior.Manual,
         providers: [
             { provide: Home3dWalkService, useValue: walk },
-            { provide: InputDeviceService, useValue: { binding: input } },
+            { provide: InputDeviceService, useValue: { binding: input, boundPrompt } },
+            { provide: InputBindingsService, useValue: { keysFor: () => ['j'] } },
             { provide: TranslationService, useValue: { instant: (key: string, params?: { binding: string }) => `${key}${params ? ` ${params.binding}` : ''}` } },
         ],
     });
@@ -35,7 +39,15 @@ async function render() {
         fixture.componentInstance['mounted']();
         fixture.detectChanges();
     };
-    return { fixture, open, binding, input, detach, hint, el, mounted, walk };
+    return { fixture, open, binding, input, boundPrompt, detach, hint, el, mounted, walk };
+}
+
+/** The game's one HUD dock, beside the host as phaser-game.component.html mounts it. */
+function renderDock() {
+    const fixture = TestBed.createComponent(HudDockComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    return { fixture, buttons: () => Array.from(el.querySelectorAll<HTMLButtonElement>('button')) };
 }
 
 describe('Home3dWalkHostComponent hint', () => {
@@ -110,6 +122,39 @@ describe('Home3dWalkHostComponent hint', () => {
         el.querySelector<HTMLButtonElement>('.interrupted button')!.click();
         expect(walk.dismissInterruption).toHaveBeenCalledOnce();
         expect(walk.to2d).not.toHaveBeenCalled();
+    });
+
+    it('puts "2D view" in the HUD dock while walk mode is open, whatever the view\'s chunk is doing', async () => {
+        const { fixture, open, binding, boundPrompt, el, walk } = await render();
+        const dock = renderDock();
+        // Still loading three.js: the way back is already there.
+        const [button] = dock.buttons();
+        expect(dock.buttons()).toHaveLength(1);
+        expect(el.querySelector('.walk-toggle'), 'drawn by the dock, not in the stage').toBeNull();
+        expect(button.classList).toContain('walk-toggle');
+        // Named by the words alone; the key in front of them is a hint.
+        expect(button.getAttribute('aria-label')).toBe('story.home.view3d.to-2d');
+        expect(button.getAttribute('aria-keyshortcuts')).toBe('J');
+        expect(boundPrompt).toHaveBeenCalledWith('story.home.view3d.to-2d', INPUT_ACTIONS.HOME_VIEW_3D);
+        expect(button.textContent?.trim()).toBe('[Shift+H] story.home.view3d.to-2d');
+        binding.set('L3');
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        expect(button.textContent?.trim()).toBe('[L3] story.home.view3d.to-2d');
+        binding.set('');
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        expect(button.textContent?.trim()).toBe('story.home.view3d.to-2d');
+        button.click();
+        expect(walk.to2d).toHaveBeenCalledOnce();
+        const [block] = await fixture.getDeferBlocks();
+        await block.render(DeferBlockState.Error);
+        dock.fixture.detectChanges();
+        expect(dock.buttons()).toHaveLength(1);
+        open.set(false);
+        fixture.detectChanges();
+        dock.fixture.detectChanges();
+        expect(dock.buttons()).toHaveLength(0);
     });
 
     it('dismisses and detaches when the host is destroyed', async () => {

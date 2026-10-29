@@ -158,6 +158,7 @@ describe('game button text contrast', () => {
         source('app/shared/components/overlays/full-view/full-view.component.ts'),
     )?.[1];
     const VIEW = source('app/features/home-3d/home-3d-view.component.ts');
+    const WALK_HOST = source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts');
     const stageFill = /\.stage-tools \.lib-game-btn \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
@@ -191,18 +192,21 @@ describe('game button text contrast', () => {
         }
     });
 
-    it('holds 4.5:1 on the 3D stage tools, and the 2D chip wears the same fill', () => {
+    it('holds 4.5:1 on the 3D stage tools, and the walk dock\'s "2D view" wears the same fill', () => {
         expect(stageFill, 'home-3d-view still fills .stage-tools buttons solid').toBeDefined();
         expect(contrast(TEXT, rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
-        // The chip sits over the room, not over a tool tray: no wash there.
-        const chip = /\.walk-dock \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
-        expect(chip?.toLowerCase()).toBe(stageFill!.toLowerCase());
+        // The walk host's dock button (#3112) sits over the room, not over a
+        // tool tray: a solid fill, never the translucent wash, and its own.
+        const chip = /\.walk-dock \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(WALK_HOST)?.[1];
+        expect(chip, 'the walk host fills its dock button solid').toBeDefined();
+        expect(contrast(TEXT, rgb(chip!))).toBeGreaterThanOrEqual(4.5);
+        expect(chip!.toLowerCase()).toBe(stageFill!.toLowerCase());
+        // The view keeps no 2D button of its own.
+        expect(VIEW).not.toMatch(/walk-toggle/);
     });
 
     it('gives the walk host a text colour of its own', () => {
-        const host = /:host \{([^}]*)\}/.exec(
-            source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts'),
-        )?.[1];
+        const host = /:host \{([^}]*)\}/.exec(WALK_HOST)?.[1];
         const colour = /(?:^|[;\s])color:\s*(#[0-9a-f]{3,6})\s*;/i.exec(host ?? '')?.[1];
         expect(colour, 'the walk host :host declares color').toBeDefined();
         expect(contrast(rgb(colour!), rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
@@ -252,5 +256,81 @@ describe('native select popups', () => {
             file => file.path !== 'styles.scss' && /color-scheme:\s*(?:light|normal)/.test(withoutComments(file.text)),
         ).map(file => file.path);
         expect(offenders).toEqual([]);
+    });
+});
+
+/**
+ * The dungeon HUD's panel family (layout B of #3114): the --dhud-* tokens in
+ * styles.scss, drawn by dungeon-hud-overlay/_dungeon-hud-chrome.scss. The
+ * floor under the HUD can be anything, and for light text on a dark
+ * translucent panel the worst one is PURE WHITE (a snow floor), where the
+ * panel composites to #262b41. So every text pair the family draws is held
+ * to AA there (1.4.3, 4.5:1), and every meter fill to 3:1 against its track
+ * (1.4.11), the way menu-panel.layout.spec holds the Tab menus' panel.
+ */
+describe('dungeon HUD panel family over a pure white floor', () => {
+    const WHITE: Rgb = [255, 255, 255];
+
+    function raw(name: string): string {
+        const value = new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm').exec(STYLES)?.[1];
+        expect(value, `styles.scss declares --${name}`).toBeDefined();
+        return value!.trim();
+    }
+
+    /** An opaque token, through any `var(--other)` it is spelled as. */
+    function solid(name: string): Rgb {
+        const value = raw(name);
+        const alias = /^var\(--([a-z0-9-]+)\)$/.exec(value);
+        return alias ? solid(alias[1]) : rgb(value);
+    }
+
+    /** An `rgba()` token laid over an opaque `under`. */
+    function over(name: string, under: Rgb): Rgb {
+        const parts = /^rgba\(([^)]+)\)$/.exec(raw(name))?.[1].split(',').map(Number);
+        expect(parts, `--${name} is an rgba() fill`).toHaveLength(4);
+        const [r, g, b, a] = parts!;
+        return [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a)) as Rgb;
+    }
+
+    const PANEL = over('dhud-panel-bg', WHITE);
+    const HEADER = over('dhud-header-bg', PANEL);
+    const CHIP = over('dhud-chip-bg', PANEL);
+    const TRACK = over('dhud-track', PANEL);
+
+    it('composites the panel to the colour its comment names', () => {
+        expect(PANEL.map(Math.round)).toEqual([38, 43, 65]);
+    });
+
+    const TEXT: [string, string, Rgb][] = [
+        ['--dhud-text on the panel', 'dhud-text', PANEL],
+        ['--dhud-text-dim on the panel', 'dhud-text-dim', PANEL],
+        ['--dhud-text on a header strip', 'dhud-text', HEADER],
+        ['--dhud-text-dim on a header strip', 'dhud-text-dim', HEADER],
+        ['--dhud-header-text on a header strip', 'dhud-header-text', HEADER],
+        ['--dhud-chip-text on a chip', 'dhud-chip-text', CHIP],
+        ['--dhud-text-dim on a chip (the weather chip)', 'dhud-text-dim', CHIP],
+        // The status accents the rail's banner, the wait line and the job
+        // tracker already speak in, now on this panel instead of black.
+        ['--pmd-gold-bright on the panel', 'pmd-gold-bright', PANEL],
+        ['--pmd-info on the panel', 'pmd-info', PANEL],
+        ['--pmd-ok on the panel', 'pmd-ok', PANEL],
+        ['--pmd-warn on the panel', 'pmd-warn', PANEL],
+    ];
+
+    it.each(TEXT)('%s holds 4.5:1', (_name, token, surface) => {
+        expect(contrast(solid(token), surface)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each(['dhud-hp-ok', 'dhud-hp-warn', 'dhud-hp-low', 'dhud-belly'])(
+        '--%s holds 3:1 against its track',
+        token => {
+            expect(contrast(solid(token), TRACK)).toBeGreaterThanOrEqual(3);
+        },
+    );
+
+    it('leaves the --hud-panel-* tokens the other overlays read as they were', () => {
+        expect(raw('hud-panel-bg')).toBe('rgba(0, 0, 0, 0.8)');
+        expect(raw('hud-panel-border')).toBe('2px solid rgba(255, 255, 255, 0.28)');
+        expect(raw('hud-text-shadow')).toBe('1px 1px 0 rgba(0, 0, 0, 0.85)');
     });
 });

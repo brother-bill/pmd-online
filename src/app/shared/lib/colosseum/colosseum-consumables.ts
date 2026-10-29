@@ -230,3 +230,106 @@ export function rollStallStacks(rng: () => number): ConsumableStack[] {
     }
     return out;
 }
+
+// ─── The run's pouch (§4.3 S5, S6) ─────────────────────────────────────────
+
+/** A stall stack's price in Poké, from the purse (§4.4). */
+export function stackPrice(item: ConsumableId): number {
+    return C.stallStackPrices[COLOSSEUM_CONSUMABLES[item].family];
+}
+
+/** Tokens of `item` in the pouch. */
+export function pouchCount(pouch: readonly ConsumableStack[] | undefined, item: ConsumableId): number {
+    return pouch?.find(s => s.item === item)?.count ?? 0;
+}
+
+/** Tokens left in the pouch, every kind. */
+export function pouchTotal(pouch: readonly ConsumableStack[] | undefined): number {
+    return (pouch ?? []).reduce((n, s) => n + s.count, 0);
+}
+
+/**
+ * The pouch with `stack` in it: onto the stack of the same token, else a
+ * new stack, and with every slot taken, in place of stack `replace`. Null
+ * when it cannot go in (a full pouch and no slot named).
+ */
+export function addToPouch(
+    pouch: readonly ConsumableStack[] | undefined,
+    stack: ConsumableStack,
+    replace?: number,
+): ConsumableStack[] | null {
+    const now = [...(pouch ?? [])];
+    const same = now.findIndex(s => s.item === stack.item);
+    if (same >= 0) {
+        now[same] = { item: stack.item, count: now[same]!.count + stack.count };
+        return now;
+    }
+    if (now.length < C.pouchSlots) return replace === undefined ? [...now, { ...stack }] : null;
+    if (replace === undefined || !Number.isInteger(replace) || replace < 0 || replace >= now.length) return null;
+    now[replace] = { ...stack };
+    return now;
+}
+
+/** Does `stack` need a slot swapped out to go in (a full pouch without that token)? */
+export function pouchNeedsSwap(pouch: readonly ConsumableStack[] | undefined, item: ConsumableId): boolean {
+    return (pouch?.length ?? 0) >= C.pouchSlots && pouchCount(pouch, item) === 0;
+}
+
+/** The pouch less one `item` (an emptied stack leaves it). Null when there is none to take. */
+export function takeFromPouch(pouch: readonly ConsumableStack[] | undefined, item: ConsumableId): ConsumableStack[] | null {
+    const i = (pouch ?? []).findIndex(s => s.item === item && s.count > 0);
+    if (i < 0) return null;
+    const now = [...pouch!];
+    const left = now[i]!.count - 1;
+    if (left > 0) now[i] = { item, count: left };
+    else now.splice(i, 1);
+    return now;
+}
+
+// ─── Parse (the receipt reads these fail-closed) ───────────────────────────
+
+/** No stack grows past this: every pouch and stall stack a run can win, and more. */
+const STACK_MAX = 99;
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNat = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
+/** A saved pouch: at most `pouchSlots` stacks, each a known token, distinct, with 1 or more in it. */
+export function isPouch(v: unknown): v is ConsumableStack[] {
+    if (!Array.isArray(v) || v.length > C.pouchSlots) return false;
+    const seen = new Set<string>();
+    for (const s of v) {
+        if (!isObj(s) || !isConsumableId(s['item']) || !isNat(s['count']) || s['count'] < 1 || s['count'] > STACK_MAX) return false;
+        if (seen.has(s['item'])) return false;
+        seen.add(s['item']);
+    }
+    return true;
+}
+
+/** The fighter-id shape a seed is aimed at (`r0`..`b29`). */
+const FIGHTER_ID = /^[rb]\d{1,2}$/;
+
+/**
+ * One saved use, read fail-closed (§4.3 S6): a known token, a target of the
+ * right kind (a fighter of the side the token reaches when the army, Red,
+ * uses it, or a whole tile inside a `pit.w` × `pit.h` pit), and a turn no
+ * later than `maxTurn`.
+ */
+export function isUse(v: unknown, pit: { w: number; h: number }, maxTurn: number): v is ConsumableUse {
+    if (!isObj(v) || !isNat(v['turn']) || v['turn'] > maxTurn || !isConsumableId(v['item'])) return false;
+    const def = COLOSSEUM_CONSUMABLES[v['item']];
+    const target = v['target'];
+    if (typeof target === 'string') {
+        // The army is Red: a foe's token goes on Blue, an ally's on Red.
+        return def.area === 'one' && FIGHTER_ID.test(target) && target[0] === (def.aim === 'foe' ? 'b' : 'r');
+    }
+    return (
+        def.area === 'square' &&
+        isObj(target) &&
+        Object.keys(target).length === 2 &&
+        isNat(target['x']) &&
+        isNat(target['y']) &&
+        target['x'] < pit.w &&
+        target['y'] < pit.h
+    );
+}

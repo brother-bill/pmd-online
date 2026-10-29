@@ -19,7 +19,9 @@ import { playHitBlink } from '../../../shared/lib/dungeon/hit-flash';
 import { createDamageNumber, floatDamageNumber, styleDamageNumber } from '../../../shared/lib/dungeon/damage-number';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { DIRECTION_OFFSETS } from '../../../shared/lib/dungeon/grid-util';
-import { groupTurn, type FaintEvent, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
+import { groupTurn, type FaintEvent, type ItemEvent, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
+import { COLOSSEUM_CONSUMABLES } from '../../../shared/lib/colosseum/colosseum-consumables';
+import { AppEvents, EventBus } from '../../../shared/events';
 import { PlaybackGate } from './colosseum-pause';
 import { DegradeMonitor, tierBudget, type DegradeTier, type TierBudget } from './colosseum-degrade';
 import { TILE } from './colosseum-layout';
@@ -67,6 +69,10 @@ export const SIDE_COLOURS: Record<ColosseumSide, { ring: number; bar: number; te
 
 /** The hop-in pilot's gold. */
 const PILOT_GOLD = 0xf8d030;
+/** An orb's square while it is aimed: the HUD's info blue, apart from the pilot's gold. */
+const ORB_SQUARE = 0x9fd3ff;
+/** How long a used token's icon hangs over the pit (ms, at 1x). */
+const ITEM_ICON_MS = 900;
 
 /** Fighters stand at this depth band, y-sorted inside it. */
 export const FIGHTER_DEPTH = 100;
@@ -289,6 +295,8 @@ export class ColosseumPresenter {
     /** The pilot's aim (the order's facing): the tile it faces, outlined. */
     private aim: Direction8 | null = null;
     private readonly aimTile: Phaser.GameObjects.Graphics;
+    /** An orb's aim: its square round the tile under the item panel's cursor. */
+    private readonly orbSquare: Phaser.GameObjects.Graphics;
     private marks: FighterMark[] = [];
     private selectedMark: string | null = null;
     private markClock = 0;
@@ -320,6 +328,7 @@ export class ColosseumPresenter {
         this.pilotRing = scene.add.image(0, 0, RING_TEXTURE).setTint(PILOT_GOLD).setScale(1.3).setDepth(FIGHTER_DEPTH - 0.5).setVisible(false);
         this.pilotChevron = scene.add.image(0, 0, CHEVRON_TEXTURE).setOrigin(0.5, 1).setDepth(FIGHTER_DEPTH + 55).setVisible(false);
         this.aimTile = scene.add.graphics().setDepth(FIGHTER_DEPTH - 0.4).setVisible(false);
+        this.orbSquare = scene.add.graphics().setDepth(FIGHTER_DEPTH - 0.45).setVisible(false);
     }
 
     /**
@@ -626,6 +635,10 @@ export class ColosseumPresenter {
 
     private async playTurn(turn: PresenterTurn): Promise<void> {
         const beats = P.speeds[this.speed];
+        if (turn.items?.length) {
+            await this.playItems(turn.items, turn.itemFaints ?? [], beats);
+            if (this.stopRequested || this.destroyed) return;
+        }
         if (turn.steps.length > 0) {
             this.moving = true;
             await this.playSteps(turn.steps, beats.moveMs);
@@ -660,6 +673,63 @@ export class ColosseumPresenter {
                 if (f.alive && hp !== undefined) this.setHp(f, hp);
             }
         }
+    }
+
+    /**
+     * The item beat (doc 64 §4.3 S7): each seed or orb used at the turn's
+     * start, before anyone moves. The token's own icon rises over where it
+     * landed, its registry particle plays on every body it reached, and what
+     * it did lands on each: HP (the damage number for a Blast Seed), the
+     * status badge it laid, a cure taking the badges off. A body it knocked
+     * out falls at the end of the beat.
+     */
+    private async playItems(items: readonly ItemEvent[], faints: readonly FaintEvent[], beats: { waveMs: number }): Promise<void> {
+        const koIds = new Set(faints.map(f => f.id));
+        for (const item of items) {
+            await this.gate.wait();
+            if (this.stopRequested || this.destroyed) return;
+            const def = COLOSSEUM_CONSUMABLES[item.item];
+            this.hooks.onShown?.(item);
+            this.showItemIcon(def.icon, item.at, beats.waveMs);
+            for (const id of item.targets) {
+                const f = this.fighters.get(id);
+                if (!f?.alive) continue;
+                const at = f.sprite ? { x: f.sprite.x, y: f.sprite.y } : this.world(f.tx, f.ty);
+                EventBus.emit(AppEvents.PLAY_PARTICLE, { key: def.particle, mode: 'once', worldX: at.x, worldY: at.y });
+            }
+            let moment: Fighter | undefined;
+            for (const fx of item.effects) {
+                const f = this.fighters.get(fx.id);
+                if (!f?.alive) continue;
+                moment ??= f;
+                if (fx.dmg || fx.healed) this.setHp(f, f.hp - (fx.dmg ?? 0) + (fx.healed ?? 0));
+                if (fx.dmg) this.showNumber(f.id, fx.dmg, false, koIds.has(f.id));
+                if (fx.status) this.statusApplied(f, [fx.status]);
+                if (fx.cured?.length && f.statuses) {
+                    f.statuses = f.statuses.filter(st => !fx.cured!.includes(st as never));
+                    this.badges.get(f.id)?.setStatuses(f.statuses.map(type => ({ type }) as EntityStatus));
+                }
+            }
+            if (moment) this.hooks.onMoment?.({ kind: 'hit', x: moment.sprite?.x ?? moment.ring.x, side: moment.side });
+            await this.wait(beats.waveMs);
+        }
+        this.faint(faints);
+    }
+
+    /** A used token's own icon over where it landed, rising and fading (still, under reduced motion). */
+    private showItemIcon(texture: string, at: { x: number; y: number }, ms: number): void {
+        if (!this.scene.textures.exists(texture)) return;
+        const spot = this.world(at.x, at.y);
+        const icon = this.scene.add.image(Math.round(spot.x), Math.round(spot.y - TILE), texture).setDepth(FIGHTER_DEPTH + 56);
+        this.scene.tweens.add({
+            targets: icon,
+            alpha: { from: 1, to: 0 },
+            ...(this.opts.reducedMotion ? {} : { y: icon.y - TILE / 2 }),
+            delay: ms / 2,
+            duration: Math.max(ITEM_ICON_MS, ms),
+            ease: 'Quad.easeIn',
+            onComplete: () => icon.destroy(),
+        });
     }
 
     /** A hit applied statuses: the dungeon's arrival flash, and the row. */
@@ -1074,6 +1144,31 @@ export class ColosseumPresenter {
         this.drawAim(pilot);
     }
 
+    /**
+     * An orb's square (doc 64 §4.3 S4): `radius` tiles round `tile` (pit
+     * tiles), outlined on the sand with a faint wash, clipped to the pit; or
+     * none. Drawn at once, under every fighter.
+     */
+    setSquare(tile: { x: number; y: number } | null, radius = 0): void {
+        const g = this.orbSquare;
+        if (!tile) {
+            if (g.visible) g.clear().setVisible(false);
+            return;
+        }
+        const tl = this.world(tile.x - radius, tile.y - radius);
+        const x = Math.round(tl.x - TILE / 2);
+        const y = Math.round(tl.y - TILE / 2);
+        const w = (radius * 2 + 1) * TILE;
+        g.clear().setVisible(true);
+        g.fillStyle(ORB_SQUARE, 0.16);
+        g.fillRect(x, y, w, w);
+        g.fillStyle(ORB_SQUARE, 1);
+        g.fillRect(x, y, w, 1);
+        g.fillRect(x, y + w - 1, w, 1);
+        g.fillRect(x, y + 1, 1, w - 2);
+        g.fillRect(x + w - 1, y + 1, 1, w - 2);
+    }
+
     /** One tile outline in front of the pilot, the way the order would face. */
     private drawAim(pilot: Fighter | undefined): void {
         const g = this.aimTile;
@@ -1428,6 +1523,7 @@ export class ColosseumPresenter {
         this.selectedMark = null;
         for (const r of this.reticles) r.setVisible(false);
         for (const n of this.markNumbers) n.setVisible(false);
+        this.orbSquare.clear().setVisible(false);
         this.setAim(null);
         this.pilotRing.setVisible(false);
         this.pilotChevron.setVisible(false);
@@ -1448,6 +1544,7 @@ export class ColosseumPresenter {
         for (const n of this.markNumbers) n.destroy();
         this.markNumbers.length = 0;
         this.aimTile.destroy();
+        this.orbSquare.destroy();
         this.pilotRing.destroy();
         this.pilotChevron.destroy();
     }

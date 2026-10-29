@@ -13,10 +13,12 @@ import {
 
 /**
  * What the player decided in the placement phase: the tiles to seal with
- * the bout (`undefined` for the default layout) and whether the Final bet
- * rides on it, or `null` to step back without starting.
+ * the bout (`undefined` for the default layout), whether the Final bet
+ * rides on it, and whether to use a seed or an orb at the bell (`useItem`,
+ * doc 64 §4.3 S5: the item panel opens before turn 1), or `null` to step
+ * back without starting.
  */
-export type PlacementOutcome = { tiles: GridPosition[] | undefined; finalBet: boolean } | null;
+export type PlacementOutcome = { tiles: GridPosition[] | undefined; finalBet: boolean; useItem?: true } | null;
 
 /**
  * Which input owns the arrows: the action menu (Start, Move, Reset, Back)
@@ -31,6 +33,8 @@ export interface PlacementOptions {
      * Final, with a purse above 0 (doc 64 v2 §6.2 B3). Null otherwise.
      */
     finalBet: number | null;
+    /** The pouch holds a seed or an orb: the menu offers one at the bell. */
+    items?: boolean;
 }
 
 /**
@@ -50,6 +54,8 @@ export class ColosseumPlacementStore {
     private readonly _labels = signal<readonly string[]>([]);
     private readonly _finalBet = signal<number | null>(null);
     private readonly _betTaken = signal(false);
+    private readonly _itemsOffered = signal(false);
+    private readonly _itemAtBell = signal(false);
     private resolve: ((outcome: PlacementOutcome) => void) | null = null;
 
     readonly edit = this._edit.asReadonly();
@@ -60,6 +66,10 @@ export class ColosseumPlacementStore {
     readonly finalBet = this._finalBet.asReadonly();
     /** The player has taken the Final bet (sealed with the bout on Start). */
     readonly betTaken = this._betTaken.asReadonly();
+    /** A seed or an orb can be used at the bell (the pouch is not empty). */
+    readonly itemsOffered = this._itemsOffered.asReadonly();
+    /** The player asked to use one at the bell (the item panel opens before turn 1). */
+    readonly itemAtBell = this._itemAtBell.asReadonly();
 
     /** Start a placement; resolves once, on Start or Back. */
     open(edit: FormationEdit, labels: readonly string[], options: PlacementOptions = { finalBet: null }): Promise<PlacementOutcome> {
@@ -67,6 +77,8 @@ export class ColosseumPlacementStore {
         this._labels.set(labels);
         this._finalBet.set(options.finalBet !== null && options.finalBet > 0 ? options.finalBet : null);
         this._betTaken.set(false);
+        this._itemsOffered.set(!!options.items);
+        this._itemAtBell.set(false);
         this._edit.set(edit);
         this._mode.set('menu');
         return new Promise(resolve => (this.resolve = resolve));
@@ -106,6 +118,12 @@ export class ColosseumPlacementStore {
         this._betTaken.set(taken);
     }
 
+    /** Use a seed or an orb at the bell, or not (only while the pouch has one). */
+    setItemAtBell(on: boolean): void {
+        if (!this._edit() || !this._itemsOffered()) return;
+        this._itemAtBell.set(on);
+    }
+
     /** Grid mode's Back: put a held fighter down where it was, else return to the menu. */
     back(): void {
         const e = this._edit();
@@ -120,7 +138,8 @@ export class ColosseumPlacementStore {
         if (!e) return;
         const settled = dropHeld(e);
         const tiles = isDefaultFormation(settled) ? undefined : settled.tiles.map(t => ({ x: t.x, y: t.y }));
-        this.close({ tiles, finalBet: this._betTaken() && this._finalBet() !== null });
+        const useItem = this._itemAtBell() && this._itemsOffered();
+        this.close({ tiles, finalBet: this._betTaken() && this._finalBet() !== null, ...(useItem ? { useItem: true as const } : {}) });
     }
 
     cancel(): void {
@@ -135,6 +154,8 @@ export class ColosseumPlacementStore {
         this._mode.set('menu');
         this._finalBet.set(null);
         this._betTaken.set(false);
+        this._itemsOffered.set(false);
+        this._itemAtBell.set(false);
         resolve?.(outcome);
     }
 
