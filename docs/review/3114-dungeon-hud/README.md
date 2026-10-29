@@ -250,3 +250,60 @@ button sit is clear. No panel is restyled yet.
   white, and every fill to 3:1 against its track.
 - **Labels**: B needs no new visible label outside the leader panel, so no
   locale file changed.
+
+## The message log (built 2026-10-29)
+
+The dungeon's message log is the chat widget's resting transcript
+(`shared/components/overlays/chat/chat-widget.component.ts`), in screen space
+in the HUD dock. On a floor its rows are now panels of the family. In the
+town they are not, and nothing there changed. `after-log/` holds the shots,
+taken with `node scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-log log`.
+
+| file | what |
+|---|---|
+| `log-1920-bright.png`, `log-2560-bright.png` | Frosty Forest B1F (seed 3114): six turns beside a Capsakid, then a Quick Chat and a Team Talk line |
+| `log-1920-dark.png`, `log-2560-dark.png` | Dark Crater B1F (seed 3114): the two entry turns, then the same lines |
+| `log-phone.png` | portrait phone 390x844, the bright floor; the log sits under the canvas strip |
+| `log-hub.png` | the square after the runs, same lines: the town log, unchanged |
+| `*-crop.png` | the log's corner of each, 48px of floor round it |
+
+- **Scrim**: `--dhud-log-bg`, `rgba(14, 20, 44, 0.8)`, a new token beside
+  the plate's. The rows were near-black `rgb(6, 6, 12)` at 0.72. The plate's
+  0.7 would leave a peer's `--pmd-info` name at 4.3:1, and the panel's 0.9
+  hides more floor than the owner's "much more transparent" (2026-09-21)
+  allows. Over pure white it composites to `rgb(62, 67, 86)`: body copy
+  9.8:1, `--pmd-info` 6.2:1, a muted line's 0.62 text 4.9:1, all held in
+  `ui-colours.config.spec.ts`.
+- **Frame, radius, drop**: the chrome partial's own `$frame-width`,
+  `$radius` and `$drop-y` / `$drop-colour` (newly split out of `$drop`),
+  turned into the widget's units. One design px is exactly 1/36em there (a
+  12px × magnification font against a magnification/3 `--ui-scale`), so the
+  rows match the HUD panels at every size. The frame is an inset shadow, not
+  a border, so no row's box (and nothing the dock lays out) moved.
+- **Type**: `--dhud-text`, no text-shadow, the family's unsmoothed face.
+  Names keep `--pmd-info`.
+- **Unchanged**: `pointer-events: none` at rest, `.dungeon-chat-open` the one
+  control (a `libGameBtn`, 44px floor), and the composing panel. The class is
+  `.in-dungeon` on `.chat-panel`, bound to `DungeonTurnStore.dungeonActive()`.
+
+### Self-review log
+
+1. **Pass 1**: the dark floor showed the defeat dialog: poison plus four
+   more swings fainted the Lv5 leader, which ends the dungeon log. Fixed in
+   the script: no Poison in this mode. The square also had a "Later" prompt
+   over the log; the script dismisses it.
+2. **Pass 2**: still defeated on Dark Crater. A Flareon one-shots the leader
+   within six turns. Fixed: the dark floor takes no extra swings. The 2560
+   dark crop then showed the log mid idle fade (5s, `BALANCE.chatIdleFadeMs`),
+   because it was the second shot of that floor. Fixed: one more Quick Chat
+   line before each second size.
+3. **Pass 3** (final): rows read as the family on both floors at both sizes
+   and on the phone. Frame and radius match the leader panel's. Found, not
+   this ticket's:
+   - On snow, the chat button's word ("Chat", white) vanishes into the floor
+     and only the glyph and its badge show. Pass 3 of the layout captures
+     saw the same. It is the dock ticket's.
+   - A chat row's team name wraps to two lines ("Rescue / Team") under
+     `.name`'s 35% cap, in the town too.
+   - In `log-1920-bright.png` the newest row's bottom edge sits under the
+     log's scroll edge: the line arrived on the frame before the shot.
