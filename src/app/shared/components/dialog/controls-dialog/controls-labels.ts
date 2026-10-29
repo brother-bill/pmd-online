@@ -44,6 +44,7 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.COLOSSEUM_KIT]: 'story.controls.action.colosseumKit',
     [INPUT_ACTIONS.COLOSSEUM_LOG]: 'story.controls.action.colosseumLog',
     [INPUT_ACTIONS.COLOSSEUM_CONTROL]: 'story.controls.action.colosseumControl',
+    [INPUT_ACTIONS.COLOSSEUM_PAUSE]: 'story.controls.action.colosseumPause',
     [INPUT_ACTIONS.COLOSSEUM_VIEW_3D]: 'story.controls.action.colosseumView3d',
     [INPUT_ACTIONS.ISSUE_REPORT]: 'story.controls.action.issueReport',
     [INPUT_ACTIONS.SPRINT]: 'story.controls.action.sprint',

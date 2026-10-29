@@ -7,6 +7,9 @@ describe('buffered action helpers', () => {
         looseCount: () => 1,
         memberStanding: () => true,
         leaderIsMega: () => false,
+        heldBy: () => ({ heldItem: 'power_band', sticky: false, name: 'Pikachu' }),
+        hasRoomFor: () => true,
+        bagSlots: () => ({ used: 16, max: 16 }),
         ...over,
     });
 
@@ -45,6 +48,46 @@ describe('buffered action helpers', () => {
         expect(bufferedActionDropLine({ type: 'attack', moveName: 'Ember' }, world({
             looseCount: () => 0, memberStanding: () => false,
         }))).toBeNull();
+    });
+
+    describe('a queued Take (ticket #3111)', () => {
+        const take = { type: 'takeItem' as const, itemKey: 'power_band', targetId: 'ally-1' };
+
+        it('is named for the item it was picked for', () => {
+            expect(bufferedActionLabel(take)).toEqual({
+                key: 'dungeon.hud.buffer.kind.take',
+                params: { item: 'Power Band' },
+            });
+            expect(bufferedActionLabel({ type: 'takeItem', targetId: 'ally-1' }).key).toBe('dungeon.hud.buffer.kind.other');
+        });
+
+        it('still runs when the holder holds it, loose, with room for it', () => {
+            expect(bufferedActionDropLine(take, world())).toBeNull();
+        });
+
+        it('drops when the holder no longer holds anything', () => {
+            expect(bufferedActionDropLine(take, world({
+                heldBy: () => ({ heldItem: null, sticky: false, name: 'Pikachu' }),
+            }))).toEqual({ key: 'dungeon.log.item.take-nothing', params: { name: 'Pikachu' } });
+        });
+
+        it('drops when the held item got stuck', () => {
+            expect(bufferedActionDropLine(take, world({
+                heldBy: () => ({ heldItem: 'power_band', sticky: true, name: 'Pikachu' }),
+            }))?.key).toBe('dungeon.log.item.stuck-held');
+        });
+
+        it('drops when the bag has no room for it any more', () => {
+            expect(bufferedActionDropLine(take, world({ hasRoomFor: () => false }))).toEqual({
+                key: 'dungeon.log.item.take-bag-full',
+                params: { item: 'Power Band', name: 'Pikachu', used: 16, max: 16 },
+            });
+        });
+
+        it('drops when the holder is down', () => {
+            expect(bufferedActionDropLine(take, world({ memberStanding: () => false }))?.key)
+                .toBe('dungeon.log.buffer.dropped-target');
+        });
     });
 
     it('drops a mega evolution the leader already went through', () => {

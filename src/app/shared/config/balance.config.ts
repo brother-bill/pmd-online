@@ -2674,6 +2674,14 @@ export const BALANCE = {
         vfxHoldMs: 600,
         /** Damage-number text objects, built once and recycled. */
         damageNumberPool: 24,
+        /**
+         * The battle log's screen-reader voice (owner 2026-10-27): new lines
+         * are read out politely at most once per `logAnnounceMs`, the latest
+         * `logAnnounceLines` of them, with a count of the rest, so a 30v30
+         * turn does not queue a minute of speech behind the fight.
+         */
+        logAnnounceMs: 1500,
+        logAnnounceLines: 3,
         /** From this many bodies: full-HP bars hide, small numbers merge. */
         bigBoutBodies: 20,
         /** Non-crit numbers under this share of max HP merge per target per wave (big bouts). */

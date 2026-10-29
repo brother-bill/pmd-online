@@ -1178,7 +1178,7 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
         // first instead of as a browser rect on CI.
         //
         // The container is the touch-portrait strip, not 16:9:
-        // phaser-game.component.ts deviceGameWidth() rounds 1080 x the
+        // game-aspect.ts gameWidthForViewport() rounds 1080 x the
         // device aspect to an even width (2338 at 390x844) and the container
         // mirrors that aspect.
         const gameWidth = Math.round((1080 * (844 / 390)) / 2) * 2;

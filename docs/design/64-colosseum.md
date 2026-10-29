@@ -1314,6 +1314,34 @@ That is spent once, at lock, off the frame loop.
 
 The bout itself never shrinks per device.
 
+**As built: pause, and a log that keeps pace (2026-10-27).** The owner
+asked to "be able to pause combat", and saw the battle log "not updating
+all that quickly in real time": a turn's lines landed when the turn ended.
+Both live in the presenter and the log panel, which v2 keeps (§9.2).
+
+- **Pause** is the top bar's Pause button (`aria-pressed`), P or START
+  (`COLOSSEUM_PAUSE`), or Escape with nothing to close; the scene also
+  pauses when the tab is hidden, so the bout waits for the player's
+  return. The result is the sim's already, so a pause only holds the
+  screen: each turn and wave waits at the presenter's gate
+  (`PlaybackGate`), the attack timeline runs on a playback clock that
+  skips paused time, and what is in flight (timers, tweens, sprite
+  animations, the crowd, the 3D view's clock) freezes on its frame
+  (`freezeSceneClock`, `colosseum-pause.ts`). The log, the kit, control
+  (H) and the hop-in pick all still work while paused; a PAUSED card with
+  Resume sits over the field. Multiplayer (§8) decides whether a pause
+  there is local or the coordinator's.
+- **The log** writes each line with the moment it lands
+  (`LogWriter.turnCued`: a target's hit, a strike's hit frame, a faint, a
+  tick; a heal, a kit effect or the end lands with the line before it),
+  and `LogPacer` lets it out when the presenter shows that moment
+  (`PlayHooks.onShown`), so lines keep pace at 1×, 2× and 3× and hold
+  while paused. In the panel a new line rises in with a brief gold wash
+  (still under reduced motion, the newest marked instead); scrolled up,
+  a button counts the lines below and jumps to them; a screen reader hears
+  them through the CDK's polite region, at most once per
+  `logAnnounceMs`, the latest `logAnnounceLines` and a count of the rest.
+
 **Targets** (`__pmdTestApi.frameStats()`, 1600 × 900, crowd and props live):
 
 | Machine | Bout | Target |

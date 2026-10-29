@@ -13,6 +13,7 @@ import {
     waitForHub,
 } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
+import { mirrorAssets } from '../helpers/asset-mirror';
 import { routeTickets, startWorldRelay } from '../helpers/world-relay';
 import type { WorldRelay } from '../helpers/world-relay';
 
@@ -156,6 +157,7 @@ async function cutPartySignalling(context: BrowserContext): Promise<void> {
 /** A cold context on the square, pointed at the relay — or null with no CDN. */
 async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): Promise<Player | null> {
     const context = await browser.newContext({ viewport: { ...VIEWPORT } });
+    await mirrorAssets(context);
     await cutPartySignalling(context);
     await routeTickets(context, to, spec);
     const page = await context.newPage();

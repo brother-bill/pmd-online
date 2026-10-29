@@ -15,11 +15,11 @@ import { installDistrictViewportFit } from './district-plumbing';
 
 /**
  * Small outdoor maps (owner, 2026-10-21: "a black bar on the right of the
- * screen" on some homes). The camera sizes are the two the game has:
- * desktop is `Scale.FIT` over a fixed 1920×1080 game whatever the window
- * (1920×1080, 1366×768, 1280×720 and 2560×1080 all measured 1920 in the
- * browser), and a touch device matches the game to its aspect —
- * 844×390 and 390×844 both give 2338×1080 (`deviceGameWidth`).
+ * screen" on some homes). The camera sizes are the two ends of the range
+ * the game has: 1920×1080 on any 16:9 or taller window, and wider as the
+ * viewport widens (`gameWidthForViewport`) — a touch device by its long side
+ * over its short, so 844×390 and 390×844 both give 2338×1080, and a desktop
+ * window that shape the same.
  */
 const DESKTOP = { width: 1920, height: 1080 };
 const PHONE = { width: 2338, height: 1080 };

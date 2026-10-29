@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import SOUTH from '../../../../../public/maps/south.json';
 import { districtFitZoom, installDistrictViewportFit } from './district-plumbing';
 import { SOUTH_DESCRIPTOR } from './landing-stations';
+import { gameWidthForViewport } from '../../components/phaser-game/game-aspect';
 
 /**
  * The Landing's width fit, as numbers (#2257). `landing-round-trip.spec.ts`
@@ -17,13 +18,12 @@ const SOUTH_WIDTH = SOUTH.width * SOUTH.tilewidth;
 
 /**
  * The four viewports the browser probe resized through, and the camera width
- * each one gives the game in the two scale paths `PhaserGameComponent` has:
- *
- * - desktop: `Scale.FIT` over a fixed 1920×1080 game, so the camera is 1920
- *   whatever the window — which is what the browser probe actually measured;
- * - touch: `deviceGameWidth()` matches the game to the viewport's aspect,
- *   long side over short, clamped to 16:9–22:9, `1080 × aspect` rounded to
- *   an even number (390×844 → 2.164 → 2338).
+ * each one gives the game on a desktop and on a touch device
+ * (`gameWidthForViewport`, game-aspect.ts): the game is 1080 tall and its
+ * width follows the viewport's aspect, clamped to 16:9–22:9, `1080 × aspect`
+ * rounded to an even number — the window's own aspect on a desktop (a window
+ * taller than 16:9 keeps 1920), long side over short on touch (390×844 →
+ * 2.164 → 2338 either way up).
  *
  * 'restored' is Playwright's Desktop Chrome viewport, which the probe went
  * back to last.
@@ -31,15 +31,16 @@ const SOUTH_WIDTH = SOUTH.width * SOUTH.tilewidth;
 const VIEWPORTS = [
     { label: '1280x800', desktop: 1920, touch: 1920 },
     { label: '390x844 (portrait phone)', desktop: 1920, touch: 2338 },
-    { label: '844x390 (landscape phone)', desktop: 1920, touch: 2338 },
+    { label: '844x390 (landscape phone)', desktop: 2338, touch: 2338 },
     { label: 'restored 1280x720', desktop: 1920, touch: 1920 },
 ] as const;
 
 /** Every camera width above, plus the edges of the rule. */
 const FIT_TABLE: readonly { viewWidth: number; zoom: number; why: string }[] = [
-    { viewWidth: 1920, zoom: 4, why: 'desktop FIT, every viewport' },
-    { viewWidth: 2338, zoom: 5, why: 'touch, either phone orientation' },
-    { viewWidth: 2640, zoom: 6, why: 'touch at the 22:9 clamp' },
+    { viewWidth: 1920, zoom: 4, why: 'a 16:9 game, or any window taller than 16:9' },
+    { viewWidth: 2338, zoom: 5, why: 'a 844x390 window, or touch either phone orientation' },
+    { viewWidth: 2118, zoom: 5, why: 'a 2560x1305 browser window' },
+    { viewWidth: 2640, zoom: 6, why: 'the 22:9 clamp' },
     { viewWidth: 480, zoom: 3, why: 'narrower than the map: the authored zoom holds' },
     { viewWidth: 1512, zoom: 3, why: 'exactly 3 map widths: no extra step' },
     { viewWidth: 1513, zoom: 4, why: 'one px past 3 map widths: the next whole step' },
@@ -65,7 +66,10 @@ describe('districtFitZoom — the South painting covers the camera (#2257)', () 
         if (fitted > SOUTH_DESCRIPTOR.zoom) expect(SOUTH_WIDTH * (fitted - 1)).toBeLessThan(viewWidth);
     });
 
-    it.each(VIEWPORTS)('the $label viewport: the installed resize listener lands on the rule', ({ desktop, touch }) => {
+    it.each(VIEWPORTS)('the $label viewport: the installed resize listener lands on the rule', ({ label, desktop, touch }) => {
+        const [w, h] = label.replace(/^restored /, '').split(/[x ]/).map(Number);
+        expect(gameWidthForViewport(w, h, false)).toBe(desktop);
+        expect(gameWidthForViewport(w, h, true)).toBe(touch);
         const listeners = new Set<() => void>();
         const camera = { width: 1920, zoom: SOUTH_DESCRIPTOR.zoom, setZoom: vi.fn((z: number) => { camera.zoom = z; }) };
         const scene = { cameras: { main: camera }, scale: {

@@ -27,7 +27,7 @@ import type { RenderScale } from './device-pixel-canvas';
  *
  * and none of those three is `--ui-magnification`. On a desktop the last term
  * is generous (1280 / 1920 = 0.67), but a portrait phone shows a 2338-wide
- * game (`deviceGameWidth`) in a 390 CSS px canvas: 0.17. The square's 8 world
+ * game (`gameWidthForViewport`) in a 390 CSS px canvas: 0.17. The square's 8 world
  * px bubble text at zoom 4 drew 16 CSS px on a 1280×720 window and 5.3 CSS px
  * on an iPhone 13 Pro held upright.
  *

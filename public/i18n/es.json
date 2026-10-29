@@ -4095,9 +4095,13 @@
             "done": "listo",
             "menu": {
                 "title": "Equipo",
-                "empty": "Ahora mismo no te acompaña nadie.",
+                "you": "{{name}} (tú)",
+                "holds_nothing": "no lleva nada",
                 "tactics": "Tácticas",
-                "hint": "Decide cómo lucha un compañero, o cédele el mando."
+                "take": "Quitar el {{item}}",
+                "take_none": "Quitar un objeto",
+                "take_hint": "De vuelta a la mochila.",
+                "hint": "Decide cómo lucha un compañero, cédele el mando o recupera un objeto equipado."
             },
             "tactics": {
                 "title": "Tácticas",
@@ -6781,6 +6785,7 @@
                 "colosseumKit": "Coliseo: panel del equipo",
                 "colosseumLog": "Coliseo: registro de combate",
                 "colosseumControl": "Coliseo: tomar o devolver el control",
+                "colosseumPause": "Coliseo: pausar o reanudar el combate",
                 "colosseumView3d": "Coliseo: vista 2D o 3D"
             },
             "key": {
@@ -7538,6 +7543,13 @@
                 "label": "Velocidad",
                 "x": "{{n}}×"
             },
+            "pause": {
+                "pause": "Pausa ({{key}})",
+                "resume": "Reanudar ({{key}})",
+                "title": "EN PAUSA",
+                "hint": "El combate te espera. El registro, el kit y el control siguen disponibles. Pulsa {{key}} para seguir.",
+                "resumeButton": "Reanudar"
+            },
             "standing": "{{n}}/{{total}} en pie",
             "hp": "Bando {{side}} al {{pct}} % de PS",
             "turn": "Turno {{n}}/{{limit}}",
@@ -7600,7 +7612,9 @@
                     "crit": "¡Crítico!",
                     "super": "Muy eficaz",
                     "weak": "Poco eficaz"
-                }
+                },
+                "newLines": "{{n}} nuevas abajo: ir a lo último",
+                "more": "Y {{n}} más en el registro."
             },
             "strength": {
                 "standing": "{{n}} de {{total}} en pie",
@@ -9028,6 +9042,9 @@
                 "stuck-held": "¡{{item}} está pegado a {{name}}! No hay forma de quitárselo.",
                 "traded-held": "¡{{name}} cambió {{returned}} por {{item}}!",
                 "gave-held": "Le diste {{item}} a {{name}}.",
+                "took-held": "Recuperaste {{item}} de {{name}}.",
+                "take-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{item}} se queda con {{name}}. Dale a {{name}} un objeto de la bolsa para intercambiarlo.",
+                "take-nothing": "{{name}} no lleva ningún objeto.",
                 "revived": "¡{{item}} se activó! ¡{{name}} se reanimó!",
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!"
             },
@@ -9431,6 +9448,7 @@
                     "use": "Usar {{item}}",
                     "throw": "Lanzar {{item}}",
                     "give": "Dar {{item}}",
+                    "take": "Quitar {{item}}",
                     "sell": "Vender {{item}}",
                     "wait": "Esperar",
                     "mega": "Megaevolucionar",

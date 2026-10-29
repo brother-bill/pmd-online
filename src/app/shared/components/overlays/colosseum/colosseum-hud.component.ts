@@ -39,6 +39,9 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
  *
  * - **Top bar**: the venue and the bout, the purse, carried Poké, and the
  *   Kit (K / Y) and Log (L / X) buttons, which are always there, and Leave.
+ *   While a bout plays, Pause (P / START, or Escape with nothing to close).
+ * - **Paused** (owner 2026-10-27): a card over the field while the bout
+ *   waits, with Resume. The log, the kit and the hop-in all still work.
  * - **Right column**: between bouts the run's current step
  *   (`ColosseumPhasePanelComponent`), after one the result; over either,
  *   the kit or the log when opened. The camera keeps the fight left of it
@@ -81,6 +84,16 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                         <span class="chip" data-testid="colosseum-bout">{{ label }}</span>
                     }
                     <span class="spacer"></span>
+                    @if (store.stage() === 'watching') {
+                        <button type="button"
+                            #pauseToggle
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-pause-toggle"
+                            [attr.aria-pressed]="store.paused()"
+                            (click)="togglePause()">
+                            {{ t(store.paused() ? 'story.colosseum.pause.resume' : 'story.colosseum.pause.pause', { key: hotkeyName(pauseAction) }) }}
+                        </button>
+                    }
                     @if (store.stage() === 'watching' && store.control(); as c) {
                         <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
                         @if (c.open || c.pilot) {
@@ -171,6 +184,16 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                             }
                         }
                     </aside>
+                }
+
+                @if (store.stage() === 'watching' && store.paused()) {
+                    <section class="paused panel" data-testid="colosseum-paused" aria-labelledby="colosseum-paused-title">
+                        <p id="colosseum-paused-title" class="paused-title">{{ t('story.colosseum.pause.title') }}</p>
+                        <p class="paused-hint">{{ t('story.colosseum.pause.hint', { key: hotkeyName(pauseAction) }) }}</p>
+                        <button type="button" #resume libGameBtn data-testid="colosseum-resume" (click)="setPaused(false)">
+                            {{ t('story.colosseum.pause.resumeButton') }}
+                        </button>
+                    </section>
                 }
 
                 @if (store.stage() === 'watching' && store.hop()) {
@@ -517,6 +540,42 @@ import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
                 line-height: 1;
                 padding: var(--lib-game-ring-clearance) 10px;
             }
+            /* Over the field under the top bar, centred on what the camera
+               keeps clear (left of an open panel), so the frozen fight
+               still shows round it. */
+            .paused {
+                position: absolute;
+                top: 84px;
+                left: 50%;
+                transform: translateX(-50%);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 10px;
+                padding: 14px 28px 16px;
+                text-align: center;
+            }
+            .side-open .paused {
+                left: calc((100% - var(--col-w) - var(--edge)) / 2);
+            }
+            .paused p {
+                margin: 0;
+            }
+            .paused-title {
+                font-size: calc(24px * var(--ui-font-scale, 1));
+                line-height: 1;
+                letter-spacing: 0.12em;
+                color: var(--pmd-gold, #f8d030);
+            }
+            .paused-hint {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                color: #c9d4e8;
+            }
+            .paused .lib-game-btn {
+                line-height: 1.15;
+                padding: 8px 18px;
+            }
             .hop-wrap {
                 position: absolute;
                 left: var(--edge);
@@ -561,6 +620,7 @@ export class ColosseumHudComponent {
     protected readonly kitAction = INPUT_ACTIONS.COLOSSEUM_KIT;
     protected readonly logAction = INPUT_ACTIONS.COLOSSEUM_LOG;
     protected readonly controlAction = INPUT_ACTIONS.COLOSSEUM_CONTROL;
+    protected readonly pauseAction = INPUT_ACTIONS.COLOSSEUM_PAUSE;
     protected readonly receipt = this.run.receipt;
     /** The side picked on the bet card, before it is locked (the kit panel reads it). */
     protected readonly betSide = signal<ColosseumSide | null>(null);
@@ -569,6 +629,8 @@ export class ColosseumHudComponent {
     private readonly continueButton = viewChild<ElementRef<HTMLElement>>('continue');
     private readonly kitToggle = viewChild<ElementRef<HTMLElement>>('kitToggle');
     private readonly logToggle = viewChild<ElementRef<HTMLElement>>('logToggle');
+    private readonly pauseToggle = viewChild<ElementRef<HTMLElement>>('pauseToggle');
+    private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
 
     protected readonly columnOpen = computed(() => {
         const stage = this.store.stage();
@@ -603,6 +665,7 @@ export class ColosseumHudComponent {
         const hop = this.store.hop();
         if (hop?.phase === 'pick') return this.t('story.colosseum.hop.bell', { side: this.sideName(this.store.watch()?.backed ?? 'red') });
         if (hop?.phase === 'order') return this.t('story.colosseum.hop.title', { name: hop.pilot.label });
+        if (this.store.stage() === 'watching' && this.store.paused()) return this.t('story.colosseum.pause.title');
         return this.store.control() ? this.controlText() : '';
     });
 
@@ -678,6 +741,7 @@ export class ColosseumHudComponent {
                 if (event.action === INPUT_ACTIONS.COLOSSEUM_KIT && this.store.hop()?.phase !== 'order') this.toggle('kit');
                 else if (event.action === INPUT_ACTIONS.COLOSSEUM_LOG) this.toggle('log');
                 else if (event.action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+                else if (event.action === INPUT_ACTIONS.COLOSSEUM_PAUSE) this.togglePause();
             });
 
         // The result's Continue takes focus when it appears.
@@ -707,6 +771,24 @@ export class ColosseumHudComponent {
             }
         });
 
+        // Pausing puts focus on Resume, unless the player is in a panel or
+        // the hop-in (they paused to use it); resuming from Resume hands it
+        // to the Pause button, so the keyboard is never left on nothing.
+        let lastPaused = false;
+        afterRenderEffect(() => {
+            const paused = this.store.paused() && this.store.stage() === 'watching';
+            if (paused === lastPaused) return;
+            lastPaused = paused;
+            const root = this.root()?.nativeElement;
+            const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
+            if (paused) {
+                const busy = this.store.panel() !== null || this.store.hop() !== null;
+                if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
+            } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
+                this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
+            }
+        });
+
         destroyRef.onDestroy(() => {
             releaseClaim?.();
             if (registered) for (const action of COLOSSEUM_ACTIONS) this.gamepad.unregisterAction(action);
@@ -732,7 +814,7 @@ export class ColosseumHudComponent {
         this.store.togglePanel(panel);
     }
 
-    /** B on the pad, Escape on the keyboard: close a panel, or answer the hop-in. */
+    /** B on the pad, Escape on the keyboard: close a panel, answer the hop-in, or resume. */
     private cancel(): boolean {
         const panel = this.store.panel();
         if (panel) {
@@ -748,6 +830,10 @@ export class ColosseumHudComponent {
             this.store.act()?.hopOrder('release');
             return true;
         }
+        if (this.store.paused()) {
+            this.setPaused(false);
+            return true;
+        }
         return false;
     }
 
@@ -755,8 +841,9 @@ export class ColosseumHudComponent {
         if (!this.store.active() || event.defaultPrevented || event.repeat) return;
         if (this.dialogs.hasOpenDialogs() && !this.root()?.nativeElement.contains(event.target as Node)) return;
         if (event.key === 'Escape') {
-            // Ahead of the scene's own Escape (leave), which listens on the window.
-            if (this.cancel()) {
+            // Ahead of the scene's own Escape (leave), which listens on the
+            // window. With nothing to close while a bout plays, it pauses.
+            if (this.cancel() || this.togglePause()) {
                 event.preventDefault();
                 event.stopPropagation();
             }
@@ -767,6 +854,7 @@ export class ColosseumHudComponent {
         if (!action) return;
         event.preventDefault();
         if (action === INPUT_ACTIONS.COLOSSEUM_CONTROL) this.toggleControl();
+        else if (action === INPUT_ACTIONS.COLOSSEUM_PAUSE) this.togglePause();
         else this.toggle(action === INPUT_ACTIONS.COLOSSEUM_KIT ? 'kit' : 'log');
     }
 
@@ -834,6 +922,17 @@ export class ColosseumHudComponent {
 
     protected setSpeed(speed: 1 | 2 | 3): void {
         this.store.act()?.setSpeed(speed);
+    }
+
+    /** Pause the bout playing, or resume it. False when no bout is playing. */
+    protected togglePause(): boolean {
+        if (this.store.stage() !== 'watching') return false;
+        this.setPaused(!this.store.paused());
+        return true;
+    }
+
+    protected setPaused(paused: boolean): void {
+        this.store.act()?.setPaused(paused);
     }
 
     protected leave(): void {

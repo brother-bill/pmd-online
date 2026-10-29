@@ -4980,9 +4980,13 @@
             "done": "done",
             "menu": {
                 "title": "Party",
-                "empty": "Nobody is with you right now.",
+                "you": "{{name}} (you)",
+                "holds_nothing": "holding nothing",
                 "tactics": "Tactics",
-                "hint": "Set how a teammate fights, or hand them the lead."
+                "take": "Take the {{item}}",
+                "take_none": "Take a held item",
+                "take_hint": "Back into the bag.",
+                "hint": "Set how a teammate fights, hand them the lead, or take back a held item."
             },
             "tactics": {
                 "title": "Tactics",
@@ -7666,6 +7670,7 @@
                 "colosseumKit": "Colosseum: kit panel",
                 "colosseumLog": "Colosseum: battle log",
                 "colosseumControl": "Colosseum: take or hand back control",
+                "colosseumPause": "Colosseum: pause or resume the bout",
                 "colosseumView3d": "Colosseum: 2D or 3D view"
             },
             "key": {
@@ -8423,6 +8428,13 @@
                 "label": "Playback speed",
                 "x": "{{n}}×"
             },
+            "pause": {
+                "pause": "Pause ({{key}})",
+                "resume": "Resume ({{key}})",
+                "title": "PAUSED",
+                "hint": "The bout waits for you. The log, the kit and control still work. Press {{key}} to carry on.",
+                "resumeButton": "Resume"
+            },
             "standing": "{{n}}/{{total}} standing",
             "hp": "{{side}} side at {{pct}}% HP",
             "turn": "Turn {{n}}/{{limit}}",
@@ -8485,7 +8497,9 @@
                     "crit": "Critical!",
                     "super": "Super effective",
                     "weak": "Not very effective"
-                }
+                },
+                "newLines": "{{n}} new below: jump to the newest",
+                "more": "Also {{n}} more in the log."
             },
             "strength": {
                 "standing": "{{n}} of {{total}} standing",
@@ -9030,6 +9044,9 @@
                 "stuck-held": "The {{item}} is stuck to {{name}}! It won't come off.",
                 "traded-held": "{{name}} traded the {{returned}} for the {{item}}!",
                 "gave-held": "Gave the {{item}} to {{name}}.",
+                "took-held": "Took the {{item}} back from {{name}}.",
+                "take-bag-full": "The bag is full ({{used}}/{{max}}), so the {{item}} stays with {{name}}. Give {{name}} an item from the bag to swap it out instead.",
+                "take-nothing": "{{name}} isn't holding anything.",
                 "revived": "The {{item}} activated! {{name}} was revived!",
                 "target-gone": "That Pokémon isn't here to use it on!"
             },
@@ -9433,6 +9450,7 @@
                     "use": "Use {{item}}",
                     "throw": "Throw {{item}}",
                     "give": "Give {{item}}",
+                    "take": "Take {{item}}",
                     "sell": "Sell {{item}}",
                     "wait": "Wait",
                     "mega": "Mega Evolve",

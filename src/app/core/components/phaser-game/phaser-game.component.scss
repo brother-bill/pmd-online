@@ -48,19 +48,28 @@
     }
 }
 
-/* When height is constrained */
+/* When height is constrained: a window wider than 16:9 (every maximised
+   browser window, its toolbars taking height) gets a WIDER game rather than
+   grey side bars. --pmd-game-aspect (set by phaser-game.component.ts from
+   game-aspect.ts) is the game's internal aspect, so the container is the
+   canvas's own box and fills the host — up to 22:9, past which the game
+   stops widening and the container keeps that shape, centred: the side bars
+   come back because there is genuinely no room. The HUD sizes itself from
+   this container, so it never spills onto a bar. A window TALLER than 16:9
+   keeps the 16:9 game and its top/bottom bands (the rule above). */
 @media (min-aspect-ratio: 16/9) {
     #game-container {
         width: auto;
         height: 100%;
+        aspect-ratio: var(--pmd-game-aspect, calc(16 / 9));
     }
 }
 
 /* Touch devices, portrait: canvas pinned to the top at full width, the
    virtual control deck (app-touch-controls) fills the space beneath it.
    Same media query as TOUCH_DEVICE_QUERY in touch-device.service.ts.
-   --pmd-game-aspect (set by phaser-game.component.ts on touch devices)
-   is the game's device-matched internal aspect — the container mirrors it
+   --pmd-game-aspect (set by phaser-game.component.ts) is the game's
+   device-matched internal aspect — the container mirrors it
    so Phaser FIT never letterboxes inside the container. */
 @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
     :host {

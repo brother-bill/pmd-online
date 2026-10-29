@@ -522,6 +522,15 @@ export const DungeonTurnStore = signalStore(
             return true;
         },
         /**
+         * Would `addToInventory(itemKey, count)` succeed? The same stacking
+         * rules, run on a copy, so the bag is never touched: a stackable item
+         * can still top up a partial stack in a full bag. Take (ticket #3111)
+         * asks this before it lifts a held item, so a refusal costs nothing.
+         */
+        hasRoomFor(itemKey: string, count = 1): boolean {
+            return addStacked(store.inventory(), itemKey, count, store.bagCap()).added >= count;
+        },
+        /**
          * Receive the one physical copy of a teammate-found mission item.
          * The picker already made room for it; transfer must not destroy it
          * merely because the owner's bag filled meanwhile. Any excess slot
