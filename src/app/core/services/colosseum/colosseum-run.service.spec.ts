@@ -6,10 +6,11 @@ import { colosseumSimVersion } from '../../../shared/lib/colosseum/colosseum-fin
 import { openFormation } from '../../../shared/lib/colosseum/colosseum-formation';
 import {
     COLOSSEUM_ARMY_RUN_KEY,
-    COLOSSEUM_DISCARDED_RUN_KEY,
+    COLOSSEUM_DISCARDED_RUN_KEYS,
     readArmyReceipt,
 } from '../../../shared/lib/colosseum/colosseum-army-receipt';
 import { frontColumn } from '../../../shared/lib/colosseum/colosseum-sim';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
 import type { PmdProfile } from '../database/database.service';
 import { SaveService } from '../save/save.service';
@@ -18,15 +19,19 @@ import { ColosseumRunService } from './colosseum-run.service';
 
 /**
  * The run service over the v2 receipt (doc 64 v2), on the shipped bank:
- * every step is one save transaction and one `markDirty`, a run starts free
- * and drops v1's receipt, a sealed bout settles once on the service's own
- * replay of its seed, a placed formation seals unpriced, a cash out pays the
- * purse into carried Poké once, and a card the bank cannot replay is called
- * off (R12). The reducer's every rule is `colosseum-army-receipt.spec.ts`'s;
+ * every step is one save transaction and one `markDirty`, a run takes its
+ * entry fee in the same save and drops the receipts it replaces, a reload
+ * keeps the same starter and team, a sealed bout settles once on the
+ * service's own replay of its seed, a placed formation seals unpriced, a
+ * cash out pays the purse into carried Poké once, and a card the bank cannot
+ * replay is called off with the fee returned (R12). The reducer's every rule is `colosseum-army-receipt.spec.ts`'s;
  * this is the seam around it.
  */
 describe('ColosseumRunService (doc 64 v2)', () => {
     const CARRIED = 1234;
+    const FEE = BALANCE.colosseum.entryFee;
+    /** Carried Poké once the fee is paid. */
+    const AFTER_FEE = CARRIED - FEE;
     let profile: PmdProfile;
     let writes: number;
     let dirty: number;
@@ -40,9 +45,15 @@ describe('ColosseumRunService (doc 64 v2)', () => {
             if (array instanceof Int32Array) array.fill(20261026);
             return array;
         });
-        profile = { money: CARRIED, settings: { [COLOSSEUM_DISCARDED_RUN_KEY]: '{"id":1}' } } as unknown as PmdProfile;
+        const discarded = Object.fromEntries(COLOSSEUM_DISCARDED_RUN_KEYS.map(key => [key, '{"id":1}']));
+        profile = { money: CARRIED, settings: discarded } as unknown as PmdProfile;
         writes = 0;
         dirty = 0;
+        configure();
+    });
+
+    /** A session over `profile`: the save, sync and clock the service reads. */
+    function configure(): void {
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -60,7 +71,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                 { provide: ServerClock, useValue: { gameDay: () => '2026-10-29' } },
             ],
         });
-    });
+    }
 
     afterEach(() => {
         vi.unstubAllGlobals();
@@ -74,39 +85,38 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         return service;
     }
 
-    async function drafted(): Promise<ColosseumRunService> {
+    async function started(): Promise<ColosseumRunService> {
         const service = await opened();
         expect(await service.start()).toBe(true);
-        expect(await service.draft([0, 1, 2])).toBe(true);
         expect(service.phase()).toBe('place');
         return service;
     }
 
-    /** Take every pick between bouts the plain way (skip, the even spread, pass, shut) until the next placement. */
+    /** Take every pick between bouts the plain way (the first offer, pass, shut) until the next placement. */
     async function toPlacement(service: ColosseumRunService): Promise<void> {
         for (let guard = 0; guard < 6 && service.phase() !== 'place'; guard++) {
             const phase = service.phase();
-            if (phase === 'recruit') expect(await service.recruit({ kind: 'skip' })).toBe(true);
-            else if (phase === 'muster') expect(await service.muster()).toBe(true);
+            if (phase === 'recruit') expect(await service.recruit({ kind: 'offer', index: 0 })).toBe(true);
             else if (phase === 'spoils') expect(await service.spoils(-1)).toBe(true);
             else if (phase === 'stall') expect(await service.leaveStall()).toBe(true);
             else break;
         }
     }
 
-    it('starts a run free, drops the v1 receipt, and deals the draft beside bout 1', async () => {
+    it('starts a run for its fee in one save, drops the replaced receipts, and stages bout 1 with the starter', async () => {
         const service = await opened();
         expect(service.phase()).toBeNull();
         expect(service.gateOpen()).toBe(true);
         expect(await service.start()).toBe(true);
-        expect(service.money()).toBe(CARRIED);
-        expect(profile.settings?.[COLOSSEUM_DISCARDED_RUN_KEY]).toBeUndefined();
+        expect(service.money()).toBe(AFTER_FEE);
+        expect(profile.money).toBe(AFTER_FEE);
+        for (const key of COLOSSEUM_DISCARDED_RUN_KEYS) expect(profile.settings?.[key]).toBeUndefined();
         expect(readArmyReceipt(profile.settings)).toEqual(service.receipt());
-        expect(service.phase()).toBe('draft');
-        expect(service.draftOffer()).toHaveLength(6);
+        expect(JSON.parse(profile.settings!['colosseum.day.v1'] as string)).toEqual({ dayKey: '2026-10-29', net: -FEE });
+        expect(service.phase()).toBe('place');
+        expect(service.receipt()!.run.army).toHaveLength(1);
         expect(service.nextOpponent()?.bout).toBe(0);
-        // No army yet, so no matchup to stage.
-        expect(service.nextMatchup()).toBeNull();
+        expect(service.nextMatchup()!.red).toHaveLength(1);
         expect(writes).toBe(1);
         expect(dirty).toBe(1);
         // A second start is refused while the run is live, and writes nothing.
@@ -115,10 +125,37 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         expect(writes).toBe(1);
     });
 
-    it('drafts an army that fights as Red at the bout\'s level, with its frozen moves', async () => {
-        const service = await drafted();
+    it('refuses to start without the fee, and moves no Poké', async () => {
+        profile = { ...profile, money: FEE - 1 };
+        const service = await opened();
+        expect(await service.start()).toBe(false);
+        expect(service.refusal()).toBe('fee');
+        expect(service.money()).toBe(FEE - 1);
+        expect(readArmyReceipt(profile.settings)).toBeNull();
+        expect(writes).toBe(0);
+    });
+
+    it('keeps the same starter and team across a reload mid-run', async () => {
+        const service = await started();
+        expect(await service.startBout()).toBe(true);
+        expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
+        expect(service.phase()).toBe('recruit');
+        expect(await service.recruit({ kind: 'offer', index: 1 })).toBe(true);
+        const army = service.receipt()!.run.army;
+        expect(army).toHaveLength(2);
+        // A new session: a new service over the same save.
+        TestBed.resetTestingModule();
+        configure();
+        const again = await opened();
+        expect(again).not.toBe(service);
+        expect(again.receipt()!.run.army).toEqual(army);
+        expect(again.nextMatchup()!.red.map(f => f.species)).toEqual(army.map(m => m.species));
+    });
+
+    it('fields the starter as Red at the bout\'s level, with its frozen moves', async () => {
+        const service = await started();
         const r = service.receipt()!;
-        expect(r.run.army.map(s => s.count)).toEqual([1, 1, 1]);
+        expect(r.run.army).toHaveLength(1);
         const matchup = service.nextMatchup()!;
         expect(matchup.red.map(f => f.species)).toEqual(r.run.army.map(s => s.species));
         expect(matchup.blue).toEqual(service.nextOpponent()!.fighters);
@@ -128,7 +165,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     });
 
     it('seals a bout and settles it once, on its own replay of the seed', async () => {
-        const service = await drafted();
+        const service = await started();
         expect(service.finalBet()).toBeNull();
         expect(await service.startBout()).toBe(true);
         expect(service.phase()).toBe('bout');
@@ -141,8 +178,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         const after = service.receipt()!;
         expect(after.last).toMatchObject({ bout: 0, winner: plan.result.winner });
         expect(after.run.bout).toBe(1);
-        // Carried Poké never moves mid-run: only the payout does.
-        expect(service.money()).toBe(CARRIED);
+        // Carried Poké never moves mid-run: only the fee and the payout do.
+        expect(service.money()).toBe(AFTER_FEE);
         // The second settle finds no open bout.
         expect(await service.settle(record.seed)).toBe(false);
         expect(service.refusal()).toBe('mismatch');
@@ -150,7 +187,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     });
 
     it('seals a placed formation as it stands, unpriced (§2.1 C1)', async () => {
-        const service = await drafted();
+        const service = await started();
         const { pit, red } = service.nextMatchup()!;
         const tiles = openFormation('red', red.length, pit).tiles.map(t => ({ ...t }));
         tiles[0] = { x: frontColumn(pit, 'red') - 1, y: tiles[0]!.y };
@@ -162,7 +199,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     });
 
     it('cashes out between bouts: the purse into carried Poké, once', async () => {
-        const service = await drafted();
+        const service = await started();
         expect(await service.startBout()).toBe(true);
         expect(await service.settle(service.receipt()!.boutRecord!.seed)).toBe(true);
         await toPlacement(service);
@@ -171,21 +208,22 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         const r = service.receipt()!;
         expect(r.paid).toBe(true);
         expect(r.run).toMatchObject({ over: true, endReason: 'cashOut', payout: purse });
-        expect(service.money()).toBe(CARRIED + purse);
+        expect(service.money()).toBe(AFTER_FEE + purse);
         expect(service.phase()).toBe('over');
         expect(await service.cashOut()).toBe(false);
-        expect(service.money()).toBe(CARRIED + purse);
+        expect(service.money()).toBe(AFTER_FEE + purse);
     });
 
     it('calls off a run whose card this bank cannot replay, on entry (R12)', async () => {
-        const service = await drafted();
+        const service = await started();
         const r = service.receipt()!;
         profile = {
             ...profile,
             settings: { ...profile.settings, [COLOSSEUM_ARMY_RUN_KEY]: JSON.stringify({ ...r, simVersion: 'another-build' }) },
         };
         await service.refresh();
-        expect(service.receipt()).toMatchObject({ paid: true, run: { over: true, endReason: 'calledOff', payout: 0 } });
+        // The purse (none yet) and the fee come back.
+        expect(service.receipt()).toMatchObject({ paid: true, run: { over: true, endReason: 'calledOff', payout: FEE } });
         expect(service.money()).toBe(CARRIED);
         expect(service.phase()).toBe('over');
     });

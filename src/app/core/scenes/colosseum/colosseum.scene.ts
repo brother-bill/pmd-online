@@ -17,6 +17,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { ColosseumSim, colosseumTurnLimit, frontColumn } from '../../../shared/lib/colosseum/colosseum-sim';
 import { openFormation, type FormationEdit } from '../../../shared/lib/colosseum/colosseum-formation';
 import { FINAL_BOUT, ladderRowFor } from '../../../shared/lib/colosseum/colosseum-opponents';
+import { armyPitFor } from '../../../shared/lib/colosseum/colosseum-army';
 import type { ColosseumMatchup, ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
 import { AssetService } from '../../services/asset.service';
 import { MusicService } from '../../services/music/music.service';
@@ -86,7 +87,7 @@ const ARMY = 'red' as const satisfies ColosseumSide;
 
 /**
  * What the sand shows between bouts, as a key: the opponent's row and the
- * army as it now stands, so a recruit or a muster re-stages the line-up.
+ * army as it now stands, so a recruit re-stages the line-up.
  */
 function stagedKey(matchup: ColosseumMatchup): string {
     return `${matchup.id}|${matchup.red.map(f => `${f.species}:${f.level}`).join(',')}`;
@@ -109,7 +110,7 @@ function stagedKey(matchup: ColosseumMatchup): string {
  * Every step goes through `ColosseumRunService` (one save transaction
  * each); this scene keeps the sand in step with the receipt and plays the
  * sealed bout through `ColosseumPresenter`. Between bouts the HUD owns the
- * picks (start, draft, recruit, muster, Spoils, stall); the scene's own
+ * picks (start, recruit, Spoils, stall); the scene's own
  * part is the next bout: the reveal, the placement and the bout itself.
  * The army is Red and always stands west.
  */
@@ -267,9 +268,7 @@ export class ColosseumScene extends BaseScene {
         this.cameras.main.setBackgroundColor(DARK_HEX);
         this.unbindHud = this.hud.bind({
             start: () => this.act(() => this.runService.start()),
-            draft: picks => this.act(() => this.runService.draft(picks)),
             recruit: choice => this.act(() => this.runService.recruit(choice)),
-            muster: adds => this.act(() => this.runService.muster(adds)),
             spoils: (pick, replace) => this.act(() => this.runService.spoils(pick, replace)),
             buyStall: (pick, replace) => this.act(() => this.runService.buyStall(pick, replace)),
             leaveStall: () => this.act(() => this.runService.leaveStall()),
@@ -336,7 +335,8 @@ export class ColosseumScene extends BaseScene {
 
         await this.runService.enter();
         if (!this.visitActive(visit)) return;
-        const pit = this.pitFor(this.runService.nextMatchup() ?? this.runService.nextOpponent()?.row.matchup ?? null);
+        const next = this.runService.nextOpponent();
+        const pit = this.runService.nextMatchup()?.pit ?? (next ? armyPitFor(next.bout) : this.pitFor(null));
         this.buildArena(pit.w, pit.h);
         this.presenter = this.makePresenter();
         // colo3d lane: offer this scene to the 2D/3D toggle.
@@ -409,9 +409,7 @@ export class ColosseumScene extends BaseScene {
     // ─── The arena ─────────────────────────────────────────────────────────
 
     private pitFor(matchup: Pick<ColosseumMatchup, 'pit'> | null): { w: number; h: number } {
-        if (matchup) return matchup.pit;
-        const [w, h] = BALANCE.colosseum.ladder[0]!.pit;
-        return { w, h };
+        return matchup ? matchup.pit : armyPitFor(0);
     }
 
     private buildArena(pitW: number, pitH: number): void {
@@ -1571,7 +1569,7 @@ export class ColosseumScene extends BaseScene {
                       bout: r.run.bout,
                       hearts: r.run.hearts,
                       purse: r.run.purse,
-                      army: r.run.army.map(s => ({ species: s.species, count: s.count, from: s.from })),
+                      army: r.run.army.map(s => ({ species: s.species, from: s.from })),
                       kit: r.run.kit.length,
                       pick: r.pick,
                       over: r.run.over,

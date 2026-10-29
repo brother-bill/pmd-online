@@ -8,10 +8,11 @@ import { waitForPlayerControl } from '../helpers/walk';
  * player takes through it, door to door.
  *
  * The run is unit specs: `colosseum-army-receipt.spec` plays whole runs
- * (the free start, the draft, the sealed seed, a reload that settles once,
- * recruits, the muster, Spoils and the stall, hearts, the Final and its bet,
- * the daily cap), `colosseum-run.service.spec` the save seam around it,
- * `colosseum-hud-run.component.spec` the picker and the panels, and
+ * (the entry fee, the one random starter, the sealed seed, a reload that
+ * settles once, the one new Pokémon a bout, Spoils and the stall, hearts,
+ * the Final and its bet, the daily cap), `colosseum-run.service.spec` the
+ * save seam around it, `colosseum-hud-run.component.spec` the picker and
+ * the panels, and
  * `colosseum-presenter-pure.spec` the presenter's waves and budget. What
  * only a browser has is the seam, so this asserts that:
  *
@@ -19,13 +20,13 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   owner 2026-10-27), and Hitmonchan's gate on the Guild Grounds is a real
  *   scene transition into the arena (the dojo's Gate open, Marowak's line
  *   read);
- * - the run starts free (carried Poké does not move), and the army picker
- *   takes a real draft of three;
+ * - the run starts for its entry fee (carried Poké drops by exactly that),
+ *   with one random starter and no draft;
  * - To the sand opens the placement, and its Start seals a bout the arena
  *   plays out at 3×;
  * - the settle is the sealed winner, once: a win's prize into the purse, a
  *   loss's heart, carried Poké untouched; Continue moves the run on to the
- *   recruit, and a recruit joins the army;
+ *   recruit, and the one new Pokémon joins the army;
  * - the Kit and Log panels open and close on their real keys (K, L), and the
  *   log still holds the bout after it ends;
  * - the 2D/3D toggle swaps the picture mid-bout on its real key (J) and
@@ -52,7 +53,7 @@ interface ColosseumView {
         bout: number;
         hearts: number;
         purse: number;
-        army: { species: string; count: number; from: string }[];
+        army: { species: string; from: string }[];
         paid: boolean;
         sealed: { bout: number; seed: number } | null;
         last: { bout: number; winner: string | null; outcome: string; prize: number } | null;
@@ -60,8 +61,9 @@ interface ColosseumView {
     sealedWinner: string | null;
 }
 
-/** Bout 1's prize and the hearts a run starts with (`BALANCE.colosseum.prizes[0]`, `hearts`). */
-const BOUT_1_PRIZE = 50;
+/** The entry fee, bout 1's prize and the hearts a run starts with (`BALANCE.colosseum.entryFee`, `prizes[0]`, `hearts`). */
+const ENTRY_FEE = 500;
+const BOUT_1_PRIZE = 100;
 const HEARTS = 3;
 
 const colosseum = (page: Page): Promise<ColosseumView | null> =>
@@ -75,18 +77,19 @@ async function waitForScene(page: Page, key: string): Promise<void> {
 }
 
 test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
-    test('Hitmonchan\'s gate to the arena, draft an army, fight bout 1 at 3×, settle once, recruit, leave', { tag: '@smoke' }, async ({ game }) => {
+    test('Hitmonchan\'s gate to the arena, pay in, fight bout 1 at 3×, settle once, recruit, leave', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
 
-        // The dojo's Gate (Act 1 done) and Marowak's first line already
-        // spent. No Poké: the run is free.
+        // The dojo's Gate (Act 1 done), Marowak's first line already
+        // spent, and Poké enough for the entry fee.
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.arrange(async () => {
                 await api.markStoryBeat('act1.awakening');
                 await api.markStoryBeat('act1.lugia');
                 await api.markStoryBeat('square.dojo');
+                await api.earnMoney(1000);
             });
             // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
             api.colosseumGate(true);
@@ -118,29 +121,24 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         });
         await waitForScene(page, 'ColosseumScene');
 
-        // ── start the run: free ──
+        // ── start the run: the fee, and one random starter ──
         const panel = page.getByTestId('colosseum-panel');
         await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
         await page.getByTestId('colosseum-start').click();
+        await expect(panel).toHaveAttribute('data-phase', 'place');
         const picker = page.getByTestId('colosseum-picker');
-        await expect(picker).toHaveAttribute('data-phase', 'draft');
+        await expect(picker).toHaveCount(0);
         const started = (await colosseum(page))!;
-        expect(started.money).toBe(carriedBefore);
-        expect(started.run).toMatchObject({ bout: 0, hearts: HEARTS, purse: 0, paid: false, army: [], sealed: null });
+        expect(started.money).toBe(carriedBefore - ENTRY_FEE);
+        expect(started.run).toMatchObject({ bout: 0, hearts: HEARTS, purse: 0, paid: false, sealed: null });
+        expect(started.run!.army).toHaveLength(1);
+        expect(started.run!.army[0]!.from).toBe('starter');
 
         // ── the kit panel, on its key ──
         await page.keyboard.press('k');
         await expect(page.getByTestId('colosseum-kit-panel')).toBeVisible();
         await page.keyboard.press('k');
         await expect(page.getByTestId('colosseum-kit-panel')).toBeHidden();
-
-        // ── draft three ──
-        for (const i of [0, 1, 2]) await picker.getByTestId(`army-picker-offer-d${i}`).click();
-        await picker.getByTestId('army-picker-confirm').click();
-        await expect(panel).toHaveAttribute('data-phase', 'place');
-        const drafted = (await colosseum(page))!;
-        expect(drafted.run!.army).toHaveLength(3);
-        expect(drafted.run!.army.every(s => s.count === 1 && s.from === 'draft')).toBe(true);
 
         // ── to the sand: the placement opens with the default line-up; Start takes it ──
         await page.getByTestId('colosseum-to-sand').click();
@@ -177,7 +175,7 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         expect(outcome).toBe(sealed.sealedWinner === null ? 'draw' : sealed.sealedWinner === 'red' ? 'win' : 'lose');
         expect(settled.run!.purse).toBe(outcome === 'win' ? BOUT_1_PRIZE : 0);
         expect(settled.run!.hearts).toBe(outcome === 'lose' ? HEARTS - 1 : HEARTS);
-        expect(settled.money).toBe(carriedBefore);
+        expect(settled.money).toBe(carriedBefore - ENTRY_FEE);
 
         // ── the log keeps the bout after it ends ──
         await page.keyboard.press('l');
@@ -187,16 +185,16 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await page.keyboard.press('l');
         await expect(log).toBeHidden();
 
-        // ── on to the recruit: one squad joins ──
+        // ── on to the recruit: one new Pokémon joins, win or lose ──
         await page.getByTestId('colosseum-continue').click();
         await expect(picker).toHaveAttribute('data-phase', 'recruit');
         await picker.locator('[data-testid^="army-picker-offer-"]').first().click();
         await picker.getByTestId('army-picker-confirm').click();
         await expect(picker).toBeHidden();
         const recruited = (await colosseum(page))!;
-        expect(recruited.run!.army).toHaveLength(4);
-        expect(recruited.run!.army[3]!.from).not.toBe('draft');
-        expect(recruited.money).toBe(carriedBefore);
+        expect(recruited.run!.army).toHaveLength(2);
+        expect(recruited.run!.army[1]!.from).not.toBe('starter');
+        expect(recruited.money).toBe(carriedBefore - ENTRY_FEE);
 
         // ── and out: the run waits for the next visit ──
         await page.getByTestId('colosseum-leave').click();

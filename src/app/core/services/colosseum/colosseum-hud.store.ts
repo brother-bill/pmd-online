@@ -17,7 +17,7 @@ import type { StrengthSample } from '../../../shared/components/overlays/colosse
 export type ColosseumStage =
     /** The scene is building the arena or loading the book. */
     | 'loading'
-    /** Panels follow the run's phase (start, draft, recruit, muster, Spoils, stall, the next bout). */
+    /** Panels follow the run's phase (start, recruit, Spoils, stall, the next bout). */
     | 'ready'
     /**
      * The player is placing their army (doc 64 v2 §2.1); the placement
@@ -136,13 +136,10 @@ export interface ColosseumControl {
 export type ColosseumPanel = 'kit' | 'log';
 
 export interface ColosseumHudActions {
-    /** Start a run (free). */
+    /** Start a run: pay the entry fee, and meet the starter. */
     start(): Promise<boolean>;
-    /** Draft the offered species at these indices. */
-    draft(picks: readonly number[]): Promise<boolean>;
+    /** Take the bout's new Pokémon. */
     recruit(choice: ArmyRecruitChoice): Promise<boolean>;
-    /** Place the reinforcements; omitted is the even spread. */
-    muster(adds?: readonly number[]): Promise<boolean>;
     spoils(pick: number, replace?: number): Promise<boolean>;
     buyStall(pick: number, replace?: number): Promise<boolean>;
     leaveStall(): Promise<boolean>;

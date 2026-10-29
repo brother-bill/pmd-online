@@ -1,22 +1,24 @@
 import { BALANCE } from '../../config/balance.config';
-import type { ArmySquad } from './colosseum-army';
+import type { ArmyMember } from './colosseum-army';
 import { FINAL_BOUT } from './colosseum-opponents';
 import type { KitPiece, KitRarity } from './colosseum-types';
 
 /**
- * A v2 Colosseum run (doc 64 v2 §1.4, §5, §6): an army climbs a card of
- * `bouts` bouts for prizes. Pure: the receipt (`colosseum-army-receipt.ts`)
- * and the harness's army bots drive the same reducer, so what the bots
- * measure is what players get.
+ * A v2 Colosseum run (doc 64 v2 §1.4, §5, §6; the v2.1 rules, owner
+ * 2026-10-29): an army climbs a card of `bouts` (6) bouts for prizes.
+ * Pure: the receipt (`colosseum-army-receipt.ts`) and the harness's army
+ * bots drive the same reducer, so what the bots measure is what players get.
  *
- * - Entry is free (owner (c)): the purse starts at 0, so a run can never
- *   lose carried Poké, only win less.
+ * - Entry costs `entryFee` from carried Poké (the receipt takes it at the
+ *   start, and the run remembers what it took, `fee`). The purse starts at
+ *   0, so a run that wins too little loses Poké.
  * - A won bout adds its prize to the purse; the Final pays `finalPrize`.
  * - 3 hearts (owner (b)): a lost bout costs one, a draw none. The run ends
  *   at 0 hearts or after the Final, which is played once whatever the
  *   hearts.
- * - One optional bet, on the Final only (owner (a)): the whole purse at a
- *   fixed ×2, sealed with the Final's seed.
+ * - One optional bet, on the Final only: the whole purse, double or
+ *   nothing, sealed with the Final's seed. A flat stake with one fixed
+ *   payout, never priced from odds.
  * - You may cash out between any two bouts.
  *
  * How a run ends, and what it pays (§1.4 R9):
@@ -29,7 +31,7 @@ import type { KitPiece, KitRarity } from './colosseum-types';
  * | `betLost`    | nothing: the bet took the purse, whatever the hearts         |
  * | `finalLost`  | the purse (lost without the bet, a heart left)               |
  * | `hearts`     | `bustKeepShare` of the purse, rounded down                   |
- * | `calledOff`  | the purse (the bank changed mid-run, §1.5 R12)               |
+ * | `calledOff`  | the purse AND the fee back (the bank changed mid-run, §1.5 R12) |
  */
 
 const C = BALANCE.colosseum;
@@ -49,7 +51,9 @@ export interface ArmyRun {
     hearts: number;
     /** Prizes won so far, less the stall's takings. */
     purse: number;
-    army: ArmySquad[];
+    /** The entry fee this run took from carried Poké (returned only when the card is called off). */
+    fee: number;
+    army: ArmyMember[];
     kit: KitPiece[];
     over: boolean;
     endReason?: ArmyEndReason;
@@ -59,8 +63,9 @@ export interface ArmyRun {
     stallSpent: number;
 }
 
-export function startArmyRun(): ArmyRun {
-    return { bout: 0, hearts: C.hearts, purse: 0, army: [], kit: [], over: false, stallSpent: 0 };
+/** A new run: its starter, and the fee it was entered for. */
+export function startArmyRun(starter: ArmyMember, fee: number = C.entryFee): ArmyRun {
+    return { bout: 0, hearts: C.hearts, purse: 0, fee, army: [{ ...starter }], kit: [], over: false, stallSpent: 0 };
 }
 
 export function isFinalBout(bout: number): boolean {
@@ -79,7 +84,10 @@ export function purseCeiling(bout: number): number {
     return sum;
 }
 
-/** The most any run pays (§5.3): every prize, the whole purse doubled on the Final, and the Final's prize. */
+/**
+ * The most any played run pays (§5.3): every prize, the whole purse doubled
+ * on the Final, and the Final's prize. A called-off card also returns its fee.
+ */
 export function runCeiling(): number {
     return purseCeiling(FINAL_BOUT) * C.finalBetMultiple + C.finalPrize;
 }
@@ -123,15 +131,20 @@ export function cashOutArmy(run: ArmyRun): ArmyRun {
     return run.over ? run : end(run, 'cashOut', run.purse);
 }
 
-/** Marowak calls the card off (§1.5 R12): the purse is paid as a cash out, a sealed Final bet unplayed. */
+/**
+ * Marowak calls the card off (§1.5 R12): the purse is paid as a cash out,
+ * a sealed Final bet unplayed, and the entry fee is returned, because the
+ * run never got to finish through no doing of the player's.
+ */
 export function callOffArmy(run: ArmyRun): ArmyRun {
-    return run.over ? run : end(run, 'calledOff', run.purse);
+    return run.over ? run : end(run, 'calledOff', run.purse + run.fee);
 }
 
 /**
- * The daily cap (§5.1 E2): once today's payouts reach `dailyNetWinCap`, no
- * run starts until the next UTC day. A run in progress finishes, so a day
- * mints at most the cap plus one run's ceiling.
+ * The daily cap (§5.1 E2): once today's net winnings (payouts less entry
+ * fees) reach `dailyNetWinCap`, no run starts until the next UTC day. A run
+ * in progress finishes, so a day mints at most the cap plus one run's
+ * ceiling.
  */
 export function armyGateOpen(paidToday: number): boolean {
     return paidToday < C.dailyNetWinCap;
@@ -148,9 +161,9 @@ export function takeArmyPiece(run: ArmyRun, piece: KitPiece, replace?: number): 
     return { ...run, kit };
 }
 
-/** Is Kecleon's stall open before the next bout (before bouts 4 and 7)? */
+/** Is Kecleon's stall open before the next bout (before bouts 3 and 5, `armyStallBefore`)? */
 export function armyStallOpen(run: ArmyRun): boolean {
-    return !run.over && (C.stallAfter as readonly number[]).includes(run.bout);
+    return !run.over && (C.armyStallBefore as readonly number[]).includes(run.bout);
 }
 
 /** A stall piece's price in Poké; null for a rarity that is never for sale. */

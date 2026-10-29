@@ -10,7 +10,12 @@ re-reads its lines before building on them. The owner's asks are quoted or
 closely paraphrased and marked **Owner**. Everything else is this run's
 recommendation, including every number not marked measured. **Revised the
 same day with the owner's answers** to the three questions the first draft
-asked, plus a fourth decision the owner added (Owner decisions, below). The v1 sections
+asked, plus a fourth decision the owner added (Owner decisions, below).
+**Revised again on 2026-10-29 for the owner's v2.1 rules** (one random
+starter, one more Pokémon a bout, 6v6, 6 bouts, an entry fee, the Final's
+bet only), applied to run core, the picker and the scene before the manual
+(#3136), the recalibration (#3137) and the e2e lane (#3138). Where the two
+disagree, the v2.1 section wins, and the text it replaces is struck. The v1 sections
 that still stand (the sim, the presenter, scale, hop-in as built, the arena)
 are kept here in shorter form. The betting loop is summarised in
 [Appendix A](#appendix-a--v1-superseded), and its full text is in git history
@@ -26,6 +31,63 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 
 ## Owner decisions
 
+### v2.1 rules (2026-10-29)
+
+**Owner**, verbatim: *"stick with your same pokemon squad as the team grows
+throughout each bout ... accumulate pokemon / choose from the ones I beat
+... 30v30 for the final bout is way too out of hand and not fun to predict.
+keep things maxed out at 6v6, so we can focus more on pokemon variance,
+building your team and stats, so you can fight the final team. Maybe start
+out as 1 random pokemon, and you can pick a new pokemon every bout you win.
+And only keep 6 bouts ... entrance fee and only last bout gets a big bet. I
+don't like the multiplier."*
+
+The owner's answers the same day:
+
+| # | Rule | **Owner** | Replaces | Sections |
+|---|---|---|---|---|
+| 1 | Start | **1 random Pokémon**, seeded from the run seed, so a reload shows the same one | the draft of 3 of 6 | §0, §1.2 |
+| 2 | Growth | **+1 Pokémon after every bout**, one body per species: no squads, no reinforcements, no copies. After a **win**, 1 of the species just beaten or 1 of 3 offers; after a **loss**, 1 of 3 offers ("still pick one"), and the heart as before | recruit squads, the muster | §1.3 |
+| 3 | Cap | **6v6**: the team caps at 6 and an opponent never fields more than 6. Bouts are N v N-ish, scaled by level and species, not head count. The pits are re-cut for 6 a side | the army cap to 30, the 30v30 Final | §1.1, §3.2, §11.4 |
+| 4 | Length | **6 bouts, the Final included**; team size 1, 2, 3, 4, 5, 6 (the same with a loss pick) | 8 bouts (d) | §1.1, §3, §10, §13 |
+| 5 | Fee | **An entry fee** to start a run, 500 Poké as a placeholder in BALANCE, final value in #3137. Prizes per win and the daily cap stay | "no entry fee" (c) | §5 |
+| 6 | Betting | **None during the run; one optional big bet on the Final only.** No odds or multiplier shown anywhere. The Final bet stays a flat stake, double or nothing: **the one fixed payout, not an odds multiplier** | — (narrows (a)) | §6 |
+| 7 | The rest | hearts 3, levels per bout band, Spoils, the stall, consumables, hop-in, formation and cash out all stay | — | — |
+
+Also: **no species on both sides of a bout**, and the recruit-from-defeated
+flow must not put one there next bout (§7 V2).
+
+**Behaviour (decided by this run, 2026-10-29),** each in its section:
+
+- **N v N.** The opponent's cap per bout is the army's, 1 to 6
+  (`opponentCap`, a knob of its own so #3137 can make a bout 2v3).
+- **The cut.** Until #3137 ships a 6-a-side bank, an opponent is the
+  shipped row's larger side cut to that cap, one of each species first
+  (legends and megas first, so the Final keeps its spectacle), then copies
+  (`cutSide`, §3.2). Its levels and moves are the bank's.
+- **The six bouts** are ladder rows 1, 3, 4, 6, 7 and 9 (`cardRows`), so the
+  army level climbs 11, 16, 20, 26, 30, 36 and the Final stays the big
+  night's row.
+- **The pits** are 12 × 8, 12 × 8, 14 × 8, 14 × 10, 16 × 10, 16 × 10
+  (`pits`), never larger than the ladder row's.
+- **The pick is mandatory.** There is no Skip: the army grows by exactly one
+  a bout. If no offer exists (a pool exhausted), the run goes on without one.
+- **Prizes** (placeholders for #3137): 100, 200, 350, 550, 800, and 1,500 for
+  the Final. Flawless pays 3,500, or 5,500 with the bet; less the 500 fee,
+  that is 3,000 or 5,000 net.
+- **The daily cap counts net winnings**: the fee leaves `colosseum.day.v1`'s
+  `net` at the start, and the payout goes in at the end.
+- **A card called off** (R12) returns the purse **and the fee**: it is not
+  the player's doing.
+- **Kecleon's stall** opens before bouts 3 and 5 (`armyStallBefore`).
+- **A kit's reinforcements** (Call for Backup, the Rescue Team) stop at 6
+  (`sideCap`), so a full team gains nothing from them. Whether to drop them
+  from the v2 offers is #3137's call.
+- **The receipt key moves to `colosseum.run.v3`**, and the first write drops
+  `colosseum.run.v2` with v1's. No player ever held either (`playerOpen` is
+  off), and a v2 receipt's 8-bout card would otherwise read as corrupt.
+- **`playerOpen` is untouched** (still `false`).
+
 ### v2 (2026-10-27 brief)
 
 **Owner:** The Colosseum becomes a **build-your-army run**. It replaces the
@@ -40,13 +102,18 @@ Marowak, Hitmonchan and Kecleon as hosts, and the shipped arena.
 
 The brief's recommended defaults are adopted below, and each section says
 where it departs from one (§1–§8). Two of them were overruled by the owner's
-answers of 2026-10-28 (the next section), and are struck through here:
+answers of 2026-10-28 (the next section), and more by the v2.1 rules
+(above); both are struck through here:
 
-- ~~the entry fee is paid from carried Poké~~: **no entry fee** (c);
-- draft 3 of 6;
-- ~~9 bouts on the existing ladder~~: **8 bouts, the Final included** (d);
-- after a win, recruit 1 of 3 offers, or one species you just beat;
-- the army cap grows to `maxPerSide`, and the army levels to each bout's band;
+- ~~the entry fee is paid from carried Poké~~: ~~**no entry fee** (c)~~:
+  **an entry fee** again (v2.1, 5);
+- ~~draft 3 of 6~~: **1 random starter** (v2.1, 1);
+- ~~9 bouts on the existing ladder~~: ~~**8 bouts, the Final included**
+  (d)~~: **6 bouts** (v2.1, 4);
+- after a win, recruit 1 of 3 offers, or one species you just beat (v2.1:
+  one Pokémon, not a squad, and after a loss 1 of 3 offers);
+- ~~the army cap grows to `maxPerSide`~~: **one more a bout, to 6**
+  (v2.1, 3), and the army levels to each bout's band;
 - 3 hearts;
 - the prize for each win goes into a purse you may cash out between bouts,
   and the Final pays a bonus;
@@ -64,32 +131,36 @@ and added (d). The whole doc is written to these answers.
 |---|---|---|---|---|
 | (a) | Betting | *"No betting during the run, EXCEPT an optional bet on the final bout only, to raise the stakes (double-or-nothing style on your accumulated winnings). The final bet's odds do not need to be fair."* | remove betting entirely | §1.4, §5, §6 |
 | (b) | Hearts or one loss | *"3 hearts: each lost bout costs one; survive to the end."* | 3 hearts (as recommended) | §1.4 |
-| (c) | Fee and daily cap | *"No entry fee. Keep prizes per win plus a final bonus; daily win cap stays 30,000."* | a 1,000 fee and a 10,000 cap | §5, §13 |
-| (d) | Run length (added by the owner) | *"8 bouts per run instead of 9 (final included)."* | 9 bouts on the ladder | §1.1, §3, §10, §13 |
+| (c) | Fee and daily cap | ~~*"No entry fee.~~ Keep prizes per win plus a final bonus; daily win cap stays 30,000."* (the fee is back: v2.1, 5) | a 1,000 fee and a 10,000 cap | §5, §13 |
+| (d) | Run length (added by the owner) | ~~*"8 bouts per run instead of 9 (final included)."*~~ (6 bouts: v2.1, 4) | 9 bouts on the ladder | §1.1, §3, §10, §13 |
 
 What follows from them, decided by this run (each is in its section):
 
-- **The Final bet** stakes the **whole purse** at a **fixed ×2**, chosen on
+- **The Final bet** stakes the **whole purse**, double or nothing, chosen on
   the Final's placement screen and sealed with the bout. A loss takes the
   staked purse, and a draw returns it. The Final's own prize is paid on a win
   either way. The bet is not priced from any odds, as the owner allows (§6).
-- **Without a fee, a run cannot lose Poké.** It can only win less. What is at
-  risk is the purse: half of it when the hearts run out (§1.4), all of it on
-  a lost Final bet. The daily cap of 30,000 is the ceiling on what the arena
+- ~~**Without a fee, a run cannot lose Poké.**~~ (v2.1: with the fee, a run
+  that wins too little loses Poké.) What is at risk is the fee and the
+  purse: half of the purse when the hearts run out (§1.4), all of it on a
+  lost Final bet. The daily cap of 30,000 is the ceiling on what the arena
   mints, and prizes are weighted to the late bouts so that quitting early and
   restarting is the slowest way to earn (§5.3).
-- **8 bouts** are ladder rows 1 and 3–9: row 2 (the second 16 × 10 opener)
-  is the one dropped. Until recalibration rebuilds the ladder with 8 rows,
-  run core maps bouts to rows through `cardRows` (§3.2).
+- ~~**8 bouts** are ladder rows 1 and 3–9~~ (v2.1: **6 bouts**, ladder rows
+  1, 3, 4, 6, 7 and 9). Until recalibration rebuilds the ladder, run core
+  maps bouts to rows through `cardRows` (§3.2).
 
 ### Still standing from v1 (2026-10-26/27)
 
-- **Scale:** bouts grow every round to a **30v30** Final (§11.4).
+- ~~**Scale:** bouts grow every round to a **30v30** Final (§11.4).~~
+  v2.1: **6v6 at most**, N v N every bout (§1.1). The sim and presenter
+  still handle 30 a side for the exhibitions.
 - **Venue:** the arena building on the Guild Grounds, with Hitmonchan at the
   gate. Marowak's dojo dialog has no Colosseum tab (§12.1).
 - **Roster variety:** no species on both sides of a bout, and more species
-  as the card goes on. A side has at most `maxSpeciesPerSide` (10) species,
-  with copies capped by side size (`copiesCap`, §7).
+  as the card goes on. A bank side has at most `maxSpeciesPerSide` (10)
+  species, with copies capped by side size (`copiesCap`, §7); the army is
+  one of each (v2.1).
 - **One bout per species, per run:** `drawCard` (§7).
 - **Formation placement:** stays, but **unpriced** (§2.1).
 - **Hop-in as built:** tap in and out, and an order is saved before its turn
@@ -102,33 +173,34 @@ What follows from them, decided by this run (each is in its section):
 
 ## §0 In one screen
 
-- **The pitch.** *"Draft three Pokémon. Win eight bouts. By the Final, you
-  command thirty."* Entry is free. You **draft 3 of 6** species, then fight
-  a card of **8 bouts** on the shipped ladder, from a small
-  skirmish in a 16 × 10 pit to a **30v30 Final** in a 34 × 20 one. Your
-  army is the Red side and always stands west. The opponent is an AI side
-  from the bank. The bout is the same `ColosseumSim` battle on our own
-  combat code that v1 shipped.
-- **Between bouts.** After a win you **recruit** 1 of 3 offered species,
-  or one species you just beat. Your **army cap** grows every bout, and the
-  new slots take the recruit's squad plus **reinforcements** for squads you
-  already have. Then you take **Spoils** (1 of 3: a kit piece or a pouch of
-  seeds and orbs), and twice a run you visit **Kecleon's stall**. Your
-  whole army is levelled to each bout's band.
-- **Before and during a bout** you place your army (**formation**, now
+- **The pitch.** *"One Pokémon in. Six bouts. Build the team that beats the
+  Final."* Entry costs a **fee** (500 Poké, a placeholder). Marowak hands you
+  **one random Pokémon**, and you fight a card of **6 bouts**, from a 1v1 in
+  a 12 × 8 pit to a **6v6 Final** in a 16 × 10 one. Your army is the Red
+  side and always stands west. The opponent is an AI side cut from the
+  bank, N v N. The bout is the same `ColosseumSim` battle on our own combat
+  code that v1 shipped.
+- **Between bouts.** After **every** bout you take **one more Pokémon**:
+  after a win, 1 of the species you just beat or 1 of 3 offers; after a
+  loss or a draw, 1 of 3 offers. One body per species, up to 6. After a
+  win you also take **Spoils** (1 of 3: a kit piece or a pouch of seeds and
+  orbs), and twice a run you visit **Kecleon's stall**. Your whole army is
+  levelled to each bout's band.
+- **Before and during a bout** you place your army (**formation**,
   unpriced). You may **take control** of one fighter at any turn (hop-in as
   built), and you may use up to 2 **seeds and orbs** at the bell or at turn
   boundaries.
 - **Hearts.** You have 3. A lost bout costs one. The run ends at 0 hearts
   or after the Final, whichever comes first.
-- **Money.** There is no entry fee. Every bout you win adds a **prize** to
-  the run's **purse**, and the Final pays a bonus. You may **cash out**
-  between any two bouts. If your hearts run out, you keep half the purse.
-  The daily win cap of 30,000 stays. A run has 8 bouts at most, its payout
-  has a fixed ceiling (6,900), and nothing from it (recruits, pieces, seeds)
-  ever leaves it, so there is no unbounded Poké loop (§5.3).
+- **Money.** Every bout you win adds a **prize** to the run's **purse**, and
+  the Final pays a bonus. You may **cash out** between any two bouts. If
+  your hearts run out, you keep half the purse. The daily cap of 30,000 net
+  winnings stays. A run has 6 bouts at most, its payout has a fixed ceiling
+  (5,500), and nothing from it (recruits, pieces, seeds) ever leaves it, so
+  there is no unbounded Poké loop (§5.3).
 - **One bet, on the Final only.** Before the Final you may stake the whole
-  purse, double or nothing, at a fixed ×2 (§6). No other betting.
+  purse, double or nothing (§6). No other betting, and no odds or
+  multiplier on any screen.
 - **What is kept from v1** is the sim, the presenter, the crowd, the 3D view,
   the gate and building, hop-in, placement and the kit. What is replaced is
   the odds book, kit and formation pricing, the v1 run and receipt reducers,
@@ -140,59 +212,47 @@ What follows from them, decided by this run (each is in its section):
 
 ### §1.1 The card
 
-**Owner (d): 8 bouts, the Final included.**
+**Owner (v2.1): 6 bouts, the Final included, 6v6 at most.**
 
-| Bout | Ladder row (today) | Title | Army cap | Army level | Opponent: shipped bank's larger side (measured) | Opponent: v2 bank sizing range | Opponent levels | Pit (tiles) | Prize (Poké) |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 | Opening Bell | 3 | 11 | 2–4 | 2–4 | 8–14 | 16 × 10 | 50 |
-| 2 | 3 | — | 6 | 16 | 5–10 | 4–9 | 13–20 | 18 × 12 | 100 |
-| 3 | 4 | — | 9 | 20 | 7–17 | 7–13 | 16–24 | 22 × 14 | 200 |
-| 4 | 5 | Main Card | 13 | 23 | 11–18 | 10–18 | 19–28 | 24 × 16 | 350 |
-| 5 | 6 | — | 17 | 26 | 12–24 | 13–23 | 22–31 | 28 × 16 | 500 |
-| 6 | 7 | — | 21 | 30 | 17–29 | 17–28 | 25–35 | 30 × 18 | 650 |
-| 7 | 8 | Co-Main | 25 | 33 | 24–30 | 21–30 | 28–39 | 32 × 20 | 850 |
-| F | 9 | **The Final** | **30** | 36 | 28–30 | 28–30 | 30–42 | **34 × 20** | **1,500** (the bonus) |
+| Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent levels | Pit (tiles) | Prize (Poké) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | Opening Bell | 1 | 1 | 11 | 8–14 | 12 × 8 | 100 |
+| 2 | 3 | — | 2 | 2 | 16 | 13–20 | 12 × 8 | 200 |
+| 3 | 4 | — | 3 | 3 | 20 | 16–24 | 14 × 8 | 350 |
+| 4 | 6 | Main Card | 4 | 4 | 26 | 22–31 | 14 × 10 | 550 |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 25–35 | 16 × 10 | 800 |
+| F | 9 | **The Final** | **6** | **6** | 36 | 30–42 | **16 × 10** | **1,500** (the bonus) |
 
-- **Which row goes.** Ladder rows 1 and 2 are both 16 × 10 openers with
-  overlapping head counts (3–5 and 5–8 bodies) and level bands, so dropping
-  row 2 shortens the run where it is least eventful. Every later step in
-  bodies, levels and pit is unchanged. *Alternative:* drop row 8 (the
-  Co-Main). Rejected, because the Final's jump from 32–42 bodies to 56–60
-  would then be a single step.
-- **Army cap** (`armyCap`) is the most fighters you field in that bout. It
-  rises from the draft's 3 to `maxPerSide` (30), and a growth of 3–5 a bout
-  is what makes recruiting matter.
-- **Army level** (`armyLevel`) is the midpoint of the ladder's `levels`
+- **Which rows.** Rows 1, 3, 4, 6, 7 and 9 (`cardRows` [0, 2, 3, 5, 6, 8]):
+  the army level climbs 4–6 a bout, and the Final keeps the ladder's last
+  row, with its two legends and a mega. *Alternative:* rows 1, 3, 5, 6, 8, 9
+  (a flatter start and a 3-level step into the Final). Rejected: the Final
+  should be the biggest step.
+- **Army** (`armyCap`) is the team you field: one starter, one more a bout,
+  `teamCap` (6) at most. One body per species.
+- **Opponent** (`opponentCap`) is N v N: the same count as the army. It is
+  a knob of its own so recalibration can make a bout 2v3 if N v N proves
+  too easy.
+- **Army level** (`armyLevel`) is the midpoint of the ladder row's `levels`
   band, rounded down. The opponent keeps its own level from the bank.
-- **Opponent bodies.** The sixth column is the shipped bank
-  (`bank.v432e5dc1.json`, 111 rows), counted per bout as the larger side of
-  each row. Until recalibration ships, run core uses that side (§3.2). The
-  seventh column is the range the v2 bank is sized in (§3.3).
-- **The pit** is the ladder's `pit`, unchanged. The formation area (3
-  columns × the pit's height) holds 30 tiles in bout 1 and 60 in the
-  Final, so the army always fits.
-- **Run time target:** 16–22 minutes: one bout fewer than v1, plus the
-  picks.
+- **The pit** (`pits`) is cut for 6 a side, never larger than the ladder
+  row's: the front lines stay `frontGap` apart, and the formation area (3
+  columns × the pit's height) holds 24 tiles at least.
+- **Run time target:** 8–12 minutes: six small bouts, plus the picks.
 
-### §1.2 Draft
+### §1.2 The starter
 
-**R1 — How a run starts.** *Recommend:* **draft 3 of 6** (the brief's
-default). Each offer is one species, which joins as **one fighter** at
-bout 1's army level with its frozen moves (§1.6).
+**Owner (v2.1, 1): start out as 1 random Pokémon.** ~~R1 — draft 3 of 6~~.
 
-- The offers come from the draft pool, `COLOSSEUM_SMALL` plus the base
-  stage of each `COLOSSEUM_LINES` pair. Species on this run's card are left
-  out (§7), as are legends and megas.
-- The 6 offers cover at least 4 distinct primary types, so a draft is a
-  choice and not a lottery.
-- The draft is drawn from the run seed (`mixSeed(runSeed, DRAFT_SALT)`), so
-  a reload shows the same six.
-- **Bout 1's opponent is shown beside the draft**: species, count, level
-  and types, on the same scouting cards the HUD already draws
-  (`scoutSide`). Drafting against it is the first decision of the run.
-- *Alternatives:* pick 3 of 9 (more choice, but a longer screen); a fixed
-  starter trio (no decision at all). *No rerolls* in v2. A reroll is a later
-  stall item if playtests want one.
+- The starter is drawn from the starter pool (`COLOSSEUM_DRAFT_POOL`:
+  `COLOSSEUM_SMALL` plus the base stage of each `COLOSSEUM_LINES` pair),
+  leaving out every species the card's opponents field (§7), legends, and
+  any species the bank has no moves for (`starterFor`).
+- It is drawn from the run seed (`mixSeed(runSeed, STARTER_SALT)`), so a
+  reload, and the same seed, show the same one.
+- It joins at bout 1's army level with its frozen moves (§1.6), and the run
+  goes straight to bout 1's panel, where both sides are scouted. There is no
+  screen to pick on.
 
 **R2 — Can you see the whole card?** *Recommend:* **only the next bout.**
 The card is drawn at the start (so it is fixed and replayable), but each
@@ -200,56 +260,37 @@ opponent is revealed on the screen before that bout, which is where every
 pick is made. The title-card reveal stays part of the show. *Alternative:*
 show the whole card (more planning, and nothing left to reveal).
 
-### §1.3 After a bout: recruit, muster, Spoils, stall
+### §1.3 After a bout: the new Pokémon, Spoils, stall
 
 The order after every bout except the Final:
 
 ```
-RESULT ─► [won: PRIZE → purse] ─► RECRUIT ─► MUSTER ─► [won: SPOILS] ─► [before bouts 4, 7: STALL] ─► NEXT (scout) or CASH OUT
+RESULT ─► [won: PRIZE → purse] ─► NEW POKÉMON ─► [won: SPOILS] ─► [before bouts 3, 5: STALL] ─► NEXT (scout) or CASH OUT
 ```
 
-**R3 — Recruit.** *Recommend:* after a **won** bout, take 1 of 3 **offers**,
-or **one species you just defeated** (the brief's default).
+**R3 — The new Pokémon.** **Owner (v2.1, 2):** after **every** bout, one
+more Pokémon joins, one body of a species the army lacks.
 
-- An offer is a **squad**: one species, `recruitSquad[r]` bodies, at the next
-  bout's army level.
-- `recruitSquad` = `min(growth, copiesCap(next cap))`, which is 2, 2, 2, 3,
-  3, 4, 4 for recruits after bouts 1–7.
-- The offers come from the recruit pool for that bout: `COLOSSEUM_SMALL`
-  early, `COLOSSEUM_MID` from bout 2, and `COLOSSEUM_GIANTS` from bout 4
-  (the same ladder rows as before the cut), minus the card's species (§7).
-- A defeated species joins at the same squad size. A legend you beat (a
-  Legend vs Horde bout, 5–6) joins as **one** body, because it is a legend.
-  A mega joins as its plain species.
-- An eleventh species means **releasing** a squad you have (the
-  `maxSpeciesPerSide` cap, 10, which is also the sheet budget, §11.4). The
-  screen offers that swap the way a full kit offers one.
-- You may also **skip** a recruit. The free slots then all go to
-  reinforcements.
+- After a **win**: 1 of the **species just beaten**, or 1 of 3 **offers**.
+- After a **loss** or a **draw**: 1 of 3 offers (the owner: "still pick
+  one"). The loss costs a heart as before (§1.4).
+- The offers come from the recruit pool for the bout it joins: small bodies
+  for bout 1, `COLOSSEUM_MID` from bout 2 and `COLOSSEUM_GIANTS` from bout 4
+  (`recruitTierFrom`), minus the card's opponent species (§7) and the army's.
+- A defeated species joins as its plain species (a mega unmega'd) in a
+  shiny coat if one of them wore it. A legend beaten in the Final is moot:
+  the run is over.
+- **There is no skip** (decided 2026-10-29): the team size by bout is 1, 2,
+  3, 4, 5, 6 whatever the results. If a pool ever has nothing to offer, the
+  run goes on without a pick rather than stall.
+- ~~An eleventh species means releasing a squad~~: the team never passes 6,
+  so there is no release.
 
-**R4 — What a lost (or drawn) bout gives.** *Recommend:* **a recruit from the
-3 offers only** (no defeated foe), **no prize and no Spoils**. A loss also
-costs a heart (§1.4); a draw costs nothing. Army size is the main difficulty
-axis, so a loss that also froze the army's growth would compound into a
-death spiral. The heart is the price. *Alternative:* a loss gives nothing
-(harsh, and the harness would show the run collapsing after one loss).
+~~**R4 — What a lost (or drawn) bout gives.**~~ Folded into R3: a loss or a
+draw gives the 3 offers, no prize and no Spoils.
 
-**R5 — Muster: army-size growth.** *Recommend:* every bout, the cap rises to
-the next `armyCap`.
-
-- Slots the recruit does not fill are **reinforcements**: one more body for
-  a squad of your choice, each squad up to `copiesCap(cap)`.
-- A cursor list shows each squad with a `+` and a `−`, and a default
-  ("spread evenly") so Continue alone is always valid.
-- That leftover is 1, 1, 2, 1, 1, 0 and 1 bodies after bouts 1–7 when you
-  recruit, and the whole growth when you skip.
-- With 3 drafted singles, 7 recruits (20 bodies) and the leftovers (7), a
-  run that wins every bout fields exactly 30 in the Final.
-- If no squad can grow (all at `copiesCap` with 10 species), the slot stays
-  empty. The screen says so.
-- *Alternative:* reinforcements are placed automatically. That is fewer
-  clicks, but the player would no longer choose between "more Machop" and
-  "more Abra".
+~~**R5 — Muster: army-size growth.**~~ **Removed** (v2.1): no squads, no
+reinforcements, no copies. The +1 a bout is the growth.
 
 **R6 — Healing and faints between bouts.** *Recommend:* **every fighter is
 back at full HP, with no statuses, at the next bell.** A fighter that
@@ -259,7 +300,7 @@ system on top of hearts, and much harder to tune).
 
 **R7 — Evolution.** *Recommend:* **none apart from the kit's Link Cable**
 (§4.2), which already evolves the army at the bell. Levelling up does not
-evolve a squad. *Alternative:* evolve at the species' level threshold
+evolve a Pokémon. *Alternative:* evolve at the species' level threshold
 between bouts. That is a later idea: it needs a sprite check per evolution
 and a moveset at the new level (§1.6), and it changes army strength in a
 way the harness would have to model.
@@ -290,9 +331,14 @@ was taken.
 | **Final lost, bet** | Final lost with the bet | nothing: the bet took the purse |
 | **Final lost, hearts left** | Final lost without the bet, with ≥ 1 heart after it | the purse |
 | **Out of hearts** | the last heart is lost (the Final included), without the bet | `bustKeepShare` (½) of the purse, rounded down |
+| **Called off** | the bank changed mid-run (R12) | the purse **and the entry fee** back (v2.1) |
 
-**R9a — Why half on running out of hearts.** There is no fee (owner (c)), so
-the purse is the only thing a run can lose. If running out of hearts kept the
+The entry fee is never returned except on a called-off card: it is the price
+of the run (§5).
+
+**R9a — Why half on running out of hearts.** ~~There is no fee (owner (c)),
+so~~ the fee is spent at the start, so the purse is the only thing a run can
+still lose. If running out of hearts kept the
 whole purse, cash out would never be a decision. If it kept nothing, one bad
 bout after a strong run would wipe it out. Half makes "one more bout?" a real
 question. *Alternative:* keep none (harsher; v1's bust paid out the purse
@@ -303,19 +349,23 @@ Leaving the arena mid-run does not end it. The receipt waits, as in v1
 
 ### §1.5 Saved state and reload
 
-**R10 — The receipt.** *Recommend:* a new key, **`colosseum.run.v2`**, a
-JSON string as v1 stored its receipt (`save-schema.ts` admits only flat
-scalars or strings). **No schema bump**, and v1 is discarded (§9.3). It holds:
+**R10 — The receipt.** A key of its own, **`colosseum.run.v3`** since the
+v2.1 rules (it was `colosseum.run.v2`), a JSON string as v1 stored its
+receipt (`save-schema.ts` admits only flat scalars or strings). **No schema
+bump**, and v1's and v2's receipts are discarded (§9.3). It holds:
 
 - `id`, `rev` (the optimistic lock, as in v1), `runSeed`, `simVersion`;
-- `purse`, `hearts`, `bout` (there is no fee, so nothing about one is stored);
-- `card`: the 8 bank row ids, and which side of each is the opponent;
-- `army`: squads `{ species, count, shiny?, from: 'draft' | 'recruit' | 'defeated' }`.
-  Moves and levels are never stored, because they are derived (§1.6);
+- `purse`, `hearts`, `bout`, and `fee`: the entry fee this run took, so a
+  called-off card returns exactly that even after the knob changes;
+- `card`: the 6 bank row ids, and which side of each is the opponent;
+- `army`: members `{ species, shiny?, from: 'starter' | 'recruit' | 'defeated' }`,
+  one body each, at most one more than the bouts played. Moves and levels
+  are never stored, because they are derived (§1.6). The starter is stored
+  too, and also re-derivable from `runSeed`;
 - `kit` (pieces, as v1 stores them) and `items` (the consumable pouch);
-- the pending pick (`draft` | `recruit` | `muster` | `spoils` | `stall`), whose
-  offers are re-derived from `runSeed` and the bout. A reload therefore shows
-  the same offers, as v1's Spoils did;
+- the pending pick (`recruit` | `spoils` | `stall`), whose offers are
+  re-derived from `runSeed` and the bout. A reload therefore shows the same
+  offers, as v1's Spoils did;
 - `boutRecord`, the open bout: `{ seed, formation, hop, uses, finalBet? }`.
   `seed` is crypto-drawn when Start is pressed. `formation` is v1's sealed
   tiles, `hop` v1's `ColosseumHop`, and `uses` the consumable orders (§4.3).
@@ -326,12 +376,14 @@ scalars or strings). **No schema bump**, and v1 is discarded (§9.3). It holds:
 **R11 — Reload replays, it doesn't refund** (v1's rule, kept). A reload
 mid-bout finds `boutRecord` and re-runs the sim from its seed, formation,
 orders and uses, then settles. The daily guard (`colosseum.day.v1`,
-`{ dayKey, net }`) is kept unchanged and is read the same way.
+`{ dayKey, net }`) keeps its key and shape; its `net` is today's payouts less
+today's fees (§5.2).
 
 **R12 — A bank that changed mid-run.** If a deploy ships a new bank (a new
 `simVersion`) while a run is open, the receipt's card ids no longer resolve.
 *Recommend:* **Marowak calls the card off.** The purse is paid out as a cash
-out, and a sealed Final bet is returned unplayed. *Alternative:*
+out, the entry fee is returned with it (v2.1), and a sealed Final bet is
+returned unplayed. *Alternative:*
 ship the previous bank file for one release, which costs a request and a
 file per deploy.
 
@@ -351,9 +403,9 @@ start synchronously from a receipt. So an army fighter's moves are
   latest appearance in a shipped row at or before that bout, and otherwise
   the moves of the row it was offered from. The shipped bank holds 387
   species, and the pools are restricted to species it holds.
-- **Copies.** A squad's copies share one moveset. The generator's "later
-  copies swap a move" rule is for variety on the opponent side; on your own
-  side, identical squads read more clearly.
+- ~~**Copies.**~~ The army fields one of each species (v2.1), so there are
+  no copies to give a moveset; the generator's "later copies swap a move"
+  rule stays on the opponent side.
 - **Stats** are `createEntityStats(species, armyLevel[bout])`, the same body
   a wild spawn gets. The kit reaches them through `combatBonuses` (§4.2), so
   nothing else changes in the sim.
@@ -383,11 +435,11 @@ start synchronously from a receipt. So an army fighter's moves are
   the default layout on a bad one.
 
 **C2 — Memory between bouts.** *Recommend:* the last formation is
-**remembered by squad and copy**, relative to the front line. New bodies
+**remembered by species** (v2.1: one of each), relative to the front line. New bodies
 take the default tiles, and anything that no longer fits the new pit is
 re-laid by `spawnTiles`. Pressing Start straight away is always valid.
 *Alternative:* the default layout every bout (simpler, but the player
-re-places 30 fighters eight times).
+re-places up to 6 fighters six times).
 
 ### §2.2 Hop-in (as built)
 
@@ -446,43 +498,52 @@ head of an army (v1 §2.1, condensed in §7).
 Run core ships **before** the v2 bank, so it reads `bank.v432e5dc1.json`
 unchanged:
 
-- The card is v1's `drawCard(bank, runSeed)`, unchanged: it still draws a
-  row for each of the 9 ladder rows.
-- **8 bouts from 9 rows** (owner (d)). The run plays the rows named in
-  `cardRows` = `[0, 2, 3, 4, 5, 6, 7, 8]` (0-based, so row 2 of §1.1's table,
-  index 1, is skipped), and ignores the skipped row's pick. Its species are
-  still on the card for the offer exclusion, which is harmless. Bout `k` of
-  the run reads ladder row `cardRows[k]` for its pit and levels.
-- The opponent is each row's **larger side** (ties go to the favourite). By
-  count that matches the army cap's growth (§1.1's sixth column against its
-  fourth).
-- The other side of the row is unused. Its species are still "on the card"
-  for the offer exclusion (§7), which keeps the rule simple.
+- The card is drawn with `drawDistinctRows` on the run seed, over the rows
+  of the ladder rows the run plays.
+- **6 bouts from 9 rows** (v2.1, 4). The run plays the rows named in
+  `cardRows` = `[0, 2, 3, 5, 6, 8]` (0-based), and never draws the others.
+  Bout `k` of the run reads ladder row `cardRows[k]` for its level band, and
+  its own pit from `pits[k]` (§1.1), never the row's.
+- The opponent is each row's **larger side** (ties go to the favourite),
+  **cut to the bout's `opponentCap`** (v2.1, 3) by `cutSide`: a round of one
+  fighter per species, the species with a legend or a mega first, then a
+  second round, in the side's own order, so the cut keeps the side's
+  variety and its spectacle and fills with copies only where the side has
+  fewer species than the cap. The cut is draw-free, so a reload cuts the
+  same side. Levels, moves and coats are the bank's.
+- The other side of the row, and the fighters cut, are unused. "No species
+  twice" (§7 V1) and the offer exclusion read the CUT side only.
 
 Nobody has measured how hard this curve is for an army, which is why
 recalibration follows (§3.3). That is acceptable while `playerOpen` is
-`false`.
+`false`. A cut side also drops its row's measured odds: a 30-body side cut to
+6 is a different fight from the one the bank measured.
 
 ### §3.3 Recalibration: a v2 opponent bank
 
 **O3 — Difficulty target.** *Recommend:* each bout's opponent is sized so a
 **reference army** wins it with the target share:
 
-| Bout | 1 | 2 | 3 | 4 | 5 | 6 | 7 | F |
-|---|---|---|---|---|---|---|---|---|
-| Reference army's win share | 0.85–0.95 | 0.78–0.88 | 0.72–0.82 | 0.66–0.76 | 0.60–0.70 | 0.55–0.65 | 0.50–0.60 | 0.40–0.50 |
+| Bout | 1 | 2 | 3 | 4 | 5 | F |
+|---|---|---|---|---|---|---|
+| Reference army's win share | 0.85–0.95 | 0.76–0.86 | 0.68–0.78 | 0.60–0.70 | 0.52–0.62 | 0.40–0.50 |
 
-- **The ladder becomes 8 rows** in this PR. `BALANCE.colosseum.ladder` loses
-  row 2 (index 1), `minSpeciesPerSide`, `shinyChance` and `hopInChance` lose
-  the same entry, `cardRows` is deleted, and the regenerated bank is indexed
-  0–7. The bank is rebuilt in this PR anyway, so the indices move once.
+(v2.1: six bands, re-spread from the eight; #3137 owns the numbers.)
+
+- **The ladder becomes 6 rows** in this PR (v2.1; was 8).
+  `BALANCE.colosseum.ladder` keeps rows 1, 3, 4, 6, 7 and 9,
+  `minSpeciesPerSide`, `shinyChance` and `hopInChance` keep the same
+  entries, `cardRows` is deleted, and the regenerated bank is indexed 0–5.
+  The bank is rebuilt in this PR anyway, so the indices move once.
+- **Sides of at most 6** (`teamCap`), sized N v N first (`opponentCap`), in
+  the `pits` of §1.1: the bank's rows then need no cut, and `cutSide` goes.
 
 - **The reference army** comes from the `steady` army bot (§13.2), as a
   set of 32 per bout: the armies it fields there over runs against the
   interim bank.
-- **Sizing** is v1's generator step 3, re-aimed. It bisects the
-  opponent's head count (`bankSizingSims` per probe), and moves its level
-  inside the band if no count lands. The result is measured at `bankSims`
+- **Sizing** is v1's generator step 3, re-aimed. With the head count fixed
+  by `opponentCap` (v2.1), it moves the opponent's level inside the band
+  and its species mix (`bankSizingSims` per probe) until the share lands. The result is measured at `bankSims`
   against all 32 reference armies, each with default formation and no kit.
 - **Rows** are single sides: `{ id, bout, archetype, side, pit, odds: { win,
   draw, sims } }`, where `win` is the reference army's share. The file also
@@ -498,10 +559,10 @@ Final in about half its runs and wins it in about a fifth (the targets in
 the kit, items and hop-in. The harness's `oracle` bot measures how far
 skill can lift the curve.
 
-**O5 — Hearts and the curve.** The bands assume 3 hearts (owner (b)) over 8
-bouts. Seven bouts before the Final instead of eight means one fewer chance
-to lose a heart, so each pre-Final band sits a little lower than the 9-bout
-draft's for the same Final rate.
+**O5 — Hearts and the curve.** The bands assume 3 hearts (owner (b)) over 6
+bouts (v2.1; was 8). Five bouts before the Final means fewer chances to lose
+a heart, so each pre-Final band sits lower than the 8-bout draft's for the
+same Final rate.
 
 ---
 
@@ -520,8 +581,8 @@ draft's for the same Final rate.
 A full kit swaps a piece out. A full pouch swaps a stack out. *Alternative:*
 Spoils after every bout, win or lose. That gives a loss too much, given R4.
 
-**S2 — Kecleon's stall.** *Recommend:* open before bouts 4 and 7
-(`stallAfter` [3, 6], as shipped).
+**S2 — Kecleon's stall.** *Recommend:* open before bouts 3 and 5
+(`armyStallBefore` [2, 4], v2.1; was before bouts 4 and 7 of 8).
 
 - The stall shows **2 kit pieces and 3 consumable stacks**.
 - It is paid **from the purse**: spending winnings on power instead of
@@ -548,10 +609,12 @@ changes:
 - **No pricing.** The book no longer exists, so a strong kit is simply
   strong. `colosseum-kit-price.ts` and `colosseum-kit-power.generated.ts`
   are deleted (§9).
-- **Reinforcements stop at `maxPerSide`.** Call for Backup and Rescue Team
-  add copies at the bell. In v1 the side was the bank's, while in v2 a
-  30-strong army could reach 33, so `kittedMatchup` clamps the additions
-  to 30 bodies.
+- **Reinforcements stop at the side's cap.** Call for Backup and Rescue
+  Team add copies at the bell. ~~In v2 a 30-strong army could reach 33, so
+  `kittedMatchup` clamps the additions to 30 bodies.~~ v2.1: the army
+  matchup carries `sideCap` = `teamCap` (6), and `kittedSide` stops there,
+  so a full team gains nothing from them; a smaller one fills its empty
+  slots. Whether to keep them in the v2 offers is #3137's call.
 
 *Alternative:* 4 slots after bout 5. Left as a knob (`kitSlots`), to be
 tuned by playtest.
@@ -647,10 +710,10 @@ would make it a faucet.
 | seed stack (2) | 80 |
 | orb stack (1) | 150 |
 
-These are `BALANCE.colosseum.stallPrices`. The purse before bout 4 holds at
-most 350 (§5.1), so a first-visit buy is one thing, or two cheap ones. That
+These are `BALANCE.colosseum.stallPrices`. The purse before bout 3 holds at
+most 300 (§5.1), so a first-visit buy is one thing, or two cheap ones. That
 is the intent: a choice, not a shopping list. The second visit is before
-bout 7, so the purse the Final bet stakes (§6) is settled before the Final's
+bout 5, so the purse the Final bet stakes (§6) is settled before the Final's
 screen opens.
 
 ---
@@ -659,73 +722,73 @@ screen opens.
 
 ### §5.1 The numbers
 
-**Owner (c):** *"No entry fee. Keep prizes per win plus a final bonus; daily
-win cap stays 30,000."*
+**Owner (v2.1, 5):** *"entrance fee"*; prizes per win and the daily cap stay.
+~~**Owner (c):** *"No entry fee.*~~
 
 | | Value | Knob |
 |---|---|---|
-| **Entry fee** | **none**: a run is free to start | — |
-| **Prize per bout won** | 50, 100, 200, 350, 500, 650, 850 for bouts 1–7 (2,700 in all) | `prizes` |
+| **Entry fee** | **500**, from carried Poké, at the start (a placeholder; #3137 sets it) | `entryFee` |
+| **Prize per bout won** | 100, 200, 350, 550, 800 for bouts 1–5 (2,000 in all) | `prizes` |
 | **The Final** | 1,500: the bonus, paid on a win | `finalPrize` |
-| **Flawless run, no bet** | 4,200 | derived |
-| **Flawless run, Final bet** | 2 × 2,700 + 1,500 = **6,900**: the ceiling for any run | derived |
+| **Flawless run, no bet** | 3,500 paid; **3,000 net** of the fee | derived |
+| **Flawless run, Final bet** | 2 × 2,000 + 1,500 = **5,500**: the ceiling for any played run; 5,000 net | derived |
 | **Out of hearts** | keep half the purse (R9a) | `bustKeepShare` 0.5 |
-| **Daily win cap** | **30,000**: once today's winnings reach it, the gate closes until the next UTC day; a run in progress finishes | `dailyNetWinCap` (kept) |
+| **Called off** | the purse and the fee back (R12) | — |
+| **Daily win cap** | **30,000 net** (payouts less fees): once today's reaches it, the gate closes until the next UTC day; a run in progress finishes | `dailyNetWinCap` (kept) |
 
-**E1 — Prize curve.** *Decided by this run:* **back-loaded.** With no fee,
-the cheapest farm is "win bout 1, cash out, start again". The prizes are
-weighted so that playing on always earns more per minute than restarting:
+The prizes and the fee are placeholders: #3137 measures them against the
+army bots (§13.2).
 
-- bout 1 pays 50 for about 75 seconds (draft plus one small bout);
-- a run that plays to bout 5 pays 700 or more in about 10 minutes;
-- a flawless run pays 4,200 in about 20.
+**E1 — Prize curve.** *Decided:* **back-loaded**, and with the fee the
+cheapest loop now loses. "Win bout 1, cash out, start again" nets
+100 − 500 = −400; cashing out after bout *k* nets the prizes to *k* less the
+fee, which only turns positive at bout 3 (650 − 500) and rises with every
+bout won after. The harness checks the per-minute ordering (§13.2).
+*Alternative:* a flat curve (a fee-sized prize for bout 1), which makes the
+short loop break even.
 
-The harness checks this ordering (§13.2, "Poké per minute"). *Alternative:*
-a flat curve (100 a bout), which makes the bout-1 restart the best rate in
-the game.
+**E2 — The daily cap.** Kept at **30,000** (owner). It counts net winnings:
+each run's fee leaves `net` at the start and its payout goes in at the end.
+So the cap is the arena's whole net output for the day: six flawless
+Final-bet runs, or ten flawless runs without the bet.
 
-**E2 — The daily cap.** Kept at **30,000** (owner). Since nothing is ever
-paid in, every run's net equals its payout, so the cap is the arena's whole
-output for the day: four flawless Final-bet runs, or about seven flawless
-runs without the bet.
-
-**E3 — No fee, and the cash-out decision.** A run cannot lose carried Poké.
-The tension is all in the purse: cash out now, risk half of it on the next
-bout once you are down to one heart, or stake all of it on the Final.
+**E3 — The fee and the cash-out decision.** The fee is spent the moment the
+run starts. After that the tension is in the purse: cash out now, risk half
+of it on the next bout once you are down to one heart, or stake all of it
+on the Final.
 
 ### §5.2 Money flow
 
 | | |
 |---|---|
-| **Start** | no Poké moves. The receipt is written with `purse: 0` |
+| **Start** | the fee leaves carried Poké in the same save that writes the receipt (`purse: 0`, `fee` recorded); the day's `net` drops by it. A player who cannot pay is refused (`fee`) and nothing moves |
 | **Purse** | a win adds its prize, and the stall spends from it |
 | **Final bet** | sealed with the Final's seed (§6). No Poké moves until the settle |
 | **Out** | at the end (§1.4) the payout returns to carried Poké, committed together with the receipt's terminal state (`paid`), then `SyncService.markDirty()`. A run cannot pay twice |
-| **Daily** | the payout is added to `colosseum.day.v1`'s `net` at the end of the run. The key and shape are kept, and `net` is now never negative |
+| **Daily** | the payout is added to `colosseum.day.v1`'s `net` at the end of the run. The key and shape are kept; `net` can now be below 0 |
 
 ### §5.3 Why there is no infinite Poké loop
 
-There is no fee, so every run is non-negative. What bounds the arena is that
-runs end, payouts have a fixed ceiling, time is spent, and the day has a cap.
-Each invariant is held by a spec:
+Every run costs the fee, and what bounds the arena is that runs end, payouts
+have a fixed ceiling, time is spent, and the day has a cap. Each invariant
+is held by a spec:
 
-1. **A run ends.** It has at most 8 bouts, and the reducer refuses any step
+1. **A run ends.** It has at most 6 bouts, and the reducer refuses any step
    once `over` is set. The Final always ends it.
 2. **Each run has a fixed ceiling.** The payout is at most
-   `2 × Σ prizes + finalPrize` = 6,900, and the stall can only lower it. A
-   spec plays the flawless path, with and without the bet, and asserts both
-   numbers exactly.
-3. **The daily cap** bounds a day: 30,000 plus one run's best case (6,900).
+   `2 × Σ prizes + finalPrize` = 5,500 (a called-off card adds back only its
+   own fee), and the stall can only lower it. A spec plays the flawless path,
+   with and without the bet, and asserts both numbers exactly.
+3. **The daily cap** bounds a day: 30,000 net plus one run's best case.
    The gate is checked when a run starts.
-4. **Restarting is the slowest path** (E1). The harness asserts that Poké per
-   minute rises with the bout a bot cashes out at, so the shortest loop is
-   never the best one.
+4. **Restarting is the slowest path** (E1): the shortest loop loses Poké,
+   and a spec asserts the net of cashing out rises with every bout won.
 5. **Nothing leaves a run except the payout.** Recruits never join the
    player's roster, and kit pieces and tokens never enter the bag (§4.3 S4,
    S8), so nothing from the arena can be sold or carried into a dungeon.
 6. **Reload replays** (R11). A bout you are losing, or a Final bet you
-   regret, cannot be undone, and offers are seeded, so they cannot be
-   rerolled by reloading.
+   regret, cannot be undone, and the starter and every offer are seeded, so
+   they cannot be rerolled by reloading.
 7. **Trust limits** (doc 38, word for word): the save is the player's own.
    These rules stop every in-game route to a tap. They do not stop an edited
    save.
@@ -734,11 +797,11 @@ Each invariant is held by a spec:
 
 The buy-in (range and step), the ante, the table limit, `maxStake`, the
 house edge, the book's multiples and the priced Finale band
-(`finaleMultipleMin`/`Max`; the Final bet is a fixed ×2 instead), the kit price
-(`kitPriceShare`, `kitPriceMargin`, `kitMultipleMin`), the buy-in-share
-stall prices (`piecePriceShare`) and Gallery bets (`galleryMaxBet`). The
-"every bot under 1.00 per Poké" target is gone, by the owner's brief
-(§13.2 has the v2 targets).
+(`finaleMultipleMin`/`Max`; the Final bet is a flat double or nothing
+instead), the kit price (`kitPriceShare`, `kitPriceMargin`, `kitMultipleMin`),
+the buy-in-share stall prices (`piecePriceShare`) and Gallery bets
+(`galleryMaxBet`). The "every bot under 1.00 per Poké" target is gone, by the
+owner's brief (§13.2 has the v2 targets).
 
 ---
 
@@ -747,11 +810,17 @@ stall prices (`piecePriceShare`) and Gallery bets (`galleryMaxBet`). The
 **Owner (a):** *"No betting during the run, EXCEPT an optional bet on the
 final bout only, to raise the stakes (double-or-nothing style on your
 accumulated winnings). The final bet's odds do not need to be fair."*
+**Owner (v2.1, 6):** *"only last bout gets a big bet. I don't like the
+multiplier."* None during the run, one optional big bet on the Final, and
+**no odds or multiplier shown anywhere**.
 
-### §6.1 Bouts 1–7: no betting
+### §6.1 Bouts 1–5: no betting
 
 There is no stake, line or bet panel before any bout but the Final. The
-player fights for prizes, not odds.
+player fights for prizes, not odds. The cutover removed every v1 odds and
+multiplier screen; the 2026-10-29 pass found none left in the v2 UI, and
+reworded the last "book" lines (the gate's daily-cap line and the loading
+and closed panels) so nothing reads as a bookmaker.
 
 ### §6.2 The Final bet
 
@@ -762,20 +831,23 @@ prize is not part of the stake: it is paid on a win either way.
 control for one decision, and "half" is close to what cashing out already
 offers.
 
-**B2 — The multiple.** **A fixed ×2** (`finalBetMultiple`), never priced from
-odds (the owner: they need not be fair). No book, no sims and no live
-estimate are involved. At the Final's target band (the reference army wins
-40–50%, §3.3), the bet loses Poké for an average army and wins it for a
-strong one. That is the stakes the owner asked for, and §5.3 bounds the
-result at 6,900.
+**B2 — The payout.** **Double or nothing: a flat stake with one fixed
+payout** (`finalBetMultiple` 2: a win returns the stake twice over). This
+is the one fixed payout in the mode, **not an odds multiplier**: it never
+moves with the matchup, it is never priced from odds (the owner: they need
+not be fair), and no "×" figure is shown for it; the screen names the Poké
+amounts instead. No book, no sims and no live estimate are involved. At the
+Final's target band (the reference army wins 40–50%, §3.3), the bet loses
+Poké for an average army and wins it for a strong one. That is the stakes
+the owner asked for, and §5.3 bounds the result at 5,500.
 
 **B3 — When.** On the **Final's placement screen**, beside Start, when the
 purse is above 0:
 
 - The opponent has been scouted by then (R2).
-- The menu row reads *"Double or nothing: stake your 2,700 Poké on the
-  Final"*, with a confirm (`DialogService.confirm()`) that says what a loss
-  takes. Keyboard, pad and pointer, as every placement row.
+- The menu row reads *"Double or nothing: stake your 2,000 Poké on the
+  Final"*, with a confirm (`DialogService.confirm()`) that says, in Poké,
+  what a win pays and what a loss takes. Keyboard, pad and pointer, as every placement row.
 - The bet is **sealed with the bout's seed** when Start is pressed
   (`boutRecord.finalBet`, R10), in the same save transaction. A reload
   replays the Final with the bet, and the bet cannot be taken after the
@@ -792,7 +864,8 @@ purse is above 0:
 
 **B5 — Wording.** The copy reads as Marowak raising the stakes, never as a
 casino: no odds shown (they are not computed), no "win it back" prompt
-after a loss. That is v1's gambling-optics rule (§14) kept.
+after a loss, and no multiplier (v2.1). That is v1's gambling-optics rule
+(§14) kept.
 
 **B6 — Code.** v1's `finaleOffer` / `acceptFinale` flow in the receipt and
 its `story.colosseum.finale.*` copy are the model. Both are rewritten in the
@@ -814,25 +887,30 @@ multiplayer (§8), which is not in #3120.
 
 - Bouts are drawn most constrained first, each taking the first row of a
   seeded shuffle that shares no species with the bouts already drawn.
-- The card is drawn 8 times, and the try with the fewest repeats is kept.
+- The card is drawn 8 times (tries, not bouts), and the try with the fewest
+  repeats is kept.
 - The measured residue is 99.8% of cards repeating nothing and the rest
   repeating one species (v1 §9.2, `roster`).
 
 **V2 — No mirror.** v1's rule was no species on both sides of a bout. In v2
 the army's species and the card's species are kept apart:
 
-- **Draft and recruit offers exclude every species on the card**, on both
-  sides of every row, played or not.
+- **The starter and the recruit offers exclude every species the card's
+  opponents field** (as cut, §3.2, run core's reading since 2026-10-28), and
+  every species already on the army.
 - **A defeated species** may be recruited. It cannot meet itself later,
-  because opponents never repeat (V1). In the 0.2% residue where the card
-  does repeat it, that recruit option is not offered.
+  because opponents never repeat (V1). Where the card does repeat it, that
+  recruit option is not offered (`defeatedOffers`' `later`).
+- **Checked (2026-10-29, owner):** a spec plays 150 runs that recruit a
+  beaten foe whenever one is offered and asserts no bout ever has a species
+  on both sides (`colosseum-army-receipt.spec.ts`).
 - **Link Cable** may evolve a squad into a species that is on the card. That
   is allowed: it is a kit effect at the bell, not a recruit.
 
-**V3 — Variety inside the army.** The army keeps `maxSpeciesPerSide` (10)
-and `copiesCap` (2 up to 16 bodies, 3 up to 24, 4 at 30). These are the
-rules the opponent sides follow, so the HUD's side cards and the sheet
-budget (§11.4) see the same shapes on both sides.
+**V3 — Variety inside the army.** ~~The army keeps `maxSpeciesPerSide` (10)
+and `copiesCap`~~ (v2.1): **one body per species**, up to 6, so the army is
+always 1 to 6 species. An opponent may still field two of a kind where its
+bank side has fewer species than the cap (§3.2).
 
 **V4 — Variety on the opponent side** is v1's generator rules, unchanged:
 
@@ -914,29 +992,29 @@ Paths are under `src/app/` unless noted.
 | `shared/lib/colosseum/colosseum-book.ts` | **replaced** | deleted; `estimateOdds`, `favouriteShare`, `ColosseumOdds` move to a new `colosseum-odds.ts` |
 | `shared/lib/colosseum/colosseum-kit-price.ts` (+ spec) | **deleted** | no pricing |
 | `shared/config/colosseum-kit-power.generated.ts` | **deleted** | the harness's `items` becomes a report only |
-| `shared/lib/colosseum/colosseum-run.ts` | **rewritten** | the v2 reducer: draft, recruit, muster, hearts, purse, cash out, the Final bet, end (§1, §5, §6) |
-| `shared/lib/colosseum/colosseum-receipt.ts` | **rewritten** | `colosseum.run.v2` (§1.5); `readColosseumDay` and `COLOSSEUM_DAY_KEY` kept |
-| new `shared/lib/colosseum/colosseum-army.ts` | **new** | squads, `armyMoves`, `armyMatchup(run, card)`, offer draws (§1.2–§1.6, §7) |
+| `shared/lib/colosseum/colosseum-run.ts` | **rewritten** | the v2 reducer: the fee, the starter, the new Pokémon a bout, hearts, purse, cash out, the Final bet, end (§1, §5, §6) |
+| `shared/lib/colosseum/colosseum-receipt.ts` | **rewritten** | `colosseum.run.v3` (§1.5); `readColosseumDay` and `COLOSSEUM_DAY_KEY` kept |
+| new `shared/lib/colosseum/colosseum-army.ts` | **new** | members, the starter, `armyMoves`, `armyMatchup(run, card)`, offer draws (§1.2–§1.6, §7) |
 | new `shared/lib/colosseum/colosseum-consumables.ts` | **new** (built) | the token table, the orb's square, the cap and the offer rolls (§4.3); the sim resolves |
 | `shared/config/colosseum.config.ts` | **kept** | + the draft and recruit pool selectors |
 | `shared/config/balance.config.ts` `colosseum` | **edited** | §13.1 lists every key added and removed |
 | `shared/config/input-bindings.config.ts` | **edited** | + `COLOSSEUM_ITEM` |
 | `core/services/colosseum/colosseum-run.service.ts` | **rewritten** | around v2; `planBout`, `annotateTurn` and the hop plumbing kept |
-| `core/services/colosseum/colosseum-hud.store.ts` | **edited** | the v2 stages (draft, recruit, muster, spoils, stall, place, bout, result, over) |
+| `core/services/colosseum/colosseum-hud.store.ts` | **edited** | the v2 stages (recruit, spoils, stall, place, bout, result, over) |
 | `core/services/colosseum/colosseum-placement.store.ts` | **edited** | pricing and quote states removed |
 | `core/services/colosseum/colosseum-gate.service.ts` | **kept** | + the daily-cap read for the gate's line |
 | `core/services/colosseum/colosseum-shown.ts`, `colosseum-3d-view.service.ts` | **kept** | — |
 | `core/scenes/colosseum/*` (scene, presenter, crowd, waves, degrade, layout, arena paint, bar layout) | **kept** | the scene builds its matchup from `armyMatchup`; the presenter draws the `item` event |
 | `features/colosseum-3d/*` | **kept** | — |
-| `shared/components/overlays/colosseum/colosseum-phase-panel.component.ts` | **replaced** | the v2 run panels: start (free), cash out or next, result, spoils, stall |
-| new `shared/components/overlays/colosseum/colosseum-army-picker.component.ts` | **new** | draft, recruit, muster, release (§1.2–§1.3) |
+| `shared/components/overlays/colosseum/colosseum-phase-panel.component.ts` | **replaced** | the v2 run panels: start (the fee), cash out or next, result, spoils, stall |
+| new `shared/components/overlays/colosseum/colosseum-army-picker.component.ts` | **new** | the new Pokémon after each bout (§1.3) |
 | new `shared/components/overlays/colosseum/colosseum-item-panel.component.ts` | **new** | the pouch and the target pick (§4.3) |
 | `shared/components/overlays/colosseum/colosseum-hud.model.ts` | **edited** | `stakeLadder`, `stakeIndex`, `snapStake` and `quickBuyIns` removed; scouting and kit lines kept |
 | `…/colosseum-hud.component.ts`, `colosseum-hop-panel`, `colosseum-kit-panel`, `colosseum-log-panel`, `colosseum-piece`, `colosseum-view-toggle`, `colosseum-3d-host` | **kept** | the HUD shell gains the hearts, purse and Items button |
 | `shared/components/overlays/colosseum-placement/*` | **kept** | priced and refusal states removed; + Use an item; + the Final bet row on the Final (§6.2 B3) |
 | `features/wiki/wiki.content.ts` | **edited** | + the `colosseum` section (§10.6) |
 | `core/services/test-api/test-api.service.ts` | **edited** | + pick and use hooks for the draft, recruit and items; `colosseumState`, `colosseumExhibition`, `colosseumHopBell`, `colosseumGate` kept |
-| `public/i18n/{en,es,ja}.json` `story.colosseum.*` | **edited** | `buyin`, `bet`, `book`, `refusal`, `place.priced` and the stake keys removed; `finale.*` reworded for the Final bet; draft, recruit, muster, hearts, purse and item keys added |
+| `public/i18n/{en,es,ja}.json` `story.colosseum.*` | **edited** | `buyin`, `bet`, `book`, `refusal`, `place.priced` and the stake keys removed; `finale.*` reworded for the Final bet; recruit, hearts, purse, fee and item keys added (`muster.*`, `recruit.*` and the draft keys went with v2.1) |
 | `src/testing/colosseum/colosseum-harness.run.ts`, `scripts/colosseum-sim.mjs` | **rewritten in part** | `runs` → army bots, `formations` dropped, `items` report-only, `bank` → v2 (§13.2) |
 | `public/colosseum/bank.v432e5dc1.json` | **replaced** | by the v2 bank in recalibration |
 | `e2e/tests/colosseum-solo.spec.ts`, `colosseum-reload.spec.ts` | **rewritten** | the v2 journey (§10.8) |
@@ -958,11 +1036,13 @@ dev and e2e saves can.
 
 - The cutover writes `colosseum.run.v2` only, and on its first write
   **deletes** a `colosseum.run.v1` key, with no refund. A dev's open v1
-  purse is lost, by design.
+  purse is lost, by design. Since the v2.1 rules the receipt is
+  `colosseum.run.v3`, and the first write deletes `colosseum.run.v2` the same
+  way (`COLOSSEUM_DISCARDED_RUN_KEYS`).
 - `profile.settings` keys are free-form strings, so this is not an RxDB
   schema change, and `generate:save-schema-fixture` is not involved.
-- `colosseum.day.v1` keeps its key and shape. `net` is now today's payouts,
-  which are never negative without a fee, so the cap check is unchanged.
+- `colosseum.day.v1` keeps its key and shape. `net` is today's payouts less
+  today's fees (v2.1), so it may be negative; the cap check is unchanged.
 
 ---
 
@@ -973,15 +1053,20 @@ from its subsection and the sections named. They were revised on 2026-10-28
 for the owner's answers (a)–(d), and each says which answers bind it. Sizes are
 lane estimates: S is about 1–2 days, M 3–5, L 6–10.
 
-The answers, once for all children:
+The answers, once for all children (the v2.1 rules of 2026-10-29 bind
+#3136, #3137 and #3138, and replace (c) and (d)):
 
-- **(a)** betting only on the Final: an optional whole-purse bet at a fixed
-  ×2, sealed with the seed (§6.2);
+- **(a)** betting only on the Final: an optional whole-purse bet, double or
+  nothing, sealed with the seed, no multiplier shown (§6.2);
 - **(b)** 3 hearts;
-- **(c)** no entry fee, prizes 50–850 plus a 1,500 Final bonus, a daily win
+- ~~**(c)** no entry fee, prizes 50–850~~ **v2.1:** a 500 entry fee
+  (placeholder), prizes 100–800 plus a 1,500 Final bonus, a daily net win
   cap of 30,000 (§5.1);
-- **(d)** 8 bouts, the Final included: ladder rows 1 and 3–9, through
-  `cardRows` until recalibration makes the ladder 8 rows (§1.1, §3.2).
+- ~~**(d)** 8 bouts~~ **v2.1:** 6 bouts, the Final included: ladder rows 1,
+  3, 4, 6, 7 and 9, through `cardRows` until recalibration makes the
+  ladder 6 rows (§1.1, §3.2);
+- **v2.1:** one random starter, one more Pokémon after every bout, 6v6 at
+  most, N v N (§1.1–§1.3).
 
 | # | Child | Sections | Depends on | Size |
 |---|---|---|---|---|
@@ -995,6 +1080,9 @@ The answers, once for all children:
 | 8 | **e2e** | §10.8 | 3 (stacked), then 5 | S–M |
 
 ### §10.1 Run core
+
+*The brief as written on 2026-10-28; §10.3a records what the v2.1 rules
+changed in it.*
 
 - `colosseum-army.ts`: squads, `armyMoves` (the interim lookup, §1.6),
   `armyMatchup(run, card)` (army as Red at `armyLevel`, opponent as Blue),
@@ -1108,6 +1196,55 @@ cutover ticket narrowed this lane's deletes to the UI's).
   the default line-up), and C3's hop-in knobs (still v1's, so bout 1's bell
   never rings).
 
+### §10.3a The v2.1 rules, as built (2026-10-29)
+
+Owner feedback of 2026-10-29 (Owner decisions, v2.1), applied to run core,
+the picker and the scene before #3136, #3137 and #3138. `playerOpen` is
+untouched.
+
+- **BALANCE** (§13.1): `bouts` 6, `cardRows` [0, 2, 3, 5, 6, 8],
+  `entryFee` 500, `prizes` 100–800, `teamCap` 6, `armyCap` 1–6,
+  `opponentCap` 1–6, `armyLevel` [11, 16, 20, 26, 30, 36], `pits`,
+  `armyStallBefore` [2, 4]. `draftOffers`, `draftPicks` and `draftMinTypes`
+  are deleted.
+- **`colosseum-army.ts`**: `ArmyMember` (`{ species, from, shiny? }`, one
+  body) replaces `ArmySquad`; `starterFor` replaces `draftOffers`;
+  `addMember` replaces `addSquad`; `recruitSquad`, the muster
+  (`musterRoom`, `defaultMuster`, `applyMuster`) and the release are gone.
+  `armyMatchup` fights in `armyPitFor(bout)` with `sideCap` 6.
+- **`colosseum-opponents.ts`**: `cutSide` / `opponentFighters` cut each
+  bank side to `opponentCapFor(bout)`, and the card's "no species twice"
+  and the offer exclusion read the cut side.
+- **`colosseum-army-run.ts`**: `startArmyRun(starter, fee)`; the run records
+  its `fee`; a called-off card pays the purse plus the fee; the stall opens
+  on `armyStallBefore`.
+- **`colosseum-army-receipt.ts`**: `colosseum.run.v3`, dropping v1's and
+  v2's keys on the first write. `startArmyRunReceipt(..., money)` takes the
+  fee (`moneyDelta` −fee, the day's `net` −fee, refusal `fee`) and seats the
+  starter, so the run opens on bout 1's placement. The picks are `recruit`,
+  `spoils` and `stall`; the recruit has no skip and no release, and the
+  settle (which now takes the bank) skips it only when nothing is on offer.
+  The parser holds the army to 1 to `armyCap` members, one more than bouts
+  played at most, with nothing but `species`, `from` and `shiny` on one.
+- **`kittedSide`** takes the matchup's `sideCap` (default `maxPerSide`, so
+  v1 and the harness are unchanged).
+- **Service, store, HUD, scene**: `draft`, `muster` and `draftOffer` are
+  gone; the start panel names the fee, and holds the door shut with
+  `start.short` when carried Poké is short; the picker is the recruit only,
+  with no Skip, and shows a copies count only above one; the scene stages
+  each bout in its v2.1 pit.
+- **i18n** (en, es, ja): `muster.*`, `recruit.*`, `picker.offers.draft` and
+  `picker.source.draft` removed; `picker.source.starter`, `start.short` and
+  `refusal.fee` added; `start.lede`, `start.go`, `picker.offers.recruit` and
+  `end.calledOff` reworded; the "book" lines reworded so nothing reads as a
+  bookmaker.
+- **Not changed**: the sim, the fingerprint (`simVersion` 432e5dc1 and its
+  pinned spec stand: no probe matchup sets `sideCap`, and the sim loop is
+  untouched), the bank file, the presenter, hop-in, consumables.
+- **e2e** (`colosseum-solo`, `colosseum-reload`): edited to pay in rather
+  than draft; not run here (a fleet job cannot run Playwright), so #3138 and
+  the nightly are their check.
+
 ### §10.4 Consumables sim
 
 `colosseum-items.ts`, `ColosseumSim.use`, the item stream, the `item`
@@ -1148,17 +1285,19 @@ English-only data like every section). It is opened in game with
 
 Topics (each with the `{ title, paragraphs, note?, difference? }` shape):
 
-1. The run: free to enter, the draft, the 8 bouts, 3 hearts, the Final and
-   its optional double-or-nothing bet.
-2. Building your army: recruit, defeated foes, muster, release, levels and
-   moves.
+1. The run (v2.1): the entry fee, the one random starter, the 6 bouts, 3
+   hearts, the Final and its optional double-or-nothing bet.
+2. Building your team: one new Pokémon after every bout (a defeated foe
+   after a win, 1 of 3 offers either way), one of each species, 6 at most,
+   levels and moves.
 3. Formation and taking control, naming the real keys and pad buttons
    from the bindings.
 4. Seeds and orbs: the token table, the cap, the bell.
 5. Kit pieces: the template tables.
-6. Prizes, cashing out, half the purse on running out of hearts, the Final
-   bet, and the daily limit (30,000), with every number interpolated from
-   `BALANCE` (as the fishing section does).
+6. The entry fee, prizes, cashing out, half the purse on running out of
+   hearts, the Final bet, and the daily limit (30,000 net), with every number
+   interpolated from `BALANCE` (as the fishing section does). No odds or
+   multiplier: the bet is written as Poké amounts.
 
 `sources` lists the files. A spec asserts that the section exists and that
 the HUD button calls `openJournal('colosseum')`.
@@ -1167,11 +1306,17 @@ the HUD button calls `openJournal('colosseum')`.
 
 - The army bots (§13.2), the Final bet included (the bots take it by their
   rule).
-- **The 8-row ladder** (d): drop row 2 (index 1) from `ladder` and the
-  per-bout arrays, delete `cardRows` (§3.3).
-- The v2 bank (opponent sides sized against reference armies at the 8 bands
-  of §3.3, the `movesets` table, `format: 2`), and the item probe in the
-  fingerprint, in one PR (§11.6).
+- **The 6-row ladder** (v2.1): keep rows 1, 3, 4, 6, 7 and 9 in `ladder` and
+  the per-bout arrays, delete `cardRows` (§3.3).
+- The v2 bank (opponent sides of at most 6, N v N by `opponentCap`, sized
+  against reference armies at the 6 bands of §3.3, in the v2.1 `pits`, the
+  `movesets` table, `format: 2`), and the item probe in the fingerprint, in
+  one PR (§11.6). `cutSide` is deleted with it.
+- **The money** (v2.1): `entryFee` (500 is a placeholder) and `prizes`
+  against the army bots, so a flawless `steady` run is worth playing and the
+  shortest loop still loses.
+- Whether Call for Backup and the Rescue Team stay in the v2 offers, now
+  that they stop at 6 (§4.2).
 - `runs --check` against the §13.2 targets.
 - `armyMoves` switches to the table.
 - §13's results are filled in this doc, as v1 §9.2 recorded its results.
@@ -1181,11 +1326,11 @@ the HUD button calls `openJournal('colosseum')`.
 `colosseum-solo.spec.ts` stays the **@smoke** journey:
 
 - the gate;
-- start the run (free: carried Poké does not move);
-- draft 3;
+- start the run (v2.1: carried Poké drops by exactly the entry fee, and the
+  run opens on bout 1 with its one starter);
 - Start a bout at 3×;
 - win or lose to the result;
-- recruit;
+- the new Pokémon (no skip);
 - cash out;
 - assert carried Poké rose by exactly the receipt's payout;
 - leave.
@@ -1302,6 +1447,9 @@ events are swallowed through `captureCombatEvent`, so nothing reaches the
 `EventBus` during a step. A 30v30 bout logs about 1,300 events.
 
 ### §11.4 Presentation and scale
+
+*Since the v2.1 rules a run is 6v6 at most; the 30v30 numbers below are the
+exhibitions' and the presenter's own budget, kept.*
 
 **The presenter** (`core/scenes/colosseum/colosseum-presenter.ts`) plays a
 log that is fully simulated before its first frame:
@@ -1566,7 +1714,7 @@ hearts and turn), and the "double-or-nothing coin spin" UI asset is dropped.
 
 **Kept:**
 
-- `playerOpen`, `ladder` (9 rows until recalibration drops row 2, §3.3),
+- `playerOpen`, `ladder` (9 rows until recalibration keeps 6, §3.3),
   `maxPerSide`, `maxBodies`, `maxSpeciesPerSide`;
 - `speciesCopies`, `minSpeciesPerSide`, `shinyChance`, `levelSpread` (the
   per-bout arrays lose the same entry as the ladder);
@@ -1575,22 +1723,29 @@ hearts and turn), and the "double-or-nothing coin spin" UI asset is dropped.
 - `bankSims`, `bankSizingSims`, `liveSims`;
 - `dailyNetWinCap` (30,000, unchanged: owner (c));
 - every kit knob except the priced ones;
-- `stallAfter`, `stallSize`, `spoilsChoices`;
+- `stallAfter`, `stallSize`, `spoilsChoices` (v1's; the army run reads
+  `armyStallBefore`);
 - `hopIn*` (values per §2.2).
 
-**Added:**
+**Added** (as shipped after the v2.1 rules, 2026-10-29; the struck values
+are the 2026-10-28 draft's):
 
 ```ts
-bouts: 8,
-cardRows: [0, 2, 3, 4, 5, 6, 7, 8],   // run core only; deleted when the ladder is 8 rows
-prizes: [50, 100, 200, 350, 500, 650, 850],
+bouts: 6,                              // was 8
+cardRows: [0, 2, 3, 5, 6, 8],          // run core only; deleted when the ladder is 6 rows
+entryFee: 500,                         // v2.1; a placeholder for #3137 (was: no fee)
+prizes: [100, 200, 350, 550, 800],     // placeholders for #3137 (was 50–850 over 7)
 finalPrize: 1_500,
-finalBetMultiple: 2,
+finalBetMultiple: 2,                   // double or nothing: the one fixed payout, never shown as a multiplier
 bustKeepShare: 0.5,
 hearts: 3,
-armyCap: [3, 6, 9, 13, 17, 21, 25, 30],
-armyLevel: [11, 16, 20, 23, 26, 30, 33, 36],
-draftOffers: 6, draftPicks: 3, draftMinTypes: 4,
+teamCap: 6,                            // v2.1: 6v6 at most
+armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
+opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
+armyLevel: [11, 16, 20, 26, 30, 36],
+pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
+armyStallBefore: [2, 4],               // before bouts 3 and 5
+// draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
 recruitOffers: 3,
 stallPrices: { common: 150, uncommon: 300, rare: 600, seeds: 80, orbs: 150 },
 stallPieces: 2, stallTokens: 3,
@@ -1598,7 +1753,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 25, healSeedPct: 20,
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-opponentBand: [[0.85, 0.95], [0.78, 0.88], [0.72, 0.82], [0.66, 0.76], [0.60, 0.70], [0.55, 0.65], [0.50, 0.60], [0.40, 0.50]],
+opponentBand: [[0.85, 0.95], [0.76, 0.86], [0.68, 0.78], [0.60, 0.70], [0.52, 0.62], [0.40, 0.50]],   // #3137
 ```
 
 **Removed** at the cutover:
@@ -1635,12 +1790,14 @@ at random half the time; `oracle` uses its sims; `random` flips a coin.
 
 | Bot | Draft and recruit | Muster | Formation | Items and hop-in | Cash out |
 |---|---|---|---|---|---|
-| `random` | uniform | even spread | default | none | never |
-| `steady` (the reference) | the highest base-stat total at the army level, defeated foe if higher | the strongest squad | default | at the bell, on the largest foe or squad | never |
-| `typer` | covers the next opponent's types | the squad best against the next opponent | default | as steady | never |
-| `oracle` (upper bound) | every option tried in 40 private sims against the next opponent | the same | the best of 8 placements | as steady, plus the best target from sims | never |
-| `quitter` | as steady | as steady | default | as steady | at 1 heart, or before the Final |
-| `restarter` (the farm) | as steady | as steady | default | as steady | after bout `k` for k = 1, 2, 3, then starts again |
+| `random` | uniform | — (v2.1: no muster) | default | none | never |
+| `steady` (the reference) | the highest base-stat total at the army level, defeated foe if higher | — | default | at the bell, on the largest foe | never |
+| `typer` | covers the next opponent's types | — | default | as steady | never |
+| `oracle` (upper bound) | every option tried in 40 private sims against the next opponent | — | the best of 8 placements | as steady, plus the best target from sims | never |
+| `quitter` | as steady | — | default | as steady | at 1 heart, or before the Final |
+| `restarter` (the farm) | as steady | — | default | as steady | after bout `k` for k = 1, 2, 3, then starts again |
+
+Every bot pays the entry fee, and its results are reported net of it.
 
 **Targets** (`runs --check`, nightly, not per PR):
 
@@ -1650,14 +1807,14 @@ at random half the time; `oracle` uses its sims; `random` flips a coin.
 | calibration | \|realized − bank\| ≤ 2pp per band at ≥ 400 sims |
 | `steady` reaches the Final | 40–60% of runs |
 | `steady` wins the Final | 15–30% of runs |
-| `steady` mean payout per run | 700–1,800 Poké |
-| `random` mean payout per run | below `steady`'s |
-| `oracle` mean payout per run | **any value is acceptable** up to the 6,900 ceiling (owner: profit is fine) |
-| **Poké per minute** (E1) | `restarter` at k = 1, 2 and 3 each earns less per minute than `steady` playing on |
-| a run's payout | ≤ 6,900, every run (asserted, not sampled) |
-| P(one run reaches the daily cap) | **0** by construction (6,900 < 30,000) |
-| draw rate | < 3% |
-| median run length | 16–22 minutes at 3× (estimated from turns) |
+| `steady` mean net per run (payout − fee) | above 0, so a reference player's run is worth its fee (#3137 sets the band with the fee) |
+| `random` mean net per run | below `steady`'s |
+| `oracle` mean payout per run | **any value is acceptable** up to the 5,500 ceiling (owner: profit is fine) |
+| **Poké per minute** (E1) | `restarter` at k = 1, 2 and 3 each earns less per minute than `steady` playing on (with the fee, k = 1 and 2 lose Poké) |
+| a run's payout | ≤ 5,500, every run (asserted, not sampled) |
+| P(one run reaches the daily cap) | **0** by construction (5,500 < 30,000) |
+| draw rate | < 3% (a 1v1 can stall more often: watch bout 1) |
+| median run length | 8–12 minutes at 3× (estimated from turns) |
 
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.
@@ -1692,17 +1849,21 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 3. **A death spiral after an early loss.** *Mitigation:* R4 (still recruit
    after a loss) and R6 (no permanent faints). The harness's `steady` bot
    reports runs by first-loss bout.
-4. **30v30 on a phone** with items' particles on top. *Mitigation:* items
-   go through the same VFX cap and degrade tiers (§11.4). An orb's square
-   caps its targets.
+4. ~~**30v30 on a phone**~~ Moot for the run since v2.1 (6v6 at most); the
+   exhibitions still play 30v30 rows, through the same VFX cap and degrade
+   tiers (§11.4).
 5. **Move tables at a new level** (§1.6) can lag the generator's filters.
    *Mitigation:* the table is generated by the same code as the rows, and
    `colosseum-bank.spec.ts` checks every moveset with `pitMoveUsable`.
-6. **A free faucet.** With no fee (owner (c)), every run pays 0 or more, so
-   the arena only ever adds Poké. *Mitigation:* the 30,000 daily cap, the
-   6,900 ceiling per run, and back-loaded prizes so the shortest loop is the
-   slowest earner (§5.3). If the economy needs less, the knobs are `prizes`
-   and `dailyNetWinCap`, and neither needs a bank rebuild.
+6. ~~**A free faucet.**~~ v2.1 brought the fee back, so a run can lose Poké
+   and the shortest loop does (§5.1 E1). The new risk is the reverse: a fee
+   that makes the run feel like a tax. *Mitigation:* the fee and the prizes
+   are placeholders, set together by #3137 against `steady`'s net; neither
+   needs a bank rebuild. The 30,000 daily net cap and the 5,500 ceiling stay.
+9. **Small fights swing harder.** A 1v1 opener and N v N bouts make a single
+   type matchup decisive (the owner wants "pokemon variance"). *Mitigation:*
+   three hearts, the offers after a loss, and `opponentCap` as a knob if
+   N v N proves too swingy or too easy.
 7. **The Final bet reads as gambling.** *Mitigation:* §6.2 B5 (no odds on
    screen, no "win it back"), and it is one optional choice a run, on
    winnings only. Poké is never bought with money.
