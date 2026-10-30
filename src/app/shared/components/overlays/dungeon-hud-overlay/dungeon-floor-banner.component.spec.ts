@@ -85,4 +85,36 @@ describe('the floor banner (doc 30 §1.3)', () => {
         fixture.detectChanges();
         expect(banner()).toBeNull();
     });
+
+    it('is a panel of the HUD family, in the floor plate\'s gold, never a literal colour', () => {
+        const { store, fixture } = render();
+        store.showFloorBanner(LAST_WARNING.key);
+        fixture.detectChanges();
+
+        const panel = ruleFor(/\.floor-banner\[[^\]]+\]/);
+        // chrome.panel-frame, then the banner's own text colour over it.
+        expect(panel).toMatch(/background:\s*var\(--dhud-panel-bg\)/);
+        expect(panel).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
+        expect(panel).toMatch(/border-radius:\s*6px/);
+        expect(panel).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-header-text\)/);
+        expect(panel).toMatch(/font-size:\s*calc\(18px \* var\(--ui-font-scale, 1\)\)/);
+        expect(panel).toMatch(/line-height:\s*1\.2(?:;|\s|$)/);
+        // It wraps inside its slot rather than outgrowing it toward the rail.
+        expect(panel).toMatch(/max-width:\s*min\(100%, 720px\)/);
+        // The old black panel and its shadow are gone.
+        expect(panel).not.toMatch(/--hud-panel-|text-shadow/);
+        for (const [, property, value] of panel.matchAll(/(?:^|[;\s])(background|color|border):\s*([^;]+)/g)) {
+            expect(value, property).toMatch(/var\(--dhud-[a-z-]+\)/);
+        }
+    });
 });
+
+/** The body of the first emitted rule whose selector matches `selector`. */
+function ruleFor(selector: RegExp): string {
+    const css = Array.from(document.querySelectorAll('style'), style => style.textContent ?? '')
+        .filter(text => text.includes('.floor-banner'))
+        .join('\n');
+    const body = new RegExp(`(?:^|[}\\s])${selector.source}\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+    expect(body, `${selector} was emitted`).toBeDefined();
+    return body!;
+}
