@@ -1438,12 +1438,13 @@ describe('UI magnification — the formulas behind the retired browser probes', 
     it('keeps the dungeon status panel readable on a portrait phone', () => {
         // mobile-dialogs.spec's HUD half: at the 390x180 portrait strip the
         // raw fit scale was 0.167 and the panel rendered 38px wide. The floor
-        // makes its authored minimum width a readable one.
+        // makes its authored minimum width a readable one. The panel is the
+        // leader strip since layout B of #3114 (it was .status-panel).
         const panel = read(
             'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts',
         );
-        const minWidth = /\.status-panel\s*\{[^}]*min-width:\s*(\d+)px/.exec(panel);
-        expect(minWidth, '.status-panel min-width').not.toBeNull();
+        const minWidth = /\.leader-strip\s*\{[^}]*min-width:\s*(\d+)px/.exec(panel);
+        expect(minWidth, '.leader-strip min-width').not.toBeNull();
         const scale = num(computeUiScaleVars(390, 180), '--ui-scale');
         expect(Number(minWidth![1]) * scale).toBeGreaterThan(60);
     });

@@ -2,226 +2,178 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore, STATUS_META } from '../../../lib/dungeon/turn-system';
-import type { StatusType } from '../../../lib/dungeon/turn-system';
+import type { StatusType, WeatherType } from '../../../lib/dungeon/turn-system';
+import { statusNameKey } from '../../../lib/status/status-name';
+import { DungeonHudMeterComponent } from './leader-panel/hud-meter.component';
+import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
+import { weatherNameKey } from './leader-panel/weather-name';
 
+/**
+ * The leader panel (layout B of #3114, owner 2026-10-29): floor, leader,
+ * level, HP, belly, the floor's weather and the leader's statuses in ONE
+ * strip, read left to right in the order a player checks them, and the AI
+ * allies in a tray of pills of the same frame under it.
+ *
+ * The element name stays `app-dungeon-status-panel`: the boss camera
+ * (`measureHudCovers`) and the e2e layout probe read its box.
+ */
 @Component({
     selector: 'app-dungeon-status-panel',
     standalone: true,
+    imports: [DungeonHudMeterComponent, DungeonHudNameRowComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="status-panel">
-            <div class="floor-label">B{{ store.floorNumber() }}F</div>
-            <div class="species-name">
-                {{ player()?.speciesName }}
-                @if (player()?.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
-                <span class="level-tag">Lv {{ player()?.stats?.level }}</span>
-                @if (player()?.stats?.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
-            </div>
-            <div class="hp-bar">
-                <div
-                    class="bar-fill hp"
-                    [class.yellow]="hpPercent() <= 50 && hpPercent() > 25"
-                    [class.red]="hpPercent() <= 25"
-                    [style.width.%]="hpPercent()"></div>
-                <span class="bar-text"
-                    >{{ player()?.stats?.hp }} / {{ player()?.stats?.maxHp }}</span
-                >
-            </div>
-            <div class="belly-bar">
-                <div class="bar-fill belly" [style.width.%]="store.bellyPercent()"></div>
-                <span class="bar-text">Belly {{ store.belly() }}/{{ store.maxBelly() }}</span>
-            </div>
-            @for (ally of store.allyEntities(); track ally.id) {
-            <div class="ally-block">
-                <div class="species-name ally-name">
-                    @if (ally.isShiny) {<span [title]="t('dungeon.hud.shiny')">✨</span> }{{ ally.speciesName }}
-                    @if (ally.megaForme) {<span class="mega-tag" [title]="t('dungeon.hud.mega_evolved')">MEGA</span> }
-                    <span class="level-tag">Lv {{ ally.stats.level }}</span>
-                    @if (ally.stats.levelCap !== undefined) {<span class="cap-tag">{{ t('dungeon.hud.level_capped') }}</span> }
-                </div>
-                <div
-                    class="hp-bar ally-hp"
-                    role="img"
-                    [attr.aria-label]="
-                        ally.speciesName + ': ' + ally.stats.hp + ' of ' + ally.stats.maxHp + ' HP'
-                    ">
-                    <div
-                        class="bar-fill hp"
-                        [class.yellow]="allyHpPercent(ally) <= 50 && allyHpPercent(ally) > 25"
-                        [class.red]="allyHpPercent(ally) <= 25"
-                        [style.width.%]="allyHpPercent(ally)"></div>
-                    <span class="bar-text">{{ ally.stats.hp }} / {{ ally.stats.maxHp }}</span>
-                </div>
-            </div>
-            } @if (store.currentWeather(); as weather) {
-            <div class="weather-label">{{ weather }}</div>
-            } @if (playerStatuses().length > 0) {
-            <div class="status-effects">
-                @for (status of playerStatuses(); track status.type) {
-                <span class="status-badge"
-                    ><span class="status-icon"
-                        ><img [src]="statusIconUrl(status.type)" alt="" /></span
-                    >{{ statusLabel(status.type) }}</span
-                >
+        <div class="leader-strip">
+            <h2 class="seg floor-plate">{{ t('dungeon.hud.floor', { floor: store.floorNumber() }) }}</h2>
+            <app-dungeon-hud-name-row
+                class="seg who"
+                [name]="player()?.speciesName ?? ''"
+                [level]="player()?.stats?.level"
+                [shiny]="!!player()?.isShiny"
+                [mega]="!!player()?.megaForme"
+                [capped]="player()?.stats?.levelCap !== undefined"
+                [foldName]="true" />
+            <app-dungeon-hud-meter
+                class="seg meter"
+                [key]="t('dungeon.hud.hp')"
+                [value]="hp()"
+                [max]="maxHp()"
+                [label]="t('dungeon.hud.hp_aria', { hp: hp(), max: maxHp() })" />
+            <app-dungeon-hud-meter
+                class="seg meter"
+                kind="belly"
+                [key]="t('dungeon.hud.belly')"
+                [value]="store.belly()"
+                [max]="store.maxBelly()"
+                [label]="t('dungeon.hud.belly_aria', { belly: store.belly(), max: store.maxBelly() })" />
+            @if (weather() || playerStatuses().length > 0) {
+            <ul class="seg chips" [attr.aria-label]="t('dungeon.hud.conditions')">
+                @if (weather(); as sky) {
+                <li class="chip weather-chip">{{ t(weatherKey(sky)) }}</li>
+                } @for (status of playerStatuses(); track status.type) {
+                <li class="chip status-chip">
+                    <span class="status-icon"><img [src]="statusIconUrl(status.type)" alt="" /></span
+                    ><span class="chip-label">{{ statusLabel(status.type) }}</span>
+                </li>
                 }
+            </ul>
+            }
+        </div>
+        @if (store.allyEntities().length > 0) {
+        <div class="ally-tray">
+            @for (ally of store.allyEntities(); track ally.id) {
+            <div class="ally-pill">
+                <app-dungeon-hud-name-row
+                    class="ally-name"
+                    [name]="ally.speciesName"
+                    [level]="ally.stats.level"
+                    [shiny]="!!ally.isShiny"
+                    [mega]="!!ally.megaForme"
+                    [capped]="ally.stats.levelCap !== undefined" />
+                <app-dungeon-hud-meter
+                    [key]="t('dungeon.hud.hp')"
+                    [value]="ally.stats.hp"
+                    [max]="ally.stats.maxHp"
+                    [label]="
+                        t('dungeon.hud.ally_hp_aria', {
+                            name: ally.speciesName,
+                            hp: ally.stats.hp,
+                            max: ally.stats.maxHp,
+                        })
+                    " />
             </div>
             }
         </div>
+        }
     `,
     styles: [
         `
+            @use './dungeon-hud-chrome' as chrome;
+
+            /* Design space: raw 1920x1080 px, fonts times --ui-font-scale,
+               colours from the --dhud-* tokens (styles.scss). Nothing here
+               clips: the strip and the chip list wrap, the tray wraps, and
+               a pill grows with a long name instead of cutting it. */
             :host {
-                display: block;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+                max-width: 100%;
                 pointer-events: none;
             }
 
-            .status-panel {
-                background: var(--hud-panel-bg);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
-                padding: 8px 12px;
-                min-width: 200px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: white;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                image-rendering: pixelated;
-                -webkit-font-smoothing: none;
-            }
-
-            .floor-label {
-                font-size: calc(18px * var(--ui-font-scale, 1));
-                margin-bottom: 4px;
-            }
-
-            .species-name {
-                margin-bottom: 6px;
-                opacity: 0.9;
-            }
-
-            .hp-bar,
-            .belly-bar {
-                position: relative;
-                height: calc(12px * var(--ui-font-scale, 1));
-                background: rgba(255, 255, 255, 0.15);
-                border-radius: 2px;
-                margin-bottom: 4px;
-                overflow: hidden;
-            }
-
-            .bar-fill {
-                position: absolute;
-                top: 0;
-                left: 0;
-                height: 100%;
-                border-radius: 2px;
-                transition: width 0.3s ease;
-            }
-
-            .bar-fill.hp {
-                background: #4caf50;
-            }
-
-            .bar-fill.hp.yellow {
-                background: #ff9800;
-            }
-
-            .bar-fill.hp.red {
-                background: #f44336;
-            }
-
-            .bar-fill.belly {
-                background: #2196f3;
-            }
-
-            .bar-text {
-                position: relative;
-                z-index: 1;
-                display: block;
-                text-align: center;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                line-height: calc(12px * var(--ui-font-scale, 1));
-                text-shadow: var(--hud-text-shadow);
-            }
-
-            .level-tag {
-                opacity: 0.75;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                margin-left: 4px;
-            }
-
-            /* First-clear level cap (doc 02 §3.1): the WORD says it, so the
-               tag reads the same with no colour at all (WCAG 1.4.1). The
-               outline keeps it apart from the level number beside it. */
-            .cap-tag {
-                margin-left: 4px;
-                padding: 0 4px;
-                border: 1px solid currentColor;
-                border-radius: 3px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                letter-spacing: 0.5px;
-                vertical-align: middle;
-            }
-
-            .mega-tag {
-                margin-left: 4px;
-                padding: 0 4px;
-                border-radius: 3px;
-                background: linear-gradient(90deg, #7b1fa2, #e040fb);
-                color: #fff;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                letter-spacing: 0.5px;
-                vertical-align: middle;
-            }
-
-            .ally-block {
-                margin-top: 6px;
-            }
-
-            .ally-block .ally-name {
-                margin-bottom: 4px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            .ally-block .level-tag {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-            }
-
-            .ally-block .hp-bar {
-                height: calc(11px * var(--ui-font-scale, 1));
-            }
-
-            .ally-block .bar-text {
-                line-height: calc(11px * var(--ui-font-scale, 1));
-            }
-
-            .weather-label {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                color: var(--pmd-info);
-                text-transform: capitalize;
-                margin-bottom: 4px;
-            }
-
-            .status-effects {
+            .leader-strip {
+                @include chrome.panel-frame;
                 display: flex;
-                gap: 4px;
                 flex-wrap: wrap;
-                margin-top: 4px;
+                align-items: stretch;
+                max-width: 100%;
+                min-width: 320px;
+                min-height: 64px;
             }
 
-            .status-badge {
-                display: inline-flex;
+            /* Each fact is a cell; a hairline of the frame's colour divides
+               them, so the strip reads as one panel, not a row of boxes */
+            .seg {
+                display: flex;
                 align-items: center;
+                flex: none;
+                box-sizing: border-box;
+                padding: 6px 14px;
+                border-left: 1px solid var(--dhud-frame);
+            }
+
+            .floor-plate {
+                @include chrome.header-strip(20px, left);
+                margin: 0;
+                border-left: none;
+                font-weight: normal;
+                letter-spacing: 1px;
+            }
+
+            .who {
+                --dhud-name-px: 14px;
+                --dhud-level-px: 11px;
+            }
+
+            /* .seg's flex would outrank the meter's own grid (a parent's
+               class beats a :host), so the cell says grid again */
+            .meter {
+                display: grid;
+                width: 260px;
+            }
+
+            /* The chip cell is the one that gives. A zero basis keeps it on
+               the strip's first line beside the meters, where it takes what
+               is left and wraps its chips onto more lines inside the cell;
+               its min-content (the widest chip) is the floor, below which
+               the whole cell wraps instead. The strip itself is still as
+               wide as its content, so a short list does not stretch it. */
+            .chips {
+                flex: 1 1 0;
+                flex-wrap: wrap;
+                align-content: center;
                 gap: 4px;
-                background: rgba(128, 0, 128, 0.7);
-                border-radius: 2px;
-                padding: 1px 6px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                text-transform: capitalize;
+                margin: 0;
+                padding: 6px 12px;
+                list-style: none;
+            }
+
+            .chip {
+                @include chrome.condition-chip(10px);
+            }
+
+            /* The sky is a fact about the floor, not the leader: the same
+               chip, told apart by its dashed edge as well as its word */
+            .weather-chip {
+                border-style: dashed;
+                color: var(--dhud-text-dim);
             }
 
             /*
              * Frame 0 of the same icon/ strip the badge above the sprite
-             * plays (doc 30 §3.1) — the chip is the still of the animation,
+             * plays (doc 30 §3.1): the chip is the still of the animation,
              * not a second piece of art.
              *
              * Cropping, not a background-position table: every icon sheet is
@@ -229,13 +181,9 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
              * so scaling the strip to the chip's height makes each frame a
              * box of exactly that height, and a square window over the left
              * edge is frame 0 whatever the strip's length. Nothing here needs
-             * the manifest's geometry, which the HUD has no way to read.
-             *
-             * The panel is in DESIGN space (see ui-scale.config): raw 1920×
-             * 1080 px, --ui-magnification already applied by the wrapper's
-             * transform. The chip tracks its own text rather than the
-             * viewport, which is why the box is sized off --ui-font-scale
-             * like the bars above it.
+             * the manifest's geometry, which the HUD has no way to read. The
+             * window tracks the chip's text, so it is sized off
+             * --ui-font-scale like the words beside it.
              */
             .status-icon {
                 display: block;
@@ -251,6 +199,52 @@ import type { StatusType } from '../../../lib/dungeon/turn-system';
                 height: 100%;
                 image-rendering: pixelated;
             }
+
+            /* The AI allies: a pill each, of the strip's frame, name and
+               level over the same meter the leader's HP is */
+            .ally-tray {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                max-width: 100%;
+            }
+
+            .ally-pill {
+                @include chrome.panel-frame;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                min-width: 240px;
+                padding: 6px 12px 8px;
+            }
+
+            .ally-name {
+                --dhud-name-px: 12px;
+                --dhud-level-px: 10px;
+            }
+
+            /* Phone (a ~1000x460 design box held upright): tighter cells and
+               narrower meters, and the leader's name folds away (the name
+               row's own rule), so the strip stays about a line tall */
+            :host-context(.phone) .leader-strip {
+                min-height: 0;
+            }
+
+            :host-context(.phone) .seg {
+                padding: 4px 10px;
+            }
+
+            /* 200px keeps the weather and a status on the strip's one line
+               beside the meters; at 230px the chip cell wrapped under them */
+            :host-context(.phone) .meter {
+                width: 200px;
+            }
+
+            :host-context(.phone) .ally-pill {
+                min-width: 200px;
+                padding: 4px 10px 6px;
+                gap: 4px;
+            }
         `,
     ],
 })
@@ -264,30 +258,26 @@ export class DungeonStatusPanelComponent {
     }
 
     protected readonly player = this.store.playerEntity;
-
-    protected readonly hpPercent = computed(() => {
-        const p = this.player();
-        if (!p?.stats) return 100;
-        return Math.round((p.stats.hp / p.stats.maxHp) * 100);
-    });
-
+    protected readonly hp = computed(() => this.player()?.stats?.hp ?? 0);
+    protected readonly maxHp = computed(() => this.player()?.stats?.maxHp ?? 0);
+    protected readonly weather = this.store.currentWeather;
     protected readonly playerStatuses = computed(() => this.player()?.statuses ?? []);
 
-    protected allyHpPercent(ally: { stats: { hp: number; maxHp: number } }): number {
-        if (!ally.stats.maxHp) return 0;
-        return Math.round((ally.stats.hp / ally.stats.maxHp) * 100);
+    protected weatherKey(type: WeatherType): string {
+        return weatherNameKey(type);
     }
 
     /**
      * The chip's icon strip on the CDN. `alt=""` on the image and a text
-     * label beside it, always — the icon is decoration on a named chip
+     * label beside it, always: the icon is decoration on a named chip
      * (WCAG 1.4.1 / 4.1.2), never the only carrier of "you are asleep".
      */
     protected statusIconUrl(type: StatusType): string {
         return this.assets.getAssetUrl(`icon/${STATUS_META[type].icon}.png`);
     }
 
+    /** The chip's word in the player's language (status-name.ts). */
     protected statusLabel(type: StatusType): string {
-        return STATUS_META[type].label;
+        return this.t(statusNameKey(type));
     }
 }

@@ -1,0 +1,96 @@
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+
+/**
+ * Who a leader-panel body is: the shiny mark, the species name, the MEGA
+ * and Capped tags and the level, on one line. The leader's segment of the
+ * strip and each AI ally's pill are this, so the two read the same.
+ *
+ * Every fact is a word or a named mark (WCAG 1.4.1): Capped says it in
+ * text, and the outline keeps it apart from the level beside it (doc 02
+ * §3.1); the shiny mark is an image named "Shiny".
+ */
+@Component({
+    selector: 'app-dungeon-hud-name-row',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        @if (shiny()) {
+        <span class="shiny" role="img" [attr.aria-label]="t('dungeon.hud.shiny')">✨</span>
+        }
+        <span class="name" [class.foldable]="foldName()">{{ name() }}</span>
+        @if (mega()) {
+        <span class="tag mega-tag" [title]="t('dungeon.hud.mega_evolved')">{{ t('dungeon.hud.mega') }}</span>
+        } @if (capped()) {
+        <span class="tag cap-tag">{{ t('dungeon.hud.level_capped') }}</span>
+        } @if (level() !== undefined) {
+        <span class="level">{{ t('dungeon.hud.level', { level: level() }) }}</span>
+        }
+    `,
+    styles: [
+        `
+            @use '../dungeon-hud-chrome' as chrome;
+
+            :host {
+                display: flex;
+                align-items: baseline;
+                gap: 6px;
+                min-width: 0;
+                font-size: calc(var(--dhud-name-px, 14px) * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
+                white-space: nowrap;
+            }
+
+            .name {
+                color: var(--dhud-text);
+            }
+
+            /* The level is secondary: dim, a size down, and pushed to the
+               row's end when the row is wider than its words (an ally pill) */
+            .level {
+                margin-left: auto;
+                color: var(--dhud-text-dim);
+                font-size: calc(var(--dhud-level-px, 11px) * var(--ui-font-scale, 1));
+            }
+
+            .tag {
+                align-self: center;
+                padding: 0 4px;
+                border-radius: 3px;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
+                letter-spacing: 0.5px;
+            }
+
+            .cap-tag {
+                border: 1px solid currentColor;
+            }
+
+            .mega-tag {
+                background: var(--dhud-mega-bg);
+                color: var(--dhud-text);
+            }
+
+            /* A portrait phone folds the leader's species name away: the
+               sprite under the strip already says who it is */
+            :host-context(.phone) .name.foldable {
+                display: none;
+            }
+        `,
+    ],
+})
+export class DungeonHudNameRowComponent {
+    private readonly trans = inject(TranslationService);
+
+    readonly name = input<string>('');
+    readonly level = input<number | undefined>(undefined);
+    readonly shiny = input(false);
+    readonly mega = input(false);
+    readonly capped = input(false);
+    /** The leader's row drops its name on a phone; an ally's never does. */
+    readonly foldName = input(false);
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+}
