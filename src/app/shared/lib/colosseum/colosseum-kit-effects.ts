@@ -56,13 +56,15 @@ function strongest(specs: readonly ColosseumFighterSpec[]): ColosseumFighterSpec
 
 /**
  * The backed side's specs after its kit. Reinforcements are capped so the
- * side never passes `maxPerSide` or its formation area (they are appended, so fighter i of the
- * matchup is still fighter i, and a placed formation still fits).
+ * side never passes `sideCap` (`maxPerSide`, or the army run's `teamCap`)
+ * or its formation area (they are appended, so fighter i of the matchup is
+ * still fighter i, and a placed formation still fits).
  */
 export function kittedSide(
     specs: readonly ColosseumFighterSpec[],
     kit: readonly KitPiece[] | undefined,
     pit: { w: number; h: number },
+    sideCap: number = C.maxPerSide,
 ): ColosseumFighterSpec[] {
     const effects = kitEffects(kit);
     let out = specs.map(s => ({ ...s, moves: [...s.moves] }));
@@ -79,7 +81,7 @@ export function kittedSide(
     if (extra > 0 && out.length > 0) {
         const model = strongest(out);
         // Never past the side's cap, nor the tiles its formation area holds.
-        const room = Math.max(0, Math.min(C.maxPerSide, pit.h * C.formationDepth) - out.length);
+        const room = Math.max(0, Math.min(sideCap, pit.h * C.formationDepth) - out.length);
         for (let i = 0; i < Math.min(extra, room); i++) {
             out.push({ species: model.species, level: model.level, moves: [...model.moves] });
         }
@@ -92,8 +94,8 @@ export function kittedMatchup(matchup: ColosseumMatchup, kits: Partial<Record<Co
     if (!kits?.red?.length && !kits?.blue?.length) return matchup;
     return {
         ...matchup,
-        red: kits.red?.length ? kittedSide(matchup.red, kits.red, matchup.pit) : matchup.red,
-        blue: kits.blue?.length ? kittedSide(matchup.blue, kits.blue, matchup.pit) : matchup.blue,
+        red: kits.red?.length ? kittedSide(matchup.red, kits.red, matchup.pit, matchup.sideCap) : matchup.red,
+        blue: kits.blue?.length ? kittedSide(matchup.blue, kits.blue, matchup.pit, matchup.sideCap) : matchup.blue,
     };
 }
 

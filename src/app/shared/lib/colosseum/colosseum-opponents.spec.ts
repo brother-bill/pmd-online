@@ -1,11 +1,14 @@
 import { BALANCE } from '../../config/balance.config';
 import { shippedBank } from '../../../../testing/colosseum/shipped-bank';
 import { parseColosseumBank } from './colosseum-bank';
+import { COLOSSEUM_LEGENDS } from '../../config/colosseum.config';
 import {
     FINAL_BOUT,
     cardSpecies,
+    cutSide,
     drawOpponents,
     ladderRowFor,
+    opponentCapFor,
     opponentRepeats,
     opponentSide,
     resolveOpponents,
@@ -30,10 +33,11 @@ beforeEach(() => {
 describe('the v2 card on the shipped bank', () => {
     const bank = shippedBank();
 
-    it('is 8 bouts on ladder rows 1 and 3–9, the second opener never drawn', () => {
-        expect(C.bouts).toBe(8);
-        expect(Array.from({ length: C.bouts }, (_, b) => ladderRowFor(b))).toEqual([0, 2, 3, 4, 5, 6, 7, 8]);
-        expect(FINAL_BOUT).toBe(7);
+    it('is 6 bouts on ladder rows 1, 3, 4, 6, 7 and 9, the Final on the big night\'s row', () => {
+        expect(C.bouts).toBe(6);
+        expect(Array.from({ length: C.bouts }, (_, b) => ladderRowFor(b))).toEqual([0, 2, 3, 5, 6, 8]);
+        expect(FINAL_BOUT).toBe(5);
+        expect(ladderRowFor(FINAL_BOUT)).toBe(C.ladder.length - 1);
         for (let seed = 0; seed < 50; seed++) {
             const opponents = resolveOpponents(bank, drawOpponents(bank, seed)!)!;
             expect(opponents.map(o => o.row.matchup.bout)).toEqual([...C.cardRows]);
@@ -46,13 +50,35 @@ describe('the v2 card on the shipped bank', () => {
         expect(finals.size).toBeGreaterThan(5);
     });
 
-    it('fields the larger side of each row against the army', () => {
-        const opponents = resolveOpponents(bank, drawOpponents(bank, 9)!)!;
-        for (const o of opponents) {
-            const { red, blue } = o.row.matchup;
-            expect(o.fighters.length).toBe(Math.max(red.length, blue.length));
-            expect(o.side).toBe(opponentSide(o.row));
+    it('fields the larger side of each row against the army, cut to N v N and never past six', () => {
+        expect(Array.from({ length: C.bouts }, (_, b) => opponentCapFor(b))).toEqual([1, 2, 3, 4, 5, 6]);
+        for (let seed = 0; seed < 200; seed++) {
+            const opponents = resolveOpponents(bank, drawOpponents(bank, seed)!)!;
+            for (const o of opponents) {
+                const side = o.row.matchup[o.side];
+                expect(o.side).toBe(opponentSide(o.row));
+                expect(o.fighters.length).toBe(Math.min(opponentCapFor(o.bout), side.length));
+                expect(o.fighters.length).toBeLessThanOrEqual(C.teamCap);
+                // Every fighter is the bank's own (level, moves, coat), in the side's order.
+                for (const f of o.fighters) expect(side).toContain(f);
+                // Variety first: as many species as the cut has room for.
+                const species = new Set(side.map(f => f.species)).size;
+                expect(new Set(o.fighters.map(f => f.species)).size).toBe(Math.min(species, o.fighters.length));
+            }
         }
+    });
+
+    it('keeps the Final\'s legends and megas through the cut', () => {
+        let spectacle = 0;
+        for (let seed = 0; seed < 100; seed++) {
+            const final = resolveOpponents(bank, drawOpponents(bank, seed)!)![FINAL_BOUT]!;
+            const side = final.row.matchup[final.side];
+            const special = side.filter(f => f.mega || (COLOSSEUM_LEGENDS as readonly string[]).includes(f.species));
+            const kept = final.fighters.filter(f => f.mega || (COLOSSEUM_LEGENDS as readonly string[]).includes(f.species));
+            expect(new Set(kept.map(f => f.species)).size).toBe(Math.min(new Set(special.map(f => f.species)).size, C.teamCap));
+            if (special.length) spectacle++;
+        }
+        expect(spectacle).toBeGreaterThan(0);
     });
 
     /**
@@ -75,6 +101,25 @@ describe('the v2 card on the shipped bank', () => {
         // A row from the wrong ladder row is not this bout's.
         const swapped = card.map((e, i) => (i === 0 ? card[1]! : e));
         expect(resolveOpponents(bank, swapped)).toBeNull();
+    });
+});
+
+describe('cutting a side (cutSide)', () => {
+    it('takes one of each species in order, the spectacle first, then copies round by round', () => {
+        const side = [
+            fighter('Geodude'), fighter('Geodude'), fighter('Geodude'),
+            fighter('Zubat'), fighter('Zubat'),
+            { species: 'Charizard', level: 20, moves: ['Ember'], mega: 'Mega-X' },
+            fighter('Abra'),
+        ];
+        const names = (n: number) => cutSide(side, n).map(f => f.species);
+        // The side's own order survives the cut; the mega's species is always in.
+        expect(names(1)).toEqual(['Charizard']);
+        expect(names(3)).toEqual(['Geodude', 'Zubat', 'Charizard']);
+        expect(names(4)).toEqual(['Geodude', 'Zubat', 'Charizard', 'Abra']);
+        expect(names(6)).toEqual(['Geodude', 'Geodude', 'Zubat', 'Zubat', 'Charizard', 'Abra']);
+        expect(names(99)).toHaveLength(side.length);
+        expect(cutSide(side, 0)).toEqual([]);
     });
 });
 

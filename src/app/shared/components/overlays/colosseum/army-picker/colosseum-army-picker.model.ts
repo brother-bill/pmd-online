@@ -1,32 +1,32 @@
 import { getPMDSpecies } from '../../../../lib/pokemon-data';
-import type { ArmySquadSource } from '../../../../lib/colosseum/colosseum-army';
+import type { ArmyMemberSource } from '../../../../lib/colosseum/colosseum-army';
 import type { ColosseumFighterSpec } from '../../../../lib/colosseum/colosseum-types';
 
 /**
- * Where a card came from: a squad's own source (`ArmySquadSource`: drafted,
- * recruited from the offers, or a defeated foe), or a fighter of the next
- * opponent, which the player sees but never picks.
+ * Where a card came from: a member's own source (`ArmyMemberSource`: the
+ * starter, a recruit from the offers, or a defeated foe), or a fighter of
+ * the next opponent, which the player sees but never picks.
  */
-export type ArmyPickerSource = ArmySquadSource | 'opponent';
+export type ArmyPickerSource = ArmyMemberSource | 'opponent';
 
-/** One card: one species as it would fight, and the squad it stands for. */
+/** One card: one species as it would fight, and how many of it stand there. */
 export interface ArmyPickerCard {
     /** Unique within the view: the track key, and what a pick is remembered by. */
     id: string;
     /** Species, level, the four moves, and the coat (shiny, mega). */
     fighter: ColosseumFighterSpec;
-    /** Bodies in the squad; 1 when omitted. */
+    /** Copies of it on that side (an opponent may field two of a kind); 1 when omitted, and only shown above 1. */
     count?: number;
     source: ArmyPickerSource;
 }
 
-/** Which screen the picker is: the run's first draft, or a recruit after a bout. */
-export type ArmyPickerMode = 'draft' | 'recruit';
+/** Which screen the picker is: the recruit after a bout (the run's only pick of a Pokémon). */
+export type ArmyPickerMode = 'recruit';
 
 /** What the picker shows. The HUD builds it from the run; the picker only draws it. */
 export interface ArmyPickerView {
     mode: ArmyPickerMode;
-    /** The cards a pick is made from (the draft's six, a recruit's offers and defeated foes). */
+    /** The cards a pick is made from (a recruit's offers, and after a win the defeated foes). */
     offers: readonly ArmyPickerCard[];
     /** The next bout's opponent, shown beside the offers (doc 64 §1.2 R2); omit when not revealed. */
     opponent?: readonly ArmyPickerCard[];
@@ -44,9 +44,9 @@ export const ARMY_PICKER_GAP_PX = 20;
 
 /**
  * A card's own columns: the portrait, the species (the one flexible track),
- * then the level and the squad size, each a fixed width in ch so the numbers
+ * then the level and the copies, each a fixed width in ch so the numbers
  * line up card under card and grow with the font, never with their digits.
- * Six ch holds "Lv 100", four holds "×30".
+ * Six ch holds "Lv 100", four holds "×6".
  */
 export const ARMY_PICKER_CARD_COLUMNS = '64px minmax(0, 1fr) 6ch 4ch';
 
@@ -85,7 +85,7 @@ export function togglePick(picked: readonly string[], id: string, limit: number)
 
 /** The i18n key of a card's source tag. Literal keys, so the key checks see each one. */
 export const ARMY_PICKER_SOURCE_KEYS: Readonly<Record<ArmyPickerSource, string>> = {
-    draft: 'story.colosseum.picker.source.draft',
+    starter: 'story.colosseum.picker.source.starter',
     recruit: 'story.colosseum.picker.source.recruit',
     defeated: 'story.colosseum.picker.source.defeated',
     opponent: 'story.colosseum.picker.source.opponent',
@@ -93,6 +93,5 @@ export const ARMY_PICKER_SOURCE_KEYS: Readonly<Record<ArmyPickerSource, string>>
 
 /** The offers column's heading for each screen. */
 export const ARMY_PICKER_OFFERS_KEYS: Readonly<Record<ArmyPickerMode, string>> = {
-    draft: 'story.colosseum.picker.offers.draft',
     recruit: 'story.colosseum.picker.offers.recruit',
 };
