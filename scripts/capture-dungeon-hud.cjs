@@ -15,6 +15,12 @@
  * The third argument is the file prefix and picks the matrix:
  *   - `current`: the shipped HUD on the bright floor at 1920x1080 and
  *     2560x1440 (the baseline);
+ *   - `minimap`: the map plate (#3114's minimap ticket). Both sizes over
+ *     both floors with Farsight Specs held and the camera wheeled out and
+ *     parked over the floor, after a Luminous Orb, so every wall is on the
+ *     plate; then X-Ray Specs (their notice, and the items and foes they
+ *     reveal) on both floors, and the Blinder's notice. Each also as the map
+ *     element alone (`*-map.png`);
  *   - anything else (`a`, `b`): both sizes over the bright AND the dark floor,
  *     then the party shot and the portrait phone.
  *
@@ -75,7 +81,10 @@ async function settle(page) {
 
 async function shoot(page, name) {
     await settle(page);
-    await page.locator('.dungeon-chat-open').waitFor({ state: 'visible', timeout: 15_000 });
+    await page
+        .locator('.dungeon-chat-open')
+        .waitFor({ state: 'visible', timeout: 15_000 })
+        .catch(() => console.warn(`[${name}] no chat button on screen; shot anyway`));
     const file = path.join(OUT, `${PREFIX}-${name}.png`);
     await page.screenshot({ path: file, type: 'png' });
     console.log('wrote', file);
@@ -96,7 +105,7 @@ async function backToSquare(page) {
  * spend two waiting turns under Poison so the HP bar is off full and the
  * status chips have something to say.
  */
-async function enterFloor(page, floor, { party = false } = {}) {
+async function enterFloor(page, floor, { party = false, spare = false } = {}) {
     if (party) {
         await page.evaluate(async dungeonId => {
             const api = window.__pmdTestApi;
@@ -116,6 +125,7 @@ async function enterFloor(page, floor, { party = false } = {}) {
     await enterDungeon(page, floor.dungeon, { seed: floor.seed });
     await page.locator('app-dungeon-status-panel').first().waitFor({ state: 'visible', timeout: 30_000 });
     await page.waitForTimeout(3500); // COMMAND: the floor card's fade, sprites and atlases arriving.
+    if (spare) await spareTheLeader(page);
     await page.evaluate(() => window.__pmdTestApi.applyStatusToPlayer('poison'));
     for (let i = 0; i < 2; i++) await takeTurn(page, () => page.keyboard.press('Space'));
     if (party) {
@@ -138,6 +148,111 @@ async function enterFloor(page, floor, { party = false } = {}) {
     await page.waitForTimeout(1500); // COMMAND: bars' 300ms width transition and the chips' icons.
 }
 
+/**
+ * Farsight Specs' wheel, a step out from the floor's own zoom: the most the
+ * shot can take before the void round a small floor shows behind the map.
+ */
+const MINIMAP_ZOOM_STEP = 0.8;
+
+/** Hand the save's leader a held item; the next floor's leader holds it. */
+async function holdItem(page, itemId) {
+    await page.evaluate(async id => {
+        const api = window.__pmdTestApi;
+        const leader = await api.saveLeader();
+        if (!leader) throw new Error('no save leader to hand the item to');
+        await api.updateRosterEntry(leader.id, { heldItem: id });
+    }, itemId);
+}
+
+/**
+ * Take off the floor every wild Pokemon within reach of the leader, and
+ * keep the rest for the map's foe markers: Dark Crater's Flareon ended a
+ * Lv 5 run in one Quick Attack while the capture spent its turns.
+ */
+async function spareTheLeader(page) {
+    await page.evaluate(() => {
+        const api = window.__pmdTestApi;
+        const state = api.dungeonState();
+        const at = state.player.position;
+        const far = state.enemies.filter(e => Math.max(Math.abs(e.x - at.x), Math.abs(e.y - at.y)) > 6);
+        api.clearEnemies(far.map(e => e.id));
+    });
+}
+
+/**
+ * Break a Luminous Orb through the real item path (into the RUN bag, then
+ * the revive hook, the test API's one `useItem`, naming no teammate), so
+ * every tile is explored and every wall is on the plate.
+ */
+async function revealFloor(page) {
+    await page.evaluate(() => {
+        const api = window.__pmdTestApi;
+        api.grantRunItems('luminous_orb', 1);
+        api.reviveTeammate(undefined, 'luminous_orb');
+    });
+    await page.waitForTimeout(1500); // COMMAND: the orb's turn and its message.
+}
+
+/**
+ * Wheel out (Farsight Specs) and park the camera inside the floor's bounds,
+ * nearest the leader: the pinned bright floor starts the leader at its left
+ * edge, which otherwise leaves the map over the void rather than the snow.
+ */
+async function frameOnFloor(page) {
+    const frame = await page.evaluate(async step => {
+        const api = window.__pmdTestApi;
+        const before = api.cameraFrame();
+        const zoom = before.zoom * step;
+        const at = api.dungeonState().player.position;
+        const viewW = before.width / zoom;
+        const viewH = before.height / zoom;
+        const fit = (want, lo, size, view) =>
+            size <= view ? lo + size / 2 : Math.min(Math.max(want, lo + view / 2), lo + size - view / 2);
+        const x = fit((at.x + 0.5) * 24, before.bounds.x, before.bounds.width, viewW);
+        const y = fit((at.y + 0.5) * 24, before.bounds.y, before.bounds.height, viewH);
+        await api.cameraFly({ fromX: x, fromY: y, toX: x, toY: y, zoom, ms: 0, refollow: false });
+        return api.cameraFrame();
+    }, MINIMAP_ZOOM_STEP);
+    console.log('camera', JSON.stringify({ zoom: frame.zoom, bars: frame.bars, bounds: frame.bounds }));
+}
+
+/** The whole page, then the map element alone at device pixels. */
+async function shootMap(page, name) {
+    await shoot(page, name);
+    await page.locator('app-dungeon-minimap').screenshot({ path: path.join(OUT, `${PREFIX}-${name}-map.png`) });
+}
+
+async function captureMinimap(browser) {
+    const page = await newPage(browser, DESKTOP);
+    await holdItem(page, 'farsight_specs');
+    for (const [name, floor] of Object.entries(FLOORS)) {
+        await enterFloor(page, floor, { spare: true });
+        await revealFloor(page);
+        await frameOnFloor(page);
+        await page.setViewportSize(DESKTOP);
+        await shootMap(page, `1920-${name}`);
+        await page.setViewportSize(WIDE);
+        await shootMap(page, `2560-${name}`);
+        await page.setViewportSize(DESKTOP);
+        await backToSquare(page);
+    }
+
+    // X-Ray Specs: their notice, and the items and foes they reveal on
+    // ground not yet walked; then the Blinder's notice over the empty plate.
+    await holdItem(page, 'xray_specs');
+    for (const [name, floor] of Object.entries(FLOORS)) {
+        await enterFloor(page, floor, { spare: true });
+        await frameOnFloor(page);
+        await shootMap(page, `xray-1920-${name}`);
+        if (name === 'bright') {
+            await page.evaluate(() => window.__pmdTestApi.applyStatusToPlayer('blinker'));
+            await shootMap(page, `blinker-1920-${name}`);
+        }
+        await backToSquare(page);
+    }
+    await page.context().close();
+}
+
 async function newPage(browser, viewport, extra = {}) {
     const context = await browser.newContext({ baseURL: BASE, viewport, ...extra });
     const page = await context.newPage();
@@ -151,6 +266,11 @@ async function newPage(browser, viewport, extra = {}) {
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
+    if (PREFIX === 'minimap') {
+        await captureMinimap(browser);
+        await browser.close();
+        return;
+    }
     const page = await newPage(browser, DESKTOP);
 
     await enterFloor(page, FLOORS.bright);

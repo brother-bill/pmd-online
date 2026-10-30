@@ -22,7 +22,28 @@ const MAX_HEIGHT = 400;
 /** Player-dot blink cadence. */
 const BLINK_MS = 450;
 /** Explored WALL fill. */
-const WALL_FILL = 'rgba(255, 255, 255, 0.75)';
+export const WALL_FILL = 'rgba(255, 255, 255, 0.75)';
+
+/**
+ * Every marker's colour, by what it marks. The families differ in SHAPE as
+ * well (dot, hollow square, cross, diamond), so none of these is the only
+ * thing that tells two markers apart (1.4.1). Each holds 3:1 against the
+ * map's outline (`--dhud-map-outline`, drawn round every mark by the
+ * canvas's filter), which is what makes them read on a white floor, where
+ * the red, blue and orange fall under 3:1 against the plate alone.
+ */
+export const MARKER_COLOURS = {
+    item: '#3aa0ff',
+    stairs: '#33ffee',
+    /** The hidden staircase, once seen (doc 30 §1.3). */
+    hiddenStairs: '#ffcc33',
+    trap: '#ff8a3d',
+    foe: '#ff4444',
+    ally: '#ffdd33',
+    /** A teammate lying down: the ally colour, as a hollow diamond. */
+    downed: '#ffdd33',
+    player: '#ffffff',
+} as const;
 
 /** Either kind of 2D context the minimap paints into. */
 type MinimapContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -75,8 +96,11 @@ interface WallLayer {
 }
 
 /**
- * Floor minimap, PMD-style glass overlay (2026-07-18 redesign):
- * transparent background — only explored WALLS draw, as white outlines.
+ * Floor minimap, PMD-style glass overlay (2026-07-18 redesign) on the
+ * dungeon HUD's map plate (layout B of #3114): the canvas itself stays
+ * transparent — only explored WALLS draw, as white blocks — and sits on the
+ * family's lighter plate fill, every mark ringed in a dark outline, so the
+ * map reads on a snow floor as well as a cave.
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
  * orange cross = a trap you have found, red dot = enemy, yellow dot = ally,
  * hollow yellow diamond = a teammate lying down (doc 10 §5),
@@ -103,11 +127,13 @@ interface WallLayer {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <canvas
-            #minimapCanvas
-            [width]="canvasWidth()"
-            [height]="canvasHeight()"
-            class="minimap-canvas"></canvas>
+        <div class="minimap-plate">
+            <canvas
+                #minimapCanvas
+                [width]="canvasWidth()"
+                [height]="canvasHeight()"
+                class="minimap-canvas"></canvas>
+        </div>
         <!-- The Specs, said in words. A canvas has no accessible content and
              extra dots are not a perceivable state change, so the ONLY
              non-visual and non-colour signal that the map is showing more
@@ -121,27 +147,64 @@ interface WallLayer {
     `,
     styles: [
         `
-            :host {
-                display: block;
-                pointer-events: none;
-            }
-
-            .minimap-canvas {
-                background: transparent;
-                image-rendering: pixelated;
-            }
+            @use './dungeon-hud-chrome' as chrome;
 
             /* Design space (inside .overlay-wrapper): raw 1920x1080 px, and
                only the font size takes --ui-font-scale — ui-scale.config.ts */
+            :host {
+                display: block;
+                pointer-events: none;
+                /* Room for the last panel's drop, which the map slot's
+                   overflow would otherwise clip (chrome's 2px drop) */
+                padding-bottom: 2px;
+            }
+
+            /* The map's plate (layout B of #3114): the family frame on the
+               lighter plate fill, at the canvas's own size, so the walls
+               and markers read over a snow floor and the floor still shows
+               through between them. A wrapper, not a frame on the canvas:
+               panel-frame is border-box, and a border on the canvas itself
+               would squeeze its bitmap and blur every tile. */
+            .minimap-plate {
+                @include chrome.panel-frame(plate);
+                width: fit-content;
+                padding: 6px;
+            }
+
+            /* The outline: one hard pixel of --dhud-map-outline round every
+               wall and marker, four unblurred drops chained so the corners
+               fill too. It is what holds the red, blue and orange markers
+               to 3:1 where the plate alone cannot (over a white floor the
+               plate composites to #565b6b; dungeon-minimap.component.spec).
+               A filter rather than a canvas pass, so what is drawn, and
+               where, is untouched. */
+            .minimap-canvas {
+                display: block;
+                background: transparent;
+                image-rendering: pixelated;
+                filter: drop-shadow(1px 0 0 var(--dhud-map-outline))
+                    drop-shadow(-1px 0 0 var(--dhud-map-outline))
+                    drop-shadow(0 1px 0 var(--dhud-map-outline))
+                    drop-shadow(0 -1px 0 var(--dhud-map-outline));
+            }
+
+            :host-context(.phone) .minimap-plate {
+                padding: 4px;
+            }
+
+            /* The Specs or Blinder line: its own panel of the family under
+               the plate, never bare text over the floor. Gold, as before;
+               the pair is held to AA over a white floor in
+               ui-colours.config.spec. */
             .xray-tag {
-                margin: 2px 0 0;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                @include chrome.panel-frame;
+                width: fit-content;
+                max-width: 100%;
+                margin: 4px 0 0;
+                padding: 2px 6px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: var(--pmd-gold);
-                text-shadow: var(--hud-text-shadow);
-                image-rendering: pixelated;
-                -webkit-font-smoothing: none;
             }
         `,
     ],
@@ -412,7 +475,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // Specs on — which is the whole point of the item.
         for (const item of items) {
             if (!shows('items', item.x, item.y)) continue;
-            dot(item.x, item.y, '#3aa0ff');
+            dot(item.x, item.y, MARKER_COLOURS.item);
         }
 
         // Stairs: hollow cyan square — gold for the hidden staircase, which
@@ -422,7 +485,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // staircase makes doc 30's discovery rule unobservable.
         for (const stair of stairs) {
             if (!explored.has(stair.x, stair.y)) continue;
-            ctx.strokeStyle = stair.hidden ? '#ffcc33' : '#33ffee';
+            ctx.strokeStyle = stair.hidden ? MARKER_COLOURS.hiddenStairs : MARKER_COLOURS.stairs;
             ctx.lineWidth = 2;
             ctx.strokeRect(
                 stair.x * PIXELS_PER_TILE + 1,
@@ -451,7 +514,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // dot a 5.4px diameter, so the cross spans ~4.6px rather than the
         // ~3px a conservative arm would leave — at this scale a smaller one
         // anti-aliases into an orange smudge.
-        ctx.strokeStyle = '#ff8a3d';
+        ctx.strokeStyle = MARKER_COLOURS.trap;
         ctx.lineWidth = 1.5;
         const armPx = PIXELS_PER_TILE * 0.38;
         for (const trap of traps) {
@@ -478,7 +541,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // their floor, the host ordered the faint for everyone), not a floor
         // discovery you have to earn — and a marker you cannot see is no use
         // for walking to a body.
-        ctx.strokeStyle = '#ffdd33';
+        ctx.strokeStyle = MARKER_COLOURS.downed;
         ctx.lineWidth = 1.5;
         const armDown = PIXELS_PER_TILE * 0.42;
         for (const body of downed) {
@@ -500,16 +563,16 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (entity.isPlayer) continue; // drawn last, blinking
             if (!entity.isAlly) {
                 if (!shows('foes', x, y)) continue;
-                dot(x, y, '#ff4444');
+                dot(x, y, MARKER_COLOURS.foe);
             } else {
-                dot(x, y, '#ffdd33');
+                dot(x, y, MARKER_COLOURS.ally);
             }
         }
 
         // You: blinking white dot, slightly larger so it reads instantly
         const player = entities.find(e => e.isPlayer);
         if (player && blink) {
-            dot(player.position.x, player.position.y, '#ffffff', PIXELS_PER_TILE * 0.6);
+            dot(player.position.x, player.position.y, MARKER_COLOURS.player, PIXELS_PER_TILE * 0.6);
         }
     }
 }

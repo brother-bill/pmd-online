@@ -315,6 +315,8 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['--pmd-info on the panel', 'pmd-info', PANEL],
         ['--pmd-ok on the panel', 'pmd-ok', PANEL],
         ['--pmd-warn on the panel', 'pmd-warn', PANEL],
+        // The minimap's X-Ray Specs and Blinder notice, on its own panel.
+        ['--pmd-gold on the panel', 'pmd-gold', PANEL],
     ];
 
     it.each(TEXT)('%s holds 4.5:1', (_name, token, surface) => {
