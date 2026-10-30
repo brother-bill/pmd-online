@@ -1163,6 +1163,17 @@ export interface ReplicatedHit {
     flight?: PeerItemFlight;
     /** Host-resolved movement caused by this hit. */
     displacement?: PeerDisplacement;
+    /**
+     * Which of the event's `log` lines are this hit's (doc 55 §4.2): the
+     * EXCLUSIVE end index of the lines up to and including this hit, so its
+     * own lines are `log.slice(previous hit's logTo ?? 0, logTo)`. Counted
+     * across every hit of the event in wire order (a `strikeResolved` reads
+     * its strikes one after another), never decreasing, never above
+     * `log.length`. Only on an event that carries a `log` (`strikeResolved`,
+     * `itemUsed`); absent means the log prints as one block, which is what
+     * an older client does with it anyway.
+     */
+    logTo?: number;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */
