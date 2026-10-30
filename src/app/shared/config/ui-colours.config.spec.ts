@@ -296,9 +296,32 @@ describe('dungeon HUD panel family over a pure white floor', () => {
     const HEADER = over('dhud-header-bg', PANEL);
     const CHIP = over('dhud-chip-bg', PANEL);
     const TRACK = over('dhud-track', PANEL);
+    // The message log's per-line scrim (chat-widget.component.ts, resting
+    // in a dungeon): straight over the floor, with no panel under it.
+    const LOG = over('dhud-log-bg', WHITE);
+    // A muted chat line's text is white at this opacity over its row
+    // (chat-widget's .line.muted .text), so its colour is the blend.
+    const MUTED_TEXT_OPACITY = 0.62;
 
     it('composites the panel to the colour its comment names', () => {
         expect(PANEL.map(Math.round)).toEqual([38, 43, 65]);
+    });
+
+    it('composites the log scrim to the colour the chat widget names', () => {
+        expect(LOG.map(Math.round)).toEqual([62, 67, 86]);
+    });
+
+    it.each<[string, () => Rgb]>([
+        ['--dhud-text', () => solid('dhud-text')],
+        ['--pmd-info (a peer name)', () => solid('pmd-info')],
+        [
+            'a muted line',
+            () => solid('dhud-text').map(
+                (channel, i) => channel * MUTED_TEXT_OPACITY + LOG[i] * (1 - MUTED_TEXT_OPACITY),
+            ) as Rgb,
+        ],
+    ])('%s holds 4.5:1 on the log scrim', (_name, text) => {
+        expect(contrast(text(), LOG)).toBeGreaterThanOrEqual(4.5);
     });
 
     const TEXT: [string, string, Rgb][] = [
