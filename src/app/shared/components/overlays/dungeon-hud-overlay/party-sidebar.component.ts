@@ -32,6 +32,7 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import { locationKeyFor } from '../../../config/scene-registry';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
+import { DungeonHudMeterComponent } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../config/balance.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -65,7 +66,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, NgTemplateOutlet, RegisteredSealComponent, RankBadgeComponent, BufferedActionIndicatorComponent],
+    imports: [
+        LibGameButtonDirective,
+        NgTemplateOutlet,
+        RegisteredSealComponent,
+        RankBadgeComponent,
+        BufferedActionIndicatorComponent,
+        DungeonHudMeterComponent,
+    ],
     template: `
         @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
         <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
@@ -237,15 +245,19 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     }
                     @if (chat.chatEnabled()) {
                     <!-- One-tap chat mute (doc 23 §6) — stored by team-name
-                         hash, so it survives the peer's next page load -->
+                         hash, so it survives the peer's next page load. A
+                         toggle: muted is aria-pressed, which ngx-ui draws as
+                         its selected state (a fill AND a border), so the
+                         glyph is not the only sign of it. -->
                     <button
                         type="button"
+                        libGameBtn
+                        variant="ghost"
                         class="mute-btn"
-                        [class.active]="chat.isMuted(peer.name)"
                         (click)="chat.toggleMute(peer.name)"
                         [attr.aria-pressed]="chat.isMuted(peer.name)"
                         [attr.aria-label]="t('story.party.mute', { name: peer.name })">
-                        {{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}
+                        <span aria-hidden="true">{{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}</span>
                     </button>
                     }
                     <span class="peer-chips">
@@ -276,7 +288,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 </div>
                 <div class="peer-detail">
                     @if (sparring()) {
-                    {{ peer.species }} · {{ seatStateFor(peer.peerId) }}
+                    <span class="peer-where">{{ peer.species }} · {{ seatStateFor(peer.peerId) }}</span>
                     } @else {
                     <span class="peer-where">
                         {{ peer.species }} · {{ locationLabel(peer) }}
@@ -294,15 +306,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         <span class="sr-only">{{ pingSentence(link) }}</span>
                     </span>
                 </div>
-                <div
-                    class="hp-bar"
-                    role="img"
-                    [attr.aria-label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })">
-                    <div
-                        class="hp-fill"
-                        [class.low]="peer.maxHp > 0 && peer.hp / peer.maxHp <= 0.25"
-                        [style.width.%]="peer.maxHp > 0 ? (peer.hp / peer.maxHp) * 100 : 0"></div>
-                </div>
+                <!-- The meter an AI ally's pill and the leader's strip use
+                     (#3114): the number beside the bar, never on its fill,
+                     and a low bar cut into segments as well as turned red -->
+                <app-dungeon-hud-meter
+                    class="peer-hp"
+                    [key]="t('dungeon.hud.hp')"
+                    [value]="peer.hp"
+                    [max]="peer.maxHp"
+                    [label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })" />
             </div>
             }
         </aside>
@@ -334,6 +346,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     `,
     styles: [
         `
+            @use './dungeon-hud-chrome' as chrome;
+
+            /* Design space: raw 1920x1080 px, fonts times --ui-font-scale.
+               Every box here is a panel of the dungeon HUD's family (layout
+               B of #3114), drawn by the chrome partial's mixins in the
+               --dhud-* tokens; the banner's frame and the chips speak in the
+               status accents the family's contrast table holds to AA over a
+               white floor (ui-colours.config.spec.ts). */
             :host {
                 display: block;
                 pointer-events: none;
@@ -347,12 +367,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 gap: 6px;
             }
 
+            /* The frame's colour is the state as well as the words: info for
+               a fight, gold for our move, ok for exploring. A panel of the
+               family otherwise, the frame recoloured. */
             .turn-banner {
-                background: var(--hud-panel-bg);
-                border: 2px solid var(--pmd-info);
-                border-radius: 4px;
+                @include chrome.panel-frame;
+                border-color: var(--pmd-info);
                 padding: 5px 8px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-info);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 text-align: center;
@@ -360,7 +381,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                    ending never resizes it (the wait slot below holds still
                    for the same reason). Explicit line-height: the box is
                    sized in lines, and the emoji in these strings come from
-                   the fallback face, whose normal line is taller. */
+                   the fallback face, whose normal line is taller. The
+                   min-height is the CONTENT's, so the panel's border-box is
+                   put back to content-box. */
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
@@ -392,7 +415,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 top: 0;
                 right: 6px;
                 transform: translateY(-50%);
-                background: var(--hud-panel-bg);
+                background: var(--dhud-panel-bg);
                 border: 1px solid var(--pmd-info);
                 border-radius: 4px;
                 padding: 0 4px;
@@ -413,7 +436,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .turn-banner.roam {
-                border-color: #81c784;
+                border-color: var(--pmd-ok);
                 color: var(--pmd-ok);
             }
 
@@ -424,13 +447,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             /* Reads as a note under the banner, not a second banner. A
                reserved box: one line, a fixed height, hidden rather than
                removed when there is no clock — so it never moves the cards
-               below it when it comes, ticks or goes. */
+               below it when it comes, ticks or goes. The height is the
+               content's, as on the banner. */
             .wait-line {
-                background: var(--hud-panel-bg);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
+                @include chrome.panel-frame;
                 padding: 4px 8px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 display: flex;
@@ -473,12 +494,25 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-variant-numeric: tabular-nums;
             }
 
+            /* A teammate: the AI ally's pill (dungeon-status-panel), with
+               the rail's extras. Name row, where they are, then the same
+               HP meter the ally has. */
+            .peer {
+                @include chrome.panel-frame;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                padding: 6px 10px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
+            }
+
             /* The name row is one line whatever its chips say: the name
                shrinks (and is cut with an ellipsis) before anything wraps */
             .peer-name {
                 display: flex;
                 align-items: center;
-                gap: 2px;
+                gap: 4px;
                 white-space: nowrap;
             }
 
@@ -487,6 +521,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
+                color: var(--dhud-text);
             }
 
             .peer-chips {
@@ -498,126 +533,108 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 min-width: 0;
             }
 
+            /* The round chips are plain words in an accent, not boxed
+               chips: they come and go every round, and a box taller than
+               the name would make the row grow when one appears */
             .round-chip {
                 min-width: 0;
                 overflow: hidden;
                 text-overflow: ellipsis;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
-                opacity: 0.9;
             }
 
+            /* The tick says it; the colour repeats it */
             .round-chip.done {
-                color: #4caf50;
+                color: var(--pmd-ok);
             }
 
             .danger-chip {
                 flex: none;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                color: #ff8a65;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                color: var(--pmd-warn);
             }
 
             /* Down beats "enemy near": the same corner, and the one the row
                shows when both are true (the chip is the more urgent fact,
-               and a body has no combat range of its own). */
+               and a body has no combat range of its own). The glyph and the
+               word carry it; the low-HP red only repeats it. */
             .down-chip {
                 flex: none;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
                 font-weight: bold;
-                color: #ff8a80;
+                color: var(--dhud-hp-low);
             }
 
-            .peer {
-                background: var(--hud-panel-bg);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
-                padding: 6px 8px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                color: white;
-                font-size: calc(11px * var(--ui-font-scale, 1));
-            }
-
+            /* The rail is pointer-events: none so it never eats a click meant
+               for the world; the mute toggle re-enables them for itself. A
+               ghost button: no frame until it is pressed, when ngx-ui's
+               selected state paints its fill and border. Tight padding, so
+               the name row stays one line of text tall. */
             .mute-btn {
                 pointer-events: auto;
-                background: transparent;
-                border: none;
-                padding: 0 2px;
-                cursor: pointer;
+                flex: none;
+                padding: 1px 4px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                opacity: 0.55;
+                line-height: 1;
             }
 
-            .mute-btn.active {
-                opacity: 1;
-            }
-
+            /* Two rows: where they are with the ping beside it, then the
+               seal. The seal's word and the ping's fixed width do not share
+               one row of a 260px rail (three wrapped fragments, #3114 pass
+               2), and the ping beside the where keeps the card two rows. A
+               long place wraps in its own column rather than being cut. */
             .peer-detail {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                align-items: start;
+                column-gap: 6px;
+                row-gap: 4px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                margin: 2px 0 4px;
+                color: var(--dhud-text-dim);
             }
 
-            /* Only the flavor half of the line is muted: the seal is
-               credential state and stays at full contrast. (Opacity is
-               inherited compositing — a child cannot undo a parent's, hence
-               the muting living on the text span instead of the row.) */
+            /* Only the flavor half of the line is dim; the seal is credential
+               state and keeps its own colours */
             .peer-where {
-                opacity: 0.7;
+                grid-row: 1;
+                grid-column: 1;
+                overflow-wrap: anywhere;
             }
 
             .peer-detail .seal {
-                margin-left: 4px;
+                grid-row: 2;
+                grid-column: 1 / -1;
             }
 
             /* A fixed minimum width and same-width digits: the round trip
                is re-measured every few seconds, and 48ms becoming 112ms
                must not re-wrap the line beside it and grow the card */
             .ping-chip {
-                float: right;
-                margin-left: 4px;
+                grid-row: 1;
+                grid-column: 2;
                 min-width: 8ch;
                 text-align: right;
                 font-variant-numeric: tabular-nums;
                 font-size: calc(9px * var(--ui-font-scale, 1));
-                opacity: 0.85;
             }
 
             /* The chip already says "poor"; the warn colour only repeats it */
             .ping-chip[data-state='poor'] {
                 color: var(--pmd-warn);
-                opacity: 1;
             }
 
             .host-chip {
-                margin-left: 3px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
             .host-self {
-                background: var(--hud-panel-bg);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
+                @include chrome.panel-frame;
                 padding: 3px 8px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
                 text-align: center;
-            }
-
-            .hp-bar {
-                height: 6px;
-                background: rgba(255, 255, 255, 0.15);
-                border-radius: 2px;
-                overflow: hidden;
-            }
-
-            .hp-fill {
-                height: 100%;
-                background: #4caf50;
-                transition: width 0.3s ease;
-            }
-
-            .hp-fill.low {
-                background: #f44336;
             }
 
             /* Sparring: the opponent's card is marked by a dashed edge as
@@ -629,50 +646,69 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .team-mark {
                 font-size: calc(12px * var(--ui-font-scale, 1));
-                margin-right: 2px;
+                color: var(--dhud-text);
             }
 
             .team-text {
-                opacity: 0.75;
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                margin-left: 3px;
-            }
-
-            /* Visually hidden, still announced — the team letter is the part
-               a screen reader needs; the glyph beside it is aria-hidden */
-            /* The rail is pointer-events:none so it never eats clicks
-               meant for the world — the one interactive control re-enables
-               them for itself */
-            .forfeit {
-                pointer-events: auto;
                 font-size: calc(10px * var(--ui-font-scale, 1));
+                color: var(--dhud-text-dim);
             }
 
-            /* The rail's buttons, on one dark panel (owner playtest
+            /* The rail's buttons, on one panel of the family (owner playtest
                2026-10-27: "the Status text is white and is hard to see on
                some dungeon floors"). The secondary button is a translucent
                white wash with white text, contrast-checked only over dark
                backdrops, so loose over a bright tileset it read white on
                near-white. Here every button's backdrop is the HUD panel.
-               The panel takes no clicks; the buttons re-enable their own. */
+               The panel takes no clicks; the buttons re-enable their own.
+               The buttons share a row while their labels fit, and wrap one
+               to a row when they do not (Spanish's "Estado cooperativo"):
+               two stacked buttons cost the rail a teammate's HP row at
+               1920x1080 in a fight, where it clips at the dock. */
             .rail-actions {
-                background: var(--hud-panel-bg);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
+                @include chrome.panel-frame;
                 padding: 4px;
                 display: flex;
-                flex-direction: column;
+                flex-wrap: wrap;
                 gap: 4px;
             }
 
-            /* Same escape from the rail's pointer-events: none as .forfeit —
-               the two controls on this rail both have to be clickable, and
-               nothing else on it may eat a click meant for the world. */
+            /* The rail is pointer-events: none so it never eats clicks meant
+               for the world; each of its buttons re-enables them for itself.
+               The game font is set, not inherited: a button does not inherit
+               font-family, so it fell back to the browser's serif. */
             .status-btn {
                 pointer-events: auto;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                flex: 1 1 auto;
+                padding-inline: 8px;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
             }
 
+            .forfeit {
+                pointer-events: auto;
+                flex: 1 1 auto;
+                padding-inline: 8px;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
+            }
+
+            /* Phone (a ~1000x460 design box held upright, a 200px rail): a
+               teammate card keeps its name row and HP and drops the
+               where / seal / ping line, which the Party status dialog has */
+            :host-context(.phone) .peer {
+                padding: 4px 10px 6px;
+                gap: 4px;
+            }
+
+            :host-context(.phone) .peer-detail {
+                display: none;
+            }
+
+            /* Visually hidden, still announced — the team letter is the part
+               a screen reader needs; the glyph beside it is aria-hidden */
             .sr-only {
                 position: absolute;
                 width: 1px;

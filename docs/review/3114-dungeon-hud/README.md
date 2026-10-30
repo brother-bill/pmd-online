@@ -423,3 +423,77 @@ Self-review, three passes:
    gap, clear of the rail and the chat corner at both sizes. Found, not
    fixed: the strip is still the old black panel beside the new frame.
    That is the leader ticket's.
+
+## The rail (built 2026-10-30)
+
+`app-party-sidebar` and the buffered-action chip are panels of the family
+now. `after-rail/` holds the shots (`node scripts/capture-dungeon-hud.cjs
+<base> docs/review/3114-dungeon-hud/after-rail rail`), each beside the rail
+element alone (`*-rail.png`, whose top edge cuts the sync chip: the chip
+rides above the element's box, into the rail's reserved margin).
+
+| file | what |
+|---|---|
+| `rail-solo-{1920,2560}-{bright,dark}.png` | solo: the combat banner and the Status button on its panel |
+| `rail-party-{1920,2560}-bright.png` | two staged teammates (`stagePeer`: Mika 31/44, Jo 9/40) staged after the floor started, so no floor sync: actions panel and two cards |
+| `rail-party-{2560,1920}-dark.png` | the same two, staged BEFORE the floor, so the floor syncs and we host it: the round banner, the Syncing chip on its edge, the wait line, the danger and round chips, Jo as floor host, and Jo muted from the rail's own toggle |
+| `rail-party-phone.png` | the 200px phone rail: name row and HP only |
+
+A spar is not stageable (the match is floor-sync state a second client
+owns), so the sparring cues have no shot; their CSS and markup are
+unchanged and pinned in `party-sidebar.component.spec.ts`. Neither is a
+teammate down (the host orders it). In `rail-party-1920-dark.png` the
+floor did not paint: the page had spent its turn clocks waiting on two
+teammates who never act. The rail is the subject, and the 2560 shot of the
+same floor shows it over the crater.
+
+- **Chrome**: the turn banner, the wait line, the host line, the actions
+  panel and each teammate card take `chrome.panel-frame`. The banner keeps
+  its state colour on the frame (`--pmd-info` in a fight, `--pmd-gold-bright`
+  on our move, `--pmd-ok` exploring), and it and the wait line put
+  `box-sizing: content-box` back after the mixin, so the two-line banner and
+  the one-line reserved slot are the heights they were. The sync chip is on
+  `--dhud-panel-bg`. No colour literal is left in the styles (spec).
+- **Teammate cards** are the AI ally's pill: the name row (team mark, rank
+  badge, name, crown, mute, chips), where they are with the ping beside it,
+  the seal, then `app-dungeon-hud-meter` (`dungeon.hud.hp` for its key,
+  `story.party.hp` for its spoken label). The number is beside the bar, and
+  low HP is the meter's notched fill as well as red. The detail is a two-row
+  grid now: the seal's word and the ping's 8ch did not share one row of the
+  260px rail (pass 2 of the layout captures). A long place wraps in its
+  column rather than being cut.
+- **Chips** are words in accents, not boxed chips: a round chip comes and
+  goes every round, and a box taller than the name would grow the row.
+  Danger `--pmd-warn`, done `--pmd-ok`, down `--dhud-hp-low` (4.6:1 on the
+  panel over white, now in `ui-colours.config.spec.ts`).
+- **Mute** is `<button libGameBtn variant="ghost">` with `aria-pressed`; its
+  `.active` rule is gone, and muted reads as ngx-ui's selected state (a gold
+  fill and border). The party sidebar's `pmd/no-raw-interactive` allowance
+  is deleted.
+- **Buttons**: every one sits on a panel. Status and Co-op Status share a
+  row while their labels fit and wrap one to a row when not (Spanish), and
+  set the game font. The buffered-action chip paints the panel itself, its
+  frame dashed gold.
+- **Phone**: a card keeps its name row and HP and drops the detail rows
+  (the Party status dialog has them).
+
+### Self-review log
+
+1. **Pass 1**
+   - Found: a teammate's detail still took three rows (where, seal, ping),
+     as in the layout captures. Fixed in pass 2.
+   - Looked into: the solo banner looks tall for its one line. Measured: it
+     is the box it was (`--ui-font-scale` 3, the game font's glyphs small in
+     a 1.3 line), two lines held whatever it says. Not changed.
+2. **Pass 2** (recaptured)
+   - Found: at 1920x1080 with the floor syncing (banner, wait slot, host
+     line, two buttons, two cards) the rail clipped Jo's card at the dock's
+     edge, HP included; each card was 183px. Fixed: the actions share one
+     row (66px, not 118), and the cards' gap and padding are tighter.
+     Probed: the whole rail fits that window with a pixel to spare.
+3. **Pass 3** (final): both floors, both sizes and the phone. Nothing clips,
+   and the frames match the leader strip's and the map plate's. The pressed
+   mute's gold reads apart from the speaker glyph, and the low bar's notches
+   are visible at both sizes. Found, not fixed: with three teammates (or a
+   job list) at 1920 the rail still gives way at its bottom edge, which is
+   the shell's documented order (the tracker first, then the last cards).

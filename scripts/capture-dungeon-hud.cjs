@@ -27,6 +27,13 @@
  *     over the bright and the dark floor at both sizes and on the portrait
  *     phone, each with a `-crop` of the log's corner, plus the square with
  *     the same chat lines (`hub`), whose log must not have changed;
+ *   - `rail`: the right rail (#3114's rail ticket). Solo over both floors at
+ *     both sizes, then two staged teammates (`stagePeer` with HP, one of
+ *     them low) over both floors at both sizes, the second floor with one
+ *     teammate muted from the rail's own toggle, and the party on the
+ *     portrait phone. Each also as the rail element alone (`*-rail.png`).
+ *     A spar is not stageable (the match is floor-sync state a second
+ *     client owns), so it has no shot;
  *   - anything else (`a`, `b`): both sizes over the bright AND the dark floor,
  *     then the party shot and the portrait phone.
  *
@@ -158,7 +165,7 @@ async function backToSquare(page) {
  * spend two waiting turns under Poison so the HP bar is off full and the
  * status chips have something to say.
  */
-async function enterFloor(page, floor, { party = false, poison = true, spare = false } = {}) {
+async function enterFloor(page, floor, { party = false, poison = true, spare = false, peers = false } = {}) {
     if (party) {
         await page.evaluate(async dungeonId => {
             const api = window.__pmdTestApi;
@@ -181,6 +188,7 @@ async function enterFloor(page, floor, { party = false, poison = true, spare = f
     if (spare) await spareTheLeader(page);
     if (poison) await page.evaluate(() => window.__pmdTestApi.applyStatusToPlayer('poison'));
     for (let i = 0; i < 2; i++) await takeTurn(page, () => page.keyboard.press('Space'));
+    if (peers && !party) await stagePeers(page);
     if (party) {
         await page.evaluate(peers => {
             const api = window.__pmdTestApi;
@@ -202,6 +210,64 @@ async function enterFloor(page, floor, { party = false, poison = true, spare = f
         }, PEERS);
     }
     await page.waitForTimeout(1500); // COMMAND: bars' 300ms width transition and the chips' icons.
+}
+
+/** The two teammates of `PEERS`, standing beside the leader on this floor. */
+async function stagePeers(page) {
+    await page.evaluate(peers => {
+        const api = window.__pmdTestApi;
+        const p = api.dungeonState().player;
+        peers.forEach((peer, i) =>
+            api.stagePeer({
+                ...peer,
+                location: 'dungeon',
+                x: (p.position.x + 2 + i) * 24,
+                y: p.position.y * 24,
+            }),
+        );
+    }, PEERS);
+}
+
+/** The whole page, then the rail element alone. */
+async function shootRail(page, name) {
+    await shoot(page, name);
+    const file = path.join(OUT, `${PREFIX}-${name}-rail.png`);
+    await page.locator('app-party-sidebar').screenshot({ path: file });
+    console.log('wrote', file);
+}
+
+async function captureRail(browser) {
+    const solo = await newPage(browser, DESKTOP);
+    await enterFloor(solo, FLOORS.bright);
+    await shootRail(solo, 'solo-1920-bright');
+    await solo.setViewportSize(WIDE);
+    await shootRail(solo, 'solo-2560-bright');
+    await backToSquare(solo);
+    await enterFloor(solo, FLOORS.dark, { poison: false });
+    await shootRail(solo, 'solo-2560-dark');
+    await solo.setViewportSize(DESKTOP);
+    await shootRail(solo, 'solo-1920-dark');
+    await solo.context().close();
+
+    // Its own page: a third floor on one page takes the renderer down.
+    const party = await newPage(browser, DESKTOP);
+    await enterFloor(party, FLOORS.bright, { peers: true });
+    await shootRail(party, 'party-1920-bright');
+    await party.setViewportSize(WIDE);
+    await shootRail(party, 'party-2560-bright');
+    await backToSquare(party);
+    await enterFloor(party, FLOORS.dark, { poison: false, peers: true });
+    // The rail's own toggle, by its accessible name: Jo muted in chat.
+    await party.getByRole('button', { name: 'Mute Jo in chat' }).click();
+    await shootRail(party, 'party-2560-dark');
+    await party.setViewportSize(DESKTOP);
+    await shootRail(party, 'party-1920-dark');
+    await party.context().close();
+
+    const phone = await newPage(browser, PHONE, { isMobile: true, hasTouch: true });
+    await enterFloor(phone, FLOORS.bright, { peers: true });
+    await shootRail(phone, 'party-phone');
+    await phone.context().close();
 }
 
 /**
@@ -341,8 +407,8 @@ async function newPage(browser, viewport, extra = {}) {
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
-    if (PREFIX === 'minimap') {
-        await captureMinimap(browser);
+    if (PREFIX === 'minimap' || PREFIX === 'rail') {
+        await (PREFIX === 'rail' ? captureRail(browser) : captureMinimap(browser));
         await browser.close();
         return;
     }

@@ -105,7 +105,16 @@ class FakeFloorSync {
 /** Just enough of a leader for the rail: the solo banner reads its tile. */
 const LEADER = { isPlayer: true, position: { x: 4, y: 4 }, stats: { hp: 30 } };
 
-function render(session = new FakeSession(), leader: object | null = null) {
+/** Chat on, with `muted` muted: the mute toggle's two states. */
+function chatStub(muted: readonly string[] = []) {
+    return { chatEnabled: () => true, isMuted: (name: string) => muted.includes(name), toggleMute: vi.fn() };
+}
+
+function render(
+    session = new FakeSession(),
+    leader: object | null = null,
+    chat: object = { chatEnabled: () => false, isMuted: () => false, toggleMute: vi.fn() },
+) {
     const floorSync = new FakeFloorSync();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -115,10 +124,7 @@ function render(session = new FakeSession(), leader: object | null = null) {
             { provide: TranslationService, useValue: transStub },
             { provide: DialogService, useValue: {} },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
-            {
-                provide: ChatService,
-                useValue: { chatEnabled: () => false, isMuted: () => false, toggleMute: vi.fn() },
-            },
+            { provide: ChatService, useValue: chat },
             {
                 provide: DungeonTurnStore,
                 useValue: {
@@ -146,7 +152,7 @@ function render(session = new FakeSession(), leader: object | null = null) {
             fixture.detectChanges();
         }
     };
-    return { fixture, session, floorSync, root, slot, live, shape, tick };
+    return { fixture, session, floorSync, chat, root, slot, live, shape, tick };
 }
 
 describe('party sidebar turn clock (owner report 2026-10-05)', () => {
@@ -412,13 +418,90 @@ describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
         expect(chip).not.toContain('pointer-events: auto');
     });
 
-    it('the actions panel is the HUD panel and takes no clicks; its buttons do', () => {
+    it('the actions panel is a panel of the HUD family and takes no clicks; its buttons do', () => {
         const panel = rule('.rail-actions');
-        expect(panel).toContain('background: var(--hud-panel-bg);');
-        expect(panel).toContain('border: var(--hud-panel-border);');
-        expect(panel).toContain('border-radius: 4px;');
+        expect(panel).toContain('@include chrome.panel-frame;');
         expect(panel).not.toContain('pointer-events');
         expect(rule('.status-btn')).toContain('pointer-events: auto');
         expect(rule('.forfeit')).toContain('pointer-events: auto');
+        expect(rule('.mute-btn')).toContain('pointer-events: auto');
+    });
+
+    it('every box in the rail is drawn from the chrome partial (#3114)', () => {
+        expect(SOURCE).toContain("@use './dungeon-hud-chrome' as chrome;");
+        for (const selector of ['.turn-banner', '.wait-line', '.peer', '.host-self', '.rail-actions']) {
+            expect(rule(selector), selector).toContain('@include chrome.panel-frame;');
+        }
+        // The banner and the wait slot are sized by their CONTENT, so the
+        // panel's border-box is put back after the mixin
+        for (const selector of ['.turn-banner', '.wait-line']) {
+            const body = rule(selector);
+            expect(body.indexOf('box-sizing: content-box'), selector).toBeGreaterThan(
+                body.indexOf('@include chrome.panel-frame;'),
+            );
+        }
+    });
+
+    it('speaks in the shell tokens: no colour literal, no old HUD panel, no .active toggle style', () => {
+        const from = SOURCE.indexOf('styles: [');
+        const styles = SOURCE.slice(from, SOURCE.indexOf('\n    ],\n})', from)).replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(styles).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+        expect(styles).not.toMatch(/rgba?\(/);
+        expect(styles).not.toContain('--hud-panel-');
+        expect(styles).not.toContain('.active');
+        expect(rule('.turn-banner.roam')).toContain('var(--pmd-ok)');
+        expect(rule('.round-chip.done')).toContain('var(--pmd-ok)');
+        expect(rule('.danger-chip')).toContain('var(--pmd-warn)');
+        expect(rule('.down-chip')).toContain('var(--dhud-hp-low)');
+    });
+
+    it('keeps the sparring cues: a dashed edge on an opponent card', () => {
+        expect(rule('.peer.opponent')).toContain('border-style: dashed');
+    });
+});
+
+describe('party sidebar teammate card (#3114)', () => {
+    const card = (root: HTMLElement) => root.querySelector<HTMLElement>('.peer')!;
+
+    it('the mute control is a ghost libGameBtn toggle with aria-pressed, on the card', () => {
+        const { fixture, root, chat } = render(new FakeSession(), null, chatStub());
+        const mute = card(root).querySelector<HTMLButtonElement>('button.mute-btn')!;
+        expect(mute).not.toBeNull();
+        expect(mute.hasAttribute('libgamebtn')).toBe(true);
+        expect(mute.classList).toContain('lib-game-btn');
+        expect(mute.getAttribute('variant')).toBe('ghost');
+        expect(mute.getAttribute('type')).toBe('button');
+        expect(mute.getAttribute('aria-pressed')).toBe('false');
+        expect(mute.getAttribute('aria-label')).toBe('Mute Bo in chat');
+        expect(mute.classList).not.toContain('active');
+
+        mute.click();
+        expect((chat as ReturnType<typeof chatStub>).toggleMute).toHaveBeenCalledWith('Bo');
+        fixture.destroy();
+
+        const muted = render(new FakeSession(), null, chatStub(['Bo']));
+        const pressed = card(muted.root).querySelector<HTMLButtonElement>('button.mute-btn')!;
+        expect(pressed.getAttribute('aria-pressed')).toBe('true');
+        expect(pressed.classList).not.toContain('active');
+    });
+
+    it('HP is the leader panel\'s meter: the number beside the bar, one spoken label', () => {
+        const { root } = render();
+        const meter = card(root).querySelector<HTMLElement>('app-dungeon-hud-meter')!;
+        expect(meter).not.toBeNull();
+        expect(meter.getAttribute('role')).toBe('img');
+        expect(meter.getAttribute('aria-label')).toBe('20 of 30 HP');
+        expect(meter.querySelector('.value')!.textContent!.trim()).toBe('20/30');
+        expect(meter.querySelector('.fill')!.contains(meter.querySelector('.value'))).toBe(false);
+        expect(card(root).querySelector('.hp-bar, .hp-fill')).toBeNull();
+    });
+
+    it('a low teammate reads low by the fill\'s shape as well as its colour', () => {
+        const session = new FakeSession();
+        session.peers.set([{ ...peer(BO, 'Bo'), hp: 6, maxHp: 30 }]);
+        const { root } = render(session);
+        const meter = card(root).querySelector<HTMLElement>('app-dungeon-hud-meter')!;
+        expect(meter.getAttribute('data-tone')).toBe('low');
+        expect(meter.querySelector('.fill')!.classList).toContain('tone-low');
     });
 });
