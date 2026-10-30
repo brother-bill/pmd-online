@@ -4,17 +4,22 @@ import { enterNorth, openApp, playFromMenu } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
 
 /**
- * A reload mid-bout settles the SAME bout, once (doc 64 v2 §1.5 R11, the
- * sealed seed).
+ * A reload mid-bout settles the SAME bout, once, with the seed used in it
+ * (doc 64 v2 §1.5 R11, the sealed seed; §4.3 S5, a use saved before its
+ * turn).
  *
  * Start seals a seed into the run's receipt (`colosseum.run.v3`'s bout
  * record) before the first frame plays, and the settle is the run service's
- * own re-run of that seed, never what the screen showed.
+ * own re-run of that seed, never what the screen showed. A seed used from
+ * the pouch is saved into the same record, and taken from the pouch in the
+ * same save, before the turn it is for is shown.
  * `colosseum-army-receipt.spec` proves the reducer settles a seed once and
- * refuses the second; what only a browser has is the rest of the loop: a
- * real page load over the same IndexedDB in the middle of the bout, the
- * arena re-entered, the sealed bout replayed from its seed, and the run
- * moved on exactly once.
+ * refuses the second, and that a use is replayed rather than asked again;
+ * what only a browser has is the rest of the loop: the item key and the
+ * item panel on real keys (U, then Enter on the pouch and on the target),
+ * a real page load over the same IndexedDB in the middle of the bout, the
+ * arena re-entered, the sealed bout replayed from its seed with the use in
+ * it, and the run moved on exactly once with the token still spent.
  *
  * A reload, not a cold context (this app's CLAUDE.md): `openApp` is a new
  * Angular, RxDB and Phaser boot over the save the bout was sealed in.
@@ -29,7 +34,8 @@ interface ColosseumView {
         bout: number;
         hearts: number;
         purse: number;
-        sealed: { bout: number; seed: number } | null;
+        items: { item: string; count: number }[];
+        sealed: { bout: number; seed: number; uses: { turn: number; item: string; target: unknown }[] } | null;
         last: { bout: number; winner: string | null; outcome: string; prize: number } | null;
     } | null;
     sealedWinner: string | null;
@@ -55,8 +61,13 @@ async function enterArena(page: Page): Promise<void> {
     await waitForScene(page, 'ColosseumScene');
 }
 
+/** The token the test puts in the pouch, and how many: one, so the use empties it. */
+const SEED = 'blast_seed';
+
 test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => {
-    test('the sealed bout replays from its seed after a reload and settles once', async ({ game }) => {
+    test.describe.configure({ mode: 'serial' });
+
+    test('a seed used mid-bout survives a reload: the sealed bout replays it and settles once', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
         await page.evaluate(async () => {
@@ -77,19 +88,47 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         // The entry fee and one random starter: straight to bout 1.
         await page.getByTestId('colosseum-start').click();
         await expect(panel).toHaveAttribute('data-phase', 'place');
+        // A seed in the pouch, as the Spoils would leave one (between bouts only).
+        expect(await page.evaluate((item: string) => (window as any).__pmdTestApi.colosseumGrantItems(item, 1), SEED)).toBe(true);
+        expect((await colosseum(page))!.run!.items).toEqual([{ item: SEED, count: 1 }]);
         await page.getByTestId('colosseum-to-sand').click();
         // Placement: the default line-up.
         const placement = page.getByTestId('colosseum-placement');
         await placement.getByRole('button', { name: 'Start the bout' }).click();
-        // The bout is up and playing at 1×: the reload lands mid-bout.
+        // The bout is up and playing at 1×: the use and the reload land mid-bout.
         await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
         await page.getByTestId('colosseum-speed-1').click();
-        await expect(page.getByTestId('colosseum-turn')).toHaveText(/Turn ([2-9]|\d\d)\//);
+
+        // ── the seed, on real keys: U asks for the panel at the next turn boundary ──
+        const status = page.getByTestId('colosseum-items-status');
+        const items = page.getByTestId('colosseum-items');
+        await expect(status).toHaveAttribute('data-state', 'open');
+        await expect(async () => {
+            // U toggles, so it is pressed only while no use is asked for yet
+            // (a press before the bout's first turn is up does nothing).
+            if (!(await items.isVisible()) && (await status.getAttribute('data-state')) === 'open') await page.keyboard.press('u');
+            await expect(items).toBeVisible({ timeout: 5_000 });
+        }).toPass({ timeout: 30_000 });
+        // The pouch: the cursor is on its one stack; Enter takes it.
+        await expect(items).toHaveAttribute('data-phase', 'pouch');
+        await expect(page.getByTestId('colosseum-items-stack-0')).toBeFocused();
+        await page.keyboard.press('Enter');
+        // The target: the cursor is on the first foe; Enter throws it.
+        await expect(items).toHaveAttribute('data-phase', 'target');
+        await expect(page.getByTestId('colosseum-items-target-0')).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(items).toHaveCount(0);
+        await expect.poll(async () => (await colosseum(page))!.run!.sealed!.uses.length).toBe(1);
+
         const before = (await colosseum(page))!;
         expect(before.phase).toBe('bout');
-        expect(before.run!.sealed).not.toBeNull();
+        expect(before.run!.items).toEqual([]);
         const { id, rev } = before.run!;
-        const seed = before.run!.sealed!.seed;
+        const { seed, uses } = before.run!.sealed!;
+        expect(uses[0]).toMatchObject({ item: SEED });
+        // The bout plays on past the boundary the seed was saved for, then the reload.
+        await expect.poll(async () => Number((await page.getByTestId('colosseum-turn').textContent())?.match(/Turn (\d+)\//)?.[1] ?? 0))
+            .toBeGreaterThanOrEqual(uses[0]!.turn);
 
         // ── the reload ──
         await openApp(page);
@@ -98,19 +137,24 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await page.evaluate(() => (window as any).__pmdTestApi.colosseumGate(true));
         await enterArena(page);
 
-        // Back in the arena the sealed bout plays again — the same seed — and
-        // settles on the winner the receipt sealed.
+        // Back in the arena the sealed bout plays again — the same seed, the
+        // same use, the token still spent — and settles on the winner the
+        // receipt sealed.
         await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
         const replay = (await colosseum(page))!;
-        expect(replay.run).toMatchObject({ id, rev, sealed: { seed } });
+        expect(replay.run).toMatchObject({ id, rev, items: [], sealed: { seed, uses } });
         expect(replay.sealedWinner).toBe(before.sealedWinner);
         await page.getByTestId('colosseum-speed-3').click();
+        // The use is replayed, never asked for again: the bout plays through
+        // to its result with no item panel in its way.
         await expect(page.getByTestId('colosseum-result')).toBeVisible({ timeout: 60_000 });
+        await expect(items).toHaveCount(0);
 
         const after = (await colosseum(page))!;
-        // One settle: one revision past the seal (bout 1's bell never rings),
-        // the bout counter moved by one.
-        expect(after.run).toMatchObject({ id, rev: rev + 1, bout: before.run!.bout + 1, sealed: null });
+        // One settle: one revision past the use (the emptied pouch marks no
+        // turn watched, and bout 1's bell never rings), the bout counter moved
+        // by one, and the token not given back.
+        expect(after.run).toMatchObject({ id, rev: rev + 1, bout: before.run!.bout + 1, items: [], sealed: null });
         expect(after.run!.last).toMatchObject({ bout: 0, winner: before.sealedWinner });
         expect(after.run!.purse).toBe(after.run!.last!.prize);
         expect(after.run!.hearts).toBe(before.run!.hearts - (after.run!.last!.outcome === 'lose' ? 1 : 0));
