@@ -7,14 +7,13 @@ import {
     input,
     linkedSignal,
     output,
-    signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PortraitLoaderService } from '../../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { SpeciesArtCache } from '../../../species-art-note/species-art-cache';
-import { MoveDetailsComponent } from '../../../move-details/move-details.component';
+import { MovePreviewDirective } from '../../../move-details/move-preview.directive';
 import { TypeChipComponent } from '../../../type-chip/type-chip.component';
 import {
     ARMY_PICKER_CARD_COLUMNS,
@@ -46,10 +45,10 @@ let nextPickerId = 0;
  *   the copies (an opponent's two of a kind; one of each needs no number).
  *   An offer's card is a `libGameBtn variant="card"` with
  *   `aria-pressed` for picked; the army's and the opponent's are not controls.
- * - Each move is its own `libGameBtn`. Focus (Tab, the arrows, the pad's
- *   walk) and pointerenter both show it in the one details pane under the
- *   columns, which every move button names in `aria-describedby`. The pane
- *   is always there, so nothing is hover-only and nothing reflows.
+ * - Each move is its own `libGameBtn` with `appMovePreview`: pointing at
+ *   it, focusing it (Tab, the arrows, the pad's walk) or tapping it shows
+ *   its details in the move preview card beside its card's move list
+ *   (`app-move-preview`, which the HUD mounts over the whole overlay).
  * - The columns are a fixed-width grid that never wraps, and a card's level
  *   and copies sit in fixed-width columns of their own, so they line up
  *   down a column and across the three.
@@ -62,7 +61,7 @@ let nextPickerId = 0;
     selector: 'app-colosseum-army-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, TranslatePipe, LibGameButtonDirective, MoveDetailsComponent, TypeChipComponent],
+    imports: [NgTemplateOutlet, TranslatePipe, LibGameButtonDirective, MovePreviewDirective, TypeChipComponent],
     template: `
         <section class="picker lib-game-focus-strong"
             data-testid="colosseum-army-picker"
@@ -131,10 +130,6 @@ let nextPickerId = 0;
                 }
             </div>
 
-            <div class="details" data-testid="army-picker-details">
-                <app-move-details [id]="ids.details" [move]="activeMove()" />
-            </div>
-
             <div class="foot">
                 <p class="status" role="status" data-testid="army-picker-status">
                     @if (busy()) {
@@ -192,7 +187,7 @@ let nextPickerId = 0;
         </ng-template>
 
         <ng-template #movesTpl let-card>
-            <ul class="moves" [attr.aria-label]="'story.colosseum.picker.moves' | translate: { species: card.fighter.species }">
+            <ul class="moves" data-move-list [attr.aria-label]="'story.colosseum.picker.moves' | translate: { species: card.fighter.species }">
                 @for (move of card.fighter.moves; track $index) {
                     <li>
                         <button type="button"
@@ -200,10 +195,7 @@ let nextPickerId = 0;
                             class="move"
                             lang="en"
                             [attr.data-move]="move"
-                            [attr.aria-describedby]="ids.details"
-                            (focus)="showMove(move)"
-                            (pointerenter)="showMove(move)"
-                            (click)="showMove(move)">
+                            [appMovePreview]="move">
                             {{ move }}
                         </button>
                     </li>
@@ -357,13 +349,6 @@ let nextPickerId = 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 opacity: 0.8;
             }
-            .details {
-                box-sizing: border-box;
-                min-height: 132px;
-                padding: 10px 12px;
-                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
-                border-radius: 6px;
-            }
             .foot {
                 display: flex;
                 align-items: center;
@@ -397,7 +382,6 @@ export class ColosseumArmyPickerComponent {
         army: `colosseum-army-picker-${this.instance}-army`,
         offers: `colosseum-army-picker-${this.instance}-offers`,
         opponent: `colosseum-army-picker-${this.instance}-opponent`,
-        details: `colosseum-army-picker-${this.instance}-details`,
     };
     protected readonly cardColumns = ARMY_PICKER_CARD_COLUMNS;
     protected readonly gap = ARMY_PICKER_GAP_PX;
@@ -409,9 +393,6 @@ export class ColosseumArmyPickerComponent {
         source: this.view,
         computation: () => [],
     });
-
-    /** The move the details pane shows: the last one focused or pointed at. */
-    protected readonly activeMove = signal<string | null>(null);
 
     protected readonly limit = computed(() => pickLimit(this.picks(), this.view().offers.length));
 
@@ -456,10 +437,6 @@ export class ColosseumArmyPickerComponent {
     protected toggle(id: string): void {
         if (this.busy()) return;
         this.picked.set(togglePick(this.picked(), id, this.limit()));
-    }
-
-    protected showMove(move: string): void {
-        this.activeMove.set(move);
     }
 
     protected confirm(): void {

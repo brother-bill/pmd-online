@@ -24,27 +24,26 @@ export const moveCategoryKey = (category: MoveDetails['category']): string =>
  *
  * ## The host pattern
  *
- * A move list beside this panel is one `libGameBtn` per move. Each button's
- * `(focus)` and `(pointerenter)` set the host's active move, which is this
- * panel's `move` input, and each button carries `aria-describedby` pointing
- * at this panel's `id`, so a screen reader reads the details when the button
- * gets focus. Focus is what made that button's move the active one, so the
- * details it reads are its own:
+ * A move list is one `libGameBtn` per move, each with `appMovePreview`
+ * (`move-preview.directive.ts`), inside an element marked `data-move-list`.
+ * The screen mounts one `app-move-preview`, which draws this panel in a card
+ * beside that list for the move pointed at, focused (Tab, the arrows, the
+ * pad's walk) or tapped, and every move button names it in
+ * `aria-describedby`, so a screen reader reads the details with the button:
  *
  * ```html
- * @for (name of moves(); track name) {
- *     <button type="button" libGameBtn variant="secondary"
- *         aria-describedby="army-move-details"
- *         (focus)="active.set(name)" (pointerenter)="active.set(name)"
- *         (click)="choose(name)">{{ name }}</button>
- * }
- * <app-move-details id="army-move-details" [move]="active()" />
+ * <ul data-move-list>
+ *     @for (name of moves(); track name) {
+ *         <li><button type="button" libGameBtn variant="secondary" [appMovePreview]="name">{{ name }}</button></li>
+ *     }
+ * </ul>
+ * <app-move-preview />
  * ```
  *
- * The panel stays in the layout whatever is active, never a hover-only
- * popup: a keyboard, pad or touch player has no hover, and a panel that
- * comes and goes reflows the list under the pointer. With no move it shows
- * one line saying to pick one, in the same box.
+ * The card never covers the list it came from, a pointer may rest on it, a
+ * tap elsewhere or Escape puts it away, and it is never hover-only: a
+ * keyboard, pad or touch player reaches it the same way. With no move this
+ * panel shows one line saying to pick one.
  */
 @Component({
     selector: 'app-move-details',

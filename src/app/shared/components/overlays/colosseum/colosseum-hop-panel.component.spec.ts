@@ -4,6 +4,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../testing/fakes/translation';
 import { ColosseumHudStore, type ColosseumHopPrompt } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
+import { MovePreviewController } from '../../move-details/move-preview.controller';
 import { ColosseumHopPanelComponent } from './colosseum-hop-panel.component';
 
 /**
@@ -107,6 +108,24 @@ describe('ColosseumHopPanelComponent — the panel', () => {
         const el = mount('keyboard', { ...PICK, current: 'r0' } as ColosseumHopPrompt);
         expect(el.querySelector('[data-testid=colosseum-hop-fighter-0]')?.getAttribute('aria-current')).toBe('true');
         expect(el.querySelector('[data-testid=colosseum-hop-release]')).not.toBeNull();
+    });
+
+    it('each move on an order shows what it does by focus or pointer, in the card above the panel', () => {
+        const el = mount('keyboard', ORDER);
+        document.body.appendChild(el);
+        onTestFinished(() => el.remove());
+        const preview = TestBed.inject(MovePreviewController);
+        const move = el.querySelector<HTMLButtonElement>('[data-testid=colosseum-hop-move-0]')!;
+        expect(move.getAttribute('aria-describedby')).toBe(preview.id);
+        expect(move.closest('[data-move-list]')).not.toBeNull();
+        move.focus();
+        expect(preview.move()).toBe('Karate Chop');
+        // Above the panel, so the card never covers the targets column.
+        expect(preview.active()!.sides()[0]).toBe('above');
+        move.blur();
+        expect(preview.move()).toBeNull();
+        move.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        expect(preview.move()).toBe('Karate Chop');
     });
 
     it('offers wait, switch and hand back on an order, the facing, and the aimed use of the move', () => {

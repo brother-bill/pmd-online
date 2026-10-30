@@ -164,6 +164,44 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(m.sand).toEqual([0]);
     });
 
+    it('the scouting report\'s moves show what they do: focused, pointed at or tapped', async () => {
+        const m = await mount();
+        await start(m);
+        const red = q(m.root, 'colosseum-scout-red')!;
+        const moves = [...red.querySelectorAll<HTMLButtonElement>('[data-move-list] button.move')];
+        expect(moves.length).toBeGreaterThan(0);
+        // The one preview card, drawn over the HUD, names every move button.
+        const card = m.root.querySelector<HTMLElement>('app-move-preview')!;
+        const details = card.querySelector('app-move-details')!;
+        expect(card.hidden).toBe(true);
+        expect(moves.every(b => b.classList.contains('lib-game-btn') && b.getAttribute('aria-describedby') === details.id)).toBe(true);
+        const shown = () => (card.hidden ? null : card.getAttribute('data-move'));
+
+        const first = moves[0]!;
+        const name = first.getAttribute('data-move')!;
+        first.focus();
+        await m.settle();
+        expect(shown()).toBe(name);
+        expect(details.querySelector('[data-field="name"]')!.textContent!.trim()).toBe(name);
+        q<HTMLButtonElement>(m.root, 'colosseum-to-sand')!.focus();
+        await m.settle();
+        expect(shown()).toBeNull();
+
+        first.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        await m.settle();
+        expect(shown()).toBe(name);
+        first.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+        await m.settle();
+        expect(shown()).toBeNull();
+
+        first.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+        await m.settle();
+        expect(shown()).toBe(name);
+        q(m.root, 'colosseum-prize')!.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+        await m.settle();
+        expect(shown()).toBeNull();
+    });
+
     it('keeps the door shut, and says why, when carried Poké cannot cover the fee', async () => {
         const m = await mount(FEE - 1);
         expect(panelPhase(m.root)).toBe('start');
