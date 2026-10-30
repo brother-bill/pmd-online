@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../testing/fakes/translation';
 import { ColosseumHudStore, type ColosseumHudActions, type ColosseumWatch } from '../../../../core/services/colosseum/colosseum-hud.store';
@@ -40,7 +41,8 @@ function mount(providers: unknown[]): {
     root: HTMLElement;
 } {
     TestBed.configureTestingModule({
-        imports: [ColosseumHudComponent],
+        // ngx-translate for the move preview card the HUD always mounts.
+        imports: [ColosseumHudComponent, TranslateModule.forRoot()],
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
             { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly() } },
