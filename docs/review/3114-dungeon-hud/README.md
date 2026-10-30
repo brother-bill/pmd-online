@@ -251,6 +251,125 @@ button sit is clear. No panel is restyled yet.
 - **Labels**: B needs no new visible label outside the leader panel, so no
   locale file changed.
 
+## The leader panel (built 2026-10-30)
+
+`app-dungeon-status-panel` is the leader strip now, on the shell's chrome
+and tokens. `after-leader/` holds its shots, taken the same way (`node
+scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-leader leader`).
+The party shot now carries a fourth status (Light Screen) and is taken at
+both sizes (`leader-party.png`, `leader-party-2560.png`).
+
+- **One strip**: the floor plate (`<h2>`, `dungeon.hud.floor`, a header
+  strip in `--dhud-header-text`), the name row, HP, Belly, and one chip list
+  (`<ul>`, named "Weather and conditions") holding the weather chip (dashed
+  edge, dim word) and the status chips. No number is on a fill. The chip
+  cell has a zero flex basis: it stays on the strip's first line and wraps
+  its own chips, and the whole cell wraps under the meters only when its
+  widest chip does not fit (a phone). The element name is unchanged.
+- **Sub-pieces** in `dungeon-hud-overlay/leader-panel/`, imported by the
+  panel only: `app-dungeon-hud-meter` (key, track, number; `role="img"`
+  with one translated label; `data-tone` ok / warn / low / belly),
+  `app-dungeon-hud-name-row` (shiny mark as a named image, name, MEGA,
+  Capped, level) and `weather-name.ts`. The rail ticket can take the meter
+  for a teammate's HP from there.
+- **HP states without colour**: ok is a solid fill, warn is hatched (135deg
+  stripes), low is cut into segments (90deg notches).
+  `leader-probe-hp-tones.png` shows the leader at warn and the ally at low,
+  staged by setting the fills' classes in the DOM (the test API has no HP
+  setter), so its numbers do not match its bars.
+- **New keys** under `dungeon.hud.*` in en, es and ja: `floor`, `level`,
+  `mega`, `hp`, `belly`, `hp_aria`, `belly_aria`, `ally_hp_aria`,
+  `conditions`, `weather.<type>` (registered in `i18n-keys.spec.ts`).
+  Status words come from `statusNameKey`, not `STATUS_META.label`.
+- **One new token**, `--dhud-mega-bg` (`#7b1fa2`), for the MEGA tag, with
+  its white-text pair in `ui-colours.config.spec.ts`. The old tag's
+  gradient ended on `#e040fb`, where white text was 3.0:1.
+- **Phone**: the leader's species name folds away and the meters are 200px,
+  so floor, level, both meters, the weather and a status share one line
+  (`leader-phone.png`). The 390x180 pin in `ui-scale.config.spec.ts` now
+  reads `.leader-strip`'s `min-width` (320px).
+
+### Self-review log
+
+1. **Pass 1**
+   - Found: the ally pill's bar was about 55px, after a dead gap that the
+     meter's fixed 2.6em key column left behind "HP". Fixed: the key column
+     defaults to `auto` (`--dhud-meter-key` still sets one width for a
+     stack).
+   - Found: on the phone the chip cell wrapped under the meters, so the
+     strip was two lines. Fixed: the phone's meters are 200px, not 230px.
+   - Found while fixing: the panel's `.seg` flex outranked the meter's own
+     `:host` grid. The cell says `display: grid` again.
+   - Not visible in any shot: HP's warn and low fills. Probed (above); the
+     three fills read apart.
+2. **Pass 2** (recaptured). No new defects. The ally bar fills its pill,
+   and the phone strip is one line.
+3. **Pass 3**: a probe with the four chip words lengthened to about
+   Spanish length at 1920x1080 (`leader-probe-chip-wrap.png`). Nothing
+   overflowed the strip, and the strip stopped 10px short of the rail.
+   - Found: the chip cell dropped to a row of its own (the strip was 142px
+     tall), with its divider against the frame, while its CSS comment said
+     it shrank first. Fixed: `flex: 1 1 0` on the cell. It now wraps
+     inside the first line, the strip is 104px tall, and a short chip list
+     still leaves the strip at its content's width (recaptured
+     `leader-1920-dark.png`).
+## The message log (built 2026-10-29)
+
+The dungeon's message log is the chat widget's resting transcript
+(`shared/components/overlays/chat/chat-widget.component.ts`), in screen space
+in the HUD dock. On a floor its rows are now panels of the family. In the
+town they are not, and nothing there changed. `after-log/` holds the shots,
+taken with `node scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-log log`.
+
+| file | what |
+|---|---|
+| `log-1920-bright.png`, `log-2560-bright.png` | Frosty Forest B1F (seed 3114): six turns beside a Capsakid, then a Quick Chat and a Team Talk line |
+| `log-1920-dark.png`, `log-2560-dark.png` | Dark Crater B1F (seed 3114): the two entry turns, then the same lines |
+| `log-phone.png` | portrait phone 390x844, the bright floor; the log sits under the canvas strip |
+| `log-hub.png` | the square after the runs, same lines: the town log, unchanged |
+| `*-crop.png` | the log's corner of each, 48px of floor round it |
+
+- **Scrim**: `--dhud-log-bg`, `rgba(14, 20, 44, 0.8)`, a new token beside
+  the plate's. The rows were near-black `rgb(6, 6, 12)` at 0.72. The plate's
+  0.7 would leave a peer's `--pmd-info` name at 4.3:1, and the panel's 0.9
+  hides more floor than the owner's "much more transparent" (2026-09-21)
+  allows. Over pure white it composites to `rgb(62, 67, 86)`: body copy
+  9.8:1, `--pmd-info` 6.2:1, a muted line's 0.62 text 4.9:1, all held in
+  `ui-colours.config.spec.ts`.
+- **Frame, radius, drop**: the chrome partial's own `$frame-width`,
+  `$radius` and `$drop-y` / `$drop-colour` (newly split out of `$drop`),
+  turned into the widget's units. One design px is exactly 1/36em there (a
+  12px × magnification font against a magnification/3 `--ui-scale`), so the
+  rows match the HUD panels at every size. The frame is an inset shadow, not
+  a border, so no row's box (and nothing the dock lays out) moved.
+- **Type**: `--dhud-text`, no text-shadow, the family's unsmoothed face.
+  Names keep `--pmd-info`.
+- **Unchanged**: `pointer-events: none` at rest, `.dungeon-chat-open` the one
+  control (a `libGameBtn`, 44px floor), and the composing panel. The class is
+  `.in-dungeon` on `.chat-panel`, bound to `DungeonTurnStore.dungeonActive()`.
+
+### Self-review log
+
+1. **Pass 1**: the dark floor showed the defeat dialog: poison plus four
+   more swings fainted the Lv5 leader, which ends the dungeon log. Fixed in
+   the script: no Poison in this mode. The square also had a "Later" prompt
+   over the log; the script dismisses it.
+2. **Pass 2**: still defeated on Dark Crater. A Flareon one-shots the leader
+   within six turns. Fixed: the dark floor takes no extra swings. The 2560
+   dark crop then showed the log mid idle fade (5s, `BALANCE.chatIdleFadeMs`),
+   because it was the second shot of that floor. Fixed: one more Quick Chat
+   line before each second size.
+3. **Pass 3** (final): rows read as the family on both floors at both sizes
+   and on the phone. Frame and radius match the leader panel's. Found, not
+   this ticket's:
+   - On snow, the chat button's word ("Chat", white) vanishes into the floor
+     and only the glyph and its badge show. Pass 3 of the layout captures
+     saw the same. It is the dock ticket's.
+   - A chat row's team name wraps to two lines ("Rescue / Team") under
+     `.name`'s 35% cap, in the town too.
+   - In `log-1920-bright.png` the newest row's bottom edge sits under the
+     log's scroll edge: the line arrived on the frame before the shot.
+
 ## The map plate (built 2026-10-30)
 
 `after-minimap/` holds its shots (`node scripts/capture-dungeon-hud.cjs <base>

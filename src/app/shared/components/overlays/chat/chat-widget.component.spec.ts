@@ -1601,6 +1601,106 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
     });
 });
 
+/**
+ * The dungeon's message log is the resting transcript, and on a floor it is
+ * one of the dungeon HUD's panels (layout B of #3114): its per-line scrim,
+ * radius, frame and type come from the --dhud-* tokens and the chrome
+ * partial. The town's resting log is not part of that family and must not
+ * change with it.
+ *
+ * Read off the stylesheet Angular actually put in the document, so the
+ * question is "which rules match this row", not "does the source say so".
+ */
+describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
+    /** Every style rule in the widget's emitted sheet, media blocks included. */
+    function widgetRules(): CSSStyleRule[] {
+        const rules: CSSStyleRule[] = [];
+        const walk = (list: CSSRuleList) => {
+            for (const rule of Array.from(list)) {
+                if (rule instanceof CSSStyleRule) rules.push(rule);
+                else if ('cssRules' in rule) walk((rule as CSSGroupingRule).cssRules);
+            }
+        };
+        for (const sheet of Array.from(document.styleSheets)) {
+            const owner = sheet.ownerNode?.textContent ?? '';
+            if (owner.includes('.dungeon-chat-open')) walk(sheet.cssRules);
+        }
+        expect(rules.length, 'the chat widget emitted no stylesheet').toBeGreaterThan(0);
+        return rules;
+    }
+
+    /** The declarations of every rule that matches `el` and paints a --dhud-* token. */
+    function dhudDeclarations(el: Element): string {
+        return widgetRules()
+            .filter(rule => rule.style.cssText.includes('--dhud-') && el.matches(rule.selectorText))
+            .map(rule => rule.style.cssText)
+            .join('\n');
+    }
+
+    it('paints every resting row on a floor from the --dhud-* tokens', async () => {
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('resting');
+        expect(panel.classList).toContain('in-dungeon');
+
+        const combat = panel.querySelector('.message')!;
+        const peer = ui.rows().find(row => row.textContent?.includes('on my way'))!;
+        expect(combat.textContent).toContain('Pikachu used Thunder Shock!');
+        for (const row of [combat, peer]) {
+            const paint = dhudDeclarations(row);
+            expect(paint).toMatch(/background:\s*var\(--dhud-log-bg\)/);
+            expect(paint).toMatch(/inset[^;]*var\(--dhud-frame\)/);
+            expect(paint).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-text\)/);
+            expect(paint).toMatch(/border-radius:/);
+        }
+    });
+
+    it('keeps the town log out of the family', async () => {
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+        ui.detect();
+
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('resting');
+        expect(panel.classList).not.toContain('in-dungeon');
+        expect(ui.rows()).not.toHaveLength(0);
+        for (const row of ui.rows()) expect(dhudDeclarations(row)).toBe('');
+    });
+
+    it('drops the family again when the composer opens', async () => {
+        // Composing has its own panel fill, so a row there is a mute toggle
+        // on that panel, not a scrim of its own.
+        const ui = await onAFloor();
+        ui.press('t');
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        for (const row of ui.rows()) expect(dhudDeclarations(row)).toBe('');
+    });
+
+    it('leaves the dungeon chat button the one control the resting log has', async () => {
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+        const open = panel.querySelector<HTMLButtonElement>('.dungeon-chat-open')!;
+        expect(open.hasAttribute('libgamebtn')).toBe(true);
+        // The family restyles rows only; the resting panel still lets every
+        // pointer through, and the button is still the 44px exception.
+        const restingRules = widgetRules().filter(rule => panel.matches(rule.selectorText));
+        expect(restingRules.map(rule => rule.style.cssText).join('\n')).toMatch(
+            /pointer-events:\s*none/,
+        );
+        const openRules = widgetRules()
+            .filter(rule => open.matches(rule.selectorText))
+            .map(rule => rule.style.cssText)
+            .join('\n');
+        expect(openRules).toMatch(/pointer-events:\s*auto/);
+        expect(openRules).toMatch(/min-height:\s*44px/);
+        expect(openRules).toMatch(/min-width:\s*44px/);
+    });
+});
+
 describe('ChatWidgetComponent — the spot the player parked it in', () => {
     /** A pointer event jsdom will construct, carrying a pointerId. */
     function pointer(type: string, x: number, y: number) {

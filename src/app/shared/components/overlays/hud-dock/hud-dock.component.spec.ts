@@ -187,18 +187,19 @@ describe('HudDockComponent — its sizing and its mount point', () => {
         expect(container.indexOf('<app-hud-dock')).toBeGreaterThan(container.indexOf('<app-home-3d-walk-host'));
     });
 
-    it('is where the three corner items render, with free orders', () => {
+    it('is where the corner items render, with free orders', () => {
         const orders = [
             ['src/app/shared/components/overlays/chat/chat-widget.component.ts', 0],
             ['src/app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts', 10],
             ['src/app/shared/components/overlays/home-editor/home-editor.component.ts', 20],
+            ['src/app/shared/components/overlays/home-editor/home-editor.component.ts', 21],
         ] as const;
         for (const [file, order] of orders) {
             expect(read(file), file).toContain(`appHudDockItem [dockOrder]="${order}"`);
         }
         // None of them keeps a corner of its own any more.
         expect(read(orders[1][0])).not.toMatch(/\.walk-toggle \{[^}]*position:\s*absolute/);
-        expect(read(orders[2][0])).not.toMatch(/\.house-dock \{[^}]*position:\s*absolute/);
+        expect(read(orders[2][0])).not.toMatch(/\.(house-dock|dock-button) \{[^}]*position:\s*absolute/);
         // The walk mode's item is its host's, not the lazy view's: there from
         // the first frame of walk mode, while three.js is still loading.
         expect(read('src/app/features/home-3d/home-3d-view.component.ts')).not.toContain('appHudDockItem');

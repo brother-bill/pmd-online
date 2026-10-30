@@ -7,7 +7,7 @@ import { waitForPlayerControl } from '../helpers/walk';
  * A reload mid-bout settles the SAME bout, once (doc 64 v2 §1.5 R11, the
  * sealed seed).
  *
- * Start seals a seed into the run's receipt (`colosseum.run.v2`'s bout
+ * Start seals a seed into the run's receipt (`colosseum.run.v3`'s bout
  * record) before the first frame plays, and the settle is the run service's
  * own re-run of that seed, never what the screen showed.
  * `colosseum-army-receipt.spec` proves the reducer settles a seed once and
@@ -65,6 +65,7 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
                 await api.markStoryBeat('act1.awakening');
                 await api.markStoryBeat('act1.lugia');
                 await api.markStoryBeat('square.dojo');
+                await api.earnMoney(1000);
             });
             // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
             api.colosseumGate(true);
@@ -73,11 +74,8 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await enterArena(page);
         const panel = page.getByTestId('colosseum-panel');
         await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
+        // The entry fee and one random starter: straight to bout 1.
         await page.getByTestId('colosseum-start').click();
-        const picker = page.getByTestId('colosseum-picker');
-        await expect(picker).toHaveAttribute('data-phase', 'draft');
-        for (const i of [0, 1, 2]) await picker.getByTestId(`army-picker-offer-d${i}`).click();
-        await picker.getByTestId('army-picker-confirm').click();
         await expect(panel).toHaveAttribute('data-phase', 'place');
         await page.getByTestId('colosseum-to-sand').click();
         // Placement: the default line-up.
@@ -116,7 +114,7 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         expect(after.run!.last).toMatchObject({ bout: 0, winner: before.sealedWinner });
         expect(after.run!.purse).toBe(after.run!.last!.prize);
         expect(after.run!.hearts).toBe(before.run!.hearts - (after.run!.last!.outcome === 'lose' ? 1 : 0));
-        // Carried Poké never moves mid-run: the run is free, and pays only at its end.
+        // Carried Poké never moves mid-run: the fee left at the start, and the run pays only at its end.
         expect(after.money).toBe(before.money);
     });
 });

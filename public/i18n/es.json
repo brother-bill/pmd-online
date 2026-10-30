@@ -7444,7 +7444,7 @@
             "venue": "Coliseo de Marowak",
             "gate": {
                 "closed": "Marowak bloquea el arco. «El Coliseo es para miembros del Dojo. Gánate tu sitio en el Dojo primero.»",
-                "cap": "Marowak te despide con la mano: «Ya has sacado bastante de mi libro hoy. Vuelve mañana.»"
+                "cap": "Marowak te despide con la mano: «Ya has ganado bastante en mi arena hoy. Vuelve mañana.»"
             },
             "title": {
                 "bout": "Combate {{n}}",
@@ -7460,8 +7460,8 @@
             "cashout": "Cobrar",
             "corrupt": "Marowak no puede leer tu boleto. No se ha cobrado nada; pide ayuda si sigue pasando.",
             "book": {
-                "loading": "Marowak está abriendo el libro…",
-                "closed": "El libro está cerrado ahora mismo. Vuelve tras la próxima actualización."
+                "loading": "Marowak está preparando el cartel…",
+                "closed": "El cartel no está listo ahora mismo. Vuelve tras la próxima actualización."
             },
             "side": {
                 "red": "Rojo",
@@ -7556,6 +7556,7 @@
             "refusal": {
                 "liveRun": "Ya tienes una partida en curso.",
                 "gateClosed": "La puerta está cerrada por hoy.",
+                "fee": "No te alcanza para la entrada.",
                 "stale": "Ese boleto estaba desfasado; inténtalo de nuevo.",
                 "phase": "Eso no está disponible ahora.",
                 "piece": "Esa pieza no está a la venta.",
@@ -7837,8 +7838,7 @@
                 "armyEmpty": "Aún no hay luchadores.",
                 "opponent": "Próximo rival",
                 "offers": {
-                    "draft": "Elige tu ejército",
-                    "recruit": "Recluta un escuadrón"
+                    "recruit": "Elige tu próximo Pokémon"
                 },
                 "pickCount": "Elige {{count}}",
                 "picked": "Elegidos {{picked}} de {{limit}}",
@@ -7849,7 +7849,7 @@
                 "shiny": "Variocolor",
                 "moves": "Movimientos de {{species}}",
                 "source": {
-                    "draft": "Selección",
+                    "starter": "Inicial",
                     "recruit": "Recluta",
                     "defeated": "Rival vencido",
                     "opponent": "Rival"
@@ -7859,8 +7859,9 @@
             "cashoutAmount": "Cobrar {{amount}} P",
             "start": {
                 "title": "La campaña del ejército",
-                "lede": "La entrada es gratis. Elige {{picks}} de {{offers}} Pokémon y supera {{bouts}} combates, reclutando por el camino. Cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones.",
-                "go": "Elegir tu ejército",
+                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te da un Pokémon al azar para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
+                "go": "Pagar {{fee}} P y entrar",
+                "short": "Necesitas llevar {{fee}} P para entrar.",
                 "last": "Última campaña:"
             },
             "end": {
@@ -7870,23 +7871,7 @@
                 "betLost": "Se perdió la Final, y la apuesta se llevó la bolsa.",
                 "finalLost": "Se perdió la Final: se pagan {{amount}} P.",
                 "hearts": "Sin corazones: Marowak paga la mitad de la bolsa, {{amount}} P.",
-                "calledOff": "Marowak canceló el cartel: se pagan {{amount}} P."
-            },
-            "muster": {
-                "title": "Refuerzos",
-                "lede": "{{n}} luchadores más se unen para el próximo combate. Elige qué escuadras crecen: cada una admite hasta {{per}}.",
-                "squad": "{{species}} ×{{count}}",
-                "more": "Un {{species}} más",
-                "less": "Un {{species}} menos",
-                "left": "Quedan {{n}} por asignar.",
-                "ready": "Cada refuerzo tiene escuadra.",
-                "even": "Repartir por igual",
-                "done": "Continuar"
-            },
-            "recruit": {
-                "skip": "Saltar: todas las plazas libres a refuerzos",
-                "full": "Tu ejército tiene {{max}} especies, así que no cabe otra. Salta, y las plazas libres irán a refuerzos.",
-                "none": "Esta vez no puede unirse ninguna escuadra: tu ejército está al máximo."
+                "calledOff": "Marowak canceló el cartel: se pagan {{amount}} P, entrada incluida."
             },
             "finalBet": {
                 "offer": "Doble o nada: juégate tus {{amount}} P en la Final",
@@ -9542,6 +9527,24 @@
             }
         },
         "hud": {
+            "floor": "B{{floor}}F",
+            "level": "Nv. {{level}}",
+            "mega": "MEGA",
+            "hp": "PS",
+            "belly": "Barriga",
+            "hp_aria": "PS {{hp}} de {{max}}",
+            "belly_aria": "Barriga {{belly}} de {{max}}",
+            "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
+            "conditions": "Tiempo y estados",
+            "weather": {
+                "sunny": "Sol",
+                "rain": "Lluvia",
+                "sandstorm": "Tormenta de arena",
+                "hail": "Granizo",
+                "snow": "Nieve",
+                "cloudy": "Nublado",
+                "fog": "Niebla"
+            },
             "level_capped": "Limitado",
             "mega_evolved": "Megaevolucionado",
             "shiny": "Variocolor",

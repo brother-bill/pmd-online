@@ -28,6 +28,8 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { DIR_ORDER, DIRECTION_OFFSETS } from '../../../lib/dungeon/grid-util';
 import type { Direction8 } from '../../../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { keyName, padButtonName } from '../../dialog/controls-dialog/controls-labels';
+import { MovePreviewDirective } from '../../move-details/move-preview.directive';
+import type { MovePreviewSide } from '../../move-details/move-preview.controller';
 import { colosseumT } from './colosseum-hud.model';
 
 /** An arrow for each facing, as the order panel shows it. */
@@ -69,7 +71,9 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
  *   face-in-place control (hold Z, C or R, or the pad's Y, and press a
  *   direction; a tap turns to the next foe) turns the pilot, the field shows
  *   who that facing reaches, and "Use it facing ↗" gives that order. Wait,
- *   Switch fighter and Hand back are always there.
+ *   Switch fighter and Hand back are always there. Pointing at a move,
+ *   focusing it or tapping it shows what it does (`appMovePreview`), in a
+ *   card above the panel, so it never covers the targets a tap goes to next.
  *
  * Every control is a lib button, so the cursor is the shared gold ring for
  * keyboard, pad and pointer alike; the line under the title names the
@@ -79,7 +83,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
     selector: 'app-colosseum-hop-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, MovePreviewDirective],
     template: `
         @if (store.hop(); as hop) {
             <section class="hop" data-testid="colosseum-hop" role="region" aria-labelledby="colosseum-hop-title" [attr.data-phase]="hop.phase">
@@ -126,7 +130,7 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                     </div>
                     <p class="keys" data-testid="colosseum-hop-keys">{{ keysLine() }}</p>
                     <div class="order">
-                        <div class="grid moves" role="group" [attr.aria-label]="hop.pilot.label">
+                        <div class="grid moves" data-move-list role="group" [attr.aria-label]="hop.pilot.label">
                             @for (m of hop.moves; track m.move; let i = $index) {
                                 <button type="button"
                                     #choice
@@ -135,6 +139,8 @@ const FACE_KEYS = new Set<string>(FACE_IN_PLACE_KEYS.map(k => k.toLowerCase()));
                                     [attr.aria-pressed]="moveIndex() === i"
                                     [attr.aria-disabled]="!m.usable || null"
                                     [attr.data-testid]="'colosseum-hop-move-' + i"
+                                    [appMovePreview]="m.move"
+                                    [movePreviewSides]="previewSides"
                                     (click)="pickMove(i)">
                                     <span class="name">{{ m.move }}</span>
                                     <span class="sub">{{ moveNote(m) }}</span>
@@ -412,6 +418,8 @@ export class ColosseumHopPanelComponent {
     protected readonly t = colosseumT(this.trans);
 
     protected readonly moveIndex = signal<number | null>(null);
+    /** The move preview stands over the arena, clear of the targets column. */
+    protected readonly previewSides: readonly MovePreviewSide[] = ['above', 'left', 'right', 'below'];
     /** Where the order aims: the pilot's facing, turned with the face-in-place control. */
     protected readonly aim = signal<Direction8>('down');
     private readonly choices = viewChildren<ElementRef<HTMLElement>>('choice');

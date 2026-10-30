@@ -14,8 +14,10 @@ import {
     type ArenaLayout,
 } from './colosseum-layout';
 
-/** Every pit the card uses (the ladder's rows). */
-const PITS = BALANCE.colosseum.ladder.map(row => ({ w: row.pit[0], h: row.pit[1] }));
+/** Every pit the arena builds: the ladder's rows (exhibitions) and the army run's six (doc 64 v2.1 §1.1). */
+const PITS = [...BALANCE.colosseum.ladder.map(row => row.pit), ...BALANCE.colosseum.pits]
+    .map(([w, h]) => ({ w, h }))
+    .filter((p, i, all) => all.findIndex(q => q.w === p.w && q.h === p.h) === i);
 
 describe('arenaLayout: the bowl around every pit on the card', () => {
     it.each(PITS)('$w×$h: the rings are pit, apron, pit wall, six tiers, rim, then the dark', ({ w, h }) => {

@@ -36,7 +36,7 @@ export const HUD_DOCK_BLOCK_SIZE_VAR = '--hud-dock-block-size';
  * Orders in use, so a new item picks a free slot rather than guessing:
  * 0 the chat's resting form (the corner), 10 the 3D walk view's "2D view"
  * (declared by its host, `Home3dWalkHostComponent`), 20 the house's
- * Decorate/Residents.
+ * Decorate, 21 its Residents.
  */
 @Injectable({ providedIn: 'root' })
 export class HudDockService {

@@ -21,14 +21,20 @@
  *     plate; then X-Ray Specs (their notice, and the items and foes they
  *     reveal) on both floors, and the Blinder's notice. Each also as the map
  *     element alone (`*-map.png`);
+ *   - `log`: the message log in the HUD's panel family. A fuller combat log
+ *     (more swings with no Poison, and a Quick Chat and a Team Talk line
+ *     from the leader)
+ *     over the bright and the dark floor at both sizes and on the portrait
+ *     phone, each with a `-crop` of the log's corner, plus the square with
+ *     the same chat lines (`hub`), whose log must not have changed;
  *   - anything else (`a`, `b`): both sizes over the bright AND the dark floor,
  *     then the party shot and the portrait phone.
  *
  * The floors are pinned (`FLOORS`, by dungeon id and run seed) so a layout
- * and the baseline stand on the same tiles. The party shot adds a Partner
- * (an AI ally), two statuses, weather, an accepted job in this dungeon and
- * two staged teammates (`stagePeer`, whose card fields are hp, maxHp, floor
- * and rank). No assertions: run it on a build of each layout and look.
+ * and the baseline stand on the same tiles. The party shot (1920x1080, then
+ * 2560x1440) adds a Partner (an AI ally), three statuses beside Poison,
+ * weather, an accepted job in this dungeon and two staged teammates
+ * (`stagePeer`, whose card fields are hp, maxHp, floor and rank). No assertions: run it on a build of each layout and look.
  * Playwright is a root workspace dep, required by absolute path per the
  * `verify` skill; the boot is `@singularity/pmd-capture`'s (run `pnpm run
  * build` in `libs/pmd-capture` once in a fresh checkout). Fleet jobs may run
@@ -79,7 +85,7 @@ async function settle(page) {
     for (let i = 0; i < 6; i++) await page.evaluate(() => new Promise(r => requestAnimationFrame(() => r(null))));
 }
 
-async function shoot(page, name) {
+async function shoot(page, name, { crop = false } = {}) {
     await settle(page);
     await page
         .locator('.dungeon-chat-open')
@@ -88,6 +94,53 @@ async function shoot(page, name) {
     const file = path.join(OUT, `${PREFIX}-${name}.png`);
     await page.screenshot({ path: file, type: 'png' });
     console.log('wrote', file);
+    if (crop) await shootCorner(page, name);
+}
+
+/** The chat panel's box and 48px of floor round it, at the page's own scale. */
+async function shootCorner(page, name) {
+    const box = await page.locator('.chat-panel').boundingBox();
+    if (!box) return console.warn(`[crop] no .chat-panel for ${name}`);
+    const viewport = page.viewportSize();
+    const x = Math.max(0, box.x - 48);
+    const y = Math.max(0, box.y - 48);
+    const clip = {
+        x,
+        y,
+        width: Math.min(viewport.width, box.x + box.width + 48) - x,
+        height: Math.min(viewport.height, box.y + box.height + 48) - y,
+    };
+    const file = path.join(OUT, `${PREFIX}-${name}-crop.png`);
+    await page.screenshot({ path: file, type: 'png', clip });
+    console.log('wrote', file);
+}
+
+/**
+ * More of a log than two turns write: `swings` more, then a Quick Chat and
+ * a Team Talk line from the leader (solo talks to itself, so both land in
+ * the transcript as chat rows beside the combat lines). Dark Crater takes
+ * none: its Flareon reaches the Lv5 leader inside six turns and one Quick
+ * Attack ends the run (and the dungeon log with it).
+ */
+async function fillLog(page, swings = 4) {
+    for (let i = 0; i < swings; i++) await takeTurn(page, () => page.keyboard.press('Space'));
+    await sayLines(page);
+}
+
+/**
+ * A fresh line, so the log is not mid idle fade (BALANCE.chatIdleFadeMs, 5s)
+ * when a second size is shot. A Quick Chat line, not a turn: a turn on Dark
+ * Crater can be the one the Flareon arrives on.
+ */
+async function wakeLog(page) {
+    await page.waitForFunction(() => window.__pmdTestApi.chatReady(), undefined, { timeout: 15_000 });
+    await page.evaluate(() => window.__pmdTestApi.sendChat('context.wait'));
+}
+
+async function sayLines(page) {
+    await page.evaluate(() => window.__pmdTestApi.sendChat('context.wait'));
+    await page.waitForFunction(() => window.__pmdTestApi.chatReady(), undefined, { timeout: 15_000 });
+    await page.evaluate(() => window.__pmdTestApi.sendChat('Stairs are east'));
 }
 
 /** Leave whatever floor the page is on and stand in the square again. */
@@ -105,7 +158,7 @@ async function backToSquare(page) {
  * spend two waiting turns under Poison so the HP bar is off full and the
  * status chips have something to say.
  */
-async function enterFloor(page, floor, { party = false, spare = false } = {}) {
+async function enterFloor(page, floor, { party = false, poison = true, spare = false } = {}) {
     if (party) {
         await page.evaluate(async dungeonId => {
             const api = window.__pmdTestApi;
@@ -126,13 +179,16 @@ async function enterFloor(page, floor, { party = false, spare = false } = {}) {
     await page.locator('app-dungeon-status-panel').first().waitFor({ state: 'visible', timeout: 30_000 });
     await page.waitForTimeout(3500); // COMMAND: the floor card's fade, sprites and atlases arriving.
     if (spare) await spareTheLeader(page);
-    await page.evaluate(() => window.__pmdTestApi.applyStatusToPlayer('poison'));
+    if (poison) await page.evaluate(() => window.__pmdTestApi.applyStatusToPlayer('poison'));
     for (let i = 0; i < 2; i++) await takeTurn(page, () => page.keyboard.press('Space'));
     if (party) {
         await page.evaluate(peers => {
             const api = window.__pmdTestApi;
             api.applyStatusToPlayer('confusion');
             api.applyStatusToPlayer('reflect');
+            // The fourth: the leader panel's chips wrap, never clip, with
+            // four statuses and the weather (#3150).
+            api.applyStatusToPlayer('lightScreen');
             api.setWeather('hail');
             const p = api.dungeonState().player;
             peers.forEach((peer, i) =>
@@ -292,12 +348,47 @@ async function newPage(browser, viewport, extra = {}) {
     }
     const page = await newPage(browser, DESKTOP);
 
-    await enterFloor(page, FLOORS.bright);
-    await shoot(page, '1920-bright');
-    await page.setViewportSize(WIDE);
-    await shoot(page, '2560-bright');
+    // The log mode's six swings under Poison can faint the leader, which
+    // ends the run and the dungeon log with it.
+    await enterFloor(page, FLOORS.bright, { poison: PREFIX !== 'log' });
+    if (PREFIX !== 'log') {
+        await shoot(page, '1920-bright');
+        await page.setViewportSize(WIDE);
+        await shoot(page, '2560-bright');
+    } else {
+        await page.setViewportSize(WIDE);
+    }
 
-    if (PREFIX !== 'current') {
+    if (PREFIX === 'log') {
+        await fillLog(page);
+        await shoot(page, '2560-bright', { crop: true });
+        await page.setViewportSize(DESKTOP);
+        await wakeLog(page);
+        await shoot(page, '1920-bright', { crop: true });
+
+        await backToSquare(page);
+        await enterFloor(page, FLOORS.dark, { poison: false });
+        await fillLog(page, 0);
+        await shoot(page, '1920-dark', { crop: true });
+        await page.setViewportSize(WIDE);
+        await wakeLog(page);
+        await shoot(page, '2560-dark', { crop: true });
+
+        await page.setViewportSize(DESKTOP);
+        await backToSquare(page);
+        // The square may greet the return with a prompt; it is not the subject.
+        const later = page.getByRole('button', { name: 'Later' });
+        if (await later.isVisible()) await later.click();
+        await sayLines(page);
+        await page.waitForTimeout(1000); // COMMAND: the lines' bubbles and the log's arrival.
+        await shoot(page, 'hub', { crop: true });
+        await page.context().close();
+
+        const phone = await newPage(browser, PHONE, { isMobile: true, hasTouch: true });
+        await enterFloor(phone, FLOORS.bright, { poison: false });
+        await fillLog(phone);
+        await shoot(phone, 'phone', { crop: true });
+    } else if (PREFIX !== 'current') {
         await backToSquare(page);
         await enterFloor(page, FLOORS.dark);
         await shoot(page, '2560-dark');
@@ -312,6 +403,8 @@ async function newPage(browser, viewport, extra = {}) {
         await party.evaluate(() => window.__pmdTestApi.recruitPartner('Snorunt'));
         await enterFloor(party, FLOORS.bright, { party: true });
         await shoot(party, 'party');
+        await party.setViewportSize(WIDE);
+        await shoot(party, 'party-2560');
         await party.context().close();
 
         // Cold: isMobile and hasTouch are context options (ui-scale-probe).

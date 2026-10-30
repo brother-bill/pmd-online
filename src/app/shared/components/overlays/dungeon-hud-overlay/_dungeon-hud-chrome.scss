@@ -27,8 +27,12 @@
 
 $frame-width: 2px;
 $radius: 6px;
-// One drop under every panel: a hard pixel shadow, not a blur.
-$drop: 0 2px 0 rgba(0, 0, 0, 0.35);
+// One drop under every panel: a hard pixel shadow, not a blur. Its parts are
+// named so a screen-space surface (the chat widget's dungeon log) can draw
+// the same drop in its own units.
+$drop-y: 2px;
+$drop-colour: rgba(0, 0, 0, 0.35);
+$drop: 0 $drop-y 0 $drop-colour;
 // The game font's box for single-line HUD text. Design space is immune to
 // the screen-space line-box rounding (ui-scale.config.ts), but an explicit
 // value keeps a panel the same height in every language.

@@ -1,11 +1,10 @@
 import { BALANCE } from '../../config/balance.config';
 import { shippedBank } from '../../../../testing/colosseum/shipped-bank';
-import { armyBodies, armyMatchup, draftOffers } from './colosseum-army';
+import { armyMatchup, starterFor } from './colosseum-army';
 import {
     COLOSSEUM_ARMY_RUN_KEY,
-    COLOSSEUM_DISCARDED_RUN_KEY,
+    COLOSSEUM_DISCARDED_RUN_KEYS,
     armyCard,
-    armyDraftOffer,
     armyHopInOffer,
     armyNextOpponent,
     armyPhase,
@@ -20,11 +19,9 @@ import {
     callOffArmyRun,
     cashOutArmyRun,
     closeArmyStall,
-    draftArmy,
     grantArmyItems,
     markArmyHopSeen,
     markArmyTurnSeen,
-    musterArmy,
     openArmyHopIn,
     readArmyReceipt,
     recordArmyHopOrder,
@@ -37,20 +34,23 @@ import {
     useArmyConsumable,
     writeArmyReceipt,
     type ArmyReceipt,
+    type ArmyRecruitChoice,
     type ArmySeal,
     type ArmyStep,
     type ArmyStepResult,
     type ColosseumDay,
 } from './colosseum-army-receipt';
-import { cardSpecies, drawOpponents } from './colosseum-opponents';
+import { FINAL_BOUT, cardSpecies, drawOpponents } from './colosseum-opponents';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
 import { stackPrice } from './colosseum-consumables';
 import type { ColosseumEvent, ColosseumSide, ConsumableUse } from './colosseum-types';
 
 const C = BALANCE.colosseum;
 const bank = shippedBank();
-const TODAY: ColosseumDay = { dayKey: '2026-10-28', net: 0 };
+const TODAY: ColosseumDay = { dayKey: '2026-10-29', net: 0 };
 const RUN_SEED = 1234;
+/** Carried Poké for a run: enough for the fee. */
+const MONEY = 10_000;
 
 function ok(result: ArmyStepResult): ArmyStep {
     if (!result.ok) throw new Error(`refused: ${result.reason}`);
@@ -60,38 +60,36 @@ function ok(result: ArmyStepResult): ArmyStep {
 const expectOf = (r: ArmyReceipt) => ({ id: r.id, rev: r.rev });
 
 function started(seed = RUN_SEED, day = TODAY): ArmyReceipt {
-    return ok(startArmyRunReceipt(null, day, seed, bank)).receipt;
+    return ok(startArmyRunReceipt(null, day, seed, bank, MONEY)).receipt;
 }
 
-function drafted(seed = RUN_SEED): ArmyReceipt {
-    const r = started(seed);
-    return ok(draftArmy(r, expectOf(r), [0, 1, 2], bank, TODAY)).receipt;
+/** How the plain player recruits: the first foe just beaten after a win, else the first offer. */
+function plainRecruit(r: ArmyReceipt): ArmyRecruitChoice {
+    const { defeated } = armyRecruitOffer(r, bank);
+    return defeated[0] ? { kind: 'defeated', species: defeated[0].species } : { kind: 'offer', index: 0 };
 }
 
-/**
- * Resolve every pick between bouts the plain way (the first recruit offer,
- * the default muster, the first Spoils piece, the stall shut) until the run
- * is at placement or over.
- */
-function toPlacement(r: ArmyReceipt): ArmyReceipt {
+/** One pick between bouts, the plain way (the first Spoils piece, the stall shut). */
+function pickOnce(r: ArmyReceipt, recruit: (r: ArmyReceipt) => ArmyRecruitChoice = plainRecruit): ArmyReceipt {
+    const e = expectOf(r);
+    switch (armyPhase(r)) {
+        case 'recruit':
+            return ok(recruitArmy(r, e, recruit(r), bank, TODAY)).receipt;
+        case 'spoils':
+            return ok(takeArmySpoils(r, e, 0, r.run.kit.length >= C.kitSlots ? 0 : undefined, TODAY)).receipt;
+        case 'stall':
+            return ok(closeArmyStall(r, e, TODAY)).receipt;
+        default:
+            throw new Error(`unexpected ${armyPhase(r)}`);
+    }
+}
+
+/** Resolve every pick between bouts until the run is at placement or over. */
+function toPlacement(r: ArmyReceipt, recruit?: (r: ArmyReceipt) => ArmyRecruitChoice): ArmyReceipt {
     for (let guard = 0; guard < 10; guard++) {
-        const e = expectOf(r);
-        switch (armyPhase(r)) {
-            case 'recruit':
-                r = ok(recruitArmy(r, e, { kind: 'offer', index: 0 }, bank, TODAY)).receipt;
-                break;
-            case 'muster':
-                r = ok(musterArmy(r, e, undefined, TODAY)).receipt;
-                break;
-            case 'spoils':
-                r = ok(takeArmySpoils(r, e, 0, r.run.kit.length >= C.kitSlots ? 0 : undefined, TODAY)).receipt;
-                break;
-            case 'stall':
-                r = ok(closeArmyStall(r, e, TODAY)).receipt;
-                break;
-            default:
-                return r;
-        }
+        const phase = armyPhase(r);
+        if (phase === 'place' || phase === 'over' || phase === 'bout') return r;
+        r = pickOnce(r, recruit);
     }
     throw new Error('stuck between bouts');
 }
@@ -100,21 +98,32 @@ function toPlacement(r: ArmyReceipt): ArmyReceipt {
 function fight(r: ArmyReceipt, winner: ColosseumSide | null, seal: Partial<ArmySeal> = {}, day = TODAY): ArmyStep {
     const seed = seal.seed ?? 1000 + r.run.bout;
     const sealed = ok(sealArmyBout(r, expectOf(r), { ...seal, seed }, bank, day)).receipt;
-    return ok(settleArmyBout(sealed, seed, winner, day));
+    return ok(settleArmyBout(sealed, seed, winner, bank, day));
 }
 
-/** Play the card from a drafted run, one winner per bout, every pick the plain way. */
-function playRun(winners: readonly (ColosseumSide | null)[], betOnFinal = false, day = TODAY): { r: ArmyReceipt; steps: ArmyStep[] } {
-    let r = drafted();
+/** Play the card from a new run, one winner per bout, every pick the plain way. */
+function playRun(
+    winners: readonly (ColosseumSide | null)[],
+    betOnFinal = false,
+    day = TODAY,
+    seed = RUN_SEED,
+): { r: ArmyReceipt; steps: ArmyStep[]; sizes: number[] } {
+    const start = ok(startArmyRunReceipt(null, day, seed, bank, MONEY));
+    let r = start.receipt;
+    // The day as the save holds it after each step, the fee taken at the start.
+    let today = start.day;
     const steps: ArmyStep[] = [];
+    const sizes: number[] = [];
     for (const w of winners) {
         if (r.run.over) break;
         r = toPlacement(r);
-        const step = fight(r, w, { finalBet: betOnFinal && r.run.bout === C.bouts - 1 && r.run.purse > 0 }, day);
+        sizes.push(r.run.army.length);
+        const step = fight(r, w, { finalBet: betOnFinal && r.run.bout === FINAL_BOUT && r.run.purse > 0 }, today);
         steps.push(step);
         r = step.receipt;
+        today = step.day;
     }
-    return { r, steps };
+    return { r, steps, sizes };
 }
 
 /** Write and read back, as a reload does. */
@@ -142,149 +151,183 @@ beforeEach(() => {
     vi.spyOn(console, 'debug').mockImplementation(() => undefined);
 });
 
-describe('starting a v2 run (doc 64 v2 §1.5, §5)', () => {
-    it('is free: no Poké moves, the purse is 0, the draft is open, the card is the seed’s', () => {
-        const step = ok(startArmyRunReceipt(null, TODAY, RUN_SEED, bank));
-        expect(step.moneyDelta).toBe(0);
-        expect(step.day).toEqual(TODAY);
+describe('starting a v2.1 run (doc 64 v2 §1.2, §1.5, §5)', () => {
+    it('takes the entry fee, deals the seed\'s card and its one random starter, and goes straight to bout 1', () => {
+        const step = ok(startArmyRunReceipt(null, TODAY, RUN_SEED, bank, MONEY));
+        expect(step.moneyDelta).toBe(-C.entryFee);
+        expect(step.day).toEqual({ ...TODAY, net: -C.entryFee });
         const r = step.receipt;
-        expect(r).toMatchObject({ id: 1, rev: 0, runSeed: RUN_SEED, simVersion: bank.simVersion, pick: 'draft', paid: false });
-        expect(r.run).toMatchObject({ purse: 0, hearts: C.hearts, bout: 0, army: [] });
+        expect(r).toMatchObject({ id: 1, rev: 0, runSeed: RUN_SEED, simVersion: bank.simVersion, pick: null, paid: false });
         expect(r.card).toEqual(drawOpponents(bank, RUN_SEED));
-        expect(armyPhase(r)).toBe('draft');
-        expect(COLOSSEUM_ARMY_RUN_KEY).toBe('colosseum.run.v2');
-        expect(COLOSSEUM_ARMY_RUN_KEY).not.toBe(COLOSSEUM_DISCARDED_RUN_KEY);
+        const starter = starterFor(bank, RUN_SEED, cardSpecies(armyCard(r, bank)!))!;
+        expect(r.run).toMatchObject({ purse: 0, fee: C.entryFee, hearts: C.hearts, bout: 0, army: [starter] });
+        expect(armyPhase(r)).toBe('place');
+        expect(COLOSSEUM_ARMY_RUN_KEY).toBe('colosseum.run.v3');
+        expect(COLOSSEUM_DISCARDED_RUN_KEYS).toEqual(['colosseum.run.v1', 'colosseum.run.v2']);
+    });
+
+    it('shows the same starter on a reload and on the same seed, and other starters on other seeds', () => {
+        const r = started();
+        expect(reload(r)!.run.army).toEqual(r.run.army);
+        expect(started().run.army).toEqual(r.run.army);
+        const starters = new Set(Array.from({ length: 40 }, (_, s) => started(s).run.army[0]!.species));
+        expect(starters.size).toBeGreaterThan(10);
+    });
+
+    it('is refused when carried Poké cannot cover the fee', () => {
+        expect(startArmyRunReceipt(null, TODAY, 1, bank, C.entryFee - 1)).toEqual({ ok: false, reason: 'fee' });
+        expect(startArmyRunReceipt(null, TODAY, 1, bank, Number.NaN)).toEqual({ ok: false, reason: 'fee' });
+        expect(ok(startArmyRunReceipt(null, TODAY, 1, bank, C.entryFee)).moneyDelta).toBe(-C.entryFee);
     });
 
     it('is refused while the last run is unpaid, and numbers the next one', () => {
         const live = started();
-        expect(startArmyRunReceipt(live, TODAY, 5, bank)).toEqual({ ok: false, reason: 'liveRun' });
+        expect(startArmyRunReceipt(live, TODAY, 5, bank, MONEY)).toEqual({ ok: false, reason: 'liveRun' });
         const paid = ok(cashOutArmyRun(live, expectOf(live), TODAY)).receipt;
-        expect(ok(startArmyRunReceipt(paid, TODAY, 5, bank)).receipt.id).toBe(2);
+        expect(ok(startArmyRunReceipt(paid, TODAY, 5, bank, MONEY)).receipt.id).toBe(2);
     });
 
-    it('closes at the daily cap, and a run already going still pays in full', () => {
-        expect(startArmyRunReceipt(null, { ...TODAY, net: C.dailyNetWinCap }, 1, bank)).toEqual({ ok: false, reason: 'gateClosed' });
+    it('closes at the daily cap on net winnings, fees counted, and a run already going still pays in full', () => {
+        expect(startArmyRunReceipt(null, { ...TODAY, net: C.dailyNetWinCap }, 1, bank, MONEY)).toEqual({ ok: false, reason: 'gateClosed' });
         const nearly = { ...TODAY, net: C.dailyNetWinCap - 100 };
-        expect(startArmyRunReceipt(null, nearly, 1, bank).ok).toBe(true);
-        const { steps } = playRun(W(8), false, nearly);
+        const { steps } = playRun(W(6), false, nearly);
         const last = steps.at(-1)!;
-        expect(last.moneyDelta).toBe(4_200);
-        expect(last.day.net).toBe(nearly.net + 4_200);
-        expect(startArmyRunReceipt(last.receipt, last.day, 2, bank)).toEqual({ ok: false, reason: 'gateClosed' });
+        expect(last.moneyDelta).toBe(3_500);
+        expect(last.day.net).toBe(nearly.net - C.entryFee + 3_500);
+        expect(startArmyRunReceipt(last.receipt, last.day, 2, bank, MONEY)).toEqual({ ok: false, reason: 'gateClosed' });
     });
 
     it('needs a bank that deals a whole card', () => {
         const thin = { ...bank, rows: bank.rows.filter(r => r.matchup.bout !== 8) };
-        expect(startArmyRunReceipt(null, TODAY, 1, thin)).toEqual({ ok: false, reason: 'card' });
+        expect(startArmyRunReceipt(null, TODAY, 1, thin, MONEY)).toEqual({ ok: false, reason: 'card' });
     });
 });
 
-describe('the draft and recruits through the receipt', () => {
-    it('offers the same six on every read, and takes three distinct ones', () => {
-        const r = started();
-        const offers = armyDraftOffer(r, bank);
-        expect(offers).toEqual(draftOffers(bank, RUN_SEED, cardSpecies(armyCard(r, bank)!)));
-        expect(armyDraftOffer(reload(r)!, bank)).toEqual(offers);
-        const e = expectOf(r);
-        expect(draftArmy(r, e, [0, 1], bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
-        expect(draftArmy(r, e, [0, 0, 1], bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
-        expect(draftArmy(r, e, [0, 1, 9], bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
-        expect(draftArmy(r, { ...e, rev: e.rev + 1 }, [0, 1, 2], bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
-        const d = ok(draftArmy(r, e, [5, 0, 3], bank, TODAY)).receipt;
-        expect(d.run.army.map(s => s.species)).toEqual([offers[5]!.species, offers[0]!.species, offers[3]!.species]);
-        expect(armyPhase(d)).toBe('place');
-        expect(draftArmy(d, expectOf(d), [0, 1, 2], bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+describe('the army grows by one a bout (§1.3)', () => {
+    it('fields 1, 2, 3, 4, 5 and 6 Pokémon over the six bouts, win or lose', () => {
+        expect(playRun(W(6)).sizes).toEqual([1, 2, 3, 4, 5, 6]);
+        const mixed = playRun(['red', 'blue', null, 'red', 'blue', 'red']);
+        expect(mixed.sizes).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(mixed.r.run.army).toHaveLength(C.teamCap);
+        expect(new Set(mixed.r.run.army.map(m => m.species)).size).toBe(C.teamCap);
     });
 
-    it('offers the beaten foes after a win, only the three after a loss, and recruits the same offers after a reload', () => {
-        const won = fight(drafted(), 'red').receipt;
+    it('offers the beaten foes beside the three after a win, the three alone after a loss or a draw', () => {
+        const won = fight(started(), 'red').receipt;
         expect(armyPhase(won)).toBe('recruit');
         const after = armyRecruitOffer(won, bank);
         expect(after.offers).toHaveLength(C.recruitOffers);
         expect(after.defeated.length).toBeGreaterThan(0);
         expect(armyRecruitOffer(reload(won)!, bank)).toEqual(after);
-        const lost = fight(drafted(), 'blue').receipt;
+        for (const winner of ['blue', null] as const) {
+            const r = fight(started(), winner).receipt;
+            expect(armyPhase(r)).toBe('recruit');
+            const offer = armyRecruitOffer(r, bank);
+            expect(offer.offers).toHaveLength(C.recruitOffers);
+            expect(offer.defeated).toEqual([]);
+        }
+        const lost = fight(started(), 'blue').receipt;
         expect(lost.run.hearts).toBe(C.hearts - 1);
-        expect(armyRecruitOffer(lost, bank).defeated).toEqual([]);
         const foe = after.defeated[0]!;
         const took = ok(recruitArmy(won, expectOf(won), { kind: 'defeated', species: foe.species }, bank, TODAY)).receipt;
-        expect(took.run.army.at(-1)).toMatchObject({ species: foe.species, from: 'defeated' });
+        expect(took.run.army).toHaveLength(2);
+        expect(took.run.army.at(-1)).toEqual({ species: foe.species, from: 'defeated', ...(foe.shiny ? { shiny: true } : {}) });
         expect(recruitArmy(lost, expectOf(lost), { kind: 'defeated', species: foe.species }, bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
+        const fromLoss = ok(recruitArmy(lost, expectOf(lost), { kind: 'offer', index: 2 }, bank, TODAY)).receipt;
+        expect(fromLoss.run.army.at(-1)).toEqual({ ...armyRecruitOffer(lost, bank).offers[2]! });
     });
 
-    it('fills the army cap at every bout: recruit, then muster, then Spoils after a win', () => {
-        const won = fight(drafted(), 'red').receipt;
+    it('cannot be skipped: the bout waits on the pick, and only an offer on the screen is taken', () => {
+        const won = fight(started(), 'red').receipt;
+        const e = expectOf(won);
+        expect(sealArmyBout(won, e, { seed: 1 }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+        expect(recruitArmy(won, e, { kind: 'skip' } as never, bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
+        expect(recruitArmy(won, e, { kind: 'offer', index: C.recruitOffers }, bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
+        expect(recruitArmy(won, e, { kind: 'defeated', species: 'Mew' }, bank, TODAY)).toEqual({ ok: false, reason: 'pick' });
+        expect(recruitArmy(won, { ...e, rev: e.rev + 1 }, { kind: 'offer', index: 0 }, bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        const took = ok(recruitArmy(won, e, { kind: 'offer', index: 0 }, bank, TODAY)).receipt;
+        expect(recruitArmy(took, expectOf(took), { kind: 'offer', index: 0 }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+    });
+
+    /**
+     * Owner, 2026-10-29: "you can never be matched against your own team's
+     * species in a bout". Every run below recruits a foe it just beat
+     * whenever one is offered, the path most likely to put a species on
+     * both sides of the next bout.
+     */
+    it('never puts a species on both sides of a bout, recruiting the defeated: 150 runs', () => {
+        for (let seed = 0; seed < 150; seed++) {
+            let r = started(seed);
+            while (!r.run.over) {
+                r = toPlacement(r);
+                if (r.run.over) break;
+                const m = armyMatchup(bank, r.run.army, armyNextOpponent(r, bank)!);
+                const mine = new Set(m.red.map(f => f.species));
+                const clash = m.blue.filter(f => mine.has(f.species)).map(f => f.species);
+                expect(clash, `seed ${seed}, bout ${r.run.bout}`).toEqual([]);
+                expect(m.red.length).toBeLessThanOrEqual(C.teamCap);
+                expect(m.blue.length).toBeLessThanOrEqual(C.teamCap);
+                r = fight(r, 'red').receipt;
+            }
+        }
+    });
+
+    it('takes the Spoils after a win, then the next bout', () => {
+        const won = fight(started(), 'red').receipt;
         const recruited = ok(recruitArmy(won, expectOf(won), { kind: 'offer', index: 1 }, bank, TODAY)).receipt;
-        expect(armyPhase(recruited)).toBe('muster');
-        const mustered = ok(musterArmy(recruited, expectOf(recruited), undefined, TODAY)).receipt;
-        expect(armyBodies(mustered.run.army)).toBe(C.armyCap[1]);
-        expect(armyPhase(mustered)).toBe('spoils');
-        const spoils = armySpoilsOffer(mustered);
+        expect(armyPhase(recruited)).toBe('spoils');
+        const spoils = armySpoilsOffer(recruited);
         expect(spoils).toHaveLength(C.spoilsPieces);
         expect(new Set(spoils.map(p => p.template + JSON.stringify(p.affixes))).size).toBe(C.spoilsPieces);
-        expect(armySpoilsOffer(reload(mustered)!)).toEqual(spoils);
-        const taken = ok(takeArmySpoils(mustered, expectOf(mustered), 1, undefined, TODAY)).receipt;
+        expect(armySpoilsOffer(reload(recruited)!)).toEqual(spoils);
+        const taken = ok(takeArmySpoils(recruited, expectOf(recruited), 1, undefined, TODAY)).receipt;
         expect(taken.run.kit).toEqual([spoils[1]]);
         expect(armyPhase(taken)).toBe('place');
-        // Skipping the recruit sends every free slot to reinforcements.
-        const skipped = ok(recruitArmy(won, expectOf(won), { kind: 'skip' }, bank, TODAY)).receipt;
-        expect(armyPhase(skipped)).toBe('muster');
-        expect(ok(musterArmy(skipped, expectOf(skipped), undefined, TODAY)).receipt.run.army).toHaveLength(3);
+        // A loss goes from the recruit straight to the next bout.
+        const lost = fight(started(), 'blue').receipt;
+        expect(armyPhase(ok(recruitArmy(lost, expectOf(lost), { kind: 'offer', index: 0 }, bank, TODAY)).receipt)).toBe('place');
     });
 
-    it('opens the stall before bouts 4 and 7, priced from the purse, each piece once', () => {
-        let r = drafted();
-        for (let i = 0; i < 3; i++) r = fight(toPlacement(r), 'red').receipt;
-        // Recruit, muster, Spoils... then the stall before bout 4.
-        while (armyPhase(r) !== 'stall') {
-            const e = expectOf(r);
-            if (armyPhase(r) === 'spoils') r = ok(takeArmySpoils(r, e, -1, undefined, TODAY)).receipt;
-            else r = toPlacementOnce(r);
-        }
-        expect(r.run.bout).toBe(3);
-        expect(r.run.purse).toBe(350);
+    it('opens the stall before bouts 3 and 5, priced from the purse, each piece once', () => {
+        let r = started();
+        for (let i = 0; i < 2; i++) r = fight(toPlacement(r), 'red').receipt;
+        while (armyPhase(r) !== 'stall') r = pickOnce(r);
+        expect(r.run.bout).toBe(2);
+        expect(r.run.purse).toBe(300);
         const offer = armyStallOffer(r);
         expect(offer).toHaveLength(C.stallPieces);
         expect(armyStallOffer(reload(r)!)).toEqual(offer);
         const price = (i: number) => C.stallPrices[offer[i]!.rarity as 'common' | 'uncommon' | 'rare'];
         const cheap = offer.findIndex(p => p.rarity !== 'legendary' && C.stallPrices[p.rarity as 'common'] <= r.run.purse);
         expect(cheap).toBeGreaterThanOrEqual(0);
-        const bought = ok(buyArmyStallPiece(r, expectOf(r), cheap, undefined, TODAY)).receipt;
-        expect(bought.run.purse).toBe(350 - price(cheap));
-        expect(bought.run.kit.at(-1)).toEqual(offer[cheap]);
+        const room = r.run.kit.length >= C.kitSlots ? 0 : undefined;
+        const bought = ok(buyArmyStallPiece(r, expectOf(r), cheap, room, TODAY)).receipt;
+        expect(bought.run.purse).toBe(300 - price(cheap));
+        expect(bought.run.kit).toContainEqual(offer[cheap]);
         expect(bought.stallBought).toEqual([cheap]);
         expect(reload(bought)).toEqual(bought);
-        expect(buyArmyStallPiece(bought, expectOf(bought), cheap, undefined, TODAY)).toEqual({ ok: false, reason: 'piece' });
+        expect(buyArmyStallPiece(bought, expectOf(bought), cheap, room, TODAY)).toEqual({ ok: false, reason: 'piece' });
         // The purse never goes below 0.
         const poor = { ...r, run: { ...r.run, purse: price(cheap) - 1 } };
-        expect(buyArmyStallPiece(poor, expectOf(poor), cheap, undefined, TODAY)).toEqual({ ok: false, reason: 'price' });
+        expect(buyArmyStallPiece(poor, expectOf(poor), cheap, room, TODAY)).toEqual({ ok: false, reason: 'price' });
         const shut = ok(closeArmyStall(r, expectOf(r), TODAY)).receipt;
         expect(armyPhase(shut)).toBe('place');
     });
 });
 
-/** One pick of `toPlacement` (the stall spec stops at the stall). */
-function toPlacementOnce(r: ArmyReceipt): ArmyReceipt {
-    const e = expectOf(r);
-    if (armyPhase(r) === 'recruit') return ok(recruitArmy(r, e, { kind: 'offer', index: 0 }, bank, TODAY)).receipt;
-    if (armyPhase(r) === 'muster') return ok(musterArmy(r, e, undefined, TODAY)).receipt;
-    throw new Error(`unexpected ${armyPhase(r)}`);
-}
-
 describe('hearts, cash out and the Final through the receipt', () => {
-    it('pays a flawless run 4,200, with the Final bet 6,900, once, with `paid` in the same step', () => {
-        for (const [bet, payout] of [[false, 4_200], [true, 6_900]] as const) {
-            const { r, steps } = playRun(W(8), bet);
-            expect(steps).toHaveLength(8);
-            expect(steps.slice(0, 7).every(s => s.moneyDelta === 0)).toBe(true);
+    it('pays a flawless run 3,500, with the Final bet 5,500, once, with `paid` in the same step', () => {
+        for (const [bet, payout] of [[false, 3_500], [true, 5_500]] as const) {
+            const { r, steps } = playRun(W(6), bet);
+            expect(steps).toHaveLength(6);
+            expect(steps.slice(0, 5).every(s => s.moneyDelta === 0)).toBe(true);
             const last = steps.at(-1)!;
             expect(last.moneyDelta).toBe(payout);
-            expect(last.day.net).toBe(payout);
+            expect(last.day.net).toBe(payout - C.entryFee);
             expect(r).toMatchObject({ paid: true, boutRecord: null, pick: null });
             expect(r.run).toMatchObject({ over: true, endReason: 'champion', payout });
             expect(r.last?.bet).toBe(bet ? true : undefined);
-            expect(settleArmyBout(r, 1007, 'red', TODAY)).toEqual({ ok: false, reason: 'phase' });
+            expect(settleArmyBout(r, 1005, 'red', bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
             expect(cashOutArmyRun(r, expectOf(r), TODAY)).toEqual({ ok: false, reason: 'phase' });
         }
     });
@@ -292,14 +335,14 @@ describe('hearts, cash out and the Final through the receipt', () => {
     it('ends when the hearts run out, keeping half the purse', () => {
         const { r, steps } = playRun(['red', 'blue', 'red', 'blue', 'blue']);
         expect(steps).toHaveLength(5);
-        expect(r.run).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 250, payout: 125 });
-        expect(steps.at(-1)!.moneyDelta).toBe(125);
+        expect(r.run).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 450, payout: 225 });
+        expect(steps.at(-1)!.moneyDelta).toBe(225);
     });
 
     it('takes the whole purse on a lost Final bet, whatever the hearts, and pushes it on a draw', () => {
-        expect(playRun([...W(7), 'blue'], true).r.run).toMatchObject({ endReason: 'betLost', payout: 0, hearts: 2 });
-        expect(playRun([...W(7), null], true).r.run).toMatchObject({ endReason: 'finalDrawn', payout: 2_700 });
-        expect(playRun([...W(7), 'blue'], false).r.run).toMatchObject({ endReason: 'finalLost', payout: 2_700 });
+        expect(playRun([...W(5), 'blue'], true).r.run).toMatchObject({ endReason: 'betLost', payout: 0, hearts: 2 });
+        expect(playRun([...W(5), null], true).r.run).toMatchObject({ endReason: 'finalDrawn', payout: 2_000 });
+        expect(playRun([...W(5), 'blue'], false).r.run).toMatchObject({ endReason: 'finalLost', payout: 2_000 });
     });
 
     it('cashes out between bouts only, never inside a sealed one', () => {
@@ -307,64 +350,82 @@ describe('hearts, cash out and the Final through the receipt', () => {
         const sealed = ok(sealArmyBout(r, expectOf(r), { seed: 5 }, bank, TODAY)).receipt;
         expect(cashOutArmyRun(sealed, expectOf(sealed), TODAY)).toEqual({ ok: false, reason: 'phase' });
         const out = ok(cashOutArmyRun(r, expectOf(r), TODAY));
-        expect(out.moneyDelta).toBe(350);
-        expect(out.receipt.run).toMatchObject({ endReason: 'cashOut', payout: 350 });
+        expect(out.moneyDelta).toBe(650);
+        expect(out.receipt.run).toMatchObject({ endReason: 'cashOut', payout: 650 });
         expect(cashOutArmyRun(out.receipt, expectOf(out.receipt), TODAY)).toEqual({ ok: false, reason: 'phase' });
     });
 
-    it('offers the bet on the Final only, on a purse above 0', () => {
-        const early = toPlacement(drafted());
-        expect(sealArmyBout(early, expectOf(early), { seed: 1, finalBet: true }, bank, TODAY)).toEqual({ ok: false, reason: 'bet' });
-        const broke = toPlacement(playRun([null, null, null, null, null, null, null]).r);
-        expect(broke.run.bout).toBe(C.bouts - 1);
+    it('offers the one bet on the Final only, on a purse above 0', () => {
+        let r = started();
+        for (let bout = 0; bout < FINAL_BOUT; bout++) {
+            r = toPlacement(r);
+            expect(sealArmyBout(r, expectOf(r), { seed: 1, finalBet: true }, bank, TODAY), `bout ${bout + 1}`).toEqual({ ok: false, reason: 'bet' });
+            r = fight(r, 'red').receipt;
+        }
+        const broke = toPlacement(playRun([null, null, null, null, null]).r);
+        expect(broke.run.bout).toBe(FINAL_BOUT);
         expect(sealArmyBout(broke, expectOf(broke), { seed: 1, finalBet: true }, bank, TODAY)).toEqual({ ok: false, reason: 'bet' });
-        const final = toPlacement(playRun(W(7)).r);
+        const final = toPlacement(r);
         const sealed = ok(sealArmyBout(final, expectOf(final), { seed: 1, finalBet: true }, bank, TODAY)).receipt;
-        expect(sealed.boutRecord?.finalBet).toEqual({ stake: 2_700 });
+        expect(sealed.boutRecord?.finalBet).toEqual({ stake: 2_000 });
     });
 });
 
 describe('a reload replays the sealed bout (§1.5 R11)', () => {
+    it('keeps the same team mid-run: a reload between bouts and mid-bout reads back the same army and offers', () => {
+        const won = fight(toPlacement(playRun(W(2)).r), 'red').receipt;
+        expect(armyPhase(won)).toBe('recruit');
+        const back = reload(won)!;
+        expect(back.run.army).toEqual(won.run.army);
+        expect(armyRecruitOffer(back, bank)).toEqual(armyRecruitOffer(won, bank));
+        const placed = toPlacement(back);
+        const sealed = ok(sealArmyBout(placed, expectOf(placed), { seed: 0xabc }, bank, TODAY)).receipt;
+        const sealedBack = reload(sealed)!;
+        expect(sealedBack.run.army).toEqual(placed.run.army);
+        expect(sealedBack.run.army).toHaveLength(4);
+        expect(replay(sealedBack)).toEqual(replay(sealed));
+    });
+
     it('reads back the seed, the formation and the orders, and the bout plays the same; it settles once', () => {
-        const r = toPlacement(drafted());
+        const r = toPlacement(playRun(W(2)).r);
         const pit = armyMatchup(bank, r.run.army, armyNextOpponent(r, bank)!).pit;
         // A placed formation: the default tiles, back to front (unpriced, kept as placed).
-        const formation = spawnTiles(armyBodies(r.run.army), pit, 'red').reverse();
+        const formation = spawnTiles(r.run.army.length, pit, 'red').reverse();
         const seed = 0x5eed;
         const sealed = ok(sealArmyBout(r, expectOf(r), { seed, formation }, bank, TODAY)).receipt;
         const opened = ok(openArmyHopIn(sealed, seed, TODAY, 2)).receipt;
         const ordered = ok(recordArmyHopOrder(opened, seed, { turn: 2, id: 'r0', type: 'wait' }, TODAY)).receipt;
         const back = reload(ordered)!;
         expect(back).toEqual(ordered);
-        expect(back.boutRecord).toMatchObject({ seed, formation, bout: 0 });
+        expect(back.boutRecord).toMatchObject({ seed, formation, bout: 2 });
         // The sealed bout cannot be resealed with another seed or a new placement.
         expect(sealArmyBout(back, expectOf(back), { seed: 1 }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
         const first = replay(ordered);
         const again = replay(back);
         expect(again).toEqual(first);
-        const settled = ok(settleArmyBout(back, seed, again.winner, TODAY)).receipt;
-        expect(settled.last).toMatchObject({ bout: 0, winner: again.winner });
-        expect(settleArmyBout(settled, seed, again.winner, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        expect(settleArmyBout(back, seed + 1, again.winner, TODAY)).toEqual({ ok: false, reason: 'mismatch' });
+        const settled = ok(settleArmyBout(back, seed, again.winner, bank, TODAY)).receipt;
+        expect(settled.last).toMatchObject({ bout: 2, winner: again.winner });
+        expect(settleArmyBout(settled, seed, again.winner, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+        expect(settleArmyBout(back, seed + 1, again.winner, bank, TODAY)).toEqual({ ok: false, reason: 'mismatch' });
     });
 
     it('keeps the Final bet sealed with the Final: a reload can neither add it nor take it back', () => {
-        const final = toPlacement(playRun(W(7)).r);
+        const final = toPlacement(playRun(W(5)).r);
         const plain = ok(sealArmyBout(final, expectOf(final), { seed: 77 }, bank, TODAY)).receipt;
         const plainBack = reload(plain)!;
         expect(plainBack.boutRecord?.finalBet).toBeUndefined();
         expect(sealArmyBout(plainBack, expectOf(plainBack), { seed: 77, finalBet: true }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
         const bet = ok(sealArmyBout(final, expectOf(final), { seed: 77, finalBet: true }, bank, TODAY)).receipt;
         const betBack = reload(bet)!;
-        expect(betBack.boutRecord?.finalBet).toEqual({ stake: 2_700 });
-        expect(ok(settleArmyBout(betBack, 77, 'blue', TODAY)).moneyDelta).toBe(0);
-        expect(ok(settleArmyBout(plainBack, 77, 'blue', TODAY)).moneyDelta).toBe(2_700);
+        expect(betBack.boutRecord?.finalBet).toEqual({ stake: 2_000 });
+        expect(ok(settleArmyBout(betBack, 77, 'blue', bank, TODAY)).moneyDelta).toBe(0);
+        expect(ok(settleArmyBout(plainBack, 77, 'blue', bank, TODAY)).moneyDelta).toBe(2_000);
     });
 
     it('refuses a formation that is not the army’s placement', () => {
-        const r = toPlacement(drafted());
+        const r = toPlacement(playRun(W(2)).r);
         const pit = armyMatchup(bank, r.run.army, armyNextOpponent(r, bank)!).pit;
-        const tiles = spawnTiles(armyBodies(r.run.army), pit, 'red');
+        const tiles = spawnTiles(r.run.army.length, pit, 'red');
         expect(sealArmyBout(r, expectOf(r), { seed: 1, formation: tiles.slice(1) }, bank, TODAY)).toEqual({ ok: false, reason: 'formation' });
         expect(sealArmyBout(r, expectOf(r), { seed: 1, formation: spawnTiles(tiles.length, pit, 'blue') }, bank, TODAY)).toEqual({ ok: false, reason: 'formation' });
         expect(sealArmyBout(r, expectOf(r), { seed: 1.5 }, bank, TODAY)).toEqual({ ok: false, reason: 'seed' });
@@ -372,18 +433,19 @@ describe('a reload replays the sealed bout (§1.5 R11)', () => {
 });
 
 describe('a bank that changed mid-run (§1.5 R12)', () => {
-    it('calls the card off: the purse paid as a cash out, a sealed Final bet returned unplayed', () => {
-        const final = toPlacement(playRun(W(7)).r);
+    it('calls the card off: the purse and the fee paid back, a sealed Final bet returned unplayed', () => {
+        const final = toPlacement(playRun(W(5)).r);
         const bet = ok(sealArmyBout(final, expectOf(final), { seed: 9, finalBet: true }, bank, TODAY)).receipt;
         expect(callOffArmyRun(bet, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
         const newBank = { ...bank, simVersion: 'f00dfeed' };
         expect(armyCard(bet, newBank)).toBeNull();
         const off = ok(callOffArmyRun(bet, newBank, TODAY));
-        expect(off.moneyDelta).toBe(2_700);
+        expect(off.moneyDelta).toBe(2_000 + C.entryFee);
         expect(off.receipt).toMatchObject({ paid: true, boutRecord: null });
-        expect(off.receipt.run).toMatchObject({ endReason: 'calledOff', payout: 2_700 });
+        expect(off.receipt.run).toMatchObject({ endReason: 'calledOff', payout: 2_000 + C.entryFee });
+        expect(reload(off.receipt)).toEqual(off.receipt);
         // An edited card does not resolve either.
-        const edited = { ...final, card: final.card.map((e, i) => (i === 7 ? { ...e, side: e.side === 'red' ? 'blue' : 'red' } as const : e)) };
+        const edited = { ...final, card: final.card.map((e, i) => (i === FINAL_BOUT ? { ...e, side: e.side === 'red' ? 'blue' : 'red' } as const : e)) };
         expect(armyCard(edited, bank)).toBeNull();
         expect(sealArmyBout(edited, expectOf(edited), { seed: 1 }, bank, TODAY)).toEqual({ ok: false, reason: 'card' });
     });
@@ -391,7 +453,7 @@ describe('a bank that changed mid-run (§1.5 R12)', () => {
 
 describe('hop-in on the v2 bout record', () => {
     it('opens on the army’s bout, takes army fighters only, and spends the run’s hop-ins', () => {
-        const r = toPlacement(drafted());
+        const r = started();
         const sealed = ok(sealArmyBout(r, expectOf(r), { seed: 31 }, bank, TODAY)).receipt;
         // Bout 1 is ladder row 1, whose bell never rings; a test bell still opens it.
         expect(C.hopInChance[0]).toBe(0);
@@ -402,10 +464,10 @@ describe('hop-in on the v2 bout record', () => {
         expect(open.boutRecord?.hop).toEqual({ at: 2, id: null, orders: [], seen: 1 });
         expect(openArmyHopIn(open, 31, TODAY, 2)).toEqual({ ok: false, reason: 'stale' });
         expect(recordArmyHopOrder(open, 31, { turn: 2, id: 'b0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        const took = ok(recordArmyHopOrder(open, 31, { turn: 2, id: 'r1', type: 'wait' }, TODAY)).receipt;
+        const took = ok(recordArmyHopOrder(open, 31, { turn: 2, id: 'r0', type: 'wait' }, TODAY)).receipt;
         expect(took.hopIns).toBe(1);
         const seen = ok(markArmyHopSeen(took, 31, 3, TODAY)).receipt;
-        expect(recordArmyHopOrder(seen, 31, { turn: 3, id: 'r1', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        expect(recordArmyHopOrder(seen, 31, { turn: 3, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
         expect(reload(seen)).toEqual(seen);
         // The run's last hop-in spent, a new bout's bell no longer opens.
         const spent = { ...open, hopIns: C.hopInPerRun };
@@ -414,7 +476,7 @@ describe('hop-in on the v2 bout record', () => {
     });
 
     it('rings the Final’s bell from its ladder row', () => {
-        const final = toPlacement(playRun(W(7)).r);
+        const final = toPlacement(playRun(W(5)).r);
         const sealed = ok(sealArmyBout(final, expectOf(final), { seed: 44 }, bank, TODAY)).receipt;
         expect(armyHopInOffer(sealed)).not.toBeNull();
     });
@@ -423,37 +485,21 @@ describe('hop-in on the v2 bout record', () => {
 describe('parsing the receipt (fail closed)', () => {
     /** Every receipt a played run passes through, picks and bouts alike. */
     function everyReceipt(): ArmyReceipt[] {
-        const out: ArmyReceipt[] = [started(), drafted()];
-        let r = drafted();
-        for (const w of [...W(3), 'blue', null, ...W(2), 'red'] as const) {
+        const out: ArmyReceipt[] = [started()];
+        let r = started();
+        for (const w of [...W(2), 'blue', null, 'red', 'red'] as const) {
             if (r.run.over) break;
             for (let guard = 0; guard < 8 && armyPhase(r) !== 'place'; guard++) {
-                r = toPlacementOnceAny(r);
+                r = pickOnce(r);
                 out.push(r);
             }
             const seed = 500 + r.run.bout;
-            const sealed = ok(sealArmyBout(r, expectOf(r), { seed, finalBet: r.run.bout === C.bouts - 1 }, bank, TODAY)).receipt;
+            const sealed = ok(sealArmyBout(r, expectOf(r), { seed, finalBet: r.run.bout === FINAL_BOUT }, bank, TODAY)).receipt;
             out.push(sealed);
-            r = ok(settleArmyBout(sealed, seed, w, TODAY)).receipt;
+            r = ok(settleArmyBout(sealed, seed, w, bank, TODAY)).receipt;
             out.push(r);
         }
         return out;
-    }
-
-    function toPlacementOnceAny(r: ArmyReceipt): ArmyReceipt {
-        const e = expectOf(r);
-        switch (armyPhase(r)) {
-            case 'recruit':
-                return ok(recruitArmy(r, e, { kind: 'offer', index: 0 }, bank, TODAY)).receipt;
-            case 'muster':
-                return ok(musterArmy(r, e, undefined, TODAY)).receipt;
-            case 'spoils':
-                return ok(takeArmySpoils(r, e, 0, r.run.kit.length >= C.kitSlots ? 0 : undefined, TODAY)).receipt;
-            case 'stall':
-                return ok(closeArmyStall(r, e, TODAY)).receipt;
-            default:
-                throw new Error(`unexpected ${armyPhase(r)}`);
-        }
     }
 
     it('round-trips every receipt a run writes', () => {
@@ -472,33 +518,41 @@ describe('parsing the receipt (fail closed)', () => {
     });
 
     it('rejects a forged receipt', () => {
-        const won = fight(drafted(), 'red').receipt;
-        const final = toPlacement(playRun(W(7)).r);
+        const fresh = started();
+        const won = fight(started(), 'red').receipt;
+        const final = toPlacement(playRun(W(5)).r);
         const sealedFinal = ok(sealArmyBout(final, expectOf(final), { seed: 3, finalBet: true }, bank, TODAY)).receipt;
         const kitted = everyReceipt().find(r => r.run.kit.length > 0)!;
-        const placed = toPlacement(drafted());
+        const placed = toPlacement(playRun(W(2)).r);
         const sealed = ok(sealArmyBout(placed, expectOf(placed), { seed: 3 }, bank, TODAY)).receipt;
         const hopped = ok(openArmyHopIn(sealed, 3, TODAY, 2)).receipt;
         const piloted = ok(recordArmyHopOrder(hopped, 3, { turn: 2, id: 'r0', type: 'wait' }, TODAY)).receipt;
-        const tiles = spawnTiles(armyBodies(placed.run.army), armyMatchup(bank, placed.run.army, armyNextOpponent(placed, bank)!).pit, 'red');
+        const tiles = spawnTiles(placed.run.army.length, armyMatchup(bank, placed.run.army, armyNextOpponent(placed, bank)!).pit, 'red');
         const formed = ok(sealArmyBout(placed, expectOf(placed), { seed: 3, formation: tiles }, bank, TODAY)).receipt;
-        const over = playRun(W(8)).r;
+        const over = playRun(W(6)).r;
+        const calledOff = ok(callOffArmyRun(final, { ...bank, simVersion: 'f00dfeed' }, TODAY)).receipt;
         // The honest ones read back: forging is what fails.
         expect(reload(piloted)).toEqual(piloted);
         expect(reload(formed)).toEqual(formed);
+        expect(reload(calledOff)).toEqual(calledOff);
         const forged: [string, ArmyReceipt][] = [
-            ['a purse no prizes could pay', { ...won, run: { ...won.run, purse: 51 } }],
-            ['a purse at the Final above every prize', { ...final, run: { ...final.run, purse: 2_701 } }],
+            ['a purse no prizes could pay', { ...won, run: { ...won.run, purse: 101 } }],
+            ['a purse at the Final above every prize', { ...final, run: { ...final.run, purse: 2_001 } }],
             ['a fourth heart', { ...won, run: { ...won.run, hearts: 4 } }],
             ['more hearts lost than bouts played', { ...won, run: { ...won.run, hearts: 1 } }],
             ['a live run with no hearts', { ...won, run: { ...won.run, hearts: 0 } }],
-            ['an army past the cap', { ...won, run: { ...won.run, army: [...won.run.army, { species: 'Onix', count: 2, from: 'recruit' }, { species: 'Machop', count: 2, from: 'recruit' }] } }],
-            ['a squad past the copies cap', { ...won, run: { ...won.run, army: [{ ...won.run.army[0]!, count: 3 }] } }],
-            ['a species twice', { ...won, run: { ...won.run, army: [won.run.army[0]!, won.run.army[0]!] } }],
-            ['a species the dex lacks', { ...won, run: { ...won.run, army: [{ species: 'Agumon', count: 1, from: 'draft' }] } }],
+            ['no army at all', { ...fresh, run: { ...fresh.run, army: [] } }],
+            ['a second Pokémon before any bout', { ...fresh, run: { ...fresh.run, army: [...fresh.run.army, { species: 'Onix', from: 'recruit' }] } }],
+            ['an army past the cap', { ...won, run: { ...won.run, army: [...won.run.army, { species: 'Onix', from: 'recruit' }, { species: 'Machop', from: 'recruit' }] } }],
+            ['a member with copies', { ...won, run: { ...won.run, army: [{ ...won.run.army[0]!, count: 2 } as never] } }],
+            ['a species twice', { ...placed, run: { ...placed.run, army: [placed.run.army[0]!, placed.run.army[0]!] } }],
+            ['a species the dex lacks', { ...won, run: { ...won.run, army: [{ species: 'Agumon', from: 'starter' }] } }],
+            ['a source that does not exist', { ...won, run: { ...won.run, army: [{ species: 'Machop', from: 'draft' as never }] } }],
+            ['no fee on the run', { ...won, run: { ...won.run, fee: undefined as never } }],
+            ['a negative fee', { ...won, run: { ...won.run, fee: -1 } }],
             ['a short card', { ...won, card: won.card.slice(1) }],
-            ['a pick that does not exist', { ...won, pick: 'shop' as never }],
-            ['a draft over an army', { ...won, pick: 'draft' }],
+            ['a pick that does not exist', { ...won, pick: 'muster' as never }],
+            ['a recruit before any bout', { ...fresh, pick: 'recruit' }],
             ['Spoils after a loss', { ...won, pick: 'spoils', last: { ...won.last!, outcome: 'lose' } }],
             ['a bout record for another bout', { ...sealed, boutRecord: { ...sealed.boutRecord!, bout: 3 } }],
             ['a bout record beside a pick', { ...sealed, pick: 'recruit' }],
@@ -512,6 +566,7 @@ describe('parsing the receipt (fail closed)', () => {
             ['paid while the run goes on', { ...won, paid: true }],
             ['a champion paid past the ceiling', { ...over, paid: false, run: { ...over.run, payout: 9_999 } }],
             ['a payout its end does not pay', { ...over, run: { ...over.run, endReason: 'cashOut' } }],
+            ['a called-off card that kept the fee', { ...calledOff, run: { ...calledOff.run, payout: calledOff.run.purse } }],
             ['a kit piece its template cannot roll', { ...kitted, run: { ...kitted.run, kit: [{ ...kitted.run.kit[0]!, template: 'excalibur' }] } }],
             ['a kit piece with a forged number', { ...kitted, run: { ...kitted.run, kit: [{ ...kitted.run.kit[0]!, affixes: [{ kind: 'atkPct', value: 900 }] }] } }],
             ['hop-ins past the run’s', { ...won, hopIns: C.hopInPerRun + 1 }],
@@ -524,9 +579,9 @@ describe('parsing the receipt (fail closed)', () => {
 });
 
 describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
-    /** A drafted run at its first placement, with stacks granted, sealed on `seed`. */
+    /** A run at bout 3's placement (three a side, so `b0`–`b2` stand), with stacks granted, sealed on `seed`. */
     function sealedWith(stacks: { item: ConsumableUse['item']; count: number }[], seed = 31): ArmyReceipt {
-        const r = toPlacement(drafted());
+        const r = toPlacement(playRun(W(2)).r);
         const stocked = ok(grantArmyItems(r, stacks, TODAY)).receipt;
         return ok(sealArmyBout(stocked, expectOf(stocked), { seed }, bank, TODAY)).receipt;
     }
@@ -550,8 +605,8 @@ describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
     }
 
     it('offers a pouch as the third Spoils choice, the same on every read, into the pouch', () => {
-        let r = fight(toPlacement(drafted()), 'red').receipt;
-        while (armyPhase(r) !== 'spoils') r = toPlacementOnce(r);
+        let r = fight(toPlacement(started()), 'red').receipt;
+        while (armyPhase(r) !== 'spoils') r = pickOnce(r);
         const pouch = armySpoilsPouch(r);
         expect(pouch.count).toBe(C.pouchCount);
         expect(armySpoilsPouch(reload(r)!)).toEqual(pouch);
@@ -567,20 +622,22 @@ describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
     });
 
     it('sells stacks at Kecleon’s stall: the purse pays, each once, never below 0, and a full pouch swaps one', () => {
-        let r = drafted();
-        for (let i = 0; i < 3; i++) r = fight(toPlacement(r), 'red').receipt;
+        // The stall opens before bout 3 (v2.1), after two wins.
+        let r = started();
+        for (let i = 0; i < 2; i++) r = fight(toPlacement(r), 'red').receipt;
         while (armyPhase(r) !== 'stall') {
             if (armyPhase(r) === 'spoils') r = ok(takeArmySpoils(r, expectOf(r), -1, undefined, TODAY)).receipt;
-            else r = toPlacementOnce(r);
+            else r = pickOnce(r);
         }
-        expect(r.run.purse).toBe(350);
+        expect(r.run.bout).toBe(2);
+        expect(r.run.purse).toBe(300);
         const stacks = armyStallStacks(r);
         expect(stacks).toHaveLength(C.stallTokens);
         expect(armyStallStacks(reload(r)!)).toEqual(stacks);
         const price = stackPrice(stacks[0]!.item);
         expect(price).toBe(C.stallStackPrices[stacks[0]!.item.endsWith('_orb') ? 'orb' : 'seed']);
         const bought = ok(buyArmyStallStack(r, expectOf(r), 0, undefined, TODAY)).receipt;
-        expect(bought.run.purse).toBe(350 - price);
+        expect(bought.run.purse).toBe(300 - price);
         expect(bought.run.stallSpent).toBe(price);
         expect(bought.run.items).toEqual([stacks[0]]);
         expect(bought.stallBought).toEqual([C.stallPieces]);
@@ -625,7 +682,7 @@ describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
         expect(useArmyConsumable(bell, 31, { turn: 2, item: 'sleep_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'item' });
         expect(useArmyConsumable(bell, 32, { turn: 2, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'mismatch' });
         // No open bout, no use.
-        const placed = toPlacement(drafted());
+        const placed = toPlacement(started());
         expect(useArmyConsumable(placed, 31, { turn: 0, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
     });
 
@@ -672,7 +729,7 @@ describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
     it('keeps the pouch out of the bout: no grant mid-bout, and a full pouch is refused', () => {
         const sealed = sealedWith([{ item: 'heal_seed', count: 1 }]);
         expect(grantArmyItems(sealed, [{ item: 'blast_seed', count: 1 }], TODAY)).toEqual({ ok: false, reason: 'phase' });
-        const placed = toPlacement(drafted());
+        const placed = toPlacement(started());
         const four = (['blast_seed', 'sleep_seed', 'stun_seed', 'heal_seed'] as const).map(item => ({ item, count: 1 }));
         const full = ok(grantArmyItems(placed, four, TODAY)).receipt;
         expect(grantArmyItems(full, [{ item: 'totter_orb', count: 1 }], TODAY)).toEqual({ ok: false, reason: 'item' });
