@@ -32,6 +32,11 @@ import { join } from 'node:path';
  *    is part of the exactly-once argument in doc 54 §3.3–§4.3, so a new one
  *    has to be added here on purpose, with that argument re-read.
  *
+ * 6. `ReplicatedHit.logTo` (doc 55 §4.2), the per-hit log grouping, is an
+ *    OPTIONAL number: an older client ignores it, and an older host's hit
+ *    has none, so a required field here would be a silent wire break. The
+ *    parse reads it only where the event has a log to index.
+ *
  * Source-scan, same technique as dialog-scroll-ownership.spec.ts: the
  * kinds are type-level unions with no runtime value to import.
  */
@@ -247,6 +252,20 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         // …and the receive gate keeps it rather than dropping it as unknown.
         const parse = readFileSync(join(SRC, 'shared/lib/multiplayer/parse.ts'), 'utf8');
         expect(parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'))).toMatch(/\n\s+wid: /);
+    });
+
+    it('ReplicatedHit carries logTo as an optional number, read only beside a log (doc 55 §4.2)', () => {
+        const source = readFileSync(join(SRC, 'shared/lib/multiplayer/protocol.ts'), 'utf8');
+        const hit = source.slice(
+            source.indexOf('export interface ReplicatedHit'),
+            source.indexOf('export const FLOOR_SWEEP_INTERVAL_MS'),
+        );
+        expect(hit).toMatch(/\n\s+logTo\?: number;/);
+        const parse = readFileSync(join(SRC, 'shared/lib/multiplayer/parse.ts'), 'utf8');
+        // strikeResolved's swings and itemUsed read it; enemyActed (no log) does not.
+        expect(parse).toMatch(/replicatedHits\(value\['hits'\], true\)/);
+        expect(parse).toMatch(/optional\(raw\['hits'\], v => replicatedHits\(v, true\)\)/);
+        expect(parse).toMatch(/optional\(raw\['hits'\], replicatedHits\)/);
     });
 });
 
