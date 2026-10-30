@@ -107,7 +107,12 @@ export function measureStoryBoxCovers(doc: Document = document): CssRect[] {
     return measureAll(doc, 'app-story-text-dialog, app-story-text-dialog .portrait-frame');
 }
 
-/** The dungeon HUD's top corners, element by element (the middle is clear). */
+/**
+ * The dungeon HUD's top corners, element by element (the middle is clear).
+ * The pieces, not the overlay's regions around them (`.leader-region`,
+ * `.map-slot`, `.rail-region`): a region spans its whole grid area, and
+ * framing around that would give away floor the HUD does not cover.
+ */
 export function measureHudCovers(doc: Document = document): CssRect[] {
     return measureAll(doc, 'app-dungeon-status-panel, app-dungeon-minimap, app-party-sidebar');
 }

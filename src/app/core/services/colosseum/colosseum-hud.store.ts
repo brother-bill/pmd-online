@@ -1,5 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
-import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
+import type { ColosseumSide, ConsumableId } from '../../../shared/lib/colosseum/colosseum-types';
 import type { ArmyRecruitChoice, ArmySettled } from '../../../shared/lib/colosseum/colosseum-army-receipt';
 import type { HopReach } from '../../../shared/lib/colosseum/colosseum-hop-in';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -132,6 +132,58 @@ export interface ColosseumControl {
     pending: 'take' | 'release' | null;
 }
 
+/** A target the item panel offers: a fighter, and for an orb how many bodies its square reaches centred there. */
+export interface ItemTargetView extends HopFighterView {
+    /** An orb's square centred on this fighter's tile: the bodies it would reach. */
+    reach?: number;
+}
+
+/**
+ * What the item panel asks right now (doc 64 §4.3 S5): which token from the
+ * pouch, then where it goes. The bout is paused on it, at a turn boundary,
+ * until the HUD answers.
+ */
+export type ColosseumItemPrompt =
+    | {
+          phase: 'pouch';
+          /** The turn the use is saved for: 0 is the bell, n the boundary before turn n. */
+          turn: number;
+          /** The stacks in the pouch, in pouch order. */
+          stacks: readonly { item: ConsumableId; count: number }[];
+          /** Used this bout so far, and the cap (`itemsPerBout`). */
+          used: number;
+          cap: number;
+      }
+    | {
+          phase: 'target';
+          turn: number;
+          item: ConsumableId;
+          /**
+           * The fighters it may go on (a seed), or centre on (an orb's square),
+           * numbered as the field marks them.
+           */
+          targets: readonly ItemTargetView[];
+      };
+
+/** The pouch's answer: a token, or none this turn. */
+export type ItemPouchChoice = ConsumableId | null;
+
+/** The target's answer: a fighter's id, back to the pouch, or none this turn. */
+export type ItemTargetChoice = string | 'back' | null;
+
+/**
+ * Seeds and orbs while the bout plays: whether one can still be used, a
+ * request waiting for the next turn boundary, and the count against the cap.
+ */
+export interface ColosseumItems {
+    /** A token is in the pouch and the cap is not reached. */
+    available: boolean;
+    /** A use is asked for at the next turn boundary. */
+    pending: boolean;
+    used: number;
+    cap: number;
+}
+
 /** The side panels the HUD can open over the stands. */
 export type ColosseumPanel = 'kit' | 'log';
 
@@ -142,6 +194,10 @@ export interface ColosseumHudActions {
     recruit(choice: ArmyRecruitChoice): Promise<boolean>;
     spoils(pick: number, replace?: number): Promise<boolean>;
     buyStall(pick: number, replace?: number): Promise<boolean>;
+    /** Take the Spoils pouch (replacing pouch stack `replace` when it is full). */
+    spoilsPouch(replace?: number): Promise<boolean>;
+    /** Buy stall stack `pick` (replacing pouch stack `replace` when it is full). */
+    buyStallStack(pick: number, replace?: number): Promise<boolean>;
     leaveStall(): Promise<boolean>;
     /**
      * To the sand: the army walks out, the placement opens, and its Start
@@ -172,6 +228,18 @@ export interface ColosseumHudActions {
     hopPreview(marks: readonly { id: string; kind: 'hit' | 'step' | 'blocked' | 'pick'; n?: number }[], selected: string | null, aim?: Direction8 | null): void;
     /** Hop-in: the fighters a move aimed this way would reach (ids). */
     hopAimHits(move: number, aim: Direction8): readonly string[];
+    /** Items: ask for the item panel at the next turn boundary, or call the request off (the item key). */
+    itemToggle(): void;
+    /** Items: the token picked from the pouch, or none this turn. */
+    itemPick(choice: ItemPouchChoice): void;
+    /** Items: the fighter the token goes on (an orb: centres on), back to the pouch, or none this turn. */
+    itemTarget(choice: ItemTargetChoice): void;
+    /**
+     * Items: the targets marked on the field (numbered as the panel lists
+     * them) and the one under the cursor; for an orb the scene draws its
+     * square round that one.
+     */
+    itemPreview(marks: readonly { id: string; n?: number }[], selected: string | null): void;
 }
 
 /** Lines kept per bout: a 30v30 Finale writes about two thousand. */
@@ -191,6 +259,8 @@ export class ColosseumHudStore {
     private readonly _panel = signal<ColosseumPanel | null>(null);
     private readonly _west = signal<ColosseumSide>('red');
     private readonly _paused = signal(false);
+    private readonly _item = signal<ColosseumItemPrompt | null>(null);
+    private readonly _items = signal<ColosseumItems | null>(null);
     private actions: ColosseumHudActions | null = null;
 
     readonly active = this._active.asReadonly();
@@ -209,6 +279,10 @@ export class ColosseumHudStore {
     readonly panel = this._panel.asReadonly();
     /** The bout's playback is paused (the scene's word: it freezes the field). */
     readonly paused = this._paused.asReadonly();
+    /** The item panel's prompt while the bout waits on it (doc 64 §4.3 S5). */
+    readonly item = this._item.asReadonly();
+    /** Seeds and orbs during a run's bout (null outside one). */
+    readonly items = this._items.asReadonly();
     /**
      * The side standing at the WEST gate (screen left), as the presenter
      * staged it (`westSideOf`). The scoreboard lays itself out by it, so it
@@ -239,6 +313,8 @@ export class ColosseumHudStore {
             this._panel.set(null);
             this._west.set('red');
             this._paused.set(false);
+            this._item.set(null);
+            this._items.set(null);
         };
     }
 
@@ -264,6 +340,14 @@ export class ColosseumHudStore {
 
     setControl(control: ColosseumControl | null): void {
         this._control.set(control);
+    }
+
+    setItem(prompt: ColosseumItemPrompt | null): void {
+        this._item.set(prompt);
+    }
+
+    setItems(items: ColosseumItems | null): void {
+        this._items.set(items);
     }
 
     /** Open a side panel, or close it (null, or the open one again). */

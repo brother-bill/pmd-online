@@ -15,7 +15,9 @@ import { ColosseumRunService } from '../../../../core/services/colosseum/colosse
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { prizeFor, stallPrice } from '../../../lib/colosseum/colosseum-army-run';
 import { FINAL_BOUT } from '../../../lib/colosseum/colosseum-opponents';
-import type { KitPiece } from '../../../lib/colosseum/colosseum-types';
+import { COLOSSEUM_CONSUMABLES, pouchNeedsSwap, stackPrice, type ConsumableStack } from '../../../lib/colosseum/colosseum-consumables';
+import type { ConsumableId, KitPiece } from '../../../lib/colosseum/colosseum-types';
+import { ItemIconComponent } from '../../item-icon/item-icon.component';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
@@ -44,7 +46,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[attr.data-phase]': 'phaseKey()' },
-    imports: [NgTemplateOutlet, TypeChipComponent, LibGameButtonDirective, PmdScrollShellComponent, PmdDialogScrollDirective, ColosseumPieceComponent],
+    imports: [
+        NgTemplateOutlet,
+        TypeChipComponent,
+        LibGameButtonDirective,
+        PmdScrollShellComponent,
+        PmdDialogScrollDirective,
+        ColosseumPieceComponent,
+        ItemIconComponent,
+    ],
     template: `
         <app-pmd-scroll-shell class="body-shell">
             <div class="body" appPmdDialogScroll [attr.aria-label]="bodyLabel()" data-testid="colosseum-panel-body">
@@ -91,6 +101,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 }
                             </p>
                         }
+                        <ng-container [ngTemplateOutlet]="pouchTpl" />
                     }
                     @case ('spoils') {
                         <h2 class="panel-title">{{ t('story.colosseum.spoils.title') }}</h2>
@@ -108,7 +119,19 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                     <app-colosseum-piece [piece]="piece" />
                                 </button>
                             }
+                            @if (run.spoilsPouch(); as pouch) {
+                                <ng-container [ngTemplateOutlet]="pouchSlotsTpl" [ngTemplateOutletContext]="{ item: pouch.item }" />
+                                <button type="button"
+                                    libGameBtn variant="card"
+                                    [attr.aria-disabled]="stackBlocked(pouch.item) || null"
+                                    data-testid="colosseum-spoils-pouch"
+                                    [disabled]="store.busy()"
+                                    (click)="takePouch(pouch.item)">
+                                    <ng-container [ngTemplateOutlet]="stackTpl" [ngTemplateOutletContext]="{ stack: pouch, label: t('story.colosseum.spoils.pouch', { n: pouch.count, item: itemName(pouch.item) }) }" />
+                                </button>
+                            }
                         </div>
+                        <ng-container [ngTemplateOutlet]="pouchTpl" />
                     }
                     @case ('stall') {
                         <h2 class="panel-title">{{ t('story.colosseum.stall.title') }}</h2>
@@ -130,7 +153,25 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                     </app-colosseum-piece>
                                 </button>
                             }
+                            @for (stack of run.stallStacks(); track stack.item; let i = $index) {
+                                @if (!stackBought(i)) {
+                                    <ng-container [ngTemplateOutlet]="pouchSlotsTpl" [ngTemplateOutletContext]="{ item: stack.item }" />
+                                }
+                                <button type="button"
+                                    libGameBtn variant="card"
+                                    [attr.aria-disabled]="stackBought(i) || stackBlocked(stack.item) || null"
+                                    [attr.aria-pressed]="stackBought(i)"
+                                    [attr.data-testid]="'colosseum-stall-stack-' + i"
+                                    [disabled]="store.busy()"
+                                    (click)="buyStack(i, stack.item)">
+                                    <ng-container [ngTemplateOutlet]="stackTpl" [ngTemplateOutletContext]="{ stack, label: t('story.colosseum.stall.stack', { n: stack.count, item: itemName(stack.item) }) }" />
+                                    <span class="price">
+                                        {{ stackBought(i) ? t('story.colosseum.stall.bought') : t('story.colosseum.stall.price', { amount: fmt(stackCost(stack.item)) }) }}
+                                    </span>
+                                </button>
+                            }
                         </div>
+                        <ng-container [ngTemplateOutlet]="pouchTpl" />
                     }
                 }
                 @if (refusalText(); as refusal) {
@@ -175,6 +216,40 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             [attr.data-testid]="'colosseum-kit-slot-' + i"
                             (click)="replaceSlot.set(i)">
                             {{ t('story.colosseum.kit.slot', { n: i + 1 }) }}: {{ pieceSummary(piece) }}
+                        </button>
+                    }
+                </div>
+            }
+        </ng-template>
+
+        <!-- A token's card body: its icon, the stack, and what it does. -->
+        <ng-template #stackTpl let-stack="stack" let-label="label">
+            <span class="stack-row">
+                <app-item-icon class="icon" [itemId]="stack.item" />
+                <span class="stack-name">{{ label }}</span>
+            </span>
+            <span class="stack-text">{{ itemText(stack.item) }}</span>
+        </ng-template>
+
+        <!-- The run's pouch, as it stands. -->
+        <ng-template #pouchTpl>
+            <p class="note pouch-line" data-testid="colosseum-pouch">
+                {{ pouchLine() }}
+            </p>
+        </ng-template>
+
+        <!-- A full pouch takes a fifth kind only in place of a stack. -->
+        <ng-template #pouchSlotsTpl let-item="item">
+            @if (needsSwap(item)) {
+                <p class="note">{{ t('story.colosseum.items.replace') }}</p>
+                <div class="slots" role="group" [attr.aria-label]="t('story.colosseum.items.replace')">
+                    @for (s of run.pouch(); track s.item; let i = $index) {
+                        <button type="button"
+                            libGameBtn variant="secondary"
+                            [attr.aria-pressed]="replaceStack() === i"
+                            [attr.data-testid]="'colosseum-pouch-slot-' + i"
+                            (click)="replaceStack.set(i)">
+                            {{ t('story.colosseum.items.stackLine', { n: s.count, item: itemName(s.item) }) }}
                         </button>
                     }
                 </div>
@@ -331,6 +406,23 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .price {
                 color: var(--pmd-gold, #f8d030);
             }
+            .stack-row {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .icon {
+                flex: none;
+                width: 24px;
+                height: 24px;
+            }
+            .stack-text {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                color: #c9d4e8;
+            }
+            .pouch-line {
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
             .foot {
                 flex: none;
                 display: flex;
@@ -360,6 +452,8 @@ export class ColosseumPhasePanelComponent {
     protected readonly rules = BALANCE.colosseum;
     protected readonly receipt = this.run.receipt;
     protected readonly replaceSlot = signal<number | null>(null);
+    /** The pouch stack a fifth kind of token goes in place of, when the pouch is full. */
+    protected readonly replaceStack = signal<number | null>(null);
     private readonly primary = viewChild<ElementRef<HTMLElement>>('primary');
 
     protected readonly phaseKey = computed(() => {
@@ -477,6 +571,56 @@ export class ColosseumPhasePanelComponent {
 
     protected bought(i: number): boolean {
         return this.receipt()?.stallBought.includes(i) ?? false;
+    }
+
+    // ─── Seeds and orbs (§4.1, §4.3) ──────────────────────────────────────
+
+    /** The pouch as it stands: "Pouch: Blast Seed ×2, Slumber Orb ×1", or empty. */
+    protected readonly pouchLine = computed(() => {
+        const pouch = this.run.pouch();
+        if (pouch.length === 0) return this.t('story.colosseum.items.pouchEmpty', { slots: this.rules.pouchSlots });
+        const list = pouch.map(s => this.t('story.colosseum.items.stackLine', { n: s.count, item: this.itemName(s.item) })).join(', ');
+        return this.t('story.colosseum.items.pouch', { list, n: pouch.length, slots: this.rules.pouchSlots });
+    });
+
+    protected itemName(item: ConsumableId): string {
+        return this.t(COLOSSEUM_CONSUMABLES[item].name);
+    }
+
+    protected itemText(item: ConsumableId): string {
+        const def = COLOSSEUM_CONSUMABLES[item];
+        return this.t(def.text, def.params);
+    }
+
+    /** A full pouch without this token: a stack must be picked to replace. */
+    protected needsSwap(item: ConsumableId): boolean {
+        return pouchNeedsSwap(this.run.pouch(), item);
+    }
+
+    protected stackBlocked(item: ConsumableId): boolean {
+        return this.needsSwap(item) && this.replaceStack() === null;
+    }
+
+    protected stackCost(item: ConsumableId): number {
+        return stackPrice(item);
+    }
+
+    protected stackBought(i: number): boolean {
+        return this.bought(this.rules.stallPieces + i);
+    }
+
+    protected async takePouch(item: ConsumableStack['item']): Promise<void> {
+        if (this.stackBlocked(item)) return;
+        const replace = this.needsSwap(item) ? (this.replaceStack() ?? undefined) : undefined;
+        await this.store.run(a => a.spoilsPouch(replace));
+        this.replaceStack.set(null);
+    }
+
+    protected async buyStack(i: number, item: ConsumableId): Promise<void> {
+        if (this.stackBought(i) || this.stackBlocked(item)) return;
+        const replace = this.needsSwap(item) ? (this.replaceStack() ?? undefined) : undefined;
+        await this.store.run(a => a.buyStallStack(i, replace));
+        this.replaceStack.set(null);
     }
 
     protected async start(): Promise<void> {

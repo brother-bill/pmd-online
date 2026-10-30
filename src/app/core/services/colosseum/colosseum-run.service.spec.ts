@@ -52,7 +52,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         configure();
     });
 
-    /** A session over `profile`: the save, sync and clock the service reads. */
+    /** The test module over `profile`: a second call after a reset is a reload, the same save read afresh. */
     function configure(): void {
         TestBed.configureTestingModule({
             providers: [
@@ -71,6 +71,13 @@ describe('ColosseumRunService (doc 64 v2)', () => {
                 { provide: ServerClock, useValue: { gameDay: () => '2026-10-29' } },
             ],
         });
+    }
+
+    /** A reload: a new service over the same save. */
+    async function reloaded(): Promise<ColosseumRunService> {
+        TestBed.resetTestingModule();
+        configure();
+        return opened();
     }
 
     afterEach(() => {
@@ -144,9 +151,7 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         const army = service.receipt()!.run.army;
         expect(army).toHaveLength(2);
         // A new session: a new service over the same save.
-        TestBed.resetTestingModule();
-        configure();
-        const again = await opened();
+        const again = await reloaded();
         expect(again).not.toBe(service);
         expect(again.receipt()!.run.army).toEqual(army);
         expect(again.nextMatchup()!.red.map(f => f.species)).toEqual(army.map(m => m.species));
@@ -227,4 +232,51 @@ describe('ColosseumRunService (doc 64 v2)', () => {
         expect(service.money()).toBe(CARRIED);
         expect(service.phase()).toBe('over');
     });
+
+    it('saves a use before its turn; a reload replays it identically and cannot reach back (§4.3 S6)', async () => {
+        const service = await started();
+        expect(await service.grantTestItems([{ item: 'blast_seed', count: 2 }])).toBe(true);
+        expect(service.pouch()).toEqual([{ item: 'blast_seed', count: 2 }]);
+        expect(await service.startBout()).toBe(true);
+        // Mid-bout the pouch cannot fill: the turns watched with none are never marked.
+        expect(await service.grantTestItems([{ item: 'blast_seed', count: 1 }])).toBe(false);
+        const seed = service.receipt()!.boutRecord!.seed;
+        const without = service.openBoutPlan()!;
+        expect(service.usePossible()).toBe(true);
+        const foe = without.opening.find(e => without.sides.get(e.id) === 'blue')!.id;
+        const writesBefore = writes;
+        expect(await service.useItem(seed, { turn: 0, item: 'blast_seed', target: foe })).toBe(true);
+        // One save: the use and the token leaving the pouch together.
+        expect(writes).toBe(writesBefore + 1);
+        expect(service.pouch()).toEqual([{ item: 'blast_seed', count: 1 }]);
+        const plan = service.openBoutPlan()!;
+        expect(plan.turns[0]!.some(e => e.k === 'item' && e.targets[0] === foe)).toBe(true);
+        expect(plan.turns).not.toEqual(without.turns);
+        // Watched turns 1 and 2, then the page went away.
+        expect(await service.markTurnSeen(seed, 1)).toBe(true);
+        expect(await service.markTurnSeen(seed, 2)).toBe(true);
+
+        const again = await reloaded();
+        expect(again.receipt()).toEqual(service.receipt());
+        const replayed = again.openBoutPlan()!;
+        expect(replayed.turns).toEqual(plan.turns);
+        expect(replayed.result).toEqual(plan.result);
+        // The live bout reads the same uses, turn by turn.
+        const live = again.openLiveBout()!;
+        const turns: (typeof plan.turns)[number][] = [];
+        while (!live.sim.result) turns.push(live.step());
+        expect(turns).toEqual(plan.turns);
+        // A turn already watched cannot take a use; the next one can.
+        expect(await again.useItem(seed, { turn: 2, item: 'blast_seed', target: foe })).toBe(false);
+        expect(again.refusal()).toBe('stale');
+        expect(await again.useItem(seed, { turn: 3, item: 'blast_seed', target: foe })).toBe(true);
+        expect(again.usePossible()).toBe(false);
+        // The settle is the service's own replay, uses and all.
+        const settledPlan = again.openBoutPlan()!;
+        expect(await again.settle(seed)).toBe(true);
+        expect(again.receipt()!.last?.winner).toBe(settledPlan.result.winner);
+        // Both tokens are spent, and an emptied stack leaves the pouch.
+        expect(again.pouch()).toEqual([]);
+    });
 });
+

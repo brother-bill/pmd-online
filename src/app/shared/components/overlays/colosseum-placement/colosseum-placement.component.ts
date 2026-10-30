@@ -13,8 +13,8 @@ const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');
 /** The menu's plain items, each labelled `story.colosseum.place.<item>`. */
 export type PlacementMenuItem = 'start' | 'move' | 'reset' | 'back';
 
-/** Every menu item: the plain ones, and the Final bet's toggle (labelled by its state). */
-export type PlacementChoice = PlacementMenuItem | 'bet';
+/** Every menu item: the plain ones, and the toggles labelled by their state (the Final bet, an item at the bell). */
+export type PlacementChoice = PlacementMenuItem | 'bet' | 'item';
 
 /** Grid-mode actions, through `LibGamepadService` (the Angular input world). */
 const GRID_ACTIONS = {
@@ -46,6 +46,10 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
  *
  * Start seals the bout on whatever stands, the default line-up or a moved
  * one: placement is unpriced, and nothing is refused (§2.1 C1).
+ *
+ * With a seed or an orb in the pouch, the menu offers one at the bell
+ * (doc 64 §4.3 S5): a toggle (`aria-pressed`), and with it on, the bout
+ * pauses on the item panel before turn 1.
  *
  * On the Final, with a purse above 0, the menu also offers the Final bet
  * (§6.2 B3): double or nothing on the whole purse. Taking it asks first
@@ -80,7 +84,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                             type="button"
                             libGameBtn
                             [variant]="first ? 'primary' : 'secondary'"
-                            [attr.aria-pressed]="option.value === 'bet' ? store.betTaken() : null"
+                            [attr.aria-pressed]="option.value === 'bet' ? store.betTaken() : option.value === 'item' ? store.itemAtBell() : null"
                             [attr.data-testid]="'colosseum-place-' + option.value"
                             (click)="onSelected(option.value)"
                             (keydown.escape)="onEscape($event)">
@@ -88,6 +92,9 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
                         </button>
                     }
                 </div>
+                @if (store.itemAtBell()) {
+                    <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-item">{{ t('story.colosseum.items.bellTaken') }}</p>
+                }
                 @if (betText(); as text) {
                     <p class="bet" role="status" aria-live="polite" data-testid="colosseum-placement-bet">{{ text }}</p>
                 }
@@ -175,9 +182,14 @@ export class ColosseumPlacementComponent {
     private gridBackPress = false;
 
     /** The menu: Start first (the default line-up is one press away), the Final bet when offered, Back last. */
-    private readonly choices = computed<readonly PlacementChoice[]>(() =>
-        this.store.finalBet() === null ? ['start', 'move', 'reset', 'back'] : ['start', 'move', 'reset', 'bet', 'back'],
-    );
+    private readonly choices = computed<readonly PlacementChoice[]>(() => [
+        'start',
+        'move',
+        'reset',
+        ...(this.store.itemsOffered() ? (['item'] as const) : []),
+        ...(this.store.finalBet() === null ? [] : (['bet'] as const)),
+        'back',
+    ]);
 
     protected readonly options = computed<{ label: string; value: PlacementChoice }[]>(() =>
         this.choices().map(choice => ({ label: this.label(choice), value: choice })),
@@ -302,6 +314,7 @@ export class ColosseumPlacementComponent {
     }
 
     private label(choice: PlacementChoice): string {
+        if (choice === 'item') return this.t(this.store.itemAtBell() ? 'story.colosseum.items.bellDrop' : 'story.colosseum.items.bellOffer');
         if (choice !== 'bet') return this.t(`story.colosseum.place.${choice}`);
         const stake = this.store.finalBet() ?? 0;
         return this.store.betTaken()
@@ -339,6 +352,9 @@ export class ColosseumPlacementComponent {
         switch (choice) {
             case 'bet':
                 void this.toggleBet();
+                return;
+            case 'item':
+                this.store.setItemAtBell(!this.store.itemAtBell());
                 return;
             case 'start':
                 this.store.confirm();

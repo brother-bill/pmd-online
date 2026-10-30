@@ -7674,7 +7674,8 @@
                 "colosseumLog": "Colosseum: battle log",
                 "colosseumControl": "Colosseum: take or hand back control",
                 "colosseumPause": "Colosseum: pause or resume the bout",
-                "colosseumView3d": "Colosseum: 2D or 3D view"
+                "colosseumView3d": "Colosseum: 2D or 3D view",
+                "colosseumItem": "Colosseum: use a seed or orb next turn"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -8398,16 +8399,18 @@
             },
             "spoils": {
                 "title": "Spoils",
-                "lede": "Take one piece for your kit, free.",
+                "lede": "Take one, free: a piece for your kit, or a pouch of seeds or orbs.",
                 "full": "Your kit is full: pick a slot to replace, then a piece.",
-                "pass": "Pass"
+                "pass": "Pass",
+                "pouch": "Pouch: {{item}} ×{{n}}"
             },
             "stall": {
                 "title": "Kecleon's stall",
-                "lede": "Kecleon sells kit pieces out of your purse.",
+                "lede": "Kecleon sells kit pieces, seeds and orbs out of your purse.",
                 "price": "{{amount}} P",
                 "done": "Back to the stands",
-                "bought": "Bought"
+                "bought": "Bought",
+                "stack": "{{item}} ×{{n}}"
             },
             "speed": {
                 "label": "Playback speed",
@@ -8449,7 +8452,9 @@
                 "pick": "That pick isn't on offer.",
                 "seed": "The bout couldn't be sealed; try again.",
                 "formation": "That formation doesn't fit the pit.",
-                "bet": "The Final bet isn't on offer."
+                "bet": "The Final bet isn't on offer.",
+                "item": "That item isn't in your pouch or on offer.",
+                "cap": "No more items this bout."
             },
             "affixDetail": {
                 "atkPct": "Every fighter in your army, for the whole bout.",
@@ -8804,6 +8809,35 @@
                     "name": "All-Protect Orb",
                     "text": "Protects your fighters in a {{size}} × {{size}} square, up to {{max}} of them, from every attack this turn."
                 }
+            },
+            "items": {
+                "title": "Use an item",
+                "used": "{{n}} of {{cap}} used this bout",
+                "atBell": "At the bell",
+                "atTurn": "Before turn {{n}}",
+                "count": "×{{n}}",
+                "cancel": "Not now",
+                "back": "Back",
+                "aimSeed": "{{item}}: pick a fighter",
+                "aimOrb": "{{item}}: pick where its square centres",
+                "noTargets": "Nobody it could reach is standing.",
+                "reach": "reaches {{n}}",
+                "keysPouch": "{{move}}: choose · {{confirm}}: use it · {{back}}: not now · {{item}} asks again next turn",
+                "keysTarget": "{{move}}: choose · {{confirm}}: use it there · {{back}}: back to the pouch",
+                "tapPouch": "Tap a seed or orb to use it, or Not now.",
+                "tapTarget": "Tap where it goes, or Back.",
+                "button": "Items ({{keys}})",
+                "pending": "Item next turn",
+                "left": "{{n}} item uses left this bout",
+                "capped": "No more items this bout",
+                "empty": "Pouch empty",
+                "replace": "Your pouch is full: pick a stack to replace.",
+                "stackLine": "{{item}} ×{{n}}",
+                "pouch": "Pouch ({{n}} of {{slots}}): {{list}}",
+                "pouchEmpty": "Pouch: empty ({{slots}} slots)",
+                "bellOffer": "Use an item at the bell",
+                "bellDrop": "No item at the bell",
+                "bellTaken": "The item panel opens at the bell."
             }
         },
         "loading": {

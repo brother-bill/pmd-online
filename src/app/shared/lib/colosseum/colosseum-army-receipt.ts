@@ -5,6 +5,7 @@ import type { GridPosition } from '../dungeon/turn-system/entity-types';
 import {
     ARMY_MEMBER_SOURCES,
     addMember,
+    armyPitFor,
     armyMatchup,
     defeatedOffers,
     recruitOffers,
@@ -18,6 +19,7 @@ import {
     armyGateOpen,
     armyStallOpen,
     buyArmyPiece,
+    buyArmyStack,
     callOffArmy,
     cashOutArmy,
     finalBetStake,
@@ -26,14 +28,29 @@ import {
     settleArmyRun,
     startArmyRun,
     takeArmyPiece,
+    takeArmyStack,
     type ArmyEndReason,
     type ArmyRun,
     type BoutOutcome,
 } from './colosseum-army-run';
 import type { ColosseumBank } from './colosseum-bank';
 import {
+    addToPouch,
+    isPouch,
+    isUse,
+    pouchCount,
+    rollPouch,
+    rollStallStacks,
+    takeFromPouch,
+    useCapRefusal,
+    type ConsumableStack,
+} from './colosseum-consumables';
+import {
+    MAX_INPUT_TURN,
     boutHopOffer,
+    hopFrontier,
     hopInsLeft,
+    inputFrontier,
     isHop,
     markBoutHopSeen,
     openBoutHop,
@@ -43,6 +60,7 @@ import {
     type HopOrder,
     type HopRunContext,
     type HopStep,
+    type InputBoutRecord,
 } from './colosseum-hop-in';
 import { makePiece, pieceSignature, rollOffer, uniqueSignatures } from './colosseum-kit';
 import {
@@ -54,7 +72,7 @@ import {
     type ArmyOpponent,
 } from './colosseum-opponents';
 import { validFormation } from './colosseum-sim';
-import { KIT_RARITIES, type ColosseumSide, type KitPiece, type KitRarity } from './colosseum-types';
+import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, type KitRarity } from './colosseum-types';
 
 /**
  * The v2 run receipt (doc 64 v2 §1.5): `colosseum.run.v3`, a JSON string in
@@ -69,8 +87,13 @@ import { KIT_RARITIES, type ColosseumSide, type KitPiece, type KitRarity } from 
  *   run seed, so a reload shows the same ones and cannot reroll them.
  * - The open bout (`boutRecord`) carries the sealed seed, drawn with
  *   `crypto.getRandomValues` when Start is pressed, the formation (kept,
- *   unpriced), the hop-in orders and the Final bet. A reload REPLAYS it;
- *   it never refunds or reseals it.
+ *   unpriced), the hop-in orders, the seeds and orbs used, the watermark of
+ *   turns watched, and the Final bet. A reload REPLAYS it; it never refunds
+ *   or reseals it.
+ * - The pouch (`run.items`) is filled from the Spoils and the stall only
+ *   (doc 64 §4.3 S8), and a use takes its token out of it in the same save
+ *   that writes the use, before the turn it governs is simulated or shown
+ *   (S6, `useArmyConsumable`).
  * - `colosseum.day.v1` (`readColosseumDay`) keeps its key and shape: its
  *   `net` is today's payouts less today's entry fees, so it can go below 0.
  *
@@ -105,6 +128,9 @@ const MAX_FEE = 1_000_000;
 /** Salts for the receipt's own offer streams (never the gameplay stream). */
 const SPOILS_SALT = 0x5b02;
 const STALL_SALT = 0x57a2;
+/** The consumables' offers have streams of their own, so the piece offers above deal as they did. */
+const SPOILS_POUCH_SALT = 0x5b03;
+const STALL_STACK_SALT = 0x57a3;
 
 /** The pick the run waits on between bouts, in the order they come (§1.3). */
 export type ArmyPick = 'recruit' | 'spoils' | 'stall';
@@ -117,7 +143,7 @@ export interface ArmyFinalBet {
 }
 
 /** The open bout: what a reload replays (§1.5 R10, R11). */
-export interface ArmyBoutRecord extends HopBoutRecord {
+export interface ArmyBoutRecord extends HopBoutRecord, InputBoutRecord {
     /** The run's bout (0-based). */
     bout: number;
     seed: number;
@@ -126,6 +152,14 @@ export interface ArmyBoutRecord extends HopBoutRecord {
     /** The army's placed tiles, fighter i at `formation[i]`; absent is the default line-up. */
     formation?: GridPosition[];
     hop?: ColosseumHop;
+    /** Seeds and orbs used, in turn order, each saved before its turn (§4.3 S6). */
+    uses?: ConsumableUse[];
+    /**
+     * The last turn played with no input saved for it, written before it was
+     * shown while a use was still possible: a use is only taken for a later
+     * turn (`inputFrontier`).
+     */
+    seen?: number;
     finalBet?: ArmyFinalBet;
 }
 
@@ -153,7 +187,10 @@ export interface ArmyReceipt {
     /** One entry per bout: the bank row and the side that fights the army. */
     card: ArmyCardEntry[];
     pick: ArmyPick | null;
-    /** Stall offers bought, by index, while the stall is open. */
+    /**
+     * Stall offers bought, by index, while the stall is open: the pieces
+     * first, then the consumable stacks (`stallPieces + i`).
+     */
     stallBought: number[];
     boutRecord: ArmyBoutRecord | null;
     last: ArmySettled | null;
@@ -230,6 +267,18 @@ export function armyStallOffer(r: ArmyReceipt): KitPiece[] {
     return rollOffer(rng, C.stallPieces, i => `k${before}-${i}`, { weights: C.stallRarityWeights });
 }
 
+/** The Spoils pouch after a won bout (§4.1 S1): the third choice, `pouchCount` of one token. */
+export function armySpoilsPouch(r: ArmyReceipt): ConsumableStack {
+    const after = r.last?.bout ?? 0;
+    return rollPouch(mulberry32(mixSeed(mixSeed(r.runSeed, SPOILS_POUCH_SALT), after)));
+}
+
+/** Kecleon's consumable stacks before bout `run.bout` (§4.1 S2): from the seed and the bout alone. */
+export function armyStallStacks(r: ArmyReceipt): ConsumableStack[] {
+    const before = r.run.bout;
+    return rollStallStacks(mulberry32(mixSeed(mixSeed(r.runSeed, STALL_STACK_SALT), before)));
+}
+
 // ─── Parse (fail closed) ───────────────────────────────────────────────────
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -278,6 +327,7 @@ function isRun(v: unknown): v is ArmyRun {
     if (!isNat(fee) || fee > MAX_FEE) return false;
     if (typeof over !== 'boolean' || !Array.isArray(v['army']) || !v['army'].every(isMember)) return false;
     if (!Array.isArray(v['kit']) || v['kit'].length > C.kitSlots || !v['kit'].every(p => readPiece(p) !== null)) return false;
+    if (v['items'] !== undefined && !isPouch(v['items'])) return false;
     // No more hearts lost than bouts played, and no more Poké than the prizes they could have paid.
     if (C.hearts - hearts > bout || purse + spent > purseCeiling(bout)) return false;
     // A starter, then at most one more Pokémon per bout played.
@@ -333,9 +383,21 @@ function isBoutRecord(v: unknown, run: ArmyRun, hopIns: number): v is ArmyBoutRe
     if (hop !== undefined && !(isHop(hop) && (hop.id === null || hop.id.startsWith('r')))) return false;
     // A hop with a pilot spent a hop-in (`recordBoutHopOrder`), so the run counts one.
     if (hop !== undefined && hop.id !== null && hopIns === 0) return false;
+    const seen = v['seen'];
+    if (seen !== undefined && !(isNat(seen) && seen <= MAX_INPUT_TURN)) return false;
+    const uses = v['uses'];
+    // The bout's own pit (v2.1, `armyPitFor`), not its ladder row's: what an orb's tile must lie inside.
+    if (uses !== undefined && !isUses(uses, armyPitFor(run.bout))) return false;
     const bet = v['finalBet'];
     if (bet === undefined) return true;
     return isObj(bet) && Object.keys(bet).length === 1 && bet['stake'] === finalBetStake(run);
+}
+
+/** The bout's uses: at most `itemsPerBout`, each read by `isUse`, one a turn and turns only forward. */
+function isUses(v: unknown, pit: { w: number; h: number }): v is ConsumableUse[] {
+    if (!Array.isArray(v) || v.length > C.itemsPerBout || !v.every(u => isUse(u, pit, MAX_INPUT_TURN))) return false;
+    for (let i = 1; i < v.length; i++) if ((v[i] as ConsumableUse).turn <= (v[i - 1] as ConsumableUse).turn) return false;
+    return true;
 }
 
 function isSettled(v: unknown): v is ArmySettled {
@@ -359,7 +421,8 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     const pick = v['pick'];
     if (pick !== null && (!ARMY_PICKS.includes(pick as ArmyPick) || run.over)) return false;
     const bought = v['stallBought'];
-    if (!Array.isArray(bought) || !bought.every(i => isNat(i) && i < C.stallPieces) || new Set(bought).size !== bought.length) return false;
+    const stallOffers = C.stallPieces + C.stallTokens;
+    if (!Array.isArray(bought) || !bought.every(i => isNat(i) && i < stallOffers) || new Set(bought).size !== bought.length) return false;
     if (bought.length > 0 && pick !== 'stall') return false;
     const hopIns = v['hopIns'] === undefined ? 0 : v['hopIns'];
     if (!isNat(hopIns) || hopIns > C.hopInPerRun) return false;
@@ -439,7 +502,11 @@ export type ArmyRefusal =
     | 'bet'
     | 'piece'
     | 'price'
-    | 'mismatch';
+    | 'mismatch'
+    /** A seed or an orb not in the pouch or not on offer, or one aimed where it cannot go. */
+    | 'item'
+    /** `itemsPerBout` used this bout, or one already used this turn. */
+    | 'cap';
 
 export type ArmyStepResult = { ok: true; step: ArmyStep } | { ok: false; reason: ArmyRefusal };
 
@@ -583,6 +650,34 @@ export function buyArmyStallPiece(
     return stay(bump(r, { run, stallBought: [...r.stallBought, pick] }), day);
 }
 
+/** Take the Spoils pouch (§4.1 S1), the third choice, into the pouch (replacing stack `replace` when full). */
+export function takeArmySpoilsPouch(r: ArmyReceipt, expect: ArmyExpect, replace: number | undefined, day: ColosseumDay): ArmyStepResult {
+    if (!fresh(r, expect)) return refuse('stale');
+    if (armyPhase(r) !== 'spoils') return refuse('phase');
+    const run = takeArmyStack(r.run, armySpoilsPouch(r), replace);
+    if (!run) return refuse('item');
+    const next = bump(r, { run });
+    return stay({ ...next, pick: afterSpoils(next) }, day);
+}
+
+/** Buy stall stack `pick` from the purse (§4.4); the stall stays open for the rest. */
+export function buyArmyStallStack(
+    r: ArmyReceipt,
+    expect: ArmyExpect,
+    pick: number,
+    replace: number | undefined,
+    day: ColosseumDay,
+): ArmyStepResult {
+    if (!fresh(r, expect)) return refuse('stale');
+    if (armyPhase(r) !== 'stall') return refuse('phase');
+    const stack = Number.isInteger(pick) && pick >= 0 ? armyStallStacks(r)[pick] : undefined;
+    const index = C.stallPieces + pick;
+    if (!stack || r.stallBought.includes(index)) return refuse('item');
+    const run = buyArmyStack(r.run, stack, replace);
+    if (!run) return refuse(addToPouch(r.run.items, stack, replace) ? 'price' : 'item');
+    return stay(bump(r, { run, stallBought: [...r.stallBought, index] }), day);
+}
+
 export function closeArmyStall(r: ArmyReceipt, expect: ArmyExpect, day: ColosseumDay): ArmyStepResult {
     if (!fresh(r, expect)) return refuse('stale');
     if (armyPhase(r) !== 'stall') return refuse('phase');
@@ -724,9 +819,96 @@ export function markArmyHopSeen(r: ArmyReceipt, sealedSeed: number, turn: number
     return hopStep(r, day, markBoutHopSeen(record, sealedSeed, turn));
 }
 
-/** Save one turn's order for an army fighter, before that turn is simulated or shown. */
+/**
+ * Save one turn's order for an army fighter, before that turn is simulated
+ * or shown. Never for a turn already watched, nor before a use already
+ * saved: a use at a turn and that turn's order are one boundary, the use
+ * saved first.
+ */
 export function recordArmyHopOrder(r: ArmyReceipt, sealedSeed: number, order: HopOrder, day: ColosseumDay): ArmyStepResult {
     const record = r.boutRecord;
     if (!record || r.run.over) return refuse('phase');
+    if (record.seed === sealedSeed && (order.turn <= (record.seen ?? -1) || order.turn < lastUseTurn(record))) return refuse('stale');
     return hopStep(r, day, recordBoutHopOrder(record, hopContext(r, record), sealedSeed, order));
+}
+
+// ─── Seeds and orbs on the bout record (doc 64 §4.3 S5, S6) ────────────────
+
+function lastUseTurn(record: ArmyBoutRecord): number {
+    return record.uses?.[record.uses.length - 1]?.turn ?? -1;
+}
+
+/** Can the open bout still take a use: a token in the pouch, and the cap not reached? */
+export function armyUsePossible(r: ArmyReceipt): boolean {
+    const record = r.boutRecord;
+    if (!record || r.run.over) return false;
+    return (r.run.items?.length ?? 0) > 0 && (record.uses?.length ?? 0) < C.itemsPerBout;
+}
+
+/**
+ * Use a seed or an orb on the open bout: the use is appended to the record
+ * and its token leaves the pouch, in one save, before the turn it governs
+ * (`use.turn`: 0 is the bell, n the boundary before turn n) is simulated or
+ * shown. Keyed by the bout's seed like a hop order, and taken only for a
+ * turn past `inputFrontier`, so a reload replays it and can never reach back
+ * into a turn already watched. The aim is read against the sealed bout's
+ * own pit; a seed whose target is down by its turn is spent on nothing, as
+ * the sim does it.
+ */
+export function useArmyConsumable(
+    r: ArmyReceipt,
+    sealedSeed: number,
+    use: ConsumableUse,
+    bank: ColosseumBank,
+    day: ColosseumDay,
+): ArmyStepResult {
+    const record = r.boutRecord;
+    if (!record || r.run.over) return refuse('phase');
+    if (record.seed !== sealedSeed) return refuse('mismatch');
+    const opponent = armyCard(r, bank)?.[record.bout];
+    const matchup = opponent ? armyMatchup(bank, r.run.army, opponent) : null;
+    if (!matchup || matchup.id !== record.matchupId) return refuse('card');
+    if (!isUse(use, matchup.pit, MAX_INPUT_TURN) || pouchCount(r.run.items, use.item) < 1) return refuse('item');
+    if (use.turn <= inputFrontier(record)) return refuse('stale');
+    if (useCapRefusal(record.uses ?? [], use.turn)) return refuse('cap');
+    const items = takeFromPouch(r.run.items, use.item)!;
+    const saved: ConsumableUse = { turn: use.turn, item: use.item, target: typeof use.target === 'string' ? use.target : { x: use.target.x, y: use.target.y } };
+    return stay(bump(r, { run: { ...r.run, items }, boutRecord: { ...record, uses: [...(record.uses ?? []), saved] } }), day);
+}
+
+/**
+ * The bout is about to show `turn` with no input saved for it: saved first,
+ * so a reload cannot reach back and use an item (or, from the hop-in's bell
+ * on, give an order) on a turn already watched. One watermark for both: it
+ * moves the record's `seen` and, once the hop-in is open, the hop's too.
+ */
+export function markArmyTurnSeen(r: ArmyReceipt, sealedSeed: number, turn: number, day: ColosseumDay): ArmyStepResult {
+    const record = r.boutRecord;
+    if (!record || r.run.over) return refuse('phase');
+    if (record.seed !== sealedSeed) return refuse('mismatch');
+    if (!isNat(turn) || turn < 1 || turn > MAX_INPUT_TURN) return refuse('phase');
+    if (turn <= (record.seen ?? -1) || turn < lastUseTurn(record)) return refuse('stale');
+    let hop = record.hop;
+    if (hop && turn >= hop.at) {
+        if (turn <= hopFrontier(hop)) return refuse('stale');
+        hop = { ...hop, seen: turn };
+    }
+    return stay(bump(r, { boutRecord: { ...record, seen: turn, ...(hop ? { hop } : {}) } }), day);
+}
+
+/**
+ * Tests only (`__pmdTestApi.colosseumGrantItems`): put stacks in the pouch
+ * between bouts, as the Spoils would. Refused mid-bout: a use is only
+ * possible while the pouch holds a token, and the turns a bout plays with an
+ * empty pouch are never marked watched, so a pouch must not fill mid-bout.
+ */
+export function grantArmyItems(r: ArmyReceipt, stacks: readonly ConsumableStack[], day: ColosseumDay): ArmyStepResult {
+    if (r.run.over || r.boutRecord) return refuse('phase');
+    let items: ConsumableStack[] | null = r.run.items ?? [];
+    for (const stack of stacks) {
+        if (!Number.isSafeInteger(stack.count) || stack.count < 1) return refuse('item');
+        items = items && addToPouch(items, stack);
+    }
+    if (!items || !isPouch(items)) return refuse('item');
+    return stay(bump(r, { run: { ...r.run, items } }), day);
 }

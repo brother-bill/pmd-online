@@ -1,5 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import type { ArmyMember } from './colosseum-army';
+import { addToPouch, stackPrice, type ConsumableStack } from './colosseum-consumables';
 import { FINAL_BOUT } from './colosseum-opponents';
 import type { KitPiece, KitRarity } from './colosseum-types';
 
@@ -55,6 +56,11 @@ export interface ArmyRun {
     fee: number;
     army: ArmyMember[];
     kit: KitPiece[];
+    /**
+     * The pouch of seeds and orbs (doc 64 §4.3): run tokens, never bag
+     * items, from the Spoils and the stall only. Absent is empty.
+     */
+    items?: ConsumableStack[];
     over: boolean;
     endReason?: ArmyEndReason;
     /** What the run returns to carried Poké, set with `over`. */
@@ -176,5 +182,19 @@ export function buyArmyPiece(run: ArmyRun, piece: KitPiece, replace?: number): A
     const price = stallPrice(piece.rarity);
     if (price === null || !armyStallOpen(run) || run.purse < price) return null;
     const taken = takeArmyPiece(run, piece, replace);
+    return taken && { ...taken, purse: taken.purse - price, stallSpent: taken.stallSpent + price };
+}
+
+/** Take a stack into the pouch (onto its own token's stack, or in place of stack `replace` when full). Null when it cannot go in. */
+export function takeArmyStack(run: ArmyRun, stack: ConsumableStack, replace?: number): ArmyRun | null {
+    const items = addToPouch(run.items, stack, replace);
+    return items && { ...run, items };
+}
+
+/** Buy a stall stack from the purse (§4.4). Null when the stall is shut, the purse short, or the stack will not go in. */
+export function buyArmyStack(run: ArmyRun, stack: ConsumableStack, replace?: number): ArmyRun | null {
+    const price = stackPrice(stack.item);
+    if (!armyStallOpen(run) || run.purse < price) return null;
+    const taken = takeArmyStack(run, stack, replace);
     return taken && { ...taken, purse: taken.purse - price, stallSpent: taken.stallSpent + price };
 }

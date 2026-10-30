@@ -10,12 +10,18 @@ import {
     armyPhase,
     armyRecruitOffer,
     armySpoilsOffer,
+    armySpoilsPouch,
     armyStallOffer,
+    armyStallStacks,
+    armyUsePossible,
     buyArmyStallPiece,
+    buyArmyStallStack,
     callOffArmyRun,
     cashOutArmyRun,
     closeArmyStall,
+    grantArmyItems,
     markArmyHopSeen,
+    markArmyTurnSeen,
     openArmyHopIn,
     readArmyReceipt,
     recordArmyHopOrder,
@@ -24,6 +30,8 @@ import {
     settleArmyBout,
     startArmyRunReceipt,
     takeArmySpoils,
+    takeArmySpoilsPouch,
+    useArmyConsumable,
     writeArmyReceipt,
     type ArmyReceipt,
     type ArmyRecruitChoice,
@@ -34,7 +42,8 @@ import {
 } from './colosseum-army-receipt';
 import { FINAL_BOUT, cardSpecies, drawOpponents } from './colosseum-opponents';
 import { ColosseumSim, spawnTiles } from './colosseum-sim';
-import type { ColosseumEvent, ColosseumSide } from './colosseum-types';
+import { stackPrice } from './colosseum-consumables';
+import type { ColosseumEvent, ColosseumSide, ConsumableUse } from './colosseum-types';
 
 const C = BALANCE.colosseum;
 const bank = shippedBank();
@@ -562,6 +571,190 @@ describe('parsing the receipt (fail closed)', () => {
             ['a kit piece with a forged number', { ...kitted, run: { ...kitted.run, kit: [{ ...kitted.run.kit[0]!, affixes: [{ kind: 'atkPct', value: 900 }] }] } }],
             ['hop-ins past the run’s', { ...won, hopIns: C.hopInPerRun + 1 }],
             ['a stall purchase with the stall shut', { ...won, stallBought: [0] }],
+        ];
+        for (const [what, r] of forged) {
+            expect(() => reload(r), what).toThrow();
+        }
+    });
+});
+
+describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
+    /** A run at bout 3's placement (three a side, so `b0`–`b2` stand), with stacks granted, sealed on `seed`. */
+    function sealedWith(stacks: { item: ConsumableUse['item']; count: number }[], seed = 31): ArmyReceipt {
+        const r = toPlacement(playRun(W(2)).r);
+        const stocked = ok(grantArmyItems(r, stacks, TODAY)).receipt;
+        return ok(sealArmyBout(stocked, expectOf(stocked), { seed }, bank, TODAY)).receipt;
+    }
+
+    /** Run the sealed bout's sim with its saved uses, each fed before the step that resolves it (as `openBout` does). */
+    function replayUses(r: ArmyReceipt): ColosseumEvent[] {
+        const record = r.boutRecord!;
+        const matchup = armyMatchup(bank, r.run.army, armyNextOpponent(r, bank)!);
+        const sim = new ColosseumSim(matchup, { seed: record.seed, record: true, kits: { red: r.run.kit } });
+        const events: ColosseumEvent[] = [];
+        let fed = 0;
+        const uses = record.uses ?? [];
+        while (!sim.result) {
+            const turn = sim.turns + 1;
+            for (; fed < uses.length && uses[fed]!.turn <= turn; fed++) {
+                expect(sim.useConsumable(uses[fed]!.turn, uses[fed]!.item, uses[fed]!.target, 'red')).toBeNull();
+            }
+            events.push(...sim.step());
+        }
+        return events;
+    }
+
+    it('offers a pouch as the third Spoils choice, the same on every read, into the pouch', () => {
+        let r = fight(toPlacement(started()), 'red').receipt;
+        while (armyPhase(r) !== 'spoils') r = pickOnce(r);
+        const pouch = armySpoilsPouch(r);
+        expect(pouch.count).toBe(C.pouchCount);
+        expect(armySpoilsPouch(reload(r)!)).toEqual(pouch);
+        const pieces = armySpoilsOffer(r);
+        const taken = ok(takeArmySpoilsPouch(r, expectOf(r), undefined, TODAY)).receipt;
+        expect(taken.run.items).toEqual([pouch]);
+        expect(taken.run.kit).toEqual(r.run.kit);
+        expect(armyPhase(taken)).not.toBe('spoils');
+        expect(reload(taken)).toEqual(taken);
+        // The pouch is the third choice: the pieces deal as they did.
+        expect(armySpoilsOffer(taken)).toEqual(pieces);
+        expect(takeArmySpoilsPouch(taken, expectOf(taken), undefined, TODAY)).toEqual({ ok: false, reason: 'phase' });
+    });
+
+    it('sells stacks at Kecleon’s stall: the purse pays, each once, never below 0, and a full pouch swaps one', () => {
+        // The stall opens before bout 3 (v2.1), after two wins.
+        let r = started();
+        for (let i = 0; i < 2; i++) r = fight(toPlacement(r), 'red').receipt;
+        while (armyPhase(r) !== 'stall') {
+            if (armyPhase(r) === 'spoils') r = ok(takeArmySpoils(r, expectOf(r), -1, undefined, TODAY)).receipt;
+            else r = pickOnce(r);
+        }
+        expect(r.run.bout).toBe(2);
+        expect(r.run.purse).toBe(300);
+        const stacks = armyStallStacks(r);
+        expect(stacks).toHaveLength(C.stallTokens);
+        expect(armyStallStacks(reload(r)!)).toEqual(stacks);
+        const price = stackPrice(stacks[0]!.item);
+        expect(price).toBe(C.stallStackPrices[stacks[0]!.item.endsWith('_orb') ? 'orb' : 'seed']);
+        const bought = ok(buyArmyStallStack(r, expectOf(r), 0, undefined, TODAY)).receipt;
+        expect(bought.run.purse).toBe(300 - price);
+        expect(bought.run.stallSpent).toBe(price);
+        expect(bought.run.items).toEqual([stacks[0]]);
+        expect(bought.stallBought).toEqual([C.stallPieces]);
+        expect(reload(bought)).toEqual(bought);
+        expect(buyArmyStallStack(bought, expectOf(bought), 0, undefined, TODAY)).toEqual({ ok: false, reason: 'item' });
+        expect(buyArmyStallStack(bought, expectOf(bought), C.stallTokens, undefined, TODAY)).toEqual({ ok: false, reason: 'item' });
+        // The purse never goes below 0.
+        const poor = { ...r, run: { ...r.run, purse: price - 1 } };
+        expect(buyArmyStallStack(poor, expectOf(poor), 0, undefined, TODAY)).toEqual({ ok: false, reason: 'price' });
+        // A full pouch takes a fifth kind only in place of a stack.
+        const others = (['blast_seed', 'sleep_seed', 'stun_seed', 'heal_seed', 'violent_seed', 'reviver_seed'] as const)
+            .filter(item => item !== stacks[1]!.item)
+            .slice(0, C.pouchSlots)
+            .map(item => ({ item, count: 1 }));
+        const full = { ...r, run: { ...r.run, items: others } };
+        expect(buyArmyStallStack(full, expectOf(full), 1, undefined, TODAY)).toEqual({ ok: false, reason: 'item' });
+        const swapped = ok(buyArmyStallStack(full, expectOf(full), 1, 0, TODAY)).receipt;
+        expect(swapped.run.items?.[0]).toEqual(stacks[1]);
+        expect(swapped.run.items).toHaveLength(C.pouchSlots);
+    });
+
+    it('saves a use before its turn, takes its token from the pouch, and caps the bout', () => {
+        const sealed = sealedWith([{ item: 'blast_seed', count: 3 }, { item: 'slumber_orb', count: 1 }]);
+        expect(armyUsePossible(sealed)).toBe(true);
+        const bell = ok(useArmyConsumable(sealed, 31, { turn: 0, item: 'blast_seed', target: 'b0' }, bank, TODAY)).receipt;
+        expect(bell.boutRecord?.uses).toEqual([{ turn: 0, item: 'blast_seed', target: 'b0' }]);
+        expect(bell.run.items).toEqual([{ item: 'blast_seed', count: 2 }, { item: 'slumber_orb', count: 1 }]);
+        expect(reload(bell)).toEqual(bell);
+        // One a turn, and turns only forward.
+        expect(useArmyConsumable(bell, 31, { turn: 0, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        const orb = ok(useArmyConsumable(bell, 31, { turn: 4, item: 'slumber_orb', target: { x: 12, y: 4 } }, bank, TODAY)).receipt;
+        // The orb's stack is spent and leaves the pouch.
+        expect(orb.run.items).toEqual([{ item: 'blast_seed', count: 2 }]);
+        // `itemsPerBout` a bout: the third is refused, whatever is left in the pouch.
+        expect(C.itemsPerBout).toBe(2);
+        expect(armyUsePossible(orb)).toBe(false);
+        expect(useArmyConsumable(orb, 31, { turn: 6, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'cap' });
+        // Aimed where it cannot go, not in the pouch, or on another bout.
+        expect(useArmyConsumable(bell, 31, { turn: 2, item: 'blast_seed', target: 'r0' }, bank, TODAY)).toEqual({ ok: false, reason: 'item' });
+        expect(useArmyConsumable(bell, 31, { turn: 2, item: 'slumber_orb', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'item' });
+        expect(useArmyConsumable(bell, 31, { turn: 2, item: 'slumber_orb', target: { x: 99, y: 0 } }, bank, TODAY)).toEqual({ ok: false, reason: 'item' });
+        expect(useArmyConsumable(bell, 31, { turn: 2, item: 'sleep_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'item' });
+        expect(useArmyConsumable(bell, 32, { turn: 2, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'mismatch' });
+        // No open bout, no use.
+        const placed = toPlacement(started());
+        expect(useArmyConsumable(placed, 31, { turn: 0, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
+    });
+
+    it('cannot reach back: a use only ever goes past every turn watched, ordered or used', () => {
+        const sealed = sealedWith([{ item: 'blast_seed', count: 4 }], 47);
+        let r = ok(markArmyTurnSeen(sealed, 47, 1, TODAY)).receipt;
+        r = ok(markArmyTurnSeen(r, 47, 2, TODAY)).receipt;
+        expect(r.boutRecord?.seen).toBe(2);
+        expect(reload(r)).toEqual(r);
+        // Turn 2 is on screen: neither the bell nor turn 2 can take a use now.
+        expect(useArmyConsumable(r, 47, { turn: 0, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        expect(useArmyConsumable(r, 47, { turn: 2, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        expect(markArmyTurnSeen(r, 47, 2, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        r = ok(useArmyConsumable(r, 47, { turn: 3, item: 'blast_seed', target: 'b0' }, bank, TODAY)).receipt;
+        // The hop-in's bell rings before turn 4: one watermark moves both.
+        r = ok(openArmyHopIn(r, 47, TODAY, 4)).receipt;
+        r = ok(markArmyTurnSeen(r, 47, 4, TODAY)).receipt;
+        expect(r.boutRecord?.seen).toBe(4);
+        expect(r.boutRecord?.hop?.seen).toBe(4);
+        expect(recordArmyHopOrder(r, 47, { turn: 4, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        // At one boundary the use is saved first, then the order; never the other way.
+        const used = ok(useArmyConsumable(r, 47, { turn: 6, item: 'blast_seed', target: 'b0' }, bank, TODAY));
+        expect(used.receipt.boutRecord?.uses?.map(u => u.turn)).toEqual([3, 6]);
+        expect(ok(recordArmyHopOrder(used.receipt, 47, { turn: 6, id: 'r0', type: 'wait' }, TODAY)).receipt.boutRecord?.hop?.orders).toHaveLength(1);
+        expect(recordArmyHopOrder(used.receipt, 47, { turn: 5, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
+        const ordered = ok(recordArmyHopOrder(r, 47, { turn: 5, id: 'r0', type: 'wait' }, TODAY)).receipt;
+        expect(useArmyConsumable(ordered, 47, { turn: 5, item: 'blast_seed', target: 'b0' }, bank, TODAY)).toEqual({ ok: false, reason: 'stale' });
+    });
+
+    it('replays a use identically after a reload, and a bout with none plays as it did', () => {
+        const sealed = sealedWith([{ item: 'blast_seed', count: 2 }], 52);
+        const plain = replayUses(sealed);
+        expect(plain).toEqual(replay(sealed).events);
+        const used = ok(useArmyConsumable(sealed, 52, { turn: 0, item: 'blast_seed', target: 'b0' }, bank, TODAY)).receipt;
+        const events = replayUses(used);
+        const item = events.find(e => e.k === 'item');
+        expect(item).toMatchObject({ k: 'item', item: 'blast_seed', side: 'red', targets: ['b0'] });
+        expect(events).not.toEqual(plain);
+        const back = reload(used)!;
+        expect(back.boutRecord?.uses).toEqual(used.boutRecord?.uses);
+        expect(replayUses(back)).toEqual(events);
+    });
+
+    it('keeps the pouch out of the bout: no grant mid-bout, and a full pouch is refused', () => {
+        const sealed = sealedWith([{ item: 'heal_seed', count: 1 }]);
+        expect(grantArmyItems(sealed, [{ item: 'blast_seed', count: 1 }], TODAY)).toEqual({ ok: false, reason: 'phase' });
+        const placed = toPlacement(started());
+        const four = (['blast_seed', 'sleep_seed', 'stun_seed', 'heal_seed'] as const).map(item => ({ item, count: 1 }));
+        const full = ok(grantArmyItems(placed, four, TODAY)).receipt;
+        expect(grantArmyItems(full, [{ item: 'totter_orb', count: 1 }], TODAY)).toEqual({ ok: false, reason: 'item' });
+        expect(ok(grantArmyItems(full, [{ item: 'blast_seed', count: 2 }], TODAY)).receipt.run.items?.[0]).toEqual({ item: 'blast_seed', count: 3 });
+    });
+
+    it('rejects a forged pouch or use', () => {
+        const sealed = sealedWith([{ item: 'blast_seed', count: 2 }, { item: 'slumber_orb', count: 1 }], 61);
+        const used = ok(useArmyConsumable(sealed, 61, { turn: 1, item: 'blast_seed', target: 'b1' }, bank, TODAY)).receipt;
+        expect(reload(used)).toEqual(used);
+        const record = used.boutRecord!;
+        const forged: [string, ArmyReceipt][] = [
+            ['a token the pit does not offer', { ...used, run: { ...used.run, items: [{ item: 'warp_orb' as never, count: 1 }] } }],
+            ['an empty stack', { ...used, run: { ...used.run, items: [{ item: 'blast_seed', count: 0 }] } }],
+            ['one token in two stacks', { ...used, run: { ...used.run, items: [{ item: 'blast_seed', count: 1 }, { item: 'blast_seed', count: 1 }] } }],
+            ['a pouch past its slots', { ...used, run: { ...used.run, items: (['blast_seed', 'sleep_seed', 'stun_seed', 'heal_seed', 'totter_orb'] as const).map(item => ({ item, count: 1 })) } }],
+            ['a use of an unknown token', { ...used, boutRecord: { ...record, uses: [{ turn: 1, item: 'warp_orb' as never, target: 'b1' }] } }],
+            ['a foe’s seed on the army', { ...used, boutRecord: { ...record, uses: [{ turn: 1, item: 'blast_seed', target: 'r0' }] } }],
+            ['a seed aimed at a tile', { ...used, boutRecord: { ...record, uses: [{ turn: 1, item: 'blast_seed', target: { x: 1, y: 1 } }] } }],
+            ['an orb outside the pit', { ...used, boutRecord: { ...record, uses: [{ turn: 1, item: 'slumber_orb', target: { x: 16, y: 1 } }] } }],
+            ['two uses on one turn', { ...used, boutRecord: { ...record, uses: [record.uses![0]!, record.uses![0]!] } }],
+            ['uses going back', { ...used, boutRecord: { ...record, uses: [{ ...record.uses![0]!, turn: 5 }, record.uses![0]!] } }],
+            ['uses past the cap', { ...used, boutRecord: { ...record, uses: [0, 1, 2].map(turn => ({ ...record.uses![0]!, turn })) } }],
+            ['a watermark that is not a turn', { ...used, boutRecord: { ...record, seen: -2 } }],
+            ['a stack bought past the stall’s offers', { ...used, boutRecord: null, pick: 'stall', stallBought: [C.stallPieces + C.stallTokens] }],
         ];
         for (const [what, r] of forged) {
             expect(() => reload(r), what).toThrow();
