@@ -9542,6 +9542,24 @@
             }
         },
         "hud": {
+            "floor": "B{{floor}}F",
+            "level": "Lv {{level}}",
+            "mega": "メガ",
+            "hp": "HP",
+            "belly": "おなか",
+            "hp_aria": "HP {{hp}}／{{max}}",
+            "belly_aria": "おなか {{belly}}／{{max}}",
+            "ally_hp_aria": "{{name}}：HP {{hp}}／{{max}}",
+            "conditions": "てんきと じょうたい",
+            "weather": {
+                "sunny": "はれ",
+                "rain": "あめ",
+                "sandstorm": "すなあらし",
+                "hail": "あられ",
+                "snow": "ゆき",
+                "cloudy": "くもり",
+                "fog": "きり"
+            },
             "level_capped": "制限",
             "mega_evolved": "メガシンカ中",
             "shiny": "色違い",

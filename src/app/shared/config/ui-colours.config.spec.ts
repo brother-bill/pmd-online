@@ -332,6 +332,7 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['--dhud-header-text on a header strip', 'dhud-header-text', HEADER],
         ['--dhud-chip-text on a chip', 'dhud-chip-text', CHIP],
         ['--dhud-text-dim on a chip (the weather chip)', 'dhud-text-dim', CHIP],
+        ['--dhud-text on the MEGA tag', 'dhud-text', solid('dhud-mega-bg')],
         // The status accents the rail's banner, the wait line and the job
         // tracker already speak in, now on this panel instead of black.
         ['--pmd-gold-bright on the panel', 'pmd-gold-bright', PANEL],

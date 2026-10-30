@@ -126,6 +126,9 @@
     --dhud-chip-bg: rgba(255, 255, 255, 0.1);
     --dhud-chip-edge: rgba(255, 255, 255, 0.35);
     --dhud-chip-text: #ffffff;
+    // The MEGA tag's fill, white text on it. Opaque: the old gradient's light
+    // end (#e040fb) held white to 3.0:1.
+    --dhud-mega-bg: #7b1fa2;
     // The Tab menus' panel (hub + dungeon ground menu, pmd-menu-panel.scss):
     // the dialog frame's navy, translucent so the floor shows through.
     // 0.9 is the floor for AA: composited over pure white it is still dark
