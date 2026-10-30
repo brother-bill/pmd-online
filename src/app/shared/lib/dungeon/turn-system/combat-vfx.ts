@@ -241,7 +241,8 @@ function emitBeamVolley(hits: MoveVfxHit[], attackerDir?: Direction8): void {
 /**
  * Emit PLAY_PARTICLE events for resolved move VFX. The ONE implementation
  * of the animation-type branching (melee at target / projectile travelling
- * attacker→target with a 3-tile whiff / special at attacker / status at
+ * attacker→target with a 3-tile whiff / special cast once at the attacker
+ * and played on every target / status at
  * target-or-attacker / beam down the hit line) — the local combat path and
  * the peer replay both go through here, so observers see the same class of
  * effect the attacker does, with real geometry and no dependency on ghost
@@ -252,6 +253,8 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
     // handled as a group rather than one at a time (emitBeamVolley).
     const beamHits = hits.filter(hit => hit.animationType === 'beam');
     if (beamHits.length > 0) emitBeamVolley(beamHits, attackerDir);
+    /** The area casts already played on their attacker's tile this call. */
+    const casts = new Set<string>();
 
     for (const hit of hits) {
         if (hit.animationType === 'beam') continue;
@@ -317,15 +320,35 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
             }
 
             case 'special': {
-                // Play once at attacker position
+                // An area move (Powder Snow, Earthquake, Discharge: every
+                // `special` is an around- or room-range one). The cast plays
+                // ONCE on the attacker, however many it reached (it used to
+                // play once per target, stacked on one tile)…
                 if (!atkPos) break;
+                const cast = `${atkPos.x},${atkPos.y}|${hit.particleKey}`;
+                if (!casts.has(cast)) {
+                    casts.add(cast);
+                    EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                        key: hit.particleKey,
+                        fallbackKey: hit.fallbackKey,
+                        beamFallback,
+                        mode: 'once' as const,
+                        worldX: tileToWorld(atkPos.x),
+                        worldY: tileToWorld(atkPos.y),
+                    });
+                }
+                // …and the move plays on every body it reached, so a hit
+                // across the room is seen landing (owner 2026-10-30:
+                // Articuno's Powder Snow hit the whole team with nothing
+                // drawn on any of them).
+                if (!tgtPos || (tgtPos.x === atkPos.x && tgtPos.y === atkPos.y)) break;
                 EventBus.emit(AppEvents.PLAY_PARTICLE, {
                     key: hit.particleKey,
                     fallbackKey: hit.fallbackKey,
                     beamFallback,
                     mode: 'once' as const,
-                    worldX: tileToWorld(atkPos.x),
-                    worldY: tileToWorld(atkPos.y),
+                    worldX: tileToWorld(tgtPos.x),
+                    worldY: tileToWorld(tgtPos.y),
                 });
                 break;
             }
