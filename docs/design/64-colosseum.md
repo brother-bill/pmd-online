@@ -1360,6 +1360,27 @@ Topics (each with the `{ title, paragraphs, note?, difference? }` shape):
 `sources` lists the files. A spec asserts that the section exists and that
 the HUD button calls `openJournal('colosseum')`.
 
+**As built (2026-10-30).**
+
+- The section is `colosseum` in `WIKI_SECTIONS`, after the dojo, public at
+  `/wiki#colosseum`. Seven topics: the run, the card (a derived bout table:
+  army, opponent, levels, pit, the hop-in bell's chance, the prize),
+  building the army, placing it, watching and taking control, kit pieces
+  (a table over `KIT_TEMPLATES`), seeds and orbs (a table over
+  `CONSUMABLE_IDS`), and prizes with the Final bet and the daily limit (a
+  table of the run's ends). Keys come from `DEFAULT_INPUT_BINDINGS`. While
+  `playerOpen` is off, a note says the arena is not open yet.
+- The HUD's button is **How to play** (`story.colosseum.howTo`), after Log
+  in the top bar, every stage. It opens `JournalService.openJournal('colosseum')`.
+  The dialog opens after the HUD's `claimInput`, so it drives the pad, the
+  arrows and B until it closes, and CDK's Escape is prevented, so the
+  arena's Escape-to-leave never sees it. A bout playing is paused while the
+  manual is open and stays paused after (the PAUSED card's Resume does not
+  take focus from under the dialog). Focus returns to the button.
+- Not built here: Marowak's "How does this work?" line at the arena.
+- Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual) and
+  `colosseum-hud-how-to.component.spec.ts`.
+
 ### §10.7 Recalibration
 
 - The army bots (§13.2), the Final bet included (the bots take it by their
