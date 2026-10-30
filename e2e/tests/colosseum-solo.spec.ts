@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
+import { BALANCE } from '@pmd-app/shared/config/balance.config';
 
 /**
  * Marowak's Colosseum, solo (doc 64 v2, the army run): the one journey a
@@ -66,10 +67,10 @@ interface ColosseumView {
     sealedWinner: string | null;
 }
 
-/** The entry fee, bout 1's prize and the hearts a run starts with (`BALANCE.colosseum.entryFee`, `prizes[0]`, `hearts`). */
-const ENTRY_FEE = 500;
-const BOUT_1_PRIZE = 100;
-const HEARTS = 3;
+/** The entry fee, bout 1's prize and the hearts a run starts with, read from the tuning so a retune cannot strand them. */
+const ENTRY_FEE = BALANCE.colosseum.entryFee;
+const BOUT_1_PRIZE = BALANCE.colosseum.prizes[0]!;
+const HEARTS = BALANCE.colosseum.hearts;
 
 const colosseum = (page: Page): Promise<ColosseumView | null> =>
     page.evaluate(() => (window as any).__pmdTestApi.colosseumState());
