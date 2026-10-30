@@ -1,5 +1,6 @@
 import { DANGER_RANGE_TILES } from '../../shared/lib/multiplayer/floor-state';
 import type { TypeName } from '@pkmn/data';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import {
     WORLD_CAPACITY_DEFAULT, WORLD_NAMES_DEFAULT, isVaultEligible, stallSlotsForTier,
 } from '@singularity/pmd-contracts';
@@ -11,10 +12,12 @@ import {
     DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, MIN_DUNGEON_FLOORS,
     bossLevel, dungeonLevel, enemyLevelForFloor, floorsForDungeon, rankBand, recommendedLevel,
 } from '../../shared/config/dungeon-registry';
+import { FACE_IN_PLACE_KEYS } from '../../shared/config/dungeon.config';
 import { FLOWER_SPECIES_DEFS } from '../../shared/config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../../shared/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
+import { DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
 import { ITEM_REGISTRY, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_SEGMENT_FLOORS } from '../../shared/config/pit-config';
@@ -36,6 +39,10 @@ import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
+import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../../shared/lib/colosseum/colosseum-consumables';
+import { KIT_TEMPLATES } from '../../shared/lib/colosseum/colosseum-kit';
+import { FINAL_BOUT, ladderRowFor } from '../../shared/lib/colosseum/colosseum-opponents';
+import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../../shared/lib/colosseum/colosseum-types';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
 import { firstClearLevelCap } from '../../shared/lib/dungeon/progression/first-clear-cap';
@@ -84,6 +91,10 @@ export const ACCURACY_STAGES: WikiTable = {
 /** `a, b and c` — a list as a sentence says it. */
 function listAnd(items: readonly string[]): string {
     return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+function listOr(items: readonly string[]): string {
+    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
 }
 
 function percent(fraction: number): string {
@@ -891,6 +902,207 @@ export const HAUL_TABLE: WikiTable = {
         materialNames(bands.uncommon),
         materialNames(bands.rare),
     ]),
+};
+
+// ─── Marowak's Colosseum (doc 64 v2.1) ───
+// Every number below is read from `BALANCE.colosseum`, the bindings or the
+// run core, so a retune moves the manual with it.
+
+const COLOSSEUM = BALANCE.colosseum;
+
+const commas = (n: number): string => n.toLocaleString('en');
+
+/** Bout `bout` (0-based) as the HUD names it. */
+const colosseumBoutName = (bout: number): string => (bout === FINAL_BOUT ? 'The Final' : `Bout ${bout + 1}`);
+
+/** "bouts 3 and 5" for 0-based bout indexes. */
+const colosseumBoutList = (bouts: readonly number[]): string => `bout${bouts.length === 1 ? '' : 's'} ${listAnd(bouts.map(b => String(b + 1)))}`;
+
+/**
+ * The pad buttons the Colosseum binds, by the short name the pad prints.
+ * Copied, not imported: en.json's `story.controls.pad.*` says them in full
+ * ("Y button"), and `wiki.content.spec.ts` holds each to that row.
+ */
+export const COLOSSEUM_PAD_NAMES: Readonly<Record<number, string>> = {
+    [LibGamepadButton.X]: 'X',
+    [LibGamepadButton.Y]: 'Y',
+    [LibGamepadButton.LB]: 'LB',
+    [LibGamepadButton.RB]: 'RB',
+    [LibGamepadButton.START]: 'START',
+    [LibGamepadButton.L3]: 'L3',
+};
+
+/** An action's default key and pad button: "K (pad: Y)". Rebinding is under Settings → Controls. */
+export function colosseumBinding(action: InputAction): string {
+    const { keys, buttons } = DEFAULT_INPUT_BINDINGS[action];
+    const key = keys[0]?.toUpperCase() ?? '';
+    const button = buttons[0] === undefined ? undefined : COLOSSEUM_PAD_NAMES[buttons[0]];
+    return button ? `${key} (pad: ${button})` : key;
+}
+
+/** The turn limit a bout of the army run has: no bout fields more than `teamCap` a side. */
+export const COLOSSEUM_TURN_LIMIT = COLOSSEUM.teamCap * 2 >= COLOSSEUM.turnLimitLargeFromBodies
+    ? COLOSSEUM.turnLimitLarge
+    : COLOSSEUM.turnLimit;
+
+/** The hop-in bell's chance in bout `bout` of a run (it reads the bout's ladder row, `hopInBell`). */
+export function colosseumHopChance(bout: number): number {
+    return COLOSSEUM.hopInChance[Math.min(ladderRowFor(bout), COLOSSEUM.hopInChance.length - 1)] ?? 0;
+}
+
+const COLOSSEUM_BOUTS = Array.from({ length: COLOSSEUM.bouts }, (_, bout) => bout);
+
+/** Every prize before the Final: the most a purse can hold going into it. */
+const COLOSSEUM_PURSE_MAX = COLOSSEUM.prizes.slice(0, FINAL_BOUT).reduce((sum, prize) => sum + prize, 0);
+
+/** How many bouts won in a row put a run's purse past its entry fee, or null when no purse before the Final does. */
+export const COLOSSEUM_BREAK_EVEN = ((): number | null => {
+    let purse = 0;
+    for (let bout = 0; bout < FINAL_BOUT; bout++) {
+        purse += COLOSSEUM.prizes[bout] ?? 0;
+        if (purse > COLOSSEUM.entryFee) return bout + 1;
+    }
+    return null;
+})();
+
+/** The most a run can pay: the whole purse doubled on the Final, plus the Final's prize (`runCeiling`). */
+export const COLOSSEUM_RUN_CEILING = COLOSSEUM_PURSE_MAX * COLOSSEUM.finalBetMultiple + COLOSSEUM.finalPrize;
+
+export const COLOSSEUM_CARD_TABLE: WikiTable = {
+    caption: 'The card, bout by bout (read from the game data). Your whole army fights at its bout’s level; the opponent keeps its own.',
+    headings: ['Bout', 'Your army', 'Opponent', 'Your level', 'Opponent levels', 'Pit (tiles)', 'Hop-in bell', 'A win pays'],
+    rows: COLOSSEUM_BOUTS.map(bout => {
+        const [lo, hi] = COLOSSEUM.ladder[ladderRowFor(bout)]!.levels;
+        const [w, h] = COLOSSEUM.pits[bout]!;
+        const chance = colosseumHopChance(bout);
+        return [
+            colosseumBoutName(bout),
+            String(Math.min(COLOSSEUM.teamCap, COLOSSEUM.armyCap[bout]!)),
+            String(Math.min(COLOSSEUM.teamCap, COLOSSEUM.opponentCap[bout]!)),
+            String(COLOSSEUM.armyLevel[bout]),
+            `${lo}–${hi}`,
+            `${w} × ${h}`,
+            chance <= 0 ? 'never' : chance >= 1 ? 'always' : `about ${percent(chance)}`,
+            bout === FINAL_BOUT
+                ? `${commas(COLOSSEUM.finalPrize)} P bonus`
+                : `${commas(COLOSSEUM.prizes[bout] ?? 0)} P to the purse`,
+        ];
+    }),
+};
+
+export const COLOSSEUM_END_TABLE: WikiTable = {
+    caption: 'How a run ends, and what it puts back in your carried Poké. The entry fee is never returned, except on a card Marowak calls off.',
+    headings: ['End', 'When', 'Pays'],
+    rows: [
+        ['Champion', 'You win the Final.', `The purse plus the Final’s ${commas(COLOSSEUM.finalPrize)} P. With the bet: the purse ${COLOSSEUM.finalBetMultiple === 2 ? 'twice over' : `${COLOSSEUM.finalBetMultiple} times over`}, plus the ${commas(COLOSSEUM.finalPrize)} P.`],
+        ['Cash out', 'You choose it, on the screen before any bout.', 'The purse.'],
+        ['Final drawn', 'The Final ends level.', 'The purse (a bet is handed back); no Final prize.'],
+        ['Final lost, with the bet', 'You lose the Final after staking the purse.', 'Nothing: the bet took the purse, whatever your hearts.'],
+        ['Final lost', 'You lose the Final without the bet and a heart is left.', 'The purse.'],
+        ['Out of hearts', 'You lose your last heart (in the Final too, without the bet).', `${percent(COLOSSEUM.bustKeepShare)} of the purse, rounded down.`],
+        ['Called off', 'An update changed the card while your run was open.', 'The purse and the entry fee.'],
+    ],
+};
+
+/** A plain piece's rolls: "+6–10% (common), +12–18% (uncommon), +22–30% (rare)". */
+function kitRolls(rolls: Readonly<Partial<Record<KitRarity, readonly [number, number]>>>, sign = '+'): string {
+    return (['common', 'uncommon', 'rare'] as const)
+        .filter(rarity => rolls[rarity])
+        .map(rarity => `${sign}${rolls[rarity]![0]}–${rolls[rarity]![1]}% (${rarity})`)
+        .join(', ');
+}
+
+const KIT_ROLLS = COLOSSEUM.pieceRolls;
+
+/**
+ * Each kit piece's name and what it does, by template id. Curated, because
+ * the in-game names and texts live in en.json; `wiki.content.spec.ts` holds
+ * the ids to `KIT_TEMPLATES` and the names to en.json's.
+ */
+export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effect: string }>> = {
+    muscleBand: { name: 'Muscle Band', effect: `Attack ${kitRolls(KIT_ROLLS.stat)}.` },
+    wiseGlasses: { name: 'Wise Glasses', effect: `Sp. Atk ${kitRolls(KIT_ROLLS.stat)}.` },
+    defenseScarf: { name: 'Defense Scarf', effect: `Defense ${kitRolls(KIT_ROLLS.stat)}.` },
+    zincBand: { name: 'Zinc Band', effect: `Sp. Def ${kitRolls(KIT_ROLLS.stat)}.` },
+    oranCharm: { name: 'Oran Charm', effect: `Max HP ${kitRolls(KIT_ROLLS.hp)}, from the bell.` },
+    leftovers: { name: 'Leftovers', effect: `Each fighter heals a share of its max HP at the end of every turn: ${kitRolls(KIT_ROLLS.regen, '')}.` },
+    typeBoost: { name: 'Type items (Charcoal, Mystic Water and the rest)', effect: `Fighters of the item’s type: Attack and Sp. Atk ${kitRolls(KIT_ROLLS.type)}.` },
+    rallyFlag: { name: 'Rally Flag', effect: `Attack and Sp. Atk, for each fighter your side fields past the first ${COLOSSEUM.swarmFrom}: ${kitRolls(KIT_ROLLS.swarm)}.` },
+    giantsBelt: { name: 'Giant’s Belt', effect: `Max HP ${kitRolls(KIT_ROLLS.titan)}, but only when the other side fields at least ${1 / COLOSSEUM.titanShare}× as many fighters. Bouts are matched head for head, so it rarely applies.` },
+    choiceBand: { name: 'Choice Band', effect: `Attack +${COLOSSEUM.choicePct}%, but each fighter keeps using the first move it picks.` },
+    choiceSpecs: { name: 'Choice Specs', effect: `Sp. Atk +${COLOSSEUM.choicePct}%, but each fighter keeps using the first move it picks.` },
+    focusSash: { name: 'Focus Sash', effect: 'Each fighter survives the first hit that would knock it out, with 1 HP.' },
+    lumBerry: { name: 'Lum Berry', effect: 'Your side cannot be put to sleep, poisoned, burned, paralysed, frozen or confused.' },
+    quickClaw: { name: 'Quick Claw', effect: 'Your side strikes first: each turn it acts before every fighter as fast as it.' },
+    tm: { name: 'TM (a move)', effect: `Each fighter forgets its weakest move and learns the TM’s, one of ${COLOSSEUM.tutorMoves.length} strong attacks (${listAnd(COLOSSEUM.tutorMoves)}).` },
+    reviverSeed: { name: 'Reviver Seed', effect: `The first ${percent(COLOSSEUM.reviveShare)} of your side to faint (at least one) get back up once, with ${COLOSSEUM.reviveHpPct}% HP.` },
+    callForBackup: { name: 'Call for Backup', effect: `${COLOSSEUM.reinforceRare} more fighter joins at the bell: a copy of your strongest.` },
+    linkCable: { name: 'Link Cable', effect: 'Every fighter that can evolve fights as its evolution.' },
+    teraShard: { name: 'Tera Shard', effect: 'At the bell, your side turns the one type that best resists the other side’s moves.' },
+    heatRock: { name: 'Heat Rock', effect: 'The bout is fought in harsh sunlight, for both sides: Fire moves hit harder, Water moves weaker.' },
+    dampRock: { name: 'Damp Rock', effect: 'The bout is fought in the rain, for both sides: Water moves hit harder, Fire moves weaker.' },
+    sacredAsh: { name: 'Sacred Ash', effect: `Every fighter gets back up once after fainting, with ${COLOSSEUM.sacredAshHpPct}% HP.` },
+    rescueTeam: { name: 'Rescue Team', effect: `${COLOSSEUM.reinforceLegendary} more fighters join at the bell: copies of your strongest.` },
+    soulDew: { name: 'Soul Dew', effect: `Attack, Sp. Atk, Defense and Sp. Def +${COLOSSEUM.soulDewPct}% each.` },
+    wishingStar: { name: 'Wishing Star', effect: 'The Quick Claw, the Lum Berry and the Focus Sash in one: your side strikes first, shrugs off the major conditions, and each fighter survives its first knock-out blow.' },
+};
+
+const RARITY_NAMES: Readonly<Record<KitRarity, string>> = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
+
+export const COLOSSEUM_KIT_TABLE: WikiTable = {
+    caption: 'Kit pieces (read from the game’s piece list). A plain piece rolls its number when it is offered; the rest are fixed. Every piece works on your whole army, every bout of the run.',
+    headings: ['Piece', 'Rarity', 'What it does'],
+    rows: KIT_TEMPLATES.map(template => {
+        const piece = COLOSSEUM_KIT_PIECES[template.id];
+        const rarities = template.rarities.map(r => RARITY_NAMES[r]);
+        return [
+            piece?.name ?? template.id,
+            rarities.length > 1 ? `${rarities[0]} to ${rarities[rarities.length - 1]!.toLowerCase()}` : rarities[0] ?? '—',
+            piece?.effect ?? '—',
+        ];
+    }),
+};
+
+/** What each seed or orb does in the pit, keyed like the run's pouch. */
+const COLOSSEUM_TOKEN_EFFECTS: Readonly<Record<ConsumableId, string>> = {
+    blast_seed: `${COLOSSEUM.blastSeedPct}% of the target’s max HP, as damage.`,
+    sleep_seed: 'Puts it to sleep. A hit may wake it.',
+    stun_seed: 'Paralyses it.',
+    heal_seed: `Cures its conditions and heals ${COLOSSEUM.healSeedPct}% of its max HP.`,
+    violent_seed: `Attack and Sp. Atk up ${COLOSSEUM.violentSeedStages} stages for the bout.`,
+    reviver_seed: `It holds the seed: if it faints this bout, it gets back up once with ${COLOSSEUM.reviverSeedHpPct}% HP.`,
+    slumber_orb: 'Puts them to sleep.',
+    petrify_orb: 'Petrifies them until each is hit.',
+    totter_orb: 'Confuses them.',
+    all_protect_orb: `Protects them from every attack for ${COLOSSEUM.allProtectTurns === 1 ? 'that turn' : `${COLOSSEUM.allProtectTurns} turns`}.`,
+};
+
+const ORB_SIZE = COLOSSEUM.orbRadius * 2 + 1;
+
+export const COLOSSEUM_TOKEN_TABLE: WikiTable = {
+    caption: 'Seeds and orbs in the Colosseum (read from the game data). They are tokens of the run, not bag items.',
+    headings: ['Token', 'Aimed at', 'In the pit', 'A stall stack'],
+    rows: CONSUMABLE_IDS.map(id => {
+        const token = COLOSSEUM_CONSUMABLES[id];
+        const aim = token.area === 'square'
+            ? `A ${ORB_SIZE} × ${ORB_SIZE} square of ${token.aim === 'foe' ? 'foes' : 'your fighters'}, up to ${COLOSSEUM.orbMaxTargets}`
+            : token.aim === 'foe' ? 'One foe' : 'One of your fighters';
+        const count = COLOSSEUM.stackCount[token.family];
+        return [
+            getItemDef(id)?.name ?? id,
+            aim,
+            COLOSSEUM_TOKEN_EFFECTS[id],
+            `${count} for ${commas(COLOSSEUM.stallStackPrices[token.family])} P`,
+        ];
+    }),
+};
+
+const rarityWeights = (weights: Readonly<Record<KitRarity, number>>): string => {
+    const total = (Object.values(weights) as number[]).reduce((sum, w) => sum + w, 0);
+    return KIT_RARITIES
+        .filter(r => weights[r] > 0)
+        .map(r => `${RARITY_NAMES[r].toLowerCase()} ${percent(weights[r] / total)}`)
+        .join(', ');
 };
 
 /**
@@ -1714,6 +1926,74 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Rulesets change the arena and level cap: Bare 15, Pillars 20, Hazard 30, Tide 40, Master 55. Pillars, traps and water make positioning part of the challenge. Some first clears award an item; repeat wins pay tickets.',
                 'The dojo also has multiplayer sparring sessions. Their arena and team rules are separate from a normal dungeon expedition; AI enemy damage tuning does not weaken a peer’s attacks.',
             ], difference: 'Sparring caps the level and nothing else. Your moves, your held item and your IQ skills all come through the door with you, so a lower-level team that has been prepared carefully beats a higher-level one that has not. Nothing that happens on the mat touches your progression.' },
+        ],
+    },
+    {
+        id: 'colosseum', title: 'Marowak’s Colosseum',
+        summary: `How to play the army run: one Pokémon in, ${COLOSSEUM.bouts} bouts, and the team you build to beat the Final.`,
+        sources: [
+            'docs/design/64-colosseum.md',
+            'src/app/shared/config/balance.config.ts',
+            'src/app/shared/config/input-bindings.config.ts',
+            'src/app/shared/lib/colosseum/colosseum-army-run.ts',
+            'src/app/shared/lib/colosseum/colosseum-army.ts',
+            'src/app/shared/lib/colosseum/colosseum-army-receipt.ts',
+            'src/app/shared/lib/colosseum/colosseum-opponents.ts',
+            'src/app/shared/lib/colosseum/colosseum-kit.ts',
+            'src/app/shared/lib/colosseum/colosseum-consumables.ts',
+            'src/app/shared/lib/colosseum/colosseum-hop-in.ts',
+            'src/app/shared/lib/colosseum/colosseum-sim.ts',
+            'src/app/shared/components/overlays/colosseum/colosseum-hud.component.ts',
+            'src/app/shared/components/overlays/colosseum-placement/colosseum-placement.component.ts',
+        ],
+        topics: [
+            { title: 'The run', paragraphs: [
+                'The Colosseum is the arena on the Guild Grounds. Hitmonchan keeps the gate and Marowak hosts, so the dojo has to be open to you first.',
+                `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you are carrying (never from the bank). Marowak hands you one random Pokémon to start, and you fight a card of ${COLOSSEUM.bouts} bouts, the last of them the Final. After every bout one more Pokémon joins you, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
+                `You have ${COLOSSEUM.hearts} hearts. A lost bout costs one; a draw costs none. The run ends when the last heart goes, or after the Final, which is played once whatever your hearts.`,
+                `Every bout you win adds a prize to the run’s purse, and winning the Final pays a bonus on top. On the screen before any bout you may cash out and walk away with the purse. Leaving the arena between bouts does not end a run: it waits for you.`,
+                'The starter, the card and every offer are drawn from the run’s own seed, and a bout is sealed when it starts, so reloading shows the same Pokémon and replays the same bout rather than undoing it.',
+            ], difference: 'Your own team stays at home. The army is the run’s alone: it levels with the card rather than by experience, never evolves (except through a Link Cable), and nothing in it ever joins your roster.',
+            ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena has not opened to players yet: its gate stays shut while its looks and numbers are finished. The entry fee and the prizes on this page are still being tuned.' }) },
+            { title: 'The card', paragraphs: [
+                'Every bout is matched head for head: the opponent fields as many Pokémon as your army may. Your whole army fights at the bout’s level; the opponent keeps its own levels. Your army is Red, on the left.',
+                `You see one opponent at a time, on the screen before its bout, and no species is ever on both sides of a bout. The bout plays itself out: a side wins when the other has nobody standing. A bout still going after ${COLOSSEUM_TURN_LIMIT} turns goes to the side with the larger share of its HP left, and is a draw only if those are level.`,
+            ], table: COLOSSEUM_CARD_TABLE },
+            { title: 'Building your army', paragraphs: [
+                'After every bout, the Final aside, you take one more Pokémon. The pick is not optional, and the screen shows your army and the next opponent beside the offers.',
+                `After a win, you may take one of the species you just beat (unless the card fields it again later), or one of ${COLOSSEUM.recruitOffers} offers. After a loss or a draw, one of the ${COLOSSEUM.recruitOffers} offers. A foe that fought in a shiny coat joins in it, and a Mega Evolution joins as its plain form.`,
+                `The offers grow with the card: small Pokémon at first, middle-sized ones from ${colosseumBoutName(COLOSSEUM.recruitTierFrom.mid).toLowerCase()}, and the giants from ${colosseumBoutName(COLOSSEUM.recruitTierFrom.giants).toLowerCase()}. You never get a second of a species, and there is no legendary on offer.`,
+                'Every fighter starts each bout at full HP with no conditions, the ones that fainted included. Moves are set for each species and bout: you do not choose them.',
+            ] },
+            { title: 'Placing your army', paragraphs: [
+                `On the screen before a bout, To the sand takes you to the placement menu. Your fighters may stand in the lit area: your front line and the ${COLOSSEUM.formationDepth - 1} lines behind it, with ${COLOSSEUM.frontGap} tiles between the two front lines. Start the bout seals where they stand.`,
+                'Move fighters puts a cursor on the sand. Keyboard: the arrow keys move it, Enter picks a fighter up or puts it down, and Escape returns to the menu. Pad: the d-pad, A and B do the same. Pointer or touch: click or tap a fighter, then the tile to move it to. Reset to default puts everyone back.',
+                'Placement is yours to play with: a ranged side kept out of reach and a sturdy one up front can turn a close bout.',
+            ] },
+            { title: 'Watching a bout, and taking control', paragraphs: [
+                `A bout plays at 1×, 2× or 3× (3× to begin with); the speed buttons sit on the scoreboard. ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_PAUSE)}, the Pause button, or Escape with nothing else open pauses it, and the log, the kit and control still work while it waits. ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_KIT)} opens your kit and ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_LOG)} the battle log; ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_VIEW_3D)} switches to the 3D view where the device can draw it. The top bar’s How to play button opens this page.`,
+                `The hop-in bell: in some bouts (see the card above) a bell rings between turn ${COLOSSEUM.hopInBellTurns[0]} and turn ${COLOSSEUM.hopInBellTurns[1]}, and from then on you may take control of one of your fighters. You get ${COLOSSEUM.hopInPerRun} hop-ins a run, and one is spent the first time you take control in a bout. ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_CONTROL)} or the Take control button asks for it at the next turn.`,
+                `The bout then waits on each of that fighter’s turns for your order. Pick a fighter from the numbered cards (the same numbers stand over them on the sand), then a move, then a foe: in range it strikes, out of range it steps toward it. Or aim the move: hold ${listOr(FACE_IN_PLACE_KEYS)} (pad: Y) and press a direction to turn, and use it facing that way. Wait, Switch fighter and Hand back are always there; B, Escape or ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_CONTROL)} again hands the fighter back to the AI.`,
+                'Every order is saved before its turn plays, so a reload replays it rather than letting you try again.',
+            ] },
+            { title: 'Kit pieces', paragraphs: [
+                `Your kit holds ${COLOSSEUM.kitSlots} pieces, and every piece works on your whole army in every bout of the run. A full kit swaps a piece out for a new one.`,
+                `Spoils: after every bout you win, the Final aside, you may take one of ${COLOSSEUM.spoilsPieces} kit pieces or a pouch of seeds or orbs, free, or pass. A Spoils piece comes up ${rarityWeights(COLOSSEUM.pieceRarityWeights)} of the time.`,
+                `Kecleon’s stall opens before ${colosseumBoutList(COLOSSEUM.armyStallBefore)}, with ${COLOSSEUM.stallPieces} pieces and ${COLOSSEUM.stallTokens} stacks of seeds and orbs, paid from the purse: ${commas(COLOSSEUM.stallPrices.common)} P common, ${commas(COLOSSEUM.stallPrices.uncommon)} P uncommon, ${commas(COLOSSEUM.stallPrices.rare)} P rare. Legendary pieces come only from the Spoils.`,
+                `However many pieces stack up, one stat’s total from the kit stops at +${COLOSSEUM.kitStatCapPct}%, and healing at ${COLOSSEUM.kitRegenCapPct}% a turn.`,
+            ], table: COLOSSEUM_KIT_TABLE,
+            note: `Call for Backup and the Rescue Team add fighters only up to ${COLOSSEUM.teamCap} a side, so a full army gains nothing from them.` },
+            { title: 'Seeds and orbs', paragraphs: [
+                `The pouch holds ${COLOSSEUM.pouchSlots} stacks, each of one kind; another of a kind you hold adds to its stack, and a new kind in a full pouch replaces a stack. They come from the Spoils (a pouch of ${COLOSSEUM.pouchCount}) and the stall, never from your bag, and they are gone when the run ends.`,
+                `Use one at the bell (Use an item at the bell, in the placement menu) or between turns: ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_ITEM)} or the top bar’s Items button asks for the item panel at the next turn, and pressing it again before then calls it off. Pick a seed or orb, then where it goes: a seed is aimed at one fighter, an orb by the fighter its square centres on, and each card says how many the square would reach.`,
+                `At most ${COLOSSEUM.itemsPerBout} a bout, and one a turn. A use is saved before its turn plays. The opponent uses none.`,
+            ], table: COLOSSEUM_TOKEN_TABLE },
+            { title: 'Prizes, the Final bet and the daily limit', paragraphs: [
+                `Prizes for bouts 1 to ${FINAL_BOUT}: ${listAnd(COLOSSEUM.prizes.slice(0, FINAL_BOUT).map(p => `${commas(p)} P`))}, and ${commas(COLOSSEUM.finalPrize)} P for winning the Final. They climb, so the later bouts are worth the most. The ${commas(COLOSSEUM.entryFee)} P fee is spent either way, so ${COLOSSEUM_BREAK_EVEN === null ? 'only the Final’s prize puts a run ahead' : `a run is ahead only once it has won ${COLOSSEUM_BREAK_EVEN === 1 ? 'a bout' : `${COLOSSEUM_BREAK_EVEN} bouts`}`}.`,
+                'The Final bet is the one bet in the arena. On the Final’s placement menu, with something in the purse, you may stake the whole purse, double or nothing. Win, and the purse pays twice over plus the Final’s prize; lose, and the purse is gone whatever your hearts; a draw gives it back. Once the Final starts, the bet cannot be taken back.',
+                `So the most one run can pay is ${commas(COLOSSEUM_RUN_CEILING)} P: every bout won and the bet taken and won.`,
+                `Marowak lets you win ${commas(COLOSSEUM.dailyNetWinCap)} Poké a game day, net of entry fees. Once you reach it the gate closes until the next game day; a run already going still finishes.`,
+            ], table: COLOSSEUM_END_TABLE },
         ],
     },
     {

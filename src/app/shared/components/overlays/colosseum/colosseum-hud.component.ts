@@ -7,6 +7,7 @@ import {
     computed,
     effect,
     inject,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { JournalService } from '../../../../core/services/journal/journal.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../config/input-bindings.config';
@@ -48,7 +50,8 @@ const DEFEATED_ID = 'f:';
  *
  * - **Top bar**: the venue and the bout, the hearts (an icon AND the words,
  *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
- *   buttons, which are always there, and Leave.
+ *   buttons and How to play (the manual, `JournalService`), which are
+ *   always there, and Leave.
  *   While a bout plays, Pause (P / START, or Escape with nothing to close).
  * - **Paused** (owner 2026-10-27): a card over the field while the bout
  *   waits, with Resume. The log, the kit and the hop-in all still work.
@@ -178,6 +181,15 @@ const DEFEATED_ID = 'f:';
                         [attr.aria-pressed]="store.panel() === 'log'"
                         (click)="toggle('log')">
                         {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
+                    </button>
+                    <button type="button"
+                        #howTo
+                        libGameBtn variant="secondary"
+                        data-testid="colosseum-how-to"
+                        aria-haspopup="dialog"
+                        [attr.aria-expanded]="manualOpen()"
+                        (click)="openHowTo()">
+                        {{ t('story.colosseum.howTo') }}
                     </button>
                     @if (store.stage() !== 'watching') {
                         <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
@@ -704,6 +716,7 @@ export class ColosseumHudComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
+    private readonly journal = inject(JournalService);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;
@@ -721,6 +734,10 @@ export class ColosseumHudComponent {
     private readonly logToggle = viewChild<ElementRef<HTMLElement>>('logToggle');
     private readonly pauseToggle = viewChild<ElementRef<HTMLElement>>('pauseToggle');
     private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
+    private readonly howToButton = viewChild<ElementRef<HTMLElement>>('howTo');
+
+    /** The manual (the wiki's Colosseum section) is open over the arena. */
+    protected readonly manualOpen = signal(false);
 
     protected readonly columnOpen = computed(() => {
         const stage = this.store.stage();
@@ -959,7 +976,7 @@ export class ColosseumHudComponent {
             const root = this.root()?.nativeElement;
             const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
             if (paused) {
-                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null;
+                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen();
                 if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
             } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
                 this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
@@ -1137,6 +1154,28 @@ export class ColosseumHudComponent {
 
     protected setPaused(paused: boolean): void {
         this.store.act()?.setPaused(paused);
+    }
+
+    /**
+     * How to play: the wiki's Colosseum section in the Journal dialog, over
+     * the arena. The dialog opens after the HUD's input claim, so the pad,
+     * the arrows and B are its until it closes (`DialogService.claimOnTop`);
+     * a bout playing waits meanwhile, as it does for a hidden tab, and stays
+     * paused for the player to resume. Focus comes back to this button.
+     */
+    protected async openHowTo(): Promise<void> {
+        if (this.manualOpen()) return;
+        this.manualOpen.set(true);
+        if (this.store.stage() === 'watching' && !this.store.paused()) this.setPaused(true);
+        try {
+            await this.journal.openJournal('colosseum');
+        } catch {
+            // A chunk that failed to load is the connection banner's to report.
+        } finally {
+            this.manualOpen.set(false);
+            const button = this.howToButton()?.nativeElement;
+            if (button?.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
+        }
     }
 
     protected leave(): void {
