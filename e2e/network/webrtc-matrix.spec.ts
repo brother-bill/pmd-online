@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu } from '../helpers/boot';
 import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import { recordPeerConnections, selectedPairs, type SelectedPair } from '../helpers/turn-relay';
+import { Timeline, recordConnectionStates, reportErrors, reportState, type RowDiagnostics } from './diagnostics';
 import { startHttpBridge, type HttpBridge } from './http-bridge';
 import {
     HTTP_PROXY_PORT, PUBLIC_SERVICES_IP, Topology, requireNetworkLab,
@@ -218,6 +219,7 @@ async function bootPlayer(name: string, peer: Peer, signalling: LocalSignalling,
     const browser = await launchIn(peer);
     const context = await browser.newContext({ viewport: { ...VIEWPORT }, baseURL: test.info().project.use.baseURL });
     await context.addInitScript(recordPeerConnections);
+    await context.addInitScript(recordConnectionStates);
     await signalling.route(context);
     // A guest: nothing to sync with the API.
     await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
@@ -262,9 +264,10 @@ function seats(dialog: Locator) {
     };
 }
 
-async function linked(a: Player, b: Player, message: string): Promise<void> {
+async function linked(a: Player, b: Player, message: string, onLinked?: (player: Player) => void): Promise<void> {
     for (const player of [a, b]) {
         await expect.poll(() => partyPeers(player.page), { message: `${player.name}: ${message}`, timeout: LINK_BOUND_MS }).toBe(1);
+        onLinked?.(player);
     }
 }
 
@@ -301,6 +304,18 @@ async function settledPairs(a: Player, b: Player, row: Row): Promise<void> {
 }
 
 test.describe('@network WebRTC network matrix', () => {
+    /** The row running now, for `afterEach`: a row that times out never reaches its own `catch`. */
+    let current: RowDiagnostics | null = null;
+
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads a hook's fixtures from this pattern
+    test.afterEach(async ({}, testInfo) => {
+        const diag = current;
+        current = null;
+        if (!diag || testInfo.status === testInfo.expectedStatus) return;
+        reportErrors(diag, testInfo);
+        if (!diag.reported) await reportState(diag, testInfo, testInfo.status ?? 'failed', true);
+    });
+
     for (const row of ROWS) {
         test(row.name, async () => {
             test.fail(!!row.knownGap, row.knownGap);
@@ -309,6 +324,10 @@ test.describe('@network WebRTC network matrix', () => {
             const bridge: HttpBridge = await startHttpBridge();
             const topology = await Topology.create(row.kind);
             const players: Player[] = [];
+            const rowName = test.info().title.split(':')[0];
+            const timeline = new Timeline(rowName);
+            const diag: RowDiagnostics = { row: rowName, timeline, players, reported: false };
+            current = diag;
             try {
                 const services = await topology.startPublicServices(bridge.socket);
                 const signalling = localSignalling();
@@ -317,7 +336,11 @@ test.describe('@network WebRTC network matrix', () => {
                     bootPlayer('B', topology.peers.b, signalling, services),
                 ]);
                 players.push(a, b);
-                if (row.impair) await topology.impair(topology.peers.a, row.impair);
+                timeline.mark('both players booted');
+                if (row.impair) {
+                    await topology.impair(topology.peers.a, row.impair);
+                    timeline.mark(`A's link impaired: ${JSON.stringify(row.impair)}`);
+                }
 
                 // ─── one party, made the way a player makes one ───
                 const aDialog = await openPlayTogether(a.page);
@@ -328,8 +351,10 @@ test.describe('@network WebRTC network matrix', () => {
                 const bDialog = await openPlayTogether(b.page);
                 await bDialog.getByRole('textbox', { name: 'Party code' }).fill(code!);
                 await bDialog.locator('.join-row').getByRole('button', { name: /^join$/i }).click();
-                await linked(a, b, 'never met the other player');
+                timeline.mark('party created, B joining');
+                await linked(a, b, 'never met the other player', player => timeline.mark(`${player.name} linked`));
                 await settledPairs(a, b, row);
+                timeline.mark('pair settled');
 
                 // ─── the party works: a seat taken on one screen shows on the other ───
                 await aDialog.getByRole('tab', { name: 'Spar' }).click();
@@ -341,19 +366,23 @@ test.describe('@network WebRTC network matrix', () => {
                 await bSeats.take.click();
                 await expect(aSeats.taken, 'A never saw B take a seat').toHaveCount(2);
                 await expect(bSeats.taken).toHaveCount(2);
+                timeline.mark('seats agree (2)');
 
                 if (row.linkDrop) {
                     // ─── A's only link goes down: both sides must notice ───
                     await topology.setLink(topology.peers.a, false);
+                    timeline.mark('A\'s link down');
                     for (const player of [a, b]) {
                         await expect.poll(() => partyPeers(player.page), {
                             message: `${player.name} never noticed the other player was gone`,
                             timeout: LINK_BOUND_MS,
                         }).toBe(0);
+                        timeline.mark(`${player.name} noticed (party peers 0)`);
                     }
                     await topology.setLink(topology.peers.a, true);
+                    timeline.mark('A\'s link up');
                     // ─── the party re-forms by itself ───
-                    await linked(a, b, 'the party never re-formed after the link came back');
+                    await linked(a, b, 'the party never re-formed after the link came back', player => timeline.mark(`${player.name} re-formed`));
                     if (row.linkDrop === 'cleanup') {
                         // One live connection per peer: the one that dropped is closed.
                         for (const player of [a, b]) {
@@ -361,6 +390,7 @@ test.describe('@network WebRTC network matrix', () => {
                                 message: `${player.name} still holds the connection the party gave up on`,
                             }).toBe(1);
                         }
+                        timeline.mark('one live connection on each page');
                         return;
                     }
                     // The re-formed party holds one seat, the same one on both
@@ -381,8 +411,18 @@ test.describe('@network WebRTC network matrix', () => {
                     await unseated.take.click();
                     await expect(aSeats.taken, 'the seat taken again never showed on both screens').toHaveCount(2);
                     await expect(bSeats.taken).toHaveCount(2);
+                    timeline.mark('seats agree after re-forming (2)');
                 }
+            } catch (error) {
+                // Before `finally` closes the browsers: what the pages held when it failed.
+                // A known gap fails every night by design, so its party log stays in the attachment.
+                diag.reported = true;
+                await reportState(diag, test.info(), 'failed', !row.knownGap);
+                throw error;
             } finally {
+                // A link drop that went green says what it left behind too: whether the
+                // connection the party gave up on was closed is the known gap's question.
+                if (row.linkDrop && !diag.reported) await reportState(diag, test.info(), 'end of row', false);
                 await Promise.all(players.map(player => player.browser.close()));
                 await topology.close();
                 await bridge.close();
