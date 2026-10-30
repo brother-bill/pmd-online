@@ -19,19 +19,38 @@ function make(capable = true): Colosseum3dViewService {
 }
 
 describe('Colosseum3dViewService', () => {
-    it('shows 2D until the player picks 3D, then remembers the pick', () => {
+    it('opens 3D for a player who never chose, storing nothing until the toggle', () => {
         const view = make();
+        expect(view.choice()).toBe('3d');
         view.attachScene(source());
         TestBed.tick();
-        expect(view.showing()).toBe('2d');
-        view.toggle();
-        TestBed.tick();
         expect(view.showing()).toBe('3d');
-        expect(localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY)).toBe('3d');
+        // The default is not a choice: nothing is written until a press.
+        expect(localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY)).toBeNull();
         view.toggle();
         TestBed.tick();
         expect(view.showing()).toBe('2d');
         expect(localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY)).toBe('2d');
+        view.toggle();
+        TestBed.tick();
+        expect(view.showing()).toBe('3d');
+        expect(localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY)).toBe('3d');
+    });
+
+    it('a saved 2D pick wins over the default', () => {
+        localStorage.setItem(COLOSSEUM_RENDERER_STORAGE_KEY, '2d');
+        const view = make();
+        expect(view.choice()).toBe('2d');
+        view.attachScene(source());
+        TestBed.tick();
+        expect(view.isOpen()).toBe(false);
+        expect(view.showing()).toBe('2d');
+    });
+
+    it('reads anything unrecognised in storage as the default', () => {
+        localStorage.setItem(COLOSSEUM_RENDERER_STORAGE_KEY, 'webgpu');
+        const view = make();
+        expect(view.choice()).toBe('3d');
     });
 
     it('opens 3D on entering the arena when 3D was the last pick', () => {

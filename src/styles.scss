@@ -102,6 +102,11 @@
     --dhud-panel-bg: rgba(14, 20, 44, 0.9);
     // The minimap's plate: lighter, so the floor shows under the walls.
     --dhud-plate-bg: rgba(14, 20, 44, 0.7);
+    // The message log's per-line scrim (the chat widget's resting transcript,
+    // in a dungeon only): between the plate and the panel, so the floor
+    // still shows between the rows while a muted line keeps 4.5:1. The plate's
+    // 0.7 would leave a peer's --pmd-info name at 4.3:1.
+    --dhud-log-bg: rgba(14, 20, 44, 0.8);
     --dhud-frame: rgba(168, 192, 255, 0.55);
     // A header strip (the floor plate, a card's title row) is a wash of
     // white over the panel, not a second fill.
