@@ -26,9 +26,9 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
  * The three wind warnings and the eject already land in the message log, but
  * the log is a scrolling five-line strip at the bottom of the screen and a
  * player mid-fight reads none of it. This is the same line held briefly
- * across the top, where the floor label is — and it is deliberately the SAME
- * chrome as that label (`--hud-panel-*`, `--ui-font-scale`), because a wind
- * warning is a fact about the floor, not a new kind of UI.
+ * under the leader strip and its floor plate, and it is deliberately the SAME
+ * chrome and gold as that plate (`chrome.panel-frame`, `--dhud-header-text`),
+ * because a wind warning is a fact about the floor, not a new kind of UI.
  *
  * Design space (inside `.overlay-wrapper`): raw 1920×1080 px, and only font
  * sizes take `--ui-font-scale` — see `ui-scale.config.ts`.
@@ -52,31 +52,42 @@ const WIND_KEY_PREFIX = WIND_LABEL_KEY.replace(/[^.]+$/, '');
     `,
     styles: [
         `
+            @use './dungeon-hud-chrome' as chrome;
+
             /* Placed by the HUD's banner slot (dungeon-hud-overlay): under
-               the leader strip, between the map and the rail. */
+               the leader strip, in the column between the map and the rail,
+               so it can neither cover the strip nor run into the rail. */
             :host {
                 display: block;
                 pointer-events: none;
                 text-align: center;
             }
 
+            /* A panel of the family, in the floor plate's gold (the header
+               text token): a wind warning is a fact about the floor. No text
+               shadow, as on every panel of the family. It never outgrows the
+               slot: a long line wraps inside it, a long word breaks. The
+               720px cap keeps a long line (the Spanish Specs notice) a
+               centred block of even lines rather than a full-width bar with
+               one word under it. */
             .floor-banner {
+                @include chrome.panel-frame;
                 display: inline-block;
-                background: var(--hud-panel-bg);
-                border: var(--hud-panel-border);
-                border-radius: 4px;
+                max-width: min(100%, 720px);
+                text-wrap: balance;
                 padding: 8px 20px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                /* Screen-space line-height rules don't bind in design space
-                   (constant font size + a wrapper transform), but an explicit
-                   one still keeps the box the same height in every language */
-                line-height: 1.2;
+                color: var(--dhud-header-text);
                 font-size: calc(18px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold);
-                text-shadow: var(--hud-text-shadow);
-                image-rendering: pixelated;
-                -webkit-font-smoothing: none;
+                line-height: chrome.$line-height;
+                overflow-wrap: anywhere;
                 animation: banner-in 180ms ease-out;
+            }
+
+            /* Phone: the slot is a few hundred design px between the map
+               and the rail, so the panel tightens round its line */
+            :host-context(.phone) .floor-banner {
+                padding: 4px 12px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
             @keyframes banner-in {
