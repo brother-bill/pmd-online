@@ -15,12 +15,20 @@ import { waitForPlayerControl } from '../helpers/walk';
  * same save, before the turn it is for is shown.
  * `colosseum-army-receipt.spec` proves the reducer settles a seed once and
  * refuses the second, and that a use is replayed rather than asked again;
- * what only a browser has is the rest of the loop: the item key and the
- * item panel on real keys (U, then Enter on the pouch and on the target),
- * a real page load over the same IndexedDB in the middle of the bout (held
- * on the HUD's pause, so a short bout cannot settle first), the arena
- * re-entered, the sealed bout replayed from its seed with the use in it,
- * and the run moved on exactly once with the token still spent.
+ * what only a browser has is the rest of the loop: the placement's item at
+ * the bell, the pause key and the item panel on real keys (P, then Enter on
+ * the pouch and on the target), a real page load over the same IndexedDB
+ * in the middle of the bout, the arena re-entered, the sealed bout replayed
+ * from its seed with the use in it, and the run moved on exactly once with
+ * the token still spent.
+ *
+ * The bout is held from before its first turn, never caught in flight:
+ * bout 1 is a 1v1 the army is tuned to win (doc 64 v2 §9.4) and can be over
+ * in seconds, before an item key pressed mid-bout reaches a turn boundary
+ * (e2e run 41017186406). The bell opens the item panel before turn 1, and
+ * the pause taken there holds the screen until the reload, so nothing of
+ * the bout is shown or settled first. The U key and the Items button asking
+ * for the panel are `colosseum-hud-items.component.spec`'s.
  *
  * A reload, not a cold context (this app's CLAUDE.md): `openApp` is a new
  * Angular, RxDB and Phaser boot over the save the bout was sealed in.
@@ -93,38 +101,34 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         expect(await page.evaluate((item: string) => (window as any).__pmdTestApi.colosseumGrantItems(item, 1), SEED)).toBe(true);
         expect((await colosseum(page))!.run!.items).toEqual([{ item: SEED, count: 1 }]);
         await page.getByTestId('colosseum-to-sand').click();
-        // Placement: the default line-up.
+        // Placement: the default line-up, and the seed at the bell.
         const placement = page.getByTestId('colosseum-placement');
+        const atBell = page.getByTestId('colosseum-place-item');
+        await atBell.click();
+        await expect(atBell).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.getByTestId('colosseum-placement-item')).toBeVisible();
         await placement.getByRole('button', { name: 'Start the bout' }).click();
-        // The bout is up and playing at 1×: the use and the reload land mid-bout.
-        await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
-        await page.getByTestId('colosseum-speed-1').click();
 
-        // ── the seed, on real keys: U asks for the panel at the next turn boundary ──
-        const status = page.getByTestId('colosseum-items-status');
+        // ── the bell: the item panel is up before turn 1 is simulated or shown ──
         const items = page.getByTestId('colosseum-items');
-        await expect(status).toHaveAttribute('data-state', 'open');
-        await expect(async () => {
-            // U toggles, so it is pressed only while no use is asked for yet
-            // (a press before the bout's first turn is up does nothing).
-            if (!(await items.isVisible()) && (await status.getAttribute('data-state')) === 'open') await page.keyboard.press('u');
-            await expect(items).toBeVisible({ timeout: 5_000 });
-        }).toPass({ timeout: 30_000 });
-        // The pouch: the cursor is on its one stack; Enter takes it.
+        await expect(items).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible();
         await expect(items).toHaveAttribute('data-phase', 'pouch');
         await expect(page.getByTestId('colosseum-items-stack-0')).toBeFocused();
+        // Paused on its key before the throw, so the turn the seed is for
+        // waits at its edge until the reload: the pause leaves focus in the
+        // panel (the player paused to use it).
+        await page.keyboard.press('p');
+        await expect(page.getByTestId('colosseum-paused')).toBeVisible();
+        await expect(page.getByTestId('colosseum-items-stack-0')).toBeFocused();
+        // The pouch: the cursor is on its one stack; Enter takes it.
         await page.keyboard.press('Enter');
         // The target: the cursor is on the first foe; Enter throws it.
         await expect(items).toHaveAttribute('data-phase', 'target');
         await expect(page.getByTestId('colosseum-items-target-0')).toBeFocused();
         await page.keyboard.press('Enter');
-        // Held still at once: the seed's turn is the next one shown, and a
-        // short bout (bout 1 is a 1v1 the army is tuned to win, doc 64 v2
-        // §9.4) can end on it and settle before a reload lands. Paused, the
-        // reload is always mid-bout, with the use saved and its turn unseen.
-        await page.getByTestId('colosseum-pause-toggle').click();
-        await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         await expect(items).toHaveCount(0);
+        await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         await expect.poll(async () => (await colosseum(page))!.run!.sealed!.uses.length).toBe(1);
 
         const before = (await colosseum(page))!;
