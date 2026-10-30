@@ -5,6 +5,7 @@ import {
     assetsReachable,
     enterDungeon,
     enterNorth,
+    enterPlot,
     enterSouth,
     openApp,
     playFromMenu,
@@ -12,6 +13,7 @@ import {
     waitForHub,
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
+import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import {
@@ -46,6 +48,14 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   cap would part the canvas from the HUD. A resize is a real thing a player
  *   does, so measuring after `setViewportSize` is not a compromise — the
  *   fixture puts the viewport back for the next test.
+ * - **Desktop, the window shapes a browser has** (#3112), on the shared page
+ *   too: a maximised browser window is WIDER than 16:9 (2560x1305, then a
+ *   live resize to 1920x947), and the game fills it edge to edge rather
+ *   than pillarboxing it. `game-aspect.spec.ts` holds the game's width per
+ *   window; this is the canvas really spanning it. At those and at 2560x1440
+ *   and 1920x1080, every HUD dock (`app-hud-dock`) item is inside the canvas
+ *   box and no two intersect, in the house, the dock's fullest corner in 2D
+ *   (Chat, Decorate, Residents), reached by the plot and door warps.
  * - **World text at three DPRs** (R22): a chat bubble and the square's
  *   labels, measured off the quad Phaser hands the GPU against the canvas's
  *   device-pixel box (`__pmdTestApi.worldTextPixelGrid()`). DPR 1 runs on
@@ -80,6 +90,12 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   halves of town whose zooms (3 and 5 here) made the same prompt 6 and
  *   10 CSS px tall. The desktop's half is the DPR 1 case, plus one line
  *   each in `guild-grounds-round-trip` and `landing-round-trip`.
+ *   The HUD dock is held in the square and on the floor: on a phone held
+ *   upright it sits under the canvas strip, so its items must be on screen
+ *   and off the strip (`dockLayoutFaults`' `'below-strip'`). The house's
+ *   three items are not measured here: a plot and a door on top of this
+ *   test's two roads and a floor would crowd its 90s, and `home-3d`'s yard
+ *   test already holds that corner at 390x844.
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -381,6 +397,67 @@ test.describe('desktop, 2560x1440', () => {
         await enterDungeon(page);
         await expectHudClearOfChat(page, 'desktop 2560x1440');
     });
+
+    // Not @smoke: the tier's desktop probe stays one boot and no warp.
+    test('a window wider than 16:9 is all game, and the HUD dock stays inside it with its items apart', async ({
+        game,
+    }) => {
+        await game.skipWithoutAssets(['objects/House_Normal.None.png']);
+        const { page } = game;
+
+        // The house, where the dock holds the most in 2D (the shared page
+        // chose 2D): the Chat pill, Decorate and Residents. A cabin (tier 0
+        // is a tent), with Phaser's loop asleep for the write.
+        await page.evaluate(() => {
+            const api = (window as any).__pmdTestApi;
+            return api.arrange(() => api.setHomeTier(1));
+        });
+        await enterPlot(page);
+        await page.waitForFunction(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn);
+        await waitForPlayerControl(page);
+        // The door hook returns false during the real scene handoff, so it is
+        // called once and its destination observed (`home-3d`'s yard test).
+        await page.evaluate(() => (window as any).__pmdTestApi.openPlotHouse());
+        await page.waitForFunction(
+            () =>
+                (window as any).__pmdTestApi.currentScene() === 'HomeRoomScene' &&
+                (window as any).__pmdTestApi.homeInteract()?.inside,
+        );
+        await waitForPlayerControl(page);
+        const dock = page.locator('app-hud-dock');
+        await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
+        await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
+
+        // From the fixture's 1280x720 the first shape is already a live
+        // resize, and each one after it is another.
+        for (const viewport of [
+            // Maximised browser windows: toolbars take height, so wider than 16:9.
+            { width: 2560, height: 1305 },
+            { width: 1920, height: 947 },
+            // Fullscreen, exactly 16:9.
+            { width: 2560, height: 1440 },
+            { width: 1920, height: 1080 },
+        ]) {
+            const where = `${viewport.width}x${viewport.height}`;
+            await page.setViewportSize(viewport);
+            const layout = await settledLayout(page, viewport);
+            // No pillarbox, and no letterbox either: the canvas is the window.
+            expect(
+                boxesAgree(layout.canvas!, viewport, BOX_TOLERANCE_PX),
+                `${where}: canvas ${JSON.stringify(layout.canvas)} does not fill the window`,
+            ).toBe(true);
+            expectModelHonoured(layout);
+
+            // Polled: the dock re-lays itself out a frame after the canvas.
+            // Three items: Chat, Decorate and Residents.
+            await expect
+                .poll(async () => dockLayoutFaults(await readDockLayout(page), 'canvas', 3), {
+                    message: `${where}: the HUD dock against the canvas box`,
+                    timeout: 10_000,
+                })
+                .toEqual([]);
+        }
+    });
 });
 
 /** One world label's R22 numbers (`world-text-probe.ts`). */
@@ -561,6 +638,23 @@ test.describe('world text at every DPR (R22)', () => {
     }
 });
 
+/**
+ * A phone held upright docks the HUD dock under the canvas strip and the
+ * deck's shoulder row: every item on screen, none over the strip, none over
+ * another. Polled, since the dock lays out after the scene it serves.
+ */
+async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
+    // At least the Chat pill.
+    await expect
+        .poll(async () => dockLayoutFaults(await readDockLayout(page), 'below-strip', 1), {
+            message: `${where}: the HUD dock against the canvas strip`,
+            // Generous because a pass ends the poll: the pill waits on the
+            // square's chat to stand up, which `waitForChatLayer` gives 60s.
+            timeout: 30_000,
+        })
+        .toEqual([]);
+}
+
 test.describe('portrait phone, 390x844', () => {
     const VIEWPORT = { width: 390, height: 844 };
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
@@ -682,6 +776,7 @@ test.describe('portrait phone, 390x844', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('app-pmd-dialog-frame')).toBeHidden();
         await playFromMenu(page);
+        await expectDockBelowStrip(page, 'portrait phone, the square');
 
         // ─── readable canvas text, on both sides of town ───
         // Owner 2026-10-22: the walk-up prompts were unreadable on a phone in
@@ -730,6 +825,7 @@ test.describe('portrait phone, 390x844', () => {
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
         await expectHudClearOfChat(page, 'portrait phone');
+        await expectDockBelowStrip(page, 'portrait phone, a dungeon floor');
 
         // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x
         // nearest-neighbour DOWNscale of every glyph. The backing store is the
