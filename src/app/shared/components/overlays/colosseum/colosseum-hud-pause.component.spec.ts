@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../testing/fakes/translation';
@@ -19,7 +20,8 @@ const WATCH: ColosseumWatch = { title: 'Bout 1', turn: 4, turnLimit: 40, backed:
 
 function mount(): { fixture: ComponentFixture<ColosseumHudComponent>; store: ColosseumHudStore; asked: boolean[]; root: HTMLElement } {
     TestBed.configureTestingModule({
-        imports: [ColosseumHudComponent],
+        // ngx-translate for the move preview card the HUD always mounts.
+        imports: [ColosseumHudComponent, TranslateModule.forRoot()],
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
             { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly() } },

@@ -22,6 +22,7 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { TypeChipComponent } from '../../type-chip/type-chip.component';
+import { MovePreviewDirective } from '../../move-details/move-preview.directive';
 import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, scoutSide } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -40,6 +41,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * a 30-a-side scouting report scrolls by wheel, touch, and the arrow keys or
  * d-pad on its bar, and never runs off the screen. The step's primary action
  * sits in the footer, outside the scroll, where it is always reachable.
+ * Each scouted species' moves are `libGameBtn`s with `appMovePreview`, so
+ * pointing, focus or a tap shows what a move does (`app-move-preview`).
  */
 @Component({
     selector: 'app-colosseum-phase-panel',
@@ -54,6 +57,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         PmdDialogScrollDirective,
         ColosseumPieceComponent,
         ItemIconComponent,
+        MovePreviewDirective,
     ],
     template: `
         <app-pmd-scroll-shell class="body-shell">
@@ -187,7 +191,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     <span class="count">{{ fighters(count) }}</span>
                 </h3>
                 @for (g of groups; track g.species) {
-                    <span class="group">
+                    <div class="group" [attr.data-species]="g.species">
                         <span>{{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}</span>
                         @if (g.types.length > 0) {
                             <span class="types"
@@ -199,8 +203,21 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 }
                             </span>
                         }
-                        <small lang="en">{{ g.moves.join(' · ') }}</small>
-                    </span>
+                        <ul class="moves" data-move-list [attr.aria-label]="t('story.colosseum.picker.moves', { species: g.species })">
+                            @for (move of g.moves; track move) {
+                                <li>
+                                    <button type="button"
+                                        libGameBtn variant="secondary"
+                                        class="move"
+                                        lang="en"
+                                        [attr.data-move]="move"
+                                        [appMovePreview]="move">
+                                        {{ move }}
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </div>
                 }
             </section>
         </ng-template>
@@ -398,10 +415,18 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 gap: 6px;
                 margin: 2px 0;
             }
-            .group small {
+            .moves {
+                list-style: none;
+                margin: 2px 0 0;
+                padding: 0;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .move {
+                padding: 3px 8px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #c9d4e8;
-                line-height: 1.25;
+                line-height: 1.2;
             }
             .price {
                 color: var(--pmd-gold, #f8d030);

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PortraitLoaderService } from '../../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import type { PortraitManifest } from '../../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { MovePreviewComponent } from '../../../move-details/move-preview.component';
 import { ColosseumArmyPickerComponent } from './colosseum-army-picker.component';
 import {
     ARMY_PICKER_CARD_COLUMNS,
@@ -81,22 +82,35 @@ async function setup(view: ArmyPickerView = VIEW, opts: { picks?: number; busy?:
     if (opts.army) fixture.componentRef.setInput('army', opts.army);
     const chosen: (readonly ArmyPickerCard[])[] = [];
     fixture.componentInstance.chosen.subscribe(cards => chosen.push(cards));
+    // The HUD mounts the preview card beside the picker; so does this. (A
+    // second createComponent drops the first root from the document, so
+    // both are appended after.)
+    const preview = TestBed.createComponent(MovePreviewComponent);
     document.body.appendChild(fixture.nativeElement);
-    mounted.push(fixture.nativeElement);
+    document.body.appendChild(preview.nativeElement);
+    mounted.push(fixture.nativeElement, preview.nativeElement);
+    preview.detectChanges();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const offer = (id: string) => el.querySelector<HTMLButtonElement>(`[data-testid="army-picker-offer-${id}"]`)!;
     const confirm = () => el.querySelector<HTMLButtonElement>('[data-testid="army-picker-confirm"]')!;
-    const details = () => el.querySelector<HTMLElement>('app-move-details')!;
+    const previewEl = preview.nativeElement as HTMLElement;
+    const details = () => previewEl.querySelector<HTMLElement>('app-move-details')!;
+    /** The move the preview card shows, or null while it is hidden. */
+    const shown = () => (previewEl.hidden ? null : details().getAttribute('data-move'));
     const moveButton = (cardId: string, move: string) =>
         el.querySelector<HTMLButtonElement>(`[data-card="${cardId}"] button[data-move="${move}"]`)!;
     const click = (button: HTMLButtonElement) => {
         button.click();
         fixture.detectChanges();
     };
-    return { fixture, el, offer, confirm, details, moveButton, click, chosen };
+    const sync = () => {
+        fixture.detectChanges();
+        preview.detectChanges();
+    };
+    return { fixture, el, offer, confirm, details, shown, sync, moveButton, click, chosen };
 }
 
 describe('ColosseumArmyPickerComponent', () => {
@@ -118,43 +132,56 @@ describe('ColosseumArmyPickerComponent', () => {
         expect(el.querySelector('button button')).toBeNull();
     });
 
-    describe('a move shows its details', () => {
-        it('on keyboard or pad focus, and the button is described by the details pane', async () => {
-            const { fixture, details, moveButton } = await setup();
+    describe('a move shows its details in the preview card', () => {
+        it('on keyboard or pad focus, and the button is described by the card', async () => {
+            const { sync, details, shown, moveButton } = await setup();
             const button = moveButton('o1', 'Ember');
-            expect(details().getAttribute('data-move')).toBeNull();
+            expect(shown()).toBeNull();
             button.focus();
-            fixture.detectChanges();
+            sync();
             expect(document.activeElement).toBe(button);
-            expect(details().getAttribute('data-move')).toBe('Ember');
+            expect(shown()).toBe('Ember');
             expect(details().querySelector('[data-field="name"]')!.textContent!.trim()).toBe('Ember');
-            const id = details().id;
-            expect(id).toMatch(/details$/);
-            expect(button.getAttribute('aria-describedby')).toBe(id);
-            expect(document.getElementById(id)).toBe(details());
-        });
-
-        it('on pointerenter, the same pane and the same description', async () => {
-            const { fixture, details, moveButton } = await setup();
-            const button = moveButton('b1', 'Flamethrower');
-            button.dispatchEvent(new PointerEvent('pointerenter'));
-            fixture.detectChanges();
-            expect(details().getAttribute('data-move')).toBe('Flamethrower');
-            expect(details().querySelector('[data-field="power"] dd')!.textContent!.trim()).toBe('90');
             expect(button.getAttribute('aria-describedby')).toBe(details().id);
+            expect(document.getElementById(details().id)).toBe(details());
+            button.blur();
+            sync();
+            expect(shown()).toBeNull();
         });
 
-        it('every move button in every column points at the one pane, which is never hover-only', async () => {
+        it('on a mouse pointing at it, the same card and the same description', async () => {
+            const { sync, details, shown, moveButton } = await setup();
+            const button = moveButton('b1', 'Flamethrower');
+            button.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+            sync();
+            expect(shown()).toBe('Flamethrower');
+            expect(details().querySelector('[data-field="power"] dd')!.textContent!.trim()).toBe('90');
+            button.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+            sync();
+            expect(shown()).toBeNull();
+        });
+
+        it('on a tap, until a tap elsewhere', async () => {
+            const { sync, shown, moveButton, el } = await setup();
+            const button = moveButton('o0', 'Growl');
+            button.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+            button.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+            sync();
+            expect(shown()).toBe('Growl');
+            el.querySelector('.picker-title')!.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
+            sync();
+            expect(shown()).toBeNull();
+        });
+
+        it('every move button in every column points at the one card, beside its own move list', async () => {
             const { el, details } = await setup(VIEW, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })] });
             const moves = [...el.querySelectorAll<HTMLButtonElement>('button.move')];
             expect(new Set(moves.map(b => b.getAttribute('aria-describedby')))).toEqual(new Set([details().id]));
             for (const column of ['army', 'offers', 'opponent']) {
                 expect(el.querySelector(`[data-column="${column}"] button.move`)).not.toBeNull();
             }
-            // With nothing active the pane is still in the layout, saying to pick a move.
-            expect(details().querySelector('.empty')!.textContent!.trim()).toBe(
-                (EN as { story: { moveDetails: { empty: string } } }).story.moveDetails.empty,
-            );
+            // The card stands beside the list the move is in, never over it.
+            expect(moves.every(b => b.closest('[data-move-list]') !== null)).toBe(true);
         });
     });
 

@@ -33,6 +33,7 @@ import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
 import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
 import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
+import { MovePreviewComponent } from '../../move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
@@ -64,6 +65,10 @@ const DEFEATED_ID = 'f:';
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
  *   shares, the momentum of the last few turns, and the speed.
  * - **Hop-in** (above the scoreboard, while the bout waits on it).
+ * - **Move previews**: every list of a Pokémon's moves (the picker's cards,
+ *   the scouting report, the hop-in's order) shows what a move does when it
+ *   is pointed at, focused or tapped, in the one `app-move-preview` card,
+ *   drawn over the whole overlay beside the list it came from.
  * - **Seeds and orbs** (doc 64 §4.3 S5): the top bar's Items button (U or
  *   the pad's LB, both named on it) asks for the item panel at the next
  *   turn boundary, and pressed again before then calls it off. The panel
@@ -88,6 +93,7 @@ const DEFEATED_ID = 'f:';
         ColosseumHopPanelComponent,
         ColosseumItemPanelComponent,
         ColosseumArmyPickerComponent,
+        MovePreviewComponent,
         // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
     ],
@@ -303,6 +309,8 @@ const DEFEATED_ID = 'f:';
                     </section>
                 }
                 <p class="sr-only" aria-live="polite">{{ announce() }}</p>
+                <!-- What a move does, beside whichever move list it was asked from. -->
+                <app-move-preview />
             </div>
         }
     `,
