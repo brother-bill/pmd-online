@@ -423,3 +423,75 @@ Self-review, three passes:
    gap, clear of the rail and the chat corner at both sizes. Found, not
    fixed: the strip is still the old black panel beside the new frame.
    That is the leader ticket's.
+
+## The floor banner and the job tracker (built 2026-10-30)
+
+`app-dungeon-floor-banner` (the floor-clock warnings) and
+`app-dungeon-mission-tracker` (accepted jobs) are panels of the family now,
+in the slots the shell gave them. `after-banner/` holds the shots (`node
+scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-banner banner`).
+
+| file | what |
+|---|---|
+| `banner-1920-bright.png`, `banner-2560-bright.png` | Frosty Forest B1F (seed 3114), Poison, two jobs, the last wind warning up |
+| `banner-1920-dark.png`, `banner-2560-dark.png` | Dark Crater B1F (seed 3114), the same jobs and warning |
+| `banner-phone.png` | portrait phone 390x844, the bright floor |
+| `*-top.png` | the HUD's upper band of each: strip, map, banner, rail and tracker |
+| `banner-1920-bright-probe-top.png`, `banner-phone-probe-top.png` | the longest banner line (es `story.dungeon.specs.zoom-locked`, 88 characters) in the slot |
+
+- **Banner**: `chrome.panel-frame`, its line in `--dhud-header-text` (the
+  floor plate's gold: a wind warning is a fact about the floor), no text
+  shadow, `chrome.$line-height`. It stays in `.banner-slot`, the grid cell
+  under the leader strip between the map and the rail, so the strip, map
+  and rail are in other cells and the banner cannot meet them. It is at
+  most `min(100%, 720px)` wide and balances its lines; on a phone it drops
+  to 14px with less padding. The capture logs each banner's box against
+  the strip, map and rail, and warns if they meet: none did, at either
+  size on either floor or on the phone, the long probe included (1920:
+  10px clear of the map and the rail; phone: 3px clear of each, inside the
+  180px strip).
+- **Tracker**: `chrome.panel-frame`, the "Jobs" title on
+  `chrome.header-strip(11px, top)`, rows in `--dhud-text`, a done row in
+  `--pmd-ok` at full strength (the old 0.8 opacity is gone, so the pair
+  drawn is the pair `ui-colours.config.spec.ts` measures). A done row and
+  an open one differ by three cues besides colour: the mark (`✓` against
+  `○`, `OBJECTIVE_MARK`), the strike-through on the label, and the visually
+  hidden "Completed:" for a screen reader. The open mark was `•`, and the
+  game font's bullet is one pixel at HUD size. The mark has a column of its
+  own, so a wrapped label lines up under its first word.
+- **Keys**: `dungeon.hud.tracker.*` and the banner's own, unchanged. No
+  locale file changed, and no token was added: every pair was already held.
+- **Staging**: the second job's row is marked done in the DOM (the class
+  and the mark the component renders for a done row) because nothing in the
+  test API marks a job done mid-run. The unit spec pins the real done row.
+  The warning is the real clock's: `setTurnsOnFloor(limit - 51)` and one
+  turn, before each shot, since the banner holds for 2.6s. Both floors'
+  jobs are accepted up front, because leaving a floor parks an expedition
+  and a parked expedition refuses a new job.
+
+### Self-review log
+
+1. **Pass 1** (first captures)
+   - Found: the open mark `•` was a single pixel in the game font, so done
+     and open read apart by colour and strike-through alone. Fixed: `○`,
+     from the same fallback face as `✓`, so the two are the same weight.
+   - Found: at line-height 1.4 a wrapped label ("Find Oran Berry — B3F /
+     (keep it to the exit)") read as two rows. Fixed: the label is
+     line-height 1, and the rows are 8px apart.
+   - Script, found: the dark floor's jobs were refused (`expedition`).
+     Fixed: both floors' jobs are accepted before the first floor.
+2. **Pass 2** (recaptured, geometry read before the shot). A wrapped job
+   holds together and the rows stand apart, on both floors at both sizes.
+   The banner is clear of the strip, map and rail everywhere.
+3. **Pass 3**: the 88-character Spanish Specs notice swapped into the
+   banner (`PMD_CAPTURE_BANNER_TEXT`).
+   - Found: at 1920 the panel ran the whole column, map edge to rail edge,
+     with one word ("vista.") on its second line. Fixed: a 720px cap and
+     `text-wrap: balance`; it is now a centred block of two even lines.
+   - Phone: three lines between the map and the rail, inside the strip.
+   - Found, not this ticket's: the rail's turn banner and the Status
+     button are still the old black panels, and the button's word is in
+     the browser's serif. That is the rail ticket's. The jobs' labels are
+     English sentences built in `dungeon.scene.ts`
+     (`missionObjectiveLabel`), not keys; keying them would add locale
+     rows, which this ticket does not.
