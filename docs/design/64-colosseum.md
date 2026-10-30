@@ -52,7 +52,7 @@ The owner's answers the same day:
 | 4 | Length | **6 bouts, the Final included**; team size 1, 2, 3, 4, 5, 6 (the same with a loss pick) | 8 bouts (d) | §1.1, §3, §10, §13 |
 | 5 | Fee | **An entry fee** to start a run, 500 Poké as a placeholder in BALANCE, final value in #3137 (**300**, §9.4). Prizes per win and the daily cap stay | "no entry fee" (c) | §5 |
 | 6 | Betting | **None during the run; one optional big bet on the Final only.** No odds or multiplier shown anywhere. The Final bet stays a flat stake, double or nothing: **the one fixed payout, not an odds multiplier** | — (narrows (a)) | §6 |
-| 7 | The rest | hearts 3, levels per bout band, Spoils, the stall, consumables, hop-in, formation and cash out all stay | — | — |
+| 7 | The rest | hearts 3 (2 since 2026-10-30, §1.4), levels per bout band, Spoils, the stall, consumables, hop-in, formation and cash out all stay | — | — |
 
 Also: **no species on both sides of a bout**, and the recruit-from-defeated
 flow must not put one there next bout (§7 V2).
@@ -114,7 +114,7 @@ answers of 2026-10-28 (the next section), and more by the v2.1 rules
   one Pokémon, not a squad, and after a loss 1 of 3 offers);
 - ~~the army cap grows to `maxPerSide`~~: **one more a bout, to 6**
   (v2.1, 3), and the army levels to each bout's band;
-- 3 hearts;
+- ~~3 hearts~~ **2 hearts** (owner, 2026-10-30, §1.4);
 - the prize for each win goes into a purse you may cash out between bouts,
   and the Final pays a bonus;
 - the daily net-win cap stays;
@@ -130,7 +130,7 @@ and added (d). The whole doc is written to these answers.
 | # | Question | **Owner** | Was recommended | Sections |
 |---|---|---|---|---|
 | (a) | Betting | *"No betting during the run, EXCEPT an optional bet on the final bout only, to raise the stakes (double-or-nothing style on your accumulated winnings). The final bet's odds do not need to be fair."* | remove betting entirely | §1.4, §5, §6 |
-| (b) | Hearts or one loss | *"3 hearts: each lost bout costs one; survive to the end."* | 3 hearts (as recommended) | §1.4 |
+| (b) | Hearts or one loss | *"3 hearts: each lost bout costs one; survive to the end."* (2 hearts since 2026-10-30: *"3 hearts is too much. 2 hearts is enough"*) | 3 hearts (as recommended) | §1.4 |
 | (c) | Fee and daily cap | ~~*"No entry fee.~~ Keep prizes per win plus a final bonus; daily win cap stays 30,000."* (the fee is back: v2.1, 5) | a 1,000 fee and a 10,000 cap | §5, §13 |
 | (d) | Run length (added by the owner) | ~~*"8 bouts per run instead of 9 (final included)."*~~ (6 bouts: v2.1, 4) | 9 bouts on the ladder | §1.1, §3, §10, §13 |
 
@@ -190,7 +190,7 @@ What follows from them, decided by this run (each is in its section):
   unpriced). You may **take control** of one fighter at any turn (hop-in as
   built), and you may use up to 2 **seeds and orbs** at the bell or at turn
   boundaries.
-- **Hearts.** You have 3. A lost bout costs one. The run ends at 0 hearts
+- **Hearts.** You have 2. A lost bout costs one. The run ends at 0 hearts
   or after the Final, whichever comes first.
 - **Money.** Every bout you win adds a **prize** to the run's **purse**, and
   the Final pays a bonus. You may **cash out** between any two bouts. If
@@ -214,16 +214,18 @@ What follows from them, decided by this run (each is in its section):
 
 **Owner (v2.1): 6 bouts, the Final included, 6v6 at most.**
 
-| Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent levels (bank, shift) | Pit (tiles) | Prize (Poké) |
+| Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent level (army + gap) | Pit (tiles) | Prize (Poké) |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1 | Opening Bell | 1 | 1 | 16 | 8–14, −2 | 12 × 8 | 100 |
-| 2 | 3 | — | 2 | 2 | 19 | 13–20, −1 | 12 × 8 | 200 |
-| 3 | 4 | — | 3 | 3 | 22 | 16–24, +4 | 14 × 8 | 350 |
-| 4 | 6 | Main Card | 4 | 4 | 27 | 22–31, −1 | 14 × 10 | 550 |
-| 5 | 7 | Co-Main | 5 | 5 | 31 | 25–35, +9 | 16 × 10 | 800 |
-| F | 9 | **The Final** | **6** | **6** | 36 | 30–42, +6 | **16 × 10** | **1,500** (the bonus) |
+| 1 | 1 | Opening Bell | 1 | 1 | 12 | 9 (−3) | 12 × 8 | 100 |
+| 2 | 3 | — | 2 | 2 | 16 | 16 (0) | 12 × 8 | 200 |
+| 3 | 4 | — | 3 | 3 | 20 | 24 (+4) | 14 × 8 | 350 |
+| 4 | 6 | Main Card | 4 | 4 | 25 | 26 (+1) | 14 × 10 | 550 |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 41 (+11) | 16 × 10 | 800 |
+| F | 9 | **The Final** | **6** | **6** | 36 | 41 (+5) | **16 × 10** | **1,500** (the bonus) |
 
-(Army levels and shifts as tuned by recalibration, §9.4; the draft had the
+(Army levels and gaps as re-tuned on 2026-10-30, §9.5. #3137 had the army
+at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
+which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
 
 - **Which rows.** Rows 1, 3, 4, 6, 7 and 9 (`cardRows` [0, 2, 3, 5, 6, 8]):
@@ -237,9 +239,15 @@ army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
   a knob of its own so recalibration can make a bout 2v3 if N v N proves
   too easy.
 - **Army level** (`armyLevel`) climbs every bout. ~~It is the midpoint of the
-  ladder row's `levels` band, rounded down.~~ The opponent keeps the bank's
-  levels moved by the bout's `opponentLevelShift`: that shift, not the army
-  level, sets how hard each bout is (recalibration, §9.4).
+  ladder row's `levels` band, rounded down.~~ ~~The opponent keeps the bank's
+  levels moved by the bout's `opponentLevelShift`~~ **The opponent's level
+  is read off the army's**: its cut side is moved as one so its mean level
+  is `armyLevel` plus the bout's `opponentLevelGap`, keeping the side's own
+  spread (an elite stays above its horde). The gap, not the army level, sets
+  how hard each bout is, and it is the number the player sees beside their
+  own (owner, 2026-10-30; §9.5). It is uneven because the bank's rows are:
+  bout 1's opponents are middle evolutions (Kadabra, Vigoroth, Onix) against
+  a basic starter, and bout 5's are hordes of basic forms.
 - **The pit** (`pits`) is cut for 6 a side, never larger than the ladder
   row's: the front lines stay `frontGap` apart, and the formation area (3
   columns × the pit's height) holds 24 tiles at least.
@@ -314,14 +322,15 @@ way the harness would have to model.
 
 ### §1.4 Hearts and the end
 
-**R8 — Hearts.** **Owner (b): 3 hearts. Each lost bout costs one; survive
-to the end.**
+**R8 — Hearts.** ~~**Owner (b): 3 hearts.**~~ **Owner, 2026-10-30: 2 hearts**
+(*"3 hearts is too much. 2 hearts is enough"*). **Each lost bout costs one;
+survive to the end.**
 
 - A lost bout costs one, a draw none.
 - The run ends when hearts reach 0, or after the Final.
 - **The Final is played once**, whatever the hearts. A loss there costs a
   heart, and the run ends either way.
-- The HUD shows each heart as an icon plus text ("Hearts 2 of 3"), so the
+- The HUD shows each heart as an icon plus text ("Hearts 1 of 2"), so the
   count never relies on the icon alone.
 
 **R9 — How a run ends, and what it pays** (§5 has the numbers). The **Final
@@ -570,10 +579,12 @@ Final in about half its runs and wins it in about a fifth (the targets in
 the kit, items and hop-in. The harness's `oracle` bot measures how far
 skill can lift the curve.
 
-**O5 — Hearts and the curve.** The bands assume 3 hearts (owner (b)) over 6
+**O5 — Hearts and the curve.** ~~The bands assume 3 hearts (owner (b)) over 6
 bouts (v2.1; was 8). Five bouts before the Final means fewer chances to lose
 a heart, so each pre-Final band sits lower than the 8-bout draft's for the
-same Final rate.
+same Final rate.~~ With 2 hearts (2026-10-30) the second loss ends the run,
+so the curve is pitched for bouts won about two times in three, falling
+bout by bout, and the Final is reached in about two runs of five (§9.5).
 
 ---
 
@@ -1028,7 +1039,7 @@ Paths are under `src/app/` unless noted.
 | `core/services/test-api/test-api.service.ts` | **edited** | + pick and use hooks for the draft, recruit and items; `colosseumState`, `colosseumExhibition`, `colosseumHopBell`, `colosseumGate` kept |
 | `public/i18n/{en,es,ja}.json` `story.colosseum.*` | **edited** | `buyin`, `bet`, `book`, `refusal`, `place.priced` and the stake keys removed; `finale.*` reworded for the Final bet; recruit, hearts, purse, fee and item keys added (`muster.*`, `recruit.*` and the draft keys went with v2.1) |
 | `src/testing/colosseum/colosseum-harness.run.ts`, `scripts/colosseum-sim.mjs` | **rewritten in part** (#3137) | `runs` → army bots, `formations` dropped, `items` report-only, `curve` added; `bank` unchanged (§13.2) |
-| `public/colosseum/bank.v432e5dc1.json` | **kept** (#3137) | not regenerated: the curve was tuned with `opponentLevelShift` on the cut sides (§9.4) |
+| `public/colosseum/bank.v432e5dc1.json` | **kept** (#3137) | not regenerated: the curve was tuned with `opponentLevelShift` on the cut sides (§9.4), now `opponentLevelGap` on the army's level (§9.5) |
 | `e2e/tests/colosseum-solo.spec.ts`, `colosseum-reload.spec.ts` | **rewritten** | the v2 journey (§10.8) |
 
 ### §9.2 Kept untouched
@@ -1208,6 +1219,99 @@ the two shortest lose Poké; no run passed 5,500; draws 0.4%.
   making it work is a content change (its text names the ratio); a
   follow-up should either drop it from the army's offers or make it
   "when not outnumbered".
+
+### §9.5 Re-tune for 2 hearts and an honest opener (2026-10-30)
+
+Owner, 2026-10-30: *"why is my army/pokemon much higher levels in the
+beginning than the enemy? it feels too easy compared to later rounds. also
+3 hearts is too much. 2 hearts is enough."*
+
+**Where the gap came from.** §9.4 tuned the curve with the army's level
+and a per-bout shift on the bank's own levels. Bout 1's ladder row (levels
+8–14) moved by −2 put the opener at a mean Lv 9.4 against a Lv 16
+starter; bout 2 was Lv 19 against 15.3. The gap was the tuning: the
+opener's cut sides are mostly middle evolutions (Kadabra, Vigoroth,
+Charmeleon, Onix, Poliwhirl) and the starter is a basic form, so at equal
+levels the starter wins 41% of 1v1s, and #3137 bought its 75% with seven
+levels. Bout 5 went the other way (Lv 31 against 39.7): its row's sides are
+hordes of basic forms, against an army that has its giants by then.
+
+**What changed** (`BALANCE.colosseum`; `simVersion` unmoved: no combat
+changed, and the bank, `cardRows` and `cutSide` stay):
+
+| Knob | Was | Now | Why |
+|---|---|---|---|
+| `hearts` | 3 | **2** | the owner |
+| `armyLevel` | 16, 19, 22, 27, 31, 36 | **12, 16, 20, 25, 30, 36** | near each card row's band, so the moves the bank froze there still fit; climbs 4–6 a bout |
+| `opponentLevelShift` | −2, −1, +4, −1, +9, +6 on the bank's levels | deleted | |
+| `opponentLevelGap` (new) | — | **−3, 0, +4, +1, +11, +5** on the army's level | the opponent's cut side is moved as one so its mean level is the army's plus this, the side's own spread kept (`opponentFighters`). The number on screen beside your own is the knob |
+
+So the card reads Lv 12 against Lv 9, 16 against 16, 20 against 24, 25
+against 26, 30 against 41, and 36 against 41.
+
+**Curve** (`pnpm sim:colosseum curve --shards 4`, 32 cards × 60 sims, no
+kit). Opponent level is the mean the bout fields.
+
+| Bout | 1 | 2 | 3 | 4 | 5 | F |
+|---|---|---|---|---|---|---|
+| before: army / opponent level | 16 / 9.4 | 19 / 15.3 | 22 / 24.0 | 27 / 25.8 | 31 / 39.7 | 36 / 41.1 |
+| before: share | 75.5% | 76.8% | 57.3% | 51.6% | 35.5% | 27.8% |
+| after: army / opponent level | 12 / 9.0 | 16 / 15.7 | 20 / 23.8 | 25 / 25.9 | 30 / 40.8 | 36 / 41.0 |
+| after: share | 60.7% | 61.2% | 47.9% | 45.1% | 23.2% | 17.0% |
+
+**Runs** (`pnpm sim:colosseum runs --shards 4 --check`, 2,000 runs a bot and
+300 for the oracle, the same run seeds as §9.4). `steady`'s win share of the
+bouts it played, before (§9.4's settings, 3 hearts) and after:
+
+| Bout | 1 | 2 | 3 | 4 | 5 | F |
+|---|---|---|---|---|---|---|
+| before | 83.5% | 82.6% | 68.8% | 58.7% | 58.9% | 38.1% |
+| after | **70.2%** | **68.5%** | **66.2%** | **62.5%** | **58.0%** | **45.5%** |
+
+Before, the first two bouts were won five times in six and then the curve
+fell 14pp in one step. Now it falls 2–5pp a bout to bout 5 and 12pp into
+the Final, the biggest step (§1.1). The later bouts' shares rise a little
+because, with 2 hearts, only the stronger armies reach them.
+
+**Reach** (share of runs that played each bout) and Poké, after:
+
+| Bot | b3 | b4 | b5 | Final | Champion | Mean net | P(net > 0) |
+|---|---|---|---|---|---|---|---|
+| `random` | 86.2% | 63.6% | 43.6% | 26.6% | 9.0% | 272 | 34.0% |
+| `steady` | 88.2% | 72.2% | 57.0% | **41.9%** | **19.1%** | **747** | 45.0% |
+| `typer` | 89.8% | 74.6% | 60.1% | 46.9% | 24.6% | 972 | 48.9% |
+| `spender` | 88.2% | 77.3% | 63.7% | 45.7% | 17.0% | 446 | 35.6% |
+| `oracle` | 96.0% | 93.0% | 88.3% | 83.3% | 61.3% | 2,388 | 80.0% |
+| `quitter` | 51.6% | 37.9% | 25.9% | — | — | 286 | 37.9% |
+
+(§9.4, for comparison: `steady` reached the Final in 81.5% of runs, won it in
+31.1% and netted 1,206.) `restart1` and `restart2` still lose Poké (−230,
+−93), every farm loop still earns less a minute than `steady` playing on, no
+run paid more than 5,500, and draws are 0.3%. Every `runs --check` target
+passes, the revised ones included (§13.2).
+
+**Behaviour (decided, 2026-10-30)**:
+
+- **The opponent's level follows the army's.** Not lower army levels on
+  the old shifts: the owner's complaint was the two numbers on screen, so
+  the gap between them is now the knob itself. It stays uneven per bout
+  (−3 to +11) because the cut sides are: an honest equal-level opener
+  would be a 41% 1v1, and a coin-flip-or-worse opener with 2 hearts ends
+  most runs early.
+- **The opener's target is 60–75% for `steady`** (70.2%): a real fight,
+  lost about three times in ten, no longer the 83.5% walk-over. Its gap is
+  pinned to at most 3 levels either way (`colosseum-opponents.spec.ts`).
+- **The run targets were revised for 2 hearts** (§13.2): reaching the Final
+  35–55% (was 65–85%) and winning it 15–30% (was 20–35%). With the second
+  loss ending the run, bouts won two times in three put the Final at about
+  two runs in five. `runs --check` also fails now if `steady`'s opener
+  leaves 60–75%, or if any bout's share rises more than 2pp over the one
+  before it.
+- **The entry fee stays 300.** `steady` still nets 747 a run on average, but
+  profits in only 45% of runs (58% before): a run that busts keeps half its
+  purse, so it must win three bouts to beat the fee, and any fee from 150 to
+  300 draws that line in the same place. Changing it is the owner's call
+  on the economy, not this re-tune's.
 
 ---
 
@@ -1998,12 +2102,12 @@ prizes: [100, 200, 350, 550, 800],     // kept by #3137 (was 50–850 over 7)
 finalPrize: 1_500,
 finalBetMultiple: 2,                   // double or nothing: the one fixed payout, never shown as a multiplier
 bustKeepShare: 0.5,
-hearts: 3,
+hearts: 2,                             // owner 2026-10-30 (was 3)
 teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
-armyLevel: [16, 19, 22, 27, 31, 36],   // #3137: climbs every bout (was the band midpoints 11–36)
-opponentLevelShift: [-2, -1, 4, -1, 9, 6],   // #3137: the curve's knob (§9.4)
+armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
+opponentLevelGap: [-3, 0, 4, 1, 11, 5],     // 2026-10-30: the curve's knob, on the army's level (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2014,7 +2118,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -2045,7 +2149,7 @@ under vitest; a shard is about 1.5 GB, at most 10; on the fleet box's
 | `calibrate` | the bank's rows re-measured on fresh seeds; the mirror ladder, with a 6v6 added |
 | `items` | **report only**: what one pouch of each token (used by the spender's rule) and one kit piece of each template and rarity add to steady's army, per bout; no generated file |
 | `runs` | **army bots** play whole runs through the receipt (below); `--check` fails a missed target |
-| `curve` | **new**: the reference army's win share per bout at army levels −6 to +8 around `armyLevel`, and the level each bout's target share wants. The tuning aid for `armyLevel` and `opponentLevelShift` |
+| `curve` | **new**: the reference army's win share per bout at army levels −6 to +8 around `armyLevel`, the opponent's mean level, and the gap each bout's target share wants. The tuning aid for `opponentLevelGap` (§9.5) |
 | `formations` | **dropped**: it existed to price placements |
 | `roster` | kept, plus opponent species repeats over army cards |
 
@@ -2077,14 +2181,16 @@ the scene does.
 
 Every bot pays the entry fee, and its results are reported net of it.
 
-**Targets** (`runs --check`, nightly, not per PR). Revised by #3137 where
-struck (§9.4 says why):
+**Targets** (`runs --check`, nightly, not per PR). Revised by #3137 and
+again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 
 | Metric | Target |
 |---|---|
 | mirror fairness | 50 ± 2pp at every size (unchanged) |
-| `steady` reaches the Final | ~~40–60%~~ **65–85%** of runs |
-| `steady` wins the Final | ~~15–30%~~ **20–35%** of runs |
+| `steady` reaches the Final | ~~40–60%~~ ~~65–85%~~ **35–55%** of runs |
+| `steady` wins the Final | ~~15–30%~~ ~~20–35%~~ **15–30%** of runs |
+| `steady` wins the opener | **60–75%** of its bout 1s (new, 2026-10-30: a real fight, not a walk-over) |
+| `steady`'s win share bout to bout | never rises by more than 2pp (new, 2026-10-30: difficulty ramps) |
 | `steady` mean net per run (payout − fee) | above 0, so a reference player's run is worth its fee |
 | `random` mean net per run | below `steady`'s |
 | `oracle` mean payout per run | **any value is acceptable** up to the 5,500 ceiling (owner: profit is fine) |
@@ -2137,12 +2243,13 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    and the shortest loop does (§5.1 E1). The new risk is the reverse: a fee
    that makes the run feel like a tax. *Mitigation:* #3137 set the fee to
    300 against `steady`'s net, so 58% of reference runs turn a profit
-   (§9.4). The 30,000 daily net cap and the 5,500 ceiling stay.
+   (§9.4); with 2 hearts it is 45%, at a mean net of 747 (§9.5). The
+   30,000 daily net cap and the 5,500 ceiling stay.
 9. **Small fights swing harder.** A 1v1 opener and N v N bouts make a single
    type matchup decisive (the owner wants "pokemon variance"). *Mitigation:*
-   three hearts, the offers after a loss, an opener tuned for the army
-   (`steady` wins 83.5% of 1v1s, §9.4), and `opponentCap` as a knob if
-   N v N proves too swingy or too easy.
+   ~~three hearts~~ two hearts (2026-10-30), the offers after a loss, an
+   opener tuned for the army (`steady` wins ~~83.5%~~ 70.2% of 1v1s, §9.5),
+   and `opponentCap` as a knob if N v N proves too swingy or too easy.
 7. **The Final bet reads as gambling.** *Mitigation:* §6.2 B5 (no odds on
    screen, no "win it back"), and it is one optional choice a run, on
    winnings only. Poké is never bought with money.

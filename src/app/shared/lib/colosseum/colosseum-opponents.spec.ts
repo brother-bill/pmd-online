@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { shippedBank } from '../../../../testing/colosseum/shipped-bank';
 import { parseColosseumBank } from './colosseum-bank';
 import { COLOSSEUM_LEGENDS } from '../../config/colosseum.config';
+import { armyLevelFor } from './colosseum-army';
 import {
     FINAL_BOUT,
     cardSpecies,
@@ -10,7 +11,8 @@ import {
     ladderRowFor,
     opponentCapFor,
     opponentFighters,
-    opponentLevelShiftFor,
+    opponentLevelFor,
+    opponentLevelGapFor,
     opponentRepeats,
     opponentSide,
     resolveOpponents,
@@ -19,6 +21,8 @@ import {
 const C = BALANCE.colosseum;
 
 const fighter = (species: string, level = 10) => ({ species, level, moves: ['Tackle'] });
+
+const meanLevel = (fighters: readonly { level: number }[]) => fighters.reduce((sum, f) => sum + f.level, 0) / fighters.length;
 
 /** A row of `bout` (the ladder row) with the given sides. */
 function row(bout: number, id: string, red: string[], blue: string[], odds = { red: 0.4, blue: 0.58 }) {
@@ -62,8 +66,11 @@ describe('the v2 card on the shipped bank', () => {
                 expect(o.fighters.length).toBe(Math.min(opponentCapFor(o.bout), side.length));
                 expect(o.fighters.length).toBeLessThanOrEqual(C.teamCap);
                 // Every fighter is the bank's own (moves, coat), in the side's
-                // order, at its level moved by the bout's shift.
-                const shift = opponentLevelShiftFor(o.bout);
+                // order, all moved by one shift: the one that puts the cut
+                // side's mean on the army's level plus the bout's gap.
+                const cut = cutSide(side, opponentCapFor(o.bout));
+                const shift = opponentLevelFor(o.bout) - Math.round(meanLevel(cut));
+                expect(Math.round(meanLevel(o.fighters))).toBe(armyLevelFor(o.bout) + opponentLevelGapFor(o.bout));
                 const unshifted = o.fighters.map(f => side.find(g => g.species === f.species && g.moves.join() === f.moves.join() && g.level + shift === f.level));
                 expect(unshifted.every(Boolean)).toBe(true);
                 expect(unshifted.map(f => side.indexOf(f!))).toEqual([...unshifted.map(f => side.indexOf(f!))].sort((x, y) => x - y));
@@ -74,15 +81,25 @@ describe('the v2 card on the shipped bank', () => {
         }
     });
 
-    it('moves every opponent fighter by its bout\'s level shift, and nothing else', () => {
-        expect(Array.from({ length: C.bouts }, (_, b) => opponentLevelShiftFor(b))).toEqual([...C.opponentLevelShift]);
+    it('fights at the army\'s level plus the bout\'s gap, never the bank\'s own (owner, 2026-10-30)', () => {
+        expect(Array.from({ length: C.bouts }, (_, b) => opponentLevelGapFor(b))).toEqual([...C.opponentLevelGap]);
+        for (let b = 0; b < C.bouts; b++) expect(opponentLevelFor(b)).toBe(armyLevelFor(b) + C.opponentLevelGap[b]!);
+        // "My army is much higher levels in the beginning than the enemy": the
+        // opener stands within a few levels of the starter (a Lv 16 starter met
+        // a Lv 9 opener before), and the Final is never fought below the army.
+        expect(Math.abs(opponentLevelGapFor(0))).toBeLessThanOrEqual(3);
+        expect(opponentLevelGapFor(FINAL_BOUT)).toBeGreaterThanOrEqual(0);
+    });
+
+    it('moves every opponent fighter by one shift, keeping the side\'s own spread, and nothing else', () => {
         const row = { matchup: { id: 'x', bout: 0, archetype: 'x', pit: { w: 16, h: 10 }, red: [], blue: [
             { species: 'Charizard', level: 40, moves: ['Ember'], mega: 'Mega-X', shiny: true as const },
             { species: 'Pidgey', level: 1, moves: ['Tackle'] },
         ] }, odds: { red: 0.5, blue: 0.5, draw: 0, sims: 1, medianTurns: 1 } };
         for (let b = 0; b < C.bouts; b++) {
             const [zard, pidgey] = opponentFighters(row, 'blue', b);
-            const shift = opponentLevelShiftFor(b);
+            // The opener's cut is the Mega alone (Lv 40); after it, both, whose mean of 20.5 rounds to 21.
+            const shift = opponentLevelFor(b) - (opponentCapFor(b) === 1 ? 40 : 21);
             expect(zard).toEqual({ species: 'Charizard', level: 40 + shift, moves: ['Ember'], mega: 'Mega-X', shiny: true });
             expect(pidgey?.level ?? 1).toBe(Math.max(1, 1 + shift));
         }

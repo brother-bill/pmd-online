@@ -39,9 +39,10 @@ function play(outcomes: readonly BoutOutcome[], bet = false, from: ArmyRun = fre
 const wins = (n: number): BoutOutcome[] => Array.from({ length: n }, () => 'win');
 
 describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
-    it('starts with its one starter, the fee it was entered for, an empty purse and three hearts', () => {
+    it('starts with its one starter, the fee it was entered for, an empty purse and two hearts', () => {
         expect(C.entryFee).toBe(300);
-        expect(fresh()).toEqual({ bout: 0, hearts: 3, purse: 0, fee: 300, army: [STARTER], kit: [], over: false, stallSpent: 0 });
+        // Owner, 2026-10-30: "3 hearts is too much. 2 hearts is enough".
+        expect(fresh()).toEqual({ bout: 0, hearts: 2, purse: 0, fee: 300, army: [STARTER], kit: [], over: false, stallSpent: 0 });
         expect(startArmyRun(STARTER, 500).fee).toBe(500);
         // The run keeps its own copy of the starter.
         expect(fresh().army[0]).not.toBe(STARTER);
@@ -51,7 +52,7 @@ describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
         expect(Array.from({ length: FINAL_BOUT }, (_, b) => prizeFor(b))).toEqual([100, 200, 350, 550, 800]);
         expect(prizeFor(FINAL_BOUT)).toBe(1_500);
         const five = play(wins(5));
-        expect(five).toMatchObject({ bout: 5, purse: 2_000, hearts: 3, over: false });
+        expect(five).toMatchObject({ bout: 5, purse: 2_000, hearts: 2, over: false });
         expect(purseCeiling(FINAL_BOUT)).toBe(2_000);
     });
 
@@ -90,12 +91,14 @@ describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
 
     it('costs a heart per loss and none per draw; the last heart keeps half the purse, rounded down', () => {
         const drawn = play(['win', 'draw', 'draw']);
-        expect(drawn).toMatchObject({ hearts: 3, purse: 100, bout: 3 });
-        const two = play(['win', 'lose', 'win', 'lose']);
-        expect(two).toMatchObject({ hearts: 1, purse: 450, over: false });
-        const bust = play(['win', 'lose'], false, two);
-        expect(bust).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 1_250, payout: 625 });
-        expect(play(['win', 'win', 'lose', 'lose', 'lose'])).toMatchObject({ endReason: 'hearts', payout: Math.floor(300 * C.bustKeepShare) });
+        expect(drawn).toMatchObject({ hearts: 2, purse: 100, bout: 3 });
+        const one = play(['win', 'lose', 'win']);
+        expect(one).toMatchObject({ hearts: 1, purse: 450, over: false });
+        const bust = play(['win', 'lose'], false, one);
+        expect(bust).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 1_000, payout: 500 });
+        // The second loss ends the run: the bouts after it are never played.
+        const twoLost = play(['win', 'win', 'lose', 'lose', 'win']);
+        expect(twoLost).toMatchObject({ endReason: 'hearts', bout: 4, payout: Math.floor(300 * C.bustKeepShare) });
         // An odd purse rounds down.
         expect(settleArmyRun({ ...fresh(), bout: 3, hearts: 1, purse: 351 }, 'lose', false).payout).toBe(175);
     });
@@ -109,7 +112,7 @@ describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
         expect(settleArmyRun(atFinal(2), 'draw', false)).toMatchObject({ endReason: 'finalDrawn', payout: 2_000, hearts: 2 });
         expect(settleArmyRun(atFinal(2), 'draw', true)).toMatchObject({ endReason: 'finalDrawn', payout: 2_000 });
         // Lost with the bet: nothing, whatever the hearts.
-        for (const hearts of [1, 2, 3]) {
+        for (const hearts of [1, 2]) {
             expect(settleArmyRun(atFinal(hearts), 'lose', true)).toMatchObject({ endReason: 'betLost', payout: 0 });
         }
         // Lost without it: the purse with a heart left, half of it on the last.

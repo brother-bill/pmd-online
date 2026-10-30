@@ -18,8 +18,12 @@ import type { ColosseumFighterSpec, ColosseumSide } from './colosseum-types';
  *   `opponentFighters` keeps one of each species first, so the cut keeps
  *   the side's variety and its legends and megas, and fills with copies only
  *   where the side has fewer species than the cap;
- * - its levels are the bank's moved by the bout's `opponentLevelShift`,
- *   the per-bout difficulty knob the army bots tuned (doc 64 v2 §9.4);
+ * - its levels follow the ARMY's: the cut side is moved as one so its mean
+ *   level is the bout's `armyLevel` plus its `opponentLevelGap` (the
+ *   per-bout difficulty knob the army bots tune, doc 64 v2 §9.4), keeping
+ *   the side's own spread (an elite stays above its horde). The bank's rows
+ *   were sized for other levels, so its own levels said nothing a player
+ *   could read: a Lv 16 starter met a Lv 9 opener (owner, 2026-10-30);
  * - no species is an opponent twice in a run (§7 V1). That is `drawCard`'s
  *   draw (`drawDistinctRows`) reading only the opponent's CUT side, so
  *   fighters that never fight cannot crowd a row out; where the bank leaves
@@ -50,6 +54,8 @@ export interface ArmyOpponent {
 /** The run's last bout. */
 export const FINAL_BOUT = C.bouts - 1;
 
+const clampBout = (bout: number): number => Math.max(0, Math.min(FINAL_BOUT, Math.floor(bout)));
+
 /** The ladder row bout `bout` of a v2 run is fought on. */
 export function ladderRowFor(bout: number): number {
     return C.cardRows[Math.max(0, Math.min(FINAL_BOUT, bout))]!;
@@ -64,7 +70,7 @@ export function opponentSide(row: ColosseumBankRow): ColosseumSide {
 
 /** The most fighters the opponent fields in bout `bout` (0-based). */
 export function opponentCapFor(bout: number): number {
-    return Math.min(C.teamCap, C.opponentCap[Math.max(0, Math.min(FINAL_BOUT, Math.floor(bout)))]!);
+    return Math.min(C.teamCap, C.opponentCap[clampBout(bout)]!);
 }
 
 const isSpectacle = (f: ColosseumFighterSpec): boolean => !!f.mega || (COLOSSEUM_LEGENDS as readonly string[]).includes(f.species);
@@ -94,19 +100,31 @@ export function cutSide(fighters: readonly ColosseumFighterSpec[], cap: number):
     return fighters.filter(f => picked.has(f));
 }
 
-/** The levels bout `bout`'s opponent is moved by from the bank's (`opponentLevelShift`). */
-export function opponentLevelShiftFor(bout: number): number {
-    return C.opponentLevelShift[Math.max(0, Math.min(FINAL_BOUT, Math.floor(bout)))] ?? 0;
+/** The levels bout `bout`'s opponent fights at above the army (`opponentLevelGap`; below it when negative). */
+export function opponentLevelGapFor(bout: number): number {
+    return C.opponentLevelGap[clampBout(bout)] ?? 0;
+}
+
+/**
+ * The mean level bout `bout`'s opponent fights at: the army's
+ * (`armyLevel`) plus the bout's gap, 1 to 100.
+ */
+export function opponentLevelFor(bout: number): number {
+    const b = clampBout(bout);
+    return Math.max(1, Math.min(100, C.armyLevel[b]! + opponentLevelGapFor(b)));
 }
 
 /**
  * The fighters a row's side fields against the army in bout `bout`: the
- * side cut to the bout's cap, each fighter moved by the bout's
- * `opponentLevelShift` (1 to 100). Moves stay the bank's.
+ * side cut to the bout's cap, every fighter moved by the same number of
+ * levels so the cut side's mean (rounded) is `opponentLevelFor(bout)`,
+ * each 1 to 100. Moves stay the bank's.
  */
 export function opponentFighters(row: ColosseumBankRow, side: ColosseumSide, bout: number): ColosseumFighterSpec[] {
-    const shift = opponentLevelShiftFor(bout);
     const cut = cutSide(row.matchup[side], opponentCapFor(bout));
+    if (!cut.length) return cut;
+    const mean = cut.reduce((s, f) => s + f.level, 0) / cut.length;
+    const shift = opponentLevelFor(bout) - Math.round(mean);
     return shift === 0 ? cut : cut.map(f => ({ ...f, level: Math.max(1, Math.min(100, f.level + shift)) }));
 }
 
