@@ -16,7 +16,7 @@ import {
 } from './colosseum-army-picker.model';
 
 /**
- * The army picker (doc 64 v2 §1.2 to §1.3) as the player meets it: a move's
+ * The army picker (doc 64 v2 §1.3) as the player meets it: a move's
  * details by focus and by pointer, the portrait or its "?", the picks held to
  * the input, and the columns on a fixed grid. Rendered against the English
  * pack, so the words asserted are the words shipped.
@@ -45,7 +45,7 @@ const portraits = {
 };
 
 function card(id: string, species: string, moves: string[], extra: Partial<ArmyPickerCard> = {}): ArmyPickerCard {
-    return { id, fighter: { species, level: 12, moves }, source: 'draft', ...extra };
+    return { id, fighter: { species, level: 12, moves }, source: 'recruit', ...extra };
 }
 
 const OFFERS: ArmyPickerCard[] = [
@@ -62,11 +62,11 @@ const OPPONENT: ArmyPickerCard[] = [
     card('b1', 'Charizard', ['Flamethrower', 'Dragon Claw'], { count: 1, source: 'opponent', fighter: { species: 'Charizard', level: 30, moves: ['Flamethrower', 'Dragon Claw'], mega: 'Mega-X' } }),
 ];
 
-const DRAFT: ArmyPickerView = { mode: 'draft', offers: OFFERS, opponent: OPPONENT };
+const VIEW: ArmyPickerView = { mode: 'recruit', offers: OFFERS, opponent: OPPONENT };
 
 const mounted: HTMLElement[] = [];
 
-async function setup(view: ArmyPickerView = DRAFT, opts: { picks?: number; busy?: boolean; army?: ArmyPickerCard[] } = {}) {
+async function setup(view: ArmyPickerView = VIEW, opts: { picks?: number; busy?: boolean; army?: ArmyPickerCard[] } = {}) {
     TestBed.configureTestingModule({
         imports: [ColosseumArmyPickerComponent, TranslateModule.forRoot()],
         providers: [{ provide: PortraitLoaderService, useValue: portraits }],
@@ -145,7 +145,7 @@ describe('ColosseumArmyPickerComponent', () => {
         });
 
         it('every move button in every column points at the one pane, which is never hover-only', async () => {
-            const { el, details } = await setup(DRAFT, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'recruit', count: 2 })] });
+            const { el, details } = await setup(VIEW, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })] });
             const moves = [...el.querySelectorAll<HTMLButtonElement>('button.move')];
             expect(new Set(moves.map(b => b.getAttribute('aria-describedby')))).toEqual(new Set([details().id]));
             for (const column of ['army', 'offers', 'opponent']) {
@@ -175,7 +175,7 @@ describe('ColosseumArmyPickerComponent', () => {
         });
     });
 
-    it('labels each card with its types as chips, the level, the squad size and the source', async () => {
+    it('labels each card with its types as chips, the level, the source, and the copies only above one', async () => {
         const { el } = await setup();
         const mega = el.querySelector('[data-card="b1"]')!;
         const types = mega.querySelector('[data-testid="army-picker-types"]')!;
@@ -183,14 +183,21 @@ describe('ColosseumArmyPickerComponent', () => {
         expect(types.getAttribute('aria-label')).toBe('Type: Fire / Dragon');
         expect(types.querySelectorAll('app-type-chip').length).toBe(2);
         expect(mega.querySelector('[data-testid="army-picker-level"]')!.textContent!.trim()).toBe('Lv 30');
-        expect(mega.querySelector('[data-testid="army-picker-count"]')!.textContent!.trim()).toBe('×1');
+        expect(mega.querySelector('[data-testid="army-picker-count"]')!.textContent!.trim()).toBe('');
         expect(mega.querySelector('[data-testid="army-picker-source"]')!.textContent!.trim()).toBe('Opponent');
         const rattata = el.querySelector('[data-card="b0"]')!;
         expect(rattata.querySelector('[data-testid="army-picker-count"]')!.textContent!.trim()).toBe('×9');
     });
 
+    it('shows the army\'s own Pokémon as one of each, with no number, the starter labelled', async () => {
+        const { el } = await setup(VIEW, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })] });
+        const geodude = el.querySelector('[data-card="a0"]')!;
+        expect(geodude.querySelector('[data-testid="army-picker-count"]')!.textContent!.trim()).toBe('');
+        expect(geodude.querySelector('[data-testid="army-picker-source"]')!.textContent!.trim()).toBe('Starter');
+    });
+
     describe('picks are bounded by the input', () => {
-        it('the draft takes 3 of 6: a fourth is refused until one is unpicked', async () => {
+        it('with three picks allowed, a fourth is refused until one is unpicked', async () => {
             const { offer, click, confirm, chosen, el } = await setup();
             click(offer('o0'));
             click(offer('o2'));
@@ -222,7 +229,7 @@ describe('ColosseumArmyPickerComponent', () => {
         });
 
         it('confirm emits nothing before the picks are made, and nothing at all while busy', async () => {
-            const { offer, click, confirm, chosen, fixture } = await setup(DRAFT, { picks: 2 });
+            const { offer, click, confirm, chosen, fixture } = await setup(VIEW, { picks: 2 });
             click(confirm());
             expect(chosen).toEqual([]);
             click(offer('o0'));
@@ -238,7 +245,7 @@ describe('ColosseumArmyPickerComponent', () => {
         });
 
         it('a new view starts the picks over', async () => {
-            const { offer, click, fixture } = await setup(DRAFT, { picks: 1 });
+            const { offer, click, fixture } = await setup(VIEW, { picks: 1 });
             click(offer('o0'));
             fixture.componentRef.setInput('view', { mode: 'recruit', offers: OFFERS.slice(0, 3) });
             fixture.detectChanges();
@@ -277,7 +284,7 @@ describe('ColosseumArmyPickerComponent', () => {
         });
 
         it('every card, in every column, lays its numbers in the same fixed-width tracks', async () => {
-            const { el } = await setup(DRAFT, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'recruit', count: 2 })] });
+            const { el } = await setup(VIEW, { army: [card('a0', 'Geodude', ['Rock Throw'], { source: 'starter' })] });
             const heads = [...el.querySelectorAll<HTMLElement>('.card > .head')];
             expect(heads.length).toBe(1 + OFFERS.length + OPPONENT.length);
             const expected = ARMY_PICKER_CARD_COLUMNS.replace(/\s+/g, ' ');

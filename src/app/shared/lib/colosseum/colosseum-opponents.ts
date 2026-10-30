@@ -1,4 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
+import { COLOSSEUM_LEGENDS } from '../../config/colosseum.config';
 import { drawDistinctRows, type ColosseumBank, type ColosseumBankRow } from './colosseum-bank';
 import type { ColosseumFighterSpec, ColosseumSide } from './colosseum-types';
 
@@ -10,14 +11,17 @@ import type { ColosseumFighterSpec, ColosseumSide } from './colosseum-types';
  * Until recalibration ships a v2 bank of single sides (§3.3), the card is
  * drawn from the shipped v1 bank:
  *
- * - bout `k` of the run is fought on ladder row `cardRows[k]` (8 bouts from
- *   9 rows, owner (d)), and the skipped row is never drawn;
- * - the opponent is the row's LARGER side, ties to the favourite, so its
- *   head count follows the army cap's growth (§1.1);
+ * - bout `k` of the run is fought on ladder row `cardRows[k]` (6 bouts from
+ *   9 rows, owner 2026-10-29), and the skipped rows are never drawn;
+ * - the opponent is the row's LARGER side, ties to the favourite, CUT DOWN
+ *   to the bout's `opponentCap` (N v N, never more than `teamCap`):
+ *   `opponentFighters` keeps one of each species first, so the cut keeps
+ *   the side's variety and its legends and megas, and fills with copies only
+ *   where the side has fewer species than the cap;
  * - no species is an opponent twice in a run (§7 V1). That is `drawCard`'s
- *   draw (`drawDistinctRows`) reading only the opponent's side, so the side
- *   that never fights cannot crowd a row out; where the bank leaves no way
- *   round a repeat, the fewest-repeats fallback keeps it to the least.
+ *   draw (`drawDistinctRows`) reading only the opponent's CUT side, so
+ *   fighters that never fight cannot crowd a row out; where the bank leaves
+ *   no way round a repeat, the fewest-repeats fallback keeps it to the least.
  */
 
 const C = BALANCE.colosseum;
@@ -37,6 +41,7 @@ export interface ArmyOpponent {
     bout: number;
     row: ColosseumBankRow;
     side: ColosseumSide;
+    /** The side as it fights the army: cut to the bout's `opponentCap` (`opponentFighters`). */
     fighters: readonly ColosseumFighterSpec[];
 }
 
@@ -55,9 +60,51 @@ export function opponentSide(row: ColosseumBankRow): ColosseumSide {
     return row.odds.blue > row.odds.red ? 'blue' : 'red';
 }
 
-/** The species an opponent side fields (a mega is its base species). */
+/** The most fighters the opponent fields in bout `bout` (0-based). */
+export function opponentCapFor(bout: number): number {
+    return Math.min(C.teamCap, C.opponentCap[Math.max(0, Math.min(FINAL_BOUT, Math.floor(bout)))]!);
+}
+
+const isSpectacle = (f: ColosseumFighterSpec): boolean => !!f.mega || (COLOSSEUM_LEGENDS as readonly string[]).includes(f.species);
+
+/**
+ * A bank side cut down to `cap` fighters, in the side's own order: a round
+ * of one fighter per species (the species with a legend or a mega first,
+ * so the Final keeps its spectacle), then a second round, and so on. Pure
+ * and draw-free, so the cut is the same on every reload.
+ */
+export function cutSide(fighters: readonly ColosseumFighterSpec[], cap: number): ColosseumFighterSpec[] {
+    const groups = new Map<string, ColosseumFighterSpec[]>();
+    for (const f of fighters) {
+        const group = groups.get(f.species);
+        if (group) group.push(f);
+        else groups.set(f.species, [f]);
+    }
+    const ordered = [...groups.values()].sort((a, b) => Number(b.some(isSpectacle)) - Number(a.some(isSpectacle)));
+    const picked = new Set<ColosseumFighterSpec>();
+    for (let round = 0; picked.size < cap && picked.size < fighters.length; round++) {
+        for (const group of ordered) {
+            if (picked.size >= cap) break;
+            const f = group[round];
+            if (f) picked.add(f);
+        }
+    }
+    return fighters.filter(f => picked.has(f));
+}
+
+/** The fighters a row's side fields against the army in bout `bout`: the side cut to the bout's cap. */
+export function opponentFighters(row: ColosseumBankRow, side: ColosseumSide, bout: number): ColosseumFighterSpec[] {
+    return cutSide(row.matchup[side], opponentCapFor(bout));
+}
+
+/** The run's bout a ladder row is fought in (-1: a row the run never plays). */
+const boutOfRow = (row: number): number => (C.cardRows as readonly number[]).indexOf(row);
+
+/** The species the opponent side fields once cut (a mega is its base species). */
 export function opponentSpecies(row: ColosseumBankRow, side: ColosseumSide = opponentSide(row)): Set<string> {
-    return new Set(row.matchup[side].map(f => f.species));
+    const bout = boutOfRow(row.matchup.bout);
+    const fighters = bout < 0 ? row.matchup[side] : opponentFighters(row, side, bout);
+    return new Set(fighters.map(f => f.species));
 }
 
 /**
@@ -107,7 +154,7 @@ export function resolveOpponents(bank: ColosseumBank, card: readonly ArmyCardEnt
         const entry = card[bout]!;
         const row = byId.get(entry.id);
         if (!row || row.matchup.bout !== ladderRowFor(bout)) return null;
-        out.push({ bout, row, side: entry.side, fighters: row.matchup[entry.side] });
+        out.push({ bout, row, side: entry.side, fighters: opponentFighters(row, entry.side, bout) });
     }
     return out;
 }
