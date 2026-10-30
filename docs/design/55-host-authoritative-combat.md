@@ -288,7 +288,7 @@ All new fields are optional, and every kind has a `parse*` row.
 |---|---|---|---|
 | `strike` intent | peer → host, **at decision** (swing start) | `{ moveName?, direction, spd, followUp?: never, sheet: CombatSheet, hitDelayMs, animMs }`. The envelope's `seq` is the action id | `attack` + `damageEnemy` + `enemyEffect` + `defeatEnemy` from that peer |
 | `CombatSheet` | inside `strike` / `useItem` | the attacker's body as the resolver reads it: species, mega forme, level, `levelCap?`, hp/maxHp, the six stats, ability, held item, the IQ skills the resolver consults, statuses, stat stages, `combatBonuses`, gender, travel speed. Ticket 5 enumerates the exact fields from `combat-resolver.ts` / `pmd-damage.ts` reads | presence-only mirror stats for this purpose |
-| `strikeResolved` event | host → all | `{ peerId, seq, moveName, direction, at, strikes: [{ vfx, sfx, hits: ReplicatedHit[] }], self?: { damage?, heal?, status?, boosts? }, log: LogLine[] }`. `ReplicatedHit` gains `hpAfter` and `fainted` | `peerActed` + `enemyHpSet` + `enemyEffectSet` for that strike |
+| `strikeResolved` event | host → all | `{ peerId, seq, moveName, direction, at, strikes: [{ vfx, sfx, hits: ReplicatedHit[] }], self?: { damage?, heal?, status?, boosts? }, log: LogLine[] }`. `ReplicatedHit` gains `hpAfter` and `fainted`, and later `logTo?` (per-hit log grouping, below) | `peerActed` + `enemyHpSet` + `enemyEffectSet` for that strike |
 | `strikeRefused` event | host → all | `{ peerId, seq, reason }` | the silent `[]` for a spent allowance |
 | `useItem` intent / `itemUsed` event | both | `{ itemKey, target?, sheet? }` → `{ peerId, seq, itemKey, hits?, self?, log }` | `wait` for item use |
 | `peerCue` intent / event | both, non-spending | `{ cue: 'levelUp' \| 'megaEvolve' \| 'eat', level?, forme? }` | nothing (new) |
@@ -300,6 +300,33 @@ All new fields are optional, and every kind has a `parse*` row.
 right after the `strikeResolved` that caused it, so the EXP fan-out is
 untouched. The reducer applies each hit's `hpAfter` to `state.enemies`, so the
 5 s hash keeps covering enemy HP.
+
+**Per-hit log grouping (`ReplicatedHit.logTo`, #3268).** The event's `log` is
+one block, and a screen that prints it all at `logInMs` prints every target's
+lines before most of the hits land. So a hit may say which lines are its own:
+`logTo` is the EXCLUSIVE end index into the event's `log` of the lines up to
+and including this hit, and the hit's own lines are
+`log.slice(previous hit's logTo ?? 0, logTo)`. It is counted across every hit
+of the event in wire order (a `strikeResolved` reads `strikes[0].hits`, then
+`strikes[1].hits`, …), so lines before the first hit's group (the "used Ember"
+line) print with the first hit, and lines past the last hit's `logTo` (recoil,
+a level-up) are the strike's tail. It rides `strikeResolved` and `itemUsed`,
+the two events whose hits have a log beside them; `enemyActed` has no log, and
+its parse drops the field.
+
+- **Optional, additive.** An older host sends none, and an older client
+  drops it like any field it does not know, so both print the block.
+- **The parse** (`groupHitLogs` in `parse.ts`) keeps a non-negative integer
+  that is no greater than `log.length` and no smaller than the last hit's
+  kept `logTo`. Anything else drops the FIELD on that hit, never the hit or
+  the event; a hit without the field is skipped by the comparison.
+- **The host's fit.** `fitStrikeOutcome` drops lines no receiver could
+  print and cuts the log to its bound, so it moves each `logTo` to the
+  number of lines that survived before it: the hit still ends at the same
+  line.
+- **Producers and consumers** (`resolveMirrored`, the party strike resolver,
+  `floor-host.ts`, `renderResolvedStrike`) are mp-aoe-playback's: this ticket
+  is the contract alone.
 
 ### §4.3 How the host resolves (tickets 5 and 6)
 

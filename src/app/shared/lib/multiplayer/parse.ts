@@ -499,18 +499,28 @@ const logLines = (value: unknown): LogLine[] | null =>
  * seq gap on every screen — so the host trims its own outcome instead: a
  * line no receiver could print goes, a list keeps its first entries, a swing
  * timing is clamped. Run on what the host is about to broadcast, never on a
- * peer's payload (that is what the parse is for).
+ * peer's payload (that is what the parse is for). A hit's `logTo` follows
+ * the lines that stay, so it still ends at the same line.
  */
 export function fitStrikeOutcome<T extends { log: readonly LogLine[]; strikes: readonly ResolvedStrike[] }>(
     outcome: T,
 ): T {
+    // keptBefore[i]: how many of the first i lines survive the filter.
+    const keptBefore = [0];
+    for (const line of outcome.log) keptBefore.push(keptBefore[keptBefore.length - 1] + (parseLogLine(line) ? 1 : 0));
+    const fitHit = (hit: ReplicatedHit): ReplicatedHit => {
+        if (hit.logTo === undefined) return hit;
+        const { logTo, ...rest } = hit;
+        if (!Number.isInteger(logTo) || logTo < 0) return rest;
+        return { ...hit, logTo: Math.min(keptBefore[Math.min(logTo, outcome.log.length)], MAX_LOG_LINES) };
+    };
     return {
         ...outcome,
         log: outcome.log.filter(line => parseLogLine(line) !== null).slice(0, MAX_LOG_LINES),
         strikes: outcome.strikes.slice(0, MAX_STRIKES).map(strike => ({
             ...strike,
             vfx: strike.vfx.slice(0, MAX_VFX),
-            hits: strike.hits.slice(0, MAX_HITS),
+            hits: strike.hits.slice(0, MAX_HITS).map(fitHit),
         })),
     };
 }
@@ -968,7 +978,12 @@ export function parseIntentEnvelope(raw: unknown): IntentEnvelope | null {
 
 // ─── floor: events (host → everyone) ───
 
-function replicatedHits(value: unknown): ReplicatedHit[] | null {
+/**
+ * The hits of one event. `withLog` is true on an event that carries a `log`
+ * (`strikeResolved`, `itemUsed`): only there does a hit's `logTo` mean
+ * anything, so anywhere else it is dropped like any field a hit does not have.
+ */
+function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null {
     return list(value, MAX_HITS, entry => {
         if (!isRecord(entry)) return null;
         const targetPeerId = optional(entry['targetPeerId'], v => id(v));
@@ -987,6 +1002,9 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         const fainted = optional(entry['fainted'], flag);
         const flight = optional(entry['flight'], itemFlight);
         const displacementResult = optional(entry['displacement'], displacement);
+        // Grouping is a nicety: a bad index drops the field, never the hit.
+        // `groupHitLogs` checks it against the event's log once all are read.
+        const logTo = withLog ? optional(entry['logTo'], v => int(v, 0, MAX_LOG_LINES)) : undefined;
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -995,11 +1013,12 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo'> = {};
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
         if (cured !== undefined) outcome.cured = cured;
         if (levelAfter !== undefined) outcome.levelAfter = levelAfter;
+        if (typeof logTo === 'number') outcome.logTo = logTo;
         return {
             targetPeerId: targetPeerId ?? undefined,
             targetEnemyId: targetEnemyId ?? undefined,
@@ -1018,12 +1037,27 @@ function replicatedHits(value: unknown): ReplicatedHit[] | null {
     });
 }
 
+/**
+ * Drops every hit's `logTo` that does not index the event's `log` (doc 55
+ * §4.2): one past `log.length`, or one below an earlier hit's, counted across
+ * the event's hits in wire order. A bad value drops the field, never the
+ * event, so the observer falls back to printing the log as one block.
+ */
+function groupHitLogs(hits: readonly ReplicatedHit[], logLength: number): void {
+    let from = 0;
+    for (const hit of hits) {
+        if (hit.logTo === undefined) continue;
+        if (hit.logTo > logLength || hit.logTo < from) delete hit.logTo;
+        else from = hit.logTo;
+    }
+}
+
 /** One swing of a resolved action (`ResolvedStrike`). */
 function resolvedStrike(value: unknown): ResolvedStrike | null {
     if (!isRecord(value)) return null;
     const hitVfx = vfx(value['vfx']);
     const sfx = optional(value['sfx'], strikeSfx);
-    const hits = replicatedHits(value['hits']);
+    const hits = replicatedHits(value['hits'], true);
     if (!hitVfx || !hits || bad(sfx)) return null;
     return sfx === undefined ? { vfx: hitVfx, hits } : { vfx: hitVfx, sfx, hits };
 }
@@ -1464,6 +1498,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const followUp = optional(raw['followUp'], v => (v === true ? true : null));
             if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
             if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp)) return null;
+            groupHitLogs(strikes.flatMap(strike => strike.hits), log.length);
             return {
                 kind: 'strikeResolved',
                 peerId,
@@ -1498,7 +1533,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const displacementResult = optional(raw['displacement'], displacement);
             const hitVfx = optional(raw['vfx'], vfx);
             const spd = optional(raw['spd'], num);
-            const hits = optional(raw['hits'], replicatedHits);
+            const hits = optional(raw['hits'], v => replicatedHits(v, true));
             const self = optional(raw['self'], selfEffect);
             const log = logLines(raw['log']);
             const hitDelayMs = optional(raw['hitDelayMs'], strikeMs);
@@ -1510,6 +1545,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 bad(hitVfx) || bad(spd) || bad(hits) || bad(self) || bad(hitDelayMs) || bad(animMs) ||
                 bad(impactMs)
             ) return null;
+            if (hits) groupHitLogs(hits, log.length);
             return {
                 kind: 'itemUsed',
                 peerId,
