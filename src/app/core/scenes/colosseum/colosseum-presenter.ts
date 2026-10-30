@@ -1401,15 +1401,21 @@ export class ColosseumPresenter {
 
     private readonly animFrameNames = new WeakMap<object, readonly string[]>();
 
-    /** World-px box around every standing fighter (null: none), for the action camera. */
+    /**
+     * World-px box around every standing fighter (null: none), for the action
+     * camera. It reads each body at rest, never the pose of the moment: a
+     * strike's Attack sheet or a Hurt sheet taller than Idle raised the top
+     * for the length of the blow, and the camera chased it there and back
+     * on every hit (owner 2026-10-29: "the screen shakes and it's jarring").
+     */
     aliveBounds(): { x0: number; y0: number; x1: number; y1: number } | null {
         let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
         for (const f of this.fighters.values()) {
             if (!f.alive) continue;
             const x = f.sprite?.x ?? f.ring.x;
             const y = f.sprite?.y ?? f.ring.y - 8;
-            // The head and its bar count: a tall fighter's bar stays in frame.
-            const top = this.barTop(f);
+            // The head and its bar at rest count: a tall fighter's bar stays in frame.
+            const top = Math.round(y - (f.restRise || f.headRise)) - BAR_H;
             if (!box) box = { x0: x, y0: top, x1: x, y1: y };
             else {
                 box.x0 = Math.min(box.x0, x);

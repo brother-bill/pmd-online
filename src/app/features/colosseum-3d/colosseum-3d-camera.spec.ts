@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { COLOSSEUM_3D } from '../../shared/config/colosseum-3d.config';
-import { distanceForScale, frameRect, lookDirection, placeCamera, pxPerWorld, settle, snapScale, type ViewRect } from './colosseum-3d-camera';
+import { TILE } from '../../core/scenes/colosseum/colosseum-layout';
+import type { MirrorSprite } from './colosseum-3d-mirror';
+import { distanceForScale, frameRect, lookDirection, placeCamera, pxPerWorld, settle, snapScale, standingBox, type ViewRect } from './colosseum-3d-camera';
 
 const CANVAS = { w: 1920, h: 1080 };
 const FULL: ViewRect = { x: 0, y: 0, w: 1, h: 1 };
@@ -74,5 +76,35 @@ describe('the Colosseum 3D camera', () => {
         expect(settle(1 / 60)).toBeGreaterThan(0);
         expect(settle(1 / 60)).toBeLessThan(0.2);
         expect(settle(5)).toBeCloseTo(1, 6);
+    });
+});
+
+describe('the Colosseum 3D action camera on a hit', () => {
+    const FEET = 8;
+    /** A fighter sprite as the mirror reads it, at tile (tx, ty). */
+    const fighter = (id: string, tx: number, ty: number, alpha = 1): MirrorSprite => ({
+        role: 'fighter',
+        id,
+        obj: { type: 'Sprite', name: `colosseum-${id}`, visible: true, alpha, depth: 100, x: tx * TILE, y: ty * TILE },
+    });
+
+    it('keeps a struck fighter in frame through its hit flash, so the camera does not swing', () => {
+        const standing = () => true;
+        const before = standingBox([fighter('r0', 3, 5), fighter('b0', 9, 6)], standing, FEET);
+        // Each blink of the flash puts the struck body at alpha 0; it still stands.
+        const blinkedOut = standingBox([fighter('r0', 3, 5), fighter('b0', 9, 6, 0)], standing, FEET);
+        expect(blinkedOut).toEqual(before);
+        expect(before).toEqual({ x0: 3, z0: 5 + FEET / TILE, x1: 9, z1: 6 + FEET / TILE });
+    });
+
+    it('lets a fighter go once the presenter has it fallen, and frames nobody when none stands', () => {
+        const sprites = [fighter('r0', 3, 5), fighter('b0', 9, 6)];
+        expect(standingBox(sprites, id => id === 'r0', FEET)).toEqual({ x0: 3, z0: 5 + FEET / TILE, x1: 3, z1: 5 + FEET / TILE });
+        expect(standingBox(sprites, () => false, FEET)).toBeNull();
+    });
+
+    it('frames only fighters, not props, hosts or particles', () => {
+        const host: MirrorSprite = { role: 'host', obj: { ...fighter('h', 20, 1).obj, name: 'host' } };
+        expect(standingBox([fighter('r0', 3, 5), host], () => true, FEET)).toEqual({ x0: 3, z0: 5 + FEET / TILE, x1: 3, z1: 5 + FEET / TILE });
     });
 });
