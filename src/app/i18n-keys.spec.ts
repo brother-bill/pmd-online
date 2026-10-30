@@ -279,6 +279,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.status.state.*': one(STATUS_TYPES),
     // status-name.ts's statusNameKey: the HUD chip's name.
     'dungeon.status.name.*': one(STATUS_TYPES),
+    // The leader panel's weather chip (leader-panel/leader-panel-text.ts).
+    'dungeon.hud.weather.*': one(STATUS_WEATHERS),
     // The loading curtain's status line (scene-loading-curtain.component.ts).
     'story.loading.status.*': one(members<LoadingStatus>()(['loading', 'slow', 'offline', 'stalled'])),
     'story.party.tactics.*.label': one(ALLY_TACTICS),

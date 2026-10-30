@@ -9527,6 +9527,24 @@
             }
         },
         "hud": {
+            "floor": "B{{floor}}F",
+            "level": "Nv. {{level}}",
+            "mega": "MEGA",
+            "hp": "PS",
+            "belly": "Barriga",
+            "hp_aria": "PS {{hp}} de {{max}}",
+            "belly_aria": "Barriga {{belly}} de {{max}}",
+            "ally_hp_aria": "{{name}}: {{hp}} de {{max}} PS",
+            "conditions": "Tiempo y estados",
+            "weather": {
+                "sunny": "Sol",
+                "rain": "Lluvia",
+                "sandstorm": "Tormenta de arena",
+                "hail": "Granizo",
+                "snow": "Nieve",
+                "cloudy": "Nublado",
+                "fog": "Niebla"
+            },
             "level_capped": "Limitado",
             "mega_evolved": "Megaevolucionado",
             "shiny": "Variocolor",

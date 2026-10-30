@@ -307,3 +307,65 @@ taken with `node scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon
      `.name`'s 35% cap, in the town too.
    - In `log-1920-bright.png` the newest row's bottom edge sits under the
      log's scroll edge: the line arrived on the frame before the shot.
+## The leader panel (built 2026-10-30)
+
+`app-dungeon-status-panel` is the leader strip now, on the shell's chrome
+and tokens. `after-leader/` holds its shots, taken the same way (`node
+scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-leader leader`).
+The party shot now carries a fourth status (Light Screen) and is taken at
+both sizes (`leader-party.png`, `leader-party-2560.png`).
+
+- **One strip**: the floor plate (`<h2>`, `dungeon.hud.floor`, a header
+  strip in `--dhud-header-text`), the name row, HP, Belly, and one chip list
+  (`<ul>`, named "Weather and conditions") holding the weather chip (dashed
+  edge, dim word) and the status chips. No number is on a fill. The chip
+  cell has a zero flex basis: it stays on the strip's first line and wraps
+  its own chips, and the whole cell wraps under the meters only when its
+  widest chip does not fit (a phone). The element name is unchanged.
+- **Sub-pieces** in `dungeon-hud-overlay/leader-panel/`, imported by the
+  panel only: `app-dungeon-hud-meter` (key, track, number; `role="img"`
+  with one translated label; `data-tone` ok / warn / low / belly),
+  `app-dungeon-hud-name-row` (shiny mark as a named image, name, MEGA,
+  Capped, level) and `weather-name.ts`. The rail ticket can take the meter
+  for a teammate's HP from there.
+- **HP states without colour**: ok is a solid fill, warn is hatched (135deg
+  stripes), low is cut into segments (90deg notches).
+  `leader-probe-hp-tones.png` shows the leader at warn and the ally at low,
+  staged by setting the fills' classes in the DOM (the test API has no HP
+  setter), so its numbers do not match its bars.
+- **New keys** under `dungeon.hud.*` in en, es and ja: `floor`, `level`,
+  `mega`, `hp`, `belly`, `hp_aria`, `belly_aria`, `ally_hp_aria`,
+  `conditions`, `weather.<type>` (registered in `i18n-keys.spec.ts`).
+  Status words come from `statusNameKey`, not `STATUS_META.label`.
+- **One new token**, `--dhud-mega-bg` (`#7b1fa2`), for the MEGA tag, with
+  its white-text pair in `ui-colours.config.spec.ts`. The old tag's
+  gradient ended on `#e040fb`, where white text was 3.0:1.
+- **Phone**: the leader's species name folds away and the meters are 200px,
+  so floor, level, both meters, the weather and a status share one line
+  (`leader-phone.png`). The 390x180 pin in `ui-scale.config.spec.ts` now
+  reads `.leader-strip`'s `min-width` (320px).
+
+### Self-review log
+
+1. **Pass 1**
+   - Found: the ally pill's bar was about 55px, after a dead gap that the
+     meter's fixed 2.6em key column left behind "HP". Fixed: the key column
+     defaults to `auto` (`--dhud-meter-key` still sets one width for a
+     stack).
+   - Found: on the phone the chip cell wrapped under the meters, so the
+     strip was two lines. Fixed: the phone's meters are 200px, not 230px.
+   - Found while fixing: the panel's `.seg` flex outranked the meter's own
+     `:host` grid. The cell says `display: grid` again.
+   - Not visible in any shot: HP's warn and low fills. Probed (above); the
+     three fills read apart.
+2. **Pass 2** (recaptured). No new defects. The ally bar fills its pill,
+   and the phone strip is one line.
+3. **Pass 3**: a probe with the four chip words lengthened to about
+   Spanish length at 1920x1080 (`leader-probe-chip-wrap.png`). Nothing
+   overflowed the strip, and the strip stopped 10px short of the rail.
+   - Found: the chip cell dropped to a row of its own (the strip was 142px
+     tall), with its divider against the frame, while its CSS comment said
+     it shrank first. Fixed: `flex: 1 1 0` on the cell. It now wraps
+     inside the first line, the strip is 104px tall, and a short chip list
+     still leaves the strip at its content's width (recaptured
+     `leader-1920-dark.png`).

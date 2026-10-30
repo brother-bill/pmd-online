@@ -9529,6 +9529,24 @@
             }
         },
         "hud": {
+            "floor": "B{{floor}}F",
+            "level": "Lv {{level}}",
+            "mega": "MEGA",
+            "hp": "HP",
+            "belly": "Belly",
+            "hp_aria": "HP {{hp}} of {{max}}",
+            "belly_aria": "Belly {{belly}} of {{max}}",
+            "ally_hp_aria": "{{name}}: {{hp}} of {{max}} HP",
+            "conditions": "Weather and conditions",
+            "weather": {
+                "sunny": "Sunny",
+                "rain": "Rain",
+                "sandstorm": "Sandstorm",
+                "hail": "Hail",
+                "snow": "Snow",
+                "cloudy": "Cloudy",
+                "fog": "Fog"
+            },
             "level_capped": "Capped",
             "mega_evolved": "Mega evolved",
             "shiny": "Shiny",

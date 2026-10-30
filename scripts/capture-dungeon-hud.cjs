@@ -25,10 +25,10 @@
  *     then the party shot and the portrait phone.
  *
  * The floors are pinned (`FLOORS`, by dungeon id and run seed) so a layout
- * and the baseline stand on the same tiles. The party shot adds a Partner
- * (an AI ally), two statuses, weather, an accepted job in this dungeon and
- * two staged teammates (`stagePeer`, whose card fields are hp, maxHp, floor
- * and rank). No assertions: run it on a build of each layout and look.
+ * and the baseline stand on the same tiles. The party shot (1920x1080, then
+ * 2560x1440) adds a Partner (an AI ally), three statuses beside Poison,
+ * weather, an accepted job in this dungeon and two staged teammates
+ * (`stagePeer`, whose card fields are hp, maxHp, floor and rank). No assertions: run it on a build of each layout and look.
  * Playwright is a root workspace dep, required by absolute path per the
  * `verify` skill; the boot is `@singularity/pmd-capture`'s (run `pnpm run
  * build` in `libs/pmd-capture` once in a fresh checkout). Fleet jobs may run
@@ -176,6 +176,9 @@ async function enterFloor(page, floor, { party = false, poison = true } = {}) {
             const api = window.__pmdTestApi;
             api.applyStatusToPlayer('confusion');
             api.applyStatusToPlayer('reflect');
+            // The fourth: the leader panel's chips wrap, never clip, with
+            // four statuses and the weather (#3150).
+            api.applyStatusToPlayer('lightScreen');
             api.setWeather('hail');
             const p = api.dungeonState().player;
             peers.forEach((peer, i) =>
@@ -261,6 +264,8 @@ async function newPage(browser, viewport, extra = {}) {
         await party.evaluate(() => window.__pmdTestApi.recruitPartner('Snorunt'));
         await enterFloor(party, FLOORS.bright, { party: true });
         await shoot(party, 'party');
+        await party.setViewportSize(WIDE);
+        await shoot(party, 'party-2560');
         await party.context().close();
 
         // Cold: isMobile and hasTouch are context options (ui-scale-probe).
