@@ -17,9 +17,10 @@ import { waitForPlayerControl } from '../helpers/walk';
  * refuses the second, and that a use is replayed rather than asked again;
  * what only a browser has is the rest of the loop: the item key and the
  * item panel on real keys (U, then Enter on the pouch and on the target),
- * a real page load over the same IndexedDB in the middle of the bout, the
- * arena re-entered, the sealed bout replayed from its seed with the use in
- * it, and the run moved on exactly once with the token still spent.
+ * a real page load over the same IndexedDB in the middle of the bout (held
+ * on the HUD's pause, so a short bout cannot settle first), the arena
+ * re-entered, the sealed bout replayed from its seed with the use in it,
+ * and the run moved on exactly once with the token still spent.
  *
  * A reload, not a cold context (this app's CLAUDE.md): `openApp` is a new
  * Angular, RxDB and Phaser boot over the save the bout was sealed in.
@@ -117,6 +118,12 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await expect(items).toHaveAttribute('data-phase', 'target');
         await expect(page.getByTestId('colosseum-items-target-0')).toBeFocused();
         await page.keyboard.press('Enter');
+        // Held still at once: the seed's turn is the next one shown, and a
+        // short bout (bout 1 is a 1v1 the army is tuned to win, doc 64 v2
+        // §9.4) can end on it and settle before a reload lands. Paused, the
+        // reload is always mid-bout, with the use saved and its turn unseen.
+        await page.getByTestId('colosseum-pause-toggle').click();
+        await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         await expect(items).toHaveCount(0);
         await expect.poll(async () => (await colosseum(page))!.run!.sealed!.uses.length).toBe(1);
 
@@ -126,9 +133,6 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         const { id, rev } = before.run!;
         const { seed, uses } = before.run!.sealed!;
         expect(uses[0]).toMatchObject({ item: SEED });
-        // The bout plays on past the boundary the seed was saved for, then the reload.
-        await expect.poll(async () => Number((await page.getByTestId('colosseum-turn').textContent())?.match(/Turn (\d+)\//)?.[1] ?? 0))
-            .toBeGreaterThanOrEqual(uses[0]!.turn);
 
         // ── the reload ──
         await openApp(page);
