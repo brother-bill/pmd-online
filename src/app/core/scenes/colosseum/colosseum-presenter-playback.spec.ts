@@ -342,3 +342,100 @@ describe('a paused bout', () => {
         expect(paused.end).toEqual(plain.end);
     });
 });
+
+describe('a hit in the Colosseum moves no camera', () => {
+    /** The drawn top above each sheet's origin: the Hurt pose stands taller than Idle, as many sheets do. */
+    const RISE = { Idle: 20, Hurt: 36 } as const;
+
+    /**
+     * A fighter sprite and its driver: the presenter's measure reads the head
+     * from the sheet showing (`chatBubbleAnchor` falls back to the frame's
+     * origin when a sheet has no atlas to read), and the driver swaps sheets.
+     */
+    function bodyFor(at: { x: number; y: number }) {
+        const sprite = stubObject() as Record<string, unknown>;
+        const sheets = { Idle: { key: 'Idle_0' }, Hurt: { key: 'Hurt_0' } };
+        const show = (pose: keyof typeof RISE) => {
+            sprite['texture'] = sheets[pose];
+            sprite['displayOriginY'] = RISE[pose];
+        };
+        Object.assign(sprite, { x: at.x, y: at.y, height: 64, width: 64, displayOriginX: 32, scaleX: 1, scaleY: 1, frame: { name: '0' }, anims: { currentAnim: null, timeScale: 1 } });
+        show('Idle');
+        const poses: string[] = [];
+        const driver = {
+            resolveAttackAnim: () => undefined,
+            getAttackHitDelayMs: () => 0,
+            getAnimDurationMs: () => 0,
+            hasAnimation: () => true,
+            playNamed: (name: string) => {
+                poses.push(name);
+                if (name === 'Hurt') show('Hurt');
+            },
+            setIdle: () => show('Idle'),
+            playWalk: () => {},
+        };
+        return { sprite, driver, poses };
+    }
+
+    it('lands a hit with its flash, Hurt pose and number, and the action camera\'s frame holds still', async () => {
+        const { scene, time, step } = fakeScene();
+        const cameraCalls: string[] = [];
+        const camera: unknown = new Proxy(
+            { zoom: 3 },
+            {
+                get(target, key) {
+                    if (key in target) return (target as Record<string | symbol, unknown>)[key];
+                    return () => {
+                        cameraCalls.push(String(key));
+                        return camera;
+                    };
+                },
+            },
+        );
+        (scene.cameras as { main: unknown }).main = camera;
+        const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
+        const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+            offset: { x: 0, y: 0 },
+            speed: 1,
+            reducedMotion: false,
+            gates: { westX: 0, eastX: 7, midY: 2 },
+        });
+        const staged = presenter.stage(STAGING);
+        while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
+
+        // Give both fighters a body standing on its mark.
+        type Body = ReturnType<typeof bodyFor>;
+        const fighters = (presenter as unknown as { fighters: Map<string, { ring: { x: number; y: number }; sprite: unknown; driver: unknown }> }).fighters;
+        const bodies = new Map<string, Body>();
+        for (const [id, f] of fighters) {
+            const body = bodyFor({ x: f.ring.x, y: f.ring.y - 8 });
+            f.sprite = body.sprite;
+            f.driver = body.driver;
+            bodies.set(id, body);
+        }
+
+        const frames: { bounds: ReturnType<ColosseumPresenter['aliveBounds']>; alpha: unknown; hp: number | undefined }[] = [];
+        let done = false;
+        const played = presenter.play(planSource({ turns: [TURNS[0]!] }), {}).then(() => (done = true));
+        for (let n = 0; !done && n < 5000; n++) {
+            await settle();
+            presenter.update(time.now, FRAME_MS);
+            frames.push({ bounds: presenter.aliveBounds(), alpha: bodies.get('b0')!.sprite['alpha'], hp: presenter.fighterView('b0')?.hp });
+            step();
+        }
+        await played;
+
+        // The blow landed, with the feedback that stays on the fighter.
+        expect(presenter.fighterView('b0')?.hp).toBe(14);
+        expect(bodies.get('b0')!.poses).toContain('Hurt');
+        expect(frames.some(f => f.alpha === 0)).toBe(true);
+        expect(presenter.frameStats().numbersPeak).toBe(1);
+        // No camera call at all, so no shake, and the box the action camera
+        // frames is the same on every frame, through the swing, the Hurt pose
+        // (taller than Idle) and each blink of the flash.
+        expect(cameraCalls).toEqual([]);
+        const first = frames[0]!.bounds;
+        expect(first).not.toBeNull();
+        for (const f of frames) expect(f.bounds).toEqual(first);
+    });
+});
