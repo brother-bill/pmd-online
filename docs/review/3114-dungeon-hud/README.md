@@ -369,3 +369,57 @@ taken with `node scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon
      `.name`'s 35% cap, in the town too.
    - In `log-1920-bright.png` the newest row's bottom edge sits under the
      log's scroll edge: the line arrived on the frame before the shot.
+
+## The map plate (built 2026-10-30)
+
+`after-minimap/` holds its shots (`node scripts/capture-dungeon-hud.cjs <base>
+docs/review/3114-dungeon-hud/after-minimap minimap`), each beside a crop of
+the map element alone (`*-map.png`).
+
+- **The plate is the concept's**: `chrome.panel-frame(plate)`, the lighter
+  translucent fill with the family frame, at the canvas's own size (the
+  whole floor). Not fitted to the explored bounds: that would move every
+  marker's origin as the floor is walked, which is a reveal change, not a
+  restyle. It is a wrapper round the canvas, because panel-frame is
+  border-box and a border on the canvas would squeeze its bitmap.
+- **Every wall and marker has a one-pixel dark ring** (`--dhud-map-outline`,
+  four chained hard `drop-shadow`s on the canvas). Over a white floor the
+  plate composites to `#565b6b`, where the enemy red (2.0:1), the item blue
+  (2.5:1) and the trap orange (2.9:1) fail 1.4.11 against the plate. Against
+  the ring each is 5:1 or better. It is a filter, not a canvas pass, so the
+  draw calls are the same ones (the spec's frozen oracle still matches call
+  for call). The cost is that a wall's 25% transparency now shows its own
+  ring, so walls read light grey rather than white: 3.75:1 against the
+  plate over white, held in the spec.
+- **The X-Ray Specs and Blinder notice** is its own panel of the family
+  under the plate (`panel-frame`, gold, no text shadow), still
+  `role="status"`.
+- **Marker colours** are `MARKER_COLOURS` in the component (same values as
+  before), and the spec holds each to 3:1 against the ring, and against the
+  plate over a black floor.
+
+How the shots are staged: Farsight Specs held and the camera wheeled out a
+step (zoom 4) and parked inside the floor nearest the leader, because seed
+3114's bright floor starts the leader at the left edge, which had left the
+shell's map over the void. A Luminous Orb reveals the floor, and wild
+Pokemon within six tiles are cleared (Dark Crater's Flareon ended a Lv 5 run
+in one hit mid-capture). Then, on a fresh page, X-Ray Specs on both floors
+(no orb: the walked room plus what the Specs reveal), and the Blinder on the
+bright floor.
+
+Self-review, three passes:
+
+1. **1920, both floors, X-Ray and Blinder.** The plate reads over snow and
+   over the crater. Red, blue and cyan marks are distinct on both, and both
+   notices sit on a panel. Found: in the X-Ray shot the notice covers the
+   leader. That comes from the parked camera; in play the camera centres the
+   leader. Not changed.
+2. **2560 crops.** The 1.33 px ring stays a clean edge, and the player,
+   items, foes and stairs separate. With the orb's reveal the plate is
+   mostly wall: a light grey card with the rooms cut out. That is the same
+   drawing as before (the reveal is untouched), now legible rather than a
+   white sheet over snow.
+3. **Full pages.** The plate sits under the leader strip on the shell's row
+   gap, clear of the rail and the chat corner at both sizes. Found, not
+   fixed: the strip is still the old black panel beside the new frame.
+   That is the leader ticket's.

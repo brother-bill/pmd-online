@@ -102,6 +102,10 @@
     --dhud-panel-bg: rgba(14, 20, 44, 0.9);
     // The minimap's plate: lighter, so the floor shows under the walls.
     --dhud-plate-bg: rgba(14, 20, 44, 0.7);
+    // The one-pixel ring round every wall and marker on that plate: what
+    // keeps the red, blue and orange marks at 3:1 over a white floor
+    // (dungeon-minimap.component.spec).
+    --dhud-map-outline: #000000;
     // The message log's per-line scrim (the chat widget's resting transcript,
     // in a dungeon only): between the plate and the panel, so the floor
     // still shows between the rows while a muted line keeps 4.5:1. The plate's
