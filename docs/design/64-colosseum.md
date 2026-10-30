@@ -1073,7 +1073,7 @@ The bots are §13.2's. The full report is `node_modules/.cache/colosseum/runs.tx
 | `opponentLevelShift` (new) | — | −2, −1, +4, −1, +9, +6 | the curve's knob: the cut sides of the shipped rows are uneven in strength (bout 5's row was far softer than bout 4's), so each bout gets its own shift |
 | `entryFee` | 500 (placeholder) | **300** | at 500 a reference run turned a profit 49% of the time, a tax; at 300, 58%, and the shortest farm loops still lose |
 | `prizes`, `finalPrize` | 100–800, 1,500 | unchanged | back-loaded enough: every per-minute check passes |
-| `blastSeedPct`, `healSeedPct` | 25, 20 | **35, 40** | the two weakest tokens (`items`: +5.9pp and +3.6pp a pouch, against +20–25pp for a status orb) |
+| `blastSeedPct`, `healSeedPct` | 25, 20 | **35, 40** | the two weakest tokens (`items`: +5.9pp and +3.6pp a pouch, against +20–25pp for a status orb; now +9.4 and +8.3) |
 | `swarmFrom` | 3 | **2** | a Rally Flag counted only the fighters past the third, near nothing in a team of six |
 | `armyCap`, `opponentCap`, `teamCap`, `recruitOffers`, stall prices | | unchanged | the owner's v2.1 shape; the offers and prices measured fine |
 
@@ -1084,7 +1084,12 @@ sims, before and after.
 | Bout | 1 | 2 | 3 | 4 | 5 | F |
 |---|---|---|---|---|---|---|
 | shipped draft (army at band midpoints, no shift) | 42.8% | 60.3% | 67.1% | 47.2% | 74.6% | 44.7% |
-| as tuned (no kit; Spoils lift these in real runs) | ≈ 75% | ≈ 74% | ≈ 64% | ≈ 58% | ≈ 51% | ≈ 41% |
+| as tuned (no kit) | 75.5% | 76.8% | 57.3% | 51.6% | 35.5% | 27.8% |
+| as tuned, in `steady`'s real runs (its Spoils kit on) | 83.5% | 82.6% | 68.8% | 58.7% | 58.9% | 38.1% |
+
+The tuning target is the last row: the kit a run picks up is part of what
+the curve is for (late bouts are harder without it, by design), so the
+shifts were set on whole runs, with `curve` for the first guess.
 
 **Reach**: the share of runs that played each bout, and won the Final.
 
@@ -1133,16 +1138,16 @@ reference army, against none, on shared seeds.
 
 | Token | Paired, in runs (pp) | `items`, mean over bouts (pp) |
 |---|---|---|
-| Blast Seed | +11.1 | ITEMS_blast_seed |
-| Sleep Seed | +10.6 | ITEMS_sleep_seed |
-| Stun Seed | +8.8 | ITEMS_stun_seed |
-| Heal Seed | +8.1 | ITEMS_heal_seed |
-| Violent Seed | +10.2 | ITEMS_violent_seed |
-| Reviver Seed | +11.1 | ITEMS_reviver_seed |
-| Slumber Orb | +18.4 | ITEMS_slumber_orb |
-| Petrify Orb | +20.2 | ITEMS_petrify_orb |
-| Totter Orb | +15.3 | ITEMS_totter_orb |
-| All-Protect Orb | +11.6 | ITEMS_all_protect_orb |
+| Blast Seed | +11.1 | +9.4 |
+| Sleep Seed | +10.6 | +5.7 |
+| Stun Seed | +8.8 | +3.5 |
+| Heal Seed | +8.1 | +8.3 |
+| Violent Seed | +10.2 | +9.3 |
+| Reviver Seed | +11.1 | +7.6 |
+| Slumber Orb | +18.4 | +20.7 |
+| Petrify Orb | +20.2 | +26.0 |
+| Totter Orb | +15.3 | +11.4 |
+| All-Protect Orb | +11.6 | +12.2 |
 | every use | +10.5 ± 0.7 | |
 
 Whole runs tell the other half: the `spender` takes every pouch in place of
@@ -1151,7 +1156,16 @@ Final (29.5% against 31.1%) and below it on Poké (883 against 1,206). Items
 are a real swing in the bout they are used in, about the price of the
 piece they replace; buying them trades Poké for wins.
 
-KIT_LINE
+**Kit pieces** (`items`, the same reference armies; Δ win share of one
+piece at the middle of its roll, mean over the six bouts). The plain stat
+pieces are small (Muscle Band +0.6 to +2.3pp by rarity; Oran Charm, the
+best, +8.0 at rare). The effects carry the kit: Focus Sash +9.4, Reviver
+Seed +7.7, Link Cable +6.4, Call for Backup +11.3 (+35.2 in the 1v1, 0 in
+the Final), and the legendaries +13 to +19 (Sacred Ash +19.0, Soul Dew
++16.9). Rally Flag gives +0.9 at rare even past the first two, and
+Giant's Belt gives 0.0 at every bout. These are 12 reference cards × 80
+sims a probe, so read them to a few points; one card's matchup can move a
+bout's figure a lot.
 
 **Best case.** A run pays at most 5,500 (5,200 net), and 313 of 16,150
 runs paid exactly that; none paid more. A day's gate closes once its net
@@ -1171,7 +1185,7 @@ the two shortest lose Poké; no run passed 5,500; draws 0.4%.
   of at most 6, sized against reference armies, with a `movesets` table
   and an item probe in the fingerprint. The cut sides of the shipped bank,
   each moved by its bout's `opponentLevelShift`, met every target. On
-  6,000 army cards no opponent species repeated. A v2 bank would also have
+  5,000 army cards (`roster`) no opponent species repeated. A v2 bank would also have
   moved `simVersion`, and taken the whole rows the exhibitions play.
   So `cardRows`, `cutSide` and `bank.v432e5dc1.json` stay, and the
   fingerprint stays pinned. A v2 bank is still the way to get rows built
