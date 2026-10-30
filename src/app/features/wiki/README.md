@@ -62,7 +62,21 @@ language pack into this chunk, so they are copied and fenced against the
 source instead: the town menu's rows (`HUB_MENU_ROWS`, against hub-menu's
 `MAIN_ROWS` and en.json), the crafting stations (`CRAFT_STATION_NAMES`) and
 the furniture sets (`FURNITURE_SET_NAMES` / `_EFFECTS`), both against
-en.json. The refresh of 2026-10-13 also pinned the claims it retired — "no
+en.json.
+
+The Colosseum section (`colosseum`, doc 64 §10.6) is the arena's manual.
+Its card table, end table and every number in its prose read
+`BALANCE.colosseum` and the run core (`ladderRowFor`, the hop-in bell's
+chance per bout), its keys read `DEFAULT_INPUT_BINDINGS`, and its token
+table reads `CONSUMABLE_IDS` and the item registry. Two things are copied
+and fenced: the kit pieces' names and texts (`COLOSSEUM_KIT_PIECES`, keyed
+to `KIT_TEMPLATES`, names against en.json) and the short pad-button names
+(`COLOSSEUM_PAD_NAMES`, against `story.controls.pad.*`). The run ceiling,
+the break-even bout and the turn limit are checked against `runCeiling`,
+`prizeFor` and `colosseumTurnLimit`, and the section may never say "odds"
+or "multiplier" (the v2.1 Final bet is a flat double or nothing). While
+`playerOpen` is off, the section carries a note saying the arena is not
+open yet. The HUD's How to play button opens it in the Journal. The refresh of 2026-10-13 also pinned the claims it retired — "no
 game server in the middle", "no acknowledgement", "local calendar day" and
 the rest — so a revert of the prose fails the spec rather than shipping.
 
