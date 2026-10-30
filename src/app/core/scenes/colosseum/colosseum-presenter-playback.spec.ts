@@ -1,4 +1,7 @@
 import type Phaser from 'phaser';
+import { vi } from 'vitest';
+import { AppEvents, EventBus } from '../../../shared/events';
+import { tileToWorld } from '../../../shared/config/dungeon.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { impactDelayMs } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
@@ -437,5 +440,114 @@ describe('a hit in the Colosseum moves no camera', () => {
         const first = frames[0]!.bounds;
         expect(first).not.toBeNull();
         for (const f of frames) expect(f.bounds).toEqual(first);
+    });
+});
+
+describe('an area move lands a number and its particle on every body it reached', () => {
+    const at = (id: string, species: string, x: number, y: number, direction: 'left' | 'right') => ({
+        ...fighter(id, species, x, direction, 30),
+        position: { x, y },
+    });
+    const AREA: BoutStaging = {
+        opening: [
+            at('r0', 'Articuno', 1, 2, 'right'),
+            at('r1', 'Hitmonlee', 1, 4, 'right'),
+            at('b0', 'Bulbasaur', 5, 1, 'left'),
+            at('b1', 'Squirtle', 5, 2, 'left'),
+            at('b2', 'Pidgey', 6, 4, 'left'),
+        ] as unknown as BoutStaging['opening'],
+        sides: new Map([
+            ['r0', 'red'],
+            ['r1', 'red'],
+            ['b0', 'blue'],
+            ['b1', 'blue'],
+            ['b2', 'blue'],
+        ]),
+        backed: 'red',
+    };
+    /**
+     * Wave 1: Powder Snow from r0 reaches all three of Blue. Wave 2 (b2 is
+     * busy in wave 1): Double Kick from r1 lands twice on b2 at once.
+     */
+    const TURN: ShownEvent[] = [
+        { k: 'turn', n: 1, hash: 0 },
+        {
+            k: 'strike',
+            id: 'r0',
+            move: 'Powder Snow',
+            dir: 'right',
+            hits: [
+                { id: 'b0', dmg: 5, hp: 25 },
+                { id: 'b1', dmg: 6, hp: 24 },
+                { id: 'b2', dmg: 7, hp: 23 },
+            ],
+        },
+        {
+            k: 'strike',
+            id: 'r1',
+            move: 'Double Kick',
+            dir: 'right',
+            hits: [
+                { id: 'b2', dmg: 3, hp: 20 },
+                { id: 'b2', dmg: 4, hp: 16 },
+            ],
+        },
+    ];
+
+    it('one number per target (a double hit on one body adds up), and Powder Snow plays on each', async () => {
+        const particles: { key: string; worldX: number; worldY: number }[] = [];
+        const emit = EventBus.emit.bind(EventBus);
+        const spy = vi.spyOn(EventBus, 'emit').mockImplementation(((event: string, data: { key: string; worldX: number; worldY: number }) => {
+            if (event === AppEvents.PLAY_PARTICLE) particles.push(data);
+            return emit(event as never, data as never);
+        }) as never);
+        try {
+            const { scene, step } = fakeScene();
+            const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
+            const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
+                offset: { x: 0, y: 0 },
+                speed: 1,
+                reducedMotion: false,
+                gates: { westX: 0, eastX: 7, midY: 2 },
+            });
+            const staged = presenter.stage(AREA);
+            while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
+
+            type Label = { busy: boolean; owner?: string; value: number };
+            const pool = (presenter as unknown as { pool: Label[] }).pool;
+            /** Per frame: each body's live numbers. */
+            const seen: Map<string, number[]>[] = [];
+            let done = false;
+            const played = presenter.play(planSource({ turns: [TURN] }), {}).then(() => (done = true));
+            for (let n = 0; !done && n < 5000; n++) {
+                await settle();
+                const frame = new Map<string, number[]>();
+                for (const l of pool) if (l.busy && l.owner) frame.set(l.owner, [...(frame.get(l.owner) ?? []), l.value]);
+                seen.push(frame);
+                step();
+            }
+            await played;
+
+            // The three snow hits each float their own number, together.
+            expect(seen.some(f => f.get('b0')?.[0] === 5 && f.get('b1')?.[0] === 6 && f.get('b2')?.[0] === 7)).toBe(true);
+            // The double kick's two blows land as ONE number of 7, over the
+            // snow's 7 still floating there: never two numbers drawn on one spot.
+            expect(seen.some(f => (f.get('b2') ?? []).sort().join() === '7,7')).toBe(true);
+            expect(seen.every(f => (f.get('b2') ?? []).length <= 2)).toBe(true);
+            expect(seen.some(f => (f.get('b2') ?? []).includes(3) || (f.get('b2') ?? []).includes(4))).toBe(false);
+            expect(presenter.frameStats().numbersShown).toBe(5);
+            expect(presenter.fighterView('b2')?.hp).toBe(16);
+
+            // Powder Snow: one cast on Articuno and the snow on each of Blue.
+            const snow = particles.filter(p => p.key === 'Icy_Wind').map(p => [p.worldX, p.worldY]);
+            expect(snow).toEqual([
+                [tileToWorld(1), tileToWorld(2)],
+                [tileToWorld(5), tileToWorld(1)],
+                [tileToWorld(5), tileToWorld(2)],
+                [tileToWorld(6), tileToWorld(4)],
+            ]);
+        } finally {
+            spy.mockRestore();
+        }
     });
 });

@@ -2661,10 +2661,14 @@ export const BALANCE = {
          */
         logAnnounceMs: 1500,
         logAnnounceLines: 3,
-        /** From this many bodies: full-HP bars hide, small numbers merge. */
-        bigBoutBodies: 20,
-        /** Non-crit numbers under this share of max HP merge per target per wave (big bouts). */
-        mergeNumbersBelowShare: 0.05,
+        /**
+         * A body hit again within this long of its last number (an AOE and a
+         * single-target strike in one wave, a multi-hit) adds to that number
+         * and pops it again, instead of a second number on top. Replaced the
+         * big-bout rule that DROPPED any non-crit hit under 5% of max HP
+         * (owner 2026-10-30: hits landing with no number).
+         */
+        numberMergeMs: 250,
         /** Degrade: windows of this long, stepping down past these p50s. */
         degradeWindowMs: 2000,
         degradeMediumMs: 20,
