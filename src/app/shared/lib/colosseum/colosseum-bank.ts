@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { mixSeed } from '../dungeon/rng';
-import type { ColosseumOdds } from './colosseum-book';
+import type { ColosseumOdds } from './colosseum-odds';
 import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 
 /**
@@ -10,8 +10,12 @@ import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
  * a matchup plus its measured odds; the card draws from it by run seed.
  *
  * The file comes over the network, so it is parsed, not cast. A bank whose
- * `simVersion` is not this build's fingerprint is stale — the combat code
- * moved under it — and the client estimates on the fly instead (§9.4).
+ * `simVersion` is not this build's fingerprint is stale (the combat code
+ * moved under it), and the arena stays closed until one ships (§11.6).
+ *
+ * The army run reads one side of a row (`colosseum-opponents.ts`); the
+ * exhibitions play whole rows. A row's `odds` are what the generator
+ * measured for its two sides, and nothing prices a bet from them.
  */
 
 export interface ColosseumBankRow {

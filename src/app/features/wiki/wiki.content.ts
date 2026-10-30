@@ -41,7 +41,7 @@ import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-over
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../../shared/lib/colosseum/colosseum-consumables';
 import { KIT_TEMPLATES } from '../../shared/lib/colosseum/colosseum-kit';
-import { FINAL_BOUT, ladderRowFor } from '../../shared/lib/colosseum/colosseum-opponents';
+import { FINAL_BOUT, ladderRowFor, opponentLevelShiftFor } from '../../shared/lib/colosseum/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../../shared/lib/colosseum/colosseum-types';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
@@ -972,7 +972,7 @@ export const COLOSSEUM_CARD_TABLE: WikiTable = {
     caption: 'The card, bout by bout (read from the game data). Your whole army fights at its bout’s level; the opponent keeps its own.',
     headings: ['Bout', 'Your army', 'Opponent', 'Your level', 'Opponent levels', 'Pit (tiles)', 'Hop-in bell', 'A win pays'],
     rows: COLOSSEUM_BOUTS.map(bout => {
-        const [lo, hi] = COLOSSEUM.ladder[ladderRowFor(bout)]!.levels;
+        const [lo, hi] = COLOSSEUM.ladder[ladderRowFor(bout)]!.levels.map(l => Math.max(1, Math.min(100, l + opponentLevelShiftFor(bout))));
         const [w, h] = COLOSSEUM.pits[bout]!;
         const chance = colosseumHopChance(bout);
         return [

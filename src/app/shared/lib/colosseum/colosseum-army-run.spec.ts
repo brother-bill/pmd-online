@@ -40,9 +40,9 @@ const wins = (n: number): BoutOutcome[] => Array.from({ length: n }, () => 'win'
 
 describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
     it('starts with its one starter, the fee it was entered for, an empty purse and three hearts', () => {
-        expect(C.entryFee).toBe(500);
-        expect(fresh()).toEqual({ bout: 0, hearts: 3, purse: 0, fee: 500, army: [STARTER], kit: [], over: false, stallSpent: 0 });
-        expect(startArmyRun(STARTER, 300).fee).toBe(300);
+        expect(C.entryFee).toBe(300);
+        expect(fresh()).toEqual({ bout: 0, hearts: 3, purse: 0, fee: 300, army: [STARTER], kit: [], over: false, stallSpent: 0 });
+        expect(startArmyRun(STARTER, 500).fee).toBe(500);
         // The run keeps its own copy of the starter.
         expect(fresh().army[0]).not.toBe(STARTER);
     });
@@ -61,12 +61,14 @@ describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
         expect(runCeiling()).toBe(5_500);
     });
 
-    it('with the fee, cashing out early loses Poké, and every extra bout won nets more (§5.1 E1)', () => {
+    it('with the fee, cashing out after bout 1 or 2 loses Poké, and every extra bout won nets more (§5.1 E1)', () => {
         const net = (k: number) => cashOutArmy(play(wins(k))).payout! - C.entryFee;
-        expect(net(0)).toBe(-500);
-        expect(net(1)).toBe(-400);
+        expect(net(0)).toBe(-300);
+        expect(net(1)).toBe(-200);
+        expect(net(2)).toBe(0);
+        expect(net(3)).toBeGreaterThan(0);
         for (let k = 1; k < FINAL_BOUT; k++) expect(net(k + 1)).toBeGreaterThan(net(k));
-        expect(play(wins(6)).payout! - C.entryFee).toBe(3_000);
+        expect(play(wins(6)).payout! - C.entryFee).toBe(3_200);
     });
 
     it('has 6 bouts at most, and refuses any step once over', () => {

@@ -2,41 +2,46 @@ import { BALANCE } from '../../config/balance.config';
 import type { EntityAction } from '../dungeon/turn-system/entity-types';
 import { DIR_ORDER } from '../dungeon/grid-util';
 import {
+    boutHopOffer,
     hopAimHits,
     hopFrontier,
     hopInBell,
-    hopInOffer,
     hopInsLeft,
     hopMoveChoices,
     hopPilot,
     isHop,
-    markHopSeen,
-    openHopIn,
+    markBoutHopSeen,
+    openBoutHop,
     orderAction,
     orderFighter,
     orderFor,
-    recordHopOrder,
+    recordBoutHopOrder,
     type ColosseumHop,
+    type HopBoutRecord,
+    type HopRunContext,
+    type HopStep,
 } from './colosseum-hop-in';
-import { buyIn, readColosseumReceipt, COLOSSEUM_RUN_KEY, type ColosseumDay, type ColosseumReceipt, type ColosseumStepResult } from './colosseum-receipt';
 import { ColosseumSim } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 
 const C = BALANCE.colosseum;
-const TODAY: ColosseumDay = { dayKey: '2026-10-26', net: 0 };
 const FINALE = C.hopInChance.length - 1;
 const SEED = 4242;
 
-function ok(result: ColosseumStepResult) {
-    if (!result.ok) throw new Error(`refused: ${result.reason}`);
-    return result.step.receipt;
+/** A step's record, spent hop-ins folded into the run context as the receipt does. */
+interface Held {
+    record: HopBoutRecord;
+    hopIns: number;
 }
 
-/** A run with an open bet on `side` for bout `bout` (the Finale's bell always rings). */
-function withBet(side: 'red' | 'blue' = 'red', bout = FINALE, seed = SEED): ColosseumReceipt {
-    const r = ok(buyIn(null, 5000, 1000, TODAY, 99, 'v1'));
-    return { ...r, bet: { bout, side, stake: 50, multiple: 2, seed, matchupId: 'm' } };
+function ok(held: Held, step: HopStep<HopBoutRecord>): Held {
+    if (!step.ok) throw new Error(`refused: ${step.reason}`);
+    return { record: step.record, hopIns: held.hopIns + (step.spent ? 1 : 0) };
 }
+
+/** An open bout on ladder row `row` (the Finale's bell always rings), the army red. */
+const sealed = (seed = SEED): Held => ({ record: { seed }, hopIns: 0 });
+const ctx = (held: Held, row = FINALE, side: 'red' | 'blue' = 'red'): HopRunContext => ({ side, row, hopIns: held.hopIns });
 
 const f = (species: string, level: number, moves: string[]): ColosseumFighterSpec => ({ species, level, moves });
 const DUEL: ColosseumMatchup = {
@@ -86,87 +91,91 @@ describe('the hop-in bell', () => {
         }
     });
 
-    it('is offered only on an open bet while the run has a hop-in left, and replays once answered', () => {
-        const r = withBet();
-        expect(hopInOffer({ ...r, bet: null })).toBeNull();
-        expect(hopInOffer(r)).toBe(hopInBell(SEED, FINALE));
+    it('is offered only while the run has a hop-in left, and replays once answered', () => {
+        const r = sealed();
+        expect(boutHopOffer(r.record, ctx(r))).toBe(hopInBell(SEED, FINALE));
         const spent = { ...r, hopIns: C.hopInPerRun };
         expect(hopInsLeft(spent)).toBe(0);
-        expect(hopInOffer(spent)).toBeNull();
-        const answered = { ...spent, bet: { ...spent.bet!, hop: { at: 4, id: 'r0', orders: [] } } };
-        expect(hopInOffer(answered)).toBe(hopInBell(SEED, FINALE));
+        expect(boutHopOffer(spent.record, ctx(spent))).toBeNull();
+        const answered = { ...spent, record: { ...spent.record, hop: { at: 4, id: 'r0', orders: [] } } };
+        expect(boutHopOffer(answered.record, ctx(answered))).toBe(hopInBell(SEED, FINALE));
     });
 });
 
 describe('control from the bell on: take, switch, hand back, take again', () => {
-    const opened = (side: 'red' | 'blue' = 'red', bout = FINALE) => ok(openHopIn(withBet(side, bout), SEED, TODAY));
+    const opened = (row = FINALE) => {
+        const r = sealed();
+        return ok(r, openBoutHop(r.record, ctx(r, row), SEED));
+    };
+    const seen = (r: Held, turn: number) => ok(r, markBoutHopSeen(r.record, SEED, turn));
+    const order = (r: Held, o: Parameters<typeof recordBoutHopOrder>[3]) => recordBoutHopOrder(r.record, ctx(r), SEED, o);
 
     it('opens at the bell once, spending nothing', () => {
-        const r = withBet('red');
-        expect(openHopIn(r, SEED + 1, TODAY)).toEqual({ ok: false, reason: 'mismatch' });
-        const open = ok(openHopIn(r, SEED, TODAY));
+        const r = sealed();
+        expect(openBoutHop(r.record, ctx(r), SEED + 1)).toEqual({ ok: false, reason: 'mismatch' });
+        const open = ok(r, openBoutHop(r.record, ctx(r), SEED));
         const at = hopInBell(SEED, FINALE)!;
-        expect(open.bet!.hop).toEqual({ at, id: null, orders: [], seen: at - 1 });
-        expect(open.hopIns ?? 0).toBe(0);
-        expect(open.rev).toBe(r.rev + 1);
-        expect(openHopIn(open, SEED, TODAY)).toEqual({ ok: false, reason: 'stale' });
-        expect(hopPilot(open.bet!.hop)).toBeNull();
+        expect(open.record.hop).toEqual({ at, id: null, orders: [], seen: at - 1 });
+        expect(open.hopIns).toBe(0);
+        expect(openBoutHop(open.record, ctx(open), SEED)).toEqual({ ok: false, reason: 'stale' });
+        expect(hopPilot(open.record.hop)).toBeNull();
     });
 
     it('rings a test bell on a bout whose seed would not, while hop-ins are left', () => {
-        const r = withBet('blue', 0);
-        expect(hopInOffer(r)).toBeNull();
-        expect(openHopIn(r, SEED, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        expect(ok(openHopIn(r, SEED, TODAY, 2)).bet!.hop!.at).toBe(2);
-        expect(openHopIn({ ...r, hopIns: C.hopInPerRun }, SEED, TODAY, 2)).toEqual({ ok: false, reason: 'phase' });
+        const r = sealed();
+        expect(boutHopOffer(r.record, ctx(r, 0))).toBeNull();
+        expect(openBoutHop(r.record, ctx(r, 0), SEED)).toEqual({ ok: false, reason: 'phase' });
+        expect(ok(r, openBoutHop(r.record, ctx(r, 0), SEED, 2)).record.hop!.at).toBe(2);
+        const spent = { ...r, hopIns: C.hopInPerRun };
+        expect(openBoutHop(spent.record, ctx(spent, 0), SEED, 2)).toEqual({ ok: false, reason: 'phase' });
     });
 
-    it('takes a fighter on the backed side at any later turn, and spends one hop-in for the bet', () => {
-        const open = opened('red');
-        const at = open.bet!.hop!.at;
+    it('takes a fighter on the army at any later turn, and spends one hop-in for the bout', () => {
+        const open = opened();
+        const at = open.record.hop!.at;
         // The AI plays a few turns first (waiting until late works).
         let r = open;
-        for (let turn = at; turn < at + 5; turn++) r = ok(markHopSeen(r, SEED, turn, TODAY));
-        expect(hopFrontier(r.bet!.hop!)).toBe(at + 4);
-        expect(recordHopOrder(r, SEED, { turn: at + 5, id: 'b0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        const took = ok(recordHopOrder(r, SEED, { turn: at + 5, id: 'r1', type: 'wait' }, TODAY));
+        for (let turn = at; turn < at + 5; turn++) r = seen(r, turn);
+        expect(hopFrontier(r.record.hop!)).toBe(at + 4);
+        expect(order(r, { turn: at + 5, id: 'b0', type: 'wait' })).toEqual({ ok: false, reason: 'phase' });
+        const took = ok(r, order(r, { turn: at + 5, id: 'r1', type: 'wait' }));
         expect(took.hopIns).toBe(1);
-        expect(took.bet!.hop!.id).toBe('r1');
-        expect(hopPilot(took.bet!.hop)).toBe('r1');
+        expect(took.record.hop!.id).toBe('r1');
+        expect(hopPilot(took.record.hop)).toBe('r1');
         // Switching and taking again later spend nothing more.
-        const switched = ok(recordHopOrder(took, SEED, { turn: at + 6, id: 'r0', type: 'wait' }, TODAY));
+        const switched = ok(took, order(took, { turn: at + 6, id: 'r0', type: 'wait' }));
         expect(switched.hopIns).toBe(1);
-        expect(hopPilot(switched.bet!.hop)).toBe('r0');
-        const released = ok(recordHopOrder(switched, SEED, { turn: at + 7, release: true }, TODAY));
-        expect(hopPilot(released.bet!.hop)).toBeNull();
-        expect(recordHopOrder(released, SEED, { turn: at + 8, release: true }, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        const seen = ok(markHopSeen(released, SEED, at + 8, TODAY));
-        const again = ok(recordHopOrder(seen, SEED, { turn: at + 9, id: 'r1', type: 'wait' }, TODAY));
+        expect(hopPilot(switched.record.hop)).toBe('r0');
+        const released = ok(switched, order(switched, { turn: at + 7, release: true }));
+        expect(hopPilot(released.record.hop)).toBeNull();
+        expect(order(released, { turn: at + 8, release: true })).toEqual({ ok: false, reason: 'phase' });
+        const watched = seen(released, at + 8);
+        const again = ok(watched, order(watched, { turn: at + 9, id: 'r1', type: 'wait' }));
         expect(again.hopIns).toBe(1);
-        expect(hopPilot(again.bet!.hop)).toBe('r1');
+        expect(hopPilot(again.record.hop)).toBe('r1');
     });
 
     it('never reaches back: an order or a seen turn must come after every turn already saved or played', () => {
         const open = opened();
-        const at = open.bet!.hop!.at;
-        expect(recordHopOrder(open, SEED, { turn: at - 1, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        const seen = ok(markHopSeen(open, SEED, at + 3, TODAY));
-        expect(recordHopOrder(seen, SEED, { turn: at + 3, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
-        expect(recordHopOrder(seen, SEED, { turn: at + 1, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'stale' });
-        expect(markHopSeen(seen, SEED, at + 2, TODAY)).toEqual({ ok: false, reason: 'stale' });
-        const one = ok(recordHopOrder(seen, SEED, { turn: at + 4, id: 'r0', type: 'wait' }, TODAY));
-        expect(markHopSeen(one, SEED, at + 4, TODAY)).toEqual({ ok: false, reason: 'stale' });
-        expect(recordHopOrder(one, SEED, { turn: at + 5, type: 'attack' } as never, TODAY)).toEqual({ ok: false, reason: 'phase' });
+        const at = open.record.hop!.at;
+        expect(order(open, { turn: at - 1, id: 'r0', type: 'wait' })).toEqual({ ok: false, reason: 'phase' });
+        const watched = seen(open, at + 3);
+        expect(order(watched, { turn: at + 3, id: 'r0', type: 'wait' })).toEqual({ ok: false, reason: 'stale' });
+        expect(order(watched, { turn: at + 1, id: 'r0', type: 'wait' })).toEqual({ ok: false, reason: 'stale' });
+        expect(markBoutHopSeen(watched.record, SEED, at + 2)).toEqual({ ok: false, reason: 'stale' });
+        const one = ok(watched, order(watched, { turn: at + 4, id: 'r0', type: 'wait' }));
+        expect(markBoutHopSeen(one.record, SEED, at + 4)).toEqual({ ok: false, reason: 'stale' });
+        expect(order(one, { turn: at + 5, type: 'attack' } as never)).toEqual({ ok: false, reason: 'phase' });
     });
 
-    it('takes no fighter once the run has no hop-in left, unless this bet already spent its own', () => {
+    it('takes no fighter once the run has no hop-in left, unless this bout already spent its own', () => {
         const open = opened();
-        const at = open.bet!.hop!.at;
+        const at = open.record.hop!.at;
         const spent = { ...open, hopIns: C.hopInPerRun };
-        expect(recordHopOrder(spent, SEED, { turn: at, id: 'r0', type: 'wait' }, TODAY)).toEqual({ ok: false, reason: 'phase' });
-        const took = ok(recordHopOrder(open, SEED, { turn: at, id: 'r0', type: 'wait' }, TODAY));
+        expect(order(spent, { turn: at, id: 'r0', type: 'wait' })).toEqual({ ok: false, reason: 'phase' });
+        const took = ok(open, order(open, { turn: at, id: 'r0', type: 'wait' }));
         const later = { ...took, hopIns: C.hopInPerRun };
-        expect(ok(recordHopOrder(later, SEED, { turn: at + 1, id: 'r1', type: 'wait' }, TODAY)).hopIns).toBe(C.hopInPerRun);
+        expect(ok(later, order(later, { turn: at + 1, id: 'r1', type: 'wait' })).hopIns).toBe(C.hopInPerRun);
     });
 
     it('reads an older save (one fighter, no watermark) as that fighter under control', () => {
@@ -176,17 +185,6 @@ describe('control from the bell on: take, switch, hand back, take again', () => 
         expect(hopPilot({ at: 3, id: 'r0', orders: [] })).toBe('r0');
         expect(orderFighter(old, old.orders[0])).toBe('r0');
         expect(hopPilot({ at: 3, id: null, orders: [] })).toBeNull();
-    });
-
-    it('survives the save: the receipt reads a hop back, and refuses a forged one', () => {
-        // A bet the receipt itself would hold: bout 0 of the run, on a test bell.
-        const open = ok(openHopIn(withBet('red', 0), SEED, TODAY, 2));
-        const at = open.bet!.hop!.at;
-        const took = ok(recordHopOrder(open, SEED, { turn: at, id: 'r0', type: 'attack', move: 'Karate Chop', dir: 'right' }, TODAY));
-        const saved = ok(recordHopOrder(took, SEED, { turn: at + 1, release: true }, TODAY));
-        expect(readColosseumReceipt({ [COLOSSEUM_RUN_KEY]: JSON.stringify(saved) })).toEqual(saved);
-        const forged = { ...saved, bet: { ...saved.bet!, hop: { at, id: 'x9', orders: [] } } };
-        expect(() => readColosseumReceipt({ [COLOSSEUM_RUN_KEY]: JSON.stringify(forged) })).toThrow();
     });
 
     it('reads a hop fail-closed', () => {

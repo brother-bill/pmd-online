@@ -4,7 +4,7 @@ import { CombatResolver } from '../dungeon/turn-system/combat-resolver';
 import { EnemyAI } from '../dungeon/turn-system/enemy-ai';
 import { RangeResolver } from '../dungeon/turn-system/range-resolver';
 import type { DungeonEntity, TurnEngineContext } from '../dungeon/turn-system/entity-types';
-import { estimateOdds } from './colosseum-book';
+import { estimateOdds } from './colosseum-odds';
 import { hasStatus } from '../dungeon/turn-system/status-engine';
 import { ColosseumSim, colosseumTurnLimit, formationArea, frontColumn, spawnTiles, startTiles, validFormation } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';

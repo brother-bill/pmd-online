@@ -9,6 +9,8 @@ import {
     drawOpponents,
     ladderRowFor,
     opponentCapFor,
+    opponentFighters,
+    opponentLevelShiftFor,
     opponentRepeats,
     opponentSide,
     resolveOpponents,
@@ -59,12 +61,30 @@ describe('the v2 card on the shipped bank', () => {
                 expect(o.side).toBe(opponentSide(o.row));
                 expect(o.fighters.length).toBe(Math.min(opponentCapFor(o.bout), side.length));
                 expect(o.fighters.length).toBeLessThanOrEqual(C.teamCap);
-                // Every fighter is the bank's own (level, moves, coat), in the side's order.
-                for (const f of o.fighters) expect(side).toContain(f);
+                // Every fighter is the bank's own (moves, coat), in the side's
+                // order, at its level moved by the bout's shift.
+                const shift = opponentLevelShiftFor(o.bout);
+                const unshifted = o.fighters.map(f => side.find(g => g.species === f.species && g.moves.join() === f.moves.join() && g.level + shift === f.level));
+                expect(unshifted.every(Boolean)).toBe(true);
+                expect(unshifted.map(f => side.indexOf(f!))).toEqual([...unshifted.map(f => side.indexOf(f!))].sort((x, y) => x - y));
                 // Variety first: as many species as the cut has room for.
                 const species = new Set(side.map(f => f.species)).size;
                 expect(new Set(o.fighters.map(f => f.species)).size).toBe(Math.min(species, o.fighters.length));
             }
+        }
+    });
+
+    it('moves every opponent fighter by its bout\'s level shift, and nothing else', () => {
+        expect(Array.from({ length: C.bouts }, (_, b) => opponentLevelShiftFor(b))).toEqual([...C.opponentLevelShift]);
+        const row = { matchup: { id: 'x', bout: 0, archetype: 'x', pit: { w: 16, h: 10 }, red: [], blue: [
+            { species: 'Charizard', level: 40, moves: ['Ember'], mega: 'Mega-X', shiny: true as const },
+            { species: 'Pidgey', level: 1, moves: ['Tackle'] },
+        ] }, odds: { red: 0.5, blue: 0.5, draw: 0, sims: 1, medianTurns: 1 } };
+        for (let b = 0; b < C.bouts; b++) {
+            const [zard, pidgey] = opponentFighters(row, 'blue', b);
+            const shift = opponentLevelShiftFor(b);
+            expect(zard).toEqual({ species: 'Charizard', level: 40 + shift, moves: ['Ember'], mega: 'Mega-X', shiny: true });
+            expect(pidgey?.level ?? 1).toBe(Math.max(1, 1 + shift));
         }
     });
 

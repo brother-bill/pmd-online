@@ -6,32 +6,31 @@ import { mixSeed } from '../dungeon/rng';
 import { RangeResolver } from '../dungeon/turn-system/range-resolver';
 import type { DungeonEntity, EntityAction, GridPosition, TurnEngineContext } from '../dungeon/turn-system/entity-types';
 import { getPMDMove } from '../pokemon-data';
-import type { ColosseumBet, ColosseumDay, ColosseumReceipt, ColosseumStepResult } from './colosseum-receipt';
 import type { ColosseumSide, ConsumableUse } from './colosseum-types';
 
 /**
  * Hop-in, solo (doc 64 §3.6): once the bell rings the player may take
- * control of any fighter on the side they backed, at any turn boundary, and
- * the bout waits for their order on each of its turns. They may switch to
+ * control of any fighter on their army at any turn boundary, and the bout
+ * waits for their order on each of its turns. They may switch to
  * another fighter or hand control back to the AI whenever they like, and
  * take it again later.
  *
  * ## What it does to the seed
  *
- * Nothing. The bout seed is still drawn (crypto) when the bet locks and is
- * saved with it, and everything here is either derived from that seed or is
- * a player INPUT saved beside it:
+ * Nothing. The bout seed is still drawn (crypto) when the bout is sealed
+ * and is saved with it, and everything here is either derived from that
+ * seed or is a player INPUT saved beside it:
  *
  * - **The bell** (whether a hop-in is offered this bout, and on which turn)
  *   comes from `mixSeed(seed, HOP_SALT)`, a stream of its own. The battle's
  *   stream never sees it, so a bout nobody hops into plays exactly the
  *   draws the bank measured.
  * - **Every order** (which fighter, what it does; or "the AI from here")
- *   is written into the open bet (`ColosseumBet.hop`) in one save
+ *   is written into the open bout record (`ArmyBoutRecord.hop`) in one save
  *   transaction BEFORE the turn it governs is simulated or shown. A replay,
  *   a reload and the settle all run `ColosseumSim` from the same seed with
  *   the same orders (`planBout`), so they agree, and the payout is still
- *   the run service's own re-run, settled once by the bet's seed.
+ *   the run service's own re-run, settled once by the bout's seed.
  * - **Turns the AI played** after the bell are saved too, as a watermark
  *   (`seen`), before each is shown. An order is only taken for a turn
  *   after both the last order and the watermark, so a reload mid-bout
@@ -65,7 +64,7 @@ export interface HopOrder {
     to?: GridPosition;
 }
 
-/** The hop-in of one bet: the bell's turn, the first fighter, the orders so far. */
+/** The hop-in of one bout: the bell's turn, the first fighter, the orders so far. */
 export interface ColosseumHop {
     /** The turn the bell rang before: control is open from it to the end. */
     at: number;
@@ -144,23 +143,13 @@ export function hopInBell(seed: number, bout: number): number | null {
 }
 
 /** Hop-ins left this run. */
-export function hopInsLeft(r: Pick<ColosseumReceipt, 'hopIns'>): number {
+export function hopInsLeft(r: { hopIns?: number }): number {
     return Math.max(0, C.hopInPerRun - (r.hopIns ?? 0));
 }
 
 /**
- * Is a hop-in offered on the open bet? The bell must ring, and either the
- * offer was already answered (a reload replays it) or the run still has a
- * hop-in left.
- */
-export function hopInOffer(r: ColosseumReceipt): number | null {
-    const bet = r.bet;
-    return bet ? boutHopOffer(bet, v1Context(r, bet)) : null;
-}
-
-/**
- * The open bout a hop-in is saved on: v1's sealed bet and v2's bout record
- * (`colosseum-army-receipt.ts`) are both one. The seed is the key every
+ * The open bout a hop-in is saved on: the army receipt's bout record
+ * (`colosseum-army-receipt.ts`). The seed is the key every
  * step is checked against, so a stale bout can never take an order.
  */
 export interface HopBoutRecord {
@@ -171,7 +160,7 @@ export interface HopBoutRecord {
 
 /** What hop-in needs from the run around a bout record. */
 export interface HopRunContext {
-    /** The side whose fighters the player may take (v1: the side backed; v2: the army, red). */
+    /** The side whose fighters the player may take (the army: red). */
     side: ColosseumSide;
     /** The ladder row the bout is fought on: the bell's chance is that row's. */
     row: number;
@@ -184,9 +173,11 @@ export type HopRefusal = 'phase' | 'mismatch' | 'stale';
 /** A hop step on a bout record: the record to save, and whether it spent the run's hop-in. */
 export type HopStep<B extends HopBoutRecord> = { ok: true; record: B; spent: boolean } | { ok: false; reason: HopRefusal };
 
-const v1Context = (r: ColosseumReceipt, bet: ColosseumBet): HopRunContext => ({ side: bet.side, row: bet.bout, hopIns: r.hopIns ?? 0 });
-
-/** Is a hop-in offered on this bout record? (`hopInOffer`'s rule, on any record.) */
+/**
+ * Is a hop-in offered on this bout record? The bell must ring, and either
+ * the offer was already answered (a reload replays it) or the run still
+ * has a hop-in left.
+ */
 export function boutHopOffer(record: HopBoutRecord, ctx: HopRunContext): number | null {
     const bell = hopInBell(record.seed, ctx.row);
     if (bell === null) return null;
@@ -341,7 +332,7 @@ function stepToward(entity: DungeonEntity, goal: GridPosition, context: TurnEngi
     return null;
 }
 
-// ─── The bout record's steps (v1's bet and v2's bout record) ──────────────
+// ─── The bout record's steps ───────────────────────────────────────────────
 
 const refuseHop = <B extends HopBoutRecord>(reason: HopRefusal): HopStep<B> => ({ ok: false, reason });
 
@@ -400,65 +391,6 @@ export function recordBoutHopOrder<B extends HopBoutRecord>(
     return { ok: true, record: { ...record, hop: { ...hop, id: hop.id ?? id, orders: [...hop.orders, { ...order, id }] } }, spent: first };
 }
 
-// ─── v1's receipt steps (the bet is the bout record) ───────────────────────
-
-const refuse = (reason: 'phase'): ColosseumStepResult => ({ ok: false, reason });
-
-/** A hop step on v1's open bet, as a receipt step. */
-function v1Step(r: ColosseumReceipt, day: ColosseumDay, step: HopStep<ColosseumBet>): ColosseumStepResult {
-    if (!step.ok) return step;
-    return {
-        ok: true,
-        step: {
-            receipt: { ...r, rev: r.rev + 1, bet: step.record, ...(step.spent ? { hopIns: (r.hopIns ?? 0) + 1 } : {}) },
-            moneyDelta: 0,
-            day,
-        },
-    };
-}
-
-/**
- * The bell rang: open control for this bet (nothing is spent until the
- * player takes a fighter). Keyed by the bet's seed like the settle, once.
- */
-export function openHopIn(
-    r: ColosseumReceipt,
-    sealedSeed: number,
-    day: ColosseumDay,
-    /** A test's bell (`ColosseumRunService.useTestHopBell`); the run's hop-ins still count. */
-    testBell?: number,
-): ColosseumStepResult {
-    const bet = r.bet;
-    if (!bet || r.run.over) return refuse('phase');
-    return v1Step(r, day, openBoutHop(bet, v1Context(r, bet), sealedSeed, testBell));
-}
-
-/**
- * The AI is about to play `turn` (nobody under control, or the fighter
- * sits it out): saved before it is shown, so a reload cannot reach back.
- */
-export function markHopSeen(r: ColosseumReceipt, sealedSeed: number, turn: number, day: ColosseumDay): ColosseumStepResult {
-    const bet = r.bet;
-    if (!bet || r.run.over) return refuse('phase');
-    return v1Step(r, day, markBoutHopSeen(bet, sealedSeed, turn));
-}
-
-/**
- * Save the order for one turn (turns only go forward, past anything the AI
- * already played). An order for a fighter takes control of it (the first
- * one this bet spends the run's hop-in); a release hands it back.
- */
-export function recordHopOrder(
-    r: ColosseumReceipt,
-    sealedSeed: number,
-    order: HopOrder,
-    day: ColosseumDay,
-): ColosseumStepResult {
-    const bet = r.bet;
-    if (!bet || r.run.over) return refuse('phase');
-    return v1Step(r, day, recordBoutHopOrder(bet, v1Context(r, bet), sealedSeed, order));
-}
-
 // ─── Parse (the receipt reads these fail-closed) ───────────────────────────
 
 /** No bout runs longer than its turn limit; nothing saves more orders than that. */
@@ -506,7 +438,7 @@ export function isHop(v: unknown): v is ColosseumHop {
     const orders = v['orders'];
     if (!Array.isArray(orders) || orders.length > MAX_ORDERS || !orders.every(isOrder)) return false;
     if (id === null && orders.length > 0) return false;
-    // Every fighter ordered is on the first one's side (the side backed).
+    // Every fighter ordered is on the first one's side (the army's).
     if (id !== null && orders.some(o => o.id !== undefined && o.id[0] !== id[0])) return false;
     for (let i = 1; i < orders.length; i++) if (orders[i].turn <= orders[i - 1].turn) return false;
     return true;
