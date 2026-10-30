@@ -29,6 +29,10 @@ import { waitForPlayerControl } from '../helpers/walk';
  *   recruit, and the one new Pokémon joins the army;
  * - the Kit and Log panels open and close on their real keys (K, L), and the
  *   log still holds the bout after it ends;
+ * - How to play opens the Journal on the wiki's Colosseum section (a lazy
+ *   chunk, so this is its one browser load over the arena), and Escape
+ *   closes only the Journal: focus is back on the button, the run where it
+ *   was;
  * - the arena opens in 3D for a player who never chose (owner 2026-10-29;
  *   the 3D view is a lazy chunk, so this is also the one browser load of
  *   it), and its real key (J) puts it down; mid-bout the toggle swaps the
@@ -78,7 +82,9 @@ async function waitForScene(page: Page, key: string): Promise<void> {
 }
 
 test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
-    test('Hitmonchan\'s gate to the arena, pay in, fight bout 1 at 3×, settle once, recruit, leave', { tag: '@smoke' }, async ({ game }) => {
+    test.describe.configure({ mode: 'serial' });
+
+    test('Hitmonchan\'s gate to the arena, pay in, read How to play, fight bout 1 at 3×, settle once, recruit, leave', { tag: '@smoke' }, async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
 
@@ -148,6 +154,23 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await expect(page.getByTestId('colosseum-kit-panel')).toBeVisible();
         await page.keyboard.press('k');
         await expect(page.getByTestId('colosseum-kit-panel')).toBeHidden();
+
+        // ── How to play: the manual over the arena, and Escape closes only it ──
+        const howTo = page.getByTestId('colosseum-how-to');
+        await howTo.click();
+        const journal = page.locator('app-journal-dialog');
+        await expect(journal).toBeVisible({ timeout: 30_000 });
+        await expect(howTo).toHaveAttribute('aria-expanded', 'true');
+        const section = journal.locator('h2#colosseum');
+        await expect(section).toHaveText('Marowak’s Colosseum');
+        await expect(section).toBeInViewport();
+        await page.keyboard.press('Escape');
+        await expect(journal).toHaveCount(0);
+        await expect(howTo).toBeFocused();
+        await expect(howTo).toHaveAttribute('aria-expanded', 'false');
+        // The arena's own Escape (leave) never saw it.
+        await expect(panel).toHaveAttribute('data-phase', 'place');
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('ColosseumScene');
 
         // ── to the sand: the placement opens with the default line-up; Start takes it ──
         await page.getByTestId('colosseum-to-sand').click();

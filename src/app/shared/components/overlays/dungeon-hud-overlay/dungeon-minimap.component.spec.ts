@@ -4,7 +4,7 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import type { WritableSignal } from '@angular/core';
-import { signal } from '@angular/core';
+import { reflectComponentType, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -14,7 +14,9 @@ import { BALANCE } from '../../../config/balance.config';
 import { chebyshev } from '../../../lib/dungeon/grid-util';
 import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../../lib/dungeon/turn-system';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
-import { DungeonMinimapComponent, ExploredGrid } from './dungeon-minimap.component';
+import { DungeonMinimapComponent, ExploredGrid, MARKER_COLOURS, WALL_FILL } from './dungeon-minimap.component';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * The minimap's two layers. The walls used to be rescanned tile by tile on
@@ -506,5 +508,201 @@ describe('ExploredGrid', () => {
                 expect(grid.has(x, y)).toBe(set.has(`${x},${y}`));
             }
         }
+    });
+});
+
+// ── The plate (layout B of #3114) ───────────────────────────────────────
+
+/** Every stylesheet Angular has put in the document that mentions `marker`. */
+function sheetsContaining(marker: string): string {
+    return Array.from(document.querySelectorAll('style'), style => style.textContent ?? '')
+        .filter(text => text.includes(marker))
+        .join('\n');
+}
+
+/** The body of the first rule for `selector`, its encapsulation attribute and all. */
+function emittedRule(selector: string): string {
+    const css = sheetsContaining('.minimap-plate');
+    const escaped = selector.replace(/[.]/g, '\\.');
+    const body = new RegExp(`(?:^|[}\\s])${escaped}(?:\\[[^\\]]+\\])*\\s*\\{([^}]*)\\}`).exec(css)?.[1];
+    expect(body, `${selector} was emitted`).toBeDefined();
+    return body!;
+}
+
+describe('DungeonMinimapComponent: the map plate', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    function host(h: Harness): HTMLElement {
+        return h.fixture.nativeElement as HTMLElement;
+    }
+
+    it('sits the canvas, alone, on a plate of the family that hugs it', () => {
+        const h = mount();
+        // The boss camera and the e2e probe find the map by this name.
+        expect(reflectComponentType(DungeonMinimapComponent)?.selector).toBe('app-dungeon-minimap');
+        const plate = host(h).querySelector('.minimap-plate')!;
+        expect(plate.children).toHaveLength(1);
+        expect(plate.firstElementChild).toBe(h.mainCanvas);
+
+        const rule = emittedRule('.minimap-plate');
+        expect(rule).toMatch(/background:\s*var\(--dhud-plate-bg\)/);
+        expect(rule).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
+        expect(rule).toMatch(/border-radius:\s*6px/);
+        expect(rule).toMatch(/width:\s*fit-content/);
+    });
+
+    it('rings every mark in the outline token and gives the canvas no fill or border', () => {
+        mount();
+        const canvas = emittedRule('.minimap-canvas');
+        expect(canvas).toMatch(/background:\s*transparent/);
+        expect(canvas).not.toMatch(/border/);
+        // Four hard one-pixel drops, chained: right, left, down, up.
+        const drops = [...canvas.matchAll(/drop-shadow\(([^()]*)var\(--dhud-map-outline\)\)/g)].map(m =>
+            m[1].trim(),
+        );
+        expect(drops).toEqual(['1px 0 0', '-1px 0 0', '0 1px 0', '0 -1px 0']);
+    });
+
+    it('leaves the plate in place while the Blinder blanks the map, with the reason on a panel', () => {
+        const state = representativeState();
+        state.entities[0] = { ...state.entities[0], statuses: [{ type: 'blinker' }] };
+        const h = mount(state);
+        expect(host(h).querySelector('.minimap-plate canvas')).toBe(h.mainCanvas);
+        const notice = host(h).querySelector('.xray-tag')!;
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent?.trim()).toBe('story.dungeon.status.blinker-map');
+    });
+
+    it('puts the Specs notice on a panel of its own under the plate, still a status', () => {
+        const state = representativeState();
+        state.entities[0] = { ...state.entities[0], heldItem: 'xray_specs' };
+        const h = mount(state);
+        const notice = host(h).querySelector('.xray-tag')!;
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent?.trim()).toBe('story.dungeon.specs.xray-active');
+        expect(notice.closest('.minimap-plate')).toBeNull();
+        expect(notice.previousElementSibling?.classList.contains('minimap-plate')).toBe(true);
+
+        const rule = emittedRule('.xray-tag');
+        expect(rule).toMatch(/background:\s*var\(--dhud-panel-bg\)/);
+        expect(rule).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
+        expect(rule).toMatch(/(?:^|[;\s])color:\s*var\(--pmd-gold\)/);
+        // Design space: the font on --ui-font-scale, an explicit line box.
+        expect(rule).toMatch(/font-size:\s*calc\(11px \* var\(--ui-font-scale, 1\)\)/);
+        expect(rule).toMatch(/line-height:\s*1\.2(?:;|\s|$)/);
+        // Bare text needed a shadow to read; on a panel it does not.
+        expect(rule).not.toMatch(/text-shadow/);
+    });
+
+    it('no notice without the Specs or the Blinder', () => {
+        const h = mount();
+        expect(host(h).querySelector('.xray-tag')).toBeNull();
+    });
+});
+
+// ── The palette over any floor ──────────────────────────────────────────
+
+/**
+ * The map's colours, held where they are drawn. The floor under the plate
+ * can be anything; for these light marks the worst floor is PURE WHITE (a
+ * snow tileset), where the plate composites to #565b6b and the red, blue and
+ * orange marks fall under 3:1 against it. So each mark is held (1.4.11,
+ * 3:1) against the outline the canvas's filter rings it with, the outline
+ * against the plate over white, and every mark against the plate over a
+ * black floor, where the outline is no help.
+ */
+describe('the minimap palette over a white and a black floor', () => {
+    type Rgb = [number, number, number];
+    type Rgba = [number, number, number, number];
+
+    const STYLES = readFileSync(join(import.meta.dirname, '../../../../../styles.scss'), 'utf8');
+
+    function raw(name: string): string {
+        const value = new RegExp(`^\\s*--${name}:\\s*([^;]+);`, 'm').exec(STYLES)?.[1];
+        expect(value, `styles.scss declares --${name}`).toBeDefined();
+        return value!.trim();
+    }
+
+    function rgba(value: string): Rgba {
+        const hex = /^#([0-9a-f]{6})$/i.exec(value)?.[1];
+        if (hex) return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)).concat(1) as Rgba;
+        const parts = /^rgba\(([^)]+)\)$/.exec(value)?.[1].split(',').map(Number);
+        expect(parts, `${value} is #rrggbb or rgba()`).toHaveLength(4);
+        return parts as Rgba;
+    }
+
+    function over([r, g, b, a]: Rgba, under: Rgb): Rgb {
+        return [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a)) as Rgb;
+    }
+
+    function luminance([r, g, b]: Rgb): number {
+        const linear = (channel: number) => {
+            const c = channel / 255;
+            return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+    }
+
+    function contrast(a: Rgb, b: Rgb): number {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    }
+
+    /**
+     * A translucent fill as the filter leaves it: each of the four chained
+     * drops lays the outline, at the fill's own alpha, under what is
+     * already there, so a wall's interior darkens a little at every step
+     * before it meets the plate.
+     */
+    function throughOutline([r, g, b, a]: Rgba, outline: Rgb, under: Rgb): Rgb {
+        let colour: Rgb = [r * a, g * a, b * a];
+        let alpha = a;
+        for (let drop = 0; drop < 4; drop++) {
+            const shadow = (1 - alpha) * alpha;
+            colour = colour.map((c, i) => c + shadow * outline[i]) as Rgb;
+            alpha += shadow;
+        }
+        return colour.map((c, i) => c + (1 - alpha) * under[i]) as Rgb;
+    }
+
+    const WHITE: Rgb = [255, 255, 255];
+    const BLACK: Rgb = [0, 0, 0];
+    const PLATE = rgba(raw('dhud-plate-bg'));
+    const ON_WHITE = over(PLATE, WHITE);
+    const ON_BLACK = over(PLATE, BLACK);
+    const OUTLINE = over(rgba(raw('dhud-map-outline')), WHITE);
+    const MARKERS = Object.entries(MARKER_COLOURS).map(([name, hex]) => [name, over(rgba(hex), WHITE)] as const);
+
+    it('composites the plate over white to the colour the comments name', () => {
+        expect(ON_WHITE.map(Math.round)).toEqual([86, 91, 107]);
+    });
+
+    it('draws the outline opaque, so a ring is the same colour on every floor', () => {
+        expect(rgba(raw('dhud-map-outline'))[3]).toBe(1);
+    });
+
+    it.each(MARKERS)('the %s mark holds 3:1 against the outline that rings it', (_name, colour) => {
+        expect(contrast(colour, OUTLINE)).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each(MARKERS)('the %s mark holds 3:1 against the plate over a black floor', (_name, colour) => {
+        expect(contrast(colour, ON_BLACK)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('the outline holds 3:1 against the plate over a white floor', () => {
+        expect(contrast(OUTLINE, ON_WHITE)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('an explored wall, darkened by its own outline, holds 3:1 against the plate on both floors', () => {
+        const wall = rgba(WALL_FILL);
+        expect(contrast(throughOutline(wall, OUTLINE, ON_WHITE), ON_WHITE)).toBeGreaterThanOrEqual(3);
+        expect(contrast(throughOutline(wall, OUTLINE, ON_BLACK), ON_BLACK)).toBeGreaterThanOrEqual(3);
     });
 });
