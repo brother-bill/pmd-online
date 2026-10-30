@@ -208,12 +208,17 @@ async function frameOnFloor(page) {
         const viewH = before.height / zoom;
         const fit = (want, lo, size, view) =>
             size <= view ? lo + size / 2 : Math.min(Math.max(want, lo + view / 2), lo + size - view / 2);
-        const x = fit((at.x + 0.5) * 24, before.bounds.x, before.bounds.width, viewW);
-        const y = fit((at.y + 0.5) * 24, before.bounds.y, before.bounds.height, viewH);
+        // The dungeon camera has no bounds set; the floor's size is the
+        // minimap's, at its 6 px a tile, and a tile is 24 world px.
+        const map = document.querySelector('app-dungeon-minimap canvas');
+        const floorW = (map.width / 6) * 24;
+        const floorH = (map.height / 6) * 24;
+        const x = fit((at.x + 0.5) * 24, 0, floorW, viewW);
+        const y = fit((at.y + 0.5) * 24, 0, floorH, viewH);
         await api.cameraFly({ fromX: x, fromY: y, toX: x, toY: y, zoom, ms: 0, refollow: false });
         return api.cameraFrame();
     }, MINIMAP_ZOOM_STEP);
-    console.log('camera', JSON.stringify({ zoom: frame.zoom, bars: frame.bars, bounds: frame.bounds }));
+    console.log('camera', JSON.stringify({ zoom: frame.zoom, view: frame.worldView }));
 }
 
 /** The whole page, then the map element alone at device pixels. */
@@ -223,6 +228,12 @@ async function shootMap(page, name) {
 }
 
 async function captureMinimap(browser) {
+    // `PMD_CAPTURE_ONLY=xray` re-takes the second half alone.
+    if (process.env.PMD_CAPTURE_ONLY !== 'xray') await captureMinimapFarsight(browser);
+    await captureMinimapNotices(browser);
+}
+
+async function captureMinimapFarsight(browser) {
     const page = await newPage(browser, DESKTOP);
     await holdItem(page, 'farsight_specs');
     for (const [name, floor] of Object.entries(FLOORS)) {
@@ -237,8 +248,16 @@ async function captureMinimap(browser) {
         await backToSquare(page);
     }
 
-    // X-Ray Specs: their notice, and the items and foes they reveal on
-    // ground not yet walked; then the Blinder's notice over the empty plate.
+    await page.context().close();
+}
+
+/**
+ * X-Ray Specs: their notice, and the items and foes they reveal on ground
+ * not yet walked; then the Blinder's notice over the empty plate. Its own
+ * page: a third floor on one page takes the renderer down.
+ */
+async function captureMinimapNotices(browser) {
+    const page = await newPage(browser, DESKTOP);
     await holdItem(page, 'xray_specs');
     for (const [name, floor] of Object.entries(FLOORS)) {
         await enterFloor(page, floor, { spare: true });
