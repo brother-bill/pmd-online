@@ -415,10 +415,11 @@ test.describe('desktop, 2560x1440', () => {
         const { page } = game;
 
         // The house, where the dock holds the most in 2D (the shared page
-        // chose 2D): the Chat pill, Decorate and Residents. A cabin (tier 0
-        // is a tent), with Phaser's loop asleep for the write. The square's
-        // chat stands up first: leave before it does and the house's dock
-        // has no Chat pill (measured against the e2e build, 2026-10-30).
+        // chose 2D): the chat's resting form, Decorate and Residents. A
+        // cabin (tier 0 is a tent), with Phaser's loop asleep for the write.
+        // The square's chat stands up first: leave before it does and the
+        // house's dock has no chat item (measured against the e2e build,
+        // 2026-10-30).
         await waitForChatLayer(page);
         await page.evaluate(() => {
             const api = (window as any).__pmdTestApi;
@@ -437,7 +438,11 @@ test.describe('desktop, 2560x1440', () => {
         );
         await waitForPlayerControl(page);
         const dock = page.locator('app-hud-dock');
-        await expect(dock.locator('.dungeon-chat-open')).toBeVisible();
+        // The chat's resting form is the bare pill until a line exists, then
+        // the resting transcript (chat-widget's surface). The shared page
+        // keeps lines an earlier spec said, so either may be the one here.
+        // ('.dungeon-chat-open' is the dungeon's form, never the house's.)
+        await expect(dock.locator('.chat-pill, .chat-panel.in-dock')).toBeVisible();
         await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
 
@@ -657,7 +662,7 @@ test.describe('world text at every DPR (R22)', () => {
  * another. Polled, since the dock lays out after the scene it serves.
  */
 async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
-    // At least the Chat pill.
+    // At least the chat's resting form.
     await expect
         .poll(async () => dockLayoutFaults(await readDockLayout(page), 'below-strip', 1), {
             message: `${where}: the HUD dock against the canvas strip`,
