@@ -513,8 +513,7 @@ describe('an area move lands a number and its particle on every body it reached'
             const staged = presenter.stage(AREA);
             while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
 
-            type Label = { busy: boolean; owner?: string; value: number };
-            const pool = (presenter as unknown as { pool: Label[] }).pool;
+            const pool = (presenter as unknown as { pool: { busy: boolean; owner?: string; value: number }[] }).pool;
             /** Per frame: each body's live numbers. */
             const seen: Map<string, number[]>[] = [];
             let done = false;
