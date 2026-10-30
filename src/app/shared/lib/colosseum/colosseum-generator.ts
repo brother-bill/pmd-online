@@ -18,7 +18,7 @@ import { filterImplementedMoves } from '../dungeon/turn-system/move-support';
 import { getPMDMove, pmdDefaultMoveset, pmdGenerations } from '../pokemon-data';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { copiesCap } from './colosseum-army';
-import { estimateOdds, favouriteShare, priceIsHonest, type ColosseumOdds } from './colosseum-book';
+import { estimateOdds, favouriteShare, type ColosseumOdds } from './colosseum-odds';
 import type { ColosseumFighterSpec, ColosseumMatchup, ColosseumSide } from './colosseum-types';
 
 /**
@@ -447,7 +447,7 @@ export async function generateRow(bout: number, options: GenerateOptions): Promi
         // probes are noisy (48 sims) and the band can be narrow.
         const inBand = (o: ColosseumOdds) => {
             const fav = favouriteShare(o);
-            return fav >= row.band[0] && fav <= row.band[1] && priceIsHonest(o, bout);
+            return fav >= row.band[0] && fav <= row.band[1];
         };
         let n = best;
         for (let measure = 0; measure < 2; measure++) {

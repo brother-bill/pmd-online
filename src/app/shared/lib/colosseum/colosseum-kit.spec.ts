@@ -14,7 +14,7 @@ import {
     rollOffer,
     uniqueSignatures,
 } from './colosseum-kit';
-import { spoilsOffer, stallOffer } from './colosseum-receipt';
+import { armySpoilsOffer, armyStallOffer, type ArmyReceipt } from './colosseum-army-receipt';
 import type { KitPiece, KitRarity } from './colosseum-types';
 
 const C = BALANCE.colosseum;
@@ -76,9 +76,9 @@ describe('rollKitPiece: pieces that change the fight', () => {
 });
 
 describe('an offer never repeats a piece (owner, 2026-10-27)', () => {
-    it('three Spoils are always three different pieces, over thousands of offers', () => {
+    it('an offer of three is always three different pieces, over thousands of offers', () => {
         for (let seed = 0; seed < 3000; seed++) {
-            const offer = rollOffer(mulberry32(seed), C.spoilsChoices, i => `s${i}`);
+            const offer = rollOffer(mulberry32(seed), 3, i => `s${i}`);
             expect(new Set(offer.map(pieceSignature)).size).toBe(offer.length);
         }
     });
@@ -93,14 +93,15 @@ describe('an offer never repeats a piece (owner, 2026-10-27)', () => {
         }
     });
 
-    it('the receipt\'s Spoils and stall are distinct from each other and from the kit\'s unique pieces', () => {
+    it('the receipt\'s Spoils and stall offers are distinct, the Spoils keep out the kit\'s unique pieces, the stall sells no legendary', () => {
         const kit = [makePiece('k', 'quickClaw', 'uncommon')!];
         for (let seed = 0; seed < 500; seed++) {
-            const spoils = spoilsOffer(seed, 2, kit);
-            const stall = stallOffer(seed, 3, kit, spoils);
-            const sigs = [...spoils, ...stall].map(pieceSignature);
-            expect(new Set(sigs).size).toBe(sigs.length);
-            expect([...spoils, ...stall].some(p => p.template === 'quickClaw')).toBe(false);
+            // Only what the offers read: the seed, the bout just played or next, and the kit.
+            const r = { runSeed: seed, last: { bout: 1 }, run: { bout: 2, kit } } as unknown as ArmyReceipt;
+            const spoils = armySpoilsOffer(r);
+            const stall = armyStallOffer(r);
+            for (const offer of [spoils, stall]) expect(new Set(offer.map(pieceSignature)).size).toBe(offer.length);
+            expect(spoils.some(p => p.template === 'quickClaw')).toBe(false);
             expect(stall.some(p => p.rarity === 'legendary')).toBe(false);
         }
     });

@@ -2292,12 +2292,12 @@ export const BALANCE = {
     dojoBestOfMax: 7,
     // ─── The Colosseum (doc 64) ───
     /**
-     * Every Colosseum number: the bout ladder, the book, the kit, the Poké
-     * buy-in and its guards. The owner's rule (2026-10-26) is that the mode
-     * is tuned from HERE, quickly, so nothing below is restated in code.
-     * `scripts`-free harness: `pnpm run sim:colosseum` (doc 64 §9.2) measures
-     * what a change to this block does to the odds bands and to every bot's
-     * EV before it ships.
+     * Every Colosseum number: the bank's ladder, the army run, its money,
+     * the kit, seeds and orbs. The owner's rule (2026-10-26) is that the
+     * mode is tuned from HERE, quickly, so nothing below is restated in code.
+     * `pnpm sim:colosseum runs` (doc 64 v2 §13.2) plays the army bots over
+     * whole runs and measures what a change to this block does to how far a
+     * run gets and what it earns, before it ships.
      */
     colosseum: {
         /**
@@ -2307,15 +2307,14 @@ export const BALANCE = {
          */
         playerOpen: false,
         /**
-         * The card, one row per bout (the last row is the Finale). `bodies`
-         * is the TOTAL head count the generator aims for (both sides), so
-         * the card grows from a 2v1 opener to a 30v30 Finale; `levels` is the
-         * band fighters are drawn from; `band` is the favourite's win
-         * probability the bank must land in. `pit` is the arena the bout is
-         * fought in, in 24px tiles, sized for the head count.
-         *
-         * No band reaches past ~0.92: the book's 1.05 floor would pay a
-         * heavier favourite more than 1 − edge (`priceIsHonest`).
+         * The bank's ladder, one row per tier (the last row is the big
+         * night's). `bodies` is the TOTAL head count the generator aims for
+         * (both sides), from a 2v1 opener to a 30v30; `levels` is the band
+         * fighters are drawn from; `band` is the favourite's win share the
+         * generator sizes a row into. `pit` is the arena the row is fought
+         * in, in 24px tiles, sized for the head count. The exhibitions play
+         * whole rows; the army run reads one side of rows `cardRows`, cut to
+         * six (doc 64 v2 §3.2).
          */
         ladder: [
             { bodies: [3, 5], levels: [8, 14], band: [0.8, 0.92], pit: [16, 10] },
@@ -2378,36 +2377,6 @@ export const BALANCE = {
          */
         formationDepth: 3,
         /**
-         * A placed formation is priced on its own (doc 64 §1.6): the bank's
-         * line is for the default line-up, and the harness measured a moved
-         * formation worth anything from −60 to +60pp on one row (one row
-         * up or down is enough). So a custom formation is simulated with
-         * the backer's kit on `formationPriceSims[bout]` seeds, and the
-         * book's probability is that share plus `formationNoiseK` standard
-         * errors: the margin that keeps a player who re-places and
-         * re-prices from finding a price the noise flattered. 3 since
-         * 2026-10-27: at 2, the formation oracle (pick on one set of sims,
-         * score on another) returned 1.01 per Poké at bout 8; at 3 every
-         * bout is under 0.97 (doc 64 §9.2).
-         */
-        formationPriceSims: [400, 400, 400, 320, 320, 240, 240, 200, 200],
-        formationNoiseK: 3,
-        /**
-         * The one formation the book refuses (owner, 2026-10-27: price,
-         * don't refuse, unless it can be abused): a LOCK, one whose upper
-         * estimate of the win share times the lowest multiple (×1.01),
-         * plus the draws it pushes, would return more than this per Poké
-         * staked. In practice a side that wins ≥ ~96% of 400 trials.
-         */
-        formationMaxEv: 1,
-        /**
-         * Work per frame while a formation is priced (ms). The arena stands
-         * still meanwhile (only the cursor pulses), so the sims take most
-         * of each frame: at 24 ms a bout-1 price took ~40 s in a headless
-         * browser, the frames' own cost dwarfing the sims between them.
-         */
-        formationPriceSliceMs: 120,
-        /**
          * Friendly fire (`EnemyAI`, `neutralSides` only). A move that also
          * washes over the user's own side (Magnitude, Earthquake, Surf,
          * Explosion: `target: 'all'`) is fired only when the foes it hits
@@ -2422,59 +2391,26 @@ export const BALANCE = {
         /** `getDungeonLevel` the sim reports: past every BP-cap row. */
         dungeonLevel: 999,
 
-        // The book (doc 64 §1.3). Payout multiple = (1 − edge) / p.
-        edgeOpen: 0.06,
-        edgeClose: 0.08,
-        /**
-         * The lowest multiple the book pays (was 1.05). A placed formation
-         * or a strong kit can make a side a near-certainty; the owner
-         * (2026-10-27) wants such a bet PRICED rather than refused, so the
-         * book goes down to ×1.01 and steps by `multipleFineStep` below
-         * `multipleFineBelow`, where a 0.05 step would be a tenth of the
-         * whole payout.
-         */
-        multipleMin: 1.01,
-        multipleMax: 10,
-        multipleStep: 0.05,
-        multipleFineStep: 0.01,
-        multipleFineBelow: 1.2,
-        /** The Finale is "double or nothing", less the house (§1.4). */
-        finaleMultipleMin: 1.7,
-        finaleMultipleMax: 2,
-
-        // Sims per estimate.
+        // Sims per estimate (the generator, offline).
         bankSims: 400,
         bankSizingSims: 48,
-        liveSims: 96,
-        closingSims: 200,
 
-        // The Poké buy-in (owner, 2026-10-26: "real Poké buy-in, cap 10,000").
-        /** The buy-in is carried Poké only, never the bank (doc 38's rule). */
-        minBuyIn: 500,
-        maxBuyIn: 10_000,
-        buyInStep: 100,
-        /** One stake, any bout, the Finale included, never exceeds this. */
-        maxStake: 10_000,
-        /** The ante, as a share of the BUY-IN, per bout (Finale excluded). */
-        anteShare: [0.05, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.1],
-        /** A stake is at most this share of the purse before the Finale. */
-        tableLimitShare: 0.5,
         /**
-         * Net Poké a player may WIN from the Colosseum in one UTC day; past
-         * it Marowak closes the gate until tomorrow. With every strategy
-         * below 1.0 EV this never binds an honest player for long; it bounds
-         * what an undiscovered positive-EV build or a save rollback can mint
-         * in a day (doc 64 §1.4).
+         * Net Poké a player may WIN from the Colosseum in one UTC day
+         * (payouts less entry fees); past it Marowak closes the gate until
+         * tomorrow, and a run already going finishes. The arena's whole net
+         * output for a day: a run's payout has a fixed ceiling, so this
+         * bounds what a strong player, or a save rollback, can mint
+         * (doc 64 v2 §5.1 E2, §5.3).
          */
         dailyNetWinCap: 30_000,
 
-        // The kit (doc 64 §4). Owner, 2026-10-27: "this game is trying too
+        // The kit (doc 64 §4.2). Owner, 2026-10-27: "this game is trying too
         // hard to be fair … we should at least err more on the side of fun".
         // So a piece is a real held item, a move tutor, a revive, a
         // reinforcement or an evolution, and the numbers on the plain ones
-        // are several percent to tens of percent. The economy stays sane
-        // through the stake cap, the daily cap and the book pricing the kit
-        // into the line (`kitPriceShare`, `colosseum-kit-price.ts`).
+        // are several percent to tens of percent. Nothing prices it: it
+        // equips onto the army, and a strong kit is simply strong.
         kitSlots: 3,
         /** How often each rarity rolls in the Spoils. A legendary is a run's story. */
         pieceRarityWeights: { common: 50, uncommon: 32, rare: 15, legendary: 3 },
@@ -2531,47 +2467,6 @@ export const BALANCE = {
             'Dark Pulse', 'Dragon Pulse', 'Flash Cannon', 'Sludge Bomb', 'Air Slash', 'Brick Break',
             'X-Scissor', 'Rock Slide', 'Iron Head', 'Crunch', 'Body Slam', 'Aerial Ace',
         ],
-        /** Stall price of a piece, as a share of the buy-in, by rarity. */
-        piecePriceShare: { common: 0.02, uncommon: 0.035, rare: 0.06, legendary: 0.1 },
-        stallAfter: [3, 6],
-        stallSize: 4,
-        /** Spoils after every bout but the last: take one of this many, free (§1.1). */
-        spoilsChoices: 3,
-        /**
-         * Pricing the kit into the line (doc 64 §4.4). The book adds the
-         * backed side's kit lift (`kitLift`: the harness's measured lift of
-         * each piece, `colosseum-kit-power.generated.ts`, combined as each
-         * piece cutting the side's chance of losing) to its probability: in
-         * full up to the TYPICAL kit's lift for that bout, and this share of
-         * whatever a build adds past it.
-         *
-         * 1 = the whole kit is priced, so no kit is a better bet than no kit
-         * (every strategy bot under 1.00 per Poké, doc 64 §9.2). The first
-         * draft had 0.5 ("a lucky build keeps half its edge"); measured, that
-         * returned 1.1–1.4 per Poké on strong builds in bouts 1–4 and is a
-         * Poké faucet. Owner sign-off pending (2026-10-27).
-         */
-        kitPriceShare: 1,
-        /**
-         * Charged on top of the kit's priced lift: the per-piece lifts are a
-         * bout's averages, and a player who knew a row's true odds with the
-         * kit (the harness's `oracle` bot, 40 private sims a side a bout)
-         * returned 1.00–1.02 per Poké without it (doc 64 §9.2).
-         */
-        kitPriceMargin: 0.1,
-        /**
-         * The lowest multiple on a kitted line, at any bout, the Finale
-         * included (it replaces the ×1.7 double-or-nothing floor there). The
-         * kit can make the backed side a near-certainty, and at ×1.01 a bet
-         * that cannot lose returns 1.01 per Poké: a riskless grind. At ×1.00
-         * a sure thing returns the stake, so no kitted bet is ever worth more
-         * than it risks. (Was ×1.25 at the Finale: a kitted Finale lock
-         * returned 1.25 per Poké.)
-         */
-        kitMultipleMin: 1,
-
-        // Gallery bets (multiplayer, doc 64 §6): real carried Poké.
-        galleryMaxBet: 1000,
 
         // Hop-in (doc 64 §3.6). The bell is drawn from the bout's sealed
         // seed on a stream of its own (`colosseum-hop-in.ts`), so whether
@@ -2584,9 +2479,7 @@ export const BALANCE = {
         hopInPerRun: 2,
 
         // ─── v2: the army run (doc 64 v2 §1, §5, §6; v2.1 rules, owner 2026-10-29) ───
-        // Read by the v2 run core (`colosseum-army*.ts`, `colosseum-opponents.ts`)
-        // only; the v1 run and receipt above keep their own keys until the
-        // cutover deletes them (§13.1).
+        // Read by the run core (`colosseum-army*.ts`, `colosseum-opponents.ts`).
         /** Bouts in a v2 run, the Final included (owner, 2026-10-29: "only keep 6 bouts"). */
         bouts: 6,
         /**
@@ -2640,11 +2533,20 @@ export const BALANCE = {
          */
         opponentCap: [1, 2, 3, 4, 5, 6],
         /**
-         * The level the whole army fights at, per bout: the midpoint of the
-         * bout's ladder `levels`, rounded down. The opponent keeps the
-         * bank's own levels.
+         * The level the whole army fights at, per bout. It climbs every bout,
+         * so the player sees the team grow; how hard each bout is comes from
+         * `opponentLevelShift` beside it (doc 64 v2 §9.4).
          */
-        armyLevel: [11, 16, 20, 26, 30, 36],
+        armyLevel: [16, 19, 22, 27, 31, 36],
+        /**
+         * Levels added to every opponent fighter per bout, on top of the
+         * bank's (1 to 100): the curve's knob. Tuned with `pnpm sim:colosseum
+         * curve` and `runs` so the reference army wins about 75% of the 1v1
+         * opener, falling to about 40% of the Final (doc 64 v2 §9.4). Uneven
+         * because the bank's ladder rows are: a row's sides were sized for
+         * thirty a side, not cut to six.
+         */
+        opponentLevelShift: [-2, -1, 3, -2, 8, 5],
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

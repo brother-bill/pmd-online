@@ -18,6 +18,8 @@ import type { ColosseumFighterSpec, ColosseumSide } from './colosseum-types';
  *   `opponentFighters` keeps one of each species first, so the cut keeps
  *   the side's variety and its legends and megas, and fills with copies only
  *   where the side has fewer species than the cap;
+ * - its levels are the bank's moved by the bout's `opponentLevelShift`,
+ *   the per-bout difficulty knob the army bots tuned (doc 64 v2 §9.4);
  * - no species is an opponent twice in a run (§7 V1). That is `drawCard`'s
  *   draw (`drawDistinctRows`) reading only the opponent's CUT side, so
  *   fighters that never fight cannot crowd a row out; where the bank leaves
@@ -92,9 +94,20 @@ export function cutSide(fighters: readonly ColosseumFighterSpec[], cap: number):
     return fighters.filter(f => picked.has(f));
 }
 
-/** The fighters a row's side fields against the army in bout `bout`: the side cut to the bout's cap. */
+/** The levels bout `bout`'s opponent is moved by from the bank's (`opponentLevelShift`). */
+export function opponentLevelShiftFor(bout: number): number {
+    return C.opponentLevelShift[Math.max(0, Math.min(FINAL_BOUT, Math.floor(bout)))] ?? 0;
+}
+
+/**
+ * The fighters a row's side fields against the army in bout `bout`: the
+ * side cut to the bout's cap, each fighter moved by the bout's
+ * `opponentLevelShift` (1 to 100). Moves stay the bank's.
+ */
 export function opponentFighters(row: ColosseumBankRow, side: ColosseumSide, bout: number): ColosseumFighterSpec[] {
-    return cutSide(row.matchup[side], opponentCapFor(bout));
+    const shift = opponentLevelShiftFor(bout);
+    const cut = cutSide(row.matchup[side], opponentCapFor(bout));
+    return shift === 0 ? cut : cut.map(f => ({ ...f, level: Math.max(1, Math.min(100, f.level + shift)) }));
 }
 
 /** The run's bout a ladder row is fought in (-1: a row the run never plays). */

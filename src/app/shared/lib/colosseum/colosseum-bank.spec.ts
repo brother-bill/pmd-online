@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../../config/balance.config';
 import { bankFileName, bankMatchesSim, bankRowsFor, cardRepeats, drawBankRow, drawCard, parseColosseumBank } from './colosseum-bank';
-import { favouriteShare, priceIsHonest } from './colosseum-book';
+import { favouriteShare } from './colosseum-odds';
 import { colosseumSimVersion } from './colosseum-fingerprint';
 import { copiesCap } from './colosseum-generator';
 
@@ -109,7 +109,6 @@ describe('the shipped bank and the sim fingerprint', () => {
                 const fav = favouriteShare(r.odds);
                 expect(fav).toBeGreaterThanOrEqual(C.ladder[bout]!.band[0]);
                 expect(fav).toBeLessThanOrEqual(C.ladder[bout]!.band[1]);
-                expect(priceIsHonest(r.odds, bout)).toBe(true);
             }
         }
     });

@@ -1,23 +1,28 @@
 #!/usr/bin/env node
 /**
- * `pnpm sim:colosseum <command> [--shards N]` — the Colosseum odds harness
- * (doc 64 §9.2). Fans a command out over N vitest processes (one per core by
- * default), each running `src/testing/colosseum/colosseum-harness.run.ts`
- * with `COLOSSEUM_SHARD=i/N`, then runs the command's merge step.
+ * `pnpm sim:colosseum <command> [--shards N] [--check]` — the Colosseum
+ * harness (doc 64 v2 §13.2). Fans a command out over N vitest processes,
+ * each running `src/testing/colosseum/colosseum-harness.run.ts` with
+ * `COLOSSEUM_SHARD=i/N`, then runs the command's merge step.
  *
- *   bench      sim cost per bout and per turn at 2v1, 10v10, 30v30 (one process)
+ *   bench      sim cost per bout and per turn, 1v1 to 6v6 in the run's pits and the 30v30 exhibition (one process)
  *   bank       generate the matchup bank → public/colosseum/bank.v<simVersion>.json
  *   calibrate  re-measure the bank on fresh seeds + mirror fairness
- *   items      measure every kit piece's lift → src/app/shared/config/colosseum-kit-power.generated.ts
- *              (needs the bank), and the named builds' EV at the priced line
- *   runs       strategy bots over whole runs, every bout really simulated (needs items)
- *   formations the formation oracle: placements priced, then scored on held-out sims
- *   roster     species per side and repeats per run over real cards (one process)
- *   all        bank, calibrate, items, runs, formations, bench in order
+ *   items      report: what one seed or orb stack, and one kit piece, adds to an army's win share, per bout
+ *   runs       the army bots over whole runs through the receipt, every bout really simulated;
+ *              --check fails when a §13.2 target is missed
+ *   curve      the reference army's win share per bout at army levels around `armyLevel`, and the
+ *              level each bout's target share wants (the tuning aid for `armyLevel`)
+ *   roster     species per side, and repeats per run over real cards (one process)
+ *   all        bank, calibrate, items, runs, bench in order
  *
  * --resume keeps a killed run's bank shards (same --shards) and finishes them.
+ * A shard is a vitest process (~1.5 GB); the default is one per core, at most
+ * 10, so pass --shards on a box with a CPU or memory quota.
  *
  * Reports land in node_modules/.cache/colosseum/*.txt (COLOSSEUM_OUT overrides).
+ * `runs` reads COLOSSEUM_RUNS (2000 a bot), COLOSSEUM_ORACLE_RUNS (300) and
+ * COLOSSEUM_BOTS (a comma list) from the environment.
  */
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -44,15 +49,16 @@ const killAll = () => {
 process.on('exit', killAll);
 const command = args.find((a, i) => !a.startsWith('--') && (shardFlag < 0 || i !== shardFlag + 1)) ?? 'bench';
 
-const SHARDED = new Set(['bank', 'calibrate', 'items', 'runs', 'formations']);
+const SHARDED = new Set(['bank', 'calibrate', 'items', 'runs', 'curve']);
 const resume = args.includes('--resume');
+const check = args.includes('--check');
 
 function vitest(cmd, shard, of) {
     return new Promise((done, fail) => {
         const child = spawn('npx', ['vitest', 'run', '--config', 'vitest.colosseum.config.ts', '--reporter=dot'], {
             cwd: app,
             stdio: ['ignore', 'pipe', 'pipe'],
-            env: { ...process.env, COLOSSEUM_CMD: cmd, COLOSSEUM_SHARD: `${shard}/${of}`, COLOSSEUM_OUT: out },
+            env: { ...process.env, COLOSSEUM_CMD: cmd, COLOSSEUM_SHARD: `${shard}/${of}`, COLOSSEUM_OUT: out, ...(check ? { COLOSSEUM_CHECK: '1' } : {}) },
             // Its own process group, so a failed run can stop the shard's workers too.
             detached: true,
         });
@@ -95,7 +101,7 @@ async function run(cmd) {
     process.stdout.write(readFileSync(join(out, `${cmd}.txt`), 'utf8'));
 }
 
-const order = command === 'all' ? ['bank', 'calibrate', 'items', 'runs', 'formations', 'bench'] : [command];
+const order = command === 'all' ? ['bank', 'calibrate', 'items', 'runs', 'bench'] : [command];
 try {
     for (const cmd of order) await run(cmd);
 } catch (err) {

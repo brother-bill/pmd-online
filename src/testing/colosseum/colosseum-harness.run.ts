@@ -4,6 +4,44 @@ import { describe, it } from 'vitest';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { mixSeed } from '../../app/shared/lib/dungeon/rng';
+import { chebyshev } from '../../app/shared/lib/dungeon/grid-util';
+import { createEntityStats } from '../../app/shared/lib/dungeon/turn-system/entity-stats-factory';
+import type { DungeonEntity, GridPosition } from '../../app/shared/lib/dungeon/turn-system/entity-types';
+import { getPMDMove, pmdGenerations } from '../../app/shared/lib/pokemon-data';
+import { calcPMDTypeEffectiveness } from '../../app/shared/lib/pokemon-data/pmd-type-effectiveness';
+import type { TypeName } from '@pkmn/data';
+import { armyLevelFor, armyMatchup, armyMoves } from '../../app/shared/lib/colosseum/colosseum-army';
+import {
+    armyNextOpponent,
+    armyPhase,
+    armyRecruitOffer,
+    armySpoilsOffer,
+    armySpoilsPouch,
+    armyStallOffer,
+    armyStallStacks,
+    buyArmyStallPiece,
+    buyArmyStallStack,
+    cashOutArmyRun,
+    closeArmyStall,
+    recruitArmy,
+    sealArmyBout,
+    settleArmyBout,
+    startArmyRunReceipt,
+    takeArmySpoils,
+    takeArmySpoilsPouch,
+    useArmyConsumable,
+    type ArmyReceipt,
+    type ArmyRecruitChoice,
+    type ArmyStepResult,
+    type ColosseumDay,
+} from '../../app/shared/lib/colosseum/colosseum-army-receipt';
+import {
+    finalBetStake,
+    runCeiling,
+    stallPrice,
+    type ArmyEndReason,
+    type BoutOutcome,
+} from '../../app/shared/lib/colosseum/colosseum-army-run';
 import {
     bankFileName,
     bankRowsFor,
@@ -13,66 +51,47 @@ import {
     type ColosseumBankRow,
 } from '../../app/shared/lib/colosseum/colosseum-bank';
 import {
-    estimateFormationOdds,
-    estimateOdds,
-    favouriteShare,
-    formationMultiple,
-    payoutMultiple,
-    priceIsHonest,
-} from '../../app/shared/lib/colosseum/colosseum-book';
+    COLOSSEUM_CONSUMABLES,
+    CONSUMABLE_IDS,
+    orbReach,
+    stackPrice,
+    type ConsumableStack,
+} from '../../app/shared/lib/colosseum/colosseum-consumables';
 import { colosseumSimVersion } from '../../app/shared/lib/colosseum/colosseum-fingerprint';
 import { copiesCap, fighterMoves, generateRow } from '../../app/shared/lib/colosseum/colosseum-generator';
 import { KIT_TEMPLATES, makePiece } from '../../app/shared/lib/colosseum/colosseum-kit';
-import {
-    kitLift,
-    kitPriceLift,
-    pieceLift,
-    plainKey,
-    pricedKitLift,
-    referenceValue,
-    typeReach,
-    type KitPowerTable,
-} from '../../app/shared/lib/colosseum/colosseum-kit-price';
-import { spoilsOffer, stallOffer } from '../../app/shared/lib/colosseum/colosseum-receipt';
-import {
-    FINALE_BOUT,
-    buyPiece,
-    canPlay,
-    cashOut,
-    settleBout,
-    stakeLimits,
-    stallOpen,
-    startRun,
-} from '../../app/shared/lib/colosseum/colosseum-run';
+import { estimateOdds, favouriteShare } from '../../app/shared/lib/colosseum/colosseum-odds';
+import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/shared/lib/colosseum/colosseum-opponents';
 import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/shared/lib/colosseum/colosseum-sim';
 import type {
     ColosseumFighterSpec,
-    ColosseumKits,
     ColosseumMatchup,
-    ColosseumSide,
+    ConsumableId,
+    ConsumableUse,
     KitPiece,
     KitRarity,
 } from '../../app/shared/lib/colosseum/colosseum-types';
-import { createEntityStats } from '../../app/shared/lib/dungeon/turn-system/entity-stats-factory';
-import type { GridPosition } from '../../app/shared/lib/dungeon/turn-system/entity-types';
 
 /**
- * `pnpm sim:colosseum <command>` (doc 64 §9.2): the offline odds harness.
+ * `pnpm sim:colosseum <command>` (doc 64 v2 §13.2): the offline harness.
  *
  * It runs under vitest (`vitest.colosseum.config.ts`) because the combat
  * chain imports Angular-decorated modules plain Node cannot load. The
  * command, the shard and the output folder come in through the
  * environment; `scripts/colosseum-sim.mjs` fans a command out over one
- * process per core and then runs its `merge-*` step.
+ * process per shard and then runs its `merge-*` step.
  *
  * Commands: bench, bank, merge-bank, calibrate, merge-calibrate, items,
- * merge-items, runs, merge-runs, formations, merge-formations.
+ * merge-items, runs, merge-runs, curve, merge-curve, roster.
  */
 
 const C = BALANCE.colosseum;
+const P = BALANCE.colosseumPresenter;
 const CMD = process.env['COLOSSEUM_CMD'] ?? 'bench';
 const [SHARD, SHARDS] = (process.env['COLOSSEUM_SHARD'] ?? '0/1').split('/').map(Number) as [number, number];
 const OUT = resolve(process.env['COLOSSEUM_OUT'] ?? 'node_modules/.cache/colosseum');
+/** `--check`: fail the merge when a §13.2 target is missed. */
+const CHECK = process.env['COLOSSEUM_CHECK'] === '1';
 /** The app root: `scripts/colosseum-sim.mjs` runs every shard from it. */
 const APP = process.cwd();
 const BANK_DIR = join(APP, 'public/colosseum');
@@ -92,12 +111,20 @@ const shardFiles = (prefix: string) =>
         .map(f => JSON.parse(readFileSync(join(OUT, f), 'utf8')) as unknown);
 const mine = (job: number) => job % SHARDS === SHARD;
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length);
+const quantile = (xs: readonly number[], q: number) => {
+    const sorted = [...xs].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0;
+};
+const se = (xs: readonly number[]) => {
+    const m = mean(xs);
+    return Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, xs.length - 1) / Math.max(1, xs.length));
+};
 
 function loadBank(): ColosseumBank {
     const file = join(BANK_DIR, bankFileName(colosseumSimVersion()));
     return JSON.parse(readFileSync(file, 'utf8')) as ColosseumBank;
 }
-
 
 // ─── bench ────────────────────────────────────────────────────────────────
 
@@ -110,9 +137,12 @@ async function benchSide(species: string[], n: number, level: number): Promise<C
     return out;
 }
 
+/** The army run's sizes in their own pits (doc 64 v2 §1.1), and the exhibitions' 10v10 and 30v30. */
 async function bench(): Promise<void> {
     const cases: [string, number, number, number, number, [number, number]][] = [
-        ['2v1', 2, 1, 14, 20, [16, 10]],
+        ['1v1', 1, 1, 11, 11, [12, 8]],
+        ['3v3', 3, 3, 20, 20, [14, 8]],
+        ['6v6', 6, 6, 36, 36, [16, 10]],
         ['10v10', 10, 10, 24, 24, [24, 16]],
         ['30v30', 30, 30, 36, 36, [34, 20]],
     ];
@@ -123,8 +153,8 @@ async function bench(): Promise<void> {
             id: name,
             bout: 0,
             archetype: 'bench',
-            red: await benchSide(['Machop', 'Geodude', 'Charmander', 'Pidgey'], r, lr),
-            blue: await benchSide(b === 1 ? ['Onix'] : ['Squirtle', 'Bulbasaur', 'Pikachu', 'Rattata'], b, lb),
+            red: await benchSide(['Machop', 'Geodude', 'Charmander', 'Pidgey', 'Eevee', 'Oddish'], r, lr),
+            blue: await benchSide(['Squirtle', 'Bulbasaur', 'Pikachu', 'Rattata', 'Sandshrew', 'Meowth'], b, lb),
             pit: { w: pit[0], h: pit[1] },
         };
         const sims = r >= 30 ? 30 : r >= 10 ? 120 : 400;
@@ -218,31 +248,27 @@ async function bank(): Promise<void> {
 
 function mergeBank(): void {
     const parts = shardFiles('bank') as { rows: ColosseumBankRow[]; simsSpent: number; tried: number; errors: string[] }[];
-    // Re-checked at merge: `allowancePp` may have been re-fitted since the rows were measured.
     // One row per id: a resumed shard may have measured a slot twice.
-    const all = [...new Map(parts.flatMap(p => p.rows).map(r => [r.matchup.id, r])).values()];
-    const rows = all.filter(r => priceIsHonest(r.odds, r.matchup.bout)).sort((a, b) => a.matchup.bout - b.matchup.bout || a.matchup.id.localeCompare(b.matchup.id));
+    const rows = [...new Map(parts.flatMap(p => p.rows).map(r => [r.matchup.id, r])).values()].sort(
+        (a, b) => a.matchup.bout - b.matchup.bout || a.matchup.id.localeCompare(b.matchup.id),
+    );
     const simVersion = colosseumSimVersion();
     mkdirSync(BANK_DIR, { recursive: true });
     // One row per line: a regenerated bank diffs row by row.
     const body = rows.map(r => JSON.stringify(r)).join(',\n');
     writeFileSync(join(BANK_DIR, bankFileName(simVersion)), `{"simVersion":"${simVersion}","rows":[\n${body}\n]}\n`);
-    const lines = [`simVersion ${simVersion}: ${rows.length} rows (${all.length - rows.length} dropped as no longer honestly priced), ${parts.reduce((s, p) => s + p.simsSpent, 0)} sims, ${parts.reduce((s, p) => s + p.tried, 0)} candidates`];
+    const lines = [`simVersion ${simVersion}: ${rows.length} rows, ${parts.reduce((s, p) => s + p.simsSpent, 0)} sims, ${parts.reduce((s, p) => s + p.tried, 0)} candidates`];
     for (let bout = 0; bout < C.ladder.length; bout++) {
         const b = rows.filter(r => r.matchup.bout === bout);
         const fav = b.map(r => favouriteShare(r.odds)).sort((x, y) => x - y);
         const bodies = b.map(r => r.matchup.red.length + r.matchup.blue.length);
         const arche = new Map<string, number>();
         for (const r of b) arche.set(r.matchup.archetype, (arche.get(r.matchup.archetype) ?? 0) + 1);
-        const eliteFav = b.filter(r => {
-            const redElite = r.matchup.red.length <= r.matchup.blue.length;
-            return (r.odds.red > r.odds.blue) === redElite;
-        }).length;
         lines.push(
             `bout ${bout}: ${b.length} rows, band ${C.ladder[bout]!.band.join('–')}, fav ${pct(fav[0] ?? 0)}–${pct(fav[fav.length - 1] ?? 0)} ` +
                 `(median ${pct(fav[Math.floor(fav.length / 2)] ?? 0)}), bodies ${Math.min(...bodies)}–${Math.max(...bodies)}, ` +
                 `draw ${pct(b.reduce((s, r) => s + r.odds.draw, 0) / Math.max(1, b.length))}, ` +
-                `smaller side favoured ${eliteFav}/${b.length}, ${[...arche].map(([k, v]) => `${k} ${v}`).join(', ')}`,
+                `${[...arche].map(([k, v]) => `${k} ${v}`).join(', ')}`,
         );
     }
     lines.push('', ...rosterLines({ simVersion, rows }));
@@ -256,11 +282,12 @@ const ROSTER_CARDS = 5000;
 
 /**
  * The roster report (owner, 2026-10-27): species per side and the most
- * copies of one, per bout; and over `ROSTER_CARDS` real cards, how many
- * species a run fields in more than one bout.
+ * copies of one, per ladder row; over `ROSTER_CARDS` exhibition cards, how
+ * many species fight in more than one bout; and over as many army runs,
+ * how many opponent species repeat.
  */
 function rosterLines(bankData: ColosseumBank): string[] {
-    const lines = ['roster: species per side (min/median/max), most copies of one species (cap at that size), per bout'];
+    const lines = ['roster: species per side (min/median/max), most copies of one species (cap at that size), per ladder row'];
     for (let bout = 0; bout < C.ladder.length; bout++) {
         const sides = bankRowsFor(bankData, bout).flatMap(r => [r.matchup.red, r.matchup.blue]);
         if (sides.length === 0) continue;
@@ -271,23 +298,26 @@ function rosterLines(bankData: ColosseumBank): string[] {
             return { most: Math.max(...c.values()), cap: copiesCap(s.length), n: s.length };
         });
         const worst = copies.reduce((w, c) => (c.most > w.most ? c : w), copies[0]!);
-        const big = sides.filter(s => s.length >= 25).map(s => new Set(s.map(f => f.species)).size);
         lines.push(
-            `  bout ${bout + 1}: species ${species[0]}/${species[Math.floor(species.length / 2)]}/${species[species.length - 1]}, ` +
-                `most copies ${worst.most} (a side of ${worst.n}, cap ${worst.cap}), over cap ${copies.filter(c => c.most > c.cap).length}` +
-                (big.length ? `, sides of 25+: ${Math.min(...big)}–${Math.max(...big)} species` : ''),
+            `  row ${bout + 1}: species ${species[0]}/${species[Math.floor(species.length / 2)]}/${species[species.length - 1]}, ` +
+                `most copies ${worst.most} (a side of ${worst.n}, cap ${worst.cap}), over cap ${copies.filter(c => c.most > c.cap).length}`,
         );
     }
     const repeats = Array.from({ length: ROSTER_CARDS }, (_, i) => cardRepeats(drawCard(bankData, mixSeed(0xcad, i))));
-    const distinct = Array.from({ length: 200 }, (_, i) => {
-        const card = drawCard(bankData, mixSeed(0xcad, i));
-        return new Set(card.flatMap(r => (r ? [...r.matchup.red, ...r.matchup.blue].map(f => f.species) : []))).size;
-    });
-    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length);
     lines.push(
-        `cards: ${ROSTER_CARDS} runs, species repeated across bouts: mean ${mean(repeats).toFixed(2)}, ` +
-            `repeat-free ${pct(repeats.filter(r => r === 0).length / ROSTER_CARDS)}, max ${Math.max(...repeats)}; ` +
-            `species per run ${Math.min(...distinct)}–${Math.max(...distinct)} (mean ${mean(distinct).toFixed(0)})`,
+        `exhibition cards: ${ROSTER_CARDS}, species repeated across bouts: mean ${mean(repeats).toFixed(2)}, ` +
+            `repeat-free ${pct(repeats.filter(r => r === 0).length / ROSTER_CARDS)}, max ${Math.max(...repeats)}`,
+    );
+    const day: ColosseumDay = { dayKey: 'roster', net: 0 };
+    const army: number[] = [];
+    for (let i = 0; i < ROSTER_CARDS; i++) {
+        const start = startArmyRunReceipt(null, day, mixSeed(0xa2c, i), bankData, C.entryFee);
+        const card = start.ok ? resolveOpponents(bankData, start.step.receipt.card) : null;
+        if (card) army.push(opponentRepeats(card));
+    }
+    lines.push(
+        `army cards: ${army.length} of ${ROSTER_CARDS} dealt, opponent species repeated across bouts: mean ${mean(army).toFixed(3)}, ` +
+            `repeat-free ${pct(army.filter(r => r === 0).length / Math.max(1, army.length))}, max ${Math.max(0, ...army)}`,
     );
     return lines;
 }
@@ -304,6 +334,7 @@ async function mirror(n: number, level: number, species: string[]): Promise<Colo
 const MIRROR_JOBS: [number, number, string[], number][] = [
     [1, 20, ['Machop'], 6000],
     [3, 20, ['Eevee', 'Geodude', 'Pikachu'], 3000],
+    [6, 30, ['Eevee', 'Machop', 'Squirtle', 'Charmander', 'Geodude', 'Pikachu'], 2000],
     [10, 28, ['Eevee', 'Machop', 'Squirtle', 'Charmander'], 1200],
     [30, 36, ['Eevee', 'Machop', 'Squirtle', 'Charmander'], 300],
 ];
@@ -334,20 +365,18 @@ function mergeCalibrate(): void {
     const parts = shardFiles('calibrate') as { out: { bout: number; book: number; real: number; sims: number; turns: number }[]; mirrors: { n: number; red: number; blue: number; sims: number }[] }[];
     const rows = parts.flatMap(p => p.out);
     const lines: string[] = [];
-    // Realized vs book, by book band of the red side's share.
+    // Re-measured vs recorded, by recorded band of the red side's share.
     const bands = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0001];
-    lines.push('book band   rows   book    real    |diff|');
+    lines.push('bank band   rows   bank    real    |diff|');
     for (let i = 0; i < bands.length - 1; i++) {
         const b = rows.filter(r => r.book >= bands[i]! && r.book < bands[i + 1]!);
         if (b.length === 0) continue;
-        const book = b.reduce((s, r) => s + r.book, 0) / b.length;
-        const real = b.reduce((s, r) => s + r.real, 0) / b.length;
+        const book = mean(b.map(r => r.book));
+        const real = mean(b.map(r => r.real));
         lines.push(`${bands[i]!.toFixed(1)}–${Math.min(1, bands[i + 1]!).toFixed(1)}   ${String(b.length).padStart(4)}   ${pct(book).padStart(6)}  ${pct(real).padStart(6)}  ${((Math.abs(book - real)) * 100).toFixed(2)}pp`);
     }
-    const se = rows.map(r => Math.abs(r.book - r.real));
-    lines.push(`rows ${rows.length}, mean |book − real| ${(se.reduce((s, x) => s + x, 0) / Math.max(1, se.length) * 100).toFixed(2)}pp (two independent ${C.bankSims}-sim estimates)`);
-    const turns = rows.map(r => r.turns).sort((a, b) => a - b);
-    lines.push(`median bout length ${turns[Math.floor(turns.length / 2)] ?? 0} turns`);
+    lines.push(`rows ${rows.length}, mean |bank − real| ${(mean(rows.map(r => Math.abs(r.book - r.real))) * 100).toFixed(2)}pp (two independent ${C.bankSims}-sim estimates)`);
+    lines.push(`median bout length ${quantile(rows.map(r => r.turns), 0.5)} turns`);
     lines.push('mirror fairness (identical teams, mirrored spawn):');
     for (const [n] of MIRROR_JOBS) {
         const m = parts.flatMap(p => p.mirrors).filter(x => x.n === n);
@@ -361,553 +390,864 @@ function mergeCalibrate(): void {
     writeFileSync(join(OUT, 'calibrate.txt'), lines.join('\n') + '\n');
 }
 
-// ─── items ────────────────────────────────────────────────────────────────
+// ─── The army bots' shared knowledge ───────────────────────────────────────
 
-/** Bank rows per bout the lift of every piece is measured on (closest to even). */
-const ITEM_ROWS_PER_BOUT = 6;
-/** Sims per (row, side, piece), per bout: the big bouts cost ~15× a small one. */
-const ITEM_SIMS = [300, 300, 250, 200, 160, 120, 100, 80, 80];
-/** Tutor moves the TM's lift is averaged over (a tutor is one of `tutorMoves`). */
-const TM_PROBES = ['Flamethrower', 'Crunch', 'Psychic', 'Body Slam'];
+const gen9 = pmdGenerations.get(9);
+const strengthCache = new Map<string, number>();
 
-/** The win share of `side` with `kit` on it, on seeds shared by every probe (common random numbers). */
-function shareWith(m: ColosseumMatchup, side: ColosseumSide, kit: KitPiece[] | undefined, sims: number, seed: number): number {
-    const kits: ColosseumKits = kit ? { [side]: kit } : {};
-    return estimateOdds(m, sims, seed, kits)[side];
+/** A species' stat total at a level: the "best level" a greedy picker reads. */
+function strength(species: string, level: number): number {
+    const key = `${species}|${level}`;
+    let v = strengthCache.get(key);
+    if (v === undefined) {
+        const s = createEntityStats(species, level);
+        v = s.maxHp + s.atk + s.def + s.spAtk + s.spDef + s.speed;
+        strengthCache.set(key, v);
+    }
+    return v;
 }
 
-/** Reference rows: the closest-to-even rows of a bout, so lifts are not saturated. */
-function referenceRows(bankData: ColosseumBank, bout: number): ColosseumBankRow[] {
-    return bankRowsFor(bankData, bout)
-        .sort((a, b) => favouriteShare(a.odds) - favouriteShare(b.odds) || a.matchup.id.localeCompare(b.matchup.id))
-        .slice(0, ITEM_ROWS_PER_BOUT);
+const typesOf = (species: string): TypeName[] => (gen9.species.get(species)?.types ?? ['Normal']) as TypeName[];
+
+interface MoveInfo {
+    type: TypeName;
+    power: number;
 }
-
-/** The side's most common type (what a type piece is measured on). */
-function topType(specs: readonly ColosseumFighterSpec[]): string {
-    const counts = new Map<string, number>();
-    for (const s of specs) for (const t of createEntityStats(s.species, s.level).types) counts.set(t, (counts.get(t) ?? 0) + 1);
-    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Normal';
-}
-
-const mustPiece = (template: string, rarity: KitRarity, roll: { value?: number; param?: string } = {}): KitPiece => {
-    const p = makePiece(`probe-${template}`, template, rarity, roll);
-    if (!p) throw new Error(`no piece ${template}/${rarity}`);
-    return p;
-};
-
-/** One probe: a key in the power table and the piece(s) measured for it on a row-side. */
-interface Probe {
-    key: string;
-    pieces: (m: ColosseumMatchup, side: ColosseumSide) => KitPiece[][];
-}
-
-function probes(): Probe[] {
-    const out: Probe[] = [];
-    for (const t of KIT_TEMPLATES) {
-        if (t.affix) {
-            for (const rarity of t.rarities) {
-                const value = referenceValue(t.id, rarity)!;
-                out.push({
-                    key: plainKey(t.id, rarity),
-                    pieces: (m, side) => [[mustPiece(t.id, rarity, { value, ...(t.param === 'type' ? { param: topType(m[side]) } : {}) })]],
-                });
-            }
-        } else if (t.param === 'move') {
-            out.push({ key: t.id, pieces: () => TM_PROBES.map(move => [mustPiece(t.id, t.rarities[0]!, { param: move })]) });
-        } else {
-            out.push({ key: t.id, pieces: () => [[mustPiece(t.id, t.rarities[0]!)]] });
+const moveCache = new Map<string, MoveInfo | null>();
+function damaging(move: string): MoveInfo | null {
+    if (!moveCache.has(move)) {
+        try {
+            const m = getPMDMove(move);
+            moveCache.set(move, m.category === 'Status' ? null : { type: m.type as TypeName, power: m.basePower || 40 });
+        } catch {
+            moveCache.set(move, null);
         }
     }
-    return out;
+    return moveCache.get(move)!;
 }
 
 /**
- * Named builds, for the "best build" EV (doc 64 §9.2): what a lucky run
- * can bring to one bout. Measured directly, priced by the model.
+ * Type synergy against the next opponent: how hard the species' best move
+ * hits each foe (power, STAB and effectiveness), over how hard the foes'
+ * moves hit it, times its stat total so a type fit never takes a much
+ * weaker body.
  */
-const BUILDS: Record<string, () => KitPiece[]> = {
-    legendTrio: () => [mustPiece('sacredAsh', 'legendary'), mustPiece('rescueTeam', 'legendary'), mustPiece('soulDew', 'legendary')],
-    gameChangers: () => [mustPiece('reviverSeed', 'rare'), mustPiece('callForBackup', 'rare'), mustPiece('focusSash', 'uncommon')],
-    bigNumbers: () => [
-        mustPiece('muscleBand', 'rare', { value: 30 }),
-        mustPiece('wiseGlasses', 'rare', { value: 30 }),
-        mustPiece('oranCharm', 'rare', { value: 36 }),
-    ],
-    heldItems: () => [mustPiece('choiceBand', 'uncommon'), mustPiece('focusSash', 'uncommon'), mustPiece('quickClaw', 'uncommon')],
-};
-
-interface ItemRecord {
-    bout: number;
-    key: string;
-    delta: number;
-    /** Type pieces: the share of the side reached; titan: 1 when it applied, else 0. */
-    reach?: number;
-    /** Bodies past `swarmFrom` on the side. */
-    swarm: number;
-}
-
-interface BuildRecord {
-    bout: number;
-    build: string;
-    rowId: string;
-    side: ColosseumSide;
-    delta: number;
-}
-
-async function items(): Promise<void> {
-    const bankData = loadBank();
-    const records: ItemRecord[] = [];
-    const builds: BuildRecord[] = [];
-    const all = probes();
-    let job = 0;
-    for (let bout = 0; bout < C.ladder.length; bout++) {
-        for (const row of referenceRows(bankData, bout)) {
-            for (const side of ['red', 'blue'] as const) {
-                if (!mine(job++)) continue;
-                const sims = ITEM_SIMS[bout]!;
-                const seed = mixSeed(0x17e5, job);
-                const m = row.matchup;
-                const own = m[side].length;
-                const other = m[side === 'red' ? 'blue' : 'red'].length;
-                const base = shareWith(m, side, undefined, sims, seed);
-                for (const probe of all) {
-                    const deltas = probe.pieces(m, side).map(kit => shareWith(m, side, kit, sims, seed) - base);
-                    const record: ItemRecord = {
-                        bout,
-                        key: probe.key,
-                        delta: deltas.reduce((s, d) => s + d, 0) / deltas.length,
-                        swarm: Math.max(0, own - C.swarmFrom),
-                    };
-                    if (probe.key.startsWith('typeBoost:')) record.reach = typeReach(m, side, topType(m[side]));
-                    if (probe.key.startsWith('giantsBelt:')) record.reach = own <= other * C.titanShare ? 1 : 0;
-                    records.push(record);
-                }
-                for (const [build, kit] of Object.entries(BUILDS)) {
-                    builds.push({ bout, build, rowId: m.id, side, delta: shareWith(m, side, kit(), sims, seed) - base });
-                }
-            }
+function typeScore(bank: ColosseumBank, species: string, bout: number, foes: readonly ColosseumFighterSpec[]): number {
+    const mine = typesOf(species);
+    const moves = (armyMoves(bank, species, bout) ?? []).map(damaging).filter((m): m is MoveInfo => m !== null);
+    let offence = 0;
+    for (const foe of foes) {
+        const theirs = typesOf(foe.species);
+        let best = 0;
+        for (const m of moves) best = Math.max(best, m.power * (mine.includes(m.type) ? 1.5 : 1) * calcPMDTypeEffectiveness(m.type, theirs, gen9));
+        offence += best;
+    }
+    let taken = 0;
+    let n = 0;
+    for (const foe of foes) {
+        for (const move of foe.moves) {
+            const m = damaging(move);
+            if (!m) continue;
+            taken += calcPMDTypeEffectiveness(m.type, mine, gen9);
+            n++;
         }
     }
-    writeJson(`items.${SHARD}.json`, { records, builds });
+    const offenceAvg = offence / Math.max(1, foes.length) / 60;
+    const takenAvg = n > 0 ? taken / n : 1;
+    return (offenceAvg / Math.max(0.25, takenAvg)) * strength(species, armyLevelFor(bout));
 }
 
-/** Runs the typical player's kit is drawn over, per bout. */
-const TYPICAL_RUNS = 4000;
+const RARITY_RANK: Record<KitRarity, number> = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
+
+const alive = (e: DungeonEntity) => e.stats.hp > 0;
+const bodyStrength = (e: DungeonEntity) => e.stats.maxHp + e.stats.atk + e.stats.def + e.stats.spAtk + e.stats.spDef + e.stats.speed;
+
+/** The tile whose orb square reaches the most of `bodies` (each body's own tile tried as the centre). */
+function bestSquare(bodies: readonly DungeonEntity[]): { at: GridPosition; reach: number } | null {
+    let best: { at: GridPosition; reach: number } | null = null;
+    for (const b of bodies) {
+        const reach = orbReach(b.position, bodies).length;
+        if (!best || reach > best.reach) best = { at: { ...b.position }, reach };
+    }
+    return best;
+}
 
 /**
- * The typical kit's lift per bout: a player who takes the rarest piece the
- * Spoils offer (the first among equals), buys nothing, and backs either
- * side, over `TYPICAL_RUNS` real cards and Spoils. The median is the
- * book's "typical" (`pricedKitLift`).
+ * The spender's rule for seeds and orbs (doc 64 §4.3), at the boundary
+ * before `turn` (0 is the bell): at the bell the strongest bell token
+ * (a Reviver Seed on the strongest ally, a Violent Seed on the hardest
+ * hitter, a status orb on the biggest cluster of foes, a status or Blast
+ * Seed on the strongest foe); from turn 2 a Heal Seed on an ally under 40%,
+ * an All-Protect Orb when the foes are on top of two allies, and whatever
+ * attacking token is left on the strongest foe.
  */
-function typicalLift(bankData: ColosseumBank, table: KitPowerTable): number[] {
-    const per: number[][] = C.ladder.map(() => []);
-    const rank = { common: 0, uncommon: 1, rare: 2, legendary: 3 } as const;
-    for (let i = 0; i < TYPICAL_RUNS; i++) {
-        const seed = mixSeed(0x7e1c, i);
-        const card = drawCard(bankData, seed);
-        let kit: KitPiece[] = [];
-        for (let bout = 0; bout < C.ladder.length; bout++) {
-            const row = card[bout];
-            if (row) {
-                const side = i % 2 === 0 ? 'red' : 'blue';
-                per[bout]!.push(kitLift(kit, row.matchup, side, table, row.odds[side]));
-            }
-            const offer = spoilsOffer(seed, bout, kit);
-            const best = [...offer].sort((a, b) => rank[b.rarity] - rank[a.rarity])[0]!;
-            if (kit.length < C.kitSlots) kit = [...kit, best];
-            else {
-                const weakest = kit.reduce((w, p, k) => (rank[p.rarity] < rank[kit[w]!.rarity] ? k : w), 0);
-                if (rank[best.rarity] > rank[kit[weakest]!.rarity]) kit = kit.map((p, k) => (k === weakest ? best : p));
-            }
-        }
+function planUse(sim: ColosseumSim, pouch: readonly ConsumableStack[], turn: number): ConsumableUse | null {
+    const have = new Set(pouch.filter(s => s.count > 0).map(s => s.item));
+    if (have.size === 0) return null;
+    const bodies = sim.entities.filter(alive);
+    const allies = bodies.filter(e => sim.sideOf(e.id) === 'red');
+    const foes = bodies.filter(e => sim.sideOf(e.id) === 'blue');
+    if (allies.length === 0 || foes.length === 0) return null;
+    const strongest = (xs: readonly DungeonEntity[]) => xs.reduce((a, b) => (bodyStrength(b) > bodyStrength(a) ? b : a));
+    const hitter = allies.reduce((a, b) => (Math.max(b.stats.atk, b.stats.spAtk) > Math.max(a.stats.atk, a.stats.spAtk) ? b : a));
+    const use = (item: ConsumableId, target: ConsumableUse['target']): ConsumableUse => ({ turn, item, target });
+    const square = bestSquare(foes);
+    const orbWorth = square && square.reach >= Math.min(2, foes.length);
+    if (turn === 0) {
+        if (have.has('reviver_seed')) return use('reviver_seed', strongest(allies).id);
+        for (const orb of ['slumber_orb', 'petrify_orb', 'totter_orb'] as const) if (have.has(orb) && orbWorth) return use(orb, square!.at);
+        for (const seed of ['sleep_seed', 'stun_seed', 'blast_seed'] as const) if (have.has(seed)) return use(seed, strongest(foes).id);
+        if (have.has('violent_seed')) return use('violent_seed', hitter.id);
+        return null;
     }
-    return per.map(xs => {
-        const sorted = [...xs].sort((a, b) => a - b);
-        return Math.round((sorted[Math.floor(sorted.length / 2)] ?? 0) * 10000) / 10000;
-    });
+    if (turn < 2) return null;
+    const low = allies.filter(e => e.stats.hp < e.stats.maxHp * 0.4).sort((a, b) => a.stats.hp / a.stats.maxHp - b.stats.hp / b.stats.maxHp)[0];
+    if (have.has('heal_seed') && low) return use('heal_seed', low.id);
+    if (have.has('all_protect_orb')) {
+        const pressed = allies.filter(a => foes.some(f => chebyshev(a.position, f.position) <= 1));
+        const cover = bestSquare(pressed);
+        if (cover && cover.reach >= Math.min(2, allies.length)) return use('all_protect_orb', cover.at);
+    }
+    for (const seed of ['sleep_seed', 'stun_seed', 'blast_seed'] as const) if (have.has(seed)) return use(seed, strongest(foes).id);
+    for (const orb of ['slumber_orb', 'petrify_orb', 'totter_orb'] as const) if (have.has(orb) && orbWorth) return use(orb, square!.at);
+    if (have.has('violent_seed')) return use('violent_seed', hitter.id);
+    if (have.has('reviver_seed')) return use('reviver_seed', strongest(allies).id);
+    return null;
 }
 
-function mergeItems(): void {
-    const bankData = loadBank();
-    const parts = shardFiles('items') as { records: ItemRecord[]; builds: BuildRecord[] }[];
-    const records = parts.flatMap(p => p.records);
-    const builds = parts.flatMap(p => p.builds);
-    const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / Math.max(1, xs.length);
-    const round = (x: number) => Math.round(x * 10000) / 10000;
-    const keys = [...new Set(records.map(r => r.key))];
-    const lift: Record<string, number>[] = [];
-    const swarmRef: number[] = [];
-    for (let bout = 0; bout < C.ladder.length; bout++) {
-        const at = records.filter(r => r.bout === bout);
-        const row: Record<string, number> = {};
-        for (const key of keys) {
-            const xs = at.filter(r => r.key === key);
-            if (key.startsWith('typeBoost:')) {
-                // Lift per unit of reach: the book scales it by the side it reaches.
-                const reached = xs.filter(r => (r.reach ?? 0) > 0);
-                row[key] = round(mean(reached.map(r => r.delta / r.reach!)));
-            } else if (key.startsWith('giantsBelt:')) {
-                const applied = xs.filter(r => r.reach === 1);
-                // Never measured applying in this bout: priced as the HP piece of its size.
-                const rarity = key.split(':')[1] as KitRarity;
-                const hp = mean(at.filter(r => r.key === plainKey('oranCharm', rarity)).map(r => r.delta));
-                const ratio = referenceValue('giantsBelt', rarity)! / referenceValue('oranCharm', rarity)!;
-                row[key] = round(applied.length > 0 ? mean(applied.map(r => r.delta)) : hp * ratio);
-            } else {
-                row[key] = round(mean(xs.map(r => r.delta)));
-            }
-        }
-        lift.push(row);
-        swarmRef.push(round(mean(at.filter(r => r.key === keys[0]).map(r => r.swarm))) || 1);
+/** The army's win share in `m` over `sims` private sims (draws count half). */
+function shareOf(m: ColosseumMatchup, kit: readonly KitPiece[], sims: number, seed: number, formation?: readonly GridPosition[]): number {
+    let won = 0;
+    for (let i = 0; i < sims; i++) {
+        const w = new ColosseumSim(m, { seed: mixSeed(seed, i), kits: { red: kit }, ...(formation ? { formation: { red: formation } } : {}) }).run().winner;
+        won += w === 'red' ? 1 : w === null ? 0.5 : 0;
     }
-    const draft: KitPowerTable = { simVersion: colosseumSimVersion(), lift, typical: C.ladder.map(() => 0), swarmRef };
-    const typical = typicalLift(bankData, draft);
-    const table: KitPowerTable = { ...draft, typical };
-    writeFileSync(
-        join(APP, 'src/app/shared/config/colosseum-kit-power.generated.ts'),
-        '// GENERATED by `pnpm sim:colosseum items` (src/testing/colosseum/colosseum-harness.run.ts). Do not edit.\n' +
-            "import type { KitPowerTable } from '../lib/colosseum/colosseum-kit-price';\n\n" +
-            `export const COLOSSEUM_KIT_POWER: KitPowerTable = ${JSON.stringify(table, null, 4).replace(/"([a-zA-Z_][\w]*)":/g, '$1:').replace(/"/g, "'")};\n`,
-    );
-    writeJson('kit-power.json', table);
-
-    const lines: string[] = ['Δp (win share) one piece adds to the side carrying it, per bout (plain pieces at the middle of their roll):'];
-    lines.push('piece'.padEnd(26) + C.ladder.map((_, b) => `b${b + 1}`.padStart(7)).join(''));
-    for (const key of keys) lines.push(key.padEnd(26) + lift.map(r => `${((r[key] ?? 0) * 100).toFixed(1)}`.padStart(7)).join(''));
-    lines.push('', `typical kit lift (median, rarest-piece taker): ${typical.map(t => `${(t * 100).toFixed(1)}pp`).join(' ')}`);
-    lines.push('', 'named builds: Δp measured, the book\'s priced lift, and EV per Poké at the priced line (true p = bank share + Δp):');
-    for (const build of Object.keys(BUILDS)) {
-        for (let bout = 0; bout < C.ladder.length; bout++) {
-            const xs = builds.filter(r => r.build === build && r.bout === bout);
-            if (xs.length === 0) continue;
-            const evs = xs.map(r => {
-                const row = bankData.rows.find(x => x.matchup.id === r.rowId)!;
-                const kit = BUILDS[build]!();
-                const priced = pricedKitLift(kitLift(kit, row.matchup, r.side, table, row.odds[r.side]), bout, table);
-                const mult = payoutMultiple(row.odds, r.side, bout, C.edgeOpen, priced);
-                const pTrue = Math.min(1, Math.max(0, row.odds[r.side] + r.delta));
-                return { ev: pTrue * mult + row.odds.draw, priced, delta: r.delta };
-            });
-            lines.push(
-                `  ${build.padEnd(13)} b${bout + 1}: Δp ${(mean(xs.map(r => r.delta)) * 100).toFixed(1)}pp, priced ${(mean(evs.map(e => e.priced)) * 100).toFixed(1)}pp, ` +
-                    `EV mean ${mean(evs.map(e => e.ev)).toFixed(3)} max ${Math.max(...evs.map(e => e.ev)).toFixed(3)} (${xs.length} row-sides)`,
-            );
-        }
-    }
-    writeFileSync(join(OUT, 'items.txt'), lines.join('\n') + '\n');
+    return won / sims;
 }
 
-// ─── runs ─────────────────────────────────────────────────────────────────
+/** Placements the oracle tries for the army (red, west): the default and a few shapes inside its area. */
+function candidateFormations(m: ColosseumMatchup): GridPosition[][] {
+    const n = m.red.length;
+    const area = formationArea(m.pit, 'red');
+    const front = frontColumn(m.pit, 'red');
+    const def = spawnTiles(n, m.pit, 'red');
+    const shift = (dx: number, dy: number) => def.map(t => ({ x: t.x + dx, y: t.y + dy }));
+    const rows = (depth: number) => {
+        const tall = Math.ceil(n / depth);
+        const top = Math.max(0, Math.floor((m.pit.h - tall) / 2));
+        return Array.from({ length: n }, (_, i) => ({ x: front - (i % depth), y: top + Math.floor(i / depth) }));
+    };
+    const out = [def, shift(-1, 0), shift(-2, 0), shift(0, -2), shift(0, 2), rows(2), rows(3), def.map((t, i) => ({ x: t.x - (i % 2), y: t.y }))];
+    return out.filter(tiles => tiles.every(t => t.x >= area.x0 && t.x <= area.x1) && validFormation(tiles, n, m.pit, 'red'));
+}
 
-type BotId = 'favourite' | 'underdog' | 'kelly' | 'synergy' | 'oracle' | 'quitter';
-/** `COLOSSEUM_BOTS=oracle,kelly` / `COLOSSEUM_BUY_INS=2000` narrow a re-check to the bots and buy-ins in question. */
+// ─── runs: the army bots ───────────────────────────────────────────────────
+
+type BotId = 'random' | 'steady' | 'typer' | 'spender' | 'oracle' | 'quitter' | 'restart1' | 'restart2' | 'restart3';
+
+/**
+ * The army bots (doc 64 v2 §13.2). Each plays whole runs through the
+ * receipt the game plays (`colosseum-army-receipt.ts`), every bout really
+ * simulated, so what they measure is what players get.
+ *
+ * - `random`: every pick uniform, the Final bet a coin flip.
+ * - `steady` (the reference, greedy): recruits the strongest body at the
+ *   bout's level, takes the rarest Spoils piece, never buys, never uses an
+ *   item, the Final bet a coin flip.
+ * - `typer`: recruits for type synergy against the next opponent, else as
+ *   steady.
+ * - `spender`: as steady, but takes every Spoils pouch, buys every stack it
+ *   can afford at the stall and uses two items every bout (`planUse`).
+ * - `oracle` (the upper bound): every recruit, Spoils piece and stall piece
+ *   tried in private sims against the next opponent, the best of a few
+ *   placements, items as the spender, and the Final bet when its sims say
+ *   the army is the favourite.
+ * - `quitter`: steady, cashing out at one heart or before the Final.
+ * - `restartK`: steady, cashing out after bout K to start again (the farm).
+ */
 const BOTS: BotId[] = (process.env['COLOSSEUM_BOTS']?.split(',') as BotId[] | undefined) ?? [
-    'favourite',
-    'underdog',
-    'kelly',
-    'synergy',
+    'random',
+    'steady',
+    'typer',
+    'spender',
     'oracle',
     'quitter',
+    'restart1',
+    'restart2',
+    'restart3',
 ];
-const RUN_BUY_INS = process.env['COLOSSEUM_BUY_INS']?.split(',').map(Number) ?? [2000, 10_000];
-/** Sims per side the oracle spends on each bout's true odds with its kit. */
+/** Runs per bot (`COLOSSEUM_RUNS`); the oracle's private sims make it ~20× dearer (`COLOSSEUM_ORACLE_RUNS`). */
+const RUNS = Number(process.env['COLOSSEUM_RUNS'] ?? 2000);
+const ORACLE_RUNS = Number(process.env['COLOSSEUM_ORACLE_RUNS'] ?? 300);
+/** Private sims per option the oracle spends. */
 const ORACLE_SIMS = 40;
+/** The oracle buys a stall piece only for at least this much win share on the next bout. */
+const ORACLE_BUY_GAIN = 0.05;
 
-const RANK: Record<KitRarity, number> = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
+/** Seconds of screens a bout costs besides its play: title card, scouting, placement, result, the picks. An assumption, not a measurement. */
+const MENU_SECONDS_PER_BOUT = 30;
+/** Seconds a run costs besides its bouts: the gate, the start panel, the end. An assumption. */
+const MENU_SECONDS_PER_RUN = 20;
+
+interface BoutLog {
+    bout: number;
+    outcome: BoutOutcome;
+    turns: number;
+    strikes: number;
+    /** The bout ended at its turn limit. */
+    limit: boolean;
+    /** Estimated play time at 3× (`colosseumPresenter.speeds[3]`), ms. */
+    playMs: number;
+    uses: ConsumableId[];
+    /** Same seed, same everything, no uses: the outcome the items changed (only when there were uses). */
+    without?: BoutOutcome;
+}
 
 interface RunOutcome {
     bot: BotId;
-    buyIn: number;
-    staked: number;
-    returned: number;
-    net: number;
-    end: string;
-    hitStakeCap: boolean;
+    fee: number;
+    payout: number;
+    end: ArmyEndReason;
+    bouts: BoutLog[];
+    /** The Final bet: null when not on offer, else whether the bot took it. */
+    bet: boolean | null;
+    stallSpent: number;
     legendaries: number;
+    /** The army's size when the run ended. */
+    army: number;
 }
 
-/**
- * Pick from an offer: the model-reading bots take the piece the lift table
- * rates highest on the bout just played (a proxy for the next), the others
- * the rarest. Returns the new kit.
- */
-function pickPiece(kit: KitPiece[], offer: readonly KitPiece[], score: (p: KitPiece) => number): KitPiece[] {
-    const best = [...offer].sort((a, b) => score(b) - score(a))[0];
-    if (!best) return kit;
-    if (kit.length < C.kitSlots) return [...kit, best];
+function ok(result: ArmyStepResult): ArmyReceipt {
+    if (!result.ok) throw new Error(`refused: ${result.reason}`);
+    return result.step.receipt;
+}
+
+const expect = (r: ArmyReceipt) => ({ id: r.id, rev: r.rev });
+
+/** Estimated play time of a bout at 3×: a movement beat a turn, and a strike wave per `maxPerWave` strikes. */
+function playMs(turns: number, strikes: number): number {
+    const speed = P.speeds[3];
+    const waves = Math.max(1, Math.ceil(strikes / Math.max(1, turns) / P.maxPerWave));
+    return turns * (speed.moveMs + waves * speed.waveMs);
+}
+
+interface BotContext {
+    bot: BotId;
+    bank: ColosseumBank;
+    rng: () => number;
+    runSeed: number;
+}
+
+const outcomeOf = (w: 'red' | 'blue' | null): BoutOutcome => (w === null ? 'draw' : w === 'red' ? 'win' : 'lose');
+
+function recruitChoice(r: ArmyReceipt, ctx: BotContext): ArmyRecruitChoice {
+    const { offers, defeated } = armyRecruitOffer(r, ctx.bank);
+    const options: { choice: ArmyRecruitChoice; species: string }[] = [
+        ...offers.map((o, index) => ({ choice: { kind: 'offer' as const, index }, species: o.species })),
+        ...defeated.map(o => ({ choice: { kind: 'defeated' as const, species: o.species }, species: o.species })),
+    ];
+    const bout = r.run.bout;
+    const best = (score: (species: string) => number) =>
+        options.reduce((a, b) => (score(b.species) > score(a.species) ? b : a)).choice;
+    switch (ctx.bot) {
+        case 'random':
+            return options[Math.floor(ctx.rng() * options.length)]!.choice;
+        case 'typer': {
+            const next = armyNextOpponent(r, ctx.bank);
+            return best(s => (next ? typeScore(ctx.bank, s, bout, next.fighters) : strength(s, armyLevelFor(bout))));
+        }
+        case 'oracle': {
+            const next = armyNextOpponent(r, ctx.bank);
+            if (!next) return best(s => strength(s, armyLevelFor(bout)));
+            const seed = mixSeed(ctx.runSeed, 0x0c1 + bout);
+            return best(s => shareOf(armyMatchup(ctx.bank, [...r.run.army, { species: s, from: 'recruit' }], next), r.run.kit, ORACLE_SIMS, seed));
+        }
+        default:
+            return best(s => strength(s, armyLevelFor(bout)));
+    }
+}
+
+/** Where a new piece goes: a free slot, else in place of the weakest by `score` when it beats it. Null: keep the kit. */
+function slotFor(kit: readonly KitPiece[], piece: KitPiece, score: (p: KitPiece) => number): number | undefined | null {
+    if (kit.length < C.kitSlots) return undefined;
     const weakest = kit.reduce((w, p, k) => (score(p) < score(kit[w]!) ? k : w), 0);
-    return score(best) > score(kit[weakest]!) ? kit.map((p, k) => (k === weakest ? best : p)) : kit;
+    return score(piece) > score(kit[weakest]!) ? weakest : null;
 }
 
-function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number, buyIn: number): RunOutcome {
-    const rng = mulberry32(mixSeed(runSeed, 0xb07));
-    const card = drawCard(bankData, runSeed);
-    const smart = bot === 'kelly' || bot === 'synergy' || bot === 'oracle';
-    let run = startRun(buyIn);
-    let staked = 0;
-    let returned = 0;
-    let hitStakeCap = false;
-    let legendaries = 0;
-    let lastRow: ColosseumBankRow | null = null;
-    const score = (p: KitPiece) =>
-        smart && lastRow ? Math.max(pieceLift(p, lastRow.matchup, 'red'), pieceLift(p, lastRow.matchup, 'blue')) : RANK[p.rarity];
-    while (canPlay(run)) {
-        const bout = run.bout;
-        if (bot === 'quitter' && bout === FINALE_BOUT) {
-            run = cashOut(run);
-            break;
+const rank = (p: KitPiece) => RARITY_RANK[p.rarity];
+
+/** The smallest stack in a full pouch (the one a new kind replaces). */
+const smallestStack = (r: ArmyReceipt) =>
+    (r.run.items?.length ?? 0) < C.pouchSlots ? undefined : r.run.items!.reduce((w, s, k, all) => (s.count < all[w]!.count ? k : w), 0);
+
+function takeSpoils(r: ArmyReceipt, ctx: BotContext, day: ColosseumDay): ArmyReceipt {
+    const offer = armySpoilsOffer(r);
+    const e = expect(r);
+    const pouch = () => {
+        const res = takeArmySpoilsPouch(r, e, smallestStack(r), day);
+        return res.ok ? res.step.receipt : ok(takeArmySpoils(r, e, -1, undefined, day));
+    };
+    const piece = (index: number, score: (p: KitPiece) => number) => {
+        const slot = slotFor(r.run.kit, offer[index]!, score);
+        return slot === null ? ok(takeArmySpoils(r, e, -1, undefined, day)) : ok(takeArmySpoils(r, e, index, slot, day));
+    };
+    switch (ctx.bot) {
+        case 'random': {
+            const pick = Math.floor(ctx.rng() * (offer.length + 1));
+            if (pick === offer.length) return pouch();
+            return ok(takeArmySpoils(r, e, pick, r.run.kit.length < C.kitSlots ? undefined : Math.floor(ctx.rng() * r.run.kit.length), day));
         }
-        const row = card[bout];
-        if (!row) break;
-        lastRow = row;
-        const m = row.matchup;
-        const sideOdds = (side: ColosseumSide) => {
-            const model = Math.min(0.995, row.odds[side] + kitLift(run.kit, m, side, undefined, row.odds[side]));
-            let pTrue = model;
-            if (bot === 'oracle') {
-                const o = estimateOdds(m, ORACLE_SIMS, mixSeed(runSeed, bout * 2 + (side === 'red' ? 0 : 1)), run.kit.length ? { [side]: run.kit } : {});
-                pTrue = o[side];
+        case 'spender':
+            return pouch();
+        case 'oracle': {
+            const next = armyNextOpponent(r, ctx.bank);
+            if (!next) return pouch();
+            const m = armyMatchup(ctx.bank, r.run.army, next);
+            const seed = mixSeed(ctx.runSeed, 0x5b0 + r.run.bout);
+            const base = shareOf(m, r.run.kit, ORACLE_SIMS, seed);
+            let best: { index: number; slot: number | undefined; share: number } | null = null;
+            for (let index = 0; index < offer.length; index++) {
+                const slots: (number | undefined)[] = r.run.kit.length < C.kitSlots ? [undefined] : r.run.kit.map((_, k) => k);
+                for (const slot of slots) {
+                    const kit = slot === undefined ? [...r.run.kit, offer[index]!] : r.run.kit.map((p, k) => (k === slot ? offer[index]! : p));
+                    const share = shareOf(m, kit, ORACLE_SIMS, seed);
+                    if (!best || share > best.share) best = { index, slot, share };
+                }
             }
-            const mult = payoutMultiple(row.odds, side, bout, C.edgeOpen, kitPriceLift(run.kit, m, side, row.odds[side]));
-            return { side, pTrue, mult, ev: pTrue * mult + row.odds.draw };
-        };
-        const red = sideOdds('red');
-        const blue = sideOdds('blue');
-        const bookFav = row.odds.red >= row.odds.blue ? red : blue;
-        const bookDog = bookFav === red ? blue : red;
-        const bestEv = red.ev >= blue.ev ? red : blue;
-        let pick = bookFav;
-        const { min, max } = stakeLimits(run);
-        let stake = min;
-        switch (bot) {
-            case 'underdog':
-                pick = bookDog;
-                break;
-            case 'synergy':
-            case 'oracle':
-                pick = bestEv;
-                if (bestEv.ev > 1) stake = max;
-                break;
-            case 'kelly': {
-                pick = bestEv;
-                const b = pick.mult - 1;
-                const f = (pick.pTrue * b - (1 - pick.pTrue - row.odds.draw)) / Math.max(1e-6, b);
-                if (f > 0) stake = Math.max(stake, Math.floor((f / 2) * run.purse));
-                break;
-            }
-            default:
-                break;
+            return best && best.share > base ? ok(takeArmySpoils(r, e, best.index, best.slot, day)) : pouch();
         }
-        stake = Math.min(max, Math.max(min, stake));
-        if (stake >= C.maxStake) hitStakeCap = true;
-        // The bout itself, played for real with the kit on the backed side.
-        const winner = new ColosseumSim(m, { seed: rng() * 0x7fffffff, kits: run.kit.length ? { [pick.side]: run.kit } : {} }).run().winner;
-        const outcome = winner === null ? 'draw' : winner === pick.side ? 'win' : 'lose';
-        staked += stake;
-        returned += outcome === 'win' ? Math.floor(stake * pick.mult) : outcome === 'draw' ? stake : 0;
-        run = settleBout(run, stake, pick.mult, outcome);
-        if (run.over) break;
-        // Spoils, then the stall (before bouts 4 and 7), as the receipt offers them.
-        const spoils = spoilsOffer(runSeed, bout, run.kit);
-        const before = run.kit;
-        run = { ...run, kit: pickPiece(run.kit, spoils, score) };
-        if (run.kit !== before && run.kit.some(p => p.rarity === 'legendary' && !before.includes(p))) legendaries++;
-        if (stallOpen(run) && smart) {
-            for (const piece of stallOffer(runSeed, run.bout, run.kit, spoils)) {
-                const next = pickPiece(run.kit, [piece], score);
-                if (next === run.kit) continue;
-                const replace = run.kit.length < C.kitSlots ? undefined : run.kit.findIndex((p, k) => next[k] !== p);
-                run = buyPiece(run, piece, replace);
+        default: {
+            const index = offer.reduce((b, p, k) => (rank(p) > rank(offer[b]!) ? k : b), 0);
+            return piece(index, rank);
+        }
+    }
+}
+
+function shopStall(r: ArmyReceipt, ctx: BotContext, day: ColosseumDay): { r: ArmyReceipt; spent: number } {
+    let spent = 0;
+    if (ctx.bot === 'spender' || ctx.bot === 'oracle') {
+        if (ctx.bot === 'oracle') {
+            const next = armyNextOpponent(r, ctx.bank);
+            const offer = armyStallOffer(r);
+            if (next) {
+                const m = armyMatchup(ctx.bank, r.run.army, next);
+                const seed = mixSeed(ctx.runSeed, 0x57a + r.run.bout);
+                for (let index = 0; index < offer.length; index++) {
+                    const price = stallPrice(offer[index]!.rarity);
+                    if (price === null || r.run.purse < price) continue;
+                    const base = shareOf(m, r.run.kit, ORACLE_SIMS, seed);
+                    const slots: (number | undefined)[] = r.run.kit.length < C.kitSlots ? [undefined] : r.run.kit.map((_, k) => k);
+                    let best: { slot: number | undefined; share: number } | null = null;
+                    for (const slot of slots) {
+                        const kit = slot === undefined ? [...r.run.kit, offer[index]!] : r.run.kit.map((p, k) => (k === slot ? offer[index]! : p));
+                        const share = shareOf(m, kit, ORACLE_SIMS, seed);
+                        if (!best || share > best.share) best = { slot, share };
+                    }
+                    if (best && best.share - base >= ORACLE_BUY_GAIN) {
+                        const res = buyArmyStallPiece(r, expect(r), index, best.slot, day);
+                        if (res.ok) {
+                            spent += price;
+                            r = res.step.receipt;
+                        }
+                    }
+                }
+            }
+        }
+        const stacks = armyStallStacks(r)
+            .map((s, index) => ({ s, index }))
+            .sort((a, b) => stackPrice(a.s.item) - stackPrice(b.s.item));
+        for (const { s, index } of stacks) {
+            if (r.run.purse < stackPrice(s.item)) continue;
+            const res = buyArmyStallStack(r, expect(r), index, smallestStack(r), day);
+            if (res.ok) {
+                spent += stackPrice(s.item);
+                r = res.step.receipt;
             }
         }
     }
-    return { bot, buyIn, staked, returned, net: run.purse - buyIn, end: run.endReason ?? 'cashOut', hitStakeCap, legendaries };
+    return { r: ok(closeArmyStall(r, expect(r), day)), spent };
 }
+
+const USES_ITEMS: ReadonlySet<BotId> = new Set(['random', 'spender', 'oracle']);
+
+function cashesOut(r: ArmyReceipt, bot: BotId): boolean {
+    if (bot === 'quitter') return r.run.bout === FINAL_BOUT || (r.run.hearts <= 1 && r.run.bout > 0);
+    const k = bot === 'restart1' ? 1 : bot === 'restart2' ? 2 : bot === 'restart3' ? 3 : 0;
+    return k > 0 && r.run.bout >= k;
+}
+
+function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number): RunOutcome {
+    const ctx: BotContext = { bot, bank: bankData, rng: mulberry32(mixSeed(runSeed, 0xb07)), runSeed };
+    const bellSeeds = mulberry32(mixSeed(runSeed, 0x5ea1));
+    const day: ColosseumDay = { dayKey: 'harness', net: 0 };
+    let r = ok(startArmyRunReceipt(null, day, runSeed, bankData, C.entryFee));
+    const fee = r.run.fee;
+    const bouts: BoutLog[] = [];
+    let bet: boolean | null = null;
+    let stallSpent = 0;
+    let legendaries = 0;
+    let payout = 0;
+    while (!r.run.over) {
+        const phase = armyPhase(r);
+        if (phase === 'recruit') {
+            r = ok(recruitArmy(r, expect(r), recruitChoice(r, ctx), bankData, day));
+        } else if (phase === 'spoils') {
+            const before = r.run.kit;
+            r = takeSpoils(r, ctx, day);
+            if (r.run.kit.some(p => p.rarity === 'legendary' && !before.includes(p))) legendaries++;
+        } else if (phase === 'stall') {
+            const shop = shopStall(r, ctx, day);
+            r = shop.r;
+            stallSpent += shop.spent;
+        } else if (phase === 'place') {
+            if (cashesOut(r, bot)) {
+                const res = cashOutArmyRun(r, expect(r), day);
+                if (!res.ok) throw new Error(`cash out refused: ${res.reason}`);
+                payout = res.step.moneyDelta;
+                r = res.step.receipt;
+                break;
+            }
+            const opponent = armyNextOpponent(r, bankData)!;
+            const m = armyMatchup(bankData, r.run.army, opponent);
+            const seed = Math.floor(bellSeeds() * 0x7fffffff);
+            let formation: GridPosition[] | undefined;
+            if (bot === 'oracle') {
+                const fseed = mixSeed(runSeed, 0xf0 + r.run.bout);
+                const scored = candidateFormations(m).map(tiles => ({ tiles, share: shareOf(m, r.run.kit, ORACLE_SIMS, fseed, tiles) }));
+                const best = scored.reduce((a, b) => (b.share > a.share ? b : a));
+                if (best.share > scored[0]!.share) formation = best.tiles;
+            }
+            let finalBet = false;
+            if (finalBetStake(r.run) !== null) {
+                finalBet = bot === 'oracle' ? shareOf(m, r.run.kit, ORACLE_SIMS * 2, mixSeed(runSeed, 0xf17a1), formation) > 0.5 : ctx.rng() < 0.5;
+                bet = finalBet;
+            }
+            r = ok(sealArmyBout(r, expect(r), { seed, ...(formation ? { formation } : {}), ...(finalBet ? { finalBet: true } : {}) }, bankData, day));
+            const bout = r.run.bout;
+            const kits = { red: r.run.kit };
+            const sim = new ColosseumSim(m, { seed, kits, ...(formation ? { formation: { red: formation } } : {}) });
+            const uses: ConsumableId[] = [];
+            while (!sim.result) {
+                if (USES_ITEMS.has(bot) && uses.length < C.itemsPerBout && (r.run.items?.length ?? 0) > 0) {
+                    const turn = sim.turns === 0 ? 0 : sim.turns + 1;
+                    const use = planUse(sim, r.run.items ?? [], turn);
+                    if (use) {
+                        const res = useArmyConsumable(r, seed, use, bankData, day);
+                        if (res.ok && sim.useConsumable(use.turn, use.item, use.target) === null) {
+                            r = res.step.receipt;
+                            uses.push(use.item);
+                        }
+                    }
+                }
+                sim.step();
+            }
+            const result = sim.result!;
+            const log: BoutLog = {
+                bout,
+                outcome: outcomeOf(result.winner),
+                turns: result.turns,
+                strikes: result.strikes,
+                limit: result.reason === 'turnLimit',
+                playMs: playMs(result.turns, result.strikes),
+                uses,
+            };
+            if (uses.length > 0) {
+                const plain = new ColosseumSim(m, { seed, kits, ...(formation ? { formation: { red: formation } } : {}) }).run();
+                log.without = outcomeOf(plain.winner);
+            }
+            bouts.push(log);
+            const res = settleArmyBout(r, seed, result.winner, bankData, day);
+            if (!res.ok) throw new Error(`settle refused: ${res.reason}`);
+            r = res.step.receipt;
+            if (r.run.over) payout = res.step.moneyDelta;
+        } else {
+            break;
+        }
+    }
+    return { bot, fee, payout, end: r.run.endReason ?? 'cashOut', bouts, bet, stallSpent, legendaries, army: r.run.army.length };
+}
+
+/** The run seeds every bot plays: the same cards and starters for each (common random numbers). */
+const runSeed = (i: number) => mixSeed(0x2a0e, i);
 
 function runs(): void {
     const bankData = loadBank();
-    const RUNS = Number(process.env['COLOSSEUM_RUNS'] ?? 3000);
     const out: RunOutcome[] = [];
     let job = 0;
     for (const bot of BOTS) {
-        for (const buyIn of RUN_BUY_INS) {
-            for (let i = 0; i < RUNS; i++) {
-                if (!mine(job++)) continue;
-                out.push(playRun(bot, bankData, mixSeed(0x2a0 + buyIn, i), buyIn));
-            }
+        const n = bot === 'oracle' ? Math.min(RUNS, ORACLE_RUNS) : RUNS;
+        for (let i = 0; i < n; i++) {
+            if (!mine(job++)) continue;
+            out.push(playRun(bot, bankData, runSeed(i)));
         }
     }
     writeJson(`runs.${SHARD}.json`, out);
 }
 
+const minutesOf = (o: RunOutcome) => (MENU_SECONDS_PER_RUN + o.bouts.reduce((s, b) => s + MENU_SECONDS_PER_BOUT + b.playMs / 1000, 0)) / 60;
+const netOf = (o: RunOutcome) => o.payout - o.fee;
+
+interface Check {
+    name: string;
+    target: string;
+    value: string;
+    pass: boolean;
+}
+
 function mergeRuns(): void {
     const all = (shardFiles('runs') as RunOutcome[][]).flat();
     const lines: string[] = [];
-    lines.push('EV/stake = Poké returned per Poké staked; run EV = mean final purse / buy-in (± 1.96 SE); caps: P(net ≥ daily cap), P(a stake hit maxStake)');
-    lines.push('bot        buy-in   runs   EV/stake   run EV          P(finale)  P(bust)  median net   p90 net   p99 net   max net  P(≥day cap)  P(stake cap)  legend/run');
     const summary: Record<string, unknown> = {};
-    for (const bot of BOTS) {
-        for (const buyIn of RUN_BUY_INS) {
-            const xs = all.filter(r => r.bot === bot && r.buyIn === buyIn);
-            const n = xs.length;
-            if (n === 0) continue;
-            const net = xs.map(r => r.net).sort((a, b) => a - b);
-            const purse = xs.map(r => (r.net + buyIn) / buyIn);
-            const runEv = purse.reduce((s, x) => s + x, 0) / n;
-            const sd = Math.sqrt(purse.reduce((s, x) => s + (x - runEv) ** 2, 0) / Math.max(1, n - 1));
-            const ev = xs.reduce((s, r) => s + r.returned, 0) / xs.reduce((s, r) => s + r.staked, 0);
-            const q = (p: number) => net[Math.min(n - 1, Math.floor(n * p))]!;
-            const capDay = xs.filter(r => r.net >= C.dailyNetWinCap).length / n;
-            const capStake = xs.filter(r => r.hitStakeCap).length / n;
-            summary[`${bot}@${buyIn}`] = { n, evPerStake: ev, runEv, runEvSe: sd / Math.sqrt(n), capDay, capStake, maxNet: net[n - 1] };
-            lines.push(
-                `${bot.padEnd(10)} ${String(buyIn).padStart(6)}  ${String(n).padStart(5)}   ${ev.toFixed(4).padStart(8)}   ${runEv.toFixed(3)} ±${(1.96 * sd / Math.sqrt(n)).toFixed(3)}` +
-                    `   ${pct(xs.filter(r => r.end === 'finale').length / n).padStart(8)}  ${pct(xs.filter(r => r.end === 'bust').length / n).padStart(7)}` +
-                    `  ${String(q(0.5)).padStart(10)}  ${String(q(0.9)).padStart(8)}  ${String(q(0.99)).padStart(8)}  ${String(net[n - 1]).padStart(8)}` +
-                    `  ${pct(capDay).padStart(10)}  ${pct(capStake).padStart(11)}  ${(xs.reduce((s, r) => s + r.legendaries, 0) / n).toFixed(2).padStart(9)}`,
-            );
+    const ceiling = runCeiling();
+    const bots = BOTS.filter(b => all.some(o => o.bot === b));
+    const of = (bot: BotId) => all.filter(o => o.bot === bot);
+
+    lines.push(
+        `Army bots over whole runs (doc 64 v2 §13.2): entry fee ${C.entryFee}, prizes ${C.prizes.join('/')} + Final ${C.finalPrize}, ` +
+            `army level ${C.armyLevel.join('/')}, opponent cap ${C.opponentCap.join('/')}, ceiling ${ceiling}, daily cap ${C.dailyNetWinCap}`,
+    );
+    lines.push('');
+    lines.push('Reach: share of runs that played each bout, and won the Final');
+    lines.push('bot        runs    b1      b2      b3      b4      b5      Final   champion');
+    for (const bot of bots) {
+        const xs = of(bot);
+        const reach = Array.from({ length: C.bouts }, (_, b) => xs.filter(o => o.bouts.some(x => x.bout === b)).length / xs.length);
+        const champ = xs.filter(o => o.end === 'champion').length / xs.length;
+        lines.push(`${bot.padEnd(10)} ${String(xs.length).padStart(5)}  ${reach.map(x => pct(x).padStart(6)).join('  ')}  ${pct(champ).padStart(7)}`);
+    }
+    lines.push('');
+    lines.push('Poké: payout and net of the fee per run (± 1.96 SE), and per minute (estimated at 3×, with menus)');
+    lines.push('bot        mean pay  mean net          P(net>0)  median  p90    max pay  min/run  net/min  bet taken  bet won  stall/run');
+    for (const bot of bots) {
+        const xs = of(bot);
+        const net = xs.map(netOf);
+        const pay = xs.map(o => o.payout);
+        const mins = mean(xs.map(minutesOf));
+        const bets = xs.filter(o => o.bet !== null);
+        const taken = bets.filter(o => o.bet);
+        const won = taken.filter(o => o.end === 'champion');
+        summary[bot] = {
+            runs: xs.length,
+            meanNet: mean(net),
+            netSe: se(net),
+            meanPayout: mean(pay),
+            maxPayout: Math.max(...pay),
+            champion: xs.filter(o => o.end === 'champion').length / xs.length,
+            reachFinal: xs.filter(o => o.bouts.some(b => b.bout === FINAL_BOUT)).length / xs.length,
+            minutes: mins,
+            netPerMinute: mean(net) / mins,
+        };
+        lines.push(
+            `${bot.padEnd(10)} ${mean(pay).toFixed(0).padStart(8)}  ${mean(net).toFixed(0).padStart(6)} ±${(1.96 * se(net)).toFixed(0).padEnd(5)}` +
+                `   ${pct(net.filter(n => n > 0).length / xs.length).padStart(6)}  ${String(quantile(net, 0.5)).padStart(6)}  ${String(quantile(net, 0.9)).padStart(5)}` +
+                `  ${String(Math.max(...pay)).padStart(7)}  ${mins.toFixed(1).padStart(7)}  ${(mean(net) / mins).toFixed(1).padStart(7)}` +
+                `  ${bets.length ? pct(taken.length / bets.length).padStart(9) : '        —'}  ${taken.length ? pct(won.length / taken.length).padStart(7) : '      —'}` +
+                `  ${mean(xs.map(o => o.stallSpent)).toFixed(0).padStart(9)}`,
+        );
+    }
+    lines.push('');
+    lines.push('How runs end');
+    const reasons: ArmyEndReason[] = ['champion', 'finalLost', 'finalDrawn', 'betLost', 'hearts', 'cashOut'];
+    lines.push('bot        ' + reasons.map(x => x.padStart(11)).join(''));
+    for (const bot of bots) {
+        const xs = of(bot);
+        lines.push(`${bot.padEnd(10)} ` + reasons.map(e => pct(xs.filter(o => o.end === e).length / xs.length).padStart(11)).join(''));
+    }
+
+    // Bouts: outcome and length per bout, every bot's bouts together and steady's alone.
+    lines.push('');
+    lines.push('Bouts (steady): win / draw share of bouts played, length in turns (median, p90), at the turn limit, est. play time at 3×');
+    lines.push('bout   played   win     draw    turns med  p90   limit   play s (med)');
+    const steady = of('steady');
+    for (let b = 0; b < C.bouts; b++) {
+        const xs = steady.flatMap(o => o.bouts.filter(x => x.bout === b));
+        if (!xs.length) continue;
+        lines.push(
+            `${b === FINAL_BOUT ? 'F' : String(b + 1)}      ${String(xs.length).padStart(6)}  ${pct(xs.filter(x => x.outcome === 'win').length / xs.length).padStart(6)}  ` +
+                `${pct(xs.filter(x => x.outcome === 'draw').length / xs.length).padStart(6)}  ${String(quantile(xs.map(x => x.turns), 0.5)).padStart(9)}  ` +
+                `${String(quantile(xs.map(x => x.turns), 0.9)).padStart(4)}  ${pct(xs.filter(x => x.limit).length / xs.length).padStart(6)}  ` +
+                `${(quantile(xs.map(x => x.playMs), 0.5) / 1000).toFixed(1).padStart(8)}`,
+        );
+    }
+    const everyBout = all.flatMap(o => o.bouts);
+    lines.push(`every bot's bouts: ${everyBout.length}, draws ${pct(everyBout.filter(x => x.outcome === 'draw').length / everyBout.length)}, at the turn limit ${pct(everyBout.filter(x => x.limit).length / everyBout.length)}`);
+    lines.push('');
+    lines.push('Death spiral? steady by the bout of its first loss: runs, and the share that still won the Final');
+    for (let b = 0; b <= C.bouts; b++) {
+        const xs = steady.filter(o => {
+            const first = o.bouts.findIndex(x => x.outcome === 'lose');
+            return b === C.bouts ? first < 0 : first >= 0 && o.bouts[first]!.bout === b;
+        });
+        if (!xs.length) continue;
+        lines.push(`  ${b === C.bouts ? 'no loss' : `first loss at ${b === FINAL_BOUT ? 'the Final' : `bout ${b + 1}`}`}: ${xs.length} runs, champion ${pct(xs.filter(o => o.end === 'champion').length / xs.length)}`);
+    }
+
+    // Consumables: same bout, same seed, with and without the uses.
+    lines.push('');
+    lines.push('Consumables: bouts with uses, the army\'s result with the uses vs the same seed without (score: win 1, draw ½)');
+    const score = (o: BoutOutcome) => (o === 'win' ? 1 : o === 'draw' ? 0.5 : 0);
+    const used = all.flatMap(o => o.bouts.filter(b => b.without !== undefined));
+    const lift = (xs: BoutLog[]) => mean(xs.map(b => score(b.outcome) - score(b.without!)));
+    lines.push(`  all: ${used.length} bouts, ${(lift(used) * 100).toFixed(1)}pp (±${(196 * se(used.map(b => score(b.outcome) - score(b.without!)))).toFixed(1)}pp)`);
+    for (let b = 0; b < C.bouts; b++) {
+        const xs = used.filter(x => x.bout === b);
+        if (xs.length) lines.push(`  bout ${b === FINAL_BOUT ? 'F' : b + 1}: ${xs.length} bouts, ${(lift(xs) * 100).toFixed(1)}pp`);
+    }
+    for (const id of CONSUMABLE_IDS) {
+        const xs = used.filter(x => x.uses.includes(id));
+        if (xs.length) lines.push(`  ${id.padEnd(16)} in ${String(xs.length).padStart(5)} bouts: ${(lift(xs) * 100).toFixed(1)}pp`);
+    }
+    const spender = of('spender');
+    if (spender.length && steady.length) {
+        lines.push(
+            `  whole runs, spender vs steady (same seeds): champion ${pct(spender.filter(o => o.end === 'champion').length / spender.length)} vs ` +
+                `${pct(steady.filter(o => o.end === 'champion').length / steady.length)}, net ${mean(spender.map(netOf)).toFixed(0)} vs ${mean(steady.map(netOf)).toFixed(0)}, ` +
+                `items used ${mean(spender.map(o => o.bouts.reduce((s, b) => s + b.uses.length, 0))).toFixed(1)} a run`,
+        );
+    }
+
+    // Best case: a run, and a day under the cap.
+    lines.push('');
+    lines.push('Best case');
+    const bestPay = Math.max(...all.map(o => o.payout));
+    lines.push(`  a run: ceiling ${ceiling} paid (${ceiling - C.entryFee} net); the best run measured paid ${bestPay}; runs at the ceiling: ${all.filter(o => o.payout >= ceiling).length} of ${all.length}`);
+    lines.push(
+        `  a day: the gate closes once today's net reaches ${C.dailyNetWinCap}, and a run under way finishes, so a day nets at most ` +
+            `${C.dailyNetWinCap - 1 + ceiling - C.entryFee} (${C.dailyNetWinCap.toLocaleString('en')} − 1 + one run's ${ceiling - C.entryFee} net)`,
+    );
+    for (const bot of bots) {
+        const xs = of(bot);
+        const m = mean(xs.map(netOf));
+        // Chained in seed order: how many runs, and hours at the bot's own pace, until the day's cap.
+        let net = 0;
+        let runsToCap = 0;
+        let minutes = 0;
+        for (const o of xs) {
+            if (net >= C.dailyNetWinCap) break;
+            net += netOf(o);
+            minutes += minutesOf(o);
+            runsToCap++;
+        }
+        const reached = net >= C.dailyNetWinCap;
+        lines.push(
+            `  ${bot.padEnd(10)} ${m > 0 ? `about ${Math.ceil(C.dailyNetWinCap / m)} runs to the cap at its mean` : 'never reaches the cap (mean net ≤ 0)'}` +
+                `${reached ? `; chained: ${runsToCap} runs, ${(minutes / 60).toFixed(1)} h` : ''}`,
+        );
+    }
+
+    // The §13.2 targets.
+    const s = (bot: BotId) => summary[bot] as { meanNet: number; champion: number; reachFinal: number; netPerMinute: number; maxPayout: number } | undefined;
+    const checks: Check[] = [];
+    const st = s('steady');
+    if (st) {
+        checks.push({ name: 'steady reaches the Final', target: '40–60%', value: pct(st.reachFinal), pass: st.reachFinal >= 0.4 && st.reachFinal <= 0.6 });
+        checks.push({ name: 'steady wins the Final', target: '15–30%', value: pct(st.champion), pass: st.champion >= 0.15 && st.champion <= 0.3 });
+        checks.push({ name: 'steady mean net per run', target: '> 0', value: st.meanNet.toFixed(0), pass: st.meanNet > 0 });
+        const rnd = s('random');
+        if (rnd) checks.push({ name: 'random mean net below steady\'s', target: `< ${st.meanNet.toFixed(0)}`, value: rnd.meanNet.toFixed(0), pass: rnd.meanNet < st.meanNet });
+        for (const k of ['restart1', 'restart2', 'restart3'] as const) {
+            const rk = s(k);
+            if (rk) checks.push({ name: `${k} earns less a minute than steady`, target: `< ${st.netPerMinute.toFixed(1)}/min`, value: `${rk.netPerMinute.toFixed(1)}/min`, pass: rk.netPerMinute < st.netPerMinute });
         }
     }
-    writeJson('runs.json', summary);
+    for (const k of ['restart1', 'restart2'] as const) {
+        const rk = s(k);
+        if (rk) checks.push({ name: `${k} loses Poké`, target: '< 0', value: rk.meanNet.toFixed(0), pass: rk.meanNet < 0 });
+    }
+    checks.push({ name: 'every run pays at most the ceiling', target: `≤ ${ceiling}`, value: String(bestPay), pass: bestPay <= ceiling });
+    checks.push({ name: 'a run cannot reach the daily cap', target: `ceiling < ${C.dailyNetWinCap}`, value: String(ceiling), pass: ceiling < C.dailyNetWinCap });
+    const drawRate = everyBout.filter(x => x.outcome === 'draw').length / Math.max(1, everyBout.length);
+    checks.push({ name: 'draw rate', target: '< 3%', value: pct(drawRate), pass: drawRate < 0.03 });
+    if (steady.length) {
+        const minutes = quantile(steady.map(minutesOf), 0.5);
+        checks.push({ name: 'steady median run length (est.)', target: '8–12 min', value: `${minutes.toFixed(1)} min`, pass: minutes >= 8 && minutes <= 12 });
+    }
+    lines.push('');
+    lines.push('Targets (§13.2)');
+    for (const c of checks) lines.push(`  ${c.pass ? 'PASS' : 'MISS'}  ${c.name}: ${c.value} (target ${c.target})`);
+    writeJson('runs.json', { summary, checks });
     writeFileSync(join(OUT, 'runs.txt'), lines.join('\n') + '\n');
+    if (CHECK && checks.some(c => !c.pass)) throw new Error(`runs --check: ${checks.filter(c => !c.pass).map(c => c.name).join('; ')}`);
 }
 
-// ─── formations ───────────────────────────────────────────────────────────
+// ─── items: what one token or one kit piece is worth to an army ────────────
 
-/** Rows per bout the formation oracle is run on, both sides. */
-const FORMATION_ROWS_PER_BOUT = 3;
-/** Independent sims per formation for its TRUE share (two sets: pick on A, report B). */
-const FORMATION_TRUE_SIMS = [300, 300, 300, 240, 200, 160, 120, 100, 100];
-/** Random placements tried per row-side, besides the heuristics. */
-const FORMATION_RANDOM = 6;
+/** Reference armies per bout: steady's line-up on a card it wins every bout of. */
+const ITEM_CARDS = Number(process.env['COLOSSEUM_ITEM_CARDS'] ?? 16);
+/** Sims per (matchup, probe), on seeds every probe shares. */
+const ITEM_SIMS = Number(process.env['COLOSSEUM_ITEM_SIMS'] ?? 100);
 
-/** Candidate placements: the default, the heuristics the regime probe found strongest, and random ones. */
-function candidateFormations(m: ColosseumMatchup, side: ColosseumSide, rng: () => number): { name: string; tiles: GridPosition[] }[] {
-    const n = m[side].length;
-    const area = formationArea(m.pit, side);
-    const front = frontColumn(m.pit, side);
-    const back = side === 'red' ? -1 : 1;
-    const def = spawnTiles(n, m.pit, side);
-    const out: { name: string; tiles: GridPosition[] }[] = [{ name: 'default', tiles: def }];
-    const shift = (dx: number, dy: number) => def.map(t => ({ x: t.x + dx, y: t.y + dy }));
-    out.push({ name: 'oneBack', tiles: shift(back, 0) });
-    out.push({ name: 'up', tiles: shift(0, -1) });
-    out.push({ name: 'down', tiles: shift(0, 1) });
-    out.push({ name: 'up3', tiles: shift(0, -3) });
-    out.push({ name: 'down3', tiles: shift(0, 3) });
-    // A block 2 or 3 deep from the front, centred.
-    for (const depth of [2, 3]) {
-        const rows = Math.ceil(n / depth);
-        const top = Math.max(0, Math.floor((m.pit.h - rows) / 2));
-        out.push({ name: `block${depth}`, tiles: Array.from({ length: n }, (_, i) => ({ x: front + back * (i % depth), y: top + Math.floor(i / depth) })) });
+/** Steady's army on bout `b` of the card, if it won every bout before: no sims needed to build it. */
+function referenceBouts(bankData: ColosseumBank, i: number): { bout: number; m: ColosseumMatchup }[] {
+    const seed = mixSeed(0x17e5, i);
+    const ctx: BotContext = { bot: 'steady', bank: bankData, rng: mulberry32(seed), runSeed: seed };
+    const day: ColosseumDay = { dayKey: 'items', net: 0 };
+    let r = ok(startArmyRunReceipt(null, day, seed, bankData, C.entryFee));
+    const out: { bout: number; m: ColosseumMatchup }[] = [];
+    while (!r.run.over) {
+        const phase = armyPhase(r);
+        if (phase === 'recruit') r = ok(recruitArmy(r, expect(r), recruitChoice(r, ctx), bankData, day));
+        else if (phase === 'spoils') r = ok(takeArmySpoils(r, expect(r), -1, undefined, day));
+        else if (phase === 'stall') r = ok(closeArmyStall(r, expect(r), day));
+        else if (phase === 'place') {
+            const opponent = armyNextOpponent(r, bankData)!;
+            out.push({ bout: r.run.bout, m: armyMatchup(bankData, r.run.army, opponent) });
+            r = ok(sealArmyBout(r, expect(r), { seed: 1 }, bankData, day));
+            const res = settleArmyBout(r, 1, 'red', bankData, day);
+            if (!res.ok) throw new Error(res.reason);
+            r = res.step.receipt;
+        } else break;
     }
-    // Spread over the whole height of the front line.
-    out.push({ name: 'spread', tiles: Array.from({ length: n }, (_, i) => ({ x: front + back * Math.floor(i / m.pit.h), y: Math.floor(((i % m.pit.h) + 0.5) * (m.pit.h / Math.min(n, m.pit.h))) % m.pit.h })) });
-    // Staggered: alternate front and second column.
-    out.push({ name: 'stagger', tiles: def.map((t, i) => ({ x: t.x + (i % 2 === 1 ? back : 0), y: t.y })) });
-    const all: GridPosition[] = [];
-    for (let x = area.x0; x <= area.x1; x++) for (let y = area.y0; y <= area.y1; y++) all.push({ x, y });
-    for (let k = 0; k < FORMATION_RANDOM; k++) {
-        const pool = [...all];
-        const tiles: GridPosition[] = [];
-        for (let i = 0; i < n; i++) tiles.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]!);
-        out.push({ name: `random${k}`, tiles });
-    }
-    return out.filter(f => validFormation(f.tiles, n, m.pit, side));
+    return out;
 }
 
-interface FormationRecord {
-    bout: number;
-    rowId: string;
-    side: ColosseumSide;
-    name: string;
-    multiple: number | null;
-    priced: number;
-    trueA: number;
-    trueB: number;
-    draw: number;
-    line: number;
-}
-
-async function formations(): Promise<void> {
-    const bankData = loadBank();
-    const out: FormationRecord[] = [];
-    let job = 0;
-    for (let bout = 0; bout < C.ladder.length; bout++) {
-        const rows = bankRowsFor(bankData, bout).slice(0, FORMATION_ROWS_PER_BOUT);
-        for (const row of rows) {
-            for (const side of ['red', 'blue'] as const) {
-                if (!mine(job++)) continue;
-                const m = row.matchup;
-                const rng = mulberry32(mixSeed(0xf0f0, job));
-                for (const f of candidateFormations(m, side, rng)) {
-                    const priced = await estimateFormationOdds(m, side, f.tiles, {}, { sims: C.formationPriceSims[bout]!, sliceMs: 1e9 });
-                    const multiple = formationMultiple(priced!, side, bout);
-                    const sims = FORMATION_TRUE_SIMS[bout]!;
-                    const a = estimateFormationTrue(m, side, f.tiles, sims, mixSeed(0xa, job));
-                    const b = estimateFormationTrue(m, side, f.tiles, sims, mixSeed(0xb, job));
-                    out.push({
-                        bout, rowId: m.id, side, name: f.name, multiple, priced: priced![side],
-                        trueA: a.share, trueB: b.share, draw: (a.draw + b.draw) / 2,
-                        line: payoutMultiple(row.odds, side, bout),
-                    });
+/** The army's share with a pouch of `item` used by the spender's rule (or none), on shared seeds. */
+function shareWithItem(m: ColosseumMatchup, item: ConsumableId | null, sims: number, seed: number, kit: readonly KitPiece[] = []): number {
+    let won = 0;
+    for (let i = 0; i < sims; i++) {
+        const sim = new ColosseumSim(m, { seed: mixSeed(seed, i), kits: { red: kit } });
+        let pouch: ConsumableStack[] = item ? [{ item, count: C.pouchCount }] : [];
+        let uses = 0;
+        while (!sim.result) {
+            if (pouch.length && uses < C.itemsPerBout) {
+                const turn = sim.turns === 0 ? 0 : sim.turns + 1;
+                const use = planUse(sim, pouch, turn);
+                if (use && sim.useConsumable(use.turn, use.item, use.target) === null) {
+                    uses++;
+                    pouch = pouch.map(s => ({ ...s, count: s.count - 1 })).filter(s => s.count > 0);
                 }
+            }
+            sim.step();
+        }
+        won += sim.result.winner === 'red' ? 1 : sim.result.winner === null ? 0.5 : 0;
+    }
+    return won / sims;
+}
+
+/** One kit piece per template and rarity, at the middle of its roll (a type piece names the army's commonest type). */
+function kitProbes(m: ColosseumMatchup): { key: string; piece: KitPiece }[] {
+    const counts = new Map<string, number>();
+    for (const f of m.red) for (const t of typesOf(f.species)) counts.set(t, (counts.get(t) ?? 0) + 1);
+    const top = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Normal';
+    const out: { key: string; piece: KitPiece }[] = [];
+    for (const t of KIT_TEMPLATES) {
+        for (const rarity of t.rarities) {
+            const range = t.affix?.rolls[rarity];
+            const roll: { value?: number; param?: string } = {};
+            if (range) roll.value = (range[0] + range[1]) / 2;
+            if (t.param === 'type') roll.param = top;
+            if (t.param === 'move') roll.param = 'Body Slam';
+            const piece = makePiece(`probe-${t.id}`, t.id, rarity, roll);
+            if (piece) out.push({ key: t.affix ? `${t.id}:${rarity}` : t.id, piece });
+        }
+    }
+    return out;
+}
+
+interface ItemRecord {
+    bout: number;
+    key: string;
+    base: number;
+    delta: number;
+}
+
+function items(): void {
+    const bankData = loadBank();
+    const records: ItemRecord[] = [];
+    let job = 0;
+    for (let i = 0; i < ITEM_CARDS; i++) {
+        for (const { bout, m } of referenceBouts(bankData, i)) {
+            if (!mine(job++)) continue;
+            const seed = mixSeed(0x17e6, job);
+            const base = shareWithItem(m, null, ITEM_SIMS, seed);
+            for (const item of CONSUMABLE_IDS) records.push({ bout, key: item, base, delta: shareWithItem(m, item, ITEM_SIMS, seed) - base });
+            for (const { key, piece } of kitProbes(m)) records.push({ bout, key, base, delta: shareWithItem(m, null, ITEM_SIMS, seed, [piece]) - base });
+        }
+    }
+    writeJson(`items.${SHARD}.json`, records);
+}
+
+function mergeItems(): void {
+    const records = (shardFiles('items') as ItemRecord[][]).flat();
+    const keys = [...new Set(records.map(r => r.key))];
+    const lines: string[] = [];
+    lines.push(`Lift (Δ win share, draws ½) on steady's army, winning path, ${ITEM_SIMS} sims a probe on shared seeds, per bout`);
+    lines.push(
+        'reference share'.padEnd(26) +
+            Array.from({ length: C.bouts }, (_, b) => pct(mean(records.filter(r => r.bout === b && r.key === keys[0]).map(r => r.base))).padStart(8)).join(''),
+    );
+    lines.push('probe'.padEnd(26) + Array.from({ length: C.bouts }, (_, b) => (b === FINAL_BOUT ? 'F' : `b${b + 1}`).padStart(8)).join('') + '     mean');
+    for (const key of keys) {
+        const per = Array.from({ length: C.bouts }, (_, b) => mean(records.filter(r => r.bout === b && r.key === key).map(r => r.delta)));
+        const label = (COLOSSEUM_CONSUMABLES as Record<string, unknown>)[key] ? `${key} ×${C.pouchCount}` : key;
+        lines.push(label.padEnd(26) + per.map(d => `${(d * 100).toFixed(1)}`.padStart(8)).join('') + `${(mean(per) * 100).toFixed(1)}`.padStart(9));
+    }
+    writeFileSync(join(OUT, 'items.txt'), lines.join('\n') + '\n');
+}
+
+// ─── curve: the army level each bout wants ─────────────────────────────────
+
+/** Level offsets from `armyLevel` the curve measures the reference army at. */
+const CURVE_OFFSETS = [-6, -4, -2, 0, 2, 4, 6, 8];
+/** Reference cards per bout, and sims per (matchup, offset), for `curve`. */
+const CURVE_CARDS = Number(process.env['COLOSSEUM_CURVE_CARDS'] ?? 32);
+const CURVE_SIMS = Number(process.env['COLOSSEUM_CURVE_SIMS'] ?? 60);
+/**
+ * The reference army's win share each bout is tuned toward (`curve` reads
+ * them off): an easy opener, then harder to a Final the reference army
+ * wins a little under half the time. Chosen so steady, with the hearts,
+ * reaches the Final in about half its runs (doc 64 v2 §3.3 O3, §13.2).
+ */
+const CURVE_TARGET = (process.env['COLOSSEUM_CURVE_TARGET'] ?? '0.9,0.78,0.68,0.58,0.5,0.42').split(',').map(Number);
+
+interface CurveRecord {
+    bout: number;
+    offset: number;
+    share: number;
+}
+
+function curve(): void {
+    const bankData = loadBank();
+    const records: CurveRecord[] = [];
+    let job = 0;
+    for (let i = 0; i < CURVE_CARDS; i++) {
+        for (const { bout, m } of referenceBouts(bankData, i)) {
+            if (!mine(job++)) continue;
+            const seed = mixSeed(0xc2e, job);
+            for (const offset of CURVE_OFFSETS) {
+                const shifted = { ...m, red: m.red.map(f => ({ ...f, level: Math.max(1, f.level + offset) })) };
+                records.push({ bout, offset, share: shareOf(shifted, [], CURVE_SIMS, seed) });
             }
         }
     }
-    writeJson(`formations.${SHARD}.json`, out);
+    writeJson(`curve.${SHARD}.json`, records);
 }
 
-function estimateFormationTrue(m: ColosseumMatchup, side: ColosseumSide, tiles: GridPosition[], sims: number, seed: number): { share: number; draw: number } {
-    let won = 0;
-    let drawn = 0;
-    for (let i = 0; i < sims; i++) {
-        const w = new ColosseumSim(m, { seed: mixSeed(seed, i), formation: { [side]: tiles } }).run().winner;
-        if (w === side) won++;
-        else if (w === null) drawn++;
-    }
-    return { share: won / sims, draw: drawn / sims };
-}
-
-function mergeFormations(): void {
-    const all = (shardFiles('formations') as FormationRecord[][]).flat();
+function mergeCurve(): void {
+    const records = (shardFiles('curve') as CurveRecord[][]).flat();
     const lines: string[] = [];
-    const priced = all.filter(r => r.multiple !== null);
-    const ev = (r: FormationRecord, share: number) => share * r.multiple! + r.draw;
-    lines.push(`${all.length} formations on ${new Set(all.map(r => `${r.rowId}|${r.side}`)).size} row-sides; refused (locks): ${all.length - priced.length}`);
-    lines.push('bout  priced  refused  floor×1.01  EV mean   EV max(B)  oracle EV (pick on A, score on B)  best default→placed gain');
-    for (let bout = 0; bout < C.ladder.length; bout++) {
-        const xs = all.filter(r => r.bout === bout);
-        if (xs.length === 0) continue;
-        const ok = xs.filter(r => r.multiple !== null);
-        const groups = new Map<string, FormationRecord[]>();
-        for (const r of ok) groups.set(`${r.rowId}|${r.side}`, [...(groups.get(`${r.rowId}|${r.side}`) ?? []), r]);
-        const oracle = [...groups.values()].map(g => {
-            const pick = g.reduce((best, r) => (ev(r, r.trueA) > ev(best, best.trueA) ? r : best), g[0]!);
-            return ev(pick, pick.trueB);
-        });
-        const gain = [...groups.values()].map(g => {
-            const def = g.find(r => r.name === 'default');
-            return def ? Math.max(...g.map(r => r.trueB)) - def.trueB : 0;
-        });
-        const evs = ok.map(r => ev(r, r.trueB));
-        lines.push(
-            `b${bout + 1}    ${String(ok.length).padStart(5)}  ${String(xs.length - ok.length).padStart(7)}  ${String(ok.filter(r => r.multiple! <= C.multipleMin + 1e-9).length).padStart(10)}` +
-                `  ${(evs.reduce((s, x) => s + x, 0) / Math.max(1, evs.length)).toFixed(3).padStart(7)}  ${Math.max(...evs).toFixed(3).padStart(9)}` +
-                `  ${(oracle.reduce((s, x) => s + x, 0) / Math.max(1, oracle.length)).toFixed(3).padStart(10)} (max ${Math.max(...oracle).toFixed(3)})` +
-                `  ${(Math.max(...gain) * 100).toFixed(1)}pp`,
-        );
+    lines.push(`The reference army's win share (steady's line-up on a card it wins, no kit, draws ½) by army level, ${CURVE_CARDS} cards, ${CURVE_SIMS} sims each`);
+    lines.push('bout  level  ' + CURVE_OFFSETS.map(o => (o > 0 ? `+${o}` : String(o)).padStart(7)).join('') + '   target  → level');
+    const suggested: number[] = [];
+    for (let b = 0; b < C.bouts; b++) {
+        const shares = CURVE_OFFSETS.map(o => mean(records.filter(r => r.bout === b && r.offset === o).map(r => r.share)));
+        const target = CURVE_TARGET[b] ?? 0.5;
+        // Interpolate the offset whose share meets the target (shares rise with the offset).
+        let pick = CURVE_OFFSETS[CURVE_OFFSETS.length - 1]!;
+        for (let k = 0; k < shares.length; k++) {
+            if (shares[k]! >= target) {
+                const lo = k === 0 ? shares[0]! : shares[k - 1]!;
+                const at = k === 0 ? CURVE_OFFSETS[0]! : CURVE_OFFSETS[k - 1]! + ((target - lo) / Math.max(1e-6, shares[k]! - lo)) * (CURVE_OFFSETS[k]! - CURVE_OFFSETS[k - 1]!);
+                pick = at;
+                break;
+            }
+        }
+        const level = Math.round(C.armyLevel[b]! + pick);
+        suggested.push(level);
+        lines.push(`${b === FINAL_BOUT ? 'F' : String(b + 1)}     ${String(C.armyLevel[b]).padStart(5)}  ${shares.map(x => pct(x).padStart(7)).join('')}   ${pct(target).padStart(6)}  ${level}`);
     }
-    const allEv = priced.map(r => ev(r, r.trueB));
-    const top = [...priced].sort((a, b) => ev(b, b.trueB) - ev(a, a.trueB)).slice(0, 5);
-    lines.push(`over all priced formations: EV mean ${(allEv.reduce((s, x) => s + x, 0) / Math.max(1, allEv.length)).toFixed(3)}, max ${Math.max(...allEv).toFixed(3)}`);
-    lines.push('top 5 by EV on the held-out set B:');
-    for (const r of top) lines.push(`  ${r.rowId} ${r.side} ${r.name}: ×${r.multiple} priced share ${pct(r.priced)}, true A ${pct(r.trueA)} B ${pct(r.trueB)}, EV ${ev(r, r.trueB).toFixed(3)}`);
-    const refused = all.filter(r => r.multiple === null);
-    if (refused.length) lines.push('refused (locks):', ...refused.slice(0, 10).map(r => `  ${r.rowId} ${r.side} ${r.name}: priced share ${pct(r.priced)}, true ${pct(r.trueB)}`));
-    writeFileSync(join(OUT, 'formations.txt'), lines.join('\n') + '\n');
+    lines.push(`suggested armyLevel: [${suggested.join(', ')}]`);
+    writeFileSync(join(OUT, 'curve.txt'), lines.join('\n') + '\n');
 }
 
 // ─── entry ────────────────────────────────────────────────────────────────
@@ -922,8 +1262,8 @@ const COMMANDS: Record<string, () => void | Promise<void>> = {
     'merge-items': mergeItems,
     runs,
     'merge-runs': mergeRuns,
-    formations,
-    'merge-formations': mergeFormations,
+    curve,
+    'merge-curve': mergeCurve,
     roster: () => writeFileSync(join(OUT, 'roster.txt'), rosterLines(loadBank()).join('\n') + '\n'),
 };
 
@@ -935,6 +1275,7 @@ describe(`colosseum harness: ${CMD} (shard ${SHARD}/${SHARDS})`, () => {
         console.debug = () => undefined;
         const command = COMMANDS[CMD];
         if (!command) throw new Error(`unknown command ${CMD}; one of ${Object.keys(COMMANDS).join(', ')}`);
+        mkdirSync(OUT, { recursive: true });
         await command();
     }, 6 * 60 * 60 * 1000);
 });

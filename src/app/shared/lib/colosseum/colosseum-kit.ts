@@ -4,7 +4,7 @@ import { addCombatBonus } from '../dungeon/turn-system/entity-stats-factory';
 import type { KitAffix, KitAffixKind, KitEffect, KitEffectKind, KitPiece, KitRarity } from './colosseum-types';
 
 /**
- * The Backer's Kit (doc 64 §4): three slots of pieces that change the fight.
+ * The kit (doc 64 §4.2): three slots of pieces that change the fight.
  *
  * Owner, 2026-10-27: "All of it are just number adjustments, slight less
  * than 1% … we should at least err more on the side of fun here." So the
@@ -18,8 +18,9 @@ import type { KitAffix, KitAffixKind, KitEffect, KitEffectKind, KitPiece, KitRar
  * - legendary (Spoils only): Sacred Ash, the Rescue Team, the Soul Dew, the
  *   Wishing Star.
  *
- * The economy stays sane through the stake cap, the daily cap, and the book
- * pricing each piece's measured lift into the line (`colosseum-kit-price.ts`).
+ * Nothing prices a piece (doc 64 v2 §4.2): the kit equips onto the army,
+ * and a strong kit is simply strong. The economy stays sane because a run
+ * ends, its payout has a fixed ceiling, and the day has a cap (§5.3).
  *
  * Rolls take an explicit `rng`, never the gameplay stream: a Spoils draw is
  * the RUN's (seeded from the run), not a bout's.

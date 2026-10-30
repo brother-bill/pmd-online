@@ -1,4 +1,4 @@
-import { estimateOdds } from './colosseum-book';
+import { estimateOdds } from './colosseum-odds';
 import { makePiece } from './colosseum-kit';
 import { evolvedSpecies, kittedMatchup, teraTypeFor, tutoredMoves } from './colosseum-kit-effects';
 import { ColosseumSim, formationArea, spawnTiles } from './colosseum-sim';
