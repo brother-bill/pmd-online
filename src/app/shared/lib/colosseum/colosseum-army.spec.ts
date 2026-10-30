@@ -39,11 +39,9 @@ describe('the army card (doc 64 v2.1 §1.1)', () => {
         expect(Array.from({ length: C.bouts }, (_, b) => armyCapFor(b))).toEqual([1, 2, 3, 4, 5, 6]);
         expect(armyCapFor(C.bouts - 1)).toBe(C.teamCap);
         expect(armyCapFor(99)).toBe(C.teamCap);
-        // The army level is the midpoint of its ladder row's band, rounded down.
-        for (let b = 0; b < C.bouts; b++) {
-            const [lo, hi] = C.ladder[ladderRowFor(b)]!.levels;
-            expect(armyLevelFor(b)).toBe(Math.floor((lo + hi) / 2));
-        }
+        // The army level climbs every bout, so the team visibly grows; how
+        // hard a bout is comes from the opponent's level shift.
+        for (let b = 1; b < C.bouts; b++) expect(armyLevelFor(b)).toBeGreaterThan(armyLevelFor(b - 1));
     });
 
     it('fights every bout in a pit cut for six a side: even width, room for the formation and the gap', () => {

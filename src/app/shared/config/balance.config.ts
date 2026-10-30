@@ -2455,7 +2455,7 @@ export const BALANCE = {
         /** Regen (max-HP % per turn) never passes this, kit total. */
         kitRegenCapPct: 8,
         /** Swarm: per standing ally beyond this many, a side gets swarmPct. */
-        swarmFrom: 3,
+        swarmFrom: 2,
         /** Titan: applies while a side has at most this share of the other's bodies. */
         titanShare: 0.5,
         /**
@@ -2492,14 +2492,17 @@ export const BALANCE = {
         cardRows: [0, 2, 3, 5, 6, 8],
         /**
          * Poké a run costs to start, from carried Poké (owner, 2026-10-29:
-         * "entrance fee"). A placeholder until recalibration (#3137) sets it.
+         * "entrance fee"). Measured by the army bots (doc 64 v2 §9.4): at 300
+         * the reference player's run turns a profit 57% of the time, while
+         * cashing out after bout 1 or 2 and starting again still loses Poké.
+         * At 500 a reference run was a coin flip on profit, a tax.
          */
-        entryFee: 500,
+        entryFee: 300,
         /**
          * The prize for each won bout before the Final, into the purse.
          * Back-loaded so playing on always earns more per minute than winning
-         * bout 1 and starting again (§5.1 E1); with the fee, an early cash out
-         * loses Poké. Placeholders until recalibration (#3137).
+         * bout 1 and starting again (§5.1 E1); with the fee, cashing out after
+         * bout 1 or 2 loses Poké. Kept by recalibration (doc 64 v2 §9.4).
          */
         prizes: [100, 200, 350, 550, 800],
         /** The Final's bonus, paid on a win, bet or no bet. */
@@ -2546,7 +2549,7 @@ export const BALANCE = {
          * because the bank's ladder rows are: a row's sides were sized for
          * thirty a side, not cut to six.
          */
-        opponentLevelShift: [-2, -1, 3, -2, 8, 5],
+        opponentLevelShift: [-2, -1, 4, -1, 9, 6],
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
@@ -2579,9 +2582,9 @@ export const BALANCE = {
         /** The most bodies one orb touches, nearest the centre first. A whole-pit orb would decide a 30v30. */
         orbMaxTargets: 8,
         /** Blast Seed: this % of the target's max HP, as damage. */
-        blastSeedPct: 25,
+        blastSeedPct: 35,
         /** Heal Seed: cures every affliction, and heals this % of max HP. */
-        healSeedPct: 20,
+        healSeedPct: 40,
         /** Violent Seed: Attack and Sp. Atk up this many stages (the dungeon seed's own 3). */
         violentSeedStages: 3,
         /** Reviver Seed (held): the ally gets up once, at this % of max HP. */

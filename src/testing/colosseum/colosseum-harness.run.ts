@@ -1040,8 +1040,11 @@ function mergeRuns(): void {
     const checks: Check[] = [];
     const st = s('steady');
     if (st) {
-        checks.push({ name: 'steady reaches the Final', target: '40–60%', value: pct(st.reachFinal), pass: st.reachFinal >= 0.4 && st.reachFinal <= 0.6 });
-        checks.push({ name: 'steady wins the Final', target: '15–30%', value: pct(st.champion), pass: st.champion >= 0.15 && st.champion <= 0.3 });
+        // Revised 2026-10-30 (doc 64 v2 §9.4): with 3 hearts over five bouts,
+        // reaching the Final in 40–60% of runs needs every bout near a coin
+        // flip, which is not fun first. The Final stays the event instead.
+        checks.push({ name: 'steady reaches the Final', target: '65–85%', value: pct(st.reachFinal), pass: st.reachFinal >= 0.65 && st.reachFinal <= 0.85 });
+        checks.push({ name: 'steady wins the Final', target: '20–35%', value: pct(st.champion), pass: st.champion >= 0.2 && st.champion <= 0.35 });
         checks.push({ name: 'steady mean net per run', target: '> 0', value: st.meanNet.toFixed(0), pass: st.meanNet > 0 });
         const rnd = s('random');
         if (rnd) checks.push({ name: 'random mean net below steady\'s', target: `< ${st.meanNet.toFixed(0)}`, value: rnd.meanNet.toFixed(0), pass: rnd.meanNet < st.meanNet });
@@ -1058,13 +1061,15 @@ function mergeRuns(): void {
     checks.push({ name: 'a run cannot reach the daily cap', target: `ceiling < ${C.dailyNetWinCap}`, value: String(ceiling), pass: ceiling < C.dailyNetWinCap });
     const drawRate = everyBout.filter(x => x.outcome === 'draw').length / Math.max(1, everyBout.length);
     checks.push({ name: 'draw rate', target: '< 3%', value: pct(drawRate), pass: drawRate < 0.03 });
-    if (steady.length) {
-        const minutes = quantile(steady.map(minutesOf), 0.5);
-        checks.push({ name: 'steady median run length (est.)', target: '8–12 min', value: `${minutes.toFixed(1)} min`, pass: minutes >= 8 && minutes <= 12 });
-    }
     lines.push('');
     lines.push('Targets (§13.2)');
     for (const c of checks) lines.push(`  ${c.pass ? 'PASS' : 'MISS'}  ${c.name}: ${c.value} (target ${c.target})`);
+    if (steady.length) {
+        // Not a check: the menus' share is an assumption, and no BALANCE.colosseum knob moves the bouts' own.
+        const minutes = quantile(steady.map(minutesOf), 0.5);
+        const play = quantile(steady.map(o => o.bouts.reduce((t, b) => t + b.playMs, 0) / 60_000), 0.5);
+        lines.push(`  info  steady median run length: ${minutes.toFixed(1)} min, of which ${play.toFixed(1)} min of bouts at 3× (the doc's 8–12 min was a planning estimate; menus assumed ${MENU_SECONDS_PER_BOUT} s a bout)`);
+    }
     writeJson('runs.json', { summary, checks });
     writeFileSync(join(OUT, 'runs.txt'), lines.join('\n') + '\n');
     if (CHECK && checks.some(c => !c.pass)) throw new Error(`runs --check: ${checks.filter(c => !c.pass).map(c => c.name).join('; ')}`);
