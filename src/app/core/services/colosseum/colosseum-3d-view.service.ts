@@ -59,8 +59,12 @@ export const COLOSSEUM_3D_AVAILABLE = new InjectionToken<() => boolean>('COLOSSE
  * The Colosseum's 2D/3D toggle (prototype, 2026-10-27): which picture of the
  * arena this device shows, and the one way to put the 3D view up or down.
  *
+ * - A player who never chose gets 3D (owner 2026-10-29: "Should make 3d
+ *   view the default."), where the device can draw it; anywhere else the
+ *   arena stays 2D.
  * - The choice is remembered on this device (localStorage), presentation
- *   only: it never enters the save or the receipt.
+ *   only: it never enters the save or the receipt. A stored 2D wins over
+ *   the default.
  * - The 3D view is in place, under the HUD, while the scene is up, the
  *   device can draw it and the choice is 3D (`phaser-game.component.html`
  *   mounts its host while `isOpen()`).
@@ -81,7 +85,7 @@ export class Colosseum3dViewService extends FullViewHost {
 
     /** The scene the view mirrors, or null outside the arena. */
     readonly source = this._source.asReadonly();
-    /** The stored choice (2D until the player first presses the toggle). */
+    /** The stored choice (3D until the player first presses the toggle). */
     readonly choice = this._choice.asReadonly();
     /** Whether this device may show the 3D view at all (asked once per arena visit). */
     readonly capable = this._capable.asReadonly();
@@ -149,11 +153,14 @@ export class Colosseum3dViewService extends FullViewHost {
     }
 }
 
+/** The view a player who never pressed the toggle gets (owner 2026-10-29). */
+const DEFAULT_RENDERER: Colosseum3dRenderer = '3d';
+
 function readChoice(): Colosseum3dRenderer {
     try {
         const stored = localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY);
-        return stored === '3d' ? '3d' : '2d';
+        return stored === '2d' || stored === '3d' ? stored : DEFAULT_RENDERER;
     } catch {
-        return '2d';
+        return DEFAULT_RENDERER;
     }
 }
