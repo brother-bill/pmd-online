@@ -221,6 +221,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.in-dock]="inDock"
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
+            [class.in-dungeon]="store.dungeonActive()"
             [class.placed]="!!position()"
             [class.idle]="logIdle()"
             [style.left.px]="position()?.x ?? null"
@@ -443,6 +444,10 @@ const LOG_STICK_EPSILON_PX = 24;
     `,
     styles: [
         `
+            @use 'sass:math';
+            // The dungeon HUD's chrome, for the dungeon log's frame (below).
+            @use '../dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+
             /*
              * ── How this widget is magnified ────────────────────────────
              *
@@ -703,6 +708,46 @@ const LOG_STICK_EPSILON_PX = 24;
                  */
                 align-self: flex-end;
                 max-width: 100%;
+            }
+
+            /*
+             * The same scrim on a dungeon floor, in the dungeon HUD's panel
+             * family (layout B of #3114; the --dhud-* tokens in styles.scss,
+             * the geometry in dungeon-hud-overlay/_dungeon-hud-chrome.scss).
+             * The town keeps the rule above untouched.
+             *
+             * Lengths: the chrome's are design px, and one design px is
+             * exactly 1/36em here, because this host font is 12px times
+             * --ui-magnification and design space draws at --ui-scale, which
+             * is that magnification over 3 (UI_DESIGN_FONT_SCALE). So
+             * design-em() turns the chrome's own radius, frame and drop into
+             * this widget's units, and they match the HUD's panels at every
+             * magnification.
+             *
+             * The frame is an INSET shadow, not a border: a border would
+             * grow every row by two frames and move the stack the dock lays
+             * out. This is a restyle, so each row keeps its box.
+             *
+             * Over a pure white floor --dhud-log-bg composites to
+             * rgb(62,67,86): body copy 9.8:1, a peer's --pmd-info name
+             * 6.2:1, a muted line's 0.62 text 4.9:1. ui-colours.config.spec
+             * holds all three. The family's text needs no shadow on it.
+             */
+            @function design-em($px) {
+                @return math.div($px, 1px) * math.div(1em, 36);
+            }
+
+            .chat-panel.resting.in-dungeon .line,
+            .chat-panel.resting.in-dungeon .line.self,
+            .chat-panel.resting.in-dungeon .message {
+                background: var(--dhud-log-bg);
+                border-radius: design-em(chrome.$radius);
+                box-shadow:
+                    inset 0 0 0 max(1px, #{design-em(chrome.$frame-width)}) var(--dhud-frame),
+                    0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+                color: var(--dhud-text);
+                text-shadow: none;
+                -webkit-font-smoothing: none;
             }
 
             .chat-help {
