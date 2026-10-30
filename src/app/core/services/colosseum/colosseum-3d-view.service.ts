@@ -35,7 +35,11 @@ export interface Colosseum3dSource {
      * rest: each 3D body works out its own hops from it, as the 2D ones do.
      */
     cheer(stand: Stand): CrowdCheerWave | null;
-    /** Who sits where in the stands, in which coat, and how each moves (the 2D crowd's plan). */
+    /**
+     * Who sits where in the stands, in which coat, and how each moves (the
+     * 2D crowd's plan), for the pit `layout()` holds: null until the stands
+     * are seated for it.
+     */
     crowd(): CrowdPlan | null;
     /**
      * The bout is paused: the 2D scene's sprites stand on their frames (the

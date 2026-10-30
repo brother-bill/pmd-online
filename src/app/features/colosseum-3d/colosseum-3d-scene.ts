@@ -30,6 +30,7 @@ import { frameRect, placeCamera, settle, standingBox, type CameraGoal, type Grou
 import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody, type CrowdWave } from './colosseum-3d-cards';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import { ownerOf, readMirror, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
+import { Colosseum3dStands } from './colosseum-3d-stands';
 
 /**
  * The Colosseum in 3D (prototype, 2026-10-27): the bowl, its crowd and its
@@ -114,7 +115,7 @@ export class Colosseum3dScene {
     private layout: ArenaLayout | null = null;
     private crowd: CrowdBatch[] = [];
     private crowdBodies = 0;
-    private crowdKey = '';
+    private readonly stands = new Colosseum3dStands();
     private readonly waves: (CrowdWave | null)[] = [null, null, null, null];
     private readonly hostBase = new WeakMap<object, number>();
     private readonly propRole = new WeakMap<object, ArenaLayout['props'][number] | null>();
@@ -329,8 +330,9 @@ export class Colosseum3dScene {
         }
 
         this.drawDecals(mirror, layout);
-        const plan = this.deps.source.crowd();
-        if (plan && plan.key !== this.crowdKey) void this.buildCrowd(plan, plan.key);
+        const stands = this.stands.frame(layout.pit, this.deps.source.crowd());
+        if (stands.clear) this.clearCrowd();
+        if (stands.build) void this.buildCrowd(stands.build);
         this.updateCrowd(view);
         this.updateFlames(dt);
         this.updatePlacement(layout);
@@ -402,14 +404,8 @@ export class Colosseum3dScene {
     private ensureArena(layout: ArenaLayout): void {
         const key = `${layout.pit.w}x${layout.pit.h}`;
         if (key === this.arenaKey) return;
-        // A new pit: the stands empty until the 2D crowd re-seats for it (its
-        // plan until then is the old pit's, so it is not built here).
-        if (this.arenaKey !== '') {
-            for (const c of this.crowd) c.dispose();
-            this.crowd = [];
-            this.crowdBodies = 0;
-            this.crowdKey = this.deps.source.crowd()?.key ?? '';
-        }
+        // A new pit's stands are `stands`' (emptied, then the 2D crowd's
+        // plan for this pit built as it arrives).
         this.arenaKey = key;
         this.layout = layout;
         this.arena?.dispose();
@@ -477,8 +473,7 @@ export class Colosseum3dScene {
      * species, coats, legends and motion, one batch a sheet. A sheet that
      * fails falls back to the species' normal coat, then to a common one.
      */
-    private async buildCrowd(plan: CrowdPlan, key: string): Promise<void> {
-        this.crowdKey = key;
+    private async buildCrowd(plan: CrowdPlan): Promise<void> {
         const loaded = new Map<string, PmdSpriteSheet>();
         await Promise.all(
             plan.sheets.map(async need => {
@@ -490,10 +485,8 @@ export class Colosseum3dScene {
                 }
             }),
         );
-        if (this.disposed || this.crowdKey !== key) return;
-        for (const c of this.crowd) c.dispose();
-        this.crowd = [];
-        this.crowdBodies = 0;
+        if (this.disposed || !this.stands.current(plan.key)) return;
+        this.clearCrowd();
         const commons = plan.sheets.filter(n => !n.shiny).map(n => crowdSheetKey(n)).filter(k => loaded.has(k));
         if (commons.length === 0) return;
         const sheetOf = (b: PlannedBody): string => {
@@ -539,6 +532,12 @@ export class Colosseum3dScene {
             this.crowdBodies += bodies.length;
             this.scene.add(batch.mesh);
         }
+    }
+
+    private clearCrowd(): void {
+        for (const c of this.crowd) c.dispose();
+        this.crowd = [];
+        this.crowdBodies = 0;
     }
 
     private updateCrowd(view: { viewportPx: THREE.Vector2; scale: number }): void {

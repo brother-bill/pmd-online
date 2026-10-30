@@ -372,7 +372,10 @@ export class ColosseumScene extends BaseScene {
             fighter: id => this.presenter?.fighterView(id) ?? null,
             aim: () => this.presenter?.aimTileAt() ?? null,
             cheer: stand => this.crowd?.cheerWave(stand) ?? null,
-            crowd: () => this.crowd?.plan ?? null,
+            // The plan seated for the pit on show: none while the stands
+            // still hold another pit's (`Colosseum3dStands` builds it as it
+            // arrives).
+            crowd: () => (this.seatedLayout === this.layout ? (this.crowd?.plan ?? null) : null),
             paused: () => this.paused,
         });
         void this.spawnCrowd(visit);
