@@ -1197,12 +1197,12 @@ const CURVE_OFFSETS = [-6, -4, -2, 0, 2, 4, 6, 8];
 const CURVE_CARDS = Number(process.env['COLOSSEUM_CURVE_CARDS'] ?? 32);
 const CURVE_SIMS = Number(process.env['COLOSSEUM_CURVE_SIMS'] ?? 60);
 /**
- * The reference army's win share each bout is tuned toward (`curve` reads
- * them off): an easy opener, then harder to a Final the reference army
- * wins a little under half the time. Chosen so steady, with the hearts,
- * reaches the Final in about half its runs (doc 64 v2 §3.3 O3, §13.2).
+ * The reference army's win share each bout is first tuned toward, with no
+ * kit (`COLOSSEUM_CURVE_TARGET` overrides): an opener it usually wins,
+ * then harder to a Final it usually loses. A run's Spoils kit lifts the
+ * later bouts, so `runs` has the last word (doc 64 v2 §9.4).
  */
-const CURVE_TARGET = (process.env['COLOSSEUM_CURVE_TARGET'] ?? '0.9,0.78,0.68,0.58,0.5,0.42').split(',').map(Number);
+const CURVE_TARGET = (process.env['COLOSSEUM_CURVE_TARGET'] ?? '0.75,0.75,0.66,0.58,0.5,0.4').split(',').map(Number);
 
 interface CurveRecord {
     bout: number;
