@@ -17,9 +17,8 @@ import { armyGateOpen, finalBetStake } from '../../../shared/lib/colosseum/colos
 import {
     COLOSSEUM_ARMY_RUN_KEY,
     COLOSSEUM_DAY_KEY,
-    COLOSSEUM_DISCARDED_RUN_KEY,
+    COLOSSEUM_DISCARDED_RUN_KEYS,
     armyCard,
-    armyDraftOffer,
     armyHopInOffer,
     armyHopInsLeft,
     armyPhase,
@@ -34,10 +33,8 @@ import {
     callOffArmyRun,
     cashOutArmyRun,
     closeArmyStall,
-    draftArmy,
     grantArmyItems,
     markArmyTurnSeen,
-    musterArmy,
     openArmyHopIn,
     readArmyReceipt,
     readColosseumDay,
@@ -79,8 +76,9 @@ import type { DungeonEntity } from '../../../shared/lib/dungeon/turn-system/enti
 /**
  * Marowak's army run, solo (doc 64 v2). The one door to the Colosseum's
  * Poké: every step is ONE `SaveService.mutateProfile` over the pure v2
- * receipt (`colosseum-army-receipt.ts`), so the payout, `paid` and the day's
- * counter commit together, followed by `SyncService.markDirty()`.
+ * receipt (`colosseum-army-receipt.ts`), so the entry fee, the payout,
+ * `paid` and the day's counter commit together, followed by
+ * `SyncService.markDirty()`.
  *
  * The bank is fetched once a session, by this build's sim fingerprint: a
  * bank file for another fingerprint is not this build's, and the arena stays
@@ -233,7 +231,7 @@ export class ColosseumRunService {
         const r = this._receipt();
         return r && !r.paid ? armyPhase(r) : r ? 'over' : null;
     });
-    /** Today's payouts are under the daily cap: a new run may start. */
+    /** Today's net winnings are under the daily cap: a new run may start. */
     readonly gateOpen = computed(() => armyGateOpen(this._day().net));
 
     /** The live run's card against the bank in hand (null: no run, no bank, or a card it cannot replay). */
@@ -256,12 +254,6 @@ export class ColosseumRunService {
         const bank = this._bank();
         const opponent = this.nextOpponent();
         return r && bank && opponent && r.run.army.length > 0 ? armyMatchup(bank, r.run.army, opponent) : null;
-    });
-
-    readonly draftOffer = computed<ArmyOffer[]>(() => {
-        const r = this._receipt();
-        const bank = this._bank();
-        return r && bank && this.phase() === 'draft' ? armyDraftOffer(r, bank) : [];
     });
 
     readonly recruitOffer = computed<ColosseumRecruitOffer>(() => {
@@ -492,26 +484,20 @@ export class ColosseumRunService {
 
     // ─── Steps ─────────────────────────────────────────────────────────────
 
-    /** Start a run: free (owner (c)), so carried Poké does not move. Its seed deals the card and every offer. */
+    /**
+     * Start a run: the entry fee leaves carried Poké in the same save as the
+     * receipt. Its seed deals the card, the one random starter and every offer.
+     */
     async start(): Promise<boolean> {
         const bank = this._bank();
         if (!bank) return this.refuse('card');
         const runSeed = sealedSeed();
-        return this.step((profile, day) => startArmyRunReceipt(readArmyReceipt(profile.settings), day, runSeed, bank));
+        return this.step((profile, day) => startArmyRunReceipt(readArmyReceipt(profile.settings), day, runSeed, bank, profile.money));
     }
 
-    /** Draft the offered species at these indices (`draftPicks` of them). */
-    async draft(picks: readonly number[]): Promise<boolean> {
-        return this.bankStep((r, expect, day, bank) => draftArmy(r, expect, picks, bank, day));
-    }
-
+    /** Take the bout's new Pokémon: an offer, or a foe just beaten. */
     async recruit(choice: ArmyRecruitChoice): Promise<boolean> {
         return this.bankStep((r, expect, day, bank) => recruitArmy(r, expect, choice, bank, day));
-    }
-
-    /** Place the reinforcements (`adds[i]` more for squad `i`); omitted is the even spread. */
-    async muster(adds?: readonly number[]): Promise<boolean> {
-        return this.expectStep((r, expect, day) => musterArmy(r, expect, adds, day));
     }
 
     /** Take Spoils piece `pick` (replacing kit slot `replace` when full), or pass with a negative pick. */
@@ -559,9 +545,10 @@ export class ColosseumRunService {
         const record = r?.boutRecord;
         if (!r || !record || record.seed !== seed) return this.refuse('mismatch');
         const plan = this.openBoutPlan();
-        if (!plan) return this.refuse('card');
+        const bank = this._bank();
+        if (!plan || !bank) return this.refuse('card');
         const winner = plan.result.winner;
-        const ok = await this.step((profile, day) => settleArmyBout(this.mustRead(profile), seed, winner, day));
+        const ok = await this.step((profile, day) => settleArmyBout(this.mustRead(profile), seed, winner, bank, day));
         if (ok) this.planCache = null;
         return ok;
     }
@@ -610,8 +597,8 @@ export class ColosseumRunService {
         const money = profile.money + moneyDelta;
         if (!Number.isSafeInteger(money) || money < 0) throw new Error('Colosseum money out of range');
         const settings = { ...profile.settings };
-        // v1 is discarded on the first v2 write (§9.3): no player ever held one.
-        delete settings[COLOSSEUM_DISCARDED_RUN_KEY];
+        // The receipts this one replaces go on the first write (§9.3): no player ever held one.
+        for (const key of COLOSSEUM_DISCARDED_RUN_KEYS) delete settings[key];
         return {
             patch: {
                 money,

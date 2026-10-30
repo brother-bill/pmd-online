@@ -3,19 +3,16 @@ import { BALANCE } from '../../config/balance.config';
 import { mixSeed } from '../dungeon/rng';
 import type { GridPosition } from '../dungeon/turn-system/entity-types';
 import {
-    ARMY_SQUAD_SOURCES,
-    addSquad,
-    applyMuster,
-    armyBodies,
+    ARMY_MEMBER_SOURCES,
+    addMember,
+    armyPitFor,
     armyMatchup,
-    defaultMuster,
     defeatedOffers,
-    draftOffers,
-    musterRoom,
     recruitOffers,
+    starterFor,
     validArmy,
+    type ArmyMember,
     type ArmyOffer,
-    type ArmySquad,
 } from './colosseum-army';
 import {
     ARMY_END_REASONS,
@@ -78,16 +75,16 @@ import { validFormation } from './colosseum-sim';
 import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, type KitRarity } from './colosseum-types';
 
 /**
- * The v2 run receipt (doc 64 v2 §1.5): `colosseum.run.v2`, a JSON string in
+ * The v2 run receipt (doc 64 v2 §1.5): `colosseum.run.v3`, a JSON string in
  * `profile.settings` as v1's was (`save-schema.ts` admits only flat scalars
  * and strings), so it needs no schema bump. Pure: the run service wraps
- * each step in ONE `SaveService.mutateProfile`, so the payout, `paid` and
- * the day's counter always commit together.
+ * each step in ONE `SaveService.mutateProfile`, so the entry fee, the
+ * payout, `paid` and the day's counter always commit together.
  *
  * - It stores what cannot be derived: the run seed, the card's row ids, the
- *   army's squads, the kit, the pending pick and the open bout. Every OFFER
- *   (draft, recruit, Spoils, stall) is re-derived from the run seed, so a
- *   reload shows the same ones and a reload cannot reroll them.
+ *   army's members, the kit, the pending pick and the open bout. The
+ *   starter and every OFFER (recruit, Spoils, stall) are re-derived from the
+ *   run seed, so a reload shows the same ones and cannot reroll them.
  * - The open bout (`boutRecord`) carries the sealed seed, drawn with
  *   `crypto.getRandomValues` when Start is pressed, the formation (kept,
  *   unpriced), the hop-in orders, the seeds and orbs used, the watermark of
@@ -97,24 +94,26 @@ import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, ty
  *   (doc 64 §4.3 S8), and a use takes its token out of it in the same save
  *   that writes the use, before the turn it governs is simulated or shown
  *   (S6, `useArmyConsumable`).
- * - `colosseum.day.v1` (`readColosseumDay`) is kept as it is: its `net` is
- *   now today's payouts, which are never negative without a fee.
+ * - `colosseum.day.v1` (`readColosseumDay`) keeps its key and shape: its
+ *   `net` is today's payouts less today's entry fees, so it can go below 0.
  *
  * Every step is keyed by the receipt's `id` and `rev`, as v1's, so a stale
  * dialog, a double click or a second tab cannot take a pick twice or pay
  * twice; the settle is keyed by the bout's own seed.
  */
 
-export const COLOSSEUM_ARMY_RUN_KEY = 'colosseum.run.v2';
+export const COLOSSEUM_ARMY_RUN_KEY = 'colosseum.run.v3';
 
 /** The daily guard, `{ dayKey, net }`: today's payouts (doc 64 §1.5 R11, kept from v1 as it was). */
 export const COLOSSEUM_DAY_KEY = 'colosseum.day.v1';
 
 /**
- * v1's run receipt. No player ever held one (`playerOpen` was off), so the
- * cutover drops it on its first write, with no refund (doc 64 v2 §9.3).
+ * The run receipts this one replaces: v1's betting run, and v2's eight-bout
+ * army of squads (before the v2.1 rules, 2026-10-29). No player ever held
+ * either (`playerOpen` is off), so the first write drops both, with no
+ * refund (doc 64 v2 §9.3).
  */
-export const COLOSSEUM_DISCARDED_RUN_KEY = 'colosseum.run.v1';
+export const COLOSSEUM_DISCARDED_RUN_KEYS: readonly string[] = ['colosseum.run.v1', 'colosseum.run.v2'];
 
 export interface ColosseumDay {
     dayKey: string;
@@ -122,6 +121,9 @@ export interface ColosseumDay {
 }
 
 const C = BALANCE.colosseum;
+
+/** The largest entry fee a receipt may record: a sanity bound, far above any tuning. */
+const MAX_FEE = 1_000_000;
 
 /** Salts for the receipt's own offer streams (never the gameplay stream). */
 const SPOILS_SALT = 0x5b02;
@@ -131,9 +133,9 @@ const SPOILS_POUCH_SALT = 0x5b03;
 const STALL_STACK_SALT = 0x57a3;
 
 /** The pick the run waits on between bouts, in the order they come (§1.3). */
-export type ArmyPick = 'draft' | 'recruit' | 'muster' | 'spoils' | 'stall';
+export type ArmyPick = 'recruit' | 'spoils' | 'stall';
 
-export const ARMY_PICKS: readonly ArmyPick[] = ['draft', 'recruit', 'muster', 'spoils', 'stall'];
+export const ARMY_PICKS: readonly ArmyPick[] = ['recruit', 'spoils', 'stall'];
 
 /** The Final bet, sealed with the Final's seed (§6.2): the whole purse. */
 export interface ArmyFinalBet {
@@ -177,7 +179,7 @@ export interface ArmyReceipt {
     id: number;
     /** Bumped on every step: the optimistic lock for stale callers. */
     rev: number;
-    /** The run's own seed: its card, draft, recruits, Spoils and stall. */
+    /** The run's own seed: its card, starter, recruits, Spoils and stall. */
     runSeed: number;
     /** The bank the card was drawn from; a bout is fought on that sim. */
     simVersion: string;
@@ -231,16 +233,10 @@ export function armyNextOpponent(r: ArmyReceipt, bank: ColosseumBank): ArmyOppon
     return r.run.over ? null : (armyCard(r, bank)?.[r.run.bout] ?? null);
 }
 
-/** The draft's six species (§1.2 R1): none on the card. */
-export function armyDraftOffer(r: ArmyReceipt, bank: ColosseumBank): ArmyOffer[] {
-    const card = armyCard(r, bank);
-    return card ? draftOffers(bank, r.runSeed, cardSpecies(card)) : [];
-}
-
 /**
  * The recruit offers (§1.3 R3, R4): three species for the next bout, and
  * after a WIN the species just beaten. After a loss or a draw, the three
- * only.
+ * only. None once the army is at its cap.
  */
 export function armyRecruitOffer(r: ArmyReceipt, bank: ColosseumBank): { offers: ArmyOffer[]; defeated: ArmyOffer[] } {
     const card = armyCard(r, bank);
@@ -283,12 +279,6 @@ export function armyStallStacks(r: ArmyReceipt): ConsumableStack[] {
     return rollStallStacks(mulberry32(mixSeed(mixSeed(r.runSeed, STALL_STACK_SALT), before)));
 }
 
-/** The pit (tiles) of run bout `bout`, from its ladder row: what an orb's tile must lie inside. */
-function boutPit(bout: number): { w: number; h: number } {
-    const [w, h] = C.ladder[ladderRowFor(bout)]?.pit ?? C.ladder[C.ladder.length - 1]!.pit;
-    return { w, h };
-}
-
 // ─── Parse (fail closed) ───────────────────────────────────────────────────
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -318,14 +308,10 @@ function readPiece(v: unknown): KitPiece | null {
     return piece && (value === undefined || piece.affixes[0]?.value === value) ? piece : null;
 }
 
-function isSquad(v: unknown): v is ArmySquad {
-    return (
-        isObj(v) &&
-        isStr(v['species']) &&
-        isNat(v['count']) &&
-        ARMY_SQUAD_SOURCES.includes(v['from'] as ArmySquad['from']) &&
-        (v['shiny'] === undefined || v['shiny'] === true)
-    );
+function isMember(v: unknown): v is ArmyMember {
+    if (!isObj(v) || !isStr(v['species']) || !ARMY_MEMBER_SOURCES.includes(v['from'] as ArmyMember['from'])) return false;
+    // One body per species: nothing else rides on a member.
+    return Object.keys(v).every(k => k === 'species' || k === 'from' || (k === 'shiny' && v['shiny'] === true));
 }
 
 function isRun(v: unknown): v is ArmyRun {
@@ -334,14 +320,18 @@ function isRun(v: unknown): v is ArmyRun {
     const hearts = v['hearts'];
     const purse = v['purse'];
     const spent = v['stallSpent'];
+    const fee = v['fee'];
     const over = v['over'];
     if (!isNat(bout) || bout > C.bouts || !isNat(hearts) || hearts > C.hearts || !isNat(purse) || !isNat(spent)) return false;
-    if (typeof over !== 'boolean' || !Array.isArray(v['army']) || !v['army'].every(isSquad)) return false;
+    // The fee is the one the run was entered for, which a later deploy may have changed.
+    if (!isNat(fee) || fee > MAX_FEE) return false;
+    if (typeof over !== 'boolean' || !Array.isArray(v['army']) || !v['army'].every(isMember)) return false;
     if (!Array.isArray(v['kit']) || v['kit'].length > C.kitSlots || !v['kit'].every(p => readPiece(p) !== null)) return false;
     if (v['items'] !== undefined && !isPouch(v['items'])) return false;
     // No more hearts lost than bouts played, and no more Poké than the prizes they could have paid.
     if (C.hearts - hearts > bout || purse + spent > purseCeiling(bout)) return false;
-    if (!validArmy(v['army'] as ArmySquad[], bout)) return false;
+    // A starter, then at most one more Pokémon per bout played.
+    if (!validArmy(v['army'] as ArmyMember[], bout) || (v['army'] as ArmyMember[]).length > bout + 1) return false;
     if (!over) return hearts > 0 && bout < C.bouts && v['endReason'] === undefined && v['payout'] === undefined;
     if (!ARMY_END_REASONS.includes(v['endReason'] as ArmyEndReason) || !isNat(v['payout'])) return false;
     return payoutMatches(v as unknown as ArmyRun);
@@ -353,8 +343,9 @@ function payoutMatches(run: ArmyRun): boolean {
     const playedFinal = bout === C.bouts;
     switch (run.endReason) {
         case 'cashOut':
-        case 'calledOff':
             return payout === purse;
+        case 'calledOff':
+            return payout === purse + run.fee;
         case 'finalDrawn':
         case 'finalLost':
             return playedFinal && payout === purse && (run.endReason === 'finalDrawn' || hearts > 0);
@@ -386,7 +377,7 @@ function isBoutRecord(v: unknown, run: ArmyRun, hopIns: number): v is ArmyBoutRe
     if (!isObj(v) || v['bout'] !== run.bout || run.over || !isInt(v['seed']) || !isStr(v['matchupId'])) return false;
     // One tile per fighter: the pit's bounds need the bank, so the seal checks those (`validFormation`).
     const formation = v['formation'];
-    if (formation !== undefined && !(isFormation(formation) && formation.length === armyBodies(run.army))) return false;
+    if (formation !== undefined && !(isFormation(formation) && formation.length === run.army.length)) return false;
     const hop = v['hop'];
     // The army is Red: no order is ever for the other side.
     if (hop !== undefined && !(isHop(hop) && (hop.id === null || hop.id.startsWith('r')))) return false;
@@ -395,7 +386,8 @@ function isBoutRecord(v: unknown, run: ArmyRun, hopIns: number): v is ArmyBoutRe
     const seen = v['seen'];
     if (seen !== undefined && !(isNat(seen) && seen <= MAX_INPUT_TURN)) return false;
     const uses = v['uses'];
-    if (uses !== undefined && !isUses(uses, boutPit(run.bout))) return false;
+    // The bout's own pit (v2.1, `armyPitFor`), not its ladder row's: what an orb's tile must lie inside.
+    if (uses !== undefined && !isUses(uses, armyPitFor(run.bout))) return false;
     const bet = v['finalBet'];
     if (bet === undefined) return true;
     return isObj(bet) && Object.keys(bet).length === 1 && bet['stake'] === finalBetStake(run);
@@ -428,8 +420,6 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     if (!isRun(run) || !isCard(v['card']) || typeof v['paid'] !== 'boolean' || (v['paid'] && !run.over)) return false;
     const pick = v['pick'];
     if (pick !== null && (!ARMY_PICKS.includes(pick as ArmyPick) || run.over)) return false;
-    // The draft opens a run, and only the draft has no army.
-    if ((pick === 'draft') !== (run.army.length === 0 && run.bout === 0 && !run.over)) return false;
     const bought = v['stallBought'];
     const stallOffers = C.stallPieces + C.stallTokens;
     if (!Array.isArray(bought) || !bought.every(i => isNat(i) && i < stallOffers) || new Set(bought).size !== bought.length) return false;
@@ -441,7 +431,7 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     const last = v['last'];
     if (last !== null && (!isSettled(last) || last.bout >= run.bout)) return false;
     // A pick between bouts follows a settled bout, and the Spoils only a won one.
-    if ((pick === 'recruit' || pick === 'muster' || pick === 'spoils') && last === null) return false;
+    if ((pick === 'recruit' || pick === 'spoils') && last === null) return false;
     return pick !== 'spoils' || (last as ArmySettled).outcome === 'win';
 }
 
@@ -489,8 +479,9 @@ export function readColosseumDay(settings: Record<string, unknown> | undefined, 
 // ─── Steps ─────────────────────────────────────────────────────────────────
 
 /**
- * A step's outcome: the receipt to write, the Poké that moves into carried
- * money (only ever the payout, at the end), and the day's counter.
+ * A step's outcome: the receipt to write, the Poké that moves in carried
+ * money (the entry fee out at the start, the payout in at the end, nothing
+ * between), and the day's counter.
  */
 export interface ArmyStep {
     receipt: ArmyReceipt;
@@ -501,6 +492,7 @@ export interface ArmyStep {
 export type ArmyRefusal =
     | 'liveRun'
     | 'gateClosed'
+    | 'fee'
     | 'card'
     | 'stale'
     | 'phase'
@@ -542,8 +534,8 @@ function finish(r: ArmyReceipt, day: ColosseumDay): ArmyStep {
     };
 }
 
-/** The pick after the muster: Spoils after a win, then the stall where it opens, then placement. */
-function afterMuster(r: ArmyReceipt): ArmyPick | null {
+/** The pick after the recruit: Spoils after a win, then the stall where it opens, then placement. */
+function afterRecruit(r: ArmyReceipt): ArmyPick | null {
     if (r.last?.outcome === 'win') return 'spoils';
     return afterSpoils(r);
 }
@@ -552,68 +544,56 @@ function afterSpoils(r: ArmyReceipt): ArmyPick | null {
     return armyStallOpen(r.run) ? 'stall' : null;
 }
 
-/** The pick after the recruit: the muster when a free slot has a squad with room for it. */
-function afterRecruit(r: ArmyReceipt): ArmyPick | null {
-    return musterRoom(r.run.army, r.run.bout) > 0 ? 'muster' : afterMuster(r);
+/** The pick after a settle: the recruit when there is one to make, else straight on (§1.3). */
+function afterSettle(r: ArmyReceipt, bank: ColosseumBank): ArmyPick | null {
+    const { offers, defeated } = armyRecruitOffer(r, bank);
+    return offers.length + defeated.length > 0 ? 'recruit' : afterRecruit(r);
 }
 
 /**
- * Start a run: free (owner (c)), so no Poké moves. Refused while the last
- * run is unpaid, once today's payouts reach the cap, or when the bank
- * cannot deal a whole card.
+ * Start a run: the entry fee leaves carried Poké (`money`) in the same save
+ * that writes the receipt, and the run seed deals the card and the one
+ * random starter. Refused while the last run is unpaid, once today's net
+ * winnings reach the cap, when the player cannot pay the fee, or when the
+ * bank cannot deal a whole card.
  */
 export function startArmyRunReceipt(
     previous: ArmyReceipt | null,
     day: ColosseumDay,
     runSeed: number,
     bank: ColosseumBank,
+    money: number,
 ): ArmyStepResult {
     if (armyReceiptLive(previous)) return refuse('liveRun');
     if (!armyGateOpen(day.net)) return refuse('gateClosed');
     if (!Number.isSafeInteger(runSeed)) return refuse('seed');
+    const fee = C.entryFee;
+    if (!Number.isSafeInteger(money) || money < fee) return refuse('fee');
     const card = drawOpponents(bank, runSeed | 0);
-    if (!card) return refuse('card');
+    const opponents = card && resolveOpponents(bank, card);
+    if (!card || !opponents) return refuse('card');
+    const starter = starterFor(bank, runSeed | 0, cardSpecies(opponents));
+    if (!starter) return refuse('card');
     const receipt: ArmyReceipt = {
         id: (previous?.id ?? 0) + 1,
         rev: 0,
         runSeed: runSeed | 0,
         simVersion: bank.simVersion,
-        run: startArmyRun(),
+        run: startArmyRun(starter, fee),
         card,
-        pick: 'draft',
+        pick: null,
         stallBought: [],
         boutRecord: null,
         last: null,
         paid: false,
     };
-    return stay(receipt, day);
+    return { ok: true, step: { receipt, moneyDelta: -fee, day: { ...day, net: day.net - fee } } };
 }
 
-/** Draft `draftPicks` of the offered species (by index, distinct): each joins as one fighter. */
-export function draftArmy(
-    r: ArmyReceipt,
-    expect: ArmyExpect,
-    picks: readonly number[],
-    bank: ColosseumBank,
-    day: ColosseumDay,
-): ArmyStepResult {
-    if (!fresh(r, expect)) return refuse('stale');
-    if (armyPhase(r) !== 'draft') return refuse('phase');
-    const offers = armyDraftOffer(r, bank);
-    if (!offers.length) return refuse('card');
-    if (picks.length !== C.draftPicks || new Set(picks).size !== picks.length) return refuse('pick');
-    const chosen = picks.map(i => (Number.isInteger(i) ? offers[i] : undefined));
-    if (chosen.some(o => !o)) return refuse('pick');
-    const army: ArmySquad[] = chosen.map(o => ({ species: o!.species, count: 1, from: 'draft' }));
-    return stay(bump(r, { run: { ...r.run, army }, pick: null }), day);
-}
+/** What the player recruits after a bout: an offer, or (after a win) a species just beaten. */
+export type ArmyRecruitChoice = { kind: 'offer'; index: number } | { kind: 'defeated'; species: string };
 
-/** What the player recruits: an offer, a species just beaten, or nobody (every slot to reinforcements). */
-export type ArmyRecruitChoice =
-    | { kind: 'offer'; index: number; release?: number }
-    | { kind: 'defeated'; species: string; release?: number }
-    | { kind: 'skip' };
-
+/** Take the bout's one new Pokémon (§1.3 R3, R4): there is no skip, and the army only grows. */
 export function recruitArmy(
     r: ArmyReceipt,
     expect: ArmyExpect,
@@ -623,32 +603,13 @@ export function recruitArmy(
 ): ArmyStepResult {
     if (!fresh(r, expect)) return refuse('stale');
     if (armyPhase(r) !== 'recruit') return refuse('phase');
-    if (choice.kind === 'skip') {
-        const next = bump(r, { pick: null });
-        return stay({ ...next, pick: afterRecruit(next) }, day);
-    }
     const { offers, defeated } = armyRecruitOffer(r, bank);
     const offer = choice.kind === 'offer' ? offers[choice.index] : defeated.find(o => o.species === choice.species);
     if (!offer) return refuse('pick');
-    const army = addSquad(r.run.army, offer, r.run.bout, choice.release);
+    const army = addMember(r.run.army, offer, r.run.bout);
     if (!army) return refuse('pick');
     const next = bump(r, { run: { ...r.run, army } });
     return stay({ ...next, pick: afterRecruit(next) }, day);
-}
-
-/** Place the reinforcements: `adds[i]` more for squad `i`, or the even spread when absent (§1.3 R5). */
-export function musterArmy(
-    r: ArmyReceipt,
-    expect: ArmyExpect,
-    adds: readonly number[] | undefined,
-    day: ColosseumDay,
-): ArmyStepResult {
-    if (!fresh(r, expect)) return refuse('stale');
-    if (armyPhase(r) !== 'muster') return refuse('phase');
-    const army = applyMuster(r.run.army, r.run.bout, adds ?? defaultMuster(r.run.army, r.run.bout));
-    if (!army) return refuse('pick');
-    const next = bump(r, { run: { ...r.run, army } });
-    return stay({ ...next, pick: afterMuster(next) }, day);
 }
 
 /** Take Spoils piece `pick` (replacing kit slot `replace` when full), or pass with `pick < 0`. */
@@ -751,9 +712,9 @@ export function sealArmyBout(
     const opponent = armyNextOpponent(r, bank);
     if (!opponent) return refuse('card');
     const matchup = armyMatchup(bank, r.run.army, opponent);
-    // Every squad must have frozen moves in this bank, or the bout would fight a man short.
-    if (matchup.red.length !== armyBodies(r.run.army)) return refuse('card');
-    if (seal.formation !== undefined && !validFormation(seal.formation, armyBodies(r.run.army), matchup.pit, 'red')) {
+    // Every member must have frozen moves in this bank, or the bout would fight a man short.
+    if (matchup.red.length !== r.run.army.length) return refuse('card');
+    if (seal.formation !== undefined && !validFormation(seal.formation, r.run.army.length, matchup.pit, 'red')) {
         return refuse('formation');
     }
     const stake = finalBetStake(r.run);
@@ -771,12 +732,14 @@ export function sealArmyBout(
 /**
  * Settle the sealed bout on its winner (the army is Red). Keyed by the
  * bout's own seed, not by `rev`: a reload replays the same seed and must
- * settle exactly once, and a second settle finds no open bout.
+ * settle exactly once, and a second settle finds no open bout. The run then
+ * waits on the bout's recruit (win, lose or draw: one more Pokémon).
  */
 export function settleArmyBout(
     r: ArmyReceipt,
     sealedSeed: number,
     winner: ColosseumSide | null,
+    bank: ColosseumBank,
     day: ColosseumDay,
 ): ArmyStepResult {
     const record = r.boutRecord;
@@ -792,8 +755,8 @@ export function settleArmyBout(
         prize: run.over ? 0 : run.purse - r.run.purse,
         ...(record.finalBet ? { bet: true as const } : {}),
     };
-    const next = bump(r, { run, boutRecord: null, last, pick: run.over ? null : 'recruit' });
-    return { ok: true, step: finish(next, day) };
+    const next = bump(r, { run, boutRecord: null, last, pick: null });
+    return { ok: true, step: finish(run.over ? next : { ...next, pick: afterSettle(next, bank) }, day) };
 }
 
 /** Walk out with the purse: between any two bouts, never mid-bout (and so never after the Final's seed). */
@@ -807,9 +770,10 @@ export function cashOutArmyRun(r: ArmyReceipt, expect: ArmyExpect, day: Colosseu
 /**
  * Marowak calls the card off (§1.5 R12): the bank in hand cannot replay
  * this run's card (a deploy shipped a new one, or the save's card was not
- * its seed's). The purse is paid as a cash out and a sealed bout, the
- * Final bet included, is returned unplayed. Refused while the card still
- * resolves, so it is never a way out of a bout going badly.
+ * its seed's). The purse is paid as a cash out with the entry fee returned,
+ * and a sealed bout, the Final bet included, is returned unplayed. Refused
+ * while the card still resolves, so it is never a way out of a bout going
+ * badly.
  */
 export function callOffArmyRun(r: ArmyReceipt, bank: ColosseumBank, day: ColosseumDay): ArmyStepResult {
     if (r.run.over) return r.paid ? refuse('phase') : { ok: true, step: finish(r, day) };
