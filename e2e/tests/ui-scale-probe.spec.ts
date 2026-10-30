@@ -144,6 +144,12 @@ const BOX_TOLERANCE_PX = 2;
  * Wait until the page has published the model for the container it actually
  * has — after a boot or a resize, the ResizeObserver lands a frame or more
  * after the layout does — and hand back that settled layout.
+ *
+ * Settled includes the design box having followed the canvas. The model's
+ * magnification alone cannot tell: from 1920x947 (a 2190-wide game) to
+ * 2560x1440 it is the same number before and after, and for about a frame
+ * the canvas is already 2560x1440 while the design box is still the old
+ * game's 2920x1440 (nightly run 40990525072 measured exactly that frame).
  */
 async function settledLayout(page: Page, viewport: { width: number }): Promise<Layout> {
     let layout = await page.evaluate(READ_LAYOUT);
@@ -154,6 +160,9 @@ async function settledLayout(page: Page, viewport: { width: number }): Promise<L
                 if (!layout.canvas || !layout.uiMagnification) return 'nothing published yet';
                 if (Math.abs(layout.canvas.width - viewport.width) > BOX_TOLERANCE_PX) {
                     return `canvas still ${layout.canvas.width}px wide`;
+                }
+                if (!layout.overlay || !boxesAgree(layout.canvas, layout.overlay, BOX_TOLERANCE_PX)) {
+                    return `design box ${JSON.stringify(layout.overlay)} has not followed canvas ${JSON.stringify(layout.canvas)}`;
                 }
                 const model = computeUiScaleVars(layout.canvas.width, layout.canvas.height);
                 const expected = Number.parseFloat(model['--ui-magnification']);
@@ -407,7 +416,10 @@ test.describe('desktop, 2560x1440', () => {
 
         // The house, where the dock holds the most in 2D (the shared page
         // chose 2D): the Chat pill, Decorate and Residents. A cabin (tier 0
-        // is a tent), with Phaser's loop asleep for the write.
+        // is a tent), with Phaser's loop asleep for the write. The square's
+        // chat stands up first: leave before it does and the house's dock
+        // has no Chat pill (measured against the e2e build, 2026-10-30).
+        await waitForChatLayer(page);
         await page.evaluate(() => {
             const api = (window as any).__pmdTestApi;
             return api.arrange(() => api.setHomeTier(1));
@@ -425,6 +437,7 @@ test.describe('desktop, 2560x1440', () => {
         );
         await waitForPlayerControl(page);
         const dock = page.locator('app-hud-dock');
+        await expect(dock.locator('.dungeon-chat-open')).toBeVisible();
         await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
 
