@@ -339,6 +339,8 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ['--pmd-info on the panel', 'pmd-info', PANEL],
         ['--pmd-ok on the panel', 'pmd-ok', PANEL],
         ['--pmd-warn on the panel', 'pmd-warn', PANEL],
+        // The rail's "down" chip on a teammate's card, in the low-HP red.
+        ['--dhud-hp-low on the panel', 'dhud-hp-low', PANEL],
         // The minimap's X-Ray Specs and Blinder notice, on its own panel.
         ['--pmd-gold on the panel', 'pmd-gold', PANEL],
     ];

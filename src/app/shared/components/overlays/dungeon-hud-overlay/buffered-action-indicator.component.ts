@@ -49,15 +49,24 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     `,
     styles: [
         `
+            @use './dungeon-hud-chrome' as chrome;
+
             :host {
                 display: block;
                 pointer-events: none;
             }
 
-            /* The rail is pointer-events: none so it never eats a click
-               meant for the world; the chip re-enables them for itself.
-               Gold on the panel black is ~11:1, the hint's white ~15:1. */
+            /* A panel of the dungeon HUD's family (#3114), its frame dashed
+               and gold: a queued move is a promise, not a fact yet. The
+               button paints the panel itself, so it is never a white wash
+               over the floor. The rail is pointer-events: none so it never
+               eats a click meant for the world; the chip re-enables them
+               for itself. Gold on the panel over a white floor is 9.8:1,
+               the hint's white 13.9:1 (ui-colours.config.spec.ts). */
             .buffer-chip {
+                @include chrome.panel-frame;
+                border-style: dashed;
+                border-color: var(--pmd-gold-bright);
                 pointer-events: auto;
                 display: flex;
                 flex-direction: column;
@@ -65,11 +74,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 gap: 2px;
                 width: 100%;
                 min-height: 24px;
-                box-sizing: border-box;
-                background: var(--hud-panel-bg);
-                border: 2px dashed var(--pmd-gold-bright);
-                border-radius: 4px;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                padding: 4px 8px;
                 text-align: left;
                 cursor: pointer;
                 /* Explicit, never normal: the names in the title come from
@@ -87,7 +92,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .buffer-hint {
-                color: #fff;
+                color: var(--dhud-text);
                 font-size: calc(9px * var(--ui-font-scale, 1));
             }
 
