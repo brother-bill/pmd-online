@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
 import { COLOSSEUM_3D } from '../../shared/config/colosseum-3d.config';
+import { TILE } from '../../core/scenes/colosseum/colosseum-layout';
+import type { MirrorSprite } from './colosseum-3d-mirror';
 
 /**
  * The 3D arena's camera (prototype): a fixed heading, looking north into
@@ -151,6 +153,30 @@ export function frameRect(
         target.z -= (((box.y0 + box.y1) / 2 - (vy0 + vy1) / 2) / 2 * units) / Math.sin(THREE.MathUtils.degToRad(C.pitchDeg));
     }
     return { target, distance: snapped, scale };
+}
+
+/**
+ * The ground box round the standing fighters' feet (tiles), or null when
+ * none stands. `sprites` are what the mirror read (`readMirror`), `standing`
+ * the presenter's own `alive` for an id, and `feetPx` how far below a
+ * fighter sprite's origin its feet are. Standing is never the sprite's
+ * alpha: the hit flash blinks a struck body out three times, and a box that
+ * dropped it on each blink swung the camera to the other fighters and back
+ * on every hit (owner 2026-10-29: "the screen shakes and it's jarring").
+ */
+export function standingBox(
+    sprites: readonly Pick<MirrorSprite, 'obj' | 'role' | 'id'>[],
+    standing: (id: string) => boolean,
+    feetPx: number,
+): { x0: number; z0: number; x1: number; z1: number } | null {
+    let box: { x0: number; z0: number; x1: number; z1: number } | null = null;
+    for (const s of sprites) {
+        if (s.role !== 'fighter' || !s.id || !standing(s.id)) continue;
+        const x = s.obj.x / TILE;
+        const z = (s.obj.y + feetPx) / TILE;
+        box = box ? { x0: Math.min(box.x0, x), z0: Math.min(box.z0, z), x1: Math.max(box.x1, x), z1: Math.max(box.z1, z) } : { x0: x, z0: z, x1: x, z1: z };
+    }
+    return box;
 }
 
 /** Exponential approach: the share of the way to close after `dt` seconds. */

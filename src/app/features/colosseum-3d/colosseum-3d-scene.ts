@@ -26,7 +26,7 @@ import {
 } from '../../core/scenes/colosseum/colosseum-crowd-plan';
 import type { Colosseum3dSource } from '../../core/services/colosseum/colosseum-3d-view.service';
 import { buildArena, flamePoints, groundPoint, propPoint, tierTop, type ArenaMesh } from './colosseum-3d-arena';
-import { frameRect, placeCamera, settle, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
+import { frameRect, placeCamera, settle, standingBox, type CameraGoal, type GroundRect, type ViewRect } from './colosseum-3d-camera';
 import { CrowdBatch, DecalBatch, MirrorTextures, SpriteCard, canvasTexture, type CardFrame, type CrowdBody, type CrowdWave } from './colosseum-3d-cards';
 import type { PmdAnimationSheet, PmdSpriteSheet } from '../../shared/lib/three/pmd-sprite-sheets';
 import { ownerOf, readMirror, type MirrorFrameLike, type MirrorObject } from './colosseum-3d-mirror';
@@ -644,13 +644,7 @@ export class Colosseum3dScene {
         const dpr = this.viewportPx.y / Math.max(1, this.canvas.clientHeight || this.viewportPx.y);
         let goal: CameraGoal;
         if (stage === 'watching') {
-            let box: { x0: number; z0: number; x1: number; z1: number } | null = null;
-            for (const s of mirror.sprites) {
-                if (s.role !== 'fighter' || s.obj.alpha < 0.5) continue;
-                const x = s.obj.x / TILE;
-                const z = (s.obj.y + FEET_PX) / TILE;
-                box = box ? { x0: Math.min(box.x0, x), z0: Math.min(box.z0, z), x1: Math.max(box.x1, x), z1: Math.max(box.z1, z) } : { x0: x, z0: z, x1: x, z1: z };
-            }
+            const box = standingBox(mirror.sprites, id => !!this.deps.source.fighter(id)?.alive, FEET_PX);
             const pad = P.actionPadTiles;
             let rect: GroundRect;
             if (box) {
