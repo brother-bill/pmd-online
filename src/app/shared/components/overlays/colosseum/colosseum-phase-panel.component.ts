@@ -5,7 +5,6 @@ import {
     afterRenderEffect,
     computed,
     inject,
-    linkedSignal,
     signal,
     viewChild,
 } from '@angular/core';
@@ -14,7 +13,6 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import { ColosseumHudStore } from '../../../../core/services/colosseum/colosseum-hud.store';
-import { armyCapFor, copiesCap, defaultMuster, musterRoom } from '../../../lib/colosseum/colosseum-army';
 import { prizeFor, stallPrice } from '../../../lib/colosseum/colosseum-army-run';
 import { FINAL_BOUT } from '../../../lib/colosseum/colosseum-opponents';
 import { COLOSSEUM_CONSUMABLES, pouchNeedsSwap, stackPrice, type ConsumableStack } from '../../../lib/colosseum/colosseum-consumables';
@@ -24,16 +22,17 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
 import { PmdDialogScrollDirective } from '../../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { TypeChipComponent } from '../../type-chip/type-chip.component';
+import { MovePreviewDirective } from '../../move-details/move-preview.directive';
 import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, scoutSide } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
- * 64 v2 §1): the start (free), the next bout (both sides scouted, the prize,
- * what the kit adds, To the sand or Cash out), the muster, the Spoils and
- * Kecleon's stall. The draft and the recruit are the army picker's
+ * 64 v2 §1): the start (the entry fee), the next bout (both sides scouted,
+ * the prize, what the kit adds, To the sand or Cash out), the Spoils and
+ * Kecleon's stall. The recruit after each bout is the army picker's
  * (`ColosseumArmyPickerComponent`), which the HUD mounts in this panel's
- * place. There is no stake and no line: bouts 1 to 7 are fought for prizes,
+ * place. There is no stake and no line: bouts 1 to 5 are fought for prizes,
  * and the Final's one bet is on its placement screen (§6).
  *
  * Built from the lib only: every choice is `libGameBtn` (a piece:
@@ -42,6 +41,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * a 30-a-side scouting report scrolls by wheel, touch, and the arrow keys or
  * d-pad on its bar, and never runs off the screen. The step's primary action
  * sits in the footer, outside the scroll, where it is always reachable.
+ * Each scouted species' moves are `libGameBtn`s with `appMovePreview`, so
+ * pointing, focus or a tap shows what a move does (`app-move-preview`).
  */
 @Component({
     selector: 'app-colosseum-phase-panel',
@@ -56,6 +57,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         PmdDialogScrollDirective,
         ColosseumPieceComponent,
         ItemIconComponent,
+        MovePreviewDirective,
     ],
     template: `
         <app-pmd-scroll-shell class="body-shell">
@@ -79,8 +81,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             <p class="lede">{{ t('story.colosseum.gate.cap') }}</p>
                         } @else {
                             <p class="lede">
-                                {{ t('story.colosseum.start.lede', { picks: rules.draftPicks, offers: rules.draftOffers, bouts: rules.bouts, hearts: rules.hearts }) }}
+                                {{ t('story.colosseum.start.lede', { fee: fmt(rules.entryFee), cap: rules.teamCap, bouts: rules.bouts, hearts: rules.hearts }) }}
                             </p>
+                            @if (!canPay()) {
+                                <p class="note" data-testid="colosseum-start-short">{{ t('story.colosseum.start.short', { fee: fmt(rules.entryFee) }) }}</p>
+                            }
                         }
                     }
                     @case ('place') {
@@ -101,35 +106,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             </p>
                         }
                         <ng-container [ngTemplateOutlet]="pouchTpl" />
-                    }
-                    @case ('muster') {
-                        <h2 class="panel-title">{{ t('story.colosseum.muster.title') }}</h2>
-                        <p class="lede">{{ t('story.colosseum.muster.lede', { n: muster().room, per: muster().per }) }}</p>
-                        <ul class="squads" [attr.aria-label]="t('story.colosseum.muster.title')">
-                            @for (row of muster().rows; track row.species; let i = $index) {
-                                <li class="squad" [attr.data-testid]="'colosseum-muster-' + i">
-                                    <span class="squad-name">{{ t('story.colosseum.muster.squad', { species: row.species, count: row.count + row.add }) }}</span>
-                                    @if (row.add > 0) {
-                                        <span class="add">+{{ row.add }}</span>
-                                    }
-                                    <button type="button"
-                                        libGameBtn variant="secondary"
-                                        [attr.aria-label]="t('story.colosseum.muster.less', { species: row.species })"
-                                        [attr.aria-disabled]="row.add === 0 || null"
-                                        [attr.data-testid]="'colosseum-muster-less-' + i"
-                                        (click)="adjust(i, -1)">−</button>
-                                    <button type="button"
-                                        libGameBtn variant="secondary"
-                                        [attr.aria-label]="t('story.colosseum.muster.more', { species: row.species })"
-                                        [attr.aria-disabled]="!row.canAdd || null"
-                                        [attr.data-testid]="'colosseum-muster-more-' + i"
-                                        (click)="adjust(i, 1)">+</button>
-                                </li>
-                            }
-                        </ul>
-                        <p class="note" role="status" data-testid="colosseum-muster-left">
-                            {{ muster().left > 0 ? t('story.colosseum.muster.left', { n: muster().left }) : t('story.colosseum.muster.ready') }}
-                        </p>
                     }
                     @case ('spoils') {
                         <h2 class="panel-title">{{ t('story.colosseum.spoils.title') }}</h2>
@@ -215,7 +191,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     <span class="count">{{ fighters(count) }}</span>
                 </h3>
                 @for (g of groups; track g.species) {
-                    <span class="group">
+                    <div class="group" [attr.data-species]="g.species">
                         <span>{{ t('story.colosseum.scout.group', { species: g.species, count: g.count, level: g.levels }) }}</span>
                         @if (g.types.length > 0) {
                             <span class="types"
@@ -227,8 +203,21 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 }
                             </span>
                         }
-                        <small lang="en">{{ g.moves.join(' · ') }}</small>
-                    </span>
+                        <ul class="moves" data-move-list [attr.aria-label]="t('story.colosseum.picker.moves', { species: g.species })">
+                            @for (move of g.moves; track move) {
+                                <li>
+                                    <button type="button"
+                                        libGameBtn variant="secondary"
+                                        class="move"
+                                        lang="en"
+                                        [attr.data-move]="move"
+                                        [appMovePreview]="move">
+                                        {{ move }}
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    </div>
                 }
             </section>
         </ng-template>
@@ -287,14 +276,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         <div class="foot">
             @switch (phaseKey()) {
                 @case ('start') {
-                    @if (run.gateOpen()) {
+                    @if (run.gateOpen() && canPay()) {
                         <button type="button"
                             #primary
                             libGameBtn
                             data-testid="colosseum-start"
                             [disabled]="store.busy()"
                             (click)="start()">
-                            {{ t('story.colosseum.start.go') }}
+                            {{ t('story.colosseum.start.go', { fee: fmt(rules.entryFee) }) }}
                         </button>
                     }
                 }
@@ -314,22 +303,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             </button>
                         </div>
                     }
-                }
-                @case ('muster') {
-                    <div class="actions">
-                        <button type="button"
-                            #primary
-                            libGameBtn
-                            data-testid="colosseum-muster-done"
-                            [attr.aria-disabled]="muster().left > 0 || null"
-                            [disabled]="store.busy()"
-                            (click)="confirmMuster()">
-                            {{ t('story.colosseum.muster.done') }}
-                        </button>
-                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-muster-even" [disabled]="store.busy()" (click)="musterChoice.set(null)">
-                            {{ t('story.colosseum.muster.even') }}
-                        </button>
-                    </div>
                 }
                 @case ('spoils') {
                     <button type="button" libGameBtn variant="secondary" data-testid="colosseum-spoils-pass" [disabled]="store.busy()" (click)="passSpoils()">
@@ -442,30 +415,18 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 gap: 6px;
                 margin: 2px 0;
             }
-            .group small {
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                color: #c9d4e8;
-                line-height: 1.25;
-            }
-            .squads {
+            .moves {
                 list-style: none;
-                margin: 0;
+                margin: 2px 0 0;
                 padding: 0;
                 display: flex;
-                flex-direction: column;
-                gap: 8px;
+                flex-wrap: wrap;
+                gap: 4px;
             }
-            .squad {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
-            .squad-name {
-                flex: 1;
-                min-width: 0;
-            }
-            .add {
-                color: var(--pmd-ok, #8fe388);
+            .move {
+                padding: 3px 8px;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                line-height: 1.2;
             }
             .price {
                 color: var(--pmd-gold, #f8d030);
@@ -529,7 +490,7 @@ export class ColosseumPhasePanelComponent {
         // A sealed bout shows its scouting until the scene takes the stage
         // for it, so the start panel never flashes between Start and the bell.
         if (phase === 'place' || phase === 'bout') return 'place';
-        if (phase === 'muster' || phase === 'spoils' || phase === 'stall') return phase;
+        if (phase === 'spoils' || phase === 'stall') return phase;
         return 'start';
     });
 
@@ -537,8 +498,6 @@ export class ColosseumPhasePanelComponent {
         switch (this.phaseKey()) {
             case 'place':
                 return this.t('story.colosseum.panel.scrollSides');
-            case 'muster':
-                return this.t('story.colosseum.muster.title');
             case 'spoils':
                 return this.t('story.colosseum.spoils.title');
             case 'stall':
@@ -548,7 +507,7 @@ export class ColosseumPhasePanelComponent {
         }
     });
 
-    /** "Bout 3 of 8", or the Final. */
+    /** "Bout 3 of 6", or the Final. */
     protected readonly boutName = computed(() => {
         const bout = this.receipt()?.run.bout ?? 0;
         return bout >= FINAL_BOUT
@@ -568,47 +527,8 @@ export class ColosseumPhasePanelComponent {
         return { army: scoutSide(m.red), opponent: scoutSide(m.blue), armyCount: m.red.length, opponentCount: m.blue.length };
     });
 
-    // ─── The muster (§1.3 R5) ─────────────────────────────────────────────
-
-    /** The player's reinforcements, by squad; null is the even spread (and a new muster starts there). */
-    protected readonly musterChoice = linkedSignal<number, number[] | null>({
-        source: () => this.receipt()?.rev ?? -1,
-        computation: () => null,
-    });
-
-    protected readonly muster = computed(() => {
-        const r = this.receipt();
-        const army = r?.run.army ?? [];
-        const bout = r?.run.bout ?? 0;
-        const room = musterRoom(army, bout);
-        const per = copiesCap(armyCapFor(bout));
-        const adds = this.musterChoice() ?? defaultMuster(army, bout);
-        const placed = adds.reduce((n, a) => n + a, 0);
-        const left = Math.max(0, room - placed);
-        const rows = army.map((s, i) => ({
-            species: s.species,
-            count: s.count,
-            add: adds[i] ?? 0,
-            canAdd: left > 0 && s.count + (adds[i] ?? 0) < per,
-        }));
-        return { room, per, adds, left, rows };
-    });
-
-    protected adjust(i: number, delta: 1 | -1): void {
-        if (this.store.busy()) return;
-        const m = this.muster();
-        const row = m.rows[i];
-        if (!row || (delta > 0 && !row.canAdd) || (delta < 0 && row.add === 0)) return;
-        const adds = [...m.adds];
-        adds[i] = (adds[i] ?? 0) + delta;
-        this.musterChoice.set(adds);
-    }
-
-    protected async confirmMuster(): Promise<void> {
-        if (this.muster().left > 0) return;
-        const choice = this.musterChoice();
-        await this.store.run(a => a.muster(choice ?? undefined));
-    }
+    /** Carried Poké covers the entry fee. */
+    protected readonly canPay = computed(() => this.run.money() >= this.rules.entryFee);
 
     // ─── The kit ──────────────────────────────────────────────────────────
 

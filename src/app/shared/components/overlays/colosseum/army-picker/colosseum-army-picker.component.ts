@@ -7,14 +7,13 @@ import {
     input,
     linkedSignal,
     output,
-    signal,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PortraitLoaderService } from '../../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { SpeciesArtCache } from '../../../species-art-note/species-art-cache';
-import { MoveDetailsComponent } from '../../../move-details/move-details.component';
+import { MovePreviewDirective } from '../../../move-details/move-preview.directive';
 import { TypeChipComponent } from '../../../type-chip/type-chip.component';
 import {
     ARMY_PICKER_CARD_COLUMNS,
@@ -33,8 +32,8 @@ import {
 let nextPickerId = 0;
 
 /**
- * The army picker (doc 64 v2 §1.2 to §1.3): the draft's 3 of 6 and a
- * recruit's 1 of the offers or a defeated foe, with your army in the left
+ * The army picker (doc 64 v2 §1.3): the new Pokémon after every bout, 1 of
+ * the offers or (after a win) a defeated foe, with your army in the left
  * column, the offers in the middle and the next opponent on the right.
  *
  * Presentational: it takes the cards, the army, the picks allowed and a busy
@@ -43,14 +42,15 @@ let nextPickerId = 0;
  *
  * - Each card is a portrait (by dex number, `SpeciesArtCache`; "?" when there
  *   is none), the species, its source, its types as type chips, the level and
- *   the squad size. An offer's card is a `libGameBtn variant="card"` with
+ *   the copies (an opponent's two of a kind; one of each needs no number).
+ *   An offer's card is a `libGameBtn variant="card"` with
  *   `aria-pressed` for picked; the army's and the opponent's are not controls.
- * - Each move is its own `libGameBtn`. Focus (Tab, the arrows, the pad's
- *   walk) and pointerenter both show it in the one details pane under the
- *   columns, which every move button names in `aria-describedby`. The pane
- *   is always there, so nothing is hover-only and nothing reflows.
+ * - Each move is its own `libGameBtn` with `appMovePreview`: pointing at
+ *   it, focusing it (Tab, the arrows, the pad's walk) or tapping it shows
+ *   its details in the move preview card beside its card's move list
+ *   (`app-move-preview`, which the HUD mounts over the whole overlay).
  * - The columns are a fixed-width grid that never wraps, and a card's level
- *   and squad size sit in fixed-width columns of their own, so they line up
+ *   and copies sit in fixed-width columns of their own, so they line up
  *   down a column and across the three.
  *
  * Pad and keyboard: every control is a native button, so Tab, Enter and Space
@@ -61,7 +61,7 @@ let nextPickerId = 0;
     selector: 'app-colosseum-army-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgTemplateOutlet, TranslatePipe, LibGameButtonDirective, MoveDetailsComponent, TypeChipComponent],
+    imports: [NgTemplateOutlet, TranslatePipe, LibGameButtonDirective, MovePreviewDirective, TypeChipComponent],
     template: `
         <section class="picker lib-game-focus-strong"
             data-testid="colosseum-army-picker"
@@ -130,10 +130,6 @@ let nextPickerId = 0;
                 }
             </div>
 
-            <div class="details" data-testid="army-picker-details">
-                <app-move-details [id]="ids.details" [move]="activeMove()" />
-            </div>
-
             <div class="foot">
                 <p class="status" role="status" data-testid="army-picker-status">
                     @if (busy()) {
@@ -183,11 +179,15 @@ let nextPickerId = 0;
                 }
             </span>
             <span class="num level" data-testid="army-picker-level">{{ 'story.colosseum.picker.level' | translate: { level: card.fighter.level } }}</span>
-            <span class="num count" data-testid="army-picker-count">{{ 'story.colosseum.picker.count' | translate: { count: card.count ?? 1 } }}</span>
+            <span class="num count" data-testid="army-picker-count">
+                @if ((card.count ?? 1) > 1) {
+                    {{ 'story.colosseum.picker.count' | translate: { count: card.count } }}
+                }
+            </span>
         </ng-template>
 
         <ng-template #movesTpl let-card>
-            <ul class="moves" [attr.aria-label]="'story.colosseum.picker.moves' | translate: { species: card.fighter.species }">
+            <ul class="moves" data-move-list [attr.aria-label]="'story.colosseum.picker.moves' | translate: { species: card.fighter.species }">
                 @for (move of card.fighter.moves; track $index) {
                     <li>
                         <button type="button"
@@ -195,10 +195,7 @@ let nextPickerId = 0;
                             class="move"
                             lang="en"
                             [attr.data-move]="move"
-                            [attr.aria-describedby]="ids.details"
-                            (focus)="showMove(move)"
-                            (pointerenter)="showMove(move)"
-                            (click)="showMove(move)">
+                            [appMovePreview]="move">
                             {{ move }}
                         </button>
                     </li>
@@ -352,13 +349,6 @@ let nextPickerId = 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 opacity: 0.8;
             }
-            .details {
-                box-sizing: border-box;
-                min-height: 132px;
-                padding: 10px 12px;
-                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
-                border-radius: 6px;
-            }
             .foot {
                 display: flex;
                 align-items: center;
@@ -376,9 +366,9 @@ let nextPickerId = 0;
 export class ColosseumArmyPickerComponent {
     /** The offers, the screen, and the next opponent when it is revealed. */
     readonly view = input.required<ArmyPickerView>();
-    /** The army as it stands, one card a squad. */
+    /** The army as it stands, one card a Pokémon. */
     readonly army = input<readonly ArmyPickerCard[]>([]);
-    /** How many offers make a pick (3 for the draft, 1 for a recruit). */
+    /** How many offers make a pick (1 for a recruit). */
     readonly picks = input(1);
     /** A save is in flight: nothing can be picked or confirmed. */
     readonly busy = input(false);
@@ -392,7 +382,6 @@ export class ColosseumArmyPickerComponent {
         army: `colosseum-army-picker-${this.instance}-army`,
         offers: `colosseum-army-picker-${this.instance}-offers`,
         opponent: `colosseum-army-picker-${this.instance}-opponent`,
-        details: `colosseum-army-picker-${this.instance}-details`,
     };
     protected readonly cardColumns = ARMY_PICKER_CARD_COLUMNS;
     protected readonly gap = ARMY_PICKER_GAP_PX;
@@ -404,9 +393,6 @@ export class ColosseumArmyPickerComponent {
         source: this.view,
         computation: () => [],
     });
-
-    /** The move the details pane shows: the last one focused or pointed at. */
-    protected readonly activeMove = signal<string | null>(null);
 
     protected readonly limit = computed(() => pickLimit(this.picks(), this.view().offers.length));
 
@@ -451,10 +437,6 @@ export class ColosseumArmyPickerComponent {
     protected toggle(id: string): void {
         if (this.busy()) return;
         this.picked.set(togglePick(this.picked(), id, this.limit()));
-    }
-
-    protected showMove(move: string): void {
-        this.activeMove.set(move);
     }
 
     protected confirm(): void {

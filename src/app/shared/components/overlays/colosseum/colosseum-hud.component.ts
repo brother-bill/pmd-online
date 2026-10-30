@@ -7,6 +7,7 @@ import {
     computed,
     effect,
     inject,
+    signal,
     untracked,
     viewChild,
 } from '@angular/core';
@@ -16,6 +17,7 @@ import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { JournalService } from '../../../../core/services/journal/journal.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { COLOSSEUM_ACTIONS, INPUT_ACTIONS, type InputAction } from '../../../config/input-bindings.config';
@@ -33,11 +35,11 @@ import { ColosseumLogPanelComponent } from './colosseum-log-panel.component';
 import { ColosseumPhasePanelComponent } from './colosseum-phase-panel.component';
 import { ColosseumViewToggleComponent } from './colosseum-view-toggle.component';
 import { ColosseumArmyPickerComponent } from './army-picker/colosseum-army-picker.component';
+import { MovePreviewComponent } from '../../move-details/move-preview.component';
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
-/** The picker's card id for a draft offer, a recruit offer, and a defeated foe. */
-const DRAFT_ID = 'd';
+/** The picker's card id for a recruit offer, and a defeated foe. */
 const OFFER_ID = 'o';
 const DEFEATED_ID = 'f:';
 
@@ -48,7 +50,8 @@ const DEFEATED_ID = 'f:';
  *
  * - **Top bar**: the venue and the bout, the hearts (an icon AND the words,
  *   §1.4 R8), the purse, carried Poké, and the Kit (K / Y) and Log (L / X)
- *   buttons, which are always there, and Leave.
+ *   buttons and How to play (the manual, `JournalService`), which are
+ *   always there, and Leave.
  *   While a bout plays, Pause (P / START, or Escape with nothing to close).
  * - **Paused** (owner 2026-10-27): a card over the field while the bout
  *   waits, with Resume. The log, the kit and the hop-in all still work.
@@ -57,15 +60,18 @@ const DEFEATED_ID = 'f:';
  *   the kit or the log when opened. The camera keeps the fight left of it
  *   (`ColosseumScene.view`).
  * - **The army picker** (`ColosseumArmyPickerComponent`), centred in the
- *   column's place, for the draft and each recruit: your army, the offers
- *   (and after a win the foes just beaten), and the next opponent (§1.2,
- *   §1.3). A recruit may be skipped, every free slot then going to
- *   reinforcements.
+ *   column's place, for the new Pokémon after every bout: your army, the
+ *   offers (and after a win the foes just beaten), and the next opponent
+ *   (§1.3). The pick is not skippable: the army grows by one a bout.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
  *   shares, the momentum of the last few turns, and the speed.
  * - **Hop-in** (above the scoreboard, while the bout waits on it).
+ * - **Move previews**: every list of a Pokémon's moves (the picker's cards,
+ *   the scouting report, the hop-in's order) shows what a move does when it
+ *   is pointed at, focused or tapped, in the one `app-move-preview` card,
+ *   drawn over the whole overlay beside the list it came from.
  * - **Seeds and orbs** (doc 64 §4.3 S5): the top bar's Items button (U or
  *   the pad's LB, both named on it) asks for the item panel at the next
  *   turn boundary, and pressed again before then calls it off. The panel
@@ -90,6 +96,7 @@ const DEFEATED_ID = 'f:';
         ColosseumHopPanelComponent,
         ColosseumItemPanelComponent,
         ColosseumArmyPickerComponent,
+        MovePreviewComponent,
         // The 2D/3D view toggle (its own component, in the top bar).
         ColosseumViewToggleComponent,
     ],
@@ -175,6 +182,15 @@ const DEFEATED_ID = 'f:';
                         (click)="toggle('log')">
                         {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
                     </button>
+                    <button type="button"
+                        #howTo
+                        libGameBtn variant="secondary"
+                        data-testid="colosseum-how-to"
+                        aria-haspopup="dialog"
+                        [attr.aria-expanded]="manualOpen()"
+                        (click)="openHowTo()">
+                        {{ t('story.colosseum.howTo') }}
+                    </button>
                     @if (store.stage() !== 'watching') {
                         <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
                             {{ t('story.colosseum.leave') }}
@@ -227,16 +243,6 @@ const DEFEATED_ID = 'f:';
                             [picks]="p.picks"
                             [busy]="store.busy()"
                             (chosen)="choose($event)" />
-                        @if (p.view.mode === 'recruit') {
-                            <div class="picker-extra strip">
-                                @if (p.note) {
-                                    <p class="note" data-testid="colosseum-recruit-note">{{ p.note }}</p>
-                                }
-                                <button type="button" libGameBtn variant="secondary" data-testid="colosseum-recruit-skip" [disabled]="store.busy()" (click)="skipRecruit()">
-                                    {{ t('story.colosseum.recruit.skip') }}
-                                </button>
-                            </div>
-                        }
                         @if (refusalText(); as refusal) {
                             <p class="refusal strip" data-testid="colosseum-refusal">{{ refusal }}</p>
                         }
@@ -315,6 +321,8 @@ const DEFEATED_ID = 'f:';
                     </section>
                 }
                 <p class="sr-only" aria-live="polite">{{ announce() }}</p>
+                <!-- What a move does, beside whichever move list it was asked from. -->
+                <app-move-preview />
             </div>
         }
     `,
@@ -412,23 +420,6 @@ const DEFEATED_ID = 'f:';
             }
             .picker-wrap.away {
                 display: none;
-            }
-            .picker-extra {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 16px;
-                padding: 8px 12px;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.25;
-            }
-            .picker-extra .note {
-                margin: 0;
-                color: var(--pmd-info, #9fd3ff);
-            }
-            .picker-extra .lib-game-btn {
-                line-height: 1.15;
-                padding: 8px 14px;
             }
             .picker-wrap .refusal {
                 margin: 0;
@@ -725,6 +716,7 @@ export class ColosseumHudComponent {
     private readonly gamepad = inject(LibGamepadService);
     private readonly bindings = inject(InputBindingsService);
     private readonly device = inject(InputDeviceService);
+    private readonly journal = inject(JournalService);
     protected readonly t = colosseumT(this.trans);
 
     protected readonly speeds = [1, 2, 3] as const;
@@ -742,6 +734,10 @@ export class ColosseumHudComponent {
     private readonly logToggle = viewChild<ElementRef<HTMLElement>>('logToggle');
     private readonly pauseToggle = viewChild<ElementRef<HTMLElement>>('pauseToggle');
     private readonly resumeButton = viewChild<ElementRef<HTMLElement>>('resume');
+    private readonly howToButton = viewChild<ElementRef<HTMLElement>>('howTo');
+
+    /** The manual (the wiki's Colosseum section) is open over the arena. */
+    protected readonly manualOpen = signal(false);
 
     protected readonly columnOpen = computed(() => {
         const stage = this.store.stage();
@@ -752,46 +748,30 @@ export class ColosseumHudComponent {
     protected readonly kitMatchup = computed(() => this.run.nextMatchup());
     protected readonly kitSide = computed<ColosseumSide | null>(() => (this.kitMatchup() ? 'red' : null));
 
-    // ─── The army picker (draft and recruit) ──────────────────────────────
+    // ─── The army picker (the new Pokémon after each bout) ────────────────
 
-    /** The picker's screen, its cards and how many to pick, while the run waits on a draft or a recruit. */
-    protected readonly picker = computed<{ view: ArmyPickerView; picks: number; note: string } | null>(() => {
+    /** The picker's screen and its cards, while the run waits on a recruit. */
+    protected readonly picker = computed<{ view: ArmyPickerView; picks: number } | null>(() => {
         if (this.store.stage() !== 'ready' || this.run.book() !== 'open' || this.run.refusal() === 'corrupt') return null;
-        const phase = this.run.phase();
         const r = this.receipt();
-        if (!r || (phase !== 'draft' && phase !== 'recruit')) return null;
+        if (!r || this.run.phase() !== 'recruit') return null;
         const bout = r.run.bout;
         const opponent = this.opponentCards();
-        if (phase === 'draft') {
-            const offers = this.run.draftOffer().map((o, i) => this.offerCard(`${DRAFT_ID}${i}`, o, bout));
-            return { view: { mode: 'draft', offers, ...(opponent ? { opponent } : {}) }, picks: this.rules.draftPicks, note: '' };
-        }
-        // A full roster of species would need a release first, which the
-        // run never reaches in eight bouts: offer the skip alone.
-        const full = r.run.army.length >= this.rules.maxSpeciesPerSide;
         const { offers, defeated } = this.run.recruitOffer();
-        const cards = full
-            ? []
-            : [
-                  ...offers.map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout)),
-                  ...defeated.map(o => this.offerCard(`${DEFEATED_ID}${o.species}`, o, bout)),
-              ];
-        const note = full
-            ? this.t('story.colosseum.recruit.full', { max: this.rules.maxSpeciesPerSide })
-            : cards.length === 0
-              ? this.t('story.colosseum.recruit.none')
-              : '';
-        return { view: { mode: 'recruit', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1, note };
+        const cards = [
+            ...offers.map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout)),
+            ...defeated.map(o => this.offerCard(`${DEFEATED_ID}${o.species}`, o, bout)),
+        ];
+        return { view: { mode: 'recruit', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
     });
 
-    /** The army as it stands, one card a squad, at the next bout's level. */
+    /** The army as it stands, one card a Pokémon, at the next bout's level. */
     protected readonly pickerArmy = computed<readonly ArmyPickerCard[]>(() => {
         const r = this.receipt();
         if (!r) return [];
         return r.run.army.map(s => ({
             id: `army:${s.species}`,
             fighter: this.run.armyFighter(s.species, r.run.bout, !!s.shiny),
-            count: s.count,
             source: s.from,
         }));
     });
@@ -815,26 +795,16 @@ export class ColosseumHudComponent {
     });
 
     private offerCard(id: string, offer: ArmyOffer, bout: number): ArmyPickerCard {
-        return { id, fighter: this.run.armyFighter(offer.species, bout, !!offer.shiny), count: offer.count, source: offer.from };
+        return { id, fighter: this.run.armyFighter(offer.species, bout, !!offer.shiny), source: offer.from };
     }
 
     protected async choose(cards: readonly ArmyPickerCard[]): Promise<void> {
-        const mode = this.picker()?.view.mode;
-        if (mode === 'draft') {
-            const picks = cards.map(c => Number(c.id.slice(DRAFT_ID.length)));
-            await this.store.run(a => a.draft(picks));
-            return;
-        }
         const card = cards[0];
-        if (mode !== 'recruit' || !card) return;
+        if (!this.picker() || !card) return;
         const choice: ArmyRecruitChoice = card.id.startsWith(DEFEATED_ID)
             ? { kind: 'defeated', species: card.id.slice(DEFEATED_ID.length) }
             : { kind: 'offer', index: Number(card.id.slice(OFFER_ID.length)) };
         await this.store.run(a => a.recruit(choice));
-    }
-
-    protected async skipRecruit(): Promise<void> {
-        await this.store.run(a => a.recruit({ kind: 'skip' }));
     }
 
     protected readonly refusalText = computed(() => {
@@ -1006,22 +976,22 @@ export class ColosseumHudComponent {
             const root = this.root()?.nativeElement;
             const active = root?.ownerDocument.activeElement as HTMLElement | null | undefined;
             if (paused) {
-                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null;
+                const busy = this.store.panel() !== null || this.store.hop() !== null || this.store.item() !== null || this.manualOpen();
                 if (!busy) this.resumeButton()?.nativeElement.focus({ preventScroll: true });
             } else if (root && (!active || active === root.ownerDocument.body || !active.isConnected)) {
                 this.pauseToggle()?.nativeElement.focus({ preventScroll: true });
             }
         });
 
-        // A new draft or recruit puts focus on its first offer (keyboard and
-        // pad players land on what the picker is asking for).
+        // A new recruit puts focus on its first offer (keyboard and pad
+        // players land on what the picker is asking for).
         let lastPick = '';
         afterRenderEffect(() => {
             const p = this.picker();
             const key = p ? `${p.view.mode}:${this.receipt()?.rev ?? -1}` : '';
             if (key === lastPick) return;
             lastPick = key;
-            const first = this.root()?.nativeElement.querySelector<HTMLElement>('[data-testid^="army-picker-offer-"], [data-testid="colosseum-recruit-skip"]');
+            const first = this.root()?.nativeElement.querySelector<HTMLElement>('[data-testid^="army-picker-offer-"]');
             first?.focus({ preventScroll: true });
         });
 
@@ -1184,6 +1154,28 @@ export class ColosseumHudComponent {
 
     protected setPaused(paused: boolean): void {
         this.store.act()?.setPaused(paused);
+    }
+
+    /**
+     * How to play: the wiki's Colosseum section in the Journal dialog, over
+     * the arena. The dialog opens after the HUD's input claim, so the pad,
+     * the arrows and B are its until it closes (`DialogService.claimOnTop`);
+     * a bout playing waits meanwhile, as it does for a hidden tab, and stays
+     * paused for the player to resume. Focus comes back to this button.
+     */
+    protected async openHowTo(): Promise<void> {
+        if (this.manualOpen()) return;
+        this.manualOpen.set(true);
+        if (this.store.stage() === 'watching' && !this.store.paused()) this.setPaused(true);
+        try {
+            await this.journal.openJournal('colosseum');
+        } catch {
+            // A chunk that failed to load is the connection banner's to report.
+        } finally {
+            this.manualOpen.set(false);
+            const button = this.howToButton()?.nativeElement;
+            if (button?.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
+        }
     }
 
     protected leave(): void {

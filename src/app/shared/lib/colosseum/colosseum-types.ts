@@ -37,6 +37,11 @@ export interface ColosseumMatchup {
     blue: ColosseumFighterSpec[];
     /** The pit, in 24px tiles. */
     pit: { w: number; h: number };
+    /**
+     * The most fighters a side may reach with a kit's reinforcements; absent
+     * is `maxPerSide`. The army run sets `teamCap` (6v6, doc 64 v2 §1.1).
+     */
+    sideCap?: number;
 }
 
 // ─── The kit (doc 64 §4): pieces that change the fight ─────────────────────

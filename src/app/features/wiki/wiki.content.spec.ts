@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isVaultEligible, stallSlotsForTier } from '@singularity/pmd-contracts';
+import { LibGamepadButton } from '@singularity/ngx-ui';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, abilityGapSentence, ACCURACY_STAGES,
-    BLOCKED_MOVES, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, DUNGEON_SCALE_TABLE, FIRST_CLEAR_CAP,
+    BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES, COLOSSEUM_PAD_NAMES,
+    COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, DUNGEON_SCALE_TABLE, FIRST_CLEAR_CAP,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     HUB_MENU_ROWS, IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE,
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, REGION_TABLE, SEED_ORB_TABLE,
@@ -30,6 +32,13 @@ import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-e
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
 import { STATUS_META } from '../../shared/lib/dungeon/turn-system/status-engine';
 import { isMoveImplemented } from '../../shared/lib/dungeon/turn-system/move-support';
+import { COLOSSEUM_ACTIONS, COLOSSEUM_VIEW_ACTIONS, DEFAULT_INPUT_BINDINGS } from '../../shared/config/input-bindings.config';
+import { CONSUMABLE_IDS } from '../../shared/lib/colosseum/colosseum-consumables';
+import { KIT_TEMPLATES } from '../../shared/lib/colosseum/colosseum-kit';
+import { hopInBell } from '../../shared/lib/colosseum/colosseum-hop-in';
+import { FINAL_BOUT, ladderRowFor } from '../../shared/lib/colosseum/colosseum-opponents';
+import { prizeFor, runCeiling } from '../../shared/lib/colosseum/colosseum-army-run';
+import { colosseumTurnLimit } from '../../shared/lib/colosseum/colosseum-sim';
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const cwd = (): string => nodeProcess?.cwd() ?? '';
@@ -554,5 +563,97 @@ describe('Journal co-op rules', () => {
         expect(rules.paragraphs?.join(' ')).toContain('Cutscene readers are exempt');
         expect(rules.paragraphs?.join(' ')).toContain('at least two players');
         expect(multiplayer.sources).toContain('docs/design/10-multiplayer.md');
+    });
+});
+
+/**
+ * The Colosseum manual (doc 64 §10.6): every number is read from
+ * `BALANCE.colosseum` or the run core, and the few English names this page
+ * cannot import are fenced against the source they copy.
+ */
+describe('Marowak’s Colosseum manual', () => {
+    const C = BALANCE.colosseum;
+    const section = WIKI_SECTIONS.find(s => s.id === 'colosseum')!;
+    const prose = (): string => section.topics
+        .flatMap(topic => [...(topic.paragraphs ?? []), ...(topic.bullets ?? []), topic.note ?? '', topic.difference ?? ''])
+        .join(' ');
+
+    it('is a section of its own, with the topics the brief asks for', () => {
+        expect(section).toBeDefined();
+        const titles = section.topics.map(t => t.title).join(' | ');
+        for (const word of ['run', 'card', 'army', 'Placing', 'control', 'Kit', 'Seeds and orbs', 'Prizes']) expect(titles).toContain(word);
+    });
+
+    it('names the run’s numbers from BALANCE', () => {
+        const text = prose();
+        expect(text).toContain(`Entry costs ${C.entryFee.toLocaleString('en')} Poké`);
+        expect(text).toContain(`card of ${C.bouts} bouts`);
+        expect(text).toContain(`You have ${C.hearts} hearts`);
+        expect(text).toContain(`from 1 to ${C.teamCap}`);
+        expect(text).toContain(`${C.dailyNetWinCap.toLocaleString('en')} Poké a game day`);
+        expect(text).toContain(`${COLOSSEUM_RUN_CEILING.toLocaleString('en')} P`);
+        expect(text).toContain(`${C.itemsPerBout} a bout`);
+        expect(text).toContain(`${C.hopInPerRun} hop-ins a run`);
+        expect(text).toContain(`Your kit holds ${C.kitSlots} pieces`);
+    });
+
+    it('agrees with the run core on the ceiling, the break-even and the turn limit', () => {
+        expect(COLOSSEUM_RUN_CEILING).toBe(runCeiling());
+        expect(COLOSSEUM_TURN_LIMIT).toBe(colosseumTurnLimit(C.teamCap * 2));
+        let purse = 0;
+        let won: number | null = null;
+        for (let bout = 0; bout < FINAL_BOUT && won === null; bout++) {
+            purse += prizeFor(bout);
+            if (purse > C.entryFee) won = bout + 1;
+        }
+        expect(COLOSSEUM_BREAK_EVEN).toBe(won);
+    });
+
+    it('lays the card out bout by bout, with the hop-in bell the run core rings', () => {
+        expect(COLOSSEUM_CARD_TABLE.rows).toHaveLength(C.bouts);
+        expect(COLOSSEUM_CARD_TABLE.rows[FINAL_BOUT]![0]).toBe('The Final');
+        const seeds = Array.from({ length: 40 }, (_, i) => i * 7919 + 1);
+        COLOSSEUM_CARD_TABLE.rows.forEach((row, bout) => {
+            const bells = seeds.map(seed => hopInBell(seed, ladderRowFor(bout)));
+            const cell = row[6];
+            if (cell === 'never') expect(bells.every(b => b === null)).toBe(true);
+            else if (cell === 'always') expect(bells.every(b => b !== null)).toBe(true);
+            else expect(bells.some(b => b !== null) && bells.some(b => b === null)).toBe(true);
+            expect(row[5]).toBe(`${C.pits[bout]![0]} × ${C.pits[bout]![1]}`);
+        });
+    });
+
+    it('describes every kit piece, by the name the game gives it', () => {
+        expect(Object.keys(COLOSSEUM_KIT_PIECES).sort()).toEqual(KIT_TEMPLATES.map(t => t.id).sort());
+        for (const [id, piece] of Object.entries(COLOSSEUM_KIT_PIECES)) {
+            // The type items and the TM are named per piece in the game.
+            if (id === 'typeBoost' || id === 'tm') continue;
+            expect(piece.name, id).toBe(enText(`story.colosseum.piece.${id}.name`).replace("'", '’'));
+        }
+    });
+
+    it('lists every seed and orb the run can hold', () => {
+        expect(COLOSSEUM_TOKEN_TABLE.rows.map(row => row[0])).toEqual(
+            CONSUMABLE_IDS.map(id => enText(`story.colosseum.consumable.${id}.name`)),
+        );
+    });
+
+    it('names each Colosseum pad button as the pad prints it', () => {
+        const padKey: Record<number, string> = {
+            [LibGamepadButton.X]: 'x', [LibGamepadButton.Y]: 'y', [LibGamepadButton.LB]: 'lb',
+            [LibGamepadButton.RB]: 'rb', [LibGamepadButton.START]: 'start', [LibGamepadButton.L3]: 'l3',
+        };
+        for (const action of [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS]) {
+            for (const button of DEFAULT_INPUT_BINDINGS[action].buttons) {
+                expect(COLOSSEUM_PAD_NAMES[button], action).toBeDefined();
+            }
+        }
+        for (const [button, name] of Object.entries(COLOSSEUM_PAD_NAMES)) {
+            expect(enText(`story.controls.pad.${padKey[Number(button)]}`).toLowerCase()).toContain(name.toLowerCase());
+        }
+    });
+
+    it('never shows odds or a multiplier for the Final bet (v2.1)', () => {
+        expect(prose()).not.toMatch(/\bodds\b|multiplier/i);
     });
 });

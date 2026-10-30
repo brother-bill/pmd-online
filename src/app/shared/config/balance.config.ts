@@ -2583,29 +2583,39 @@ export const BALANCE = {
         /** Bouts a player may hop into per run. */
         hopInPerRun: 2,
 
-        // ─── v2: the army run (doc 64 v2 §1, §5, §6) ───
+        // ─── v2: the army run (doc 64 v2 §1, §5, §6; v2.1 rules, owner 2026-10-29) ───
         // Read by the v2 run core (`colosseum-army*.ts`, `colosseum-opponents.ts`)
         // only; the v1 run and receipt above keep their own keys until the
         // cutover deletes them (§13.1).
-        /** Bouts in a v2 run, the Final included (owner (d), 2026-10-28). */
-        bouts: 8,
+        /** Bouts in a v2 run, the Final included (owner, 2026-10-29: "only keep 6 bouts"). */
+        bouts: 6,
         /**
-         * The ladder row each v2 bout is fought on: rows 1 and 3–9, so the
-         * second 16 × 10 opener is the one dropped (§1.1). Run core only:
-         * recalibration makes the ladder 8 rows and deletes this (§3.3).
+         * The ladder row each v2 bout is fought on: its level band, and the
+         * bank rows its opponent is drawn from (rows 1, 3, 4, 6, 7 and 9, so
+         * the army level climbs 4–6 a bout and the Final keeps the big
+         * night's row). Run core only: recalibration rebuilds the ladder
+         * with 6 rows and deletes this (§3.3).
          */
-        cardRows: [0, 2, 3, 4, 5, 6, 7, 8],
+        cardRows: [0, 2, 3, 5, 6, 8],
         /**
-         * The prize for each won bout before the Final, into the purse
-         * (owner (c): no entry fee). Back-loaded so playing on always earns
-         * more per minute than winning bout 1 and starting again (§5.1 E1).
+         * Poké a run costs to start, from carried Poké (owner, 2026-10-29:
+         * "entrance fee"). A placeholder until recalibration (#3137) sets it.
          */
-        prizes: [50, 100, 200, 350, 500, 650, 850],
+        entryFee: 500,
+        /**
+         * The prize for each won bout before the Final, into the purse.
+         * Back-loaded so playing on always earns more per minute than winning
+         * bout 1 and starting again (§5.1 E1); with the fee, an early cash out
+         * loses Poké. Placeholders until recalibration (#3137).
+         */
+        prizes: [100, 200, 350, 550, 800],
         /** The Final's bonus, paid on a win, bet or no bet. */
         finalPrize: 1_500,
         /**
-         * The Final bet (owner (a)): the whole purse at this fixed multiple,
-         * stake included. Never priced from odds (§6.2 B2).
+         * The Final bet, the one bet of a run (owner, 2026-10-29: "only last
+         * bout gets a big bet. I don't like the multiplier"): the whole purse,
+         * double or nothing. A flat stake with one fixed payout, never an
+         * odds multiple, and no odds are shown (§6.2 B2).
          */
         finalBetMultiple: 2,
         /** Share of the purse kept when the last heart goes without a bet, rounded down (§1.4 R9a). */
@@ -2613,22 +2623,34 @@ export const BALANCE = {
         /** Hearts a run starts with; a lost bout costs one, a draw none (owner (b)). */
         hearts: 3,
         /**
-         * The most fighters the army fields, per bout: the draft's 3 up to
-         * `maxPerSide` in the Final (§1.1). A growth of 3–5 a bout is what
-         * makes recruiting matter.
+         * The most Pokémon on either side of a v2 bout (owner, 2026-10-29:
+         * "keep things maxed out at 6v6"): the army's cap in the Final, the
+         * most an opponent fields, and where a kit's reinforcements stop.
          */
-        armyCap: [3, 6, 9, 13, 17, 21, 25, 30],
+        teamCap: 6,
+        /**
+         * The army's size per bout: one random starter, and one more Pokémon
+         * after every bout (§1.3), one body per species, up to `teamCap`.
+         */
+        armyCap: [1, 2, 3, 4, 5, 6],
+        /**
+         * The most fighters an opponent fields per bout: N v N, so a bout is
+         * decided by levels, species and the kit, not by head count (owner,
+         * 2026-10-29). The bank row's side is cut down to this (§3.2).
+         */
+        opponentCap: [1, 2, 3, 4, 5, 6],
         /**
          * The level the whole army fights at, per bout: the midpoint of the
          * bout's ladder `levels`, rounded down. The opponent keeps the
          * bank's own levels.
          */
-        armyLevel: [11, 16, 20, 23, 26, 30, 33, 36],
-        /** The draft: pick `draftPicks` of `draftOffers` species, the offers covering at least `draftMinTypes` primary types (§1.2 R1). */
-        draftOffers: 6,
-        draftPicks: 3,
-        draftMinTypes: 4,
-        /** Species offered as a recruit after each bout, besides the foes just beaten (§1.3 R3). */
+        armyLevel: [11, 16, 20, 26, 30, 36],
+        /**
+         * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
+         * for six a side, not the ladder's thirty (§1.1).
+         */
+        pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
+        /** Species offered as a recruit after each bout, besides the foes just beaten after a win (§1.3 R3). */
         recruitOffers: 3,
         /**
          * The bout (0-based, the bout the recruit joins for) from which the
@@ -2636,6 +2658,8 @@ export const BALANCE = {
          * bodies before that (§1.3 R3).
          */
         recruitTierFrom: { mid: 1, giants: 3 },
+        /** Kecleon's v2 stall opens before these bouts (0-based): bouts 3 and 5, so the Final's purse is settled before its screen (§4.1 S2). */
+        armyStallBefore: [2, 4],
         /** Kit pieces in a v2 Spoils offer; a pouch of seeds or orbs is the third choice (§4.1 S1). */
         spoilsPieces: 2,
         /** Kit pieces on Kecleon's v2 stall (§4.1 S2), beside its `stallTokens` consumable stacks. */

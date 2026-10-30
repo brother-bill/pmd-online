@@ -8329,7 +8329,7 @@
             "venue": "Marowak's Colosseum",
             "gate": {
                 "closed": "Marowak blocks the arch. \"The Colosseum seats Dojo members. Earn your place in the Dojo first.\"",
-                "cap": "Marowak waves you off: \"You've taken enough from my book today. Come back tomorrow.\""
+                "cap": "Marowak waves you off: \"You've won enough in my arena today. Come back tomorrow.\""
             },
             "title": {
                 "bout": "Bout {{n}}",
@@ -8343,10 +8343,11 @@
             "leave": "Leave",
             "continue": "Continue",
             "cashout": "Cash out",
+            "howTo": "How to play",
             "corrupt": "Marowak can't read your ticket. Nothing was taken; ask for help if this keeps happening.",
             "book": {
-                "loading": "Marowak is opening the book…",
-                "closed": "The book is closed right now. Come back after the next update."
+                "loading": "Marowak is drawing up the card…",
+                "closed": "The card isn't ready right now. Come back after the next update."
             },
             "side": {
                 "red": "Red",
@@ -8441,6 +8442,7 @@
             "refusal": {
                 "liveRun": "You already have a run going.",
                 "gateClosed": "The gate is closed for today.",
+                "fee": "You can't cover the entry fee.",
                 "stale": "That ticket was out of date; try again.",
                 "phase": "That isn't open right now.",
                 "piece": "That piece isn't on offer.",
@@ -8722,8 +8724,7 @@
                 "armyEmpty": "No fighters yet.",
                 "opponent": "Next opponent",
                 "offers": {
-                    "draft": "Draft your army",
-                    "recruit": "Recruit a squad"
+                    "recruit": "Pick your next Pokémon"
                 },
                 "pickCount": "Pick {{count}}",
                 "picked": "Picked {{picked}} of {{limit}}",
@@ -8734,7 +8735,7 @@
                 "shiny": "Shiny",
                 "moves": "Moves of {{species}}",
                 "source": {
-                    "draft": "Draft",
+                    "starter": "Starter",
                     "recruit": "Recruit",
                     "defeated": "Defeated foe",
                     "opponent": "Opponent"
@@ -8744,8 +8745,9 @@
             "cashoutAmount": "Cash out {{amount}} P",
             "start": {
                 "title": "The army run",
-                "lede": "Entry is free. Draft {{picks}} of {{offers}} Pokémon, then climb {{bouts}} bouts, recruiting as you go. Every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts.",
-                "go": "Draft your army",
+                "lede": "Entry costs {{fee}} P from your carried Poké. Marowak hands you one random Pokémon to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
+                "go": "Pay {{fee}} P and enter",
+                "short": "You need {{fee}} P carried to enter.",
                 "last": "Last run:"
             },
             "end": {
@@ -8755,23 +8757,7 @@
                 "betLost": "The Final was lost, and the bet took the purse.",
                 "finalLost": "The Final was lost: {{amount}} P paid out.",
                 "hearts": "Out of hearts: Marowak pays half the purse, {{amount}} P.",
-                "calledOff": "Marowak called the card off: {{amount}} P paid out."
-            },
-            "muster": {
-                "title": "Muster",
-                "lede": "{{n}} more fighters join for the next bout. Choose which squads grow: a squad holds up to {{per}}.",
-                "squad": "{{species}} ×{{count}}",
-                "more": "One more {{species}}",
-                "less": "One fewer {{species}}",
-                "left": "{{n}} still to place.",
-                "ready": "Every reinforcement has a squad.",
-                "even": "Spread evenly",
-                "done": "Continue"
-            },
-            "recruit": {
-                "skip": "Skip: every free slot to reinforcements",
-                "full": "Your army has {{max}} species, so there is no room for another. Skip, and the free slots go to reinforcements.",
-                "none": "No squad can join this time: your army is at its cap."
+                "calledOff": "Marowak called the card off: {{amount}} P paid out, the entry fee included."
             },
             "finalBet": {
                 "offer": "Double or nothing: stake your {{amount}} P on the Final",
