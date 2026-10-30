@@ -1,5 +1,6 @@
 import { initialFloorState, upsertPeer } from './floor-state';
 import {
+    fitStrikeOutcome,
     parseCombatSheet,
     parseFloorEvent,
     parseFloorIntent,
@@ -339,6 +340,98 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         ['a cue event without its peer', { kind: 'peerCue', cue: 'eat' }],
     ])('refuses %s', (_why, body) => {
         expect(event(body)).toBeNull();
+    });
+});
+
+describe('per-hit log grouping: ReplicatedHit.logTo (doc 55 §4.2)', () => {
+    const line = (n: number) => ({ key: 'dungeon.log.attack.used', params: { n } });
+    const LOG = [line(0), line(1), line(2), line(3)];
+    /** A two-swing strike: hits a, b in the first swing, c in the second. */
+    const strike = (a?: unknown, b?: unknown, c?: unknown) => ({
+        ...STRIKE_RESOLVED,
+        strikes: [
+            { vfx: [], hits: [{ ...HIT, logTo: a }, { targetEnemyId: 'enemy-4', damage: 3, logTo: b }] },
+            { vfx: [], hits: [{ targetEnemyId: 'enemy-5', damage: 0, miss: true, logTo: c }] },
+        ],
+        log: LOG,
+    });
+    const strikeLogTo = (body: unknown) => {
+        const parsed = event(body)?.body;
+        expect(parsed?.kind).toBe('strikeResolved');
+        return parsed?.kind === 'strikeResolved'
+            ? parsed.strikes.flatMap(s => s.hits).map(hit => ('logTo' in hit ? hit.logTo : 'absent'))
+            : [];
+    };
+    const item = (hits: unknown[]) => ({
+        kind: 'itemUsed', peerId: 'bbb-peer', seq: 47, itemKey: 'oran_berry', action: 'throw', hits, log: LOG,
+    });
+    const itemLogTo = (body: unknown) => {
+        const parsed = event(body)?.body;
+        expect(parsed?.kind).toBe('itemUsed');
+        return parsed?.kind === 'itemUsed' ? (parsed.hits ?? []).map(hit => ('logTo' in hit ? hit.logTo : 'absent')) : [];
+    };
+
+    it('round-trips a valid grouping across the strikes, equal ends and the full log included', () => {
+        const body = strike(1, 1, 4);
+        expect(event(body)).toEqual({ seq: 7, floor: 2, body });
+        expect(strikeLogTo(strike(0, 2, 3))).toEqual([0, 2, 3]);
+        expect(itemLogTo(item([{ ...HIT, logTo: 2 }, { targetEnemyId: 'enemy-4', damage: 1, logTo: 4 }]))).toEqual([2, 4]);
+    });
+
+    it('leaves a hit without the field as it was, and checks the next one against the last that had it', () => {
+        expect(strikeLogTo(strike(2, undefined, 3))).toEqual([2, 'absent', 3]);
+        expect(strikeLogTo(strike(undefined, undefined, undefined))).toEqual(['absent', 'absent', 'absent']);
+    });
+
+    it.each([
+        ['past the log’s end', strike(1, 5, 4), [1, 'absent', 4]],
+        ['past the wire’s log bound', strike(1, 65, 4), [1, 'absent', 4]],
+        ['negative', strike(-1, 2, 4), ['absent', 2, 4]],
+        ['fractional', strike(1, 2.5, 4), [1, 'absent', 4]],
+        ['not a number', strike('1', 2, 4), ['absent', 2, 4]],
+        ['NaN, which JSON turns into null', wire(strike(1, NaN, 4)), [1, 'absent', 4]],
+    ])('drops a logTo that is %s, and keeps the event and the hit', (_why, body, expected) => {
+        expect(strikeLogTo(body)).toEqual(expected);
+        const parsed = event(body)?.body;
+        expect(parsed?.kind === 'strikeResolved' && parsed.strikes[0].hits[1].damage).toBe(3);
+    });
+
+    it('drops a logTo that goes backwards, across a swing boundary too', () => {
+        expect(strikeLogTo(strike(3, 2, 4))).toEqual([3, 'absent', 4]);
+        expect(strikeLogTo(strike(1, 3, 2))).toEqual([1, 3, 'absent']);
+        expect(itemLogTo(item([{ ...HIT, logTo: 3 }, { targetEnemyId: 'enemy-4', damage: 1, logTo: 1 }]))).toEqual([3, 'absent']);
+    });
+
+    it('drops an itemUsed logTo past its log, and against an empty log', () => {
+        expect(itemLogTo(item([{ ...HIT, logTo: 5 }]))).toEqual(['absent']);
+        expect(itemLogTo({ ...item([{ ...HIT, logTo: 1 }]), log: [] })).toEqual(['absent']);
+        expect(itemLogTo({ ...item([{ ...HIT, logTo: 0 }]), log: [] })).toEqual([0]);
+    });
+
+    it('drops it on an enemyActed hit, which has no log to index', () => {
+        const parsed = event({
+            kind: 'enemyActed', enemyId: 'enemy-3', action: 'attack', direction: 'down',
+            hits: [{ targetPeerId: 'bbb-peer', damage: 9, logTo: 0 }],
+        })?.body;
+        const hit = parsed?.kind === 'enemyActed' ? parsed.hits?.[0] : undefined;
+        expect(hit).toEqual({ targetPeerId: 'bbb-peer', damage: 9 });
+    });
+
+    it('fitStrikeOutcome moves each logTo with the lines that survive the trim', () => {
+        const foreign = { key: 'story.hub.welcome' };
+        const fit = fitStrikeOutcome({
+            log: [line(0), foreign, line(1), line(2)],
+            strikes: [{ vfx: [], hits: [{ ...HIT, logTo: 3 }, { ...HIT, logTo: 4 }, { ...HIT }] }],
+        });
+        expect(fit.log).toEqual([line(0), line(1), line(2)]);
+        expect(fit.strikes[0].hits.map(hit => hit.logTo)).toEqual([2, 3, undefined]);
+        expect('logTo' in fit.strikes[0].hits[2]).toBe(false);
+        const long = fitStrikeOutcome({
+            log: Array.from({ length: 70 }, (_, i) => line(i)),
+            strikes: [{ vfx: [], hits: [{ ...HIT, logTo: 70 }, { ...HIT, logTo: -1 }] }],
+        });
+        expect(long.strikes[0].hits[0].logTo).toBe(64);
+        expect('logTo' in long.strikes[0].hits[1]).toBe(false);
     });
 });
 
