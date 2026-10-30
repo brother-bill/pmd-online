@@ -27,6 +27,20 @@
  *     over the bright and the dark floor at both sizes and on the portrait
  *     phone, each with a `-crop` of the log's corner, plus the square with
  *     the same chat lines (`hub`), whose log must not have changed;
+ *   - `rail`: the right rail (#3114's rail ticket). Solo over both floors at
+ *     both sizes, then two staged teammates (`stagePeer` with HP, one of
+ *     them low) over both floors at both sizes, the second floor with one
+ *     teammate muted from the rail's own toggle, and the party on the
+ *     portrait phone. Each also as the rail element alone (`*-rail.png`).
+ *     A spar is not stageable (the match is floor-sync state a second
+ *     client owns), so it has no shot;
+ *   - `banner`: the floor-clock banner and the job tracker in the HUD's
+ *     panel family. Two accepted jobs in the dungeon (the second row is
+ *     marked done in the DOM: no hook marks a job done mid-run) and the
+ *     last wind warning raised for each shot, over both floors at both
+ *     sizes and on the portrait phone, each with a `-top` crop of the HUD's
+ *     upper band (leader strip, banner, rail and tracker), and each banner's
+ *     box against the strip, map and rail logged (a warning if they meet);
  *   - anything else (`a`, `b`): both sizes over the bright AND the dark floor,
  *     then the party shot and the portrait phone.
  *
@@ -158,7 +172,7 @@ async function backToSquare(page) {
  * spend two waiting turns under Poison so the HP bar is off full and the
  * status chips have something to say.
  */
-async function enterFloor(page, floor, { party = false, poison = true, spare = false } = {}) {
+async function enterFloor(page, floor, { party = false, poison = true, spare = false, peers = false } = {}) {
     if (party) {
         await page.evaluate(async dungeonId => {
             const api = window.__pmdTestApi;
@@ -181,6 +195,7 @@ async function enterFloor(page, floor, { party = false, poison = true, spare = f
     if (spare) await spareTheLeader(page);
     if (poison) await page.evaluate(() => window.__pmdTestApi.applyStatusToPlayer('poison'));
     for (let i = 0; i < 2; i++) await takeTurn(page, () => page.keyboard.press('Space'));
+    if (peers && !party) await stagePeers(page);
     if (party) {
         await page.evaluate(peers => {
             const api = window.__pmdTestApi;
@@ -202,6 +217,196 @@ async function enterFloor(page, floor, { party = false, poison = true, spare = f
         }, PEERS);
     }
     await page.waitForTimeout(1500); // COMMAND: bars' 300ms width transition and the chips' icons.
+}
+
+/** The two teammates of `PEERS`, standing beside the leader on this floor. */
+async function stagePeers(page) {
+    await page.evaluate(peers => {
+        const api = window.__pmdTestApi;
+        const p = api.dungeonState().player;
+        peers.forEach((peer, i) =>
+            api.stagePeer({
+                ...peer,
+                location: 'dungeon',
+                x: (p.position.x + 2 + i) * 24,
+                y: p.position.y * 24,
+            }),
+        );
+    }, PEERS);
+}
+
+/** The whole page, then the rail element alone. */
+async function shootRail(page, name) {
+    await shoot(page, name);
+    const file = path.join(OUT, `${PREFIX}-${name}-rail.png`);
+    await page.locator('app-party-sidebar').screenshot({ path: file });
+    console.log('wrote', file);
+}
+
+async function captureRail(browser) {
+    const solo = await newPage(browser, DESKTOP);
+    await enterFloor(solo, FLOORS.bright);
+    await shootRail(solo, 'solo-1920-bright');
+    await solo.setViewportSize(WIDE);
+    await shootRail(solo, 'solo-2560-bright');
+    await backToSquare(solo);
+    await enterFloor(solo, FLOORS.dark, { poison: false });
+    await shootRail(solo, 'solo-2560-dark');
+    await solo.setViewportSize(DESKTOP);
+    await shootRail(solo, 'solo-1920-dark');
+    await solo.context().close();
+
+    // Its own page: a third floor on one page takes the renderer down.
+    const party = await newPage(browser, DESKTOP);
+    await enterFloor(party, FLOORS.bright, { peers: true });
+    await shootRail(party, 'party-1920-bright');
+    await party.setViewportSize(WIDE);
+    await shootRail(party, 'party-2560-bright');
+    await backToSquare(party);
+    await enterFloor(party, FLOORS.dark, { poison: false, peers: true });
+    // The rail's own toggle, by its accessible name: Jo muted in chat.
+    await party.getByRole('button', { name: 'Mute Jo in chat' }).click();
+    await shootRail(party, 'party-2560-dark');
+    await party.setViewportSize(DESKTOP);
+    await shootRail(party, 'party-1920-dark');
+    await party.context().close();
+
+    const phone = await newPage(browser, PHONE, { isMobile: true, hasTouch: true });
+    await enterFloor(phone, FLOORS.bright, { peers: true });
+    await shootRail(phone, 'party-phone');
+    await phone.context().close();
+}
+
+/** Two jobs in `dungeonId`: the tracker's pending row and (staged) its done row. */
+async function acceptJobs(page, dungeonId) {
+    await page.evaluate(async id => {
+        const api = window.__pmdTestApi;
+        const base = { kind: 'daily', difficulty: 2, reward: { money: 100, rp: 1 }, dungeonId: id };
+        const results = [];
+        results.push(await api.acceptMission({
+            ...base,
+            id: `capture-3114-find-${id}`,
+            type: 'find-item',
+            client: 'Snover',
+            targetFloor: 3,
+            target: 'oran_berry',
+        }));
+        results.push(await api.acceptMission({
+            ...base,
+            id: `capture-3114-rescue-${id}`,
+            type: 'rescue',
+            client: 'Caterpie',
+            target: 'Caterpie',
+            targetFloor: 2,
+        }));
+        if (results.some(r => r !== 'accepted')) throw new Error(`acceptMission: ${results.join(', ')}`);
+    }, dungeonId);
+}
+
+/**
+ * The tracker's done row, staged: the engine marks a job done only when its
+ * item is picked up or its client reached, and the test API has no hook for
+ * either. The class and the mark are what the component renders for a done
+ * row (`OBJECTIVE_MARK`); the unit spec pins that it does.
+ */
+async function markLastJobDone(page) {
+    await page.evaluate(() => {
+        const rows = document.querySelectorAll('app-dungeon-mission-tracker li.objective');
+        const row = rows[rows.length - 1];
+        if (!row) throw new Error('no tracker row to mark done');
+        row.classList.add('done');
+        row.querySelector('.mark').textContent = '\u2713'; // OBJECTIVE_MARK.done
+    });
+}
+
+/**
+ * Put the last wind warning up (doc 30 §1.3) through the real clock: wind it
+ * to one turn before the warning and take that turn. The banner holds for
+ * BALANCE.floorWindBannerMs (2.6s), so this goes right before each shot.
+ */
+async function raiseWindWarning(page) {
+    const limit = await page.evaluate(() => window.__pmdTestApi.floorClock()?.limit ?? 0);
+    if (!limit) throw new Error('this floor has no turn limit, so no wind warning');
+    await page.evaluate(turns => window.__pmdTestApi.setTurnsOnFloor(turns), limit - 51);
+    await takeTurn(page, () => page.keyboard.press('Space'));
+    await page.locator('app-dungeon-floor-banner [role="status"]').waitFor({ state: 'visible', timeout: 2_000 });
+}
+
+/** The HUD's upper band: from the top to 48px under the lower of the tracker and the banner. */
+async function shootTop(page, name) {
+    const bottoms = await page.evaluate(() =>
+        ['app-dungeon-mission-tracker', 'app-dungeon-floor-banner [role="status"]', 'app-dungeon-minimap'].map(
+            sel => document.querySelector(sel)?.getBoundingClientRect().bottom ?? 0,
+        ),
+    );
+    const viewport = page.viewportSize();
+    const height = Math.min(viewport.height, Math.max(...bottoms) + 48);
+    const file = path.join(OUT, `${PREFIX}-${name}-top.png`);
+    await page.screenshot({ path: file, type: 'png', clip: { x: 0, y: 0, width: viewport.width, height } });
+    console.log('wrote', file);
+}
+
+/** One shot of the banner mode: the warning up, the whole page, then its top band. */
+async function shootBanner(page, name) {
+    await raiseWindWarning(page);
+    // `PMD_CAPTURE_BANNER_TEXT` swaps the line for a probe of the slot's
+    // wrap (the longest banner, say), with the `-probe` suffix on the files.
+    if (process.env.PMD_CAPTURE_BANNER_TEXT) {
+        await page.evaluate(text => {
+            document.querySelector('app-dungeon-floor-banner [role="status"]').textContent = text;
+        }, process.env.PMD_CAPTURE_BANNER_TEXT);
+        name = `${name}-probe`;
+    }
+    await settle(page);
+    // Measured first: the banner holds for 2.6s, and the shots take most of it.
+    const geometry = await page.evaluate(() => {
+        const box = sel => {
+            const r = document.querySelector(sel)?.getBoundingClientRect();
+            return r && { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+        };
+        return {
+            banner: box('app-dungeon-floor-banner [role="status"]'),
+            leader: box('app-dungeon-status-panel'),
+            rail: box('.rail-region'),
+            map: box('app-dungeon-minimap'),
+            tracker: box('app-dungeon-mission-tracker .tracker'),
+        };
+    });
+    const file = path.join(OUT, `${PREFIX}-${name}.png`);
+    await page.screenshot({ path: file, type: 'png' });
+    console.log('wrote', file);
+    await shootTop(page, name);
+    const overlaps = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    if (!geometry.banner) console.warn(`[${name}] the banner was gone before it was measured`);
+    for (const other of ['leader', 'rail', 'map']) {
+        if (overlaps(geometry.banner, geometry[other])) console.warn(`[${name}] the banner overlaps the ${other}`);
+    }
+    console.log(name, JSON.stringify(geometry));
+}
+
+async function captureBanner(browser) {
+    const page = await newPage(browser, DESKTOP);
+    // Both floors' jobs up front: leaving a floor parks the run as an
+    // expedition, and a parked expedition freezes the mission ledger.
+    for (const floor of Object.values(FLOORS)) await acceptJobs(page, floor.dungeon);
+    for (const [name, floor] of Object.entries(FLOORS)) {
+        await enterFloor(page, floor, { poison: name === 'bright', spare: name === 'dark' });
+        await markLastJobDone(page);
+        await page.setViewportSize(DESKTOP);
+        await shootBanner(page, `1920-${name}`);
+        await page.setViewportSize(WIDE);
+        await shootBanner(page, `2560-${name}`);
+        await page.setViewportSize(DESKTOP);
+        await backToSquare(page);
+    }
+    await page.context().close();
+
+    const phone = await newPage(browser, PHONE, { isMobile: true, hasTouch: true });
+    await acceptJobs(phone, FLOORS.bright.dungeon);
+    await enterFloor(phone, FLOORS.bright);
+    await markLastJobDone(phone);
+    await shootBanner(phone, 'phone');
+    await phone.context().close();
 }
 
 /**
@@ -341,8 +546,13 @@ async function newPage(browser, viewport, extra = {}) {
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
-    if (PREFIX === 'minimap') {
-        await captureMinimap(browser);
+    if (PREFIX === 'banner') {
+        await captureBanner(browser);
+        await browser.close();
+        return;
+    }
+    if (PREFIX === 'minimap' || PREFIX === 'rail') {
+        await (PREFIX === 'rail' ? captureRail(browser) : captureMinimap(browser));
         await browser.close();
         return;
     }

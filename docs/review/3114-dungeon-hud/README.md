@@ -423,3 +423,149 @@ Self-review, three passes:
    gap, clear of the rail and the chat corner at both sizes. Found, not
    fixed: the strip is still the old black panel beside the new frame.
    That is the leader ticket's.
+
+## The floor banner and the job tracker (built 2026-10-30)
+
+`app-dungeon-floor-banner` (the floor-clock warnings) and
+`app-dungeon-mission-tracker` (accepted jobs) are panels of the family now,
+in the slots the shell gave them. `after-banner/` holds the shots (`node
+scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-banner banner`).
+
+| file | what |
+|---|---|
+| `banner-1920-bright.png`, `banner-2560-bright.png` | Frosty Forest B1F (seed 3114), Poison, two jobs, the last wind warning up |
+| `banner-1920-dark.png`, `banner-2560-dark.png` | Dark Crater B1F (seed 3114), the same jobs and warning |
+| `banner-phone.png` | portrait phone 390x844, the bright floor |
+| `*-top.png` | the HUD's upper band of each: strip, map, banner, rail and tracker |
+| `banner-1920-bright-probe-top.png`, `banner-phone-probe-top.png` | the longest banner line (es `story.dungeon.specs.zoom-locked`, 88 characters) in the slot |
+
+- **Banner**: `chrome.panel-frame`, its line in `--dhud-header-text` (the
+  floor plate's gold: a wind warning is a fact about the floor), no text
+  shadow, `chrome.$line-height`. It stays in `.banner-slot`, the grid cell
+  under the leader strip between the map and the rail, so the strip, map
+  and rail are in other cells and the banner cannot meet them. It is at
+  most `min(100%, 720px)` wide and balances its lines; on a phone it drops
+  to 14px with less padding. The capture logs each banner's box against
+  the strip, map and rail, and warns if they meet: none did, at either
+  size on either floor or on the phone, the long probe included (1920:
+  10px clear of the map and the rail; phone: 3px clear of each, inside the
+  180px strip).
+- **Tracker**: `chrome.panel-frame`, the "Jobs" title on
+  `chrome.header-strip(11px, top)`, rows in `--dhud-text`, a done row in
+  `--pmd-ok` at full strength (the old 0.8 opacity is gone, so the pair
+  drawn is the pair `ui-colours.config.spec.ts` measures). A done row and
+  an open one differ by three cues besides colour: the mark (`✓` against
+  `○`, `OBJECTIVE_MARK`), the strike-through on the label, and the visually
+  hidden "Completed:" for a screen reader. The open mark was `•`, and the
+  game font's bullet is one pixel at HUD size. The mark has a column of its
+  own, so a wrapped label lines up under its first word.
+- **Keys**: `dungeon.hud.tracker.*` and the banner's own, unchanged. No
+  locale file changed, and no token was added: every pair was already held.
+- **Staging**: the second job's row is marked done in the DOM (the class
+  and the mark the component renders for a done row) because nothing in the
+  test API marks a job done mid-run. The unit spec pins the real done row.
+  The warning is the real clock's: `setTurnsOnFloor(limit - 51)` and one
+  turn, before each shot, since the banner holds for 2.6s. Both floors'
+  jobs are accepted up front, because leaving a floor parks an expedition
+  and a parked expedition refuses a new job.
+
+### Self-review log
+
+1. **Pass 1** (first captures)
+   - Found: the open mark `•` was a single pixel in the game font, so done
+     and open read apart by colour and strike-through alone. Fixed: `○`,
+     from the same fallback face as `✓`, so the two are the same weight.
+   - Found: at line-height 1.4 a wrapped label ("Find Oran Berry — B3F /
+     (keep it to the exit)") read as two rows. Fixed: the label is
+     line-height 1, and the rows are 8px apart.
+   - Script, found: the dark floor's jobs were refused (`expedition`).
+     Fixed: both floors' jobs are accepted before the first floor.
+2. **Pass 2** (recaptured, geometry read before the shot). A wrapped job
+   holds together and the rows stand apart, on both floors at both sizes.
+   The banner is clear of the strip, map and rail everywhere.
+3. **Pass 3**: the 88-character Spanish Specs notice swapped into the
+   banner (`PMD_CAPTURE_BANNER_TEXT`).
+   - Found: at 1920 the panel ran the whole column, map edge to rail edge,
+     with one word ("vista.") on its second line. Fixed: a 720px cap and
+     `text-wrap: balance`; it is now a centred block of two even lines.
+   - Phone: three lines between the map and the rail, inside the strip.
+   - Found, not this ticket's: the rail's turn banner and the Status
+     button are still the old black panels, and the button's word is in
+     the browser's serif. That is the rail ticket's. The jobs' labels are
+     English sentences built in `dungeon.scene.ts`
+     (`missionObjectiveLabel`), not keys; keying them would add locale
+     rows, which this ticket does not.
+
+## The rail (built 2026-10-30)
+
+`app-party-sidebar` and the buffered-action chip are panels of the family
+now. `after-rail/` holds the shots (`node scripts/capture-dungeon-hud.cjs
+<base> docs/review/3114-dungeon-hud/after-rail rail`), each beside the rail
+element alone (`*-rail.png`, whose top edge cuts the sync chip: the chip
+rides above the element's box, into the rail's reserved margin).
+
+| file | what |
+|---|---|
+| `rail-solo-{1920,2560}-{bright,dark}.png` | solo: the combat banner and the Status button on its panel |
+| `rail-party-{1920,2560}-bright.png` | two staged teammates (`stagePeer`: Mika 31/44, Jo 9/40) staged after the floor started, so no floor sync: actions panel and two cards |
+| `rail-party-{2560,1920}-dark.png` | the same two, staged BEFORE the floor, so the floor syncs and we host it: the round banner, the Syncing chip on its edge, the wait line, the danger and round chips, Jo as floor host, and Jo muted from the rail's own toggle |
+| `rail-party-phone.png` | the 200px phone rail: name row and HP only |
+
+A spar is not stageable (the match is floor-sync state a second client
+owns), so the sparring cues have no shot; their CSS and markup are
+unchanged and pinned in `party-sidebar.component.spec.ts`. Neither is a
+teammate down (the host orders it). In `rail-party-1920-dark.png` the
+floor did not paint: the page had spent its turn clocks waiting on two
+teammates who never act. The rail is the subject, and the 2560 shot of the
+same floor shows it over the crater.
+
+- **Chrome**: the turn banner, the wait line, the host line, the actions
+  panel and each teammate card take `chrome.panel-frame`. The banner keeps
+  its state colour on the frame (`--pmd-info` in a fight, `--pmd-gold-bright`
+  on our move, `--pmd-ok` exploring), and it and the wait line put
+  `box-sizing: content-box` back after the mixin, so the two-line banner and
+  the one-line reserved slot are the heights they were. The sync chip is on
+  `--dhud-panel-bg`. No colour literal is left in the styles (spec).
+- **Teammate cards** are the AI ally's pill: the name row (team mark, rank
+  badge, name, crown, mute, chips), where they are with the ping beside it,
+  the seal, then `app-dungeon-hud-meter` (`dungeon.hud.hp` for its key,
+  `story.party.hp` for its spoken label). The number is beside the bar, and
+  low HP is the meter's notched fill as well as red. The detail is a two-row
+  grid now: the seal's word and the ping's 8ch did not share one row of the
+  260px rail (pass 2 of the layout captures). A long place wraps in its
+  column rather than being cut.
+- **Chips** are words in accents, not boxed chips: a round chip comes and
+  goes every round, and a box taller than the name would grow the row.
+  Danger `--pmd-warn`, done `--pmd-ok`, down `--dhud-hp-low` (4.6:1 on the
+  panel over white, now in `ui-colours.config.spec.ts`).
+- **Mute** is `<button libGameBtn variant="ghost">` with `aria-pressed`; its
+  `.active` rule is gone, and muted reads as ngx-ui's selected state (a gold
+  fill and border). The party sidebar's `pmd/no-raw-interactive` allowance
+  is deleted.
+- **Buttons**: every one sits on a panel. Status and Co-op Status share a
+  row while their labels fit and wrap one to a row when not (Spanish), and
+  set the game font. The buffered-action chip paints the panel itself, its
+  frame dashed gold.
+- **Phone**: a card keeps its name row and HP and drops the detail rows
+  (the Party status dialog has them).
+
+### Self-review log
+
+1. **Pass 1**
+   - Found: a teammate's detail still took three rows (where, seal, ping),
+     as in the layout captures. Fixed in pass 2.
+   - Looked into: the solo banner looks tall for its one line. Measured: it
+     is the box it was (`--ui-font-scale` 3, the game font's glyphs small in
+     a 1.3 line), two lines held whatever it says. Not changed.
+2. **Pass 2** (recaptured)
+   - Found: at 1920x1080 with the floor syncing (banner, wait slot, host
+     line, two buttons, two cards) the rail clipped Jo's card at the dock's
+     edge, HP included; each card was 183px. Fixed: the actions share one
+     row (66px, not 118), and the cards' gap and padding are tighter.
+     Probed: the whole rail fits that window with a pixel to spare.
+3. **Pass 3** (final): both floors, both sizes and the phone. Nothing clips,
+   and the frames match the leader strip's and the map plate's. The pressed
+   mute's gold reads apart from the speaker glyph, and the low bar's notches
+   are visible at both sizes. Found, not fixed: with three teammates (or a
+   job list) at 1920 the rail still gives way at its bottom edge, which is
+   the shell's documented order (the tracker first, then the last cards).
