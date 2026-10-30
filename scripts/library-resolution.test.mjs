@@ -150,7 +150,8 @@ test('normal package entry points retain source/compiled freshness prerequisites
     const { scripts, devDependencies } = read('package.json');
     assert.equal(devDependencies['@singularity/pmd-capture'], 'workspace:*');
     for (const name of ['build', 'test', 'typecheck', 'test:coverage', 'test:watch', 'test:goldens:update']) assert.match(scripts[name], /^pnpm run check:libraries &&/);
-    assert.match(scripts['e2e:build'], /^pnpm run check:libraries:e2e && ng build --configuration e2e$/);
+    // The heap is the build's own (V8's default, a quarter of an 8 GB box, is too small); the guard still runs first.
+    assert.match(scripts['e2e:build'], /^pnpm run check:libraries:e2e && (NODE_OPTIONS="[^"]*" )?ng build --configuration e2e$/);
     assert.match(scripts['test'], /pnpm run test:library-resolution/);
     for (const [name, command] of Object.entries(scripts)) {
         if (command.includes('--import ./scripts/ts-extension-resolver.mjs')) {
