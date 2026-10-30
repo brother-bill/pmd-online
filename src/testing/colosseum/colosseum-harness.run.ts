@@ -16,7 +16,6 @@ import {
     armyPhase,
     armyRecruitOffer,
     armySpoilsOffer,
-    armySpoilsPouch,
     armyStallOffer,
     armyStallStacks,
     buyArmyStallPiece,
